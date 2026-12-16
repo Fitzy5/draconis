@@ -210,7 +210,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     `docs/architecture.md` describes each class, who owns what state, and how scenes talk to core.
     Later tasks must remove every `# STUB M1-T1` they touch.
   - Model: **Opus / high**. Deps: M0-T2.
-- [ ] **M1-T2: Seeded RNG**
+- [x] **M1-T2: Seeded RNG**
   - Files: `src/core/rng.gd`, `tests/unit/test_rng.gd`
   - Acceptance: same seed gives the same sequence of 1000 rolls; `d20()` is always 1..20 and hits every value
     over 10,000 rolls; `chance(0.9)` over 10,000 rolls is within 88%–92%.
@@ -406,3 +406,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M0-T3 done and merged (PR #4): tests run on every push and PR in GitHub Actions. Its tick missed main, so it is ticked here.
 - 2026-12-16: M0-T4 done: `CLAUDE.md` added with the start procedure, resume procedure, shortcut rules and test command. Next: M1-T1.
 - 2026-12-16: M1-T1 done: 26 core classes in `src/core` (data formats, `Content`/`DataCatalog` loading, `ActionResult`, `CombatAction` real and tested; rules stubbed as `# STUB M1-T1 -> <task>`), `docs/architecture.md`, `data/README.md`, `data/rules/default_rules.tres`; 26 new GUT tests pass headless. Next: M1-T2 (`grep -rn "STUB M1-T1" src/` lists what each task must replace).
+- 2026-12-16: M1-T2 done: `Rng` in `src/core/rng.gd` implemented (seed, state save/restore, roll, d20, chance, range_float, shuffle); 13 new GUT tests in `tests/unit/test_rng.gd`, 39 total pass headless on Godot 4.8. Next: M1-T3.

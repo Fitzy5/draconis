@@ -5,64 +5,52 @@ extends RefCounted
 ## current position in the sequence (state) can be saved and restored.
 ## Never call randi(), randf(), Array.shuffle() or Array.pick_random() anywhere else in src/.
 ## Owner: GameState keeps one Rng for the whole game; CombatState uses that same object.
-## Implemented in M1-T2.
-
+## 
 var _rng := RandomNumberGenerator.new()
 
 
 ## Starts a new sequence from this seed.
 func set_seed(seed_value: int) -> void:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.set_seed (done in M1-T2) got %d" % seed_value)
+	_rng.seed = seed_value
 
 
 func get_seed() -> int:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.get_seed (done in M1-T2)")
-	return 0
+	return _rng.seed
 
 
 ## Position in the sequence, for saving. set_state(get_state()) continues the same sequence.
 func get_state() -> int:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.get_state (done in M1-T2)")
-	return 0
+	return _rng.state
 
 
 func set_state(state: int) -> void:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.set_state (done in M1-T2) got %d" % state)
+	_rng.state = state
 
 
 ## Whole number from min_value to max_value, both included.
 func roll(min_value: int, max_value: int) -> int:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.roll (done in M1-T2) got %d..%d" % [min_value, max_value])
-	return 0
+	return _rng.randi_range(min_value, max_value)
 
 
 ## 1..20.
 func d20() -> int:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.d20 (done in M1-T2)")
-	return 0
+	return roll(1, 20)
 
 
 ## True with the given probability (0..1).
 func chance(probability: float) -> bool:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.chance (done in M1-T2) got %s" % probability)
-	return false
+	return _rng.randf() < probability
 
 
 ## Decimal number from min_value to max_value (damage variance).
 func range_float(min_value: float, max_value: float) -> float:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.range_float (done in M1-T2) got %s..%s" % [min_value, max_value])
-	return 0.0
+	return _rng.randf_range(min_value, max_value)
 
 
 ## Shuffles the array in place (Fisher-Yates using roll()). Used for decks and loot.
 func shuffle(items: Array) -> void:
-	# STUB M1-T1 -> M1-T2
-	push_error("STUB M1-T1: Rng.shuffle (done in M1-T2) got %d items" % items.size())
+	for i in range(items.size() - 1, 0, -1):
+		var j := roll(0, i)
+		var tmp = items[i]
+		items[i] = items[j]
+		items[j] = tmp
