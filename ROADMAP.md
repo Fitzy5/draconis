@@ -177,7 +177,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
 
 ### M0: Project foundation
 
-- [ ] **M0-T1: Create Godot project and folder layout**
+- [x] **M0-T1: Create Godot project and folder layout**
   - Goal: Empty Godot 4 project that opens and runs a blank main scene; folder layout from section 3.
   - Files: `project.godot`, `src/scenes/main_menu.tscn`, `.gitignore`, `README.md`
   - Acceptance: `godot --headless --path . --quit` exits with code 0; running the project shows the main menu
@@ -402,3 +402,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: Updated with camilo's answers: party of 6, looted/equipped cards (no limit yet), Gold/Food/Wood with daily stamina, wipe = reload save.
 - 2026-12-16: Repo `Fitzy5/draconis` created; ROADMAP.md pushed as the first commit. Next: M0-T1.
 - 2026-12-16: M0-T1 done in PR #1: Godot 4.8-stable pinned; headless `--quit` exits 0; main menu scene loads with New Game button (checked by script). Box ticks when the PR merges and the in-window menu is confirmed on Windows.
+- 2026-12-16: M0-T1 confirmed: camilo opened the project in Godot 4.8 on Windows (needed administrator rights once). Box ticked. Next: M0-T2.
