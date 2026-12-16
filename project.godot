@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Project Placeholder"
 run/main_scene="res://src/scenes/main_menu.tscn"
-config/features=PackedStringArray("4.4")
+config/features=PackedStringArray("4.8")
 
 [display]
 

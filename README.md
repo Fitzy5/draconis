@@ -5,12 +5,9 @@ See [ROADMAP.md](ROADMAP.md) for the plan, rules and task list.
 
 ## Godot version
 
-**Pinned engine version: Godot 4.4 (standard build, not .NET), GDScript.**
+**Pinned engine version: Godot 4.8 stable (4.8.stable.official.6b1d9928d), standard build (not .NET), GDScript.**
 
-> UNVERIFIED: this skeleton was written in a session that could not download or run Godot, so
-> `project.godot` has not been opened in the editor yet. `config/features` is set to `4.4`.
-> Before merging, confirm the latest stable 4.x, update this line and `config/features` in
-> `project.godot` if it differs, and run the checks below.
+Verified with the Linux headless binary: `godot --headless --path . --quit` exits 0 and the main menu scene loads with its "New Game" button. If you use a different Godot version, tell us before changing the pin.
 
 ## Run (Windows)
 
