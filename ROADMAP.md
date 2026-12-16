@@ -135,6 +135,23 @@ All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-code
 
 - Heroes (party of 6): Knight (melee tank), Archer (ranged), Mage (fire/ice), Cleric (heals), Rogue (fast melee), Shaman (lightning, debuffs).
 - Enemies: Goblin, Skeleton, Wolf, Cultist.
+
+Starting stats `[PLACEHOLDER]` (added in M1-T3; the data files in `data/heroes/` and `data/enemies/` hold these
+numbers and `tests/unit/test_units.gd` checks they match). Attack = basic attack damage type and power.
+Resist/weak = damage multiplier per type (types not listed are 1.0).
+
+| Unit | HP | ATK | DEF | MAG | RES | SPD | MOV | RNG | Attack | Resist / weak | AI | Gold |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Knight | 40 | 12 | 10 | 2 | 4 | 3 | 3 | 1 | physical 100 | lightning 1.5 | | |
+| Archer | 28 | 11 | 5 | 3 | 5 | 6 | 3 | 4 | physical 100 | ice 1.5 | | |
+| Mage | 22 | 3 | 3 | 14 | 9 | 4 | 3 | 3 | fire 100 | fire 0.5, ice 0.5, physical 1.5 | | |
+| Cleric | 30 | 6 | 7 | 10 | 11 | 3 | 3 | 1 | physical 100 | lightning 0.5 | | |
+| Rogue | 26 | 10 | 5 | 2 | 4 | 9 | 5 | 1 | physical 100 | fire 1.5 | | |
+| Shaman | 26 | 4 | 5 | 12 | 10 | 5 | 3 | 3 | lightning 100 | lightning 0.5, fire 1.5 | | |
+| Goblin | 18 | 8 | 4 | 0 | 2 | 5 | 4 | 1 | physical 100 | fire 1.5 | melee | 5 |
+| Skeleton | 24 | 9 | 7 | 0 | 3 | 2 | 3 | 1 | physical 100 | fire 1.5, ice 0.5 | melee | 6 |
+| Wolf | 20 | 9 | 3 | 0 | 2 | 8 | 5 | 1 | physical 100 | ice 0.5, fire 1.5 | melee | 4 |
+| Cultist | 18 | 3 | 3 | 10 | 8 | 4 | 3 | 4 | fire 100 | fire 0.5, lightning 1.5 | ranged | 8 |
 - Map: one hand-made 40x40 tile overworld, one dungeon with 3 rooms.
 
 ---
@@ -215,7 +232,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
   - Acceptance: same seed gives the same sequence of 1000 rolls; `d20()` is always 1..20 and hits every value
     over 10,000 rolls; `chance(0.9)` over 10,000 rolls is within 88%–92%.
   - Model: Sonnet / medium. Deps: M1-T1.
-- [ ] **M1-T3: Stats, unit state and data loading**
+- [x] **M1-T3: Stats, unit state and data loading**
   - Files: `src/core/stats.gd`, `src/core/unit_state.gd`, `data/heroes/*.tres`, `data/enemies/*.tres`, `tests/unit/test_units.gd`
   - Acceptance: the 6 heroes and 4 enemies load from data with the stats in section 2; taking damage
     lowers HP and never below 0; HP 0 sets `is_down`; stat modifiers (from buffs) add on top of base stats and
@@ -407,3 +424,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M0-T4 done: `CLAUDE.md` added with the start procedure, resume procedure, shortcut rules and test command. Next: M1-T1.
 - 2026-12-16: M1-T1 done: 26 core classes in `src/core` (data formats, `Content`/`DataCatalog` loading, `ActionResult`, `CombatAction` real and tested; rules stubbed as `# STUB M1-T1 -> <task>`), `docs/architecture.md`, `data/README.md`, `data/rules/default_rules.tres`; 26 new GUT tests pass headless. Next: M1-T2 (`grep -rn "STUB M1-T1" src/` lists what each task must replace).
 - 2026-12-16: M1-T2 done: `Rng` in `src/core/rng.gd` implemented (seed, state save/restore, roll, d20, chance, range_float, shuffle); 13 new GUT tests in `tests/unit/test_rng.gd`, 39 total pass headless on Godot 4.8. Next: M1-T3.
+- 2026-12-16: M1-T3 done: `UnitState` implemented (HP, down, stat modifiers by source, battle copies); 6 heroes in `data/heroes/` and 4 enemies in `data/enemies/` with a new placeholder "Starting stats" table in section 2; 29 new GUT tests in `tests/unit/test_units.gd`, 68 total pass headless on Godot 4.8. `Stats` needed no change. Next: M1-T4.

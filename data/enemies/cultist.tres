@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/core/enemy_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/stats.gd" id="2_stats"]
+
+[sub_resource type="Resource" id="Stats_1"]
+script = ExtResource("2_stats")
+max_hp = 18
+atk = 3
+def = 3
+mag = 10
+res = 8
+spd = 4
+mov = 3
+attack_range = 4
+
+[resource]
+script = ExtResource("1_unit")
+ai_profile = &"ranged"
+gold_reward = 8
+id = &"cultist"
+display_name = "Cultist"
+stats = SubResource("Stats_1")
+attack_damage_type = &"fire"
+attack_power = 100
+resistances = Dictionary[StringName, float]({
+&"fire": 0.5,
+&"lightning": 1.5
+})
