@@ -15,6 +15,13 @@ Verified with the Linux headless binary: `godot --headless --path . --quit` exit
 2. Project Manager -> Import -> select `project.godot`.
 3. Press F5. The main menu shows a "New Game" button (does nothing yet).
 
+### Troubleshooting (Windows)
+
+If Godot says "Error starting the editor" (or "assets must be imported first") when you press Edit,
+the project folder is probably not writable for the normal user account (Godot must create a `.godot`
+cache folder there). Fix: run Godot as administrator once, or move the project to a folder you own.
+Deleting the project's `.godot` folder and trying again is also safe.
+
 ## Checks
 
 ```
