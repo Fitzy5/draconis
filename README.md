@@ -40,3 +40,4 @@ checkout may need `godot --headless --path . --import` once (on Windows, run as 
 
 `src/core` pure logic, `src/autoload` singletons, `src/scenes` views, `data` content,
 `tests/unit` and `tests/scene` tests, `addons` plugins (GUT).
+How the code fits together: [docs/architecture.md](docs/architecture.md). Data file formats: [data/README.md](data/README.md).

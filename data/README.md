@@ -1,0 +1,174 @@
+# Data files
+
+All game content and rule numbers live here, never in code (`CLAUDE.md`: numbers live in data).
+Every file is a Godot text resource (`.tres`) backed by a class in `src/core/`, so it can be edited in
+the Godot Inspector or by hand, and is checked by that class's `validate()` when it loads.
+
+| Folder | One file per | Class | Filled in by |
+|---|---|---|---|
+| `rules/default_rules.tres` | (single file) | `RulesConfig` | M1-T1 (values from ROADMAP section 2) |
+| `heroes/` | hero | `UnitData` | M1-T3 |
+| `enemies/` | enemy type | `EnemyData` | M1-T3 |
+| `cards/` | card type | `CardData` | M3-T1, M3-T2, M6-T3 |
+| `abilities/` | unit ability | defined in M3-T2 / M6-T3 | M6-T3 |
+| `maps/`, `dungeons/` | map / dungeon | defined in M5-T2 / M6-T1 | M5-T2, M6-T1 |
+
+Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporary.
+
+## General rules
+
+- **File name** = the `id` (for example `heroes/knight.tres` has `id = &"knight"`). Ids are lowercase `snake_case`,
+  unique within their folder, and never change once saves exist (saves refer to definitions by id).
+- **Ids** written as `&"..."` must be one of the values listed in `src/core/ids.gd` (stats, damage types,
+  arenas, AI profiles, card effects and targets). A new damage type or effect is added there first.
+- **Omitted fields take the class default.** Godot leaves out any field equal to its default when it saves,
+  so a hand-written file may leave them out too. Defaults are `0`, empty, or as noted below.
+- **Loading never crashes on bad data.** `DataCatalog` skips a file that fails to load, has the wrong class, fails
+  `validate()`, or repeats an id, and lists why in `errors`. `Content.load_default()` collects every error;
+  the game should show them at startup.
+- Files are read only through `ResourceLoader`, so they keep working in exported builds.
+
+## Heroes: `UnitData` (`data/heroes/*.tres`)
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id | not empty |
+| `display_name` | String | shown in the UI | not empty |
+| `stats` | `Stats` (sub-resource) | base stats, see below | required |
+| `attack_damage_type` | StringName | damage type of the basic attack | one of `physical`, `fire`, `ice`, `lightning`; default `physical` |
+| `attack_power` | int | `power` in the damage formula (100 = 1x the stat) | at least 1 |
+| `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
+
+`Stats` fields (ROADMAP section 2 names in brackets):
+
+| Field | Stat | Rule |
+|---|---|---|
+| `max_hp` | HP | at least 1 |
+| `atk` | ATK | 0 or more |
+| `def` | DEF | 0 or more |
+| `mag` | MAG | 0 or more |
+| `res` | RES | 0 or more |
+| `spd` | SPD | 0 or more |
+| `mov` | MOV (tiles per turn) | 0 or more |
+| `attack_range` | RNG (tiles; 1 = melee, above 1 = ranged) | at least 1 |
+
+Physical attacks use ATK against DEF; fire, ice and lightning use MAG against RES.
+
+Example (numbers are placeholders):
+
+```
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/stats.gd" id="2_stats"]
+
+[sub_resource type="Resource" id="Stats_1"]
+script = ExtResource("2_stats")
+max_hp = 40
+atk = 12
+def = 10
+mag = 2
+res = 4
+spd = 3
+mov = 3
+attack_range = 1
+
+[resource]
+script = ExtResource("1_unit")
+id = &"knight"
+display_name = "Knight"
+stats = SubResource("Stats_1")
+attack_damage_type = &"physical"
+attack_power = 100
+resistances = Dictionary[StringName, float]({
+&"lightning": 1.5
+})
+```
+
+## Enemies: `EnemyData` (`data/enemies/*.tres`)
+
+Every hero field above, plus:
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `ai_profile` | StringName | how `EnemyAI` plays it | `melee` (needs `attack_range` 1) or `ranged` (needs `attack_range` above 1) |
+| `gold_reward` | int | gold the party gets when it is defeated | 0 or more |
+
+The file uses `script_class="EnemyData"` and points at `res://src/core/enemy_data.gd`. Example extra lines:
+
+```
+ai_profile = &"melee"
+gold_reward = 5
+```
+
+Which enemies appear together (an enemy group on the map, a dungeon encounter) is part of the map and dungeon
+formats, not of this file.
+
+## Cards: `CardData` (`data/cards/*.tres`)
+
+One card has exactly one effect [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id | not empty |
+| `display_name` | String | card title | not empty |
+| `description` | String | rules text shown on the card | |
+| `cost` | int | energy to play | 0 or more |
+| `effect` | StringName | what it does | `modify_stat`, `heal`, `damage` or `draw` |
+| `target` | StringName | who it affects | depends on effect, table below |
+| `amount` | int | X | depends on effect, table below |
+| `stat` | StringName | stat changed | `modify_stat` only; one of the `Stats` field names |
+| `duration_rounds` | int | how many of the target's turns it lasts | `modify_stat` only; at least 1 |
+| `damage_type` | StringName | damage type | `damage` only; one of the damage types |
+| `allowed_arenas` | Array[StringName] | where it can be played | not empty, each `overworld` or `dungeon`, no repeats; default both |
+
+| Effect | Allowed targets | `amount` |
+|---|---|---|
+| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | change to the stat, not 0 (negative = debuff) |
+| `heal` | `ally`, `all_allies` | HP restored, at least 1 |
+| `damage` | `enemy`, `all_enemies` | damage dealt, at least 1 (how resistances apply is decided in M3-T2) |
+| `draw` | `none` | cards drawn, at least 1 |
+
+The six starter effects from ROADMAP section 2 in this format:
+
+| Starter effect | effect | target | amount | other fields |
+|---|---|---|---|---|
+| +X ATK to an ally for N rounds | `modify_stat` | `ally` | X | `stat = &"atk"`, `duration_rounds = N` |
+| -X DEF to an enemy for N rounds | `modify_stat` | `enemy` | -X | `stat = &"def"`, `duration_rounds = N` |
+| Heal ally X | `heal` | `ally` | X | |
+| Deal X fire damage to enemy | `damage` | `enemy` | X | `damage_type = &"fire"` |
+| +1 MOV to all allies this round | `modify_stat` | `all_allies` | 1 | `stat = &"mov"`, `duration_rounds = 1` |
+| Draw 2 cards | `draw` | `none` | 2 | |
+
+Example:
+
+```
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"rally"
+display_name = "Rally"
+description = "+1 MOV to all allies this round. Overworld only."
+cost = 2
+effect = &"modify_stat"
+target = &"all_allies"
+amount = 1
+stat = &"mov"
+duration_rounds = 1
+allowed_arenas = Array[StringName]([&"overworld"])
+```
+
+## Rules: `RulesConfig` (`data/rules/default_rules.tres`)
+
+One file with every number from ROADMAP section 2. Field names and meanings are documented in
+`src/core/rules_config.gd`. Terrain costs list only passable terrain; terrain not listed (water, mountain) is
+impassable. All fields default to 0 in code on purpose, so a missing number fails `validate()` instead of
+silently becoming a rule.
+
+## Test fixtures
+
+`tests/fixtures/data/` holds small example files in these formats, including deliberately broken ones in
+`bad_cards/`, used by `tests/unit/test_data_format.gd`. They are not game content.

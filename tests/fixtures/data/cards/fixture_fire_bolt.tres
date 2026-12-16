@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_32ghl"]
+
+[resource]
+script = ExtResource("1_32ghl")
+id = &"fixture_fire_bolt"
+display_name = "Fixture Fire Bolt"
+description = "Deal 8 fire damage to an enemy."
+cost = 1
+effect = &"damage"
+target = &"enemy"
+amount = 8
+damage_type = &"fire"

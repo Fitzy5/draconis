@@ -1,0 +1,39 @@
+class_name ActionResult
+extends RefCounted
+## What every state-changing call in core returns (combat actions, card plays, overworld moves).
+## A failed action never changes state: `ok` is false and `error` says why (one of the ERR_ ids).
+## A successful action lists the events it produced, in order, for the view to animate.
+
+const ERR_NONE := &""
+const ERR_BATTLE_OVER := &"battle_over"
+const ERR_NOT_ACTIVE_UNIT := &"not_active_unit"
+const ERR_UNIT_DOWN := &"unit_down"
+const ERR_UNKNOWN_UNIT := &"unknown_unit"
+const ERR_ALREADY_MOVED := &"already_moved"
+const ERR_ALREADY_ACTED := &"already_acted"
+const ERR_TILE_UNREACHABLE := &"tile_unreachable"
+const ERR_OUT_OF_RANGE := &"out_of_range"
+const ERR_INVALID_TARGET := &"invalid_target"
+const ERR_NOT_IN_HAND := &"not_in_hand"
+const ERR_NOT_ENOUGH_ENERGY := &"not_enough_energy"
+const ERR_ARENA_BLOCKED := &"arena_blocked"
+const ERR_NOT_ENOUGH_STAMINA := &"not_enough_stamina"
+const ERR_INVALID_ACTION := &"invalid_action"
+
+var ok: bool = false
+var error: StringName = ERR_NONE
+var events: Array[Dictionary] = []
+
+
+static func success(produced_events: Array[Dictionary] = []) -> ActionResult:
+	var result := ActionResult.new()
+	result.ok = true
+	result.events = produced_events
+	return result
+
+
+static func failure(reason: StringName) -> ActionResult:
+	var result := ActionResult.new()
+	result.ok = false
+	result.error = reason
+	return result

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"fixture_draw"
+display_name = "Fixture Draw Copy"
+description = "Same id as a_valid_card.tres: must be rejected."
+cost = 1
+effect = &"draw"
+target = &"none"
+amount = 2

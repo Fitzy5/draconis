@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://src/core/enemy_data.gd" id="1_2ft3f"]
+[ext_resource type="Script" path="res://src/core/stats.gd" id="2_ksh3c"]
+
+[sub_resource type="Resource" id="Resource_itwok"]
+script = ExtResource("2_ksh3c")
+max_hp = 18
+atk = 8
+def = 4
+res = 2
+spd = 5
+mov = 4
+attack_range = 1
+
+[resource]
+script = ExtResource("1_2ft3f")
+ai_profile = &"melee"
+gold_reward = 5
+id = &"fixture_goblin"
+display_name = "Fixture Goblin"
+stats = SubResource("Resource_itwok")
+attack_power = 100
+resistances = Dictionary[StringName, float]({
+&"fire": 1.5,
+&"ice": 0.5
+})
