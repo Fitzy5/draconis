@@ -401,3 +401,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: Roadmap written.
 - 2026-12-16: Updated with camilo's answers: party of 6, looted/equipped cards (no limit yet), Gold/Food/Wood with daily stamina, wipe = reload save.
 - 2026-12-16: Repo `Fitzy5/draconis` created; ROADMAP.md pushed as the first commit. Next: M0-T1.
+- 2026-12-16: M0-T1 files written on branch m0-t1-godot-project (PR open, draft). NOT verified: no Godot binary available in the session, so headless exit-code check and version pin are still to do. Task left unticked.
