@@ -1,0 +1,29 @@
+# Project Placeholder (working title)
+
+Turn-based party RPG: HoMM-style overworld, first-person dungeons, grid combat with cards.
+See [ROADMAP.md](ROADMAP.md) for the plan, rules and task list.
+
+## Godot version
+
+**Pinned engine version: Godot 4.8 stable (4.8.stable.official.6b1d9928d), standard build (not .NET), GDScript.**
+
+Verified with the Linux headless binary: `godot --headless --path . --quit` exits 0 and the main menu scene loads with its "New Game" button. If you use a different Godot version, tell us before changing the pin.
+
+## Run (Windows)
+
+1. Install the Godot 4 standard build.
+2. Project Manager -> Import -> select `project.godot`.
+3. Press F5. The main menu shows a "New Game" button (does nothing yet).
+
+## Checks
+
+```
+godot --headless --path . --quit    # must exit 0
+```
+
+Tests (GUT) arrive in M0-T2.
+
+## Layout
+
+`src/core` pure logic, `src/autoload` singletons, `src/scenes` views, `data` content,
+`tests/unit` and `tests/scene` tests, `addons` plugins (GUT later).

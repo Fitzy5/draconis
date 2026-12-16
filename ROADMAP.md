@@ -401,3 +401,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: Roadmap written.
 - 2026-12-16: Updated with camilo's answers: party of 6, looted/equipped cards (no limit yet), Gold/Food/Wood with daily stamina, wipe = reload save.
 - 2026-12-16: Repo `Fitzy5/draconis` created; ROADMAP.md pushed as the first commit. Next: M0-T1.
+- 2026-12-16: M0-T1 done in PR #1: Godot 4.8-stable pinned; headless `--quit` exits 0; main menu scene loads with New Game button (checked by script). Box ticks when the PR merges and the in-window menu is confirmed on Windows.
