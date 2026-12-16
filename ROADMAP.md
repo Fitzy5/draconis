@@ -238,7 +238,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     lowers HP and never below 0; HP 0 sets `is_down`; stat modifiers (from buffs) add on top of base stats and
     are removed cleanly.
   - Model: **Opus / high**. Deps: M1-T2.
-- [ ] **M1-T4: Damage formula**
+- [x] **M1-T4: Damage formula**
   - Files: `src/core/damage.gd`, `tests/unit/test_damage.gd`
   - Acceptance: tests with a fixed seed check exact numbers for: physical hit, fire vs weak (1.5x), ice vs resist (0.5x),
     crit, miss, minimum damage 1, ranged-adjacent half damage. At least 8 distinct cases with hand-calculated
@@ -425,3 +425,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M1-T1 done: 26 core classes in `src/core` (data formats, `Content`/`DataCatalog` loading, `ActionResult`, `CombatAction` real and tested; rules stubbed as `# STUB M1-T1 -> <task>`), `docs/architecture.md`, `data/README.md`, `data/rules/default_rules.tres`; 26 new GUT tests pass headless. Next: M1-T2 (`grep -rn "STUB M1-T1" src/` lists what each task must replace).
 - 2026-12-16: M1-T2 done: `Rng` in `src/core/rng.gd` implemented (seed, state save/restore, roll, d20, chance, range_float, shuffle); 13 new GUT tests in `tests/unit/test_rng.gd`, 39 total pass headless on Godot 4.8. Next: M1-T3.
 - 2026-12-16: M1-T3 done: `UnitState` implemented (HP, down, stat modifiers by source, battle copies); 6 heroes in `data/heroes/` and 4 enemies in `data/enemies/` with a new placeholder "Starting stats" table in section 2; 29 new GUT tests in `tests/unit/test_units.gd`, 68 total pass headless on Godot 4.8. `Stats` needed no change. Next: M1-T4.
+- 2026-12-16: M1-T4 done: `Damage.roll_attack` and `expected_damage` implemented in `src/core/damage.gd` (all numbers from `data/rules/default_rules.tres`; roll order hit, variance, crit; a miss uses one roll); 25 new GUT tests in `tests/unit/test_damage.gd` with 16 hand-calculated seeded cases (physical, fire weak, ice resist, lightning weak, two crits, melee miss, ranged-only miss, min damage from negative raw and from rounding to 0, ranged adjacent half, melee adjacent not halved, all modifiers together, power scaling, buffs and Defend count), 93 total pass headless on Godot 4.8. Next: M1-T5.
