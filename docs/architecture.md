@@ -79,7 +79,7 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 | Class | File | Done in | Owns | Main methods |
 |---|---|---|---|---|
 | `Rng` | `rng.gd` | M1-T2 | A private `RandomNumberGenerator` | `set_seed`, `get_state`/`set_state` (for saves), `roll(min,max)`, `d20()`, `chance(p)`, `range_float`, `shuffle(array)` |
-| `UnitState` | `unit_state.gd` | M1-T3 | HP, `is_down`, grid position, stat modifiers by source, its `StatusEffects` | `from_data`, `copy_for_battle`, `get_stat` (base + modifiers), `take_damage`, `heal`, `set_modifier`/`remove_modifier` |
+| `UnitState` | `unit_state.gd` | M1-T3 (real) | HP, `is_down`, grid position, stat modifiers by source, its `StatusEffects` | `from_data`, `copy_for_battle`, `get_stat` ((base + adds) * mults, rounded, min 0), `get_base_stat`, `get_max_hp` (min 1), `take_damage` (stops at 0, sets `is_down`), `heal` (not when down), `set_modifier` (same source and stat replaces, never stacks)/`remove_modifier`, `get_modifier_sources` |
 | `Damage` | `damage.gd` | M1-T4 | Nothing (stateless) | `roll_attack(...) -> Damage.Result` (hit, crit, amount), `expected_damage` for previews. Fixed roll order: hit, variance, crit. |
 | `Initiative` | `initiative.gd` | M1-T5 | This round's order (unit ids) and rolls | `start_round`, `sort_order` (pure, for tests with fixed rolls), `next_unit` (skips down units), `remaining` |
 | `StatusEffects` | `status_effects.gd` | M1-T6 | Active effects of one unit | `apply` (same kind refreshes, does not stack), `apply_defend`, `on_owner_turn_start` (counts down, removes), `clear` |

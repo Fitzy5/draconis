@@ -5,7 +5,6 @@ extends RefCounted
 ## current HP, down flag, grid position, stat modifiers and status effects.
 ## Owners: GameState.party holds the heroes between battles. CombatState holds its own copies
 ## for a battle (see CombatState.Setup) and reports HP back through CombatState.Result.
-## Implemented in M1-T3.
 
 var unit_id: int = -1 ## Unique within a battle. Heroes keep their party id; lower id wins the last tie.
 var data: UnitData ## Read-only definition.
@@ -19,64 +18,129 @@ var statuses := StatusEffects.new() ## Buffs and debuffs with durations (M1-T6).
 var _modifiers: Dictionary[StringName, Array] = {}
 
 
-## A new unit at full HP from its definition.
+## A new unit at full HP from its definition. Returns null (and reports an error) when the
+## definition is missing or has no stats, or the side is unknown.
 static func from_data(new_unit_id: int, definition: UnitData, new_side: StringName) -> UnitState:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.from_data (done in M1-T3) got %d %s %s" % [new_unit_id, definition, new_side])
-	return null
+	if definition == null or definition.stats == null:
+		push_error("UnitState.from_data: unit %d needs a definition with stats" % new_unit_id)
+		return null
+	if not Ids.SIDES.has(new_side):
+		push_error("UnitState.from_data: unknown side '%s' for unit %d" % [new_side, new_unit_id])
+		return null
+	var unit := UnitState.new()
+	unit.unit_id = new_unit_id
+	unit.data = definition
+	unit.side = new_side
+	unit.current_hp = definition.stats.max_hp
+	unit.is_down = false
+	return unit
 
 
-## A separate copy (same id, data, side, HP; no modifiers or statuses) for use in a battle.
+## A separate copy (same id, data, side, HP and down flag; no modifiers or statuses) for use in a battle.
+## Changing the copy never changes this unit.
 func copy_for_battle() -> UnitState:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.copy_for_battle (done in M1-T3)")
-	return null
+	var copy := UnitState.new()
+	copy.unit_id = unit_id
+	copy.data = data
+	copy.side = side
+	copy.current_hp = current_hp
+	copy.is_down = is_down
+	copy.grid_pos = grid_pos
+	return copy
+
+
+## Base value of a stat from the definition, without modifiers.
+func get_base_stat(stat: StringName) -> int:
+	return data.stats.get_stat(stat)
 
 
 ## Current value of a stat: base stat with every modifier applied
 ## (sum of adds, then product of mults, rounded, never below 0).
 func get_stat(stat: StringName) -> int:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.get_stat (done in M1-T3) got %s" % stat)
-	return 0
+	var total_add := 0
+	var total_mult := 1.0
+	for source: StringName in _modifiers:
+		for entry: Dictionary in _modifiers[source]:
+			if entry["stat"] == stat:
+				total_add += int(entry["add"])
+				total_mult *= float(entry["mult"])
+	var value := roundi((get_base_stat(stat) + total_add) * total_mult)
+	return maxi(0, value)
 
 
+## Current max HP with modifiers. Never below 1, so a debuff alone can never down a unit.
 func get_max_hp() -> int:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.get_max_hp (done in M1-T3)")
-	return 0
+	return maxi(1, get_stat(Ids.STAT_MAX_HP))
 
 
 ## Lowers HP, never below 0; at 0 sets is_down. Returns the HP actually lost.
+## Zero or negative amounts and hits on a down unit change nothing and return 0.
 func take_damage(amount: int) -> int:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.take_damage (done in M1-T3) got %d" % amount)
-	return 0
+	if amount <= 0 or is_down:
+		return 0
+	var lost := mini(amount, current_hp)
+	current_hp -= lost
+	if current_hp == 0:
+		is_down = true
+	return lost
 
 
 ## Raises HP, never above max HP. A down unit is not healed [PLACEHOLDER]. Returns HP actually gained.
+## Zero or negative amounts change nothing and return 0.
 func heal(amount: int) -> int:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.heal (done in M1-T3) got %d" % amount)
-	return 0
+	if amount <= 0 or is_down:
+		return 0
+	var gained := mini(amount, get_max_hp() - current_hp)
+	gained = maxi(0, gained)
+	current_hp += gained
+	return gained
 
 
 ## Adds (or replaces) the modifiers of one source. `add` is added to the stat, `mult` multiplies it.
+## A source may hold several stats; calling again with the same source and stat replaces that one entry
+## (so re-applying a buff never stacks). If max HP drops below current HP, current HP is lowered to it.
 func set_modifier(source: StringName, stat: StringName, add: int, mult: float = 1.0) -> void:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.set_modifier (done in M1-T3) got %s %s %d %s" % [source, stat, add, mult])
+	if not Ids.STATS.has(stat):
+		push_error("UnitState.set_modifier: unknown stat '%s' from source '%s'" % [stat, source])
+		return
+	if mult < 0.0:
+		push_error("UnitState.set_modifier: mult must not be negative (got %s from '%s')" % [mult, source])
+		return
+	var entries: Array = _modifiers.get(source, [])
+	var replaced := false
+	for entry: Dictionary in entries:
+		if entry["stat"] == stat:
+			entry["add"] = add
+			entry["mult"] = mult
+			replaced = true
+	if not replaced:
+		entries.append({"stat": stat, "add": add, "mult": mult})
+	_modifiers[source] = entries
+	_clamp_hp_to_max()
 
 
 ## Removes every modifier of a source. Stats return exactly to what they were without it.
+## Current HP is lowered if max HP drops below it; HP lost that way does not come back.
 func remove_modifier(source: StringName) -> void:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.remove_modifier (done in M1-T3) got %s" % source)
+	_modifiers.erase(source)
+	_clamp_hp_to_max()
 
 
 func has_modifier(source: StringName) -> bool:
-	# STUB M1-T1 -> M1-T3
-	push_error("STUB M1-T1: UnitState.has_modifier (done in M1-T3) got %s" % source)
-	return false
+	return _modifiers.has(source)
+
+
+## Sources with at least one modifier, sorted, for the HUD and for tests.
+func get_modifier_sources() -> Array[StringName]:
+	var sources: Array[StringName] = []
+	sources.assign(_modifiers.keys())
+	sources.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	return sources
+
+
+func _clamp_hp_to_max() -> void:
+	if current_hp > get_max_hp():
+		current_hp = get_max_hp()
 
 
 func is_hero() -> bool:

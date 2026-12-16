@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/stats.gd" id="2_stats"]
+
+[sub_resource type="Resource" id="Stats_1"]
+script = ExtResource("2_stats")
+max_hp = 40
+atk = 12
+def = 10
+mag = 2
+res = 4
+spd = 3
+mov = 3
+attack_range = 1
+
+[resource]
+script = ExtResource("1_unit")
+id = &"knight"
+display_name = "Knight"
+stats = SubResource("Stats_1")
+attack_damage_type = &"physical"
+attack_power = 100
+resistances = Dictionary[StringName, float]({
+&"lightning": 1.5
+})
