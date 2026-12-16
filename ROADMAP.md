@@ -183,7 +183,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
   - Acceptance: `godot --headless --path . --quit` exits with code 0; running the project shows the main menu
     placeholder with a "New Game" button (does nothing yet). Godot version written in README.
   - Model: Sonnet / medium. Deps: none.
-- [ ] **M0-T2: Add GUT and a first passing test**
+- [x] **M0-T2: Add GUT and a first passing test**
   - Goal: Headless test runner works.
   - Files: `addons/gut/`, `.gutconfig.json`, `tests/unit/test_sanity.gd`
   - Acceptance: the headless test command in section 0 runs, reports 1 passing test, exits 0. Changing the
