@@ -244,7 +244,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     crit, miss, minimum damage 1, ranged-adjacent half damage. At least 8 distinct cases with hand-calculated
     expected values written in comments.
   - Model: **Opus / high**. Deps: M1-T3.
-- [ ] **M1-T5: Initiative and round order**
+- [x] **M1-T5: Initiative and round order**
   - Files: `src/core/initiative.gd`, `tests/unit/test_initiative.gd`
   - Acceptance: with fixed rolls, order is correct; each tie-break rule has its own test; downed units are skipped;
     a unit that goes down mid-round loses its remaining turn; a new round re-rolls.
@@ -426,3 +426,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M1-T2 done: `Rng` in `src/core/rng.gd` implemented (seed, state save/restore, roll, d20, chance, range_float, shuffle); 13 new GUT tests in `tests/unit/test_rng.gd`, 39 total pass headless on Godot 4.8. Next: M1-T3.
 - 2026-12-16: M1-T3 done: `UnitState` implemented (HP, down, stat modifiers by source, battle copies); 6 heroes in `data/heroes/` and 4 enemies in `data/enemies/` with a new placeholder "Starting stats" table in section 2; 29 new GUT tests in `tests/unit/test_units.gd`, 68 total pass headless on Godot 4.8. `Stats` needed no change. Next: M1-T4.
 - 2026-12-16: M1-T4 done: `Damage.roll_attack` and `expected_damage` implemented in `src/core/damage.gd` (all numbers from `data/rules/default_rules.tres`; roll order hit, variance, crit; a miss uses one roll); 25 new GUT tests in `tests/unit/test_damage.gd` with 16 hand-calculated seeded cases (physical, fire weak, ice resist, lightning weak, two crits, melee miss, ranged-only miss, min damage from negative raw and from rounding to 0, ranged adjacent half, melee adjacent not halved, all modifiers together, power scaling, buffs and Defend count), 93 total pass headless on Godot 4.8. Next: M1-T5.
+- 2026-12-16: M1-T5 done: `Initiative` implemented in `src/core/initiative.gd` (`start_round` rolls die from rules + SPD with modifiers for living units in unit id order, `sort_order` with total > SPD > hero > lower id, `next_unit` skips units that are down or gone, `remaining`, new `is_round_over`); 33 new GUT tests in `tests/unit/test_initiative.gd` (fixed-roll sorts, one test per tie-break, seeded rounds with rolls in comments, down at round start, down mid-round, re-roll each round, bad input), 126 total pass headless on Godot 4.8. Next: M1-T6.
