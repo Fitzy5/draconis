@@ -3,4 +3,4 @@ extends GutTest
 
 
 func test_sanity_arithmetic():
-	assert_eq(1 + 1, 3, "1 + 1 should equal 2")
+	assert_eq(1 + 1, 2, "1 + 1 should equal 2")
