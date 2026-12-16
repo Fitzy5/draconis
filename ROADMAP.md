@@ -189,12 +189,12 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
   - Acceptance: the headless test command in section 0 runs, reports 1 passing test, exits 0. Changing the
     test to fail makes the command exit non-zero (prove it in the PR, then revert).
   - Model: Sonnet / medium. Deps: M0-T1.
-- [ ] **M0-T3: CI on GitHub Actions**
+- [x] **M0-T3: CI on GitHub Actions**
   - Goal: Tests run on every push and PR.
   - Files: `.github/workflows/tests.yml`
   - Acceptance: a PR shows a green check from this workflow; a deliberately failing commit on a test branch shows red.
   - Model: Sonnet / medium. Deps: M0-T2.
-- [ ] **M0-T4: CLAUDE.md**
+- [x] **M0-T4: CLAUDE.md**
   - Goal: Any future session follows the rules automatically.
   - Files: `CLAUDE.md`
   - Acceptance: it tells the reader to open ROADMAP.md first, repeats the shortcut rules and the test command.
@@ -403,3 +403,5 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: Repo `Fitzy5/draconis` created; ROADMAP.md pushed as the first commit. Next: M0-T1.
 - 2026-12-16: M0-T1 done in PR #1: Godot 4.8-stable pinned; headless `--quit` exits 0; main menu scene loads with New Game button (checked by script). Box ticks when the PR merges and the in-window menu is confirmed on Windows.
 - 2026-12-16: M0-T1 confirmed: camilo opened the project in Godot 4.8 on Windows (needed administrator rights once). Box ticked. Next: M0-T2.
+- 2026-12-16: M0-T3 done and merged (PR #4): tests run on every push and PR in GitHub Actions. Its tick missed main, so it is ticked here.
+- 2026-12-16: M0-T4 done: `CLAUDE.md` added with the start procedure, resume procedure, shortcut rules and test command. Next: M1-T1.

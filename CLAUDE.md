@@ -1,0 +1,45 @@
+# CLAUDE.md
+
+## Start here, every session
+
+1. Open `ROADMAP.md` first. It is the project's memory.
+2. Find the **first unchecked task** whose dependencies are all checked. Do only that task.
+3. Read its **Goal**, **Files** and **Acceptance**. Use the **model and effort** it lists. If a lower model is in use, stop and say so instead of starting.
+4. Work on a branch named after the task (for example `m2-t3-attack-resolution`). One task = one branch = one PR.
+5. A task is done only when **every acceptance check passes** and the PR is merged. Then tick its box and add one line to the **Session log** in `ROADMAP.md`.
+
+## Resume procedure (rate limits or interruptions)
+
+- If you hit a rate limit mid-task, commit the work in progress with the message `WIP M2-T3: <what is left>` (use the real task id).
+- Write what is left in the Session log in `ROADMAP.md`.
+- The next session resumes from that note: check out the task branch, read the note, and continue. Do not start a new task.
+
+## Rules against shortcuts (apply to every task)
+
+- **No fake completion.** No function may return a hard-coded value to make a test pass. No `pass`, `TODO`, or `push_error("not implemented")` may remain in code a task claims to finish. Check with `grep -rn "TODO\|not implemented" src/` and make sure it shows nothing for the task's files.
+- **Tests come with the code.** Every rules task adds GUT tests that run headless. Never delete, skip (`pending()`), or weaken an existing test to make it pass. If a test is wrong, explain why in the PR.
+- **Logic lives outside scenes.** Game rules are plain GDScript classes (`RefCounted`) under `src/core/` with no Node dependencies, so they can be tested headless. Scenes only display state and send input.
+- **Deterministic randomness.** All dice go through `src/core/rng.gd` with a seed, so tests can fix outcomes.
+- **Playable checks are real.** When acceptance says "in the running game", the PR description must say exactly what was done in the game and what was seen (a screenshot or short clip is best).
+- **Numbers live in data.** Placeholder numbers go in `data/*.tres` or `data/*.json`, never hard-coded in logic.
+- **Headless test command** (must pass before any PR is merged):
+
+  ```
+  godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit
+  ```
+
+## Model and effort guide
+
+| Work type | Model | Effort |
+|---|---|---|
+| Architecture, core rules (combat, cards, turns, initiative, save format), AI, anything with tricky state | Opus | high |
+| Scene wiring, UI, cameras, input, data entry, CI config | Sonnet | medium |
+| Renames, typo fixes, number tweaks, ticking checkboxes | Haiku | low |
+
+When unsure, pick the higher row. Never use Haiku for a task that has tests to write.
+
+## Project facts
+
+- Engine: Godot 4 (pinned in M0), GDScript. Platform: PC (Windows first).
+- Tests: GUT 9.7.1 in `addons/gut/`, config in `.gutconfig.json`, CI in `.github/workflows/tests.yml`.
+- Everything is 3D with placeholder primitives. Names and numbers marked `[PLACEHOLDER]` are temporary.
