@@ -28,9 +28,15 @@ Deleting the project's `.godot` folder and trying again is also safe.
 godot --headless --path . --quit    # must exit 0
 ```
 
-Tests (GUT) arrive in M0-T2.
+```
+godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit    # runs all GUT tests; exit 0 = pass
+```
+
+GUT 9.7.1 (Godot 4 build) lives in `addons/gut/`. Verified with Godot 4.8 headless. First run on a fresh
+checkout may need `godot --headless --path . --import` once (on Windows, run as administrator if the
+`.godot` folder can't be created).
 
 ## Layout
 
 `src/core` pure logic, `src/autoload` singletons, `src/scenes` views, `data` content,
-`tests/unit` and `tests/scene` tests, `addons` plugins (GUT later).
+`tests/unit` and `tests/scene` tests, `addons` plugins (GUT).
