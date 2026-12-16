@@ -1,0 +1,403 @@
+# ROADMAP: Game skeleton (working title: "Project Placeholder")
+
+> This file is the project's memory. Every work session starts by reading it, and ends by updating the
+> checkboxes and the **Session log** at the bottom. Names, lore and numbers marked `[PLACEHOLDER]`
+> are temporary and will be redesigned later.
+
+---
+
+## 0. How to use this file (read first, every session)
+
+1. Open this file. Find the **first unchecked task** whose dependencies are all checked.
+2. Read that task's **Goal**, **Files** and **Acceptance**. Do only that task.
+3. Use the **model and effort** listed for the task. If a lower model is in use, stop and say so instead of starting.
+4. Work on a branch named after the task (`m2-t3-attack-resolution`). One task = one branch = one PR.
+5. A task is done only when **every acceptance check passes** and the PR is merged. Then tick the box and
+   add one line to the Session log.
+6. If you hit a rate limit mid-task: commit work in progress with the message `WIP M2-T3: <what is left>`
+   and write what is left in the Session log. The next session resumes from that note.
+
+### Rules against shortcuts (apply to every task)
+
+- **No fake completion.** No function may return a hard-coded value to make a test pass, and no
+  `pass`, `TODO`, or `push_error("not implemented")` may remain in code a task claims to finish.
+  Check with: `grep -rn "TODO\|not implemented" src/` (must show nothing for the task's files).
+- **Tests come with the code.** Every rules task adds GUT tests that run headless. Never delete,
+  skip (`pending()`), or weaken an existing test to make it pass. If a test is wrong, explain why in the PR.
+- **Logic lives outside scenes.** Game rules are plain GDScript classes (`RefCounted`) under `src/core/`
+  with no Node dependencies, so they can be tested headless. Scenes only display state and send input.
+- **Deterministic randomness.** All dice go through `src/core/rng.gd` with a seed, so tests can fix outcomes.
+- **Playable checks are real.** When acceptance says "in the running game", the PR description must say
+  exactly what was done in the game and what was seen (a screenshot or short clip is best).
+- **Headless test command** (must pass before any PR is merged):
+  `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`
+
+### Model and effort guide
+
+| Work type | Model | Effort |
+|---|---|---|
+| Architecture, core rules (combat, cards, turns, initiative, save format), AI, anything with tricky state | **Opus** | **high** |
+| Scene wiring, UI, cameras, input, data entry, CI config | **Sonnet** | **medium** |
+| Renames, typo fixes, number tweaks, ticking checkboxes | **Haiku** | low |
+
+When unsure, pick the higher row. Never use Haiku for a task that has tests to write.
+
+---
+
+## 1. Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Engine | Godot 4 (latest stable, pinned in M0), GDScript |
+| Platform | PC (Windows first, Linux/Mac exports later) |
+| Visuals | Everything 3D. Placeholder primitives (capsules, boxes) until art exists |
+| Overworld | 3D map on a tile grid, tilted top-down camera, HoMM-style party movement |
+| Combat | Turn-based on a grid, HoMM-style, free-moving camera, same system everywhere |
+| Dungeons | Free first-person exploration. An encounter switches to the combat grid (like Pokémon). Dungeon grid is smaller and some abilities are blocked |
+| Save/load | In the skeleton (M7) |
+| Tests | GUT (Godot Unit Test), headless, run in GitHub Actions CI |
+| Repo | GitHub `Fitzy5/draconis` (private). This file lives at the repo root |
+| Party | Up to 6 heroes. No front/back rows `[PLACEHOLDER]`: grid position matters instead |
+| Cards | Looted (from battles and map pickups) and equipped for combat. For now every card found is equipped |
+| Resources | Gold, Food, Wood. Stamina resets each day |
+| Party wipe | Reload from a save |
+
+### Open questions (placeholders used meanwhile)
+
+| Question | Placeholder in use |
+|---|---|
+| Equip limit: how to limit which/how many card types can be equipped? | No limit. Every looted card is in the combat deck. Code keeps a separate `equipped` list so a limit can be added later |
+| Hex grid (like HoMM) or square grid? | Square grid (simpler); grid code isolated so hex can replace it |
+
+When an answer arrives, update this table and any task it affects.
+
+---
+
+## 2. Placeholder rules `[PLACEHOLDER]`
+
+All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-coded in logic.
+
+### Stats
+
+| Stat | Meaning |
+|---|---|
+| HP | Hit points. 0 = down |
+| ATK | Physical attack |
+| DEF | Physical defense |
+| MAG | Magic attack |
+| RES | Magic defense |
+| SPD | Initiative bonus and tie-breaker |
+| MOV | Grid tiles moved per turn |
+| RNG | Attack range in tiles (1 = melee) |
+
+### Damage
+
+- Damage types: `physical`, `fire`, `ice`, `lightning`. Each unit has a resistance multiplier per type
+  (0.5 resist, 1.0 normal, 1.5 weak).
+- Physical: `raw = attacker.ATK * power / 100 - target.DEF / 2`
+- Elemental: `raw = attacker.MAG * power / 100 - target.RES / 2`
+- `damage = max(1, round(raw * resist_mult * variance * crit))`
+  - `variance` = random 0.9 to 1.1
+  - `crit` = 1.5 on a 5% roll, else 1.0
+- Hit chance: 90% for melee, 80% for ranged. Miss = 0 damage.
+- Ranged attack against an adjacent enemy: half damage.
+
+### Initiative and turns
+
+- Start of each **round**: every living unit rolls `d20 + SPD`. Highest acts first.
+- Ties: higher SPD wins, then heroes before enemies, then lower unit id.
+- On its turn a unit may **move** (up to MOV tiles) and take **one action** (attack, ability, or wait/defend).
+  Defend = +50% DEF and RES until its next turn.
+- Cards are played by the **player** at any point during a hero's turn (they belong to the party, not a unit).
+- Combat ends when one side has no living units. Fleeing: `[PLACEHOLDER]` allowed on the overworld only, costs 2 stamina.
+
+### Cards
+
+- Cards are **looted**: battle victories drop 1 to 2 random cards, and some map objects give a card.
+  The party keeps a **collection**; the **equipped** cards form the combat deck. For now equipping is automatic
+  and unlimited (every card found is equipped). New game starts with 10 cards.
+- Combat use `[PLACEHOLDER]`: each battle, the equipped cards are shuffled into a draw pile. Each round: draw 5, gain 3 energy. Unplayed cards are discarded at round end.
+  Empty draw pile = shuffle discard into draw pile.
+- Card effects (starter set): `+X ATK to an ally for N rounds`, `-X DEF to an enemy for N rounds`,
+  `heal ally X`, `deal X fire damage to enemy`, `+1 MOV to all allies this round`, `draw 2 cards`.
+- Every card and ability has `allowed_arenas`: `overworld`, `dungeon`, or both. Blocked cards show greyed out
+  and cannot be played.
+
+### Overworld
+
+- Party has `stamina` (movement points). Default 20 per day. Moving 1 tile costs terrain cost
+  (grass 1, forest 2, swamp 3, water/mountain impassable).
+- **End day** button: stamina refills, each hero eats 1 Food. No food = each hero loses 10% max HP.
+- Map objects: resource piles (pick up once), enemy groups (walk into = combat), dungeon entrances,
+  one town (rest and buy cards, later).
+
+### Placeholder content
+
+- Heroes (party of 6): Knight (melee tank), Archer (ranged), Mage (fire/ice), Cleric (heals), Rogue (fast melee), Shaman (lightning, debuffs).
+- Enemies: Goblin, Skeleton, Wolf, Cultist.
+- Map: one hand-made 40x40 tile overworld, one dungeon with 3 rooms.
+
+---
+
+## 3. Architecture (target layout)
+
+```
+project.godot
+addons/gut/                     # test framework
+data/                           # stats, cards, enemies, maps (resources or JSON)
+src/core/                       # pure logic, no Nodes, fully tested
+  rng.gd                        # seeded dice
+  stats.gd, unit_state.gd       # unit data at runtime
+  damage.gd                     # damage formula
+  initiative.gd                 # round order
+  grid.gd, pathfinding.gd       # combat grid + A*
+  combat_state.gd               # whole battle state machine
+  status_effects.gd             # buffs/debuffs with duration
+  deck.gd, card_effects.gd      # cards
+  enemy_ai.gd                   # simple AI
+  overworld_state.gd            # map, party position, stamina, day, resources
+  game_state.gd                 # everything the save file needs
+  save_system.gd                # serialize/deserialize + version
+src/autoload/                   # singletons: GameManager, SceneRouter
+src/scenes/                     # views: combat, overworld, dungeon, ui
+tests/unit/                     # GUT tests for src/core
+tests/scene/                    # GUT tests that load scenes and simulate input
+.github/workflows/tests.yml     # headless tests on every push
+CLAUDE.md                       # points at this roadmap + the rules above
+```
+
+Flow: `MainMenu → Overworld ⇄ Combat(arena=overworld)`, `Overworld → Dungeon ⇄ Combat(arena=dungeon) → Overworld`.
+`GameManager` holds one `GameState`. Scenes read from it and write to it; `SceneRouter` swaps scenes.
+
+---
+
+## 4. Milestones and tasks
+
+Legend: **Model** = recommended model / effort. **Deps** = tasks that must be done first.
+
+### M0: Project foundation
+
+- [ ] **M0-T1: Create Godot project and folder layout**
+  - Goal: Empty Godot 4 project that opens and runs a blank main scene; folder layout from section 3.
+  - Files: `project.godot`, `src/scenes/main_menu.tscn`, `.gitignore`, `README.md`
+  - Acceptance: `godot --headless --path . --quit` exits with code 0; running the project shows the main menu
+    placeholder with a "New Game" button (does nothing yet). Godot version written in README.
+  - Model: Sonnet / medium. Deps: none.
+- [ ] **M0-T2: Add GUT and a first passing test**
+  - Goal: Headless test runner works.
+  - Files: `addons/gut/`, `.gutconfig.json`, `tests/unit/test_sanity.gd`
+  - Acceptance: the headless test command in section 0 runs, reports 1 passing test, exits 0. Changing the
+    test to fail makes the command exit non-zero (prove it in the PR, then revert).
+  - Model: Sonnet / medium. Deps: M0-T1.
+- [ ] **M0-T3: CI on GitHub Actions**
+  - Goal: Tests run on every push and PR.
+  - Files: `.github/workflows/tests.yml`
+  - Acceptance: a PR shows a green check from this workflow; a deliberately failing commit on a test branch shows red.
+  - Model: Sonnet / medium. Deps: M0-T2.
+- [ ] **M0-T4: CLAUDE.md**
+  - Goal: Any future session follows the rules automatically.
+  - Files: `CLAUDE.md`
+  - Acceptance: it tells the reader to open ROADMAP.md first, repeats the shortcut rules and the test command.
+  - Model: Haiku / low. Deps: M0-T1.
+
+### M1: Core rules (pure logic, tested)
+
+- [ ] **M1-T1: Architecture skeleton for `src/core`**
+  - Goal: Define class names, public methods and data flow for all core classes (stubs are allowed **only in this task**,
+    each marked `# STUB M1-T1`), plus data file format for units, cards and enemies.
+  - Files: `src/core/*.gd` (signatures), `docs/architecture.md`, `data/README.md`
+  - Acceptance: project loads with no script errors (`godot --headless --path . --quit` exits 0);
+    `docs/architecture.md` describes each class, who owns what state, and how scenes talk to core.
+    Later tasks must remove every `# STUB M1-T1` they touch.
+  - Model: **Opus / high**. Deps: M0-T2.
+- [ ] **M1-T2: Seeded RNG**
+  - Files: `src/core/rng.gd`, `tests/unit/test_rng.gd`
+  - Acceptance: same seed gives the same sequence of 1000 rolls; `d20()` is always 1..20 and hits every value
+    over 10,000 rolls; `chance(0.9)` over 10,000 rolls is within 88%–92%.
+  - Model: Sonnet / medium. Deps: M1-T1.
+- [ ] **M1-T3: Stats, unit state and data loading**
+  - Files: `src/core/stats.gd`, `src/core/unit_state.gd`, `data/heroes/*.tres`, `data/enemies/*.tres`, `tests/unit/test_units.gd`
+  - Acceptance: the 6 heroes and 4 enemies load from data with the stats in section 2; taking damage
+    lowers HP and never below 0; HP 0 sets `is_down`; stat modifiers (from buffs) add on top of base stats and
+    are removed cleanly.
+  - Model: **Opus / high**. Deps: M1-T2.
+- [ ] **M1-T4: Damage formula**
+  - Files: `src/core/damage.gd`, `tests/unit/test_damage.gd`
+  - Acceptance: tests with a fixed seed check exact numbers for: physical hit, fire vs weak (1.5x), ice vs resist (0.5x),
+    crit, miss, minimum damage 1, ranged-adjacent half damage. At least 8 distinct cases with hand-calculated
+    expected values written in comments.
+  - Model: **Opus / high**. Deps: M1-T3.
+- [ ] **M1-T5: Initiative and round order**
+  - Files: `src/core/initiative.gd`, `tests/unit/test_initiative.gd`
+  - Acceptance: with fixed rolls, order is correct; each tie-break rule has its own test; downed units are skipped;
+    a unit that goes down mid-round loses its remaining turn; a new round re-rolls.
+  - Model: **Opus / high**. Deps: M1-T3.
+- [ ] **M1-T6: Status effects (buffs/debuffs)**
+  - Files: `src/core/status_effects.gd`, `tests/unit/test_status_effects.gd`
+  - Acceptance: a +5 ATK for 2 rounds buff applies, lasts exactly 2 of the owner's turns, then is gone;
+    stacking two buffs of the same kind refreshes duration instead of doubling (placeholder rule);
+    Defend expires at the unit's next turn.
+  - Model: **Opus / high**. Deps: M1-T3.
+
+### M2: Combat logic (no graphics yet)
+
+- [ ] **M2-T1: Grid and pathfinding**
+  - Files: `src/core/grid.gd`, `src/core/pathfinding.gd`, `tests/unit/test_grid.gd`
+  - Acceptance: grid of any size (10x8 overworld, 6x5 dungeon) with blocked tiles; A* finds shortest path;
+    reachable tiles respect MOV and occupied tiles; units cannot end on an occupied tile; range check works for range 1 and 4.
+  - Model: **Opus / high**. Deps: M1-T1.
+- [ ] **M2-T2: Combat state machine**
+  - Files: `src/core/combat_state.gd`, `tests/unit/test_combat_state.gd`
+  - Acceptance: states `setup → round_start → unit_turn → round_end → … → victory/defeat`;
+    actions `move`, `attack`, `defend`, `wait` validated (illegal move/attack returns an error and changes nothing);
+    each unit acts once per round; emits signals/events for every change (for the view to animate).
+  - Model: **Opus / high**. Deps: M1-T4, M1-T5, M1-T6, M2-T1.
+- [ ] **M2-T3: Simple enemy AI**
+  - Files: `src/core/enemy_ai.gd`, `tests/unit/test_enemy_ai.gd`
+  - Acceptance: melee enemy moves toward the nearest hero and attacks if adjacent; ranged enemy attacks from range
+    and steps away if adjacent; AI never issues an illegal action (check over 200 random seeded battles).
+  - Model: **Opus / high**. Deps: M2-T2.
+- [ ] **M2-T4: Full simulated battle test**
+  - Files: `tests/unit/test_battle_sim.gd`
+  - Acceptance: 6 heroes (also driven by AI for the test) vs 6 enemies, 100 seeds; every battle ends in
+    victory or defeat within 50 rounds; no unit acts while down; HP never negative; total log is reproducible per seed.
+  - Model: **Opus / high**. Deps: M2-T3.
+
+### M3: Cards
+
+- [ ] **M3-T1: Card collection, equipped loadout, combat deck, energy**
+  - Files: `src/core/card_collection.gd`, `src/core/deck.gd`, `data/cards/*.tres`, `tests/unit/test_deck.gd`
+  - Acceptance: adding a looted card puts it in the collection and (for now) in `equipped`; the combat deck is built
+    only from `equipped` (test: un-equip a card manually and it never appears in battle); draw 5 per round, 3 energy per round; reshuffle when draw pile empty; card count is conserved
+    (draw + hand + discard = deck size, checked after every step in a 30-round test); cannot play a card without enough energy.
+  - Model: **Opus / high**. Deps: M1-T1.
+- [ ] **M3-T2: Card effects and arena restrictions**
+  - Files: `src/core/card_effects.gd`, `data/cards/*.tres`, `tests/unit/test_card_effects.gd`
+  - Acceptance: each of the 6 starter effects has a test showing the exact change to the target;
+    a card with `allowed_arenas = [overworld]` is rejected in a dungeon battle; same for unit abilities.
+  - Model: **Opus / high**. Deps: M3-T1, M2-T2.
+- [ ] **M3-T3: Cards inside the combat loop**
+  - Files: `src/core/combat_state.gd`, `tests/unit/test_combat_cards.gd`
+  - Acceptance: player can play cards during any hero's turn; energy refills and hand redraws at round start;
+    battle sim from M2-T4 runs with a simple "play the first affordable card" policy on 100 seeds without errors.
+  - Model: **Opus / high**. Deps: M3-T2.
+
+### M4: Combat scene (3D, playable)
+
+- [ ] **M4-T1: Battle arena scene and grid rendering**
+  - Files: `src/scenes/combat/combat.tscn`, `combat_view.gd`, `grid_view.gd`
+  - Acceptance: scene builds a 3D tile grid from `CombatState`; units appear as coloured capsules (blue heroes, red enemies)
+    with name labels; scene test loads it headless with a given state and checks one node per unit and per tile.
+  - Model: Sonnet / medium. Deps: M3-T3.
+- [ ] **M4-T2: Free combat camera**
+  - Files: `src/scenes/combat/combat_camera.gd`
+  - Acceptance: in the running game, WASD pans, right-drag rotates, mouse wheel zooms with min/max limits,
+    camera cannot go below the floor; a key resets the view.
+  - Model: Sonnet / medium. Deps: M4-T1.
+- [ ] **M4-T3: Selecting, moving and attacking with the mouse**
+  - Files: `src/scenes/combat/combat_input.gd`, `tests/scene/test_combat_input.gd`
+  - Acceptance: active hero's reachable tiles are highlighted; click a tile = move along the path (animated);
+    attackable enemies highlighted; click = attack with a floating damage number; illegal clicks do nothing.
+    Scene test simulates a click on a reachable tile and checks the unit's grid position changed in `CombatState`.
+  - Model: Sonnet / **high** (input bugs are easy to fake). Deps: M4-T1.
+- [ ] **M4-T4: Combat HUD: turn order, HP bars, card hand**
+  - Files: `src/scenes/ui/turn_order_bar.tscn`, `card_hand.tscn`, `unit_panel.tscn`
+  - Acceptance: turn order bar matches `initiative` order and updates when a unit goes down; hand shows 5 cards
+    with cost; cards the player can't afford or that are blocked by the arena are greyed out; dragging/clicking a card
+    onto a valid target applies it. Scene test plays one card and checks energy and the target stat changed.
+  - Model: Sonnet / medium. Deps: M4-T3.
+- [ ] **M4-T5: Enemy turns, victory and defeat screens**
+  - Files: `src/scenes/combat/combat_view.gd`, `src/scenes/ui/combat_result.tscn`
+  - Acceptance: enemies act on their turns with visible movement; when all enemies are down a victory panel shows
+    with XP/gold placeholder; party wipe shows defeat. A test scene `combat_sandbox.tscn` lets you start a battle
+    directly from the editor (F6).
+  - Model: Sonnet / medium. Deps: M4-T4.
+
+### M5: Overworld
+
+- [ ] **M5-T1: Overworld state (logic)**
+  - Files: `src/core/overworld_state.gd`, `tests/unit/test_overworld.gd`
+  - Acceptance: tile map with terrain costs; party moves along a path and spends stamina; cannot move with
+    insufficient stamina (path is cut at the last affordable tile); End Day refills stamina and eats food;
+    starvation damage applies; picking up a resource pile adds to resources and removes the pile.
+  - Model: **Opus / high**. Deps: M1-T1.
+- [ ] **M5-T2: 3D overworld map and tilted camera**
+  - Files: `src/scenes/overworld/overworld.tscn`, `overworld_view.gd`, `overworld_camera.gd`, `data/maps/overworld_01.*`
+  - Acceptance: 40x40 placeholder map renders (coloured tiles by terrain, simple boxes for objects);
+    tilted top-down camera pans with WASD/edge scroll and zooms; camera follows the party when it moves.
+  - Model: Sonnet / medium. Deps: M5-T1.
+- [ ] **M5-T3: Party movement and HUD**
+  - Files: `src/scenes/overworld/overworld_input.gd`, `src/scenes/ui/overworld_hud.tscn`
+  - Acceptance: click a tile = path preview showing cost (green reachable today, red not); second click moves;
+    HUD shows stamina, day number, Gold/Food/Wood; End Day button works. Scene test clicks a tile and checks
+    party position and stamina in `OverworldState`.
+  - Model: Sonnet / medium. Deps: M5-T2.
+- [ ] **M5-T4: Encounters: overworld to combat and back**
+  - Files: `src/autoload/scene_router.gd`, `src/autoload/game_manager.gd`, `src/core/game_state.gd`
+  - Acceptance: walking into an enemy group opens combat (arena = overworld, 10x8 grid) with those enemies and the
+    current party HP; after victory you return to the same overworld spot, the enemy group is gone, hero HP carries over,
+    loot added (gold and 1 to 2 random cards into the collection); defeat goes to the game over screen (reload from save). Test: run the handoff with a forced victory and check `GameState`.
+  - Model: **Opus / high** (state handoff is where bugs hide). Deps: M4-T5, M5-T3.
+
+### M6: Dungeons
+
+- [ ] **M6-T1: Dungeon state and first-person controller**
+  - Files: `src/core/dungeon_state.gd`, `src/scenes/dungeon/dungeon.tscn`, `fp_controller.gd`, `data/dungeons/dungeon_01.*`
+  - Acceptance: entering a dungeon entrance on the overworld loads a 3-room placeholder dungeon; WASD + mouse look,
+    collision with walls; exit tile returns to the overworld at the entrance.
+  - Model: Sonnet / medium. Deps: M5-T4.
+- [ ] **M6-T2: Dungeon encounters with transition**
+  - Files: `src/scenes/dungeon/encounter_trigger.gd`, `src/scenes/ui/transition.tscn`
+  - Acceptance: touching an enemy (or entering its zone) plays a short transition effect and opens combat with
+    arena = dungeon and a 6x5 grid; after victory you return to the exact dungeon position and that enemy is gone.
+  - Model: Sonnet / **high**. Deps: M6-T1.
+- [ ] **M6-T3: Arena restrictions in play**
+  - Files: `data/cards/*.tres`, `data/abilities/*.tres`, `tests/scene/test_dungeon_restrictions.gd`
+  - Acceptance: at least 2 cards and 1 ability are overworld-only; in a dungeon battle they are greyed out and
+    cannot be played (test tries and confirms state unchanged).
+  - Model: Sonnet / medium. Deps: M6-T2, M4-T4.
+
+### M7: Save and load
+
+- [ ] **M7-T1: Save format and serializer**
+  - Files: `src/core/save_system.gd`, `src/core/game_state.gd`, `tests/unit/test_save.gd`
+  - Acceptance: `GameState` (party, HP, card collection and equipped list, resources, stamina, day, overworld objects removed/remaining,
+    current location incl. dungeon position, RNG seed/state) saves to `user://saves/slot_N.json` with a `version` field;
+    round-trip test: save → load → every field equal; loading a file with a missing field uses defaults; corrupt
+    file returns an error instead of crashing.
+  - Model: **Opus / high**. Deps: M6-T2.
+- [ ] **M7-T2: Save/load UI**
+  - Files: `src/scenes/ui/save_load_menu.tscn`, `src/scenes/ui/pause_menu.tscn`
+  - Acceptance: Esc opens pause menu with Save / Load / Quit; 3 slots showing day and timestamp; save on the overworld,
+    move, load → party is back where it was with the same resources. Saving during combat is disabled (placeholder rule).
+  - Model: Sonnet / medium. Deps: M7-T1.
+
+### M8: Game loop shell
+
+- [ ] **M8-T1: Main menu, new game, game over**
+  - Files: `src/scenes/main_menu.tscn`, `src/scenes/ui/game_over.tscn`
+  - Acceptance: New Game starts the overworld with the 6-hero starter party and 10 starter cards; Continue loads the newest save
+    (hidden if none); Game Over (party wipe) offers Load Last Save and Main Menu. A simple Cards screen lists the collection.
+  - Model: Sonnet / medium. Deps: M7-T2.
+- [ ] **M8-T2: End-to-end smoke test**
+  - Files: `tests/scene/test_smoke.gd`
+  - Acceptance: one automated test runs: new game → move party → overworld battle (auto-played) → enter dungeon →
+    dungeon battle → exit → save → load → state matches. Runs headless in CI.
+  - Model: **Opus / high**. Deps: M8-T1.
+
+---
+
+## 5. Later (not in the skeleton)
+
+Real art and animation, sound, town and shop, levelling and XP curve, card rewards and deck building,
+real stat/damage design, story and names, hex grid (if chosen), more AI, controller support, settings menu, exports.
+
+---
+
+## 6. Session log
+
+Add one line per session: date, task, result, what is left.
+
+- 2026-12-16: Roadmap written.
+- 2026-12-16: Updated with camilo's answers: party of 6, looted/equipped cards (no limit yet), Gold/Food/Wood with daily stamina, wipe = reload save.
+- 2026-12-16: Repo `Fitzy5/draconis` created; ROADMAP.md pushed as the first commit. Next: M0-T1.
