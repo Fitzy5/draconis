@@ -1,0 +1,94 @@
+extends GutTest
+# M1-T1: guards the architecture rules for src/core.
+# - Every core script parses, has a class_name, and does not extend Node (logic lives outside scenes).
+# - Every class named in ROADMAP section 3 / docs/architecture.md exists.
+# - Every remaining "# STUB M1-T1" fails loudly (push_error) if it is ever called, so a later task
+#   cannot pass its tests by accident through a stub. GUT counts push_error as a test failure.
+# - No TODO / "not implemented" text in src/ (CLAUDE.md "no fake completion" check).
+
+const CORE_DIR := "res://src/core"
+const STUB_MARKER := "# STUB M1-T1"
+
+const EXPECTED_CLASSES: Array[String] = [
+	"Ids", "RulesConfig", "Stats", "UnitData", "EnemyData", "CardData", "DataCatalog", "Content",
+	"ActionResult", "CombatAction", "Rng", "UnitState", "StatusEffects", "Damage", "Initiative",
+	"Grid", "Pathfinding", "CombatState", "EnemyAI", "CardCollection", "Deck", "CardEffects",
+	"OverworldState", "DungeonState", "GameState", "SaveSystem",
+]
+
+
+func _core_script_paths() -> Array[String]:
+	var paths: Array[String] = []
+	for file_name in DirAccess.get_files_at(CORE_DIR):
+		if file_name.ends_with(".gd"):
+			paths.append(CORE_DIR.path_join(file_name))
+	paths.sort()
+	return paths
+
+
+func _source_files(dir_path: String) -> Array[String]:
+	var found: Array[String] = []
+	for file_name in DirAccess.get_files_at(dir_path):
+		if file_name.ends_with(".gd"):
+			found.append(dir_path.path_join(file_name))
+	for sub_dir in DirAccess.get_directories_at(dir_path):
+		found.append_array(_source_files(dir_path.path_join(sub_dir)))
+	return found
+
+
+func test_core_folder_has_scripts():
+	assert_gt(_core_script_paths().size(), 0, "src/core should contain the core scripts")
+
+
+func test_every_core_script_parses_and_is_not_a_node():
+	for path in _core_script_paths():
+		var script: GDScript = load(path)
+		assert_not_null(script, "%s should load" % path)
+		if script == null:
+			continue
+		assert_true(script.can_instantiate(), "%s should compile without errors" % path)
+		assert_ne(script.get_global_name(), &"", "%s should declare a class_name" % path)
+		var base := String(script.get_instance_base_type())
+		assert_false(base == "Node" or ClassDB.is_parent_class(base, "Node"),
+			"%s extends %s; core logic must be RefCounted/Resource, never a Node" % [path, base])
+
+
+func test_every_core_class_can_be_created_headless():
+	for path in _core_script_paths():
+		var script: GDScript = load(path)
+		var instance: Object = script.new()
+		assert_not_null(instance, "%s.new() should work with no arguments" % path)
+		assert_true(instance is RefCounted, "%s should be reference counted" % path)
+
+
+func test_expected_classes_exist_in_src_core():
+	var registered := {}
+	for entry in ProjectSettings.get_global_class_list():
+		registered[String(entry["class"])] = String(entry["path"])
+	for class_name_ in EXPECTED_CLASSES:
+		assert_true(registered.has(class_name_), "class %s should exist" % class_name_)
+		if registered.has(class_name_):
+			assert_string_starts_with(registered[class_name_], CORE_DIR + "/",
+				"class %s should live in src/core" % class_name_)
+
+
+func test_every_stub_fails_loudly_when_called():
+	for path in _core_script_paths():
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			if not lines[i].strip_edges().begins_with(STUB_MARKER):
+				continue
+			var next_line := lines[i + 1].strip_edges() if i + 1 < lines.size() else ""
+			assert_string_starts_with(next_line, "push_error(\"STUB M1-T1:",
+				"%s:%d: a stub must push_error right after its marker" % [path, i + 1])
+
+
+func test_no_todo_or_not_implemented_in_src():
+	var regex := RegEx.create_from_string("TODO|not implemented")
+	var offenders: Array[String] = []
+	for path in _source_files("res://src"):
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			if regex.search(lines[i]) != null:
+				offenders.append("%s:%d %s" % [path, i + 1, lines[i].strip_edges()])
+	assert_eq(offenders, [] as Array[String], "TODO / not implemented must not remain in src/")

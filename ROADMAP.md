@@ -202,7 +202,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
 
 ### M1: Core rules (pure logic, tested)
 
-- [ ] **M1-T1: Architecture skeleton for `src/core`**
+- [x] **M1-T1: Architecture skeleton for `src/core`**
   - Goal: Define class names, public methods and data flow for all core classes (stubs are allowed **only in this task**,
     each marked `# STUB M1-T1`), plus data file format for units, cards and enemies.
   - Files: `src/core/*.gd` (signatures), `docs/architecture.md`, `data/README.md`
@@ -405,3 +405,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M0-T1 confirmed: camilo opened the project in Godot 4.8 on Windows (needed administrator rights once). Box ticked. Next: M0-T2.
 - 2026-12-16: M0-T3 done and merged (PR #4): tests run on every push and PR in GitHub Actions. Its tick missed main, so it is ticked here.
 - 2026-12-16: M0-T4 done: `CLAUDE.md` added with the start procedure, resume procedure, shortcut rules and test command. Next: M1-T1.
+- 2026-12-16: M1-T1 done: 26 core classes in `src/core` (data formats, `Content`/`DataCatalog` loading, `ActionResult`, `CombatAction` real and tested; rules stubbed as `# STUB M1-T1 -> <task>`), `docs/architecture.md`, `data/README.md`, `data/rules/default_rules.tres`; 26 new GUT tests pass headless. Next: M1-T2 (`grep -rn "STUB M1-T1" src/` lists what each task must replace).

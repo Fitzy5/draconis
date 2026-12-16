@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="RulesConfig" format=3]
+
+[ext_resource type="Script" path="res://src/core/rules_config.gd" id="1_gg33j"]
+
+[resource]
+script = ExtResource("1_gg33j")
+hit_chance_melee = 0.9
+hit_chance_ranged = 0.8
+crit_chance = 0.05
+crit_multiplier = 1.5
+variance_min = 0.9
+variance_max = 1.1
+min_damage = 1
+ranged_adjacent_multiplier = 0.5
+defense_stat_divisor = 2.0
+defend_multiplier = 1.5
+initiative_die = 20
+max_party_size = 6
+combat_grid_overworld = Vector2i(10, 8)
+combat_grid_dungeon = Vector2i(6, 5)
+flee_stamina_cost = 2
+hand_size = 5
+energy_per_round = 3
+starter_card_count = 10
+loot_cards_min = 1
+loot_cards_max = 2
+stamina_per_day = 20
+food_per_hero_per_day = 1
+starvation_hp_fraction = 0.1
+terrain_costs = Dictionary[StringName, int]({
+&"forest": 2,
+&"grass": 1,
+&"swamp": 3
+})

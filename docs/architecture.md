@@ -1,0 +1,162 @@
+# Architecture
+
+This is the map of the game's code. It says what each core class does, who owns which state, and
+how scenes talk to the core. Written in M1-T1; later tasks keep it current when they change a
+public method or move state.
+
+Rules behind it (from `CLAUDE.md`): game rules are plain GDScript classes in `src/core/` with no Node
+dependencies; all randomness goes through `Rng`; numbers live in `data/`.
+
+## 1. Layers
+
+```
+data/ (.tres files)          read-only definitions and rule numbers
+   │  loaded once by Content
+   ▼
+src/core/ (RefCounted)       all game rules and all game state; tested headless with GUT
+   ▲  actions in │ events and queries out
+   │             ▼
+src/autoload/ (Nodes)        GameManager holds the one GameState and the Content; SceneRouter swaps scenes
+src/scenes/ (Nodes)          draw state, play animations, turn input into actions
+```
+
+- **Core never references a Node, a scene or an autoload.** It can be created and driven from a test with no scene tree.
+  `tests/unit/test_core_architecture.gd` fails if any script in `src/core/` extends Node.
+- **Scenes never change core state directly.** They call a core method that validates the request
+  (`CombatState.apply_action`, `OverworldState.move_party`, ...) and then redraw from state or animate the returned events.
+- **Data is read-only at runtime.** `UnitData`, `EnemyData`, `CardData` and `RulesConfig` are never modified
+  during play. Anything that changes lives in a state class (`UnitState`, `CardCollection`, ...).
+
+## 2. Who owns what
+
+| State | Owner | Saved? | Notes |
+|---|---|---|---|
+| Rule numbers, unit/enemy/card definitions | `Content` (held by `GameManager`) | No | Loaded from `data/` at startup. Passed into methods as a parameter. |
+| The whole game | `GameState` (one, held by `GameManager`) | Yes | Everything a save file needs, nothing else. |
+| Party heroes between battles | `GameState.party` (`Array[UnitState]`) | Yes | Unit ids 1..6 in party order. |
+| Owned cards and the equipped list | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
+| Map, party tile, stamina, day, Gold/Food/Wood, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
+| Current dungeon, first-person position, defeated encounters | `GameState.dungeon` (`DungeonState`) | Yes | `null` while on the overworld. |
+| Randomness | `GameState.rng` (`Rng`) | Yes (seed + state) | The only `Rng` in the game. Battles use the same object. |
+| A battle in progress | `CombatState` (owned by the combat scene for the battle's length) | No | Saving in combat is disabled (placeholder rule, M7-T2). |
+| Units inside a battle | `CombatState.units` | No | **Copies** of the party heroes, plus enemies created from `EnemyData`. |
+| Turn order | `CombatState.initiative` (`Initiative`) | No | Stores unit ids only. |
+| Buffs/debuffs | `UnitState.statuses` (`StatusEffects`) | No | Cleared at the end of a battle. |
+| Combat deck, hand, energy | `CombatState.deck` (`Deck`, added in M3-T3) | No | Built from `collection.equipped` at battle start. |
+
+Two rules keep this simple:
+
+1. **One owner per piece of state.** Other classes get it as a method parameter for the length of a call and do not keep a reference.
+   For example `StatusEffects` is passed its owner `UnitState` instead of storing it (that would also be a reference cycle).
+2. **Battles work on copies.** `CombatState` copies the heroes (`UnitState.copy_for_battle`) and at the end returns a
+   `CombatState.Result`. `GameState.apply_combat_result` is the single place that writes a battle back into the game
+   (hero HP, gold, loot cards, removed enemy group). Buffs and battle positions can never leak into the overworld.
+
+## 3. Classes
+
+"Done in" is the roadmap task that replaces the class's `# STUB M1-T1` markers with real code.
+Classes marked **real** were finished in M1-T1 and have tests.
+
+### Shared definitions and data format
+
+| Class | File | Done in | What it is |
+|---|---|---|---|
+| `Ids` | `ids.gd` | real | Every string id that may appear in data or travel between classes: sides, stats, damage types, arenas, AI profiles, card effects and targets, resources, terrain, map object types. A value is legal in data only if it is listed here. |
+| `RulesConfig` | `rules_config.gd` | real | Every rule number from ROADMAP section 2 (hit chances, crit, variance, grid sizes, hand size, energy, stamina, food, terrain costs...). Loaded from `data/rules/default_rules.tres`. `validate()` lists problems. |
+| `Stats` | `stats.gd` | real (M1-T3 may extend) | Base stats of a unit: `max_hp, atk, def, mag, res, spd, mov, attack_range`. `get_stat(id)`. |
+| `UnitData` | `unit_data.gd` | real | Definition of a hero (and base of `EnemyData`): id, name, `Stats`, basic attack type and power, resistances. `get_resistance()`, `is_ranged()`, `validate()`. |
+| `EnemyData` | `enemy_data.gd` | real | `UnitData` plus `ai_profile` and `gold_reward`. |
+| `CardData` | `card_data.gd` | real | Definition of a card: cost, one effect, target, amount, stat/duration or damage type, `allowed_arenas`. |
+| `DataCatalog` | `data_catalog.gd` | real | Loads every `.tres` in a folder, checks the type and `validate()`, indexes by id, reports bad files in `errors` instead of crashing. |
+| `Content` | `content.gd` | real | Rules + hero, enemy and card catalogs. `Content.load_default()` reads `res://data`. Never saved. |
+| `ActionResult` | `action_result.gd` | real | Return value of every state-changing call: `ok`, `error` (an `ERR_` id) and `events`. A failed action changes nothing. |
+| `CombatAction` | `combat_action.gd` | real | A request for `CombatState.apply_action`: `move`, `attack`, `defend` or `wait`. |
+
+The data file formats are documented in [`data/README.md`](../data/README.md).
+
+### Rules
+
+| Class | File | Done in | Owns | Main methods |
+|---|---|---|---|---|
+| `Rng` | `rng.gd` | M1-T2 | A private `RandomNumberGenerator` | `set_seed`, `get_state`/`set_state` (for saves), `roll(min,max)`, `d20()`, `chance(p)`, `range_float`, `shuffle(array)` |
+| `UnitState` | `unit_state.gd` | M1-T3 | HP, `is_down`, grid position, stat modifiers by source, its `StatusEffects` | `from_data`, `copy_for_battle`, `get_stat` (base + modifiers), `take_damage`, `heal`, `set_modifier`/`remove_modifier` |
+| `Damage` | `damage.gd` | M1-T4 | Nothing (stateless) | `roll_attack(...) -> Damage.Result` (hit, crit, amount), `expected_damage` for previews. Fixed roll order: hit, variance, crit. |
+| `Initiative` | `initiative.gd` | M1-T5 | This round's order (unit ids) and rolls | `start_round`, `sort_order` (pure, for tests with fixed rolls), `next_unit` (skips down units), `remaining` |
+| `StatusEffects` | `status_effects.gd` | M1-T6 | Active effects of one unit | `apply` (same kind refreshes, does not stack), `apply_defend`, `on_owner_turn_start` (counts down, removes), `clear` |
+| `Grid` | `grid.gd` | M2-T1 | Size, blocked tiles, tile costs | `in_bounds`, `is_blocked`, `get_cost`, `neighbors`, `distance`, `tiles_in_range`. Only `neighbors` and `distance` know the grid is square, so a hex grid can replace it. |
+| `Pathfinding` | `pathfinding.gd` | M2-T1 | Nothing (stateless) | `find_path` (A*), `path_cost`, `reachable_tiles` with `impassable` (enemies) and `no_stop` (allies) tiles |
+| `CombatState` | `combat_state.gd` | M2-T2 (cards: M3-T3) | The whole battle | `setup(Setup)`, `start`, `apply_action`, queries (`get_active_unit`, `get_units_on_side`, `get_unit_at`, `get_reachable_tiles`, `get_attack_targets`), `get_result` |
+| `EnemyAI` | `enemy_ai.gd` | M2-T3 | Nothing (stateless, read-only) | `choose_actions(state, unit_id, profile)` → move then one turn-ending action |
+| `CardCollection` | `card_collection.gd` | M3-T1 | Owned card instances, `equipped` list | `add_card` (auto-equips for now), `remove_card`, `equip`/`unequip`, `get_card_id` |
+| `Deck` | `deck.gd` | M3-T1 | Draw pile, hand, discard, energy for one battle | `build` (equipped only), `start_round`, `draw` (reshuffles), `can_afford`, `spend` |
+| `CardEffects` | `card_effects.gd` | M3-T2 | Nothing (stateless) | `is_allowed_in_arena`, `valid_targets`, `can_play`, `apply` |
+| `OverworldState` | `overworld_state.gd` | M5-T1 | Terrain, objects, party tile, stamina, day, resources | `setup_map`, `preview_path`, `move_party` (cut at last affordable tile), `end_day`, `pick_up`, `remove_object` |
+| `DungeonState` | `dungeon_state.gd` | M6-T1 | Dungeon id, entrance, player position/yaw, defeated encounters | `enter`, `mark_encounter_defeated`, `is_encounter_defeated` |
+| `GameState` | `game_state.gd` | M5-T4 (M6, M7 extend) | Everything saved (table in section 2) | `new_game`, `begin_encounter` → `CombatState.Setup`, `apply_combat_result`, `is_party_wiped` |
+| `SaveSystem` | `save_system.gd` | M7-T1 | Nothing (stateless); the only code that knows the save format | `to_dict`, `from_dict`, `save_to_slot`, `load_from_slot` (`user://saves/slot_N.json`, `version` field) |
+
+Autoloads (Nodes, added in M5-T4, not in `src/core`):
+
+- `GameManager` (`src/autoload/game_manager.gd`): holds `content: Content` and `state: GameState`; starts new games, loads/saves through `SaveSystem`.
+- `SceneRouter` (`src/autoload/scene_router.gd`): swaps scenes (`MainMenu → Overworld ⇄ Combat`, `Overworld → Dungeon ⇄ Combat → Overworld`) and plays transitions.
+
+## 4. How scenes talk to core
+
+Every scene follows the same loop:
+
+```
+input ──► build a request (CombatAction, target tile, card instance id)
+      ──► call the core method ──► ActionResult
+              ok == false → show nothing / a "can't do that" hint; state is unchanged
+              ok == true  → animate result.events in order, then redraw from state
+```
+
+- Scenes **read** state through public fields and query methods (`get_reachable_tiles`, `preview_path`, ...),
+  for example to highlight tiles or grey out a card.
+- `CombatState` also emits `event_added(event)` for every event and keeps them all in `event_log`. A view may
+  listen to the signal or animate `result.events`; both carry the same dictionaries. The log is what makes a
+  battle reproducible per seed (M2-T4).
+- Event dictionaries are `{"type": <EVENT_ id>, ...}`; the fields of each type are listed next to the constants in
+  `combat_state.gd`. Views must ignore event types they don't know.
+
+### A battle, start to end
+
+```
+Overworld scene: party walks into an enemy group
+  └─ OverworldState.move_party stops on the object tile
+GameManager / SceneRouter:
+  setup := state.begin_encounter(object_id, enemy_ids, content)   # arena = overworld or dungeon by location
+  combat := CombatState.new(); combat.setup(setup); combat.start()
+  SceneRouter opens the combat scene with `combat`
+Combat scene loop:
+  active unit is a hero  → player input → combat.apply_action(...)  (and, from M3-T3, play_card)
+  active unit is an enemy → for a in EnemyAI.choose_actions(combat, id): combat.apply_action(a)
+  until combat.is_over()
+Back in GameManager:
+  state.apply_combat_result(combat.get_result(), content)   # HP, gold, loot, remove enemy group
+  victory → SceneRouter returns to the same overworld tile / dungeon position
+  defeat  → game over screen (reload from save)
+```
+
+Inside `CombatState` a turn is: `Initiative.next_unit` → `StatusEffects.on_owner_turn_start` (Defend and buffs count
+down) → at most one `move` → one of `attack` / `defend` / `wait`, which ends the turn. `attack` calls
+`Damage.roll_attack` with the shared `Rng` and applies `amount` with `UnitState.take_damage`.
+
+### Saving
+
+`SaveSystem.to_dict(GameState)` writes ids for definitions (hero id, card id, enemy id) and plain values for
+everything else, plus `rng` seed and state. Loading rebuilds the objects through `Content`, so a renamed data file
+never breaks a save; a changed id does.
+
+## 5. Conventions
+
+- **Ids** are `StringName` (`&"fire"`) and must come from `Ids`. Unit ids and card instance ids are `int`.
+- **Errors in requests** (illegal move, not enough energy) are `ActionResult.failure(ERR_...)`, never `push_error`.
+  `push_error` is for programmer errors (unknown stat id, calling a stub). GUT fails any test that triggers one.
+- **Randomness**: only `Rng`. Never `randi()`, `randf()`, `Array.shuffle()` or `pick_random()` in `src/`.
+- **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
+  and "range 1 = melee" are definitions of the format, not tunable numbers.
+- **Square grid** is a placeholder: only `Grid.neighbors` and `Grid.distance` may assume it.
+- **Stubs**: only M1-T1 may add them. Each is marked `# STUB M1-T1 -> <task>` and calls
+  `push_error("STUB M1-T1: ...")` so a test that reaches one fails. The task named after the arrow replaces every stub in its
+  files with real code and tests. `grep -rn "STUB M1-T1" src/` lists what is left.
