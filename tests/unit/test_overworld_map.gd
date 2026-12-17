@@ -214,7 +214,8 @@ func test_camera_follows_party_when_it_moves() -> void:
 	var start := view.state.party_tile
 	var target := start + Vector2i(6, 0)
 	assert_true(view.state.is_passable(target) and view.state.get_object_at(target) == -1)
-	view.click_tile(target)
+	view.mouse_input.click_tile(target) # first click previews
+	view.mouse_input.click_tile(target) # second click moves
 	assert_eq(view.camera_rig.follow_target, view.get_node("Party"))
 	var moved_to := view.state.party_tile
 	assert_ne(moved_to, start, "party moved in state")
@@ -230,3 +231,14 @@ func test_tile_at_screen_matches_projection() -> void:
 	var tile := view.state.party_tile + Vector2i(2, -1)
 	var screen := view.camera_rig.camera.unproject_position(OverworldView.tile_to_world(tile))
 	assert_eq(view.tile_at_screen(screen), tile)
+
+
+func test_start_resources_are_read_and_checked() -> void:
+	var map_data := OverworldMapData.load_file(MAP_PATH)
+	assert_eq(map_data.start_resources[Ids.RESOURCE_FOOD], 18, "the try-out map starts with food")
+	var head := '{"width": 1, "height": 1, "legend": {"g": "grass"}, "rows": ["g"], "party_start": [0, 0], "start_resources": '
+	assert_eq(OverworldMapData.parse(head + '{"gold": 5}}').start_resources[Ids.RESOURCE_GOLD], 5)
+	assert_false(OverworldMapData.parse(head + '{"mana": 5}}').is_valid(), "unknown resource")
+	assert_false(OverworldMapData.parse(head + '{"gold": -1}}').is_valid(), "negative amount")
+	assert_false(OverworldMapData.parse(head + '{"gold": 1.5}}').is_valid(), "fraction")
+	assert_false(OverworldMapData.parse(head + '[1]}').is_valid(), "not an object")
