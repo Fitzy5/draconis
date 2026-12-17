@@ -73,14 +73,18 @@ func test_expected_classes_exist_in_src_core():
 
 
 func test_every_stub_fails_loudly_when_called():
+	var stubs := 0
 	for path in _core_script_paths():
 		var lines := FileAccess.get_file_as_string(path).split("\n")
 		for i in lines.size():
 			if not lines[i].strip_edges().begins_with(STUB_MARKER):
 				continue
+			stubs += 1
 			var next_line := lines[i + 1].strip_edges() if i + 1 < lines.size() else ""
 			assert_string_starts_with(next_line, "push_error(\"STUB M1-T1:",
 				"%s:%d: a stub must push_error right after its marker" % [path, i + 1])
+	if stubs == 0:
+		pass_test("no M1-T1 stub is left in src/core (the last ones were done in M7-T1)")
 
 
 func test_no_todo_or_not_implemented_in_src():
