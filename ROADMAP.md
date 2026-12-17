@@ -128,7 +128,7 @@ All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-code
 - Card effects (starter set): `+X ATK to an ally for N rounds`, `-X DEF to an enemy for N rounds`,
   `heal ally X`, `deal X fire damage to enemy`, `+1 MOV to all allies this round`, `draw 2 cards`.
 - Starter cards `[PLACEHOLDER]` (added in M3-T1; one file each in `data/cards/`, and `tests/unit/test_deck.gd` checks they match).
-  All are allowed in both arenas until M3-T2/M6-T3 decide otherwise. A draw card is never free, so it cannot be replayed forever in one round.
+  All are allowed in both arenas until M6-T3 decides otherwise (M3-T2 kept them all). A draw card is never free, so it cannot be replayed forever in one round.
 
   | Card | Cost | Effect |
   |---|---|---|
@@ -140,6 +140,20 @@ All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-code
   | Quick Draw (`quick_draw`) | 1 | Draw 2 cards |
 - Every card and ability has `allowed_arenas`: `overworld`, `dungeon`, or both. Blocked cards show greyed out
   and cannot be played.
+- Added in M3-T2 `[PLACEHOLDER]` (code: `src/core/card_effects.gd`, tests: `tests/unit/test_card_effects.gd`):
+  - **Round rule** (settles the M1-T6 note that a buff cast on a hero's own turn carried into its next turn): card and
+    ability buffs/debuffs last **N rounds counting the round they are played in**, whoever's turn it is, and end when
+    the last of those rounds ends. "+1 MOV to all allies this round" ends when this round ends, also for the hero who
+    played it (so play Rally before moving); "for 2 rounds" = this round and the next. Defend still ends at the unit's
+    next turn.
+  - Cards are played by the heroes' side during any hero's turn. "Ally"/"enemy" = one living unit the player picks;
+    "all allies"/"all enemies" = every living unit of that side. A down hero cannot be healed or buffed.
+  - Card damage always lands: `X * the target's resistance`, rounded, at least 1. No hit roll, crit, variance, DEF,
+    RES or Defend.
+  - Playing the same buff again refreshes it (new values, longer end) instead of stacking.
+  - **Unit abilities**: an ability is a unit's action for its turn (like an attack, it ends the turn). It uses the
+    same effects and `allowed_arenas` as cards, costs nothing, reaches any unit on the grid, and cannot draw cards.
+    Enemies can have abilities too. Which units get which abilities, and which are overworld-only, is M6-T3's.
 
 ### Overworld
 
@@ -192,7 +206,7 @@ src/core/                       # pure logic, no Nodes, fully tested
   grid.gd, pathfinding.gd       # combat grid + A*
   combat_state.gd               # whole battle state machine
   status_effects.gd             # buffs/debuffs with duration
-  deck.gd, card_effects.gd      # cards
+  deck.gd, card_effects.gd      # cards (effect_data.gd, card_data.gd, ability_data.gd: definitions)
   enemy_ai.gd                   # simple AI
   overworld_state.gd            # map, party position, stamina, day, resources
   game_state.gd                 # everything the save file needs
@@ -310,7 +324,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     only from `equipped` (test: un-equip a card manually and it never appears in battle); draw 5 per round, 3 energy per round; reshuffle when draw pile empty; card count is conserved
     (draw + hand + discard = deck size, checked after every step in a 30-round test); cannot play a card without enough energy.
   - Model: **Opus / high**. Deps: M1-T1.
-- [ ] **M3-T2: Card effects and arena restrictions**
+- [x] **M3-T2: Card effects and arena restrictions**
   - Files: `src/core/card_effects.gd`, `data/cards/*.tres`, `tests/unit/test_card_effects.gd`
   - Acceptance: each of the 6 starter effects has a test showing the exact change to the target;
     a card with `allowed_arenas = [overworld]` is rejected in a dungeon battle; same for unit abilities.
@@ -457,3 +471,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-17: M5-T3 done: `OverworldInput` (`src/scenes/overworld/overworld_input.gd`) replaces the temporary click-to-move: first click previews the path (green steps paid by today's stamina, red beyond, `Cost N` label), second click on the same tile moves, another tile moves the preview, right click/Esc cancels. `OverworldHud` (`src/scenes/ui/overworld_hud.tscn/.gd`) shows day, stamina, Gold/Food/Wood, a feedback line and the End Day button (food, next day, stamina refill via `OverworldState.end_day`). `OverworldView` gained `party`, `state_changed`, `end_day()` and `show_preview()`; the try-out map got an optional `start_resources` (read by `OverworldMapData`, food 18) so End Day does not starve the party at once. 10 new tests (scene: `tests/scene/test_overworld_input.gd`, plus one in `test_overworld_map.gd`; the old follow-camera test now uses two clicks), 333 total pass headless on Godot 4.8 via `tools/run_tests.sh` (13 scripts); rendered once under xvfb with a preview on screen. Next: M5-T4 (Opus/high).
 - 2026-12-17: M2-T2 done: `CombatState` implemented (setup builds the grid from the arena, copies heroes, places both sides; phases SETUP → ROUND_START → UNIT_TURN → ROUND_END → … → VICTORY/DEFEAT with the phase set before its event; move/attack/defend/wait validated with no change, no event and no roll on an illegal request; one turn per living unit per round through `Initiative`; statuses counted at turn start and cleared at the end; every change logged, signalled and returned). `setup` now returns bool and `start` an `ActionResult`. 41 new GUT tests in `tests/unit/test_combat_state.gd` (phase sequence, hand-calculated damage/defend numbers, every illegal move/attack checked against a full state snapshot, 20 seeds of random illegal requests, 10 seeded whole battles with one turn per unit per round), 374 total pass headless on Godot 4.8 after merging main (M5-T2, M5-T3). Next: M2-T3 (enemy AI) and M3-T2 (card effects) both unblocked.
 - 2026-12-17: M2-T3 done: `EnemyAI.choose_actions` implemented (stateless, no dice; optional MOVE from `get_reachable_tiles`, then ATTACK by the `get_attack_targets` range rule from the new tile, else DEFEND). Melee attacks in place when adjacent, else moves toward the nearest hero by walking distance (backward Dijkstra around walls and foes, allies passable). Ranged shoots from range in place, steps away when adjacent (cheapest safe tile it can shoot from, else any safe tile), stays adjacent only when boxed in; prefers non-adjacent targets, then lowest HP. `resolve_profile` lets heroes be AI-driven (for M2-T4). 23 new GUT tests in `tests/unit/test_enemy_ai.gd` (hand-worked moves/targets/damage, walls, allies, modifiers, error cases, and 200 random seeded battles on both arenas with walls and MOV/RNG modifiers: 7529 AI actions, none rejected, every plan checked against CombatState's queries and its profile), 397 total pass headless on Godot 4.8. Next: M2-T4 (full simulated battle test).
+- 2026-12-17: M3-T2 done: `CardEffects` implemented (`is_allowed_in_arena`, `valid_targets`, `can_play`/`apply` for cards on a hero's turn, `can_use_ability`/`use_ability`, `effect_damage` = X * resistance, at least `min_damage`, nothing rolled); new `EffectData` base class shared by `CardData` and new `AbilityData` (`UnitData.abilities`, new `CombatAction.ABILITY` that ends the turn); arena checked before target and rejected with `arena_blocked`, changing nothing. Settled the M1-T6 placeholder: card and ability effects now last N rounds counting the current one (`StatusEffects.apply_for_rounds`/`on_round_end`, removed by `CombatState` when a round ends), so Rally no longer carries into the player's next turn. `CombatState.deck` added (null until M3-T3). 41 new GUT tests in `tests/unit/test_card_effects.gd` (exact change for each of the 6 starter cards, overworld-only card and ability rejected in a dungeon battle) and 6 round-rule tests in `test_status_effects.gd`, 444 total pass headless on Godot 4.8 via `tools/run_tests.sh` (16 scripts) after rebasing on main (M2-T3). Note for M3-T3: a card that downs the last enemy does not end the battle by itself (victory is checked when a turn ends), so `play_card` should check it. Next: M3-T3.

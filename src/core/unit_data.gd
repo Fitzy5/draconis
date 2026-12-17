@@ -14,11 +14,21 @@ const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does no
 @export var attack_power: int = 0 ## "power" in the damage formula for the basic attack (100 = 1x stat).
 ## Damage multiplier per damage type: 0.5 resist, 1.0 normal, 1.5 weak. Missing types are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
+## Abilities this unit can use as its action (data/abilities/*.tres). Empty = attack, defend and wait only.
+@export var abilities: Array[AbilityData] = []
 
 
 ## Damage multiplier this unit takes from a damage type.
 func get_resistance(damage_type: StringName) -> float:
 	return resistances.get(damage_type, NEUTRAL_RESISTANCE)
+
+
+## The ability with this id, or null when the unit does not know it.
+func get_ability(ability_id: StringName) -> AbilityData:
+	for ability: AbilityData in abilities:
+		if ability != null and ability.id == ability_id:
+			return ability
+	return null
 
 
 ## True when the basic attack reaches further than adjacent tiles.
@@ -47,4 +57,14 @@ func validate() -> PackedStringArray:
 			problems.append("resistances: unknown damage type '%s'" % damage_type)
 		elif resistances[damage_type] <= 0.0:
 			problems.append("resistances: %s must be above 0 (got %s)" % [damage_type, resistances[damage_type]])
+	var seen: Dictionary[StringName, bool] = {}
+	for ability: AbilityData in abilities:
+		if ability == null:
+			problems.append("abilities: an entry is empty")
+			continue
+		for problem in ability.validate():
+			problems.append("abilities: %s: %s" % [ability.id, problem])
+		if seen.has(ability.id):
+			problems.append("abilities: '%s' is listed more than once" % ability.id)
+		seen[ability.id] = true
 	return problems
