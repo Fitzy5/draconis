@@ -14,3 +14,8 @@ config/features=PackedStringArray("4.8")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+
+[autoload]
+
+GameManager="*res://src/autoload/game_manager.gd"
+SceneRouter="*res://src/autoload/scene_router.gd"

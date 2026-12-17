@@ -1,7 +1,7 @@
 class_name OverworldHud
 extends CanvasLayer
-## Overworld heads-up display: stamina, day number, Gold / Food / Wood, a feedback line and the
-## End Day button. It only shows OverworldState and asks OverworldView to end the day.
+## Overworld heads-up display: stamina, day number, Gold / Food / Wood, each hero's HP, a feedback line
+## and the End Day button. It only shows OverworldState and asks OverworldView to end the day.
 
 var view: OverworldView
 
@@ -11,6 +11,7 @@ var view: OverworldView
 @onready var food_label: Label = %FoodLabel
 @onready var wood_label: Label = %WoodLabel
 @onready var message_label: Label = %MessageLabel
+@onready var party_label: Label = %PartyLabel
 @onready var end_day_button: Button = %EndDayButton
 
 
@@ -37,6 +38,7 @@ func refresh() -> void:
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
+	party_label.text = describe_party(view.party)
 
 
 func show_message(text: String) -> void:
@@ -49,6 +51,17 @@ func _on_end_day_pressed() -> void:
 		show_message("Cannot end the day")
 		return
 	show_message(describe_day_events(result.events))
+
+
+## One line per hero: "Knight 32 / 40", or "Knight down".
+static func describe_party(party: Array[UnitState]) -> String:
+	var lines: PackedStringArray = []
+	for hero in party:
+		if hero.is_down:
+			lines.append("%s down" % hero.data.display_name)
+		else:
+			lines.append("%s %d / %d" % [hero.data.display_name, hero.current_hp, hero.get_max_hp()])
+	return "\n".join(lines)
 
 
 ## One line about an End Day: the new day, food eaten and who went hungry.

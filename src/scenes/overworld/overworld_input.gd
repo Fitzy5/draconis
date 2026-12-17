@@ -80,5 +80,7 @@ func _move(tile: Vector2i) -> void:
 	for event in result.events:
 		if event["type"] == OverworldState.EVENT_MOVE_CUT:
 			message.emit("Out of stamina, stopped short of the target")
+		elif event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
+			message.emit("Enemies! To battle...")
 		elif event["type"] == OverworldState.EVENT_RESOURCE_COLLECTED:
 			message.emit("Collected %d %s" % [event["amount"], event["resource"]])
