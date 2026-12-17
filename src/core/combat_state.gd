@@ -7,22 +7,34 @@ extends RefCounted
 ##
 ## Phases: SETUP -> ROUND_START -> UNIT_TURN (once per living unit, in Initiative order)
 ##         -> ROUND_END -> ROUND_START ... until VICTORY or DEFEAT.
+## Entering a phase always produces its event, and `phase` is set before that event is emitted,
+## so a listener reads the new phase: ROUND_START = round_started, UNIT_TURN = turn_started,
+## ROUND_END = round_ended, VICTORY/DEFEAT = battle_ended. ROUND_START and ROUND_END pass at once
+## (nothing waits for input there); UNIT_TURN waits for apply_action().
+##
+## A turn [PLACEHOLDER]: at most one MOVE (up to MOV tiles), then exactly one of ATTACK, DEFEND or
+## WAIT, which ends the turn. A unit cannot move after its action, because the action ends the turn.
+## Each living unit gets one turn per round; a unit that goes down before its turn loses it.
+## The battle ends when one side has no living units (checked when a turn ends).
+##
 ## Enemy turns: CombatState never calls the AI. Whoever drives the battle (combat scene, test)
 ## asks EnemyAI.choose_actions() when the active unit is an enemy and applies the result.
 ## Cards (M3-T3) will add `deck` and play_card() here; nothing card-related exists yet.
-## Implemented in M2-T2.
 
 signal event_added(event: Dictionary)
 
 enum Phase { SETUP, ROUND_START, UNIT_TURN, ROUND_END, VICTORY, DEFEAT }
 
+## Tile of a unit that is not on the grid (a hero who starts the battle down).
+const OFF_GRID := Vector2i(-1, -1)
+
 # Event types. Every event is {"type": <one of these>, ...fields listed next to it}.
-const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids
+const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], ascending)
 const EVENT_ROUND_STARTED := &"round_started" # round, order (Array[int])
 const EVENT_TURN_STARTED := &"turn_started" # unit_id
-const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i])
-const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit, crit, amount
-const EVENT_DAMAGED := &"damaged" # unit_id, amount, hp
+const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i], start tile first)
+const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit, crit, amount (rolled damage; 0 on a miss)
+const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP actually lost), hp
 const EVENT_HEALED := &"healed" # unit_id, amount, hp
 const EVENT_WENT_DOWN := &"went_down" # unit_id
 const EVENT_DEFENDED := &"defended" # unit_id
@@ -66,68 +78,385 @@ var event_log: Array[Dictionary] = [] ## Every event so far, in order.
 var rng: Rng
 var rules: RulesConfig
 
-
-## Builds the grid and units from a Setup and places them (heroes on the left, enemies on the
-## right [PLACEHOLDER]). Heroes keep their party unit ids; enemies get ids above every hero id.
-func setup(config: Setup) -> void:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.setup (done in M2-T2) got %s" % config)
+var _is_set_up: bool = false
+var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
-## Leaves SETUP: starts round 1 and the first unit's turn.
-func start() -> void:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.start (done in M2-T2)")
+## Builds the grid and units from a Setup and places them. Heroes keep their party unit ids and are
+## copied (the party is never changed); enemies get ids above every hero id, in Setup order.
+## Placement [PLACEHOLDER]: heroes fill the left columns and enemies the right columns, each column
+## from the middle row outward, skipping blocked tiles. A hero who is already down stays in the
+## battle (for the result) but is not placed (grid_pos = OFF_GRID) and never acts.
+## Returns false and changes nothing on bad input (a programmer error, reported with push_error):
+## missing Rng or rules, unknown arena, no living hero, no enemy, a blocked tile outside the grid,
+## duplicate hero ids, not enough free tiles, or a second call.
+func setup(config: Setup) -> bool:
+	var problem := _check_setup(config)
+	if not problem.is_empty():
+		push_error("CombatState.setup: " + problem)
+		return false
+	var size := config.rules.get_combat_grid_size(config.arena)
+	var new_grid := Grid.new(size.x, size.y)
+	for tile: Vector2i in config.blocked_tiles:
+		new_grid.set_blocked(tile, true)
+
+	var new_units: Dictionary[int, UnitState] = {}
+	var living_heroes: Array[UnitState] = []
+	var highest_hero_id := 0
+	for hero: UnitState in config.heroes:
+		var copy := hero.copy_for_battle()
+		copy.grid_pos = OFF_GRID
+		new_units[copy.unit_id] = copy
+		highest_hero_id = maxi(highest_hero_id, copy.unit_id)
+		if not copy.is_down:
+			living_heroes.append(copy)
+	var enemy_units: Array[UnitState] = []
+	for i in config.enemies.size():
+		var enemy := UnitState.from_data(highest_hero_id + 1 + i, config.enemies[i], Ids.SIDE_ENEMY)
+		new_units[enemy.unit_id] = enemy
+		enemy_units.append(enemy)
+
+	var used: Dictionary[Vector2i, bool] = {}
+	var hero_tiles := _start_tiles(new_grid, living_heroes.size(), true, used)
+	var enemy_tiles := _start_tiles(new_grid, enemy_units.size(), false, used)
+	if hero_tiles.size() < living_heroes.size() or enemy_tiles.size() < enemy_units.size():
+		push_error("CombatState.setup: a %d x %d grid with %d blocked tiles has no room for %d heroes and %d enemies"
+			% [size.x, size.y, config.blocked_tiles.size(), living_heroes.size(), enemy_units.size()])
+		return false
+	for i in living_heroes.size():
+		living_heroes[i].grid_pos = hero_tiles[i]
+	for i in enemy_units.size():
+		enemy_units[i].grid_pos = enemy_tiles[i]
+
+	arena = config.arena
+	grid = new_grid
+	units = new_units
+	rng = config.rng
+	rules = config.rules
+	phase = Phase.SETUP
+	round_number = 0
+	active_unit_id = -1
+	active_has_moved = false
+	_is_set_up = true
+	return true
+
+
+## Leaves SETUP: emits battle_started, starts round 1 and the first unit's turn. Returns the events.
+## Fails, changing nothing, if the battle was not set up (also a push_error) or already started.
+func start() -> ActionResult:
+	if not _is_set_up:
+		push_error("CombatState.start: call setup() first")
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if phase != Phase.SETUP:
+		return ActionResult.failure(ActionResult.ERR_BATTLE_OVER if is_over() else ActionResult.ERR_INVALID_ACTION)
+	_pending = []
+	var ids: Array[int] = []
+	ids.assign(units.keys())
+	ids.sort()
+	_emit({"type": EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
+	_start_round()
+	return _finish_call()
 
 
 ## Validates and applies one action for the active unit. An illegal action returns a failed
-## ActionResult and changes nothing. Ending a turn advances to the next unit, round or outcome.
+## ActionResult and changes nothing (no event, no roll). Ending a turn advances to the next unit,
+## round or outcome; all of it is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.apply_action (done in M2-T2) got %s" % action)
-	return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var error := _check_action(action)
+	if error != ActionResult.ERR_NONE:
+		return ActionResult.failure(error)
+	_pending = []
+	var unit := units[action.unit_id]
+	match action.type:
+		CombatAction.MOVE:
+			_do_move(unit, action.tile)
+		CombatAction.ATTACK:
+			_do_attack(unit, units[action.target_id])
+		CombatAction.DEFEND:
+			unit.statuses.apply_defend(unit, rules)
+			_emit({"type": EVENT_DEFENDED, "unit_id": unit.unit_id})
+			_emit({"type": EVENT_STATUS_ADDED, "unit_id": unit.unit_id, "kind": StatusEffects.DEFEND,
+				"turns": unit.statuses.get_turns_left(StatusEffects.DEFEND)})
+		CombatAction.WAIT:
+			_emit({"type": EVENT_WAITED, "unit_id": unit.unit_id})
+	if action.ends_turn():
+		_end_turn()
+	return _finish_call()
 
 
+## The unit whose turn it is, or null outside UNIT_TURN.
 func get_active_unit() -> UnitState:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_active_unit (done in M2-T2)")
-	return null
+	if phase != Phase.UNIT_TURN:
+		return null
+	return units.get(active_unit_id)
 
 
 ## Units of one side, by ascending unit id. Includes downed units only if include_down.
 func get_units_on_side(side: StringName, include_down: bool = false) -> Array[UnitState]:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_units_on_side (done in M2-T2) got %s %s" % [side, include_down])
-	return []
+	var result: Array[UnitState] = []
+	for unit: UnitState in _units_by_id():
+		if unit.side == side and (include_down or not unit.is_down):
+			result.append(unit)
+	return result
 
 
 ## The living unit on a tile, or null.
 func get_unit_at(tile: Vector2i) -> UnitState:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_unit_at (done in M2-T2) got %s" % tile)
+	for unit: UnitState in units.values():
+		if not unit.is_down and unit.grid_pos == tile:
+			return unit
 	return null
 
 
-## Tiles the unit could move to now, with their cost. Empty if it already moved this turn.
+## Tiles the unit could move to with its MOV, mapped to their cost. Allies can be passed but not
+## ended on; enemies and walls block. Empty for an unknown or down unit, once the battle is over,
+## and for the active unit once it has moved this turn. For a unit that is not active this is the
+## range it would have on its turn (for previews); only the active unit can actually move.
 func get_reachable_tiles(unit_id: int) -> Dictionary[Vector2i, int]:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_reachable_tiles (done in M2-T2) got %d" % unit_id)
-	return {}
+	var unit: UnitState = units.get(unit_id)
+	if unit == null or unit.is_down or is_over() or grid == null:
+		return {}
+	if unit_id == active_unit_id and active_has_moved:
+		return {}
+	var blockers := _occupied_tiles(unit)
+	return Pathfinding.reachable_tiles(grid, unit.grid_pos, unit.get_stat(Ids.STAT_MOV),
+		blockers["impassable"], blockers["no_stop"])
 
 
-## Ids of enemy units the unit could attack from its current tile.
+## Ids of living enemy units (of the other side) the unit could attack from its current tile,
+## ascending. Range is the unit's RNG stat with modifiers, ignoring walls. Empty for an unknown or
+## down unit and once the battle is over.
 func get_attack_targets(unit_id: int) -> Array[int]:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_attack_targets (done in M2-T2) got %d" % unit_id)
-	return []
+	var result: Array[int] = []
+	var unit: UnitState = units.get(unit_id)
+	if unit == null or unit.is_down or is_over() or grid == null:
+		return result
+	var reach := unit.get_stat(Ids.STAT_ATTACK_RANGE)
+	for other: UnitState in _units_by_id():
+		if other.side != unit.side and not other.is_down \
+				and grid.is_in_range(unit.grid_pos, other.grid_pos, reach):
+			result.append(other.unit_id)
+	return result
 
 
 func is_over() -> bool:
 	return phase == Phase.VICTORY or phase == Phase.DEFEAT
 
 
-## Summary for GameState. Only valid once is_over().
+## Summary for GameState. Only valid once is_over(); before that it reports an error and returns null.
 func get_result() -> Result:
-	# STUB M1-T1 -> M2-T2
-	push_error("STUB M1-T1: CombatState.get_result (done in M2-T2)")
-	return null
+	if not is_over():
+		push_error("CombatState.get_result: the battle is not over")
+		return null
+	var result := Result.new()
+	result.outcome = Ids.SIDE_HERO if phase == Phase.VICTORY else Ids.SIDE_ENEMY
+	result.rounds = round_number
+	for unit: UnitState in _units_by_id():
+		if unit.side == Ids.SIDE_HERO:
+			result.hero_hp[unit.unit_id] = unit.current_hp
+		elif unit.is_down:
+			result.defeated_enemies.append(unit.data as EnemyData)
+	return result
+
+
+# --- Flow -----------------------------------------------------------------------------------
+
+func _start_round() -> void:
+	round_number += 1
+	phase = Phase.ROUND_START
+	initiative.start_round(_units_by_id(), rng, rules)
+	_emit({"type": EVENT_ROUND_STARTED, "round": round_number, "order": initiative.order.duplicate()})
+	_next_turn()
+
+
+## Hands the turn to the next unit in initiative order, or ends the round when nobody is left.
+func _next_turn() -> void:
+	var next_id := initiative.next_unit(units)
+	if next_id < 0:
+		phase = Phase.ROUND_END
+		_emit({"type": EVENT_ROUND_ENDED, "round": round_number})
+		_start_round()
+		return
+	var unit := units[next_id]
+	phase = Phase.UNIT_TURN
+	active_unit_id = next_id
+	active_has_moved = false
+	_emit({"type": EVENT_TURN_STARTED, "unit_id": next_id})
+	for kind: StringName in unit.statuses.on_owner_turn_start(unit):
+		_emit({"type": EVENT_STATUS_REMOVED, "unit_id": next_id, "kind": kind})
+
+
+func _end_turn() -> void:
+	_emit({"type": EVENT_TURN_ENDED, "unit_id": active_unit_id})
+	active_unit_id = -1
+	active_has_moved = false
+	var heroes_left := not get_units_on_side(Ids.SIDE_HERO).is_empty()
+	var enemies_left := not get_units_on_side(Ids.SIDE_ENEMY).is_empty()
+	if heroes_left and enemies_left:
+		_next_turn()
+		return
+	phase = Phase.VICTORY if heroes_left else Phase.DEFEAT
+	# Buffs and Defend never outlive the battle.
+	for unit: UnitState in _units_by_id():
+		for kind: StringName in unit.statuses.clear(unit):
+			_emit({"type": EVENT_STATUS_REMOVED, "unit_id": unit.unit_id, "kind": kind})
+	_emit({"type": EVENT_BATTLE_ENDED, "outcome": Ids.SIDE_HERO if heroes_left else Ids.SIDE_ENEMY})
+
+
+# --- Actions --------------------------------------------------------------------------------
+
+## ERR_NONE when the action is legal now, else the reason. Reads state only.
+func _check_action(action: CombatAction) -> StringName:
+	if action == null or not CombatAction.TYPES.has(action.type):
+		return ActionResult.ERR_INVALID_ACTION
+	if is_over():
+		return ActionResult.ERR_BATTLE_OVER
+	if phase != Phase.UNIT_TURN:
+		return ActionResult.ERR_INVALID_ACTION
+	var unit: UnitState = units.get(action.unit_id)
+	if unit == null:
+		return ActionResult.ERR_UNKNOWN_UNIT
+	if unit.is_down:
+		return ActionResult.ERR_UNIT_DOWN
+	if action.unit_id != active_unit_id:
+		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	match action.type:
+		CombatAction.MOVE:
+			if active_has_moved:
+				return ActionResult.ERR_ALREADY_MOVED
+			if not get_reachable_tiles(unit.unit_id).has(action.tile):
+				return ActionResult.ERR_TILE_UNREACHABLE
+		CombatAction.ATTACK:
+			var target: UnitState = units.get(action.target_id)
+			if target == null or target.is_down or target.side == unit.side:
+				return ActionResult.ERR_INVALID_TARGET
+			if not get_attack_targets(unit.unit_id).has(target.unit_id):
+				return ActionResult.ERR_OUT_OF_RANGE
+	return ActionResult.ERR_NONE
+
+
+func _do_move(unit: UnitState, destination: Vector2i) -> void:
+	var blockers := _occupied_tiles(unit)
+	var path := Pathfinding.find_path(grid, unit.grid_pos, destination, blockers["impassable"], blockers["no_stop"])
+	unit.grid_pos = destination
+	active_has_moved = true
+	_emit({"type": EVENT_MOVED, "unit_id": unit.unit_id, "path": path})
+
+
+func _do_attack(attacker: UnitState, target: UnitState) -> void:
+	var distance := grid.distance(attacker.grid_pos, target.grid_pos)
+	var roll := Damage.roll_attack(attacker, target, attacker.data.attack_power,
+		attacker.data.attack_damage_type, distance, rng, rules)
+	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
+		"hit": roll.hit, "crit": roll.crit, "amount": roll.amount})
+	if not roll.hit:
+		return
+	var lost := target.take_damage(roll.amount)
+	_emit({"type": EVENT_DAMAGED, "unit_id": target.unit_id, "amount": lost, "hp": target.current_hp})
+	if target.is_down:
+		_emit({"type": EVENT_WENT_DOWN, "unit_id": target.unit_id})
+
+
+# --- Helpers --------------------------------------------------------------------------------
+
+func _emit(event: Dictionary) -> void:
+	event_log.append(event)
+	_pending.append(event)
+	event_added.emit(event)
+
+
+func _finish_call() -> ActionResult:
+	var events := _pending
+	_pending = []
+	return ActionResult.success(events)
+
+
+## Every unit, by ascending unit id (a fixed order, so seeds reproduce).
+func _units_by_id() -> Array[UnitState]:
+	var ids: Array[int] = []
+	ids.assign(units.keys())
+	ids.sort()
+	var result: Array[UnitState] = []
+	for id in ids:
+		result.append(units[id])
+	return result
+
+
+## Tiles of other living units as seen by `mover`: {"impassable": enemy tiles, "no_stop": ally tiles}.
+func _occupied_tiles(mover: UnitState) -> Dictionary:
+	var impassable: Dictionary[Vector2i, bool] = {}
+	var no_stop: Dictionary[Vector2i, bool] = {}
+	for other: UnitState in units.values():
+		if other == mover or other.is_down:
+			continue
+		if other.side == mover.side:
+			no_stop[other.grid_pos] = true
+		else:
+			impassable[other.grid_pos] = true
+	return {"impassable": impassable, "no_stop": no_stop}
+
+
+## Up to `count` free start tiles: columns from the left (heroes) or right (enemies), each column
+## from the middle row outward, skipping blocked and already used tiles. Marks them used.
+static func _start_tiles(on_grid: Grid, count: int, from_left: bool, used: Dictionary[Vector2i, bool]) -> Array[Vector2i]:
+	var rows: Array[int] = []
+	for y in on_grid.height:
+		rows.append(y)
+	var middle_twice := on_grid.height - 1
+	rows.sort_custom(func(a: int, b: int) -> bool:
+		var da := absi(2 * a - middle_twice)
+		var db := absi(2 * b - middle_twice)
+		return da < db if da != db else a < b)
+	var tiles: Array[Vector2i] = []
+	for i in on_grid.width:
+		var x := i if from_left else on_grid.width - 1 - i
+		for y: int in rows:
+			if tiles.size() == count:
+				return tiles
+			var tile := Vector2i(x, y)
+			if on_grid.is_blocked(tile) or used.has(tile):
+				continue
+			used[tile] = true
+			tiles.append(tile)
+	return tiles
+
+
+## Empty when the Setup is usable, else the problem.
+func _check_setup(config: Setup) -> String:
+	if _is_set_up:
+		return "already set up; use a new CombatState for each battle"
+	if config == null:
+		return "config is null"
+	if config.rng == null:
+		return "rng is missing"
+	if config.rules == null:
+		return "rules are missing"
+	if not Ids.ARENAS.has(config.arena):
+		return "unknown arena '%s'" % config.arena
+	var size := config.rules.get_combat_grid_size(config.arena)
+	if size.x < 1 or size.y < 1:
+		return "the %s grid size %s is empty" % [config.arena, size]
+	var seen: Dictionary[int, bool] = {}
+	var any_living := false
+	for hero: UnitState in config.heroes:
+		if hero == null or hero.data == null:
+			return "a hero is missing"
+		if hero.side != Ids.SIDE_HERO:
+			return "hero %d is on side '%s'" % [hero.unit_id, hero.side]
+		if hero.unit_id < 1:
+			return "hero unit ids must be at least 1 (got %d)" % hero.unit_id
+		if seen.has(hero.unit_id):
+			return "hero unit id %d appears twice" % hero.unit_id
+		seen[hero.unit_id] = true
+		any_living = any_living or not hero.is_down
+	if not any_living:
+		return "no living hero"
+	if config.enemies.is_empty():
+		return "no enemies"
+	for enemy: EnemyData in config.enemies:
+		if enemy == null or enemy.stats == null:
+			return "an enemy definition is missing"
+	for tile: Vector2i in config.blocked_tiles:
+		if tile.x < 0 or tile.y < 0 or tile.x >= size.x or tile.y >= size.y:
+			return "blocked tile %s is outside the %d x %d grid" % [tile, size.x, size.y]
+	return ""
