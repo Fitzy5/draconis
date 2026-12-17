@@ -128,6 +128,10 @@ All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-code
 - Party has `stamina` (movement points). Default 20 per day. Moving 1 tile costs terrain cost
   (grass 1, forest 2, swamp 3, water/mountain impassable).
 - **End day** button: stamina refills, each hero eats 1 Food. No food = each hero loses 10% max HP.
+  Added in M5-T1 `[PLACEHOLDER]`: stamina is set to the daily amount (unused stamina is lost); heroes eat in party
+  order while food lasts; down heroes neither eat nor starve; starvation (rounded, at least 1 HP) can down a hero.
+- Paths take the cheapest total stamina, 4 directions. Paths go around map objects, so walking into an object
+  always stops on it; walking onto a resource pile collects it.
 - Map objects: resource piles (pick up once), enemy groups (walk into = combat), dungeon entrances,
   one town (rest and buy cards, later).
 
@@ -332,7 +336,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
 
 ### M5: Overworld
 
-- [ ] **M5-T1: Overworld state (logic)**
+- [x] **M5-T1: Overworld state (logic)**
   - Files: `src/core/overworld_state.gd`, `tests/unit/test_overworld.gd`
   - Acceptance: tile map with terrain costs; party moves along a path and spends stamina; cannot move with
     insufficient stamina (path is cut at the last affordable tile); End Day refills stamina and eats food;
@@ -428,3 +432,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M1-T4 done: `Damage.roll_attack` and `expected_damage` implemented in `src/core/damage.gd` (all numbers from `data/rules/default_rules.tres`; roll order hit, variance, crit; a miss uses one roll); 25 new GUT tests in `tests/unit/test_damage.gd` with 16 hand-calculated seeded cases (physical, fire weak, ice resist, lightning weak, two crits, melee miss, ranged-only miss, min damage from negative raw and from rounding to 0, ranged adjacent half, melee adjacent not halved, all modifiers together, power scaling, buffs and Defend count), 93 total pass headless on Godot 4.8. Next: M1-T5.
 - 2026-12-16: M1-T5 done: `Initiative` implemented in `src/core/initiative.gd` (`start_round` rolls die from rules + SPD with modifiers for living units in unit id order, `sort_order` with total > SPD > hero > lower id, `next_unit` skips units that are down or gone, `remaining`, new `is_round_over`); 33 new GUT tests in `tests/unit/test_initiative.gd` (fixed-roll sorts, one test per tie-break, seeded rounds with rolls in comments, down at round start, down mid-round, re-roll each round, bad input), 126 total pass headless on Godot 4.8. Next: M1-T6.
 - 2026-12-17: M1-T6 done: `StatusEffects` implemented in `src/core/status_effects.gd` (`apply` for N of the owner's turns, same kind refreshes with the new values and the longer duration instead of stacking [PLACEHOLDER], `apply_defend` with `defend_multiplier` on DEF and RES until the owner's next turn, `on_owner_turn_start` removes expired effects then counts the turn and returns the kinds removed, `remove`, `clear`, `get_turns_left`, owner check); an effect for N turns covers the owner's next N turns, so +5 ATK for 2 is on for turns 1 and 2 and gone at turn 3; 37 new GUT tests in `tests/unit/test_status_effects.gd` (acceptance cases, seeded initiative battle, refresh rules, debuffs, Defend vs damage, clear, bad input), 163 total pass headless on Godot 4.8. M1 is complete. Next: M2-T1.
+- 2026-12-17: M5-T1 done: `OverworldState` implemented in `src/core/overworld_state.gd` (map from terrain with costs from `default_rules.tres`, `place_party`, `add_object`, `preview_path`, `move_party` cut at the last affordable tile with step events, resource piles collected on arrival, `pick_up`, `end_day` refilling stamina to 20, eating 1 food per living hero and applying 10% max HP starvation, `add_resource`); own Dijkstra path search so it does not wait for M2-T1; 58 new GUT tests in `tests/unit/test_overworld.gd` (hand-calculated path costs, cuts, objects, piles, food and starvation for the 6-hero party, numbers from data), 221 total pass headless on Godot 4.8. Next for the overworld: M5-T2.
