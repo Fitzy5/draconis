@@ -7,12 +7,15 @@ extends Node3D
 ## shows stamina, day, resources and party HP and has the End Day button.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game (starting one if
 ## there is none); then stopping on an enemy group emits enemy_group_reached once the walk has ended, and
-## GameManager opens the battle (M5-T4).
+## GameManager opens the battle (M5-T4); stopping on a dungeon entrance emits dungeon_entrance_reached and
+## GameManager opens the dungeon (M6-T1).
 
 ## Sent after the state changed (a move, End Day, a new state shown) so the HUD can refresh.
 signal state_changed
 ## The party stopped on an enemy group (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
+## The party stopped on a dungeon entrance (sent when the walk animation ends).
+signal dungeon_entrance_reached(object_id: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const STEP_SECONDS := 0.18 ## How long the party marker takes for one tile.
@@ -122,9 +125,12 @@ func play_events(events: Array[Dictionary]) -> void:
 	_move_tween = create_tween()
 	var any_step := false
 	var reached_group := -1
+	var reached_entrance := -1
 	for event in events:
 		if event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
 			reached_group = event["object_id"]
+		if event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
+			reached_entrance = event["object_id"]
 		if event["type"] == OverworldState.EVENT_PARTY_STEP:
 			var tile: Vector2i = event["to"]
 			var goal := _stand_position(tile, PARTY_SIZE.y)
@@ -134,6 +140,8 @@ func play_events(events: Array[Dictionary]) -> void:
 		camera_rig.follow(_party_marker)
 	if reached_group != -1:
 		_move_tween.finished.connect(func() -> void: enemy_group_reached.emit(reached_group))
+	if reached_entrance != -1:
+		_move_tween.finished.connect(func() -> void: dungeon_entrance_reached.emit(reached_entrance))
 	refresh_objects()
 	state_changed.emit()
 

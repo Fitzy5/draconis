@@ -5,7 +5,7 @@ extends RefCounted
 ## GameManager (autoload) holds exactly one GameState. Scenes read it and call its methods;
 ## SceneRouter swaps scenes. The battle handoff goes through begin_encounter/apply_combat_result
 ## so HP, loot and removed enemies are written back in one place.
-## Implemented in M5-T4 (extended by M6 and M7-T1).
+## Implemented in M5-T4 (dungeons: enter_dungeon / leave_dungeon in M6-T1; extended by M6-T2 and M7-T1).
 ##
 ## Battle handoff (M5-T4):
 ##   1. begin_encounter() checks the enemy group (or dungeon encounter), records pending_encounter and
@@ -158,6 +158,55 @@ func get_enemy_group(object_id: int) -> Array[StringName]:
 	for enemy_id in entry["enemies"]:
 		ids.append(StringName(enemy_id))
 	return ids
+
+
+## Dungeon id of an overworld dungeon entrance, or empty when object_id is not one.
+func get_dungeon_entrance(object_id: int) -> StringName:
+	var entry: Dictionary = overworld.objects.get(object_id, {})
+	if entry.get("type") != Ids.OBJECT_DUNGEON_ENTRANCE:
+		return &""
+	return StringName(entry["dungeon_id"])
+
+
+## Goes into the dungeon behind an overworld entrance (M6-T1): the party must be on the entrance tile, on
+## the overworld, with no battle pending and not wiped, and `layout` must be that entrance's valid dungeon.
+## Sets `dungeon` (player at the layout's start, facing its start_facing; entrance_tile = the party tile)
+## and location = DUNGEON. The overworld is left as it is. Returns false and changes nothing otherwise.
+func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
+	if location != Location.OVERWORLD or not pending_encounter.is_empty():
+		push_error("GameState.enter_dungeon: only from the overworld with no battle pending")
+		return false
+	if is_party_wiped():
+		push_error("GameState.enter_dungeon: the party is wiped")
+		return false
+	var dungeon_id := get_dungeon_entrance(object_id)
+	if dungeon_id == &"":
+		push_error("GameState.enter_dungeon: %d is not a dungeon entrance" % object_id)
+		return false
+	if overworld.objects[object_id]["tile"] != overworld.party_tile:
+		push_error("GameState.enter_dungeon: the party is not on entrance %d" % object_id)
+		return false
+	if layout == null or not layout.is_valid() or layout.id != dungeon_id:
+		push_error("GameState.enter_dungeon: entrance %d needs a valid layout of '%s'" % [object_id, dungeon_id])
+		return false
+	dungeon = DungeonState.new()
+	dungeon.enter(dungeon_id, overworld.party_tile, layout.start_position(), layout.start_yaw)
+	location = Location.DUNGEON
+	return true
+
+
+## Leaves the dungeon (M6-T1): the party goes back to the entrance tile on the overworld (no stamina is
+## spent), `dungeon` becomes null and location = OVERWORLD. Returns false and changes nothing when not in
+## a dungeon or a battle is pending.
+func leave_dungeon() -> bool:
+	if location != Location.DUNGEON or dungeon == null or not pending_encounter.is_empty():
+		push_error("GameState.leave_dungeon: not in a dungeon, or a battle is pending")
+		return false
+	if not overworld.place_party(dungeon.entrance_tile):
+		return false
+	dungeon = null
+	location = Location.OVERWORLD
+	return true
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
