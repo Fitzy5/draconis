@@ -1,11 +1,15 @@
 class_name Grid
 extends RefCounted
 ## A rectangular tile grid: size, blocked tiles and per-tile movement cost. Used for the battle
-## grid (cost 1 everywhere) and by OverworldState (cost from terrain).
+## grid (cost 1 everywhere; 10x8 on the overworld, 6x5 in dungeons, sizes in RulesConfig) and by
+## OverworldState (cost from terrain).
 ## Square grid [PLACEHOLDER]: only neighbors() and distance() know the shape, so a hex grid can
 ## replace this class without changing callers. Units are not stored here: occupancy is passed
 ## to Pathfinding by the caller.
-## Implemented in M2-T1.
+## Tiles are Vector2i(x, y) with 0 <= x < width and 0 <= y < height.
+
+## Steps to the 4 neighbours of a square tile, in the order neighbors() returns them.
+const _SQUARE_STEPS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 
 var width: int = 0
 var height: int = 0
@@ -14,56 +18,85 @@ var _costs: Dictionary[Vector2i, int] = {} ## Tiles not listed cost 1.
 
 
 func _init(grid_width: int = 0, grid_height: int = 0) -> void:
-	width = grid_width
-	height = grid_height
+	if grid_width < 0 or grid_height < 0:
+		push_error("Grid: size must not be negative (got %d x %d)" % [grid_width, grid_height])
+	width = maxi(grid_width, 0)
+	height = maxi(grid_height, 0)
 
 
 func in_bounds(tile: Vector2i) -> bool:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.in_bounds (done in M2-T1) got %s" % tile)
-	return false
+	return tile.x >= 0 and tile.y >= 0 and tile.x < width and tile.y < height
 
 
+## Marks a tile as a wall/impassable (true) or clear (false). The tile must be in bounds.
 func set_blocked(tile: Vector2i, blocked: bool) -> void:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.set_blocked (done in M2-T1) got %s %s" % [tile, blocked])
+	if not in_bounds(tile):
+		push_error("Grid.set_blocked: tile %s is outside the %d x %d grid" % [tile, width, height])
+		return
+	if blocked:
+		_blocked[tile] = true
+	else:
+		_blocked.erase(tile)
 
 
 ## True for walls/impassable terrain and for tiles outside the grid.
 func is_blocked(tile: Vector2i) -> bool:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.is_blocked (done in M2-T1) got %s" % tile)
-	return true
+	return not in_bounds(tile) or _blocked.has(tile)
 
 
+## Sets the cost to enter a tile. Must be at least 1 (use set_blocked for impassable tiles), so
+## Pathfinding can use distance() as a lower bound of the cost.
 func set_cost(tile: Vector2i, cost: int) -> void:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.set_cost (done in M2-T1) got %s %d" % [tile, cost])
+	if not in_bounds(tile):
+		push_error("Grid.set_cost: tile %s is outside the %d x %d grid" % [tile, width, height])
+		return
+	if cost < 1:
+		push_error("Grid.set_cost: cost must be at least 1 (got %d for %s); use set_blocked for impassable tiles" % [cost, tile])
+		return
+	if cost == 1:
+		_costs.erase(tile)
+	else:
+		_costs[tile] = cost
 
 
-## Cost to enter the tile.
+## Cost to enter the tile (1 unless set_cost changed it). The tile must be in bounds.
 func get_cost(tile: Vector2i) -> int:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.get_cost (done in M2-T1) got %s" % tile)
-	return 0
+	if not in_bounds(tile):
+		push_error("Grid.get_cost: tile %s is outside the %d x %d grid" % [tile, width, height])
+		return 0
+	return _costs.get(tile, 1)
 
 
-## In-bounds tiles one step away (4 directions on the square grid).
+## In-bounds tiles one step away (4 directions on the square grid: right, down, left, up).
+## Blocked tiles are included; callers check is_blocked().
 func neighbors(tile: Vector2i) -> Array[Vector2i]:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.neighbors (done in M2-T1) got %s" % tile)
-	return []
+	var result: Array[Vector2i] = []
+	for step: Vector2i in _SQUARE_STEPS:
+		var next := tile + step
+		if in_bounds(next):
+			result.append(next)
+	return result
 
 
 ## Steps between two tiles ignoring obstacles (Manhattan on the square grid). Used for attack range.
 func distance(from: Vector2i, to: Vector2i) -> int:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.distance (done in M2-T1) got %s %s" % [from, to])
-	return 0
+	return absi(from.x - to.x) + absi(from.y - to.y)
 
 
-## In-bounds tiles within `max_distance` of center (center excluded).
+## True if `to` is between 1 and `max_distance` steps from `from`, ignoring obstacles.
+## Attack range check: range 1 = melee (adjacent tiles only). A unit is never in range of its own tile.
+func is_in_range(from: Vector2i, to: Vector2i, max_distance: int) -> bool:
+	var steps := distance(from, to)
+	return steps >= 1 and steps <= max_distance
+
+
+## In-bounds tiles within `max_distance` of center (center excluded), in row order (y, then x).
+## Blocked tiles are included: range ignores obstacles.
 func tiles_in_range(center: Vector2i, max_distance: int) -> Array[Vector2i]:
-	# STUB M1-T1 -> M2-T1
-	push_error("STUB M1-T1: Grid.tiles_in_range (done in M2-T1) got %s %d" % [center, max_distance])
-	return []
+	var result: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var tile := Vector2i(x, y)
+			if is_in_range(center, tile, max_distance):
+				result.append(tile)
+	return result
