@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"sunder"
 display_name = "Sunder"
-description = "-3 DEF to an enemy for 2 rounds."
+description = "-3 DEF to an enemy for 2 rounds (this round and the next)."
 cost = 1
 effect = &"modify_stat"
 target = &"enemy"

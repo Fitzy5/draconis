@@ -2,18 +2,20 @@ class_name CombatAction
 extends RefCounted
 ## One command for CombatState.apply_action(). Sent by the combat scene (player input),
 ## by EnemyAI, and by test drivers. It is only a request: CombatState validates it.
-## A turn is: at most one MOVE, then exactly one of ATTACK, DEFEND or WAIT (which ends the turn).
+## A turn is: at most one MOVE, then exactly one of ATTACK, ABILITY, DEFEND or WAIT (which ends the turn).
 
 const MOVE := &"move"
 const ATTACK := &"attack"
 const DEFEND := &"defend"
 const WAIT := &"wait"
-const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT]
+const ABILITY := &"ability"
+const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT, ABILITY]
 
 var type: StringName = &""
 var unit_id: int = -1 ## Who acts.
 var tile := Vector2i.ZERO ## MOVE: destination tile.
-var target_id: int = -1 ## ATTACK: unit attacked.
+var target_id: int = -1 ## ATTACK: unit attacked. ABILITY: the chosen unit (ignored for all_* targets).
+var ability_id: StringName = &"" ## ABILITY: id of one of the unit's abilities (UnitData.abilities).
 
 
 static func move(actor_id: int, destination: Vector2i) -> CombatAction:
@@ -28,6 +30,15 @@ static func attack(actor_id: int, target_unit_id: int) -> CombatAction:
 	var action := CombatAction.new()
 	action.type = ATTACK
 	action.unit_id = actor_id
+	action.target_id = target_unit_id
+	return action
+
+
+static func ability(actor_id: int, used_ability_id: StringName, target_unit_id: int = -1) -> CombatAction:
+	var action := CombatAction.new()
+	action.type = ABILITY
+	action.unit_id = actor_id
+	action.ability_id = used_ability_id
 	action.target_id = target_unit_id
 	return action
 
@@ -51,6 +62,9 @@ func ends_turn() -> bool:
 	return type != MOVE
 
 
-## Plain dictionary form, for logs and test messages.
+## Plain dictionary form, for logs and test messages. ability_id is only listed for ABILITY.
 func to_dict() -> Dictionary:
-	return {"type": type, "unit_id": unit_id, "tile": tile, "target_id": target_id}
+	var result := {"type": type, "unit_id": unit_id, "tile": tile, "target_id": target_id}
+	if type == ABILITY:
+		result["ability_id"] = ability_id
+	return result

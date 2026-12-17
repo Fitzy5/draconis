@@ -10,7 +10,7 @@ the Godot Inspector or by hand, and is checked by that class's `validate()` when
 | `heroes/` | hero | `UnitData` | M1-T3 (numbers: ROADMAP section 2, "Starting stats") |
 | `enemies/` | enemy type | `EnemyData` | M1-T3 (numbers: ROADMAP section 2, "Starting stats") |
 | `cards/` | card type | `CardData` | M3-T1 (six starter cards: ROADMAP section 2, "Starter cards"), M3-T2, M6-T3 |
-| `abilities/` | unit ability | defined in M3-T2 / M6-T3 | M6-T3 |
+| `abilities/` | unit ability | `AbilityData` (format: M3-T2, see below) | M6-T3 |
 | `maps/` | overworld map (`.json`, see below) | `OverworldMapData` | M5-T2 |
 | `dungeons/` | dungeon | defined in M6-T1 | M6-T1 |
 
@@ -107,7 +107,8 @@ formats, not of this file.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
-One card has exactly one effect [PLACEHOLDER].
+One card has exactly one effect [PLACEHOLDER]. The effect fields below (everything but `cost`) live in the
+shared base class `EffectData`, which unit abilities use too (see "Abilities" below).
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
@@ -119,7 +120,7 @@ One card has exactly one effect [PLACEHOLDER].
 | `target` | StringName | who it affects | depends on effect, table below |
 | `amount` | int | X | depends on effect, table below |
 | `stat` | StringName | stat changed | `modify_stat` only; one of the `Stats` field names |
-| `duration_rounds` | int | how many of the target's turns it lasts | `modify_stat` only; at least 1 |
+| `duration_rounds` | int | how many rounds it lasts, counting the round it is played in (1 = until this round ends) | `modify_stat` only; at least 1 |
 | `damage_type` | StringName | damage type | `damage` only; one of the damage types |
 | `allowed_arenas` | Array[StringName] | where it can be played | not empty, each `overworld` or `dungeon`, no repeats; default both |
 
@@ -127,7 +128,7 @@ One card has exactly one effect [PLACEHOLDER].
 |---|---|---|
 | `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | change to the stat, not 0 (negative = debuff) |
 | `heal` | `ally`, `all_allies` | HP restored, at least 1 |
-| `damage` | `enemy`, `all_enemies` | damage dealt, at least 1 (how resistances apply is decided in M3-T2) |
+| `damage` | `enemy`, `all_enemies` | damage dealt, at least 1: each target takes round(X * its resistance), at least `min_damage`; no roll, DEF or RES |
 | `draw` | `none` | cards drawn, at least 1 |
 
 The six starter effects from ROADMAP section 2 in this format:
@@ -161,6 +162,44 @@ stat = &"mov"
 duration_rounds = 1
 allowed_arenas = Array[StringName]([&"overworld"])
 ```
+
+What each effect does in battle is `CardEffects` (`src/core/card_effects.gd`). `ally` and `enemy` mean one living
+unit chosen by the player; a `modify_stat` effect is a status of kind `<stat>_up` or `<stat>_down`, so playing the
+same buff again refreshes it instead of stacking. A card blocked in the battle's arena is rejected with
+`arena_blocked`.
+
+## Abilities: `AbilityData` (`data/abilities/*.tres`)
+
+A unit ability is an action a unit takes on its turn instead of attacking (it ends the turn). It uses exactly
+the effect fields of a card (`id`, `display_name`, `description`, `effect`, `target`, `amount`, `stat`,
+`duration_rounds`, `damage_type`, `allowed_arenas`) with the same rules, plus:
+
+- no `cost` (abilities are free [PLACEHOLDER]);
+- `effect = draw` is not allowed (only the party's cards draw cards);
+- `ally` / `enemy` are seen from the user's side, so an enemy can use the same ability against the heroes;
+- no range: an ability reaches any unit on the grid [PLACEHOLDER].
+
+The file uses `script_class="AbilityData"` and points at `res://src/core/ability_data.gd`. A unit lists the
+abilities it knows in its own file as `abilities` (heroes and enemies alike), an array of ability resources:
+
+```
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"war_chant"
+display_name = "War Chant"
+description = "+2 ATK to all allies this round. Overworld only."
+effect = &"modify_stat"
+target = &"all_allies"
+amount = 2
+stat = &"atk"
+duration_rounds = 1
+allowed_arenas = Array[StringName]([&"overworld"])
+```
+
+and in the unit file: `abilities = Array[ExtResource("<AbilityData script>")]([ExtResource("<ability file>")])`
+(easiest through the Godot Inspector). `UnitData.validate()` checks every listed ability and rejects repeats.
 
 ## Rules: `RulesConfig` (`data/rules/default_rules.tres`)
 
