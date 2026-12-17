@@ -120,6 +120,17 @@ All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-code
   Empty draw pile = shuffle discard into draw pile.
 - Card effects (starter set): `+X ATK to an ally for N rounds`, `-X DEF to an enemy for N rounds`,
   `heal ally X`, `deal X fire damage to enemy`, `+1 MOV to all allies this round`, `draw 2 cards`.
+- Starter cards `[PLACEHOLDER]` (added in M3-T1; one file each in `data/cards/`, and `tests/unit/test_deck.gd` checks they match).
+  All are allowed in both arenas until M3-T2/M6-T3 decide otherwise. A draw card is never free, so it cannot be replayed forever in one round.
+
+  | Card | Cost | Effect |
+  |---|---|---|
+  | Battle Cry (`battle_cry`) | 1 | +3 ATK to an ally for 2 rounds |
+  | Sunder (`sunder`) | 1 | -3 DEF to an enemy for 2 rounds |
+  | Mend (`mend`) | 1 | Heal an ally 10 HP |
+  | Fire Bolt (`fire_bolt`) | 2 | Deal 8 fire damage to an enemy |
+  | Rally (`rally`) | 2 | +1 MOV to all allies this round |
+  | Quick Draw (`quick_draw`) | 1 | Draw 2 cards |
 - Every card and ability has `allowed_arenas`: `overworld`, `dungeon`, or both. Blocked cards show greyed out
   and cannot be played.
 
@@ -282,7 +293,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
 
 ### M3: Cards
 
-- [ ] **M3-T1: Card collection, equipped loadout, combat deck, energy**
+- [x] **M3-T1: Card collection, equipped loadout, combat deck, energy**
   - Files: `src/core/card_collection.gd`, `src/core/deck.gd`, `data/cards/*.tres`, `tests/unit/test_deck.gd`
   - Acceptance: adding a looted card puts it in the collection and (for now) in `equipped`; the combat deck is built
     only from `equipped` (test: un-equip a card manually and it never appears in battle); draw 5 per round, 3 energy per round; reshuffle when draw pile empty; card count is conserved
@@ -429,3 +440,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-16: M1-T5 done: `Initiative` implemented in `src/core/initiative.gd` (`start_round` rolls die from rules + SPD with modifiers for living units in unit id order, `sort_order` with total > SPD > hero > lower id, `next_unit` skips units that are down or gone, `remaining`, new `is_round_over`); 33 new GUT tests in `tests/unit/test_initiative.gd` (fixed-roll sorts, one test per tie-break, seeded rounds with rolls in comments, down at round start, down mid-round, re-roll each round, bad input), 126 total pass headless on Godot 4.8. Next: M1-T6.
 - 2026-12-17: M1-T6 done: `StatusEffects` implemented in `src/core/status_effects.gd` (`apply` for N of the owner's turns, same kind refreshes with the new values and the longer duration instead of stacking [PLACEHOLDER], `apply_defend` with `defend_multiplier` on DEF and RES until the owner's next turn, `on_owner_turn_start` removes expired effects then counts the turn and returns the kinds removed, `remove`, `clear`, `get_turns_left`, owner check); an effect for N turns covers the owner's next N turns, so +5 ATK for 2 is on for turns 1 and 2 and gone at turn 3; 37 new GUT tests in `tests/unit/test_status_effects.gd` (acceptance cases, seeded initiative battle, refresh rules, debuffs, Defend vs damage, clear, bad input), 163 total pass headless on Godot 4.8. M1 is complete. Next: M2-T1.
 - 2026-12-17: M2-T1 done: `Grid` (bounds, walls, tile costs, 4-side neighbours, Manhattan distance, new `is_in_range` for attack range, `tiles_in_range`) and `Pathfinding` (A* `find_path` with deterministic tie-breaks and an optional `no_stop` so no path ends on an ally, `path_cost`, Dijkstra `reachable_tiles` where allies can be passed but not ended on and enemies block) implemented; one grid class for both arenas (10x8 overworld, 6x5 dungeon from rules data). 50 new GUT tests in `tests/unit/test_grid.gd` (hand-drawn maps, weighted detours, real MOV/RNG from hero data, A* and reachable costs checked against a slow relaxation search on 70 seeded random maps, bad input), 213 total pass headless on Godot 4.8. Note: GUT skips a test file that fails to parse and still exits 0, so check the script count. Next: M2-T2 (needs M1-T4, M1-T5, M1-T6, M2-T1: all done).
+- 2026-12-17: M3-T1 done: `CardCollection` (instance ids never reused, `add_card` auto-equips [PLACEHOLDER], `equip`/`unequip`/`remove_card`, `get_equipped_ids`) and `Deck` (`build` from equipped only, seeded shuffle, `start_round` draws `hand_size` 5 and sets `energy_per_round` 3 with no carry-over, reshuffle on empty draw pile even mid-draw, `spend` refuses not-in-hand and not-enough-energy without changes) implemented; six starter cards in `data/cards/` with a new "Starter cards" table in section 2; 34 new GUT tests in `tests/unit/test_deck.gd` (un-equipped card never drawn over 30 rounds, conservation after every step of a 30-round battle on 3 seeds), 247 total pass headless on Godot 4.8 after merging M2-T1. Next: M2-T2.
