@@ -11,7 +11,8 @@ the Godot Inspector or by hand, and is checked by that class's `validate()` when
 | `enemies/` | enemy type | `EnemyData` | M1-T3 (numbers: ROADMAP section 2, "Starting stats") |
 | `cards/` | card type | `CardData` | M3-T1 (six starter cards: ROADMAP section 2, "Starter cards"), M3-T2, M6-T3 |
 | `abilities/` | unit ability | defined in M3-T2 / M6-T3 | M6-T3 |
-| `maps/`, `dungeons/` | map / dungeon | defined in M5-T2 / M6-T1 | M5-T2, M6-T1 |
+| `maps/` | overworld map (`.json`, see below) | `OverworldMapData` | M5-T2 |
+| `dungeons/` | dungeon | defined in M6-T1 | M6-T1 |
 
 Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporary.
 
@@ -172,3 +173,18 @@ silently becoming a rule.
 
 `tests/fixtures/data/` holds small example files in these formats, including deliberately broken ones in
 `bad_cards/`, used by `tests/unit/test_data_format.gd`. They are not game content.
+
+## Overworld maps: `data/maps/*.json`
+
+Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
+
+```
+{"id": "overworld_01", "width": 40, "height": 40,
+ "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain"},
+ "party_start": [5, 34],
+ "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
+ "objects": [{"type": "resource_pile", "tile": [8, 33], "resource": "gold", "amount": 200}, ...]}
+```
+
+Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
+`enemy_group` (`enemies`: enemy ids), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none).

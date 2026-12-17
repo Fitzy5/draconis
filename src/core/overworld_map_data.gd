@@ -1,0 +1,136 @@
+class_name OverworldMapData
+extends RefCounted
+## Reads an overworld map file (data/maps/*.json) and fills an OverworldState from it.
+## Format (JSON): {"id", "width", "height", "legend": {letter: terrain id}, "party_start": [x, y],
+## "rows": [height strings of width letters; row y, column x = tile (x, y)],
+## "objects": [{"type": object type, "tile": [x, y], ...the fields OverworldState.add_object wants}]}.
+## Nothing in here touches a Node, so it is tested headless.
+
+var id: StringName = &""
+var width: int = 0
+var height: int = 0
+var terrain: Dictionary[Vector2i, StringName] = {}
+var party_start := Vector2i.ZERO
+var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
+var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
+
+
+## Reads a map file. Check is_valid() afterwards: a bad file never crashes, it fills `errors`.
+static func load_file(path: String) -> OverworldMapData:
+	if not FileAccess.file_exists(path):
+		var missing := OverworldMapData.new()
+		missing.errors.append("%s: file not found" % path)
+		return missing
+	var map_data := parse(FileAccess.get_file_as_string(path))
+	for i in map_data.errors.size():
+		map_data.errors[i] = "%s: %s" % [path, map_data.errors[i]]
+	return map_data
+
+
+static func parse(json_text: String) -> OverworldMapData:
+	var map_data := OverworldMapData.new()
+	var json := JSON.new()
+	if json.parse(json_text) != OK:
+		map_data.errors.append("invalid JSON (line %d): %s" % [json.get_error_line(), json.get_error_message()])
+		return map_data
+	if typeof(json.data) != TYPE_DICTIONARY:
+		map_data.errors.append("top level must be an object")
+		return map_data
+	map_data._read(json.data)
+	return map_data
+
+
+func is_valid() -> bool:
+	return errors.is_empty()
+
+
+## Builds the map and objects in `state` and puts the party on party_start.
+## Returns false (and changes nothing it can avoid) when the file was invalid or the state refuses it.
+func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
+	if not is_valid():
+		push_error("OverworldMapData.apply_to: map has errors: %s" % "; ".join(errors))
+		return false
+	if not state.setup_map(width, height, terrain, rules):
+		return false
+	if not state.place_party(party_start):
+		return false
+	for entry in objects:
+		var fields := entry.duplicate()
+		var object_type: StringName = fields["type"]
+		var tile: Vector2i = fields["tile"]
+		fields.erase("type")
+		fields.erase("tile")
+		if state.add_object(object_type, tile, fields) == -1:
+			return false
+	return true
+
+
+func _read(data: Dictionary) -> void:
+	id = StringName(str(data.get("id", "")))
+	width = int(data.get("width", 0)) if typeof(data.get("width")) in [TYPE_INT, TYPE_FLOAT] else 0
+	height = int(data.get("height", 0)) if typeof(data.get("height")) in [TYPE_INT, TYPE_FLOAT] else 0
+	if width < 1 or height < 1:
+		errors.append("width and height must be at least 1")
+		return
+	var legend: Dictionary = data.get("legend", {}) if typeof(data.get("legend")) == TYPE_DICTIONARY else {}
+	for letter: String in legend:
+		if letter.length() != 1:
+			errors.append("legend key '%s' must be one letter" % letter)
+		elif not Ids.TERRAINS.has(StringName(str(legend[letter]))):
+			errors.append("legend '%s' names unknown terrain '%s'" % [letter, legend[letter]])
+	var rows: Array = data.get("rows", []) if typeof(data.get("rows")) == TYPE_ARRAY else []
+	if rows.size() != height:
+		errors.append("rows has %d entries, height is %d" % [rows.size(), height])
+		return
+	for y in height:
+		var row := str(rows[y])
+		if row.length() != width:
+			errors.append("row %d has %d letters, width is %d" % [y, row.length(), width])
+			continue
+		for x in width:
+			var letter := row[x]
+			if not legend.has(letter):
+				errors.append("row %d column %d: letter '%s' is not in the legend" % [y, x, letter])
+			else:
+				terrain[Vector2i(x, y)] = StringName(str(legend[letter]))
+	var start: Variant = _read_tile(data.get("party_start"))
+	if start == null:
+		errors.append("party_start must be [x, y]")
+	else:
+		party_start = start
+	var raw_objects: Array = data.get("objects", []) if typeof(data.get("objects")) == TYPE_ARRAY else []
+	for i in raw_objects.size():
+		if typeof(raw_objects[i]) != TYPE_DICTIONARY:
+			errors.append("objects[%d] must be an object" % i)
+			continue
+		var raw: Dictionary = raw_objects[i]
+		var tile: Variant = _read_tile(raw.get("tile"))
+		if tile == null:
+			errors.append("objects[%d] needs a tile [x, y]" % i)
+			continue
+		var entry: Dictionary = {}
+		for key: String in raw:
+			var value: Variant = raw[key]
+			if typeof(value) == TYPE_FLOAT and value == floorf(value):
+				value = int(value) # JSON numbers are floats; amounts are ints
+			entry[key] = value
+		entry["type"] = StringName(str(raw.get("type", "")))
+		entry["tile"] = tile
+		if typeof(entry.get("resource")) == TYPE_STRING:
+			entry["resource"] = StringName(entry["resource"])
+		if typeof(entry.get("enemies")) == TYPE_ARRAY:
+			var enemy_ids: Array = []
+			for enemy_id in entry["enemies"]:
+				enemy_ids.append(StringName(str(enemy_id)))
+			entry["enemies"] = enemy_ids
+		objects.append(entry)
+
+
+## [x, y] -> Vector2i, or null when it is not two numbers.
+static func _read_tile(value: Variant) -> Variant:
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2:
+		return null
+	for part: Variant in value:
+		if typeof(part) not in [TYPE_INT, TYPE_FLOAT]:
+			return null
+	return Vector2i(int(value[0]), int(value[1]))
