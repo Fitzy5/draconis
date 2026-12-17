@@ -6,10 +6,11 @@
 script = ExtResource("1_card")
 id = &"battle_cry"
 display_name = "Battle Cry"
-description = "+3 ATK to an ally for 2 rounds (this round and the next)."
+description = "+3 ATK to an ally for 2 rounds (this round and the next). Overworld only."
 cost = 1
 effect = &"modify_stat"
 target = &"ally"
 amount = 3
 stat = &"atk"
 duration_rounds = 2
+allowed_arenas = Array[StringName]([&"overworld"])

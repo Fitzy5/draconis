@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://src/core/unit_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/stats.gd" id="2_stats"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="3_ability"]
+[ext_resource type="Resource" path="res://data/abilities/call_lightning.tres" id="4_call_lightning"]
 
 [sub_resource type="Resource" id="Stats_1"]
 script = ExtResource("2_stats")
@@ -25,3 +27,4 @@ resistances = Dictionary[StringName, float]({
 &"lightning": 0.5,
 &"fire": 1.5
 })
+abilities = Array[ExtResource("3_ability")]([ExtResource("4_call_lightning")])

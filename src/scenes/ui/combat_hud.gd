@@ -1,10 +1,11 @@
 class_name CombatHud
 extends CanvasLayer
 ## Combat heads-up display: the turn order bar (top), a panel with an HP bar per hero (left) and per
-## enemy (right), the card hand with energy (bottom) and the hint line under it.
+## enemy (right), the card hand with energy (bottom), the active hero's abilities (bottom left, M6-T3)
+## and the hint line under them. Cards and abilities that cannot be used now are greyed out with the reason.
 ## It only shows CombatState and passes the player's picks to CombatInput: pressing a card selects it
 ## (or plays it when it needs no target), clicking a unit panel while a card is selected plays the card on
-## that unit, and a card dragged from the hand can be dropped on a unit panel to play it there.
+## that unit (the same for a selected ability), and a card dragged from the hand can be dropped on a unit panel to play it there.
 ## Redraws (once per frame at most) after every state event, card selection change, end of a walk and
 ## end of the enemy turns.
 
@@ -17,6 +18,7 @@ var _refresh_queued := false
 
 @onready var turn_order_bar: TurnOrderBar = $TurnOrderBar
 @onready var card_hand: CardHand = $CardHand
+@onready var ability_bar: AbilityBar = $AbilityBar
 @onready var hero_panels: VBoxContainer = $HeroPanels
 @onready var enemy_panels: VBoxContainer = $EnemyPanels
 @onready var hint_label: Label = $Hint
@@ -28,7 +30,9 @@ func bind(new_view: CombatView) -> void:
 	var input := view.mouse_input
 	input.message.connect(func(text: String) -> void: hint_label.text = text)
 	input.card_selection_changed.connect(func(_instance_id: int) -> void: queue_refresh())
+	input.ability_selection_changed.connect(func(_ability_id: StringName) -> void: queue_refresh())
 	card_hand.card_pressed.connect(func(instance_id: int) -> void: input.select_card(instance_id))
+	ability_bar.ability_pressed.connect(func(ability_id: StringName) -> void: input.select_ability(ability_id))
 	view.input_ready.connect(queue_refresh)
 	view.grid_view.animations_finished.connect(queue_refresh)
 
@@ -57,7 +61,7 @@ func refresh() -> void:
 		return
 	var input := view.mouse_input
 	turn_order_bar.show_order(state)
-	var targets := input.card_targets()
+	var targets := input.selection_targets()
 	var active := state.get_active_unit()
 	var columns := {Ids.SIDE_HERO: hero_panels, Ids.SIDE_ENEMY: enemy_panels}
 	for side: StringName in columns:
@@ -76,6 +80,22 @@ func refresh() -> void:
 				reasons[instance_id] = input.card_block_reason(instance_id) if hero_can_act \
 					else "wait for a hero's turn"
 	card_hand.show_hand(state.deck, state.rules.energy_per_round, playable, reasons, input.selected_card)
+	_show_abilities(input)
+
+
+## The active hero's abilities: usable ones pressable, the rest greyed out with the reason.
+func _show_abilities(input: CombatInput) -> void:
+	var abilities := input.hero_abilities()
+	var usable: Array[StringName] = []
+	var reasons := {}
+	for ability in abilities:
+		if input.can_use_ability(ability.id):
+			usable.append(ability.id)
+		else:
+			reasons[ability.id] = input.ability_block_reason(ability.id)
+	var hero := input.active_hero()
+	ability_bar.show_abilities(hero.data.display_name if hero != null else "", abilities, usable, reasons,
+		input.selected_ability)
 
 
 ## Asks for a redraw at the end of this frame (several events in one action redraw once).
@@ -106,8 +126,9 @@ func _make_panel() -> UnitPanel:
 
 
 func _on_panel_pressed(unit_id: int) -> void:
-	if view.mouse_input.selected_card != CombatInput.NO_CARD:
-		view.mouse_input.target_card(unit_id)
+	var input := view.mouse_input
+	if input.selected_card != CombatInput.NO_CARD or input.selected_ability != CombatInput.NO_ABILITY:
+		input.target_selection(unit_id)
 
 
 func _on_event_added(_event: Dictionary) -> void:

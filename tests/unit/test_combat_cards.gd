@@ -752,8 +752,16 @@ func test_100_seeded_battles_with_the_first_affordable_card_policy_in_a_dungeon(
 	var totals := _run_card_sims(Ids.ARENA_DUNGEON)
 	assert_gt(totals["played"], SEEDS * 5, "cards were played")
 	assert_eq(totals["by_card"].get(&"fire_bolt_overworld", 0), 0, "the overworld-only card is never played in a dungeon")
+	# Since M6-T3 some starter cards are overworld-only in their data files (Battle Cry, Rally): those must
+	# never be played here, and every other starter must be.
+	var blocked := 0
 	for id: StringName in STARTERS:
-		assert_gt(totals["by_card"].get(id, 0), 0, "%s was played" % id)
+		if (_content.cards.get_by_id(id) as CardData).is_allowed_in(Ids.ARENA_DUNGEON):
+			assert_gt(totals["by_card"].get(id, 0), 0, "%s was played" % id)
+		else:
+			blocked += 1
+			assert_eq(totals["by_card"].get(id, 0), 0, "overworld-only %s is never played in a dungeon" % id)
+	assert_gte(blocked, 2, "at least 2 starter cards are overworld-only (M6-T3)")
 
 
 ## True when one of the watcher's problems from index `since` on contains `text`.
