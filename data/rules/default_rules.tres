@@ -27,6 +27,7 @@ loot_cards_max = 2
 stamina_per_day = 20
 food_per_hero_per_day = 1
 starvation_hp_fraction = 0.1
+save_slot_count = 3
 terrain_costs = Dictionary[StringName, int]({
 &"forest": 2,
 &"grass": 1,

@@ -7,17 +7,21 @@ extends Node
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
 ##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> combat scene (arena dungeon);
 ##   result screen Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
+##   pause menu Save -> save_game() (refused during a battle); Load -> load_game() -> overworld or dungeon.
 ## Rules stay in GameState and CombatState; this only connects them to the scenes.
 
 signal game_started(game: GameState)
 signal battle_started(combat: CombatState)
 ## A battle was written back into the game. `loot` is empty after a defeat.
 signal battle_finished(combat: CombatState, loot: GameState.Loot)
+## A save was loaded and its scene opened (M7-T2).
+signal game_loaded(game: GameState, slot: int)
 
 var content: Content ## Loaded on first use (get_content()).
 var game: GameState ## The running game; null before New Game (the overworld scene starts one when opened alone).
 var combat: CombatState ## The battle in progress, null outside battles.
 var dungeon_layout: DungeonData ## Layout of the dungeon the party is in (read-only data), null outside dungeons.
+var save_dir := SaveSystem.SAVE_DIR ## Where save slots live (tests point it at a folder of their own).
 ## One line for the overworld HUD about what just happened (loot after a battle). Read and cleared by
 ## take_message().
 var _message := ""
@@ -139,6 +143,63 @@ func take_message() -> String:
 func quit_to_main_menu() -> void:
 	end_game()
 	SceneRouter.go_to_main_menu()
+
+
+## Number of save slots, from the rules data ([PLACEHOLDER] 3).
+func get_save_slot_count() -> int:
+	return get_content().rules.save_slot_count
+
+
+## True when the running game can be saved now: there is a game, no battle is running and none is pending.
+## Saving during combat is disabled ([PLACEHOLDER] rule).
+func can_save() -> bool:
+	return game != null and combat == null and SaveSystem.can_save(game)
+
+
+## Writes the running game to a slot (1..get_save_slot_count()). Returns OK, ERR_BUSY during a battle,
+## ERR_INVALID_PARAMETER for no game or a slot out of range, or the SaveSystem error.
+func save_game(slot: int) -> Error:
+	if game == null or slot < 1 or slot > get_save_slot_count():
+		push_error("GameManager.save_game: no game, or slot %d is not 1..%d" % [slot, get_save_slot_count()])
+		return ERR_INVALID_PARAMETER
+	if not can_save():
+		return ERR_BUSY
+	return SaveSystem.save_to_slot(game, slot, save_dir)
+
+
+## Reads a slot without changing the running game (for the slot list). ok = false for an empty or bad slot.
+func read_slot(slot: int) -> SaveSystem.LoadResult:
+	return SaveSystem.load_from_slot(slot, get_content(), save_dir)
+
+
+## True when the slot has a file (good or not).
+func slot_exists(slot: int) -> bool:
+	return FileAccess.file_exists(SaveSystem.slot_path(slot, save_dir))
+
+
+## Loads a slot and makes it the running game: any battle is dropped, and the overworld or the dungeon opens
+## where the save was made. Returns the LoadResult; when it is not ok, the running game is left as it was.
+func load_game(slot: int) -> SaveSystem.LoadResult:
+	var result := read_slot(slot)
+	if not result.ok:
+		return result
+	var layout: DungeonData = null
+	if result.state.location == GameState.Location.DUNGEON:
+		layout = DungeonData.load_file(DungeonData.path_for(result.state.dungeon.dungeon_id))
+		if not layout.is_valid():
+			return SaveSystem.LoadResult.failure("slot %d: %s" % [slot, "; ".join(layout.errors)])
+	game = result.state
+	combat = null
+	dungeon_layout = layout
+	if layout != null:
+		_message = ""
+		var view := _open_dungeon()
+		view.show_message("Loaded slot %d" % slot)
+	else:
+		_message = "Loaded slot %d" % slot
+		SceneRouter.go_to_overworld()
+	game_loaded.emit(game, slot)
+	return result
 
 
 ## Connects an overworld view that was opened without a state to the running game (starting one when
