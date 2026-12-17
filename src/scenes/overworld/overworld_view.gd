@@ -3,10 +3,14 @@ extends Node3D
 ## Draws an OverworldState in 3D with placeholder boxes: one coloured tile per terrain, a box per map
 ## object and a marker for the party. It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
-## TEMPORARY until M5-T3: a left click on a tile calls OverworldState.move_party so the camera
-## following can be tried; M5-T3 replaces it with path preview and a second click to move.
+## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
+## shows stamina, day and resources and has the End Day button.
+
+## Sent after the state changed (a move, End Day, a new state shown) so the HUD can refresh.
+signal state_changed
 
 const MAP_PATH := "res://data/maps/overworld_01.json"
+const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const STEP_SECONDS := 0.18 ## How long the party marker takes for one tile.
 
 ## Terrain look [PLACEHOLDER]: colour and block height.
@@ -31,20 +35,29 @@ const RESOURCE_COLORS: Dictionary[StringName, Color] = {
 }
 const PARTY_COLOR := Color(0.1, 0.9, 0.95)
 const PARTY_SIZE := Vector3(0.5, 1.0, 0.5)
+const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
+const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
 var state: OverworldState
 var rules: RulesConfig
+var party: Array[UnitState] = [] ## Heroes, for End Day food. Filled from the default heroes when none is given.
 
 var _terrain_root: Node3D
 var _objects_root: Node3D
 var _object_nodes: Dictionary[int, Node3D] = {}
 var _party_marker: MeshInstance3D
 var _move_tween: Tween
+var _preview_root: Node3D
 
 @onready var camera_rig: OverworldCamera = $OverworldCamera
+@onready var mouse_input: OverworldInput = $OverworldInput
+@onready var hud: OverworldHud = $OverworldHud
 
 
 func _ready() -> void:
+	mouse_input.view = self
+	mouse_input.preview_changed.connect(show_preview)
+	hud.bind(self)
 	if state == null:
 		_load_default_world()
 
@@ -62,8 +75,9 @@ static func world_to_tile(position: Vector3) -> Vector2i:
 func show_state(new_state: OverworldState) -> void:
 	state = new_state
 	for child in get_children():
-		if child == _terrain_root or child == _objects_root or child == _party_marker:
+		if child == _terrain_root or child == _objects_root or child == _party_marker or child == _preview_root:
 			child.queue_free()
+	mouse_input.clear_preview()
 	_build_terrain()
 	_objects_root = Node3D.new()
 	_objects_root.name = "Objects"
@@ -75,6 +89,7 @@ func show_state(new_state: OverworldState) -> void:
 	refresh_objects()
 	camera_rig.bounds = Rect2(0.0, 0.0, state.grid.width, state.grid.height)
 	camera_rig.focus_on(_party_marker.position)
+	state_changed.emit()
 
 
 ## Redraws the map objects (call after a pile is collected or an enemy group removed).
@@ -111,6 +126,50 @@ func play_events(events: Array[Dictionary]) -> void:
 	if any_step:
 		camera_rig.follow(_party_marker)
 	refresh_objects()
+	state_changed.emit()
+
+
+## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
+func end_day() -> ActionResult:
+	var result := state.end_day(party, rules)
+	if result.ok:
+		mouse_input.clear_preview()
+		state_changed.emit()
+	return result
+
+
+## Draws the path preview of an OverworldInput preview: a flat marker per step after the party tile,
+## green while stamina pays for it and red beyond, and the total cost over the target tile.
+## An empty preview removes the drawing.
+func show_preview(preview: Dictionary) -> void:
+	if _preview_root != null:
+		remove_child(_preview_root)
+		_preview_root.queue_free()
+		_preview_root = null
+	if preview.is_empty():
+		return
+	_preview_root = Node3D.new()
+	_preview_root.name = "PathPreview"
+	add_child(_preview_root)
+	var path: Array[Vector2i] = preview["path"]
+	var affordable: int = preview["affordable_steps"]
+	for i in range(1, path.size()):
+		var color := PREVIEW_REACHABLE if i <= affordable else PREVIEW_UNREACHABLE
+		var marker := _make_box(Vector3(0.6, 0.04, 0.6), color)
+		(marker.mesh.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		(marker.mesh.material as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_preview_root.add_child(marker)
+		marker.position = _stand_position(path[i], 0.04) + Vector3(0.0, 0.02, 0.0)
+	var label := Label3D.new()
+	label.text = "Cost %d" % preview["cost"]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 64
+	label.pixel_size = 0.01
+	label.outline_size = 16
+	label.modulate = PREVIEW_REACHABLE if preview["reachable"] else PREVIEW_UNREACHABLE
+	_preview_root.add_child(label)
+	label.position = _stand_position(preview["tile"], 0.0) + Vector3(0.0, 1.6, 0.0)
 
 
 ## Tile under a screen position, or (-1, -1) when the ray misses the ground or the map.
@@ -119,24 +178,10 @@ func tile_at_screen(screen_position: Vector2) -> Vector2i:
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
 	if direction.y >= -0.0001:
-		return Vector2i(-1, -1)
+		return NO_TILE
 	var hit := origin + direction * (-origin.y / direction.y)
 	var tile := world_to_tile(hit)
-	return tile if state != null and state.grid.in_bounds(tile) else Vector2i(-1, -1)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var tile := tile_at_screen(event.position)
-		if tile != Vector2i(-1, -1):
-			click_tile(tile)
-
-
-## Temporary click-to-move (see the top of this file).
-func click_tile(tile: Vector2i) -> void:
-	var result := state.move_party(tile)
-	if result.ok:
-		play_events(result.events)
+	return tile if state != null and state.grid.in_bounds(tile) else NO_TILE
 
 
 func _load_default_world() -> void:
@@ -150,6 +195,11 @@ func _load_default_world() -> void:
 	if not map_data.apply_to(new_state, rules):
 		return
 	new_state.stamina = rules.stamina_per_day
+	for resource: StringName in map_data.start_resources:
+		new_state.add_resource(resource, map_data.start_resources[resource])
+	if party.is_empty():
+		for i in mini(rules.max_party_size, content.heroes.get_ids().size()):
+			party.append(UnitState.from_data(i + 1, content.heroes.get_by_id(content.heroes.get_ids()[i]), Ids.SIDE_HERO))
 	show_state(new_state)
 
 
