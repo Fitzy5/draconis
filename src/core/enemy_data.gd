@@ -5,6 +5,8 @@ extends UnitData
 
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES.
 @export var gold_reward: int = 0 ## Gold added to the party when this enemy is defeated.
+## [PLACEHOLDER] XP for defeating this enemy. Shown on the victory screen; nothing spends it until levelling exists.
+@export var xp_reward: int = 0
 
 
 ## Returns a list of problems with this definition. Empty means valid.
@@ -19,4 +21,6 @@ func validate() -> PackedStringArray:
 			problems.append("ai_profile ranged needs attack_range above 1 (got %d)" % stats.attack_range)
 	if gold_reward < 0:
 		problems.append("gold_reward must not be negative (got %d)" % gold_reward)
+	if xp_reward < 0:
+		problems.append("xp_reward must not be negative (got %d)" % xp_reward)
 	return problems

@@ -134,5 +134,5 @@ func test_scene_opened_alone_builds_a_demo_battle():
 	var size := demo.state.grid.width * demo.state.grid.height
 	assert_eq(demo.grid_view.tile_nodes.size(), size)
 	assert_eq(demo.grid_view.unit_nodes.size(), demo.state.units.size())
-	assert_eq(demo.state.get_units_on_side(Ids.SIDE_HERO).size(), CombatView.DEMO_PARTY_SIZE)
+	assert_eq(demo.state.get_units_on_side(Ids.SIDE_HERO).size(), CombatView.DEMO_HEROES.size())
 	assert_eq(demo.state.get_units_on_side(Ids.SIDE_ENEMY).size(), CombatView.DEMO_ENEMIES.size())

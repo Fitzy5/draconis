@@ -176,18 +176,18 @@ Starting stats `[PLACEHOLDER]` (added in M1-T3; the data files in `data/heroes/`
 numbers and `tests/unit/test_units.gd` checks they match). Attack = basic attack damage type and power.
 Resist/weak = damage multiplier per type (types not listed are 1.0).
 
-| Unit | HP | ATK | DEF | MAG | RES | SPD | MOV | RNG | Attack | Resist / weak | AI | Gold |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Knight | 40 | 12 | 10 | 2 | 4 | 3 | 3 | 1 | physical 100 | lightning 1.5 | | |
-| Archer | 28 | 11 | 5 | 3 | 5 | 6 | 3 | 4 | physical 100 | ice 1.5 | | |
-| Mage | 22 | 3 | 3 | 14 | 9 | 4 | 3 | 3 | fire 100 | fire 0.5, ice 0.5, physical 1.5 | | |
-| Cleric | 30 | 6 | 7 | 10 | 11 | 3 | 3 | 1 | physical 100 | lightning 0.5 | | |
-| Rogue | 26 | 10 | 5 | 2 | 4 | 9 | 5 | 1 | physical 100 | fire 1.5 | | |
-| Shaman | 26 | 4 | 5 | 12 | 10 | 5 | 3 | 3 | lightning 100 | lightning 0.5, fire 1.5 | | |
-| Goblin | 18 | 8 | 4 | 0 | 2 | 5 | 4 | 1 | physical 100 | fire 1.5 | melee | 5 |
-| Skeleton | 24 | 9 | 7 | 0 | 3 | 2 | 3 | 1 | physical 100 | fire 1.5, ice 0.5 | melee | 6 |
-| Wolf | 20 | 9 | 3 | 0 | 2 | 8 | 5 | 1 | physical 100 | ice 0.5, fire 1.5 | melee | 4 |
-| Cultist | 18 | 3 | 3 | 10 | 8 | 4 | 3 | 4 | fire 100 | fire 0.5, lightning 1.5 | ranged | 8 |
+| Unit | HP | ATK | DEF | MAG | RES | SPD | MOV | RNG | Attack | Resist / weak | AI | Gold | XP |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Knight | 40 | 12 | 10 | 2 | 4 | 3 | 3 | 1 | physical 100 | lightning 1.5 | | | |
+| Archer | 28 | 11 | 5 | 3 | 5 | 6 | 3 | 4 | physical 100 | ice 1.5 | | | |
+| Mage | 22 | 3 | 3 | 14 | 9 | 4 | 3 | 3 | fire 100 | fire 0.5, ice 0.5, physical 1.5 | | | |
+| Cleric | 30 | 6 | 7 | 10 | 11 | 3 | 3 | 1 | physical 100 | lightning 0.5 | | | |
+| Rogue | 26 | 10 | 5 | 2 | 4 | 9 | 5 | 1 | physical 100 | fire 1.5 | | | |
+| Shaman | 26 | 4 | 5 | 12 | 10 | 5 | 3 | 3 | lightning 100 | lightning 0.5, fire 1.5 | | | |
+| Goblin | 18 | 8 | 4 | 0 | 2 | 5 | 4 | 1 | physical 100 | fire 1.5 | melee | 5 | 10 |
+| Skeleton | 24 | 9 | 7 | 0 | 3 | 2 | 3 | 1 | physical 100 | fire 1.5, ice 0.5 | melee | 6 | 12 |
+| Wolf | 20 | 9 | 3 | 0 | 2 | 8 | 5 | 1 | physical 100 | ice 0.5, fire 1.5 | melee | 4 | 8 |
+| Cultist | 18 | 3 | 3 | 10 | 8 | 4 | 3 | 4 | fire 100 | fire 0.5, lightning 1.5 | ranged | 8 | 15 |
 - Map: one hand-made 40x40 tile overworld, one dungeon with 3 rooms.
 
 ---
@@ -359,7 +359,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     with cost; cards the player can't afford or that are blocked by the arena are greyed out; dragging/clicking a card
     onto a valid target applies it. Scene test plays one card and checks energy and the target stat changed.
   - Model: Sonnet / medium. Deps: M4-T3.
-- [ ] **M4-T5: Enemy turns, victory and defeat screens**
+- [x] **M4-T5: Enemy turns, victory and defeat screens**
   - Files: `src/scenes/combat/combat_view.gd`, `src/scenes/ui/combat_result.tscn`
   - Acceptance: enemies act on their turns with visible movement; when all enemies are down a victory panel shows
     with XP/gold placeholder; party wipe shows defeat. A test scene `combat_sandbox.tscn` lets you start a battle
@@ -478,3 +478,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-17: M4-T2 done: `CombatCamera` (`src/scenes/combat/combat_camera.gd`) extends `OverworldCamera`, so WASD/arrows pan, Q/E rotate and the wheel zooms the same way (combat limits 4 to 25 [PLACEHOLDER], edge scroll off); adds right-drag rotate (horizontal) and tilt (vertical), tilt kept between 15 and 85 degrees and raised when close so the camera never goes lower than `min_height` (1.0) above the floor, and R / Home resets to the home view framed on the grid. `combat.tscn` now uses it instead of the fixed camera. 13 scene tests in `tests/scene/test_combat_camera.gd`; 498 tests pass headless on Godot 4.8 (20 scripts). Driven under xvfb with real input events (D/W held, right-drag, wheel, R): `docs/screenshots/m4-t2-camera.png`. Next: M4-T3.
 - 2026-12-17: M4-T3 done: `CombatInput` (`src/scenes/combat/combat_input.gd`) drives the active hero: yellow tile under it, blue tiles it can reach (hover draws the path, from the new `CombatState.get_move_path`), red tiles under enemies in range; left click on a blue tile walks there (state moves at once, `GridView.animate_move` walks the Body/NameLabel along the path), left click on an attackable enemy's capsule or tile attacks it with a floating damage number ("Miss", "12!" on a crit, "+n" heals); Space waits, F defends; every other click, and any click during an enemy turn, a walk or after the battle, does nothing. `CombatView` now plays enemy turns with `EnemyAI` (pause, then each action, waiting for walks; [M4-T5 owns the real version and result screens]), picks units before tiles under the mouse, shows a hint line, and the F6 demo battle starts so it can be played. 9 scene tests in `tests/scene/test_combat_input.gd` (real mouse events pushed into a 1280x720 SubViewport) + 1 unit test; 508 tests pass headless on Godot 4.8 (21 scripts). Demo battle played to victory under xvfb with real input events: `docs/screenshots/m4-t3-mouse.png`. Next: M4-T4.
 - 2026-12-17: M4-T4 done: `CombatHud` (`src/scenes/ui/combat_hud.gd`, on combat.tscn's Hud layer) with `TurnOrderBar` (`turn_order_bar.tscn`: "Round n" and one chip per living unit in `initiative.order` with its roll; active = yellow border, already acted = dimmed, a unit that goes down leaves the bar), `UnitPanel` (`unit_panel.tscn`: name, HP bar, "HP x / y", buffs; heroes left, enemies right; down = grey) and `CardHand` (`card_hand.tscn`: energy "n / 3" and one card per card in hand with cost, name and text; greyed out with a tooltip reason when unaffordable, blocked in the arena, without a target or outside a hero's turn). `CombatInput` plays cards: a click on a card with no target plays it, otherwise the card is selected, purple tiles (`GridView.show_card_targets`) and panel borders mark its targets, and a click on a target's capsule, tile or panel plays it; clicking the card again or Esc cancels; dragging a card onto a unit panel also plays it. The F6 demo battle now has a deck (2 copies of each card [PLACEHOLDER]). 13 scene tests in `tests/scene/test_combat_hud.gd` (real clicks and a real drag in a 1280x720 SubViewport); 521 tests pass headless on Godot 4.8 (22 scripts). Fire Bolt played on the Goblin under xvfb with real input: `docs/screenshots/m4-t4-hud.png`, `m4-t4-hud-targeting.png`. Next: M4-T5.
+- 2026-12-17: M4-T5 done: when a battle ends (after the last walk and a short pause) `combat.tscn` shows the new result screen (`src/scenes/ui/combat_result.tscn` / `CombatResultPanel`): victory with enemies defeated, gold and XP, heroes standing and rounds; defeat with "Your party has fallen." and no rewards. A dimmed backdrop stops clicks reaching the battlefield; Continue emits `CombatView.result_closed(rewards)` and the optional "Fight again" emits `retry_requested`, for M5-T4 to hook. New `BattleRewards` (`src/core/battle_rewards.gd`, sums `gold_reward` and the new [PLACEHOLDER] `EnemyData.xp_reward`: Goblin 10, Skeleton 12, Wolf 8, Cultist 15, new XP column in section 2) and `QuickBattle` (`src/core/quick_battle.gd`, builds a battle from ids; now used by the F6 demo). `src/scenes/combat/combat_sandbox.tscn` starts a battle from Inspector settings (arena, heroes, enemies, walls, seed, card copies, starting HP %) with F6; Continue = next seed, Fight again = same battle. Enemy turns (already played by the view since M4-T3) are tested with a real animated walk. 19 new tests (`tests/unit/test_battle_rewards.gd`, `tests/scene/test_combat_result.gd`); 540 tests pass headless on Godot 4.8 (24 scripts). Sandbox played to victory and to defeat under xvfb: `docs/screenshots/m4-t5-victory.png`, `m4-t5-defeat.png`, `m4-t5-enemy-walk.png`. Next: M5-T4 (Opus/high).

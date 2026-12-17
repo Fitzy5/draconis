@@ -8,22 +8,31 @@ extends Node3D
 ## healing and misses show as floating text.
 ## Heroes take orders through CombatInput (mouse: move and attack; keys: wait, defend). When the active
 ## unit is an enemy, the view plays its turn with EnemyAI (auto_play_enemies), one action at a time,
-## waiting for each walk to end. [M4-T5 adds the victory and defeat screens.]
+## waiting for each walk to end, so every enemy walk is seen.
+## When the battle ends (and the last walk is over) the result screen (CombatResultPanel,
+## src/scenes/ui/combat_result.tscn) shows victory with gold and XP, or defeat. Its buttons only emit
+## result_closed / retry_requested: whoever opened the battle decides what comes next (M5-T4 returns to
+## the overworld; the F6 demo and the combat sandbox start another battle).
 ## The HUD (CombatHud, M4-T4) shows the turn order, an HP panel per unit and the card hand; cards are
 ## played through CombatInput.
 ## Set `state` before adding the scene to the tree (or call show_state later); start() it whenever you
 ## like, the view follows. Opened on its own (F6), the scene sets up and starts a [PLACEHOLDER] demo
-## battle from the default content so it can be played.
+## battle from the default content so it can be played; Continue then starts a new demo battle with the
+## next seed and "Fight again" replays the same one.
 
 const DEMO_SEED := 1
+const DEMO_HEROES: Array[StringName] = [&"archer", &"cleric", &"knight", &"mage"]
 const DEMO_ENEMIES: Array[StringName] = [&"goblin", &"wolf", &"skeleton", &"cultist"]
-const DEMO_PARTY_SIZE := 4
 const DEMO_CARD_COPIES := 2 ## [PLACEHOLDER] Copies of every card in the demo deck.
 const DEMO_BLOCKED: Array[Vector2i] = [Vector2i(4, 2), Vector2i(5, 2), Vector2i(4, 5), Vector2i(6, 4)]
 const NO_TILE := Vector2i(-1, -1) ## Returned by pick_tile when the mouse is over nothing.
 const ENEMY_PAUSE_SECONDS := 0.35 ## [PLACEHOLDER] Pause before each enemy acts, so you can follow it.
+const RESULT_DELAY_SECONDS := 0.8 ## [PLACEHOLDER] Pause after the last blow before the result screen.
 
 signal input_ready ## Enemy turns and walks are done; the active hero (if any) can take orders.
+signal battle_finished(rewards: BattleRewards) ## The result screen is showing.
+signal result_closed(rewards: BattleRewards) ## The player pressed Continue on the result screen.
+signal retry_requested ## The player pressed "Fight again" (shown only when result_panel.show_retry is on).
 
 @export var auto_play_enemies := true ## Off: enemy turns wait for whoever drives the state.
 ## Off: walks snap, enemy turns play without pauses (tests). Set before adding the scene to the tree.
@@ -34,6 +43,7 @@ var state: CombatState
 var _driving := false ## Playing enemy turns.
 var _advance_queued := false
 var _last_attack_crit := false
+var _demo_seed := DEMO_SEED ## Only used by the F6 demo battle.
 
 @onready var grid_view: GridView = $GridView
 @onready var camera_rig: CombatCamera = $CombatCamera
@@ -41,6 +51,7 @@ var _last_attack_crit := false
 @onready var mouse_input: CombatInput = $CombatInput
 @onready var hud: CombatHud = $Hud
 @onready var hint_label: Label = $Hud/Hint
+@onready var result_panel: CombatResultPanel = $Hud/CombatResult
 
 
 func _ready() -> void:
@@ -49,8 +60,14 @@ func _ready() -> void:
 	hud.bind(self)
 	grid_view.animations_finished.connect(mouse_input.refresh)
 	input_ready.connect(mouse_input.refresh)
+	result_panel.continue_pressed.connect(func() -> void: result_closed.emit(result_panel.rewards))
+	result_panel.retry_pressed.connect(func() -> void: retry_requested.emit())
 	if state == null:
-		state = _make_demo_state()
+		# Opened on its own: play demo battles back to back.
+		result_panel.show_retry = true
+		result_closed.connect(func(_rewards: BattleRewards) -> void: _start_demo(_demo_seed + 1))
+		retry_requested.connect(func() -> void: _start_demo(_demo_seed))
+		state = _make_demo_state(_demo_seed)
 		if state != null:
 			state.start()
 	if state != null:
@@ -65,6 +82,8 @@ func show_state(new_state: CombatState) -> void:
 	state.event_added.connect(_on_event_added)
 	grid_view.build(state)
 	hud.show_state(state)
+	result_panel.hide()
+	hint_label.text = ""
 	camera_rig.frame_grid(state.grid.width, state.grid.height)
 	mouse_input.hovered_tile = NO_TILE
 	mouse_input.refresh()
@@ -158,30 +177,40 @@ func _on_event_added(event: Dictionary) -> void:
 		CombatState.EVENT_BATTLE_ENDED:
 			var won: bool = event["outcome"] == Ids.SIDE_HERO
 			hint_label.text = "Victory!" if won else "Defeat..."
+			_show_result.call_deferred(state)
 
 
-func _make_demo_state() -> CombatState:
-	var content := Content.load_default()
-	if not content.is_valid():
-		push_error("CombatView: could not load content: %s" % [content.errors])
-		return null
-	var config := CombatState.Setup.new()
-	config.arena = Ids.ARENA_OVERWORLD
-	var hero_ids := content.heroes.get_ids()
-	for i in mini(DEMO_PARTY_SIZE, hero_ids.size()):
-		config.heroes.append(UnitState.from_data(i + 1, content.heroes.get_by_id(hero_ids[i]), Ids.SIDE_HERO))
-	for enemy_id in DEMO_ENEMIES:
-		config.enemies.append(content.enemies.get_by_id(enemy_id) as EnemyData)
-	config.blocked_tiles = DEMO_BLOCKED
-	config.rng = Rng.new()
-	config.rng.set_seed(DEMO_SEED)
-	config.rules = content.rules
-	config.cards = content.cards
-	config.collection = CardCollection.new()
-	for card_id in content.cards.get_ids():
-		for i in DEMO_CARD_COPIES:
-			config.collection.add_card(card_id)
-	var new_state := CombatState.new()
-	if not new_state.setup(config):
-		return null
+## Waits for the last walk (and, when animating, a short pause so the last blow is seen), then shows the
+## result screen for `ended` unless another battle was shown in the meantime.
+func _show_result(ended: CombatState) -> void:
+	if grid_view.is_animating():
+		await grid_view.animations_finished
+	if animate:
+		await get_tree().create_timer(RESULT_DELAY_SECONDS).timeout
+	if state != ended or not ended.is_over():
+		return
+	var rewards := BattleRewards.from_result(ended.get_result())
+	result_panel.show_rewards(rewards)
+	battle_finished.emit(rewards)
+
+
+func _start_demo(new_seed: int) -> void:
+	var new_state := _make_demo_state(new_seed)
+	if new_state == null:
+		return
+	_demo_seed = new_seed
+	new_state.start()
+	show_state(new_state)
+
+
+func _make_demo_state(new_seed: int) -> CombatState:
+	var battle := QuickBattle.new()
+	battle.hero_ids = DEMO_HEROES
+	battle.enemy_ids = DEMO_ENEMIES
+	battle.blocked_tiles = DEMO_BLOCKED
+	battle.rng_seed = new_seed
+	battle.card_copies = DEMO_CARD_COPIES
+	var new_state := battle.build(Content.load_default())
+	if new_state == null:
+		push_error("CombatView: could not set up the demo battle: %s" % [battle.errors])
 	return new_state
