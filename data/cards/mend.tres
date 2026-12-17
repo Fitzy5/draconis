@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"mend"
+display_name = "Mend"
+description = "Heal an ally for 10 HP."
+cost = 1
+effect = &"heal"
+target = &"ally"
+amount = 10

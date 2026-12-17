@@ -9,7 +9,7 @@ the Godot Inspector or by hand, and is checked by that class's `validate()` when
 | `rules/default_rules.tres` | (single file) | `RulesConfig` | M1-T1 (values from ROADMAP section 2) |
 | `heroes/` | hero | `UnitData` | M1-T3 (numbers: ROADMAP section 2, "Starting stats") |
 | `enemies/` | enemy type | `EnemyData` | M1-T3 (numbers: ROADMAP section 2, "Starting stats") |
-| `cards/` | card type | `CardData` | M3-T1, M3-T2, M6-T3 |
+| `cards/` | card type | `CardData` | M3-T1 (six starter cards: ROADMAP section 2, "Starter cards"), M3-T2, M6-T3 |
 | `abilities/` | unit ability | defined in M3-T2 / M6-T3 | M6-T3 |
 | `maps/`, `dungeons/` | map / dungeon | defined in M5-T2 / M6-T1 | M5-T2, M6-T1 |
 
