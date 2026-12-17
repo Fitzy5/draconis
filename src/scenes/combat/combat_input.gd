@@ -12,15 +12,23 @@ extends Node
 ## Space: Wait (end the turn). F: Defend. Every other click does nothing: an empty tile out of reach,
 ## an enemy out of range, a hero, a wall, a click during an enemy's turn or while a unit is walking,
 ## and anything once the battle is over.
-## Card play and the HUD come in M4-T4.
+##
+## Cards (M4-T4, driven from the HUD's card hand): select_card() on a card that needs no target plays it
+## at once; on a card that needs one (ally or enemy) it selects the card, purple tiles mark the units it
+## can be played on, and a left click on one of them (its capsule, tile or HUD panel) plays it. Clicking
+## the selected card again or Esc cancels; while a card is selected, other clicks do nothing. Playing a
+## card uses neither the move nor the action and does not end the turn (CombatState.play_card rules).
 
-signal acted(result: ActionResult) ## After an action was sent to the state (ok or not).
+signal acted(result: ActionResult) ## After an action or card was sent to the state (ok or not).
 signal message(text: String) ## Short feedback line for the hint bar.
+signal card_selection_changed(instance_id: int) ## NO_CARD when the selection was cleared.
 
 const NO_TILE := Vector2i(-1, -1)
+const NO_CARD := -1
 
 var view: CombatView
 var hovered_tile := NO_TILE
+var selected_card := NO_CARD ## Card waiting for its target, or NO_CARD.
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -41,6 +49,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
 				get_viewport().set_input_as_handled()
+			KEY_ESCAPE:
+				if selected_card != NO_CARD:
+					cancel_card()
+					get_viewport().set_input_as_handled()
 
 
 ## The hero who can take orders now: the active unit when it is a hero, the battle is on and nothing is
@@ -62,6 +74,10 @@ func click_tile(tile: Vector2i) -> bool:
 		return false
 	var state := view.state
 	var other := state.get_unit_at(tile)
+	if selected_card != NO_CARD:
+		if other == null:
+			return false
+		return target_card(other.unit_id)
 	if other != null and other.side != hero.side:
 		if state.get_attack_targets(hero.unit_id).has(other.unit_id):
 			return _send(CombatAction.attack(hero.unit_id, other.unit_id))
@@ -77,6 +93,7 @@ func end_turn_with(action_type: StringName) -> bool:
 	var hero := active_hero()
 	if hero == null:
 		return false
+	_set_selected(NO_CARD)
 	match action_type:
 		CombatAction.WAIT:
 			return _send(CombatAction.wait(hero.unit_id))
@@ -84,6 +101,85 @@ func end_turn_with(action_type: StringName) -> bool:
 			return _send(CombatAction.defend(hero.unit_id))
 	push_error("CombatInput.end_turn_with: %s does not end a turn here" % action_type)
 	return false
+
+
+## The player picked a card in the hand. A card that needs no target is played now; one that needs a
+## target becomes the selected card (picking it again cancels). Returns true when a card was played or
+## selected. Does nothing (false) when no hero can act or the card cannot be played now on any target.
+func select_card(instance_id: int) -> bool:
+	if active_hero() == null:
+		return false
+	var state := view.state
+	if state.deck == null or not state.deck.hand.has(instance_id):
+		return false
+	if selected_card == instance_id:
+		cancel_card()
+		return false
+	if not state.get_playable_cards().has(instance_id):
+		message.emit("Cannot play that card: %s" % card_block_reason(instance_id))
+		return false
+	var card := state.deck.get_card(instance_id)
+	if not card.needs_target_choice():
+		_set_selected(NO_CARD)
+		return play_card(instance_id, CardEffects.NO_TARGET)
+	_set_selected(instance_id)
+	refresh()
+	return true
+
+
+## Drops the selected card (if any) without playing it.
+func cancel_card() -> void:
+	if selected_card == NO_CARD:
+		return
+	_set_selected(NO_CARD)
+	refresh()
+
+
+## Unit ids the selected card can be played on now (empty without a selection or a hero to act).
+func card_targets() -> Array[int]:
+	var result: Array[int] = []
+	if selected_card == NO_CARD or active_hero() == null:
+		return result
+	for unit_id in CardEffects.valid_targets(view.state.deck.get_card(selected_card), view.state):
+		if can_play_on(selected_card, unit_id):
+			result.append(unit_id)
+	return result
+
+
+## True when a hero can act now and the state would accept this card on this target.
+func can_play_on(instance_id: int, target_id: int) -> bool:
+	return active_hero() != null and view.state.check_card(instance_id, target_id) == ActionResult.ERR_NONE
+
+
+## Plays the selected card on a unit (from a click on its capsule, tile or HUD panel). Returns true when
+## the state accepted it; anything else changes nothing and keeps the selection.
+func target_card(unit_id: int) -> bool:
+	if selected_card == NO_CARD or active_hero() == null:
+		return false
+	if not card_targets().has(unit_id):
+		var unit: UnitState = view.state.units.get(unit_id)
+		if unit != null:
+			message.emit("%s is not a target for %s" % [unit.data.display_name,
+				view.state.deck.get_card(selected_card).display_name])
+		return false
+	var instance_id := selected_card
+	_set_selected(NO_CARD)
+	return play_card(instance_id, unit_id)
+
+
+## Plays a card from hand on a target (CardEffects.NO_TARGET when it needs none), e.g. dropped on a
+## unit panel. Returns true when the state accepted it.
+func play_card(instance_id: int, target_id: int) -> bool:
+	if active_hero() == null:
+		return false
+	if selected_card == instance_id:
+		_set_selected(NO_CARD)
+	var result := view.state.play_card(instance_id, target_id)
+	acted.emit(result)
+	if not result.ok:
+		message.emit("Cannot play that card: %s" % result.error)
+	refresh()
+	return result.ok
 
 
 ## The mouse is over this tile (NO_TILE when over nothing): redraws the path preview if it changed.
@@ -105,11 +201,21 @@ func refresh() -> void:
 		view.grid_view.clear_highlights()
 		return
 	var hero := active_hero()
+	if selected_card != NO_CARD and (hero == null or not state.get_playable_cards().has(selected_card)):
+		_set_selected(NO_CARD) # the turn passed, or the card can no longer be played
 	if hero == null:
 		# An enemy's turn or a walk in progress: only mark who is acting.
 		view.grid_view.show_highlights(active.grid_pos, none, none)
 		if not active.is_hero():
 			message.emit("%s's turn" % active.data.display_name)
+		return
+	if selected_card != NO_CARD:
+		var tiles: Array[Vector2i] = []
+		for unit_id in card_targets():
+			tiles.append(state.units[unit_id].grid_pos)
+		view.grid_view.show_card_targets(hero.grid_pos, tiles)
+		message.emit("%s: click a purple target. Click the card again or press Esc to cancel."
+			% state.deck.get_card(selected_card).display_name)
 		return
 	var reachable: Array[Vector2i] = []
 	reachable.assign(state.get_reachable_tiles(hero.unit_id).keys())
@@ -126,6 +232,24 @@ func refresh() -> void:
 	else:
 		message.emit("%s's turn: click a blue tile to move, a red one to attack. Space waits, F defends."
 			% hero.data.display_name)
+
+
+func _set_selected(instance_id: int) -> void:
+	if selected_card == instance_id:
+		return
+	selected_card = instance_id
+	card_selection_changed.emit(instance_id)
+
+
+## Why a card in hand cannot be played now (for the hint line and the card's tooltip).
+func card_block_reason(instance_id: int) -> String:
+	var state := view.state
+	var card := state.deck.get_card(instance_id)
+	if not card.is_allowed_in(state.arena):
+		return "blocked in this arena"
+	if not state.deck.can_afford(instance_id):
+		return "not enough energy"
+	return "no valid target"
 
 
 func _send(action: CombatAction) -> bool:
