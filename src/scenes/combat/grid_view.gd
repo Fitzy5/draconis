@@ -31,6 +31,7 @@ const ACTIVE_COLOR := Color(1.0, 0.85, 0.2, 0.75)
 const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
+const CARD_TARGET_COLOR := Color(0.75, 0.3, 1.0, 0.65) ## Units the selected card can be played on.
 const PATH_MARKER_SIZE := 0.35
 const STEP_SECONDS := 0.16 ## How long a unit takes to walk one tile.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
@@ -160,6 +161,16 @@ func show_highlights(active: Vector2i, reachable: Array[Vector2i], attackable: A
 		_add_highlight("Target_%d_%d" % [tile.x, tile.y], tile, ATTACKABLE_COLOR, HIGHLIGHT_SIZE)
 	for i in range(1, path.size()):
 		_add_highlight("Path_%d" % i, path[i], PATH_COLOR, PATH_MARKER_SIZE, 0.01)
+
+
+## Draws the overlays while a card waits for its target: the active marker and a purple tile under
+## each unit the card can be played on. Replaces earlier ones.
+func show_card_targets(active: Vector2i, targets: Array[Vector2i]) -> void:
+	clear_highlights()
+	if active != CombatState.OFF_GRID:
+		_add_highlight("Active", active, ACTIVE_COLOR, HIGHLIGHT_SIZE)
+	for tile in targets:
+		_add_highlight("CardTarget_%d_%d" % [tile.x, tile.y], tile, CARD_TARGET_COLOR, HIGHLIGHT_SIZE)
 
 
 func clear_highlights() -> void:

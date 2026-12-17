@@ -9,6 +9,8 @@ extends Node3D
 ## Heroes take orders through CombatInput (mouse: move and attack; keys: wait, defend). When the active
 ## unit is an enemy, the view plays its turn with EnemyAI (auto_play_enemies), one action at a time,
 ## waiting for each walk to end. [M4-T5 adds the victory and defeat screens.]
+## The HUD (CombatHud, M4-T4) shows the turn order, an HP panel per unit and the card hand; cards are
+## played through CombatInput.
 ## Set `state` before adding the scene to the tree (or call show_state later); start() it whenever you
 ## like, the view follows. Opened on its own (F6), the scene sets up and starts a [PLACEHOLDER] demo
 ## battle from the default content so it can be played.
@@ -16,6 +18,7 @@ extends Node3D
 const DEMO_SEED := 1
 const DEMO_ENEMIES: Array[StringName] = [&"goblin", &"wolf", &"skeleton", &"cultist"]
 const DEMO_PARTY_SIZE := 4
+const DEMO_CARD_COPIES := 2 ## [PLACEHOLDER] Copies of every card in the demo deck.
 const DEMO_BLOCKED: Array[Vector2i] = [Vector2i(4, 2), Vector2i(5, 2), Vector2i(4, 5), Vector2i(6, 4)]
 const NO_TILE := Vector2i(-1, -1) ## Returned by pick_tile when the mouse is over nothing.
 const ENEMY_PAUSE_SECONDS := 0.35 ## [PLACEHOLDER] Pause before each enemy acts, so you can follow it.
@@ -36,13 +39,14 @@ var _last_attack_crit := false
 @onready var camera_rig: CombatCamera = $CombatCamera
 @onready var camera: Camera3D = $CombatCamera/Pitch/Camera3D
 @onready var mouse_input: CombatInput = $CombatInput
+@onready var hud: CombatHud = $Hud
 @onready var hint_label: Label = $Hud/Hint
 
 
 func _ready() -> void:
 	grid_view.animate = animate
 	mouse_input.view = self
-	mouse_input.message.connect(func(text: String) -> void: hint_label.text = text)
+	hud.bind(self)
 	grid_view.animations_finished.connect(mouse_input.refresh)
 	input_ready.connect(mouse_input.refresh)
 	if state == null:
@@ -60,6 +64,7 @@ func show_state(new_state: CombatState) -> void:
 	state = new_state
 	state.event_added.connect(_on_event_added)
 	grid_view.build(state)
+	hud.show_state(state)
 	camera_rig.frame_grid(state.grid.width, state.grid.height)
 	mouse_input.hovered_tile = NO_TILE
 	mouse_input.refresh()
@@ -171,6 +176,11 @@ func _make_demo_state() -> CombatState:
 	config.rng = Rng.new()
 	config.rng.set_seed(DEMO_SEED)
 	config.rules = content.rules
+	config.cards = content.cards
+	config.collection = CardCollection.new()
+	for card_id in content.cards.get_ids():
+		for i in DEMO_CARD_COPIES:
+			config.collection.add_card(card_id)
 	var new_state := CombatState.new()
 	if not new_state.setup(config):
 		return null
