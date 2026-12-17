@@ -18,6 +18,7 @@ attack_range = 1
 script = ExtResource("1_unit")
 ai_profile = &"melee"
 gold_reward = 6
+xp_reward = 12
 id = &"skeleton"
 display_name = "Skeleton"
 stats = SubResource("Stats_1")

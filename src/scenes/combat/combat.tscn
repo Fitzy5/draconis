@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/combat_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/grid_view.gd" id="2_grid"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/combat_hud.gd" id="5_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/turn_order_bar.tscn" id="6_turns"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/card_hand.tscn" id="7_hand"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/combat_result.tscn" id="8_result"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -100,3 +101,5 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 20
+
+[node name="CombatResult" parent="Hud" instance=ExtResource("8_result")]

@@ -94,12 +94,14 @@ Every hero field above, plus:
 |---|---|---|---|
 | `ai_profile` | StringName | how `EnemyAI` plays it | `melee` (needs `attack_range` 1) or `ranged` (needs `attack_range` above 1) |
 | `gold_reward` | int | gold the party gets when it is defeated | 0 or more |
+| `xp_reward` | int | [PLACEHOLDER] XP shown on the victory screen (no levelling yet) | 0 or more |
 
 The file uses `script_class="EnemyData"` and points at `res://src/core/enemy_data.gd`. Example extra lines:
 
 ```
 ai_profile = &"melee"
 gold_reward = 5
+xp_reward = 10
 ```
 
 Which enemies appear together (an enemy group on the map, a dungeon encounter) is part of the map and dungeon
