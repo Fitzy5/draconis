@@ -4,6 +4,7 @@
   "height": 40,
   "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain"},
   "party_start": [5, 34],
+  "start_resources": {"gold": 0, "food": 18, "wood": 0},
   "rows": [
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mgggggswwwwwwwfgmggggggmmmwmfffffggggssm",

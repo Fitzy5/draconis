@@ -2,6 +2,7 @@ class_name OverworldMapData
 extends RefCounted
 ## Reads an overworld map file (data/maps/*.json) and fills an OverworldState from it.
 ## Format (JSON): {"id", "width", "height", "legend": {letter: terrain id}, "party_start": [x, y],
+## optional "start_resources": {resource id: amount >= 0} (used for a try-out game until new_game exists),
 ## "rows": [height strings of width letters; row y, column x = tile (x, y)],
 ## "objects": [{"type": object type, "tile": [x, y], ...the fields OverworldState.add_object wants}]}.
 ## Nothing in here touches a Node, so it is tested headless.
@@ -11,6 +12,7 @@ var width: int = 0
 var height: int = 0
 var terrain: Dictionary[Vector2i, StringName] = {}
 var party_start := Vector2i.ZERO
+var start_resources: Dictionary[StringName, int] = {} ## Optional: resources the party starts with.
 var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
@@ -98,6 +100,18 @@ func _read(data: Dictionary) -> void:
 		errors.append("party_start must be [x, y]")
 	else:
 		party_start = start
+	var raw_start: Variant = data.get("start_resources", {})
+	if typeof(raw_start) != TYPE_DICTIONARY:
+		errors.append("start_resources must be an object")
+	else:
+		for key: String in raw_start:
+			var amount: Variant = raw_start[key]
+			if not Ids.RESOURCES.has(StringName(key)):
+				errors.append("start_resources has unknown resource '%s'" % key)
+			elif typeof(amount) not in [TYPE_INT, TYPE_FLOAT] or amount < 0 or amount != floorf(amount):
+				errors.append("start_resources '%s' must be a whole number of at least 0" % key)
+			else:
+				start_resources[StringName(key)] = int(amount)
 	var raw_objects: Array = data.get("objects", []) if typeof(data.get("objects")) == TYPE_ARRAY else []
 	for i in raw_objects.size():
 		if typeof(raw_objects[i]) != TYPE_DICTIONARY:
