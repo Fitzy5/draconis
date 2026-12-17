@@ -9,6 +9,10 @@
     {"name": "Pillar Room", "rect": [13, 8, 7, 4]},
     {"name": "Inner Vault", "rect": [13, 1, 7, 5]}
   ],
+  "encounters": [
+    {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "radius": 1.6},
+    {"id": "vault_cultists", "cell": [16, 3], "enemies": ["cultist", "skeleton", "cultist"], "radius": 1.6}
+  ],
   "rows": [
     "#####################",
     "#############.......#",

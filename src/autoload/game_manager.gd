@@ -5,6 +5,8 @@ extends Node
 ##   result screen Continue -> finish_battle() -> overworld (victory) or game over (party wiped).
 ##   overworld dungeon entrance reached -> enter_dungeon() -> dungeon scene;
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
+##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> combat scene (arena dungeon);
+##   result screen Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
 ## Rules stay in GameState and CombatState; this only connects them to the scenes.
 
 signal game_started(game: GameState)
@@ -70,6 +72,11 @@ func start_overworld_battle(object_id: int) -> CombatState:
 	var setup := game.begin_encounter(object_id, enemy_ids, get_content())
 	if setup == null:
 		return null
+	return _start_battle(setup)
+
+
+## Sets up and starts a battle from a Setup that GameState recorded as pending, and opens the combat scene.
+func _start_battle(setup: CombatState.Setup) -> CombatState:
 	var new_combat := CombatState.new()
 	if not new_combat.setup(setup):
 		game.cancel_encounter()
@@ -82,9 +89,24 @@ func start_overworld_battle(object_id: int) -> CombatState:
 	return combat
 
 
-## Writes the finished battle into the game, then goes back to the overworld (the party stands where it
-## was, the group is gone) or, if every hero is down, to the game over screen. Returns the loot (null
-## when no battle is over).
+## Called by the dungeon view when the player walked into an encounter and the transition finished (M6-T2).
+## Builds the battle from the layout's encounter (arena dungeon, 6x5 grid; the party's HP and cards), starts
+## it and opens the combat scene. Returns the battle, or null (nothing changes) when there is no game or
+## dungeon, a battle is running, or the encounter is unknown or already defeated.
+func start_dungeon_battle(encounter_id: StringName) -> CombatState:
+	if game == null or combat != null or dungeon_layout == null:
+		push_error("GameManager.start_dungeon_battle: no game or dungeon, or a battle is already running")
+		return null
+	var setup := game.begin_dungeon_encounter(encounter_id, dungeon_layout, get_content())
+	if setup == null:
+		return null
+	return _start_battle(setup)
+
+
+## Writes the finished battle into the game, then goes back to where it was fought: the overworld (the
+## party stands where it was, the group is gone) or the dungeon (the player stands exactly where the enemies
+## were touched, and they are gone). If every hero is down it goes to the game over screen instead.
+## Returns the loot (null when no battle is over).
 func finish_battle() -> GameState.Loot:
 	if combat == null or not combat.is_over():
 		push_error("GameManager.finish_battle: no finished battle")
@@ -97,6 +119,9 @@ func finish_battle() -> GameState.Loot:
 	battle_finished.emit(ended, loot)
 	if game.is_party_wiped():
 		SceneRouter.go_to_game_over()
+	elif game.location == GameState.Location.DUNGEON:
+		var view := _open_dungeon()
+		view.show_message(describe_loot(loot) if ended.get_result().outcome == Ids.SIDE_HERO else "")
 	else:
 		_message = describe_loot(loot)
 		SceneRouter.go_to_overworld()
@@ -162,9 +187,22 @@ func enter_dungeon(object_id: int) -> bool:
 	if not game.enter_dungeon(object_id, layout):
 		return false
 	dungeon_layout = layout
-	var view := SceneRouter.go_to_dungeon(layout, game.dungeon)
-	view.exit_reached.connect(leave_dungeon, CONNECT_ONE_SHOT)
+	_open_dungeon()
 	return true
+
+
+## Opens the dungeon scene for the game's dungeon (the player where DungeonState says) and connects it.
+func _open_dungeon() -> DungeonView:
+	var view := SceneRouter.go_to_dungeon(dungeon_layout, game.dungeon)
+	_connect_dungeon(view)
+	return view
+
+
+func _connect_dungeon(view: DungeonView) -> void:
+	view.exit_reached.connect(leave_dungeon, CONNECT_ONE_SHOT)
+	view.encounter_started.connect(func(encounter_id: StringName) -> void:
+		if start_dungeon_battle(encounter_id) == null and is_instance_valid(view):
+			view.cancel_encounter(), CONNECT_ONE_SHOT)
 
 
 ## Called when the player steps on a dungeon exit: the party goes back to the entrance tile on the
@@ -202,7 +240,7 @@ func attach_dungeon(view: DungeonView) -> void:
 	elif dungeon_layout == null or dungeon_layout.id != game.dungeon.dungeon_id:
 		dungeon_layout = DungeonData.load_file(DungeonData.path_for(game.dungeon.dungeon_id))
 	view.show_dungeon(dungeon_layout, game.dungeon)
-	view.exit_reached.connect(leave_dungeon, CONNECT_ONE_SHOT)
+	_connect_dungeon(view)
 
 
 func _first_dungeon_entrance() -> int:

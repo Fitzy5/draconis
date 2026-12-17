@@ -10,13 +10,18 @@ extends RefCounted
 ##    "cell_size": metres per cell (> 0), "wall_height": metres (> 0),
 ##    "start_facing": "north" | "east" | "south" | "west" (where the player looks on entering),
 ##    "rooms": [{"name": String, "rect": [x, y, width, height]}, ...] (named areas, for the HUD and later tasks),
-##    "rows": [height strings of width letters; row y, column x = cell (x, y)]}
+##    "rows": [height strings of width letters; row y, column x = cell (x, y)],
+##    "encounters": optional [{"id": String, "cell": [x, y], "enemies": [enemy ids], "radius": metres}, ...]}
 ## Letters: '#' wall, '.' floor, 'S' floor where the player starts (exactly one), 'X' exit floor (at least one).
 ## Cell (x, y) covers world x in [x, x+1) * cell_size and world z in [y, y+1) * cell_size, floor at y = 0:
 ## +x is east and +y (world +z) is south, as on the overworld.
 ## Rules checked on load: every row the same length; only known letters; the outer border is all wall (no way
 ## out of the map); one start, at least one exit; every floor cell reachable from the start; each room inside
 ## the map, at least one floor cell, no two rooms overlapping; the start and every exit inside a room.
+## Encounters (M6-T2): enemies standing on a floor cell. Walking within `radius` metres of the cell centre
+## starts the battle. Each id is unique and not empty; the cell is floor, not the start or an exit; there is at
+## least one enemy id (checked against the enemy catalog by GameState.begin_encounter and the data tests);
+## radius is above 0 and below 1.5 cells; the zone may not reach the start (so entering never starts a fight).
 
 const WALL := "#"
 const FLOOR := "."
@@ -25,6 +30,8 @@ const EXIT := "X"
 const LETTERS := [WALL, FLOOR, START, EXIT]
 const DUNGEON_DIR := "res://data/dungeons"
 ## Yaw (radians, Godot's rotation.y) for each facing. Yaw 0 looks along -z, which is north here.
+## Distance kept between an encounter zone and the start cell centre (metres): about a player's width.
+const START_CLEARANCE := 1.0
 const FACING_YAW: Dictionary[String, float] = {
 	"north": 0.0, "west": PI / 2.0, "south": PI, "east": -PI / 2.0,
 }
@@ -40,6 +47,8 @@ var start_yaw: float = 0.0
 var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here is floor).
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
+## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float}, in file order.
+var encounters: Array[Dictionary] = []
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
 
@@ -129,6 +138,20 @@ func reachable_cells() -> Dictionary[Vector2i, bool]:
 	return seen
 
 
+## The encounter with this id, or an empty Dictionary.
+func get_encounter(encounter_id: StringName) -> Dictionary:
+	for encounter in encounters:
+		if encounter["id"] == encounter_id:
+			return encounter
+	return {}
+
+
+## Where an encounter's enemies stand: the centre of its cell on the floor (Vector3.ZERO when unknown).
+func encounter_position(encounter_id: StringName) -> Vector3:
+	var encounter := get_encounter(encounter_id)
+	return cell_to_world(encounter["cell"]) if not encounter.is_empty() else Vector3.ZERO
+
+
 func _read(data: Dictionary) -> void:
 	id = StringName(str(data.get("id", "")))
 	if id == &"":
@@ -159,6 +182,7 @@ func _read(data: Dictionary) -> void:
 	for cell in exits:
 		if room_at(cell) == -1:
 			errors.append("exit %s must be inside a room" % cell)
+	_read_encounters(data.get("encounters", []))
 
 
 func _read_positive(data: Dictionary, key: String) -> float:
@@ -247,3 +271,56 @@ func _read_rooms(value: Variant) -> void:
 			if (other["rect"] as Rect2i).intersects(rect):
 				errors.append("room '%s' overlaps room '%s'" % [room_name, other["name"]])
 		rooms.append({"name": room_name, "rect": rect})
+
+
+func _read_encounters(value: Variant) -> void:
+	if typeof(value) != TYPE_ARRAY:
+		errors.append("encounters must be a list")
+		return
+	var raw_list: Array = value
+	for i in raw_list.size():
+		var raw: Variant = raw_list[i]
+		if typeof(raw) != TYPE_DICTIONARY:
+			errors.append("encounters[%d] must be an object" % i)
+			continue
+		var encounter_id := StringName(str(raw.get("id", "")))
+		if encounter_id == &"":
+			errors.append("encounters[%d] needs an id" % i)
+			continue
+		if not get_encounter(encounter_id).is_empty():
+			errors.append("encounter '%s' is listed twice" % encounter_id)
+			continue
+		var cell_value: Variant = raw.get("cell")
+		if typeof(cell_value) != TYPE_ARRAY or (cell_value as Array).size() != 2 \
+				or typeof(cell_value[0]) not in [TYPE_INT, TYPE_FLOAT] or typeof(cell_value[1]) not in [TYPE_INT, TYPE_FLOAT]:
+			errors.append("encounter '%s' needs a cell [x, y]" % encounter_id)
+			continue
+		var cell := Vector2i(int(cell_value[0]), int(cell_value[1]))
+		if is_wall(cell):
+			errors.append("encounter '%s' cell %s must be floor" % [encounter_id, cell])
+			continue
+		if cell == start_cell or is_exit(cell):
+			errors.append("encounter '%s' cell %s must not be the start or an exit" % [encounter_id, cell])
+			continue
+		var enemies_value: Variant = raw.get("enemies")
+		var enemy_ids: Array[StringName] = []
+		if typeof(enemies_value) == TYPE_ARRAY:
+			for enemy: Variant in enemies_value:
+				if typeof(enemy) in [TYPE_STRING, TYPE_STRING_NAME] and str(enemy) != "":
+					enemy_ids.append(StringName(enemy))
+				else:
+					enemy_ids.clear()
+					break
+		if enemy_ids.is_empty():
+			errors.append("encounter '%s' needs a list of enemy ids" % encounter_id)
+			continue
+		var radius_value: Variant = raw.get("radius")
+		if typeof(radius_value) not in [TYPE_INT, TYPE_FLOAT] or radius_value <= 0 \
+				or radius_value >= cell_size * 1.5:
+			errors.append("encounter '%s' radius must be above 0 and below %.2f" % [encounter_id, cell_size * 1.5])
+			continue
+		var radius := float(radius_value)
+		if cell_to_world(cell).distance_to(start_position()) < radius + START_CLEARANCE:
+			errors.append("encounter '%s' zone reaches the start" % encounter_id)
+			continue
+		encounters.append({"id": encounter_id, "cell": cell, "enemies": enemy_ids, "radius": radius})

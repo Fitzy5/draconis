@@ -14,6 +14,8 @@ extends CharacterBody3D
 @export var capture_mouse := true ## Capture the mouse on entering (off in tests).
 
 var look_needs_capture := true
+## While true the player neither walks nor looks (M6-T2: set while the battle transition plays).
+var frozen := false
 ## Used instead of the keys when not zero (tests): x right, y forward, each -1..1.
 var scripted_move := Vector2.ZERO
 
@@ -58,6 +60,8 @@ func look(relative: Vector2) -> void:
 
 ## Walking direction from the keys (or scripted_move): x right, y forward, length at most 1.
 func get_move_input() -> Vector2:
+	if frozen:
+		return Vector2.ZERO
 	if scripted_move != Vector2.ZERO:
 		return scripted_move.limit_length(1.0)
 	var input := Vector2.ZERO
@@ -73,6 +77,8 @@ func get_move_input() -> Vector2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if frozen:
+		return
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and (captured or not look_needs_capture):
 		look((event as InputEventMouseMotion).relative)
