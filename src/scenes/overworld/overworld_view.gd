@@ -4,12 +4,16 @@ extends Node3D
 ## object and a marker for the party. It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
-## shows stamina, day and resources and has the End Day button.
+## shows stamina, day, resources and party HP and has the End Day button.
+## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game (starting one if
+## there is none); then stopping on an enemy group emits enemy_group_reached once the walk has ended, and
+## GameManager opens the battle (M5-T4).
 
 ## Sent after the state changed (a move, End Day, a new state shown) so the HUD can refresh.
 signal state_changed
+## The party stopped on an enemy group (sent when the walk animation ends).
+signal enemy_group_reached(object_id: int)
 
-const MAP_PATH := "res://data/maps/overworld_01.json"
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const STEP_SECONDS := 0.18 ## How long the party marker takes for one tile.
 
@@ -40,7 +44,7 @@ const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond toda
 
 var state: OverworldState
 var rules: RulesConfig
-var party: Array[UnitState] = [] ## Heroes, for End Day food. Filled from the default heroes when none is given.
+var party: Array[UnitState] = [] ## Heroes, for End Day food and the HUD. The game's party when attached to GameManager.
 
 var _terrain_root: Node3D
 var _objects_root: Node3D
@@ -59,7 +63,7 @@ func _ready() -> void:
 	mouse_input.preview_changed.connect(show_preview)
 	hud.bind(self)
 	if state == null:
-		_load_default_world()
+		GameManager.attach_overworld(self)
 
 
 ## Ground position of a tile's centre.
@@ -117,7 +121,10 @@ func play_events(events: Array[Dictionary]) -> void:
 		_move_tween.kill()
 	_move_tween = create_tween()
 	var any_step := false
+	var reached_group := -1
 	for event in events:
+		if event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
+			reached_group = event["object_id"]
 		if event["type"] == OverworldState.EVENT_PARTY_STEP:
 			var tile: Vector2i = event["to"]
 			var goal := _stand_position(tile, PARTY_SIZE.y)
@@ -125,6 +132,8 @@ func play_events(events: Array[Dictionary]) -> void:
 			any_step = true
 	if any_step:
 		camera_rig.follow(_party_marker)
+	if reached_group != -1:
+		_move_tween.finished.connect(func() -> void: enemy_group_reached.emit(reached_group))
 	refresh_objects()
 	state_changed.emit()
 
@@ -182,25 +191,6 @@ func tile_at_screen(screen_position: Vector2) -> Vector2i:
 	var hit := origin + direction * (-origin.y / direction.y)
 	var tile := world_to_tile(hit)
 	return tile if state != null and state.grid.in_bounds(tile) else NO_TILE
-
-
-func _load_default_world() -> void:
-	var content := Content.load_default()
-	var map_data := OverworldMapData.load_file(MAP_PATH)
-	if not content.is_valid() or not map_data.is_valid():
-		push_error("OverworldView: could not load data: %s %s" % [content.errors, map_data.errors])
-		return
-	rules = content.rules
-	var new_state := OverworldState.new()
-	if not map_data.apply_to(new_state, rules):
-		return
-	new_state.stamina = rules.stamina_per_day
-	for resource: StringName in map_data.start_resources:
-		new_state.add_resource(resource, map_data.start_resources[resource])
-	if party.is_empty():
-		for i in mini(rules.max_party_size, content.heroes.get_ids().size()):
-			party.append(UnitState.from_data(i + 1, content.heroes.get_by_id(content.heroes.get_ids()[i]), Ids.SIDE_HERO))
-	show_state(new_state)
 
 
 func _build_terrain() -> void:

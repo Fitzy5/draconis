@@ -1,0 +1,137 @@
+extends Node
+## Autoload "GameManager": holds the one GameState of the running game and the Content it uses,
+## and runs the moves between scenes through SceneRouter:
+##   overworld enemy group reached -> start_overworld_battle() -> combat scene (arena overworld);
+##   result screen Continue -> finish_battle() -> overworld (victory) or game over (party wiped).
+## Rules stay in GameState and CombatState; this only connects them to the scenes.
+
+signal game_started(game: GameState)
+signal battle_started(combat: CombatState)
+## A battle was written back into the game. `loot` is empty after a defeat.
+signal battle_finished(combat: CombatState, loot: GameState.Loot)
+
+var content: Content ## Loaded on first use (get_content()).
+var game: GameState ## The running game; null before New Game (the overworld scene starts one when opened alone).
+var combat: CombatState ## The battle in progress, null outside battles.
+## One line for the overworld HUD about what just happened (loot after a battle). Read and cleared by
+## take_message().
+var _message := ""
+
+
+func get_content() -> Content:
+	if content == null:
+		content = Content.load_default()
+		if not content.is_valid():
+			push_error("GameManager: content did not load: %s" % [content.errors])
+	return content
+
+
+## Starts a new game with the [PLACEHOLDER] default party and starter cards (M8-T1 replaces them).
+## A seed of 0 picks one from the clock. Returns the game, or null when it could not be built.
+func new_game(seed_value: int = 0) -> GameState:
+	var data := get_content()
+	if seed_value == 0:
+		seed_value = int(Time.get_unix_time_from_system() * 1000.0) % 2147483647 + 1
+	var new_game_state := GameState.new_game(data, GameState.default_hero_ids(data),
+		GameState.default_starter_cards(data), seed_value)
+	if new_game_state == null:
+		return null
+	game = new_game_state
+	combat = null
+	_message = ""
+	game_started.emit(game)
+	return game
+
+
+## Drops the running game (back to the main menu).
+func end_game() -> void:
+	game = null
+	combat = null
+	_message = ""
+
+
+## Called by the overworld view when the party stops on an enemy group. Builds the battle from the group
+## and the party (current HP, cards, the game's Rng), starts it and opens the combat scene.
+## Returns the battle, or null (nothing changes) when there is no game, a battle is running, the party is
+## not on that group's tile, or the battle could not be set up.
+func start_overworld_battle(object_id: int) -> CombatState:
+	if game == null or combat != null:
+		push_error("GameManager.start_overworld_battle: no game, or a battle is already running")
+		return null
+	var enemy_ids := game.get_enemy_group(object_id)
+	if enemy_ids.is_empty() or game.overworld.objects[object_id]["tile"] != game.overworld.party_tile:
+		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d" % object_id)
+		return null
+	var setup := game.begin_encounter(object_id, enemy_ids, get_content())
+	if setup == null:
+		return null
+	var new_combat := CombatState.new()
+	if not new_combat.setup(setup):
+		game.cancel_encounter()
+		return null
+	combat = new_combat
+	combat.start()
+	battle_started.emit(combat)
+	var view := SceneRouter.go_to_combat(combat)
+	view.result_closed.connect(func(_rewards: BattleRewards) -> void: finish_battle(), CONNECT_ONE_SHOT)
+	return combat
+
+
+## Writes the finished battle into the game, then goes back to the overworld (the party stands where it
+## was, the group is gone) or, if every hero is down, to the game over screen. Returns the loot (null
+## when no battle is over).
+func finish_battle() -> GameState.Loot:
+	if combat == null or not combat.is_over():
+		push_error("GameManager.finish_battle: no finished battle")
+		return null
+	var ended := combat
+	var loot := game.apply_combat_result(ended.get_result(), get_content())
+	combat = null
+	if loot == null:
+		return null
+	battle_finished.emit(ended, loot)
+	if game.is_party_wiped():
+		SceneRouter.go_to_game_over()
+	else:
+		_message = describe_loot(loot)
+		SceneRouter.go_to_overworld()
+	return loot
+
+
+## Message for the overworld HUD, once (empty when there is none).
+func take_message() -> String:
+	var text := _message
+	_message = ""
+	return text
+
+
+## Game over: back to the main menu (Load Last Save arrives with saves in M7).
+func quit_to_main_menu() -> void:
+	end_game()
+	SceneRouter.go_to_main_menu()
+
+
+## Connects an overworld view that was opened without a state to the running game (starting one when
+## there is none): it shows the game's map, party and rules, and walking into an enemy group starts a battle.
+func attach_overworld(view: OverworldView) -> void:
+	if game == null and new_game() == null:
+		return
+	view.rules = get_content().rules
+	view.party = game.party
+	view.enemy_group_reached.connect(start_overworld_battle)
+	view.show_state(game.overworld)
+	var text := take_message()
+	if text != "":
+		view.hud.show_message(text)
+
+
+## "Victory: +9 gold, new cards: Mend, Fire Bolt".
+func describe_loot(loot: GameState.Loot) -> String:
+	var names: PackedStringArray = []
+	for card_id in loot.card_ids:
+		var card := get_content().cards.get_by_id(card_id) as CardData
+		names.append(card.display_name if card != null else String(card_id))
+	var text := "Victory: +%d gold" % loot.gold
+	if not names.is_empty():
+		text += ", new cards: " + ", ".join(names)
+	return text
