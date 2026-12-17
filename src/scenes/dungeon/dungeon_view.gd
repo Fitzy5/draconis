@@ -1,0 +1,181 @@
+class_name DungeonView
+extends Node3D
+## Draws a dungeon (DungeonData) in 3D with placeholder boxes and lets the first-person player (FpController)
+## walk it. Walls and the floor are StaticBody3D boxes, so the player collides with them. Exit cells are green
+## slabs; stepping onto one emits exit_reached once, and GameManager takes the party back to the overworld
+## entrance. While walking, the player's position and facing are written into the DungeonState every physics
+## frame (so a battle or a save can put the player back). It holds no rules: what entering and leaving do is
+## in GameState.enter_dungeon / leave_dungeon.
+## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game's dungeon (a game
+## on the overworld is first walked into the first dungeon entrance on its map).
+
+## The player stepped onto an exit cell.
+signal exit_reached
+
+const WALL_COLOR := Color(0.35, 0.33, 0.38)
+const FLOOR_COLOR := Color(0.22, 0.2, 0.19)
+const CEILING_COLOR := Color(0.12, 0.11, 0.13)
+const EXIT_COLOR := Color(0.2, 0.95, 0.35)
+const FLOOR_THICKNESS := 0.5
+const LIGHT_COLOR := Color(1.0, 0.82, 0.6)
+
+var layout: DungeonData
+var state: DungeonState
+
+var _built: Array[Node] = []
+var _on_exit := false
+var _left := false
+
+@onready var player: FpController = $Player
+@onready var hud_title: Label = %TitleLabel
+@onready var hud_room: Label = %RoomLabel
+
+
+func _ready() -> void:
+	if state == null:
+		GameManager.attach_dungeon(self)
+	elif layout != null:
+		show_dungeon(layout, state)
+
+
+## Builds the dungeon and puts the player where the state says.
+func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
+	layout = new_layout
+	state = new_state
+	if not is_node_ready():
+		return
+	for node in _built:
+		node.queue_free()
+	_built.clear()
+	_build_floor_and_ceiling()
+	_build_walls()
+	_build_exits()
+	_build_lights()
+	player.place(state.player_position, state.player_yaw)
+	_on_exit = layout.is_exit(layout.world_to_cell(state.player_position))
+	_left = false
+	hud_title.text = layout.display_name
+	_update_room_label()
+
+
+## The cell the player stands in.
+func get_player_cell() -> Vector2i:
+	return layout.world_to_cell(player.position)
+
+
+func _physics_process(_delta: float) -> void:
+	if layout == null or state == null or _left:
+		return
+	state.set_player_pose(player.position, player.get_yaw())
+	_update_room_label()
+	var on_exit := layout.is_exit(get_player_cell())
+	if on_exit and not _on_exit:
+		_left = true
+		exit_reached.emit()
+	_on_exit = on_exit
+
+
+func _update_room_label() -> void:
+	var room := layout.room_at(get_player_cell())
+	hud_room.text = layout.rooms[room]["name"] if room != -1 else "Corridor"
+
+
+func _build_floor_and_ceiling() -> void:
+	var size := Vector3(layout.width * layout.cell_size, FLOOR_THICKNESS, layout.height * layout.cell_size)
+	var middle := Vector3(size.x / 2.0, -FLOOR_THICKNESS / 2.0, size.z / 2.0)
+	var floor_body := _static_box("Floor", size, FLOOR_COLOR)
+	floor_body.position = middle
+	add_child(floor_body)
+	_built.append(floor_body)
+	var ceiling := _box_mesh(size, CEILING_COLOR)
+	ceiling.name = "Ceiling"
+	ceiling.position = Vector3(middle.x, layout.wall_height + FLOOR_THICKNESS / 2.0, middle.z)
+	add_child(ceiling)
+	_built.append(ceiling)
+
+
+## One box per wall cell that touches floor (walls deep inside rock can never be seen or reached).
+func _build_walls() -> void:
+	var root := Node3D.new()
+	root.name = "Walls"
+	add_child(root)
+	_built.append(root)
+	var size := Vector3(layout.cell_size, layout.wall_height, layout.cell_size)
+	for cell: Vector2i in layout.walls:
+		if not _touches_floor(cell):
+			continue
+		var wall := _static_box("Wall_%d_%d" % [cell.x, cell.y], size, WALL_COLOR)
+		wall.position = layout.cell_to_world(cell) + Vector3(0.0, layout.wall_height / 2.0, 0.0)
+		root.add_child(wall)
+
+
+func _build_exits() -> void:
+	var root := Node3D.new()
+	root.name = "Exits"
+	add_child(root)
+	_built.append(root)
+	for cell in layout.exits:
+		var slab := _box_mesh(Vector3(layout.cell_size * 0.9, 0.05, layout.cell_size * 0.9), EXIT_COLOR, true)
+		slab.name = "Exit_%d_%d" % [cell.x, cell.y]
+		slab.position = layout.cell_to_world(cell) + Vector3(0.0, 0.03, 0.0)
+		root.add_child(slab)
+		var label := Label3D.new()
+		label.text = "Exit"
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.modulate = EXIT_COLOR
+		label.pixel_size = 0.01
+		label.position = Vector3(0.0, 1.6, 0.0)
+		slab.add_child(label)
+
+
+## One warm light in the middle of each room.
+func _build_lights() -> void:
+	var root := Node3D.new()
+	root.name = "Lights"
+	add_child(root)
+	_built.append(root)
+	for room in layout.rooms:
+		var rect: Rect2i = room["rect"]
+		var light := OmniLight3D.new()
+		light.light_color = LIGHT_COLOR
+		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
+		light.light_energy = 1.6
+		light.shadow_enabled = true
+		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
+		light.position = Vector3(centre.x, layout.wall_height - 0.4, centre.y)
+		root.add_child(light)
+
+
+func _touches_floor(cell: Vector2i) -> bool:
+	for dy in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var next := cell + Vector2i(dx, dy)
+			if layout.in_bounds(next) and not layout.is_wall(next):
+				return true
+	return false
+
+
+func _static_box(node_name: String, size: Vector3, color: Color) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.add_child(_box_mesh(size, color))
+	return body
+
+
+func _box_mesh(size: Vector3, color: Color, glow := false) -> MeshInstance3D:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	if glow:
+		material.emission_enabled = true
+		material.emission = color
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	return instance

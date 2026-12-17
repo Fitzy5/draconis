@@ -3,6 +3,8 @@ extends Node
 ## and runs the moves between scenes through SceneRouter:
 ##   overworld enemy group reached -> start_overworld_battle() -> combat scene (arena overworld);
 ##   result screen Continue -> finish_battle() -> overworld (victory) or game over (party wiped).
+##   overworld dungeon entrance reached -> enter_dungeon() -> dungeon scene;
+##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
 ## Rules stay in GameState and CombatState; this only connects them to the scenes.
 
 signal game_started(game: GameState)
@@ -13,6 +15,7 @@ signal battle_finished(combat: CombatState, loot: GameState.Loot)
 var content: Content ## Loaded on first use (get_content()).
 var game: GameState ## The running game; null before New Game (the overworld scene starts one when opened alone).
 var combat: CombatState ## The battle in progress, null outside battles.
+var dungeon_layout: DungeonData ## Layout of the dungeon the party is in (read-only data), null outside dungeons.
 ## One line for the overworld HUD about what just happened (loot after a battle). Read and cleared by
 ## take_message().
 var _message := ""
@@ -38,6 +41,7 @@ func new_game(seed_value: int = 0) -> GameState:
 		return null
 	game = new_game_state
 	combat = null
+	dungeon_layout = null
 	_message = ""
 	game_started.emit(game)
 	return game
@@ -47,6 +51,7 @@ func new_game(seed_value: int = 0) -> GameState:
 func end_game() -> void:
 	game = null
 	combat = null
+	dungeon_layout = null
 	_message = ""
 
 
@@ -119,6 +124,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.rules = get_content().rules
 	view.party = game.party
 	view.enemy_group_reached.connect(start_overworld_battle)
+	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.show_state(game.overworld)
 	var text := take_message()
 	if text != "":
@@ -135,3 +141,74 @@ func describe_loot(loot: GameState.Loot) -> String:
 	if not names.is_empty():
 		text += ", new cards: " + ", ".join(names)
 	return text
+
+
+## Called by the overworld view when the party stops on a dungeon entrance: loads the dungeon's layout
+## (data/dungeons/<id>.json), moves the game into it (GameState.enter_dungeon) and opens the dungeon scene.
+## Returns false (nothing changes) when there is no game, a battle is running, the layout does not load or
+## the game refuses (party not on the entrance, ...).
+func enter_dungeon(object_id: int) -> bool:
+	if game == null or combat != null:
+		push_error("GameManager.enter_dungeon: no game, or a battle is running")
+		return false
+	var dungeon_id := game.get_dungeon_entrance(object_id)
+	if dungeon_id == &"":
+		push_error("GameManager.enter_dungeon: %d is not a dungeon entrance" % object_id)
+		return false
+	var layout := DungeonData.load_file(DungeonData.path_for(dungeon_id))
+	if not layout.is_valid():
+		push_error("GameManager.enter_dungeon: %s" % "; ".join(layout.errors))
+		return false
+	if not game.enter_dungeon(object_id, layout):
+		return false
+	dungeon_layout = layout
+	var view := SceneRouter.go_to_dungeon(layout, game.dungeon)
+	view.exit_reached.connect(leave_dungeon, CONNECT_ONE_SHOT)
+	return true
+
+
+## Called when the player steps on a dungeon exit: the party goes back to the entrance tile on the
+## overworld and the overworld scene opens. Returns false (nothing changes) when not in a dungeon.
+func leave_dungeon() -> bool:
+	if game == null or combat != null:
+		push_error("GameManager.leave_dungeon: no game, or a battle is running")
+		return false
+	var dungeon_name := dungeon_layout.display_name if dungeon_layout != null else ""
+	if not game.leave_dungeon():
+		return false
+	dungeon_layout = null
+	_message = "Left %s" % dungeon_name if dungeon_name != "" else ""
+	SceneRouter.go_to_overworld()
+	return true
+
+
+## Connects a dungeon view that was opened without a state (F6) to the running game, starting one when
+## there is none. A game still on the overworld is first put on the map's first dungeon entrance and taken
+## in, so the scene can be tried alone.
+func attach_dungeon(view: DungeonView) -> void:
+	if game == null and new_game() == null:
+		return
+	if game.location != GameState.Location.DUNGEON:
+		var entrance := _first_dungeon_entrance()
+		if entrance == -1:
+			push_error("GameManager.attach_dungeon: the map has no dungeon entrance")
+			return
+		game.overworld.place_party(game.overworld.objects[entrance]["tile"])
+		var layout := DungeonData.load_file(DungeonData.path_for(game.get_dungeon_entrance(entrance)))
+		if not layout.is_valid() or not game.enter_dungeon(entrance, layout):
+			push_error("GameManager.attach_dungeon: could not enter: %s" % "; ".join(layout.errors))
+			return
+		dungeon_layout = layout
+	elif dungeon_layout == null or dungeon_layout.id != game.dungeon.dungeon_id:
+		dungeon_layout = DungeonData.load_file(DungeonData.path_for(game.dungeon.dungeon_id))
+	view.show_dungeon(dungeon_layout, game.dungeon)
+	view.exit_reached.connect(leave_dungeon, CONNECT_ONE_SHOT)
+
+
+func _first_dungeon_entrance() -> int:
+	var ids := game.overworld.objects.keys()
+	ids.sort()
+	for object_id: int in ids:
+		if game.get_dungeon_entrance(object_id) != &"":
+			return object_id
+	return -1

@@ -2,28 +2,43 @@ class_name DungeonState
 extends RefCounted
 ## The dungeon the party is in: which one, where the first-person player stands, which
 ## encounters are defeated, and where to return on the overworld. Part of GameState (saved);
-## null in GameState while on the overworld. Dungeon layout format (data/dungeons/) is defined in M6-T1.
-## Implemented in M6-T1.
+## null in GameState while on the overworld. The layout itself is read-only data (DungeonData,
+## data/dungeons/<dungeon_id>.json) and is never saved.
+## The dungeon scene writes player_position / player_yaw as the player walks, so a battle (M6-T2) or a
+## load (M7) puts the player back where they were.
+## [PLACEHOLDER] Leaving a dungeon drops this state, so a dungeon entered again starts fresh at its start
+## with every encounter back.
 
 var dungeon_id: StringName = &""
 var entrance_tile := Vector2i.ZERO ## Overworld tile to return to on exit.
-var player_position := Vector3.ZERO ## First-person position, restored after a battle and on load.
-var player_yaw: float = 0.0 ## Facing, in radians.
+var player_position := Vector3.ZERO ## First-person position (feet), restored after a battle and on load.
+var player_yaw: float = 0.0 ## Facing, in radians (Godot rotation.y; 0 looks north).
 var defeated_encounters: Array[StringName] = []
 
 
-## Enters a dungeon at its start point.
+## Enters a dungeon at its start point: sets every field and clears the defeated encounters.
 func enter(new_dungeon_id: StringName, from_tile: Vector2i, start_position: Vector3, start_yaw: float) -> void:
-	# STUB M1-T1 -> M6-T1
-	push_error("STUB M1-T1: DungeonState.enter (done in M6-T1) got %s %s %s %s" % [new_dungeon_id, from_tile, start_position, start_yaw])
+	dungeon_id = new_dungeon_id
+	entrance_tile = from_tile
+	player_position = start_position
+	player_yaw = start_yaw
+	defeated_encounters.clear()
 
 
+## Records where the player stands and looks.
+func set_player_pose(position: Vector3, yaw: float) -> void:
+	player_position = position
+	player_yaw = wrapf(yaw, -PI, PI)
+
+
+## Marks an encounter as beaten (once; marking it again changes nothing).
 func mark_encounter_defeated(encounter_id: StringName) -> void:
-	# STUB M1-T1 -> M6-T1
-	push_error("STUB M1-T1: DungeonState.mark_encounter_defeated (done in M6-T1) got %s" % encounter_id)
+	if encounter_id == &"":
+		push_error("DungeonState.mark_encounter_defeated: empty encounter id")
+		return
+	if not defeated_encounters.has(encounter_id):
+		defeated_encounters.append(encounter_id)
 
 
 func is_encounter_defeated(encounter_id: StringName) -> bool:
-	# STUB M1-T1 -> M6-T1
-	push_error("STUB M1-T1: DungeonState.is_encounter_defeated (done in M6-T1) got %s" % encounter_id)
-	return false
+	return defeated_encounters.has(encounter_id)

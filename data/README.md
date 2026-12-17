@@ -12,7 +12,7 @@ the Godot Inspector or by hand, and is checked by that class's `validate()` when
 | `cards/` | card type | `CardData` | M3-T1 (six starter cards: ROADMAP section 2, "Starter cards"), M3-T2, M6-T3 |
 | `abilities/` | unit ability | `AbilityData` (format: M3-T2, see below) | M6-T3 |
 | `maps/` | overworld map (`.json`, see below) | `OverworldMapData` | M5-T2 |
-| `dungeons/` | dungeon | defined in M6-T1 | M6-T1 |
+| `dungeons/` | dungeon layout (`.json`, see below) | `DungeonData` | M6-T1 |
 
 Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporary.
 
@@ -229,3 +229,24 @@ Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list
 
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
 `enemy_group` (`enemies`: enemy ids), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none).
+
+## Dungeons: `data/dungeons/*.json`
+
+Read by `DungeonData` (`src/core/dungeon_data.gd`). One file per dungeon; the file name is the `id`, and an
+overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is read-only and never saved.
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | String | dungeon id | same as the file name |
+| `display_name` | String | shown in the dungeon HUD and "Left ..." on the overworld | not empty |
+| `cell_size` | number | metres per map cell | above 0 |
+| `wall_height` | number | metres | above 0 |
+| `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
+| `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
+| `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
+
+Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it
+returns the party to the overworld entrance). The outer border must be all wall, every floor cell must be
+reachable from the start, and the start and each exit must be inside a room. Cell (x, y) covers world
+x from `x * cell_size` to `(x + 1) * cell_size` (and z the same with y); the floor is at height 0.
+
