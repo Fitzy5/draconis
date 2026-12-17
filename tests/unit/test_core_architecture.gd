@@ -11,7 +11,7 @@ const STUB_MARKER := "# STUB M1-T1"
 
 const EXPECTED_CLASSES: Array[String] = [
 	"Ids", "RulesConfig", "Stats", "UnitData", "EnemyData", "CardData", "DataCatalog", "Content",
-	"ActionResult", "CombatAction", "Rng", "UnitState", "StatusEffects", "Damage", "Initiative",
+	"ActionResult", "CombatAction", "EffectData", "AbilityData", "Rng", "UnitState", "StatusEffects", "Damage", "Initiative",
 	"Grid", "Pathfinding", "CombatState", "EnemyAI", "CardCollection", "Deck", "CardEffects",
 	"OverworldState", "DungeonState", "GameState", "SaveSystem",
 ]

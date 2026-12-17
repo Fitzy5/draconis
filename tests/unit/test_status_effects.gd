@@ -481,3 +481,77 @@ func test_null_owner_is_an_error():
 	var statuses := StatusEffects.new()
 	assert_eq(statuses.on_owner_turn_start(null), [] as Array[StringName])
 	assert_push_error("owner is null")
+
+
+# --- Round effects (M3-T2: cards and abilities) ----------------------------------------------------------------
+# Round rule [PLACEHOLDER]: an effect for N rounds is active from now to the end of round (current + N - 1).
+# Owner turns never count it down; on_round_end() removes it.
+
+func test_round_effect_applies_at_once_and_ignores_owner_turns():
+	var knight := _knight()
+	assert_true(knight.statuses.apply_for_rounds(knight, MOV_UP, Ids.STAT_MOV, 1, 1.0, 3, 1))
+	assert_eq(knight.get_stat(Ids.STAT_MOV), 4, "MOV 3 + 1")
+	assert_eq(knight.statuses.get_until_round(MOV_UP), 3, "played in round 3 for 1 round: ends with round 3")
+	assert_eq(knight.statuses.get_turns_left(MOV_UP), -1, "not counted in turns")
+	for i in 4:
+		assert_eq(knight.statuses.on_owner_turn_start(knight), [] as Array[StringName], "turn %d removes nothing" % i)
+	assert_eq(knight.get_stat(Ids.STAT_MOV), 4, "still active after 4 owner turns")
+
+
+func test_round_effect_ends_with_its_last_round():
+	var knight := _knight()
+	knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 3, 1.0, 1, 2) # rounds 1 and 2
+	assert_eq(knight.statuses.on_round_end(knight, 1), [] as Array[StringName], "round 1 ends: still on")
+	assert_eq(knight.get_stat(Ids.STAT_ATK), 15, "12 + 3")
+	assert_eq(knight.statuses.on_round_end(knight, 2), [ATK_UP] as Array[StringName], "round 2 ends: removed")
+	assert_eq(knight.get_stat(Ids.STAT_ATK), 12)
+	assert_true(knight.statuses.is_empty())
+
+
+func test_round_end_leaves_turn_effects_alone():
+	var knight := _knight()
+	_apply_atk_buff(knight) # turn-counted
+	knight.statuses.apply_defend(knight, _rules)
+	knight.statuses.apply_for_rounds(knight, MOV_UP, Ids.STAT_MOV, 1, 1.0, 1, 1)
+	assert_eq(knight.statuses.on_round_end(knight, 1), [MOV_UP] as Array[StringName])
+	assert_true(knight.statuses.has_effect(ATK_UP))
+	assert_true(knight.statuses.has_effect(StatusEffects.DEFEND))
+	assert_eq(knight.statuses.get_until_round(ATK_UP), 0, "turn effects report 0")
+
+
+func test_round_effect_refresh_keeps_the_later_end_and_new_values():
+	var knight := _knight()
+	knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 3, 1.0, 1, 3) # to round 3
+	knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 2, 1.0, 2, 1) # to round 2
+	assert_eq(knight.get_stat(Ids.STAT_ATK), 14, "new value replaces: 12 + 2, never 12 + 5")
+	assert_eq(knight.statuses.get_until_round(ATK_UP), 3, "a refresh never shortens")
+	knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 2, 1.0, 3, 2) # to round 4
+	assert_eq(knight.statuses.get_until_round(ATK_UP), 4)
+
+
+func test_round_effect_replaces_the_timing_of_a_turn_effect_of_the_same_kind():
+	var knight := _knight()
+	_apply_atk_buff(knight, 2, 5)
+	knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 3, 1.0, 1, 1)
+	assert_eq(knight.get_stat(Ids.STAT_ATK), 15, "12 + 3")
+	assert_eq(knight.statuses.get_until_round(ATK_UP), 1)
+	assert_eq(knight.statuses.on_owner_turn_start(knight), [] as Array[StringName], "no longer counted in turns")
+	assert_eq(knight.statuses.on_round_end(knight, 1), [ATK_UP] as Array[StringName])
+	_apply_atk_buff(knight, 2, 5)
+	assert_eq(knight.statuses.get_turns_left(ATK_UP), 2, "and back to turns when a turn effect comes next")
+
+
+func test_apply_for_rounds_rejects_bad_input():
+	var knight := _knight()
+	assert_false(knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 3, 1.0, 1, 0))
+	assert_push_error("current_round and rounds must be at least 1")
+	assert_false(knight.statuses.apply_for_rounds(knight, ATK_UP, Ids.STAT_ATK, 3, 1.0, 0, 1))
+	assert_push_error("current_round and rounds must be at least 1")
+	assert_false(knight.statuses.apply_for_rounds(knight, StatusEffects.DEFEND, Ids.STAT_DEF, 3, 1.0, 1, 1))
+	assert_push_error("must not be empty or 'defend'")
+	assert_false(knight.statuses.apply_for_rounds(knight, ATK_UP, &"luck", 3, 1.0, 1, 1))
+	assert_push_error("unknown stat 'luck'")
+	assert_false(knight.statuses.apply_for_rounds(_goblin(), ATK_UP, Ids.STAT_ATK, 3, 1.0, 1, 1))
+	assert_push_error("does not own this StatusEffects")
+	assert_true(knight.statuses.is_empty())
+	assert_eq(knight.get_stat(Ids.STAT_ATK), 12)

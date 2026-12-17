@@ -12,14 +12,18 @@ extends RefCounted
 ## ROUND_END = round_ended, VICTORY/DEFEAT = battle_ended. ROUND_START and ROUND_END pass at once
 ## (nothing waits for input there); UNIT_TURN waits for apply_action().
 ##
-## A turn [PLACEHOLDER]: at most one MOVE (up to MOV tiles), then exactly one of ATTACK, DEFEND or
-## WAIT, which ends the turn. A unit cannot move after its action, because the action ends the turn.
+## A turn [PLACEHOLDER]: at most one MOVE (up to MOV tiles), then exactly one of ATTACK, ABILITY, DEFEND
+## or WAIT, which ends the turn. A unit cannot move after its action, because the action ends the turn.
 ## Each living unit gets one turn per round; a unit that goes down before its turn loses it.
 ## The battle ends when one side has no living units (checked when a turn ends).
 ##
 ## Enemy turns: CombatState never calls the AI. Whoever drives the battle (combat scene, test)
 ## asks EnemyAI.choose_actions() when the active unit is an enemy and applies the result.
-## Cards (M3-T3) will add `deck` and play_card() here; nothing card-related exists yet.
+## Abilities (M3-T2): ABILITY uses one of the unit's abilities through CardEffects, which also checks
+## the arena (an ability blocked here is rejected with ERR_ARENA_BLOCKED and changes nothing).
+## Card and ability buffs last whole rounds: when a round ends, effects whose last round it was are removed
+## (StatusEffects round rule). Cards: `deck` is the combat deck CardEffects draws from; M3-T3 builds it
+## and adds play_card().
 
 signal event_added(event: Dictionary)
 
@@ -39,7 +43,10 @@ const EVENT_HEALED := &"healed" # unit_id, amount, hp
 const EVENT_WENT_DOWN := &"went_down" # unit_id
 const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
-const EVENT_STATUS_ADDED := &"status_added" # unit_id, kind, turns
+const EVENT_ABILITY_USED := &"ability_used" # unit_id, ability_id, target_id (-1 when it needs no choice)
+const EVENT_CARDS_DRAWN := &"cards_drawn" # count, instance_ids (Array[int], in the order drawn)
+## unit_id, kind, then turns (Defend: owner turns left) or, for card/ability effects, stat, add, until_round.
+const EVENT_STATUS_ADDED := &"status_added"
 const EVENT_STATUS_REMOVED := &"status_removed" # unit_id, kind
 const EVENT_TURN_ENDED := &"turn_ended" # unit_id
 const EVENT_ROUND_ENDED := &"round_ended" # round
@@ -77,6 +84,7 @@ var active_has_moved: bool = false
 var event_log: Array[Dictionary] = [] ## Every event so far, in order.
 var rng: Rng
 var rules: RulesConfig
+var deck: Deck = null ## The heroes' combat deck (card draw effects use it). Built by M3-T3; null until then.
 
 var _is_set_up: bool = false
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
@@ -179,6 +187,13 @@ func apply_action(action: CombatAction) -> ActionResult:
 				"turns": unit.statuses.get_turns_left(StatusEffects.DEFEND)})
 		CombatAction.WAIT:
 			_emit({"type": EVENT_WAITED, "unit_id": unit.unit_id})
+		CombatAction.ABILITY:
+			var ability := unit.data.get_ability(action.ability_id)
+			var target_id := action.target_id if ability.needs_target_choice() else CardEffects.NO_TARGET
+			_emit({"type": EVENT_ABILITY_USED, "unit_id": unit.unit_id, "ability_id": ability.id,
+				"target_id": target_id})
+			for event: Dictionary in CardEffects.use_ability(ability, self, unit.unit_id, target_id).events:
+				_emit(event)
 	if action.ends_turn():
 		_end_turn()
 	return _finish_call()
@@ -275,6 +290,10 @@ func _next_turn() -> void:
 	if next_id < 0:
 		phase = Phase.ROUND_END
 		_emit({"type": EVENT_ROUND_ENDED, "round": round_number})
+		# Card and ability effects whose last round this was end now (StatusEffects round rule).
+		for unit: UnitState in _units_by_id():
+			for kind: StringName in unit.statuses.on_round_end(unit, round_number):
+				_emit({"type": EVENT_STATUS_REMOVED, "unit_id": unit.unit_id, "kind": kind})
 		_start_round()
 		return
 	var unit := units[next_id]
@@ -332,6 +351,11 @@ func _check_action(action: CombatAction) -> StringName:
 				return ActionResult.ERR_INVALID_TARGET
 			if not get_attack_targets(unit.unit_id).has(target.unit_id):
 				return ActionResult.ERR_OUT_OF_RANGE
+		CombatAction.ABILITY:
+			var ability := unit.data.get_ability(action.ability_id)
+			if ability == null:
+				return ActionResult.ERR_INVALID_ACTION
+			return CardEffects.can_use_ability(ability, self, unit.unit_id, action.target_id).error
 	return ActionResult.ERR_NONE
 
 
