@@ -1,7 +1,8 @@
 class_name CombatView
 extends Node3D
 ## The 3D battle arena. Shows a CombatState through GridView (tiles, obstacles, unit capsules with
-## name labels) and frames it with a fixed tilted camera (M4-T2 replaces it with a free camera).
+## name labels) and frames it with the free CombatCamera (WASD pan, Q/E or right-drag rotate, wheel zoom,
+## R resets the view).
 ## It only displays state: rules stay in CombatState. When the state logs an event that moves a unit
 ## or takes it down, the unit nodes are re-synced.
 ## Set `state` before adding the scene to the tree (or call show_state later). Opened on its own (F6),
@@ -11,13 +12,12 @@ const DEMO_SEED := 1
 const DEMO_ENEMIES: Array[StringName] = [&"goblin", &"wolf", &"skeleton", &"cultist"]
 const DEMO_PARTY_SIZE := 4
 const DEMO_BLOCKED: Array[Vector2i] = [Vector2i(4, 2), Vector2i(5, 2), Vector2i(4, 5), Vector2i(6, 4)]
-const CAMERA_PITCH_DEGREES := 55.0
-const CAMERA_MARGIN := 0.85 ## Camera distance per tile of the grid's larger side.
 
 var state: CombatState
 
 @onready var grid_view: GridView = $GridView
-@onready var camera: Camera3D = $Camera3D
+@onready var camera_rig: CombatCamera = $CombatCamera
+@onready var camera: Camera3D = $CombatCamera/Pitch/Camera3D
 
 
 func _ready() -> void:
@@ -34,22 +34,13 @@ func show_state(new_state: CombatState) -> void:
 	state = new_state
 	state.event_added.connect(_on_event_added)
 	grid_view.build(state)
-	_frame_camera()
+	camera_rig.frame_grid(state.grid.width, state.grid.height)
 
 
 func _on_event_added(event: Dictionary) -> void:
 	match event["type"]:
 		CombatState.EVENT_MOVED, CombatState.EVENT_WENT_DOWN:
 			grid_view.sync_units()
-
-
-## Looks at the grid's centre from the south (hero side on the left), tilted down.
-func _frame_camera() -> void:
-	var center := Vector3(state.grid.width * 0.5, 0.0, state.grid.height * 0.5)
-	var distance := maxf(state.grid.width, state.grid.height) * CAMERA_MARGIN
-	var pitch := deg_to_rad(CAMERA_PITCH_DEGREES)
-	camera.position = center + Vector3(0.0, sin(pitch), cos(pitch)) * distance
-	camera.look_at(center, Vector3.UP)
 
 
 func _make_demo_state() -> CombatState:

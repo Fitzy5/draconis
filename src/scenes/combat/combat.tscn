@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/combat_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/grid_view.gd" id="2_grid"]
+[ext_resource type="Script" path="res://src/scenes/combat/combat_camera.gd" id="3_cam"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -24,6 +25,14 @@ shadow_enabled = true
 [node name="GridView" type="Node3D" parent="."]
 script = ExtResource("2_grid")
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="CombatCamera" type="Node3D" parent="."]
+script = ExtResource("3_cam")
+min_distance = 4.0
+max_distance = 25.0
+edge_scroll_enabled = false
+
+[node name="Pitch" type="Node3D" parent="CombatCamera"]
+
+[node name="Camera3D" type="Camera3D" parent="CombatCamera/Pitch"]
 current = true
 far = 200.0
