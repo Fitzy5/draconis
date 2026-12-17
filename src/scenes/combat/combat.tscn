@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/combat_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/grid_view.gd" id="2_grid"]
 [ext_resource type="Script" path="res://src/scenes/combat/combat_camera.gd" id="3_cam"]
+[ext_resource type="Script" path="res://src/scenes/combat/combat_input.gd" id="4_input"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -36,3 +37,24 @@ edge_scroll_enabled = false
 [node name="Camera3D" type="Camera3D" parent="CombatCamera/Pitch"]
 current = true
 far = 200.0
+
+[node name="CombatInput" type="Node" parent="."]
+script = ExtResource("4_input")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Hint" type="Label" parent="Hud"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -44.0
+offset_right = -16.0
+offset_bottom = -12.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 20

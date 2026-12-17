@@ -574,6 +574,28 @@ func test_moving_through_an_ally_is_allowed_but_not_through_an_enemy():
 	assert_eq(state.units[2].grid_pos, Vector2i(2, 3), "the Archer did not move")
 
 
+func test_move_path_preview_matches_the_path_the_move_walks():
+	var state := _battle([&"knight", &"archer"], [&"goblin"], null, 1, Ids.ARENA_OVERWORLD, [Vector2i(1, 2)])
+	_place(state, 1, Vector2i(2, 2))
+	_place(state, 2, Vector2i(2, 3))
+	_place(state, 3, Vector2i(3, 2))
+	state.start()
+	_wait_until_turn_of(state, 1)
+	var before := _snapshot(state)
+	var preview := state.get_move_path(1, Vector2i(3, 3))
+	assert_eq(preview, [Vector2i(2, 2), Vector2i(2, 3), Vector2i(3, 3)], "round the Goblin through the Archer")
+	assert_eq(_snapshot(state), before, "a preview changes nothing")
+	assert_eq(state.get_move_path(1, Vector2i(2, 3)), [], "cannot end on the Archer")
+	assert_eq(state.get_move_path(1, Vector2i(3, 2)), [], "cannot end on the Goblin")
+	assert_eq(state.get_move_path(1, Vector2i(1, 2)), [], "wall")
+	assert_eq(state.get_move_path(1, Vector2i(2, 2)), [], "own tile is not a move")
+	assert_eq(state.get_move_path(1, Vector2i(9, 7)), [], "beyond MOV")
+	assert_eq(state.get_move_path(99, Vector2i(3, 3)), [], "unknown unit")
+	var result := state.apply_action(CombatAction.move(1, Vector2i(3, 3)))
+	assert_eq(result.events[0]["path"], preview, "the move walks the previewed path")
+	assert_eq(state.get_move_path(1, Vector2i(3, 4)), [], "nothing once the unit has moved")
+
+
 # --- Attack ---------------------------------------------------------------------------------
 
 func test_melee_attack_deals_the_formula_damage_and_ends_the_turn():

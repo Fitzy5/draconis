@@ -307,6 +307,17 @@ func get_reachable_tiles(unit_id: int) -> Dictionary[Vector2i, int]:
 		blockers["impassable"], blockers["no_stop"])
 
 
+## Path a MOVE of this unit to `tile` would walk (start tile first, the same path the moved event will
+## carry), or empty when get_reachable_tiles() does not list the tile. Reads state only (for previews).
+func get_move_path(unit_id: int, tile: Vector2i) -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	if not get_reachable_tiles(unit_id).has(tile):
+		return none
+	var unit := units[unit_id]
+	var blockers := _occupied_tiles(unit)
+	return Pathfinding.find_path(grid, unit.grid_pos, tile, blockers["impassable"], blockers["no_stop"])
+
+
 ## Ids of living enemy units (of the other side) the unit could attack from its current tile,
 ## ascending. Range is the unit's RNG stat with modifiers, ignoring walls. Empty for an unknown or
 ## down unit and once the battle is over.
