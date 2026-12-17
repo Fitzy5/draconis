@@ -22,8 +22,14 @@ extends RefCounted
 ## Abilities (M3-T2): ABILITY uses one of the unit's abilities through CardEffects, which also checks
 ## the arena (an ability blocked here is rejected with ERR_ARENA_BLOCKED and changes nothing).
 ## Card and ability buffs last whole rounds: when a round ends, effects whose last round it was are removed
-## (StatusEffects round rule). Cards: `deck` is the combat deck CardEffects draws from; M3-T3 builds it
-## and adds play_card().
+## (StatusEffects round rule).
+##
+## Cards (M3-T3): when the Setup has a card collection, setup() builds `deck` from its equipped cards
+## (Deck.build, shuffled with the battle Rng). At every round start, right after round_started, the hand
+## is discarded, a new hand of RulesConfig.hand_size is drawn and energy is set to energy_per_round
+## (hand_drawn event). play_card() plays a card from hand during any hero's turn, as often as energy allows;
+## it does not use the hero's move or action and does not end the turn. Without a collection the battle
+## has no deck (deck == null) and play_card() is rejected.
 
 signal event_added(event: Dictionary)
 
@@ -45,6 +51,12 @@ const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
 const EVENT_ABILITY_USED := &"ability_used" # unit_id, ability_id, target_id (-1 when it needs no choice)
 const EVENT_CARDS_DRAWN := &"cards_drawn" # count, instance_ids (Array[int], in the order drawn)
+## Round start with a deck: round, discarded (Array[int], the old hand), instance_ids (Array[int], the new
+## hand in draw order), energy (after the refill).
+const EVENT_HAND_DRAWN := &"hand_drawn"
+## unit_id (the hero whose turn it is), instance_id, card_id, cost, energy (left after paying),
+## target_id (-1 when the card needs no choice). Comes before the card's effect events.
+const EVENT_CARD_PLAYED := &"card_played"
 ## unit_id, kind, then turns (Defend: owner turns left) or, for card/ability effects, stat, add, until_round.
 const EVENT_STATUS_ADDED := &"status_added"
 const EVENT_STATUS_REMOVED := &"status_removed" # unit_id, kind
@@ -62,6 +74,9 @@ class Setup:
 	var blocked_tiles: Array[Vector2i] = [] ## Obstacles on the battle grid.
 	var rng: Rng ## The game's Rng (shared, so the game sequence continues).
 	var rules: RulesConfig
+	## The party's cards; the equipped ones form the battle deck. null = a battle without cards.
+	var collection: CardCollection = null
+	var cards: DataCatalog = null ## Card definitions (Content.cards). Required when collection is set.
 
 
 ## What GameState needs after the battle.
@@ -84,7 +99,7 @@ var active_has_moved: bool = false
 var event_log: Array[Dictionary] = [] ## Every event so far, in order.
 var rng: Rng
 var rules: RulesConfig
-var deck: Deck = null ## The heroes' combat deck (card draw effects use it). Built by M3-T3; null until then.
+var deck: Deck = null ## The heroes' combat deck, built by setup() from Setup.collection; null without one.
 
 var _is_set_up: bool = false
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
@@ -97,7 +112,8 @@ var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned
 ## battle (for the result) but is not placed (grid_pos = OFF_GRID) and never acts.
 ## Returns false and changes nothing on bad input (a programmer error, reported with push_error):
 ## missing Rng or rules, unknown arena, no living hero, no enemy, a blocked tile outside the grid,
-## duplicate hero ids, not enough free tiles, or a second call.
+## duplicate hero ids, a collection without a card catalog, not enough free tiles, or a second call.
+## With a collection, the deck is built last (its shuffle is the only Rng use in setup()).
 func setup(config: Setup) -> bool:
 	var problem := _check_setup(config)
 	if not problem.is_empty():
@@ -145,6 +161,10 @@ func setup(config: Setup) -> bool:
 	round_number = 0
 	active_unit_id = -1
 	active_has_moved = false
+	deck = null
+	if config.collection != null:
+		deck = Deck.new()
+		deck.build(config.collection, config.cards, rng)
 	_is_set_up = true
 	return true
 
@@ -197,6 +217,55 @@ func apply_action(action: CombatAction) -> ActionResult:
 	if action.ends_turn():
 		_end_turn()
 	return _finish_call()
+
+
+## Plays a card from the heroes' hand during the active hero's turn: pays its cost, moves it to the discard
+## pile, then applies its effect (CardEffects). The hero's move and action are not used and the turn goes on.
+## A card that downs the last enemy ends the battle at once (the hero's turn ends, then battle_ended).
+## Rejected, changing nothing (no event, no roll), with the first that applies:
+## ERR_BATTLE_OVER; ERR_INVALID_ACTION when the battle has no deck or it is not a hero's turn;
+## ERR_NOT_IN_HAND; ERR_ARENA_BLOCKED; ERR_INVALID_TARGET; ERR_NOT_ENOUGH_ENERGY.
+## target_id is ignored for cards that need no choice (pass CardEffects.NO_TARGET).
+func play_card(instance_id: int, target_id: int = CardEffects.NO_TARGET) -> ActionResult:
+	var error := _check_card(instance_id, target_id)
+	if error != ActionResult.ERR_NONE:
+		return ActionResult.failure(error)
+	_pending = []
+	var card := deck.get_card(instance_id)
+	var spent := deck.spend(instance_id)
+	var spend_event: Dictionary = spent.events[0]
+	var chosen := target_id if card.needs_target_choice() else CardEffects.NO_TARGET
+	_emit({"type": EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
+		"card_id": card.id, "cost": spend_event["cost"], "energy": spend_event["energy"], "target_id": chosen})
+	var applied := CardEffects.apply(card, self, chosen)
+	for event: Dictionary in applied.events:
+		_emit(event)
+	if get_units_on_side(Ids.SIDE_HERO).is_empty() or get_units_on_side(Ids.SIDE_ENEMY).is_empty():
+		_end_turn()
+	return _finish_call()
+
+
+## Error a play_card() call would get now (ERR_NONE when it would be played). Reads state only.
+## The arena and target checks are CardEffects.can_play(); energy is checked last.
+func check_card(instance_id: int, target_id: int = CardEffects.NO_TARGET) -> StringName:
+	return _check_card(instance_id, target_id)
+
+
+## Cards in hand that play_card() would accept now with some target, in hand order. The UI greys out the rest.
+func get_playable_cards() -> Array[int]:
+	var result: Array[int] = []
+	if deck == null:
+		return result
+	for instance_id: int in deck.hand:
+		var card := deck.get_card(instance_id)
+		var targets: Array[int] = [CardEffects.NO_TARGET]
+		if card != null and card.needs_target_choice():
+			targets = CardEffects.valid_targets(card, self)
+		for target_id: int in targets:
+			if _check_card(instance_id, target_id) == ActionResult.ERR_NONE:
+				result.append(instance_id)
+				break
+	return result
 
 
 ## The unit whose turn it is, or null outside UNIT_TURN.
@@ -281,6 +350,11 @@ func _start_round() -> void:
 	phase = Phase.ROUND_START
 	initiative.start_round(_units_by_id(), rng, rules)
 	_emit({"type": EVENT_ROUND_STARTED, "round": round_number, "order": initiative.order.duplicate()})
+	if deck != null:
+		var discarded := deck.hand.duplicate()
+		deck.start_round(rules, rng)
+		_emit({"type": EVENT_HAND_DRAWN, "round": round_number, "discarded": discarded,
+			"instance_ids": deck.hand.duplicate(), "energy": deck.energy})
 	_next_turn()
 
 
@@ -356,6 +430,26 @@ func _check_action(action: CombatAction) -> StringName:
 			if ability == null:
 				return ActionResult.ERR_INVALID_ACTION
 			return CardEffects.can_use_ability(ability, self, unit.unit_id, action.target_id).error
+	return ActionResult.ERR_NONE
+
+
+## ERR_NONE when the card can be played now on this target, else the reason (see play_card). Reads state only.
+func _check_card(instance_id: int, target_id: int) -> StringName:
+	if is_over():
+		return ActionResult.ERR_BATTLE_OVER
+	if deck == null:
+		return ActionResult.ERR_INVALID_ACTION
+	var active := get_active_unit()
+	if active == null or active.side != Ids.SIDE_HERO:
+		return ActionResult.ERR_INVALID_ACTION
+	if not deck.hand.has(instance_id):
+		return ActionResult.ERR_NOT_IN_HAND
+	var card := deck.get_card(instance_id)
+	var check := CardEffects.can_play(card, self, target_id)
+	if not check.ok:
+		return check.error
+	if not deck.can_afford(instance_id):
+		return ActionResult.ERR_NOT_ENOUGH_ENERGY
 	return ActionResult.ERR_NONE
 
 
@@ -480,6 +574,8 @@ func _check_setup(config: Setup) -> String:
 	for enemy: EnemyData in config.enemies:
 		if enemy == null or enemy.stats == null:
 			return "an enemy definition is missing"
+	if config.collection != null and config.cards == null:
+		return "a card collection was given without the card catalog"
 	for tile: Vector2i in config.blocked_tiles:
 		if tile.x < 0 or tile.y < 0 or tile.x >= size.x or tile.y >= size.y:
 			return "blocked tile %s is outside the %d x %d grid" % [tile, size.x, size.y]
