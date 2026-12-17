@@ -5,10 +5,21 @@ extends RefCounted
 ## parameter instead of stored, so there is no reference cycle.
 ## An active effect is applied as a stat modifier on the owner (UnitState.set_modifier with
 ## source = effect kind), so removing the effect restores the stat exactly.
-## Placeholder rule: applying a kind that is already active refreshes its duration instead of stacking.
+##
+## Duration rule: an effect applied for N turns is active during the owner's next N turns and
+## everything in between, and is removed at the start of the owner's turn after those N.
+## on_owner_turn_start() first removes effects with no turns left, then counts the turn that is
+## starting against every effect still active. So:
+##   apply +5 ATK for 2 -> turn 1 (active, 1 left) -> turn 2 (active, 0 left) -> turn 3 starts: gone.
+## An effect applied during the owner's own turn is also active for the rest of that turn; that turn
+## is not counted, because it had already started [PLACEHOLDER].
+## Defend has 0 turns: active until the owner's next turn starts, then removed.
+##
+## Placeholder rule: applying a kind that is already active refreshes it instead of stacking.
+## The new values replace the old ones, and the duration becomes the longer of the two, so a
+## refresh never shortens an effect [PLACEHOLDER].
 ## Defend is the effect kind DEFEND: DEF and RES times RulesConfig.defend_multiplier until the next turn.
 ## CombatState calls on_owner_turn_start() at the start of the owner's turn.
-## Implemented in M1-T6.
 
 const DEFEND := &"defend"
 
@@ -17,45 +28,173 @@ const DEFEND := &"defend"
 class Effect:
 	extends RefCounted
 	var kind: StringName ## Identity for the refresh rule, e.g. &"atk_up" or DEFEND.
-	var stat: StringName ## Stat changed (one of Ids.STATS).
-	var add: int = 0 ## Added to the stat.
-	var mult: float = 1.0 ## Multiplies the stat.
-	var turns_left: int = 0 ## Owner's turns before it ends.
+	var stats: Array[StringName] = [] ## Stats changed (each one of Ids.STATS), all by the same add and mult.
+	var add: int = 0 ## Added to each stat.
+	var mult: float = 1.0 ## Multiplies each stat.
+	var turns_left: int = 0 ## Owner's turns still covered. At 0 it ends when the owner's next turn starts.
+
+	func duplicate_effect() -> Effect:
+		var copy := Effect.new()
+		copy.kind = kind
+		copy.stats = stats.duplicate()
+		copy.add = add
+		copy.mult = mult
+		copy.turns_left = turns_left
+		return copy
 
 
 var _effects: Array[Effect] = []
 
 
-## Applies an effect to the owner, or refreshes the duration if the kind is already active.
-func apply(owner: UnitState, kind: StringName, stat: StringName, add: int, mult: float, turns: int) -> void:
-	# STUB M1-T1 -> M1-T6
-	push_error("STUB M1-T1: StatusEffects.apply (done in M1-T6) got %s %s %s %d %s %d" % [owner, kind, stat, add, mult, turns])
+## Applies an effect to the owner for `turns` of its turns (at least 1), or refreshes it if the kind
+## is already active (see the refresh rule above). Returns false, changing nothing, on bad input
+## (programmer errors, reported with push_error). Use apply_defend() for Defend.
+func apply(owner: UnitState, kind: StringName, stat: StringName, add: int, mult: float, turns: int) -> bool:
+	if not _check_owner(owner, "apply"):
+		return false
+	if String(kind).is_empty():
+		push_error("StatusEffects.apply: kind is empty")
+		return false
+	if kind == DEFEND:
+		push_error("StatusEffects.apply: use apply_defend() for '%s'" % DEFEND)
+		return false
+	if not Ids.STATS.has(stat):
+		push_error("StatusEffects.apply: unknown stat '%s' for kind '%s'" % [stat, kind])
+		return false
+	if mult < 0.0:
+		push_error("StatusEffects.apply: mult must not be negative (got %s for '%s')" % [mult, kind])
+		return false
+	if turns < 1:
+		push_error("StatusEffects.apply: turns must be at least 1 (got %d for '%s')" % [turns, kind])
+		return false
+	var stats: Array[StringName] = [stat]
+	_put(owner, kind, stats, add, mult, turns)
+	return true
 
 
-## Puts the owner in Defend (DEF and RES multiplied) until its next turn starts.
-func apply_defend(owner: UnitState, rules: RulesConfig) -> void:
-	# STUB M1-T1 -> M1-T6
-	push_error("STUB M1-T1: StatusEffects.apply_defend (done in M1-T6) got %s %s" % [owner, rules])
+## Puts the owner in Defend (DEF and RES multiplied by rules.defend_multiplier) until its next turn starts.
+## Defending again before then refreshes it (never stacks). Returns false, changing nothing, on bad input.
+func apply_defend(owner: UnitState, rules: RulesConfig) -> bool:
+	if not _check_owner(owner, "apply_defend"):
+		return false
+	if rules == null:
+		push_error("StatusEffects.apply_defend: rules is null")
+		return false
+	if rules.defend_multiplier <= 0.0:
+		push_error("StatusEffects.apply_defend: defend_multiplier must be above 0 (got %s)" % rules.defend_multiplier)
+		return false
+	var stats: Array[StringName] = [Ids.STAT_DEF, Ids.STAT_RES]
+	_put(owner, DEFEND, stats, 0, rules.defend_multiplier, 0)
+	return true
 
 
-## Called at the start of the owner's turn: counts durations down and removes expired effects.
-func on_owner_turn_start(owner: UnitState) -> void:
-	# STUB M1-T1 -> M1-T6
-	push_error("STUB M1-T1: StatusEffects.on_owner_turn_start (done in M1-T6) got %s" % owner)
+## Called at the start of the owner's turn: removes effects with no turns left, then counts this turn
+## against every effect still active. Returns the kinds removed, in the order they were applied,
+## so CombatState can report them.
+func on_owner_turn_start(owner: UnitState) -> Array[StringName]:
+	var removed: Array[StringName] = []
+	if not _check_owner(owner, "on_owner_turn_start"):
+		return removed
+	var kept: Array[Effect] = []
+	for effect: Effect in _effects:
+		if effect.turns_left <= 0:
+			owner.remove_modifier(effect.kind)
+			removed.append(effect.kind)
+		else:
+			effect.turns_left -= 1
+			kept.append(effect)
+	_effects = kept
+	return removed
 
 
-## Removes every effect (end of battle).
-func clear(owner: UnitState) -> void:
-	# STUB M1-T1 -> M1-T6
-	push_error("STUB M1-T1: StatusEffects.clear (done in M1-T6) got %s" % owner)
+## Removes one effect now (for example a cleanse). Returns false if that kind was not active.
+func remove(owner: UnitState, kind: StringName) -> bool:
+	if not _check_owner(owner, "remove"):
+		return false
+	var index := _index_of(kind)
+	if index < 0:
+		return false
+	owner.remove_modifier(kind)
+	_effects.remove_at(index)
+	return true
+
+
+## Removes every effect (end of battle). Modifiers from other sources are left alone.
+## Returns the kinds removed, in the order they were applied.
+func clear(owner: UnitState) -> Array[StringName]:
+	var removed: Array[StringName] = []
+	if not _check_owner(owner, "clear"):
+		return removed
+	for effect: Effect in _effects:
+		owner.remove_modifier(effect.kind)
+		removed.append(effect.kind)
+	_effects.clear()
+	return removed
 
 
 func has_effect(kind: StringName) -> bool:
-	# STUB M1-T1 -> M1-T6
-	push_error("STUB M1-T1: StatusEffects.has_effect (done in M1-T6) got %s" % kind)
-	return false
+	return _index_of(kind) >= 0
 
 
-## Active effects, for the HUD. Read-only.
+## Owner's turns the effect still covers, or -1 when that kind is not active.
+## Defend (and any effect on its last covered turn) shows 0: it ends when the owner's next turn starts.
+func get_turns_left(kind: StringName) -> int:
+	var index := _index_of(kind)
+	if index < 0:
+		return -1
+	return _effects[index].turns_left
+
+
+## Active effects in the order they were first applied, for the HUD. Copies: changing them changes nothing.
 func get_effects() -> Array[Effect]:
-	return _effects.duplicate()
+	var copies: Array[Effect] = []
+	for effect: Effect in _effects:
+		copies.append(effect.duplicate_effect())
+	return copies
+
+
+func is_empty() -> bool:
+	return _effects.is_empty()
+
+
+## Adds the effect, or refreshes the active one of the same kind (new values, longer duration).
+## A refreshed effect keeps its place in the list.
+func _put(owner: UnitState, kind: StringName, stats: Array[StringName], add: int, mult: float, turns: int) -> void:
+	var index := _index_of(kind)
+	var effect: Effect
+	if index >= 0:
+		effect = _effects[index]
+		effect.turns_left = maxi(effect.turns_left, turns)
+		# Same stats: set_modifier below replaces each entry in place. Removing first would lower
+		# current HP for a moment when a max HP buff is refreshed, and that HP would not come back.
+		# Different stats: the old ones must go.
+		if effect.stats != stats:
+			owner.remove_modifier(kind)
+	else:
+		effect = Effect.new()
+		effect.kind = kind
+		effect.turns_left = turns
+		_effects.append(effect)
+	effect.stats = stats.duplicate()
+	effect.add = add
+	effect.mult = mult
+	for stat: StringName in stats:
+		owner.set_modifier(kind, stat, add, mult)
+
+
+func _index_of(kind: StringName) -> int:
+	for i in _effects.size():
+		if _effects[i].kind == kind:
+			return i
+	return -1
+
+
+## The owner must be the unit this StatusEffects belongs to, or the modifiers would land on another unit.
+func _check_owner(owner: UnitState, method: String) -> bool:
+	if owner == null:
+		push_error("StatusEffects.%s: owner is null" % method)
+		return false
+	if owner.statuses != self:
+		push_error("StatusEffects.%s: unit %d does not own this StatusEffects" % [method, owner.unit_id])
+		return false
+	return true
