@@ -32,6 +32,13 @@ godot --headless --path . --quit    # must exit 0
 godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit    # runs all GUT tests; exit 0 = pass
 ```
 
+```
+tools/run_tests.sh    # same, and also fails if a test script did not load (used by CI; needs bash)
+```
+
+GUT skips a test file that fails to parse and still exits 0, so with the plain command check that the
+**Scripts** count in the summary matches the number of `tests/**/test_*.gd` files.
+
 GUT 9.7.1 (Godot 4 build) lives in `addons/gut/`. Verified with Godot 4.8 headless. First run on a fresh
 checkout may need `godot --headless --path . --import` once (on Windows, run as administrator if the
 `.godot` folder can't be created).

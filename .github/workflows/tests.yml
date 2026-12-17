@@ -26,5 +26,5 @@ jobs:
       - name: Project loads
         run: godot --headless --path . --quit
 
-      - name: Run GUT tests
-        run: godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit
+      - name: Run GUT tests (fails if any test script did not load)
+        run: tools/run_tests.sh

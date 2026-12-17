@@ -31,6 +31,9 @@
   exactly what was done in the game and what was seen (a screenshot or short clip is best).
 - **Headless test command** (must pass before any PR is merged):
   `godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit`
+  CI runs it through `tools/run_tests.sh`, which also fails if any test script did not parse or load
+  (GUT skips such a file and still exits 0). When running the command by hand, check that the **Scripts**
+  count in the summary equals the number of `tests/**/test_*.gd` files.
 
 ### Model and effort guide
 
