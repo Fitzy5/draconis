@@ -6,11 +6,17 @@ extends Node3D
 ## entrance. While walking, the player's position and facing are written into the DungeonState every physics
 ## frame (so a battle or a save can put the player back). It holds no rules: what entering and leaving do is
 ## in GameState.enter_dungeon / leave_dungeon.
+## Enemies (M6-T2) are EncounterTrigger zones, built for every encounter of the layout that the state does not
+## mark defeated. Walking into one freezes the player, records the exact pose in the state, plays the
+## battle transition (src/scenes/ui/transition.tscn) and then emits encounter_started; GameManager opens the
+## battle and, after a victory, opens this scene again at that pose without the beaten enemies.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game's dungeon (a game
 ## on the overworld is first walked into the first dungeon entrance on its map).
 
 ## The player stepped onto an exit cell.
 signal exit_reached
+## The player walked into an encounter and the transition has finished: time to open the battle.
+signal encounter_started(encounter_id: StringName)
 
 const WALL_COLOR := Color(0.35, 0.33, 0.38)
 const FLOOR_COLOR := Color(0.22, 0.2, 0.19)
@@ -25,13 +31,18 @@ var state: DungeonState
 var _built: Array[Node] = []
 var _on_exit := false
 var _left := false
+var _message := ""
+var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
 
 @onready var player: FpController = $Player
 @onready var hud_title: Label = %TitleLabel
 @onready var hud_room: Label = %RoomLabel
+@onready var hud_message: Label = %MessageLabel
+@onready var transition: BattleTransition = $Transition
 
 
 func _ready() -> void:
+	show_message(_message)
 	if state == null:
 		GameManager.attach_dungeon(self)
 	elif layout != null:
@@ -51,9 +62,12 @@ func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	_build_walls()
 	_build_exits()
 	_build_lights()
+	_build_encounters()
 	player.place(state.player_position, state.player_yaw)
 	_on_exit = layout.is_exit(layout.world_to_cell(state.player_position))
 	_left = false
+	_fighting = false
+	player.frozen = false
 	hud_title.text = layout.display_name
 	_update_room_label()
 
@@ -63,8 +77,27 @@ func get_player_cell() -> Vector2i:
 	return layout.world_to_cell(player.position)
 
 
+## Shows one line in the HUD (the loot after a battle); empty hides it. Works before the scene is in the
+## tree too (SceneRouter swaps scenes at the end of the frame): the line is shown once it is ready.
+func show_message(text: String) -> void:
+	_message = text
+	if is_node_ready():
+		hud_message.text = text
+		hud_message.visible = text != ""
+
+
+## The trigger of an encounter still standing, or null.
+func get_encounter_trigger(encounter_id: StringName) -> EncounterTrigger:
+	return get_node_or_null("Encounters/Encounter_%s" % encounter_id) as EncounterTrigger
+
+
+## True from touching an encounter until the scene is left.
+func is_fighting() -> bool:
+	return _fighting
+
+
 func _physics_process(_delta: float) -> void:
-	if layout == null or state == null or _left:
+	if layout == null or state == null or _left or _fighting:
 		return
 	state.set_player_pose(player.position, player.get_yaw())
 	_update_room_label()
@@ -73,6 +106,25 @@ func _physics_process(_delta: float) -> void:
 		_left = true
 		exit_reached.emit()
 	_on_exit = on_exit
+
+
+func _on_encounter_touched(encounter_id: StringName) -> void:
+	if _left or _fighting or state.is_encounter_defeated(encounter_id):
+		return
+	_fighting = true
+	state.set_player_pose(player.position, player.get_yaw()) # the exact spot to come back to
+	player.frozen = true
+	player.velocity = Vector3.ZERO
+	transition.finished.connect(func() -> void: encounter_started.emit(encounter_id), CONNECT_ONE_SHOT)
+	transition.play()
+
+
+## The battle could not be opened: hide the transition and let the player walk again. The touched enemies
+## stay but do not fire again on this visit of the scene.
+func cancel_encounter() -> void:
+	_fighting = false
+	player.frozen = false
+	transition.stop()
 
 
 func _update_room_label() -> void:
@@ -126,6 +178,30 @@ func _build_exits() -> void:
 		label.pixel_size = 0.01
 		label.position = Vector3(0.0, 1.6, 0.0)
 		slab.add_child(label)
+
+
+## One EncounterTrigger per encounter that is not defeated, at its cell, named Encounter_<id>.
+func _build_encounters() -> void:
+	var root := Node3D.new()
+	root.name = "Encounters"
+	add_child(root)
+	_built.append(root)
+	for encounter in layout.encounters:
+		if state.is_encounter_defeated(encounter["id"]):
+			continue
+		var names := PackedStringArray()
+		for enemy_id: StringName in encounter["enemies"]:
+			names.append(_enemy_name(enemy_id))
+		var trigger := EncounterTrigger.new()
+		trigger.setup(encounter["id"], names, encounter["radius"], layout.wall_height)
+		trigger.position = layout.cell_to_world(encounter["cell"])
+		trigger.touched.connect(_on_encounter_touched)
+		root.add_child(trigger)
+
+
+func _enemy_name(enemy_id: StringName) -> String:
+	var enemy := GameManager.get_content().enemies.get_by_id(enemy_id) as EnemyData
+	return enemy.display_name if enemy != null else String(enemy_id)
 
 
 ## One warm light in the middle of each room.

@@ -5,7 +5,7 @@ extends RefCounted
 ## GameManager (autoload) holds exactly one GameState. Scenes read it and call its methods;
 ## SceneRouter swaps scenes. The battle handoff goes through begin_encounter/apply_combat_result
 ## so HP, loot and removed enemies are written back in one place.
-## Implemented in M5-T4 (dungeons: enter_dungeon / leave_dungeon in M6-T1; extended by M6-T2 and M7-T1).
+## Implemented in M5-T4 (dungeons: enter_dungeon / leave_dungeon in M6-T1, begin_dungeon_encounter in M6-T2; extended by M7-T1).
 ##
 ## Battle handoff (M5-T4):
 ##   1. begin_encounter() checks the enemy group (or dungeon encounter), records pending_encounter and
@@ -131,6 +131,9 @@ func begin_encounter(source_id: Variant, enemy_ids: Array[StringName], content: 
 	elif typeof(source_id) != TYPE_STRING_NAME and typeof(source_id) != TYPE_STRING:
 		push_error("GameState.begin_encounter: a dungeon encounter needs a StringName id (got %s)" % [source_id])
 		return null
+	elif dungeon.is_encounter_defeated(StringName(source_id)):
+		push_error("GameState.begin_encounter: dungeon encounter '%s' is already defeated" % source_id)
+		return null
 	var config := CombatState.Setup.new()
 	config.arena = Ids.ARENA_OVERWORLD if source == SOURCE_OVERWORLD else Ids.ARENA_DUNGEON
 	for enemy_id in enemy_ids:
@@ -147,6 +150,23 @@ func begin_encounter(source_id: Variant, enemy_ids: Array[StringName], content: 
 	config.cards = content.cards
 	pending_encounter = {"source": source, "id": source_id}
 	return config
+
+
+## Builds the battle for an encounter of the dungeon the party is in (M6-T2): `layout` must be that
+## dungeon's layout and list the encounter; its enemies come from the layout. Arena = dungeon. A defeated
+## encounter is refused. Returns null and records nothing otherwise (see begin_encounter).
+func begin_dungeon_encounter(encounter_id: StringName, layout: DungeonData, content: Content) -> CombatState.Setup:
+	if location != Location.DUNGEON or dungeon == null:
+		push_error("GameState.begin_dungeon_encounter: not in a dungeon")
+		return null
+	if layout == null or layout.id != dungeon.dungeon_id:
+		push_error("GameState.begin_dungeon_encounter: needs the layout of '%s'" % dungeon.dungeon_id)
+		return null
+	var encounter := layout.get_encounter(encounter_id)
+	if encounter.is_empty():
+		push_error("GameState.begin_dungeon_encounter: '%s' has no encounter '%s'" % [layout.id, encounter_id])
+		return null
+	return begin_encounter(encounter_id, encounter["enemies"], content)
 
 
 ## Enemy ids of an overworld enemy group, or empty when object_id is not one.

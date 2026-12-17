@@ -1,7 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/dungeon/dungeon_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/dungeon/fp_controller.gd" id="2_fp"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/transition.tscn" id="3_tr"]
 
 [sub_resource type="Environment" id="Env_1"]
 background_mode = 1
@@ -45,7 +46,7 @@ far = 120.0
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 360.0
-offset_bottom = 100.0
+offset_bottom = 124.0
 
 [node name="Lines" type="VBoxContainer" parent="Hud/Panel"]
 layout_mode = 2
@@ -64,7 +65,14 @@ text = "Room"
 [node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
-text = "WASD move, mouse look, Esc frees the mouse. Green tile = exit."
+text = "WASD move, mouse look, Esc frees the mouse. Green tile = exit, red = enemies."
+
+[node name="MessageLabel" type="Label" parent="Hud/Panel/Lines"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.4, 1)
+autowrap_mode = 3
 
 [node name="Crosshair" type="Label" parent="Hud"]
 anchors_preset = 8
@@ -78,3 +86,5 @@ offset_right = 6.0
 offset_bottom = 12.0
 text = "+"
 horizontal_alignment = 1
+
+[node name="Transition" parent="." instance=ExtResource("3_tr")]
