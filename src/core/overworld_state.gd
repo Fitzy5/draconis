@@ -11,8 +11,8 @@ extends RefCounted
 ## End Day: each living hero eats food (in party order while food lasts); a living hero who gets none
 ## loses starvation_hp_fraction of max HP [PLACEHOLDER: this can down a hero]. Then the day number goes
 ## up and stamina is set to stamina_per_day (unused stamina is lost).
-## Path search is done here rather than through Grid/Pathfinding: the overworld needs only terrain
-## costs and object tiles, and M5-T1 depends on M1-T1 only.
+## Paths come from Pathfinding.find_path on `grid` (built from terrain), with map object tiles passed
+## as impassable unless the object is the target.
 ## Map format (data/maps/overworld_01.*) is defined in M5-T2.
 
 # Event types in ActionResult.events. Views must ignore types they don't know.
@@ -33,11 +33,7 @@ const EVENT_HERO_STARVED := &"hero_starved"
 ## A new day began. {"type", "day": int, "stamina": int}
 const EVENT_DAY_STARTED := &"day_started"
 
-## Step order on the square grid. Fixed, so equal-cost paths are always chosen the same way.
-const _DIRECTIONS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
-
-var width: int = 0
-var height: int = 0
+var grid: Grid ## Size, impassable tiles and per-tile costs, built from terrain. null until setup_map.
 var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAINS.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
 ## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of EnemyData ids).
@@ -48,7 +44,6 @@ var party_tile := Vector2i.ZERO
 var stamina: int = 0
 var day: int = 1
 var resources: Dictionary[StringName, int] = {} ## Ids.RESOURCES -> amount. Every resource is listed.
-var _costs: Dictionary[Vector2i, int] = {} ## Stamina to enter each passable tile, from terrain.
 
 
 func _init() -> void:
@@ -84,28 +79,25 @@ func setup_map(map_width: int, map_height: int, tiles: Dictionary[Vector2i, Stri
 			if not tiles.has(Vector2i(x, y)):
 				push_error("OverworldState.setup_map: tile %s has no terrain" % Vector2i(x, y))
 				return false
-	width = map_width
-	height = map_height
+	grid = Grid.new(map_width, map_height)
 	terrain = tiles.duplicate()
-	_costs.clear()
 	for tile: Vector2i in terrain:
 		if rules.is_passable(terrain[tile]):
-			_costs[tile] = rules.terrain_costs[terrain[tile]]
+			grid.set_cost(tile, rules.terrain_costs[terrain[tile]])
+		else:
+			grid.set_blocked(tile, true)
 	objects.clear()
 	return true
 
 
-func in_bounds(tile: Vector2i) -> bool:
-	return tile.x >= 0 and tile.y >= 0 and tile.x < width and tile.y < height
-
-
+## True for a tile inside the map whose terrain can be walked on.
 func is_passable(tile: Vector2i) -> bool:
-	return _costs.has(tile)
+	return grid != null and not grid.is_blocked(tile)
 
 
 ## Stamina needed to enter the tile, or -1 when it is impassable or outside the map.
 func get_tile_cost(tile: Vector2i) -> int:
-	return _costs.get(tile, -1)
+	return grid.get_cost(tile) if is_passable(tile) else -1
 
 
 ## Puts the party on a tile (new game, load, return from a dungeon). The tile must be passable.
@@ -285,51 +277,17 @@ func remove_object(object_id: int) -> bool:
 	return objects.erase(object_id)
 
 
-## Cheapest path from `from` to `to` (both included), or empty when there is none. Uses Dijkstra over
-## terrain costs; ties keep the first path found, with neighbours visited in _DIRECTIONS order.
-## Tiles with an object are entered only when they are the target.
+## Cheapest path from the party tile to `to` (both included), or empty when there is none.
+## Tiles with an object can only be entered when they are the target.
 func _find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var path: Array[Vector2i] = []
-	if not in_bounds(from) or not is_passable(to):
-		return path
-	if from == to:
-		path.append(from)
-		return path
+	if not is_passable(from) or not is_passable(to):
+		return [] as Array[Vector2i]
 	var object_tiles: Dictionary[Vector2i, bool] = {}
 	for object_id: int in objects:
-		object_tiles[objects[object_id]["tile"]] = true
-	var best: Dictionary[Vector2i, int] = {from: 0}
-	var came_from: Dictionary[Vector2i, Vector2i] = {}
-	var done: Dictionary[Vector2i, bool] = {}
-	var heap := _MinHeap.new()
-	heap.push(0, from)
-	while not heap.is_empty():
-		var tile: Vector2i = heap.pop()
-		if done.has(tile):
-			continue
-		done[tile] = true
-		if tile == to:
-			break
-		for direction: Vector2i in _DIRECTIONS:
-			var next := tile + direction
-			if not is_passable(next) or done.has(next):
-				continue
-			if object_tiles.has(next) and next != to:
-				continue
-			var cost := best[tile] + _costs[next]
-			if not best.has(next) or cost < best[next]:
-				best[next] = cost
-				came_from[next] = tile
-				heap.push(cost, next)
-	if not done.has(to):
-		return path
-	var tile := to
-	path.append(tile)
-	while tile != from:
-		tile = came_from[tile]
-		path.append(tile)
-	path.reverse()
-	return path
+		var tile: Vector2i = objects[object_id]["tile"]
+		if tile != to and tile != from:
+			object_tiles[tile] = true
+	return Pathfinding.find_path(grid, from, to, object_tiles)
 
 
 ## Returns "" when the fields fit the object type, else what is wrong.
@@ -350,51 +308,3 @@ static func _check_object_fields(object_type: StringName, fields: Dictionary) ->
 			if String(fields.get("card_id", "")) == "":
 				return "needs a 'card_id'"
 	return ""
-
-
-## Binary min-heap of tiles by cost. Equal costs come out in the order they went in, so searches are
-## deterministic.
-class _MinHeap:
-	extends RefCounted
-
-	var _items: Array[Array] = [] ## [cost, insertion order, tile]
-	var _count: int = 0
-
-	func is_empty() -> bool:
-		return _items.is_empty()
-
-	func push(cost: int, tile: Vector2i) -> void:
-		_items.append([cost, _count, tile])
-		_count += 1
-		var i := _items.size() - 1
-		while i > 0:
-			var parent := (i - 1) >> 1
-			if not _less(_items[i], _items[parent]):
-				break
-			_swap(i, parent)
-			i = parent
-
-	func pop() -> Vector2i:
-		var top: Vector2i = _items[0][2]
-		var last: Array = _items.pop_back()
-		if not _items.is_empty():
-			_items[0] = last
-			var i := 0
-			while true:
-				var smallest := i
-				for child in [2 * i + 1, 2 * i + 2]:
-					if child < _items.size() and _less(_items[child], _items[smallest]):
-						smallest = child
-				if smallest == i:
-					break
-				_swap(i, smallest)
-				i = smallest
-		return top
-
-	func _less(a: Array, b: Array) -> bool:
-		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1])
-
-	func _swap(a: int, b: int) -> void:
-		var held: Array = _items[a]
-		_items[a] = _items[b]
-		_items[b] = held

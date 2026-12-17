@@ -95,8 +95,8 @@ func test_default_rules_hold_the_roadmap_numbers():
 
 func test_setup_map_gives_each_tile_its_terrain_cost():
 	var world := _world(["gfswm"])
-	assert_eq(world.width, 5)
-	assert_eq(world.height, 1)
+	assert_eq(world.grid.width, 5)
+	assert_eq(world.grid.height, 1)
 	assert_eq(world.terrain[Vector2i(1, 0)], Ids.TERRAIN_FOREST)
 	assert_eq(world.get_tile_cost(Vector2i(0, 0)), 1, "grass")
 	assert_eq(world.get_tile_cost(Vector2i(1, 0)), 2, "forest")
@@ -132,7 +132,7 @@ func test_setup_map_rejects_a_missing_tile():
 	tiles.erase(Vector2i(1, 1))
 	assert_false(world.setup_map(2, 2, tiles, _rules))
 	assert_push_error("has no terrain")
-	assert_eq(world.width, 0, "nothing changed")
+	assert_null(world.grid, "nothing changed")
 
 
 func test_setup_map_rejects_a_tile_outside_the_map():
