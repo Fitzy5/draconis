@@ -2,7 +2,8 @@ class_name OverworldInput
 extends Node
 ## Mouse input for the overworld, as a two-click move: the first click on a tile previews the path and
 ## its stamina cost (green steps are paid for today, red ones are not); a second click on the same tile
-## moves the party. A click on another tile moves the preview there. Right click or Escape cancels.
+## moves the party. A click on another tile moves the preview there. Right click or Escape cancels
+## (Escape with no preview is left for the pause menu).
 ## It only asks OverworldState for paths and moves; rules stay in OverworldState.
 
 signal preview_changed(preview: Dictionary) ## Empty dictionary when the preview is gone.
@@ -25,8 +26,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				click_tile(tile)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			clear_preview()
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and not preview.is_empty():
 		clear_preview()
+		get_viewport().set_input_as_handled() # Esc with no preview opens the pause menu
 
 
 ## Handles a click on a tile: preview first, move on the second click on the same tile.
