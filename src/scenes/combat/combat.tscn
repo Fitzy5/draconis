@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/combat_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/grid_view.gd" id="2_grid"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/turn_order_bar.tscn" id="6_turns"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/card_hand.tscn" id="7_hand"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/combat_result.tscn" id="8_result"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/ability_bar.tscn" id="9_abilities"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -84,6 +85,16 @@ anchor_bottom = 1.0
 offset_top = -48.0
 offset_bottom = -48.0
 grow_horizontal = 2
+grow_vertical = 0
+
+[node name="AbilityBar" parent="Hud" instance=ExtResource("9_abilities")]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -48.0
+offset_right = 12.0
+offset_bottom = -48.0
 grow_vertical = 0
 
 [node name="Hint" type="Label" parent="Hud"]
