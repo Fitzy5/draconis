@@ -458,6 +458,434 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
 
 ---
 
+## 4b. Phase 2: Commander, armies and cards (M9 to M14)
+
+> Agreed with camilo on 2026-12-18. Where this section and sections 1 to 4 differ, **this section wins** for M9 onward;
+> each task that replaces an older rule updates sections 1 and 2 as it lands. Items marked **[PROPOSAL]** are
+> defaults until camilo answers the open questions at the end of this section. All numbers are `[PLACEHOLDER]`.
+
+### 4b.1 What changes, in one paragraph
+
+Today the player controls a party of 6 heroes (Knight, Archer, Mage, Cleric, Rogue, Shaman) and the cards belong to
+the party. In the next phase the player is **one commander hero, riding a horse**, who leads an **army of unit
+stacks** (a stack = one unit type plus a count, e.g. "24 Swordsmen"). The commander stands on the battle grid and
+casts the **cards**, which are their kit of spells, tactics and leadership. Cards are half the battle; positioning the
+stacks is the other half. Turn order becomes a live **initiative timeline** that cards can bend. The battle grid gets
+bigger, big creatures take several tiles, and an **auto-combat** option settles fights from army power. The overworld
+moves from tiles to **free movement in any direction**, with real 3D placeholder models. Each **level up** lets the
+player pick a new card for the deck.
+
+The 6 current heroes become **unit types** the player can recruit (Knight → Swordsmen, Archer → Archers, and so on).
+
+---
+
+### 4b.2 Decisions this phase adds or changes
+
+| Topic | Old decision | New decision [PROPOSAL where marked] |
+|---|---|---|
+| Player | Party of up to 6 heroes | One commander hero on the grid, plus an army of up to **7 stacks** [PROPOSAL] |
+| Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
+| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck. Hand of 5 rerolls after every **cycle** (see 4b.4.4). Energy from the commander's Knowledge |
+| Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
+| Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
+| Battle start | Everyone fights | Deployment: choose which stacks fight (up to 5 on the overworld, 3 in dungeons) and place them [PROPOSAL] |
+| Auto combat | none | Button before and during a battle; result from army power |
+| Overworld | Tile grid, 4 directions | Free movement any direction; stamina spent by distance x terrain |
+| Progression | XP shown, unused | Commander XP and levels; each level = pick 1 of 3 cards |
+| Recruiting | none | Recruit stacks at the base with gold; weekly growth [PROPOSAL] (needed, or armies never grow) |
+| Saves | Format v1 | Format v2. Old v1 saves stop loading [PROPOSAL] (prototype stage) |
+
+---
+
+### 4b.3 Rule added for this phase
+
+**Superseded rules.** Several tasks replace an M1 to M8 rule on purpose (stacks replace single units, the timeline
+replaces round rolls, and so on). Such a task rewrites the old rule's tests to the new rule in the same PR, lists every
+changed or removed test in the PR description with the reason, and updates section 2. This is not
+"weakening a test": the rule itself changed. Tests of rules that did not change stay untouched.
+
+**Saved state.** Every task that adds state to `GameState` also saves and loads it and extends the save round-trip
+test in the same PR, so the game never has unsaved state between tasks.
+
+---
+
+### 4b.4 Placeholder rules and formulas [PROPOSAL]
+
+#### 4b.4.1 Unit types and stacks
+
+New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `data/enemies` for creatures):
+
+| Field | Meaning |
+|---|---|
+| HP | Hit points of **one** creature |
+| ATK / DEF | Attack and defense skill (compared against each other) |
+| DMG_MIN / DMG_MAX | Damage of one creature's attack |
+| INI | Initiative: how often it acts on the timeline |
+| MOV | Tiles per turn |
+| RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
+| SHOTS | Ranged attacks per battle |
+| SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
+| Traits | `flying`, `multi_strike` (hits every adjacent enemy), `no_retaliation`, ... |
+| Tier, gold cost, weekly growth | For recruiting and level-up offers |
+| Resistances, abilities | As now |
+
+A stack has `count` and `top_hp` (HP of the top creature). Total HP = `(count - 1) * HP + top_hp`.
+Damage comes off the total: `count = ceil(total / HP)`, `top_hp = total - (count - 1) * HP`. Count 0 = stack dead.
+Healing restores `top_hp` first, then brings back creatures lost **in this battle** only (never above the count it started with).
+
+#### 4b.4.2 Stack damage (replaces the M1-T4 formula for stacks)
+
+The old formula subtracts DEF from ATK, which breaks when a stack is 1 or 50 creatures. Stacks use a ratio instead:
+
+```
+roll   = random in [DMG_MIN, DMG_MAX]              (one roll per attack, through Rng)
+base   = count * roll
+mod    = clamp(1 + 0.05 * (ATK - target DEF), 0.3, 3.0)
+damage = max(1, round(base * mod * resist * ranged_mult * pct_mods * crit))
+```
+- `ranged_mult`: 1.0 within RNG tiles, 0.5 beyond it (a ranged stack can shoot anywhere), 0.5 if an enemy is adjacent to the shooter.
+- `pct_mods`: product of active "+/- % damage" effects (cards like Battle Hymn).
+- `crit`: 1.5 on a 5% roll (kept). **No miss rolls** for stacks [PROPOSAL]: the damage range already gives variety.
+- **Retaliation**: a stack hit by a melee attack strikes back once (after taking the damage, with the creatures it
+  has left), and then not again until its own next turn. `no_retaliation` attackers are never struck back.
+- Ranged: each shot spends 1 of SHOTS; with 0 shots left the stack can only fight in melee. Shots refill after battle.
+
+Ranged attacks already exist in the rules (Archer range 4, Cultist range 4), but on a 10x8 grid with no projectile
+they look like melee. This phase adds long range, shots, a projectile and a range cursor.
+
+#### 4b.4.3 Initiative timeline (replaces d20 + SPD rounds)
+
+```
+interval      = 1000 / INI                     (INI 8 -> 125, INI 12 -> 83)
+first turn at = random in [0, interval]        (the opening roll is kept as a random start offset)
+after a turn  : next_at += interval
+wait          : next_at += interval / 2        (act again later, not skip)
+```
+- The unit with the lowest `next_at` acts. Ties: higher INI, then the player's side, then lower id.
+- Changing INI mid-battle rescales the time still to wait: `remaining = remaining * old_INI / new_INI`.
+  So a Haste card visibly moves a unit forward on the bar at once.
+- "Act now" cards set `next_at = now`. "Delay" cards add one full interval.
+- Effect durations count **the affected unit's own turns** (simpler than rounds now that rounds are gone).
+- The bar at the top shows the next 12 turns (a fast unit can appear twice). Hovering a card shows the order it
+  would produce, with arrows for units that move.
+
+#### 4b.4.4 Cards in battle: cycles and rerolls
+
+- A **cycle** ends when every living player stack on the grid has taken at least one turn since the last reroll.
+  Then the hand is discarded, 5 new cards are drawn, and energy is set to the commander's maximum.
+- This gives camilo's trade-off: one slow stack makes every cycle longer, so the commander gets fewer rerolls (fewer
+  spells) per battle, while enemy stacks keep acting.
+- Safety cap [PROPOSAL]: a cycle also ends after 250 time units, so one very slow stack cannot freeze the hand forever.
+- Cards are played during **any player turn** (any stack's or the commander's), as now.
+- Max energy = `3 + floor(Knowledge / 2)`.
+
+#### 4b.4.5 The commander on the grid
+
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline: move, a weak attack, defend or wait.
+- Stats: HP 60 (+10 per level), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
+  both starting at 2.
+- If the commander goes down, no more cards this battle, but the stacks fight on. After a victory the commander is back at 1 HP.
+- Defeat = every player stack and the commander are down [PROPOSAL].
+- Card range: cards reach anywhere on the grid [PROPOSAL]; see open questions for a "command radius" alternative.
+
+#### 4b.4.6 Card effects (new types)
+
+| Effect | Example | Formula |
+|---|---|---|
+| modify_stat (kept) | +4 ATK to a stack, 3 turns | flat |
+| damage_pct (new) | All allies +20% damage, 2 turns | `pct_mods` in 4b.4.2 |
+| modify_initiative (new) | +4 INI to a stack, 3 turns | rescales wait (4b.4.3) |
+| act_now / delay (new) | Ally acts next / enemy pushed back | 4b.4.3 |
+| damage (changed) | Fire Bolt | `(base + per_sp * SP) * resist`, taken off the stack's total HP (kills creatures) |
+| area target (new) | Firestorm in a 3x3 square | every stack touching the square |
+| heal (changed) | Mend | `base + per_sp * SP`, revives this battle's losses (4b.4.1) |
+| draw (kept) | Quick Draw | |
+
+#### 4b.4.7 Unit abilities (lesser versions of hero spells)
+
+- An ability is the stack's action for its turn, as now, with **uses per battle** (usually 1 or 2).
+- Strength scales with the stack: `amount = per_creature * count`, capped at the matching card's value with SP 5.
+  Example: 10 Battle Mages cast Ember for `2 * 10 = 20` fire damage.
+- Enemy AI uses abilities too.
+
+#### 4b.4.8 Power rating (for auto combat, overworld threat labels and XP)
+
+```
+offense         = avg(DMG) * (1 + 0.05 * ATK) * (INI / 10) * ranged_f * trait_f
+defense         = HP * (1 + 0.05 * DEF)
+creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities))
+stack_power     = creature_power * total_HP / HP          (wounded stacks count less)
+hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
+army_power      = sum(stack_power) * (1 + hero_bonus) + commander unit power
+```
+`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike. Worked examples with the roster below:
+Swordsman about 70, Archer about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
+So roughly 32 Swordsmen = 1 Dragon.
+
+Overworld threat label from `enemy_power / player_power`: under 0.5 Weak, under 0.9 Even-ish, under 1.3 Strong, else Deadly.
+
+#### 4b.4.9 Auto combat
+
+```
+r       = player_power / enemy_power
+p_win   = r^2 / (r^2 + 1)        (equal = 50%, double = 80%, triple = 90%)
+winner  = roll Rng.chance(p_win)
+winner loses   clamp(0.5 * (loser_power / winner_power)^1.5, 0.02, 0.9) of its total HP,
+               spread over its stacks in proportion to their power, whole creatures removed;
+               the commander loses the same share of HP (at least 1 HP left after a win)
+loser          loses everything (a player loss = game over, reload a save)
+```
+The odds are shown before the player confirms. Available at the deployment screen and during a battle (resolves the rest from current state).
+
+#### 4b.4.10 Overworld free movement and stamina
+
+- Positions are floats in world units (1 unit = one old tile). Terrain stays a grid underneath as a **cost field**.
+- `move cost = sum over the path of (segment length * terrain cost)`: grass 1, forest 2, swamp 3, road 0.5 (new terrain),
+  water and mountain impassable.
+- Paths: any-angle search (straight lines in any direction) on a nav grid 2 cells per unit, then smoothed. Objects
+  are circles (radius 0.6) the path goes around, except the one clicked.
+- Enemy groups have a 1.5 unit zone: a path that enters it stops there and starts the battle.
+- `daily stamina = 20 base + 10 horse + 2 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
+- End Day, food and starvation work as now (food: 1 per stack per day [PROPOSAL], since there are no heroes to feed).
+
+#### 4b.4.11 Levels
+
+- XP from a victory = total power of the enemy creatures killed / 10 (no separate XP numbers to maintain).
+- XP to reach the next level from level L = `100 * L * (L + 1) / 2` (100, 300, 600, 1000, ...).
+- Each level: +10 commander HP, +1 SP on odd levels, +1 KN on even levels, and **pick 1 of 3 cards** offered.
+- Offer: 3 different cards from the pool with `tier <= 1 + floor(level / 3)`, weighted common 60 / uncommon 30 /
+  rare 10, rolled with the game Rng. The pending choice is saved, so quitting cannot reroll it.
+
+#### 4b.4.12 Recruiting at the base
+
+- The `town` object becomes the player's **base**. Visiting it opens Recruit: each unit type has creatures available,
+  bought with gold. Every 7 days, available creatures grow by the type's weekly growth.
+- Army cap: 7 stacks; buying a type you already have adds to that stack.
+
+---
+
+### 4b.5 Proposed content [PLACEHOLDER]
+
+#### Unit roster
+
+| Unit (from) | Tier | Size | HP | ATK | DEF | DMG | INI | MOV | RNG / shots | Traits, ability | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Swordsman (Knight) | 1 | 1 | 12 | 5 | 7 | 2-4 | 8 | 4 | melee | Shield Wall (lesser) | 40 |
+| Archer | 1 | 1 | 8 | 6 | 3 | 2-3 | 9 | 4 | 8 / 10 | | 50 |
+| Skirmisher (Rogue) | 1 | 1 | 9 | 6 | 4 | 2-4 | 13 | 6 | melee | | 45 |
+| Acolyte (Cleric) | 2 | 1 | 14 | 4 | 6 | 2-4 | 8 | 4 | melee | Prayer (lesser Mend) | 70 |
+| Battle Mage (Mage) | 2 | 1 | 10 | 7 | 3 | 4-6 fire | 9 | 4 | 6 / 8 | Ember (lesser Fire Bolt) | 90 |
+| Storm Shaman (Shaman) | 2 | 1 | 12 | 5 | 4 | 3-5 lightning | 10 | 4 | 6 / 8 | Static (lesser Slow) | 85 |
+| Cave Bear | 3 | 2 | 45 | 10 | 9 | 8-12 | 7 | 4 | melee | | 250 |
+| Griffin | 3 | 2 | 35 | 11 | 8 | 6-10 | 12 | 7 | melee | flying | 300 |
+| Hydra | 4 | 3 | 140 | 15 | 14 | 18-26 | 6 | 3 | melee | multi_strike, no_retaliation | 1200 |
+| Dragon | 5 | 3 | 220 | 20 | 18 | 30-45 fire | 11 | 8 | melee | flying, Fire Breath (lesser Firestorm) | 2500 |
+
+Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, size 1); Bears, Hydras and Dragons can
+also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
+
+Starter army [PROPOSAL]: 30 Swordsmen, 20 Archers, 10 Acolytes. Starter deck: the 10 current starter cards, adapted.
+
+#### Card pool
+
+| Card | Tier | Cost | Effect |
+|---|---|---|---|
+| Battle Cry (kept) | 1 | 1 | +4 ATK to a stack for 3 turns. Overworld only |
+| Iron Hide | 1 | 1 | +4 DEF to a stack for 3 turns |
+| Weaken | 1 | 1 | -4 ATK to an enemy stack for 3 turns |
+| Sunder (kept) | 1 | 1 | -4 DEF to an enemy stack for 3 turns |
+| Haste | 1 | 1 | +4 INI to a stack for 3 turns |
+| Slow | 1 | 1 | -4 INI to an enemy stack for 3 turns |
+| Fire Bolt (kept) | 1 | 2 | 10 + 4 x SP fire damage to an enemy stack |
+| Mend (kept) | 1 | 1 | Heal 15 + 5 x SP HP on a stack |
+| Quick Draw (kept) | 1 | 1 | Draw 2 cards |
+| Rally (kept) | 1 | 2 | +1 MOV to all allies for 2 turns. Overworld only |
+| Battle Hymn | 2 | 2 | All allies +20% damage for 2 turns |
+| Dread | 2 | 2 | All enemies -20% damage for 2 turns |
+| Forced March | 2 | 2 | All allies +3 INI for 2 turns |
+| Ambush Orders | 2 | 1 | A stack acts next |
+| Rain of Arrows | 2 | 3 | 5 + 2 x SP physical damage to all enemies |
+| Stall | 3 | 2 | Push an enemy stack back one full turn |
+| Chain Lightning | 3 | 3 | 12 + 4 x SP lightning to an enemy, then half to the 2 nearest others |
+| Firestorm | 3 | 3 | 8 + 3 x SP fire to every stack in a 3x3 square (friends too) |
+
+---
+
+### 4b.6 Milestones and tasks
+
+Numbering continues from M8. Same rules as before: one task = one branch = one PR, acceptance checks are real,
+logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can run in parallel with M10 to M12.
+
+#### M9: Army model (pure logic)
+
+- [ ] **M9-T1: Architecture for commander, stacks, timeline and free overworld**
+  - Goal: Update `docs/architecture.md` and `data/README.md` for this phase: `UnitTypeData`, `StackState`, `Army`,
+    `CommanderState`, `Timeline`, footprints, `PowerRating`, `AutoCombat`, `HeroProgression`, `Recruiting`,
+    `OverworldNav`, save format v2. Stubs allowed only here, marked `# STUB M9-T1 -> <task>`.
+  - Files: `docs/architecture.md`, `data/README.md`, new `src/core/*.gd` signatures
+  - Acceptance: project loads with no script errors; all existing tests still pass; the doc says which old class each
+    new one replaces and which old tests each later task will rewrite.
+  - Model: **Opus / high**. Deps: M8-T2.
+- [ ] **M9-T2: Unit types and stacks**
+  - Files: `src/core/unit_type_data.gd`, `src/core/stack_state.gd`, `src/core/army.gd`, `tests/unit/test_stacks.gd`
+  - Acceptance: damage removes the top creature first, then whole creatures (hand-checked cases: exact kill, overkill,
+    1 HP left); healing never revives above the starting count; army refuses an 8th stack and merges same-type stacks.
+  - Model: **Opus / high**. Deps: M9-T1.
+- [ ] **M9-T3: Stack damage, retaliation, ranged shots**
+  - Files: `src/core/damage.gd`, `tests/unit/test_stack_damage.gd`
+  - Acceptance: at least 10 seeded hand-calculated cases (mod clamps at 0.3 and 3.0, long range half, adjacent shooter
+    half, crit, % mods, resistance); retaliation happens once per turn cycle and never against `no_retaliation`;
+    shots run out and the stack falls back to melee.
+  - Model: **Opus / high**. Deps: M9-T2.
+- [ ] **M9-T4: Power rating**
+  - Files: `src/core/power_rating.gd`, `tests/unit/test_power.gd`
+  - Acceptance: creature, stack (wounded counts less), commander and army power match hand-calculated values for 4
+    unit types; all weights read from `data/rules/`.
+  - Model: **Opus / high**. Deps: M9-T2.
+- [ ] **M9-T5: Unit roster data**
+  - Files: `data/units/*.tres`, `tests/unit/test_units.gd`
+  - Acceptance: the 10 roster types plus the 4 converted enemies load with the 4b.5 numbers (test checks each);
+    starter army in `default_rules.tres`.
+  - Model: Sonnet / medium. Deps: M9-T2.
+
+#### M10: Battlefield rules (pure logic)
+
+- [ ] **M10-T1: Multi-tile footprints**
+  - Files: `src/core/grid.gd`, `src/core/pathfinding.gd`, `tests/unit/test_footprints.gd`
+  - Acceptance: 2x2 and 3x3 units path only where the whole footprint fits; adjacency and range are measured between
+    footprints; flying units ignore walls and units on the way but must land on free tiles; grid sizes from rules (16x13, 10x8).
+  - Model: **Opus / high**. Deps: M9-T2.
+- [ ] **M10-T2: Initiative timeline**
+  - Files: `src/core/timeline.gd`, `tests/unit/test_timeline.gd`
+  - Acceptance: an INI 12 unit acts 3 times for every 2 of an INI 8 unit over a long test; wait, act now, delay and INI
+    changes behave as in 4b.4.3; ties follow the rule; `preview_turns(n)` and preview with a card do not change state.
+  - Model: **Opus / high**. Deps: M9-T1.
+- [ ] **M10-T3: Combat state v2: stacks, commander, deployment**
+  - Files: `src/core/combat_state.gd`, `tests/unit/test_combat_state.gd`
+  - Acceptance: setup takes an `Army` + commander and a deployment (which stacks, which tiles in the left 3 columns);
+    refuses too many stacks, tiles outside the zone, overlaps and huge units in dungeons; turns come from the timeline;
+    commander down = cards locked; result writes back stack counts and commander HP.
+  - Model: **Opus / high**. Deps: M10-T1, M10-T2, M9-T3.
+- [ ] **M10-T4: Cards v2: cycles, rerolls, new effects**
+  - Files: `src/core/deck.gd`, `src/core/card_effects.gd`, `src/core/effect_data.gd`, `tests/unit/test_cards_v2.gd`
+  - Acceptance: hand rerolls exactly when the cycle rule says (test with a slow stack lengthening the cycle, and the
+    safety cap); each new effect type has a test with exact numbers; SP scaling; area targeting hits every stack touching the square.
+  - Model: **Opus / high**. Deps: M10-T3.
+- [ ] **M10-T5: Unit abilities v2**
+  - Files: `src/core/card_effects.gd`, `data/abilities/*.tres`, `tests/unit/test_abilities_v2.gd`
+  - Acceptance: uses per battle run out; amount scales with count and respects the cap.
+  - Model: **Opus / high**. Deps: M10-T4.
+- [ ] **M10-T6: Enemy AI for stacks + battle sim**
+  - Files: `src/core/enemy_ai.gd`, `tests/unit/test_enemy_ai.gd`, `tests/unit/test_battle_sim.gd`
+  - Acceptance: AI handles footprints, flying, ranged (shoots when it can, no wasted moves), abilities; never illegal
+    over 200 seeds; battle sim of two AI armies with cards ends within 300 turns on 100 seeds, counts never negative.
+  - Model: **Opus / high**. Deps: M10-T5.
+- [ ] **M10-T7: Auto combat**
+  - Files: `src/core/auto_combat.gd`, `tests/unit/test_auto_combat.gd`
+  - Acceptance: p_win matches 4b.4.9; over 10,000 seeded runs at r = 2 the player wins 78% to 82%; losses spread as
+    specified with whole creatures; works from a fresh army or a battle in progress.
+  - Model: **Opus / high**. Deps: M9-T4, M10-T3.
+- [ ] **M10-T8: Card pool data**
+  - Files: `data/cards/*.tres`, `tests/unit/test_deck.gd`
+  - Acceptance: the 18 cards in 4b.5 load with tier, cost and effect checked by test.
+  - Model: Sonnet / medium. Deps: M10-T4.
+
+#### M11: Combat scene v2
+
+- [ ] **M11-T1: Bigger grid, bigger tiles, multi-tile units, stack badges**
+  - Acceptance: in the running game, 16x13 grid with tiles 2x the old size; each unit sized to its footprint (about
+    60% of it), count badge on every stack; screenshot before/after in the PR. Scene test checks node footprints.
+  - Model: Sonnet / medium. Deps: M10-T3.
+- [ ] **M11-T2: Deployment screen**
+  - Acceptance: before each battle, pick stacks from the army panel and drag them into the zone; Fight starts the
+    battle with that layout; illegal drops refused. Scene test deploys 3 stacks and checks `CombatState`.
+  - Model: Sonnet / medium. Deps: M11-T1.
+- [ ] **M11-T3: Timeline bar with card previews**
+  - Acceptance: top bar shows the next 12 turns; hovering an initiative card shows the new order with arrows; the bar
+    animates when a card is played. Scene test plays Haste and checks bar order equals `Timeline` order.
+  - Model: Sonnet / medium. Deps: M11-T1, M10-T4.
+- [ ] **M11-T4: Card hand v2, commander panel, ranged visuals**
+  - Acceptance: hand rerolls with an animation at each cycle; area cards show the 3x3 square; commander panel with HP,
+    SP, KN, energy; ranged attacks fire a projectile, cursor shows full/half damage, shots left shown.
+  - Model: Sonnet / medium. Deps: M11-T3, M10-T6.
+- [ ] **M11-T5: Auto combat UI**
+  - Acceptance: Auto button on the deployment screen and in the HUD shows the odds, then the result with losses per stack.
+  - Model: Sonnet / medium. Deps: M11-T2, M10-T7.
+
+#### M12: Commander progression and recruiting
+
+- [ ] **M12-T1: XP, levels and card offers (logic)**
+  - Files: `src/core/hero_progression.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`, `tests/unit/test_progression.gd`
+  - Acceptance: XP from killed power; level thresholds; stat gains; offers follow tier and weights (seeded, 3 distinct);
+    pending choice survives save/load.
+  - Model: **Opus / high**. Deps: M10-T8, M9-T4.
+- [ ] **M12-T2: Level-up screen**
+  - Acceptance: after a battle that levels up, a screen offers 3 cards; the pick goes into the deck (Cards screen shows it).
+  - Model: Sonnet / medium. Deps: M12-T1, M11-T4.
+- [ ] **M12-T3: Recruiting (logic)**
+  - Files: `src/core/recruiting.gd`, `tests/unit/test_recruiting.gd`
+  - Acceptance: buying spends gold and availability, merges stacks, respects the 7-stack cap; weekly growth on day 8, 15...
+  - Model: **Opus / high**. Deps: M9-T5.
+- [ ] **M12-T4: Base recruit screen**
+  - Acceptance: visiting the base opens Recruit; buy creatures; army panel updates. Scene test buys 5 Archers.
+  - Model: Sonnet / medium. Deps: M12-T3, M13-T3.
+
+#### M13: Overworld v2
+
+- [ ] **M13-T1: Free movement and stamina (logic) + map format v2**
+  - Files: `src/core/overworld_nav.gd`, `src/core/overworld_state.gd`, `src/core/overworld_map_data.gd`, `data/maps/overworld_01.json`, `tests/unit/test_overworld_nav.gd`
+  - Acceptance: path in a straight diagonal line on open grass costs its length; costs follow terrain; paths go around
+    objects and impassable terrain; stamina formula from 4b.4.10; path cut at the last affordable point; entering an enemy
+    zone stops the path; map v2 keeps the terrain rows and gives objects float positions.
+  - Model: **Opus / high**. Deps: M9-T1.
+- [ ] **M13-T2: Click-to-move in any direction**
+  - Acceptance: in the running game, click anywhere: a path line with its cost (green today, red beyond), second
+    click moves smoothly; camera follows. Scene test clicks a point and checks position and stamina.
+  - Model: Sonnet / medium. Deps: M13-T1.
+- [ ] **M13-T3: Commander on a horse and 3D placeholder models**
+  - Acceptance: rider on a horse built from primitives (with a walk bob); a model for every object type: base (keep with
+    towers), cave entrance, treasure chest, gold, wood and food piles, card pickup (floating card on a pedestal), enemy
+    group (its strongest unit's model plus a threat-coloured flag), trees on forest, rocks on mountains, water surface.
+    Screenshots in the PR.
+  - Model: Sonnet / medium. Deps: M13-T2, M9-T5.
+
+#### M14: Phase wrap-up
+
+- [ ] **M14-T1: Save format v2 audit and old-save handling**
+  - Acceptance: one round-trip test covering army, commander, level, pending offer, recruit availability and float
+    position; a v1 file gives a clear "old save" message instead of a crash.
+  - Model: **Opus / high**. Deps: M12-T4, M13-T3.
+- [ ] **M14-T2: End-to-end smoke test v2**
+  - Acceptance: new game → recruit at base → walk freely to an enemy → deploy → battle auto-played through the real
+    scenes with cards → level up and pick a card → auto-combat a second fight → dungeon battle → save → load → state matches.
+  - Model: **Opus / high**. Deps: M14-T1.
+
+27 tasks total: 16 Opus, 11 Sonnet.
+
+---
+
+### 4b.7 Open questions only camilo can answer
+
+| # | Question | What the plan assumes meanwhile |
+|---|---|---|
+| 1 | Is the 6-hero party fully replaced by one commander + army, with the 6 heroes turned into unit types? | **Answered: yes** |
+| 2 | "2.5 times bigger": 2.5x the **area** (16x13) or 2.5x **each side** (25x20, over 6x the tiles)? | **Answered: area**, 16x13 overworld, 10x8 dungeon |
+| 3 | Card rerolls: is the cycle rule in 4b.4.4 what you meant (hand rerolls when every one of your stacks has acted, so slow units mean fewer spells)? | **Answered: once every stack has had a turn.** Only your own stacks count |
+| 4 | Can the commander be attacked, and what happens when they fall? | Attackable; falling locks cards, army fights on |
+| 5 | Can cards be cast anywhere, or only within a "command radius" around the commander? A radius ties cards to positioning. | Anywhere |
+| 6 | How many stacks in the army, and how many can be deployed per battle? | 7 in army; deploy 5 overworld, 3 dungeon |
+| 7 | Auto combat: random winner weighted by power (4b.4.9), or the stronger army always wins? | Weighted random with odds shown |
+| 8 | Keep retaliation (melee stacks strike back once)? | Yes |
+| 9 | Remove miss chances for stacks? | Yes |
+| 10 | Deck size limit now that level-ups add cards? | No limit (as now) |
+| 11 | Recruiting at the base with weekly growth, or do units come from somewhere else? | Base + weekly growth |
+| 12 | Do the dungeon first-person parts stay as they are? | Yes; huge units cannot enter |
+| 13 | Morale/luck as a system, or only as card themes? | Card themes only |
+| 14 | Is it fine that old saves stop loading? | Yes |
+| 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
+
+---
+
 ## 5. Later (not in the skeleton)
 
 Real art and animation, sound, town and shop, levelling and XP curve, card rewards and deck building,
@@ -505,3 +933,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-17: M7-T2 done: new autoload `PauseMenu` (`src/scenes/ui/pause_menu.tscn/.gd`): Esc on the overworld, in a dungeon or in a battle pauses the game and shows Resume / Save / Load / Quit to Main Menu; Esc goes back from the slot list, then closes. `SaveLoadMenu` (`src/scenes/ui/save_load_menu.tscn/.gd`): `save_slot_count` slots (new rule, 3 [PLACEHOLDER]) showing "Day N" and the save time in local time, "(dungeon)" for a dungeon save, Empty or Damaged save; overwriting a slot needs a second click; empty and damaged slots cannot be loaded. Saving during a battle is disabled (Save greyed out with a note, slots disabled, `GameManager.save_game` returns `ERR_BUSY`). `GameManager`: `can_save`, `save_game`, `read_slot`, `slot_exists`, `load_game` (drops any battle, opens the overworld or the dungeon at the saved pose, "Loaded slot N" message), `save_dir` for tests. Overworld Esc only cancels a path preview when there is one, so the next Esc opens the menu. 14 new tests (`tests/scene/test_save_load_menu.gd`: real Esc key events, save -> move -> end day -> load restores tile, resources, stamina, day, HP and cards; battle save disabled; load during a battle; dungeon pose round trip; damaged slot; overwrite confirm; quit); 651 tests pass headless on Godot 4.8 (32 scripts). Played in a window under xvfb (Esc, save to slot 1, moved 8 stamina and added 50 gold, load slot 1 put the party back at (5, 34) with 0 gold and 20 stamina; Esc in battle shows Save disabled). Next: M8-T1.
 - 2026-12-18: M8-T1 done (built on M7-T2's commit while its PR 34 waits): main menu (`main_menu.tscn`) with Continue (newest good save by `saved_at`, lower slot on a tie, hidden when none; shows slot, day and time), New Game (`GameManager.start_new_game`: party and 10 cards from the new `starter_party`/`starter_cards` rules data, replacing the old id-order placeholders) and Quit. Game over: Load Last Save loads the newest save (disabled with "No saved game yet." when none), Main Menu. New Cards screen (`src/scenes/ui/cards_screen.tscn`, Cards button or C on the overworld HUD; Esc/C/Close closes it; backdrop blocks map clicks) lists each kind of card with copies, cost, text and equipped count. `GameManager.newest_save_slot`/`load_newest_save`/`describe_save`. 16 new tests (`tests/scene/test_main_menu.gd`, a rules check in `test_data_format.gd`; `test_game_state.gd`'s id-order starter test now checks the rules data), 674 pass headless on Godot 4.8 (34 scripts). Played in a window under xvfb with real clicks and keys: `docs/screenshots/m8-t1-*.png`. Next: M8-T2.
 - 2026-12-18: M8-T2 done: `tests/scene/test_smoke.gd` plays one seeded run through the real scenes with nothing forced: main menu New Game (new `new_game_seed` on the menu for tests) -> two clicks move the party -> it walks to the nearest enemy group (End Day on the HUD when stamina runs out) -> the battle is auto-played (each hero turn: one playable card on the first target the input offers, then EnemyAI's plan for that hero sent as CombatInput clicks/keys; enemy turns by the view) and won -> Continue -> walk onto the dungeon entrance -> real physics walk down the corridor into the Pillar Room skeletons -> dungeon battle auto-played and won -> walk back onto the exit -> Esc, Save slot 1 -> move and End Day -> Esc, Load slot 1 -> every block of `SaveSystem.to_dict` equals the save, plus hero HP, Rng state and the party marker on screen. Run: 31 hero actions, 8 cards played, day 4; same numbers on every run. Breaking the day field in loading on purpose makes it fail. About 21 s; 675 tests pass headless on Godot 4.8 (35 scripts). M8 (the skeleton) is complete.
+- 2026-12-18: Phase 2 plan (section 4b, M9 to M14, 27 tasks) added with camilo's answers: one commander + army of stacks replaces the 6-hero party, battle grid 2.5x the area (16x13 / 10x8), hand rerolls once every one of the player's own stacks has had a turn. Next: M9-T1.
