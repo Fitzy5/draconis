@@ -475,7 +475,10 @@ bigger, big creatures take several tiles, and an **auto-combat** option settles 
 moves from tiles to **free movement in any direction**, with real 3D placeholder models. Each **level up** lets the
 player pick a new card for the deck.
 
-The 6 current heroes become **unit types** the player can recruit (Knight → Swordsmen, Archer → Archers, and so on).
+The 6 current heroes stay as **champions**: special, strong single units (never stacked) that can be deployed like a
+stack. Each champion carries a few cards of its own that only it can use. Their weaker cousins become recruitable
+stack units (Knight → Swordsmen, Archer → Bowmen, and so on). The commander is on the battlefield too, can be
+killed, and has far more HP than any other unit.
 
 ---
 
@@ -483,12 +486,13 @@ The 6 current heroes become **unit types** the player can recruit (Knight → Sw
 
 | Topic | Old decision | New decision [PROPOSAL where marked] |
 |---|---|---|
-| Player | Party of up to 6 heroes | One commander hero on the grid, plus an army of up to **7 stacks** [PROPOSAL] |
+| Player | Party of up to 6 heroes | One commander hero on the grid (killable, much more HP than any unit), plus an army of up to **7 stacks** [PROPOSAL] |
+| Heroes | The 6 party heroes | The 6 heroes become **champions**: strong single units, deployable like a stack, each with its own equipped cards that the commander cannot use (4b.4.13) |
 | Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
 | Cards | Party deck, 5 cards and 3 energy per round | Commander's deck. Hand of 5 rerolls after every **cycle** (see 4b.4.4). Energy from the commander's Knowledge |
 | Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
 | Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
-| Battle start | Everyone fights | Deployment: choose which stacks fight (up to 5 on the overworld, 3 in dungeons) and place them [PROPOSAL] |
+| Battle start | Everyone fights | Deployment: choose which stacks and champions fight (up to 5 on the overworld, 3 in dungeons; a champion takes one slot) and place them [PROPOSAL]. The commander always fights |
 | Auto combat | none | Button before and during a battle; result from army power |
 | Overworld | Tile grid, 4 directions | Free movement any direction; stamina spent by distance x terrain |
 | Progression | XP shown, unused | Commander XP and levels; each level = pick 1 of 3 cards |
@@ -582,10 +586,10 @@ wait          : next_at += interval / 2        (act again later, not skip)
 #### 4b.4.5 The commander on the grid
 
 - One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline: move, a weak attack, defend or wait.
-- Stats: HP 60 (+10 per level), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
+- Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
-- If the commander goes down, no more cards this battle, but the stacks fight on. After a victory the commander is back at 1 HP.
-- Defeat = every player stack and the commander are down [PROPOSAL].
+- The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
+- Defeat = every player stack, champion and the commander are down [PROPOSAL].
 - Card range: cards reach anywhere on the grid [PROPOSAL]; see open questions for a "command radius" alternative.
 
 #### 4b.4.6 Card effects (new types)
@@ -616,10 +620,10 @@ defense         = HP * (1 + 0.05 * DEF)
 creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities))
 stack_power     = creature_power * total_HP / HP          (wounded stacks count less)
 hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
-army_power      = sum(stack_power) * (1 + hero_bonus) + commander unit power
+army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
 ```
 `ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike. Worked examples with the roster below:
-Swordsman about 70, Archer about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
+Swordsman about 70, Bowman about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
 So roughly 32 Swordsmen = 1 Dragon.
 
 Overworld threat label from `enemy_power / player_power`: under 0.5 Weak, under 0.9 Even-ish, under 1.3 Strong, else Deadly.
@@ -663,6 +667,29 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Army cap: 7 stacks; buying a type you already have adds to that stack.
 
 ---
+#### 4b.4.13 Champions (the 6 heroes)
+
+- Knight, Archer, Mage, Cleric, Rogue and Shaman are **champions**: one unit each (count is always 1, never merged
+  or recruited), SIZE 1, much stronger than one creature but weaker than the commander. They keep their current
+  abilities (Shield Wall, Volley, Prayer, Call Lightning) as innate abilities.
+- The game starts with all 6 [PROPOSAL]. Champions are kept apart from the 7 army stacks; deploying one uses one of
+  the deployment slots (5 overworld, 3 dungeon).
+- **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
+  the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
+  its cards as its action instead of attacking (no energy). Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
+  The champion's own MAG replaces SP in the card formula.
+- A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
+  battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.
+- Power: champions use the creature formula with count 1, times `1 + 0.1 * slotted cards`.
+
+| Champion | HP | ATK | DEF | DMG | INI | MOV | RNG / shots | MAG | Innate ability |
+|---|---|---|---|---|---|---|---|---|---|
+| Knight | 110 | 12 | 14 | 10-14 | 8 | 4 | melee | 1 | Shield Wall |
+| Archer | 70 | 13 | 7 | 8-12 | 10 | 4 | 10 / 16 | 1 | Volley |
+| Mage | 60 | 8 | 6 | 10-14 fire | 9 | 4 | 7 / 12 | 4 | |
+| Cleric | 90 | 8 | 11 | 6-10 | 8 | 4 | melee | 3 | Prayer |
+| Rogue | 70 | 14 | 8 | 9-13 | 14 | 6 | melee | 1 | |
+| Shaman | 75 | 9 | 8 | 8-12 lightning | 10 | 4 | 7 / 12 | 3 | Call Lightning |
 
 ### 4b.5 Proposed content [PLACEHOLDER]
 
@@ -671,7 +698,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 | Unit (from) | Tier | Size | HP | ATK | DEF | DMG | INI | MOV | RNG / shots | Traits, ability | Cost |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Swordsman (Knight) | 1 | 1 | 12 | 5 | 7 | 2-4 | 8 | 4 | melee | Shield Wall (lesser) | 40 |
-| Archer | 1 | 1 | 8 | 6 | 3 | 2-3 | 9 | 4 | 8 / 10 | | 50 |
+| Bowman (Archer) | 1 | 1 | 8 | 6 | 3 | 2-3 | 9 | 4 | 8 / 10 | | 50 |
 | Skirmisher (Rogue) | 1 | 1 | 9 | 6 | 4 | 2-4 | 13 | 6 | melee | | 45 |
 | Acolyte (Cleric) | 2 | 1 | 14 | 4 | 6 | 2-4 | 8 | 4 | melee | Prayer (lesser Mend) | 70 |
 | Battle Mage (Mage) | 2 | 1 | 10 | 7 | 3 | 4-6 fire | 9 | 4 | 6 / 8 | Ember (lesser Fire Bolt) | 90 |
@@ -684,7 +711,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, size 1); Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
-Starter army [PROPOSAL]: 30 Swordsmen, 20 Archers, 10 Acolytes. Starter deck: the 10 current starter cards, adapted.
+Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the 6 champions. Starter deck: the 10 current starter cards, adapted.
 
 #### Card pool
 
@@ -744,8 +771,8 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Model: **Opus / high**. Deps: M9-T2.
 - [ ] **M9-T5: Unit roster data**
   - Files: `data/units/*.tres`, `tests/unit/test_units.gd`
-  - Acceptance: the 10 roster types plus the 4 converted enemies load with the 4b.5 numbers (test checks each);
-    starter army in `default_rules.tres`.
+  - Acceptance: the 10 roster types, the 6 champions (4b.4.13) and the 4 converted enemies load with the section's numbers
+    (test checks each); starter army and champions in `default_rules.tres`.
   - Model: Sonnet / medium. Deps: M9-T2.
 
 #### M10: Battlefield rules (pure logic)
@@ -762,8 +789,8 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Model: **Opus / high**. Deps: M9-T1.
 - [ ] **M10-T3: Combat state v2: stacks, commander, deployment**
   - Files: `src/core/combat_state.gd`, `tests/unit/test_combat_state.gd`
-  - Acceptance: setup takes an `Army` + commander and a deployment (which stacks, which tiles in the left 3 columns);
-    refuses too many stacks, tiles outside the zone, overlaps and huge units in dungeons; turns come from the timeline;
+  - Acceptance: setup takes an `Army` + champions + commander and a deployment (which stacks and champions, which tiles in
+    the left 3 columns); a champion takes one slot; refuses too many units, tiles outside the zone, overlaps and huge units in dungeons; turns come from the timeline;
     commander down = cards locked; result writes back stack counts and commander HP.
   - Model: **Opus / high**. Deps: M10-T1, M10-T2, M9-T3.
 - [ ] **M10-T4: Cards v2: cycles, rerolls, new effects**
@@ -789,6 +816,12 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Files: `data/cards/*.tres`, `tests/unit/test_deck.gd`
   - Acceptance: the 18 cards in 4b.5 load with tier, cost and effect checked by test.
   - Model: Sonnet / medium. Deps: M10-T4.
+- [ ] **M10-T9: Champion card slots**
+  - Files: `src/core/champion_state.gd`, `src/core/card_collection.gd`, `src/core/combat_state.gd`, `src/core/save_system.gd`, `tests/unit/test_champions.gd`
+  - Acceptance: slotting a card removes it from the commander's deck (test: never drawn over 30 cycles) and puts it in the
+    champion's slots (max 2); a champion plays a slotted card as its action with its own MAG, once per cycle; the commander can
+    never play it; a down champion cannot; slots survive save/load.
+  - Model: **Opus / high**. Deps: M10-T4.
 
 #### M11: Combat scene v2
 
@@ -808,6 +841,11 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: hand rerolls with an animation at each cycle; area cards show the 3x3 square; commander panel with HP,
     SP, KN, energy; ranged attacks fire a projectile, cursor shows full/half damage, shots left shown.
   - Model: Sonnet / medium. Deps: M11-T3, M10-T6.
+- [ ] **M11-T6: Champion cards in battle and on the army screen**
+  - Acceptance: an army screen (overworld) shows the 6 champions with 2 slots each; drag a card from the collection into a
+    slot. In battle, a champion's turn shows its slotted cards next to its abilities, used ones greyed until the next cycle.
+    Scene test slots Fire Bolt on the Mage and plays it on the Mage's turn.
+  - Model: Sonnet / medium. Deps: M10-T9, M11-T4.
 - [ ] **M11-T5: Auto combat UI**
   - Acceptance: Auto button on the deployment screen and in the HUD shows the odds, then the result with losses per stack.
   - Model: Sonnet / medium. Deps: M11-T2, M10-T7.
@@ -857,10 +895,10 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Model: **Opus / high**. Deps: M12-T4, M13-T3.
 - [ ] **M14-T2: End-to-end smoke test v2**
   - Acceptance: new game → recruit at base → walk freely to an enemy → deploy → battle auto-played through the real
-    scenes with cards → level up and pick a card → auto-combat a second fight → dungeon battle → save → load → state matches.
+    scenes with cards, including a champion card → level up and pick a card → auto-combat a second fight → dungeon battle → save → load → state matches.
   - Model: **Opus / high**. Deps: M14-T1.
 
-27 tasks total: 16 Opus, 11 Sonnet.
+29 tasks total: 17 Opus, 12 Sonnet.
 
 ---
 
@@ -868,10 +906,10 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 | # | Question | What the plan assumes meanwhile |
 |---|---|---|
-| 1 | Is the 6-hero party fully replaced by one commander + army, with the 6 heroes turned into unit types? | **Answered: yes** |
+| 1 | Is the 6-hero party fully replaced by one commander + army, with the 6 heroes turned into unit types? | **Answered (revised 2026-12-18):** one commander + army, and the 6 heroes stay as champions with their own cards (4b.4.13) |
 | 2 | "2.5 times bigger": 2.5x the **area** (16x13) or 2.5x **each side** (25x20, over 6x the tiles)? | **Answered: area**, 16x13 overworld, 10x8 dungeon |
 | 3 | Card rerolls: is the cycle rule in 4b.4.4 what you meant (hand rerolls when every one of your stacks has acted, so slow units mean fewer spells)? | **Answered: once every stack has had a turn.** Only your own stacks count |
-| 4 | Can the commander be attacked, and what happens when they fall? | Attackable; falling locks cards, army fights on |
+| 4 | Can the commander be attacked, and what happens when they fall? | **Answered:** can be killed; then commander cards are locked and the army fights on |
 | 5 | Can cards be cast anywhere, or only within a "command radius" around the commander? A radius ties cards to positioning. | Anywhere |
 | 6 | How many stacks in the army, and how many can be deployed per battle? | 7 in army; deploy 5 overworld, 3 dungeon |
 | 7 | Auto combat: random winner weighted by power (4b.4.9), or the stronger army always wins? | Weighted random with odds shown |
@@ -883,6 +921,10 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 13 | Morale/luck as a system, or only as card themes? | Card themes only |
 | 14 | Is it fine that old saves stop loading? | Yes |
 | 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
+| 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each |
+| 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
+| 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
+| 19 | Do champions level up too? | No, only the commander, in this phase |
 
 ---
 
@@ -934,3 +976,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: M8-T1 done (built on M7-T2's commit while its PR 34 waits): main menu (`main_menu.tscn`) with Continue (newest good save by `saved_at`, lower slot on a tie, hidden when none; shows slot, day and time), New Game (`GameManager.start_new_game`: party and 10 cards from the new `starter_party`/`starter_cards` rules data, replacing the old id-order placeholders) and Quit. Game over: Load Last Save loads the newest save (disabled with "No saved game yet." when none), Main Menu. New Cards screen (`src/scenes/ui/cards_screen.tscn`, Cards button or C on the overworld HUD; Esc/C/Close closes it; backdrop blocks map clicks) lists each kind of card with copies, cost, text and equipped count. `GameManager.newest_save_slot`/`load_newest_save`/`describe_save`. 16 new tests (`tests/scene/test_main_menu.gd`, a rules check in `test_data_format.gd`; `test_game_state.gd`'s id-order starter test now checks the rules data), 674 pass headless on Godot 4.8 (34 scripts). Played in a window under xvfb with real clicks and keys: `docs/screenshots/m8-t1-*.png`. Next: M8-T2.
 - 2026-12-18: M8-T2 done: `tests/scene/test_smoke.gd` plays one seeded run through the real scenes with nothing forced: main menu New Game (new `new_game_seed` on the menu for tests) -> two clicks move the party -> it walks to the nearest enemy group (End Day on the HUD when stamina runs out) -> the battle is auto-played (each hero turn: one playable card on the first target the input offers, then EnemyAI's plan for that hero sent as CombatInput clicks/keys; enemy turns by the view) and won -> Continue -> walk onto the dungeon entrance -> real physics walk down the corridor into the Pillar Room skeletons -> dungeon battle auto-played and won -> walk back onto the exit -> Esc, Save slot 1 -> move and End Day -> Esc, Load slot 1 -> every block of `SaveSystem.to_dict` equals the save, plus hero HP, Rng state and the party marker on screen. Run: 31 hero actions, 8 cards played, day 4; same numbers on every run. Breaking the day field in loading on purpose makes it fail. About 21 s; 675 tests pass headless on Godot 4.8 (35 scripts). M8 (the skeleton) is complete.
 - 2026-12-18: Phase 2 plan (section 4b, M9 to M14, 27 tasks) added with camilo's answers: one commander + army of stacks replaces the 6-hero party, battle grid 2.5x the area (16x13 / 10x8), hand rerolls once every one of the player's own stacks has had a turn. Next: M9-T1.
+- 2026-12-18: Phase 2 plan revised with camilo: the 6 heroes stay as champions (strong single units with 2 card slots each, cards not usable by the commander), commander HP 250 and killable. New tasks M10-T9 and M11-T6; stack Archers renamed Bowmen. Next: M9-T1.
