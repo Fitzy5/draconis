@@ -39,6 +39,19 @@ extends Resource
 ## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
 @export var terrain_costs: Dictionary[StringName, int] = {}
 
+@export_group("Overworld free movement")
+## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
+## grass 1, forest 2, swamp 3). Terrain not listed here is impassable for free movement.
+@export var move_costs: Dictionary[StringName, float] = {}
+@export var nav_cells_per_unit: int = 0 ## Path search cells per world unit (one old tile).
+@export var object_radius: float = 0.0 ## Map objects are circles of this radius that paths go around.
+@export var enemy_zone_radius: float = 0.0 ## A path that comes this close to an enemy group stops there.
+@export var stamina_base: int = 0 ## Daily stamina before the horse and the army's speed.
+@export var stamina_horse: int = 0 ## Daily stamina the commander's horse adds.
+@export var stamina_per_mov: int = 0 ## Daily stamina per point of the slowest stack's MOV above the pivot.
+@export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
+@export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
+
 @export_group("New game")
 ## Hero ids of a new game's party, in party order (unit ids 1..n follow this order).
 @export var starter_party: Array[StringName] = []
@@ -127,6 +140,22 @@ func validate() -> PackedStringArray:
 	if starter_cards.size() != starter_card_count:
 		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
 			% [starter_card_count, starter_cards.size()])
+	for field in ["nav_cells_per_unit", "stamina_base"]:
+		if int(get(field)) < 1:
+			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
+	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	for field in ["object_radius", "enemy_zone_radius"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if move_costs.is_empty():
+		problems.append("move_costs is empty")
+	for terrain: StringName in move_costs:
+		if not Ids.TERRAINS.has(terrain):
+			problems.append("move_costs: unknown terrain '%s'" % terrain)
+		elif move_costs[terrain] <= 0.0:
+			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
 	for field in ["power_scale", "power_def_weight", "power_ini_divisor", "power_ranged_factor",
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:

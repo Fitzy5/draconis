@@ -27,6 +27,7 @@ const TERRAIN_LOOK: Dictionary[StringName, Dictionary] = {
 	Ids.TERRAIN_SWAMP: {"color": Color(0.38, 0.42, 0.25), "height": 0.05},
 	Ids.TERRAIN_WATER: {"color": Color(0.2, 0.4, 0.8), "height": 0.02},
 	Ids.TERRAIN_MOUNTAIN: {"color": Color(0.5, 0.48, 0.46), "height": 1.0},
+	Ids.TERRAIN_ROAD: {"color": Color(0.62, 0.52, 0.36), "height": 0.08},
 }
 ## Map object look [PLACEHOLDER]: colour and box size.
 const OBJECT_LOOK: Dictionary[StringName, Dictionary] = {
