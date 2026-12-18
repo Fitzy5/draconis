@@ -31,6 +31,7 @@ starvation_hp_fraction = 0.1
 starter_party = Array[StringName]([&"knight", &"archer", &"cleric", &"mage", &"rogue", &"shaman"])
 starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
 save_slot_count = 3
+army_max_stacks = 7
 terrain_costs = Dictionary[StringName, int]({
 &"forest": 2,
 &"grass": 1,

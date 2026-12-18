@@ -40,28 +40,81 @@ extends Resource
 
 ## Multiplier for a damage type (UnitData.NEUTRAL_RESISTANCE when not listed).
 func get_resistance(damage_type_id: StringName) -> float:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: UnitTypeData.get_resistance (done in M9-T2) for %s on %s" % [damage_type_id, id])
-	return UnitData.NEUTRAL_RESISTANCE
+	return float(resistances.get(damage_type_id, UnitData.NEUTRAL_RESISTANCE))
 
 
 ## True when `trait_id` (one of Ids.TRAITS) is listed in traits.
 func has_trait(trait_id: StringName) -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: UnitTypeData.has_trait (done in M9-T2) for %s on %s" % [trait_id, id])
-	return false
+	return traits.has(trait_id)
 
 
 ## Base RNG above 1.
 func is_ranged() -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: UnitTypeData.is_ranged (done in M9-T2) on %s" % id)
-	return false
+	return attack_range > 1
 
 
 ## Problems with this definition (empty = valid), checked by DataCatalog when a file loads.
 ## Rules are listed in data/README.md, "Unit types".
 func validate() -> PackedStringArray:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: UnitTypeData.validate (done in M9-T2) on %s" % id)
-	return PackedStringArray(["UnitTypeData.validate is not written yet (M9-T2)"])
+	var problems := PackedStringArray()
+	if String(id).is_empty():
+		problems.append("id is empty")
+	if display_name.strip_edges().is_empty():
+		problems.append("display_name is empty")
+	if not Ids.UNIT_KINDS.has(kind):
+		problems.append("kind '%s' is not one of %s" % [kind, Ids.UNIT_KINDS])
+	if hp < 1:
+		problems.append("hp must be at least 1 (got %d)" % hp)
+	for field in ["atk", "def", "mov", "mag", "gold_cost", "weekly_growth"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if dmg_min < 1:
+		problems.append("dmg_min must be at least 1 (got %d)" % dmg_min)
+	if dmg_max < dmg_min:
+		problems.append("dmg_max (%d) is below dmg_min (%d)" % [dmg_max, dmg_min])
+	if ini < 1:
+		problems.append("ini must be at least 1 (got %d)" % ini)
+	if attack_range < 1:
+		problems.append("attack_range must be at least 1 (got %d)" % attack_range)
+	elif is_ranged() and shots < 1:
+		problems.append("shots must be at least 1 for a ranged unit (attack_range %d, got %d)" % [attack_range, shots])
+	elif not is_ranged() and shots != 0:
+		problems.append("shots must be 0 for a melee unit (got %d)" % shots)
+	if size < 1 or size > 3:
+		problems.append("size must be 1, 2 or 3 (got %d)" % size)
+	if not Ids.DAMAGE_TYPES.has(damage_type):
+		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.DAMAGE_TYPES])
+	if kind != Ids.UNIT_KIND_CHAMPION and mag != 0:
+		problems.append("mag must be 0 unless the unit is a champion (got %d)" % mag)
+	if tier < 1 or tier > 5:
+		problems.append("tier must be 1 to 5 (got %d)" % tier)
+	if kind == Ids.UNIT_KIND_CREATURE and gold_cost < 1:
+		problems.append("gold_cost must be above 0 for a creature (got %d)" % gold_cost)
+	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):
+		problems.append("a champion is never recruited: gold_cost and weekly_growth must be 0 (got %d, %d)"
+			% [gold_cost, weekly_growth])
+	var seen_traits: Dictionary[StringName, bool] = {}
+	for trait_id: StringName in traits:
+		if not Ids.TRAITS.has(trait_id):
+			problems.append("traits: unknown trait '%s'" % trait_id)
+		if seen_traits.has(trait_id):
+			problems.append("traits: '%s' is listed more than once" % trait_id)
+		seen_traits[trait_id] = true
+	for damage_type_id: StringName in resistances:
+		if not Ids.DAMAGE_TYPES.has(damage_type_id):
+			problems.append("resistances: unknown damage type '%s'" % damage_type_id)
+		elif resistances[damage_type_id] <= 0.0:
+			problems.append("resistances: %s must be above 0 (got %s)" % [damage_type_id, resistances[damage_type_id]])
+	var seen_abilities: Dictionary[StringName, bool] = {}
+	for ability: AbilityData in abilities:
+		if ability == null:
+			problems.append("abilities: an entry is empty")
+			continue
+		for problem in ability.validate():
+			problems.append("abilities: %s: %s" % [ability.id, problem])
+		if seen_abilities.has(ability.id):
+			problems.append("abilities: '%s' is listed more than once" % ability.id)
+		seen_abilities[ability.id] = true
+	if not ai_profile.is_empty() and not Ids.AI_PROFILES.has(ai_profile):
+		problems.append("ai_profile '%s' is not empty or one of %s" % [ai_profile, Ids.AI_PROFILES])
+	return problems
