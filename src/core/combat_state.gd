@@ -245,6 +245,12 @@ func play_card(instance_id: int, target_id: int = CardEffects.NO_TARGET) -> Acti
 	return _finish_call()
 
 
+## Error an apply_action() call would get now (ERR_NONE when it would be accepted). Reads state only.
+## The UI uses it to grey out abilities blocked in this arena or without a target.
+func check_action(action: CombatAction) -> StringName:
+	return _check_action(action)
+
+
 ## Error a play_card() call would get now (ERR_NONE when it would be played). Reads state only.
 ## The arena and target checks are CardEffects.can_play(); energy is checked last.
 func check_card(instance_id: int, target_id: int = CardEffects.NO_TARGET) -> StringName:

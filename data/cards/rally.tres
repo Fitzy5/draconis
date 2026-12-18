@@ -6,10 +6,11 @@
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-description = "+1 MOV to all allies this round."
+description = "+1 MOV to all allies this round. Overworld only."
 cost = 2
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 1
 stat = &"mov"
 duration_rounds = 1
+allowed_arenas = Array[StringName]([&"overworld"])
