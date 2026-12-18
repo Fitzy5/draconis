@@ -321,7 +321,7 @@ has its own field). Planned fields, by the task that adds them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); crit reuses `crit_chance` / `crit_multiplier` (4b.4.2) |
-| M9-T4 | power weights and threat thresholds (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |

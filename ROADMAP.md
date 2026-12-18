@@ -761,7 +761,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: project loads with no script errors; all existing tests still pass; the doc says which old class each
     new one replaces and which old tests each later task will rewrite.
   - Model: **Opus / high**. Deps: M8-T2.
-- [ ] **M9-T2: Unit types and stacks**
+- [x] **M9-T2: Unit types and stacks**
   - Files: `src/core/unit_type_data.gd`, `src/core/stack_state.gd`, `src/core/army.gd`, `tests/unit/test_stacks.gd`
   - Acceptance: damage removes the top creature first, then whole creatures (hand-checked cases: exact kill, overkill,
     1 HP left); healing never revives above the starting count; army refuses an 8th stack and merges same-type stacks.
@@ -790,7 +790,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: 2x2 and 3x3 units path only where the whole footprint fits; adjacency and range are measured between
     footprints; flying units ignore walls and units on the way but must land on free tiles; grid sizes from rules (16x13, 10x8).
   - Model: **Opus / high**. Deps: M9-T2.
-- [ ] **M10-T2: Initiative timeline**
+- [x] **M10-T2: Initiative timeline**
   - Files: `src/core/timeline.gd`, `tests/unit/test_timeline.gd`
   - Acceptance: an INI 12 unit acts 3 times for every 2 of an INI 8 unit over a long test; wait, act now, delay and INI
     changes behave as in 4b.4.3; ties follow the rule; `preview_turns(n)` and preview with a card do not change state.
@@ -999,3 +999,5 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: Phase 2 plan: the commander plays cards only on its own timeline turn, like any unit (camilo); energy lasts the whole cycle.
 - 2026-12-18: Phase 2 plan: placeholder portraits added (new M11-T7) for the timeline bar and the commander on the overworld HUD (camilo).
 - 2026-12-18: M9-T1 done: 13 phase 2 classes in `src/core/` with `# STUB M9-T1 -> <task>` stubs, stub methods on Damage/Grid/Pathfinding/Deck/CardCollection, docs/architecture.md section 6 and data/README.md "Phase 2 formats". v2 is built beside v1 (BattleState/BattleCards/BattleAI instead of rewriting CombatState/CardEffects/EnemyAI); M10 file lists and M14-T1 updated. Open: commander HP per level (+20 in 4b.4.5 vs +10 in 4b.4.11; 20 assumed). Next: M9-T2, M10-T2, M13-T1 (parallel).
+- 2026-12-18: M9-T2 done: `UnitTypeData` (validate, traits, resistances), `StackState` (total-HP damage and healing capped at start_count, battle copy, stack-stat modifiers) and `Army` (merges same type, cap from new `army_max_stacks` = 7, champions apart); 32 tests in `tests/unit/test_stacks.gd`. `Army.get_stack` renamed `find_stack` (clashes with the built-in GDScript `get_stack()`). Next: M9-T3, M9-T4, M9-T5, M10-T1.
+- 2026-12-18: M10-T2 done: `Timeline` implemented in `src/core/timeline.gd` (interval = `timeline_scale` / INI with the new `timeline_scale` 1000 in `RulesConfig` and `default_rules.tres`; first turn at now + one Rng roll in [0, interval]; `next_unit` starts a turn and `end_turn` / `wait` end it, `next_unit` during a turn is an error; `act_now`, `delay`, `set_initiative` rescaling the time left, INI below 1 counts as 1; ties INI > player side > lower id with times within 1e-6 counted as equal; `remove_unit` of the active unit ends its turn; `preview_turns(n)` lists the active unit first and `copy()` is deep). 42 GUT tests in `tests/unit/test_timeline.gd` (INI 12 vs 8 acts exactly 3:2 in each of 400 windows of 250 over 10 seeds, hand-checked wait/act now/delay/Haste/Slow, every tie rule, preview equals the turns that follow over 20 seeds, card previews on copies leave the battle untouched, bad input); 751 tests pass headless on Godot 4.8 (37 scripts, after merging M9-T2). Next: M10-T3 once M10-T1 and M9-T3 are done.

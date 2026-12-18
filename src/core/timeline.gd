@@ -3,7 +3,7 @@ extends RefCounted
 ## The initiative timeline (ROADMAP 4b.4.3). Replaces Initiative (d20 + SPD rounds) for v2 battles.
 ## Every unit has a `next_at` time; the lowest acts next. Times are floats in timeline units:
 ##   interval      = timeline_scale / INI            (1000 / INI [PLACEHOLDER])
-##   first turn at = random in [0, interval]         (one Rng roll per unit, ascending unit id)
+##   first turn at = now + random in [0, interval]   (one Rng roll per add_unit call)
 ##   after a turn  : next_at += interval
 ##   wait          : next_at += interval / 2
 ##   act now       : next_at = now
@@ -11,7 +11,12 @@ extends RefCounted
 ##   INI change    : remaining = (next_at - now) * old_INI / new_INI
 ## Ties: higher INI, then the player's side (Ids.SIDE_HERO), then lower unit id.
 ## There are no rounds: effect durations count the affected unit's own turns.
+## INI below 1 (a big Slow) counts as 1, so every unit keeps a finite interval.
 ## Owned by BattleState. Holds unit ids only, never StackState references.
+##
+## Turn flow: next_unit() starts a turn (the unit becomes the active unit, `now` = its next_at), then exactly
+## one of end_turn() or wait() ends it. remove_unit() on the active unit (it died on its own turn) also ends it.
+## next_unit() while a turn is in progress is an error: BattleState must end the turn first.
 
 
 ## One unit on the timeline.
@@ -19,91 +24,209 @@ class Entry:
 	extends RefCounted
 	var unit_id: int = -1
 	var side: StringName = Ids.SIDE_HERO
-	var ini: int = 1 ## Current INI, modifiers included.
+	var ini: int = 1 ## Current INI, modifiers included (at least 1).
 	var next_at: float = 0.0
 
 
+## Two next_at times closer than this are the same time (float rounding, not a real difference).
+const TIE_EPSILON := 0.000001
+
 var now: float = 0.0 ## Time of the turn in progress (next_at of the unit that last started a turn).
 var _entries: Dictionary[int, Entry] = {}
+var _active_id: int = -1 ## Unit whose turn is in progress, -1 between turns.
 
 
 ## The time between two turns of a unit with this INI.
 static func interval_for(ini: int, rules: RulesConfig) -> float:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.interval_for (done in M10-T2) ini %d %s" % [ini, rules])
-	return 0.0
+	if rules == null:
+		push_error("Timeline.interval_for: needs RulesConfig")
+		return 0.0
+	return rules.timeline_scale / float(maxi(ini, 1))
 
 
-## Puts a unit on the timeline with its random first turn.
+## Puts a unit on the timeline with its random first turn (between now and now + one interval).
 func add_unit(unit_id: int, side: StringName, ini: int, rng: Rng, rules: RulesConfig) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.add_unit (done in M10-T2) %d %s ini %d %s %s" % [unit_id, side, ini, rng, rules])
+	if _entries.has(unit_id):
+		push_error("Timeline.add_unit: unit %d is already on the timeline" % unit_id)
+		return
+	if not Ids.SIDES.has(side):
+		push_error("Timeline.add_unit: unknown side '%s' for unit %d" % [side, unit_id])
+		return
+	if rng == null or rules == null:
+		push_error("Timeline.add_unit: needs an Rng and RulesConfig (unit %d)" % unit_id)
+		return
+	if rules.timeline_scale <= 0.0:
+		push_error("Timeline.add_unit: timeline_scale must be above 0 (got %s)" % rules.timeline_scale)
+		return
+	var entry := Entry.new()
+	entry.unit_id = unit_id
+	entry.side = side
+	entry.ini = maxi(ini, 1)
+	entry.next_at = now + rng.range_float(0.0, interval_for(entry.ini, rules))
+	_entries[unit_id] = entry
 
 
-## Takes a dead unit off. Its future turns disappear.
+## Takes a dead unit off. Its future turns disappear. If it was the active unit, its turn ends.
 func remove_unit(unit_id: int) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.remove_unit (done in M10-T2) %d" % unit_id)
+	if not _entries.has(unit_id):
+		push_error("Timeline.remove_unit: unit %d is not on the timeline" % unit_id)
+		return
+	_entries.erase(unit_id)
+	if _active_id == unit_id:
+		_active_id = -1
 
 
 func has_unit(unit_id: int) -> bool:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.has_unit (done in M10-T2) %d" % unit_id)
-	return false
+	return _entries.has(unit_id)
+
+
+## Unit ids on the timeline, ascending.
+func get_unit_ids() -> Array[int]:
+	var ids: Array[int] = []
+	ids.assign(_entries.keys())
+	ids.sort()
+	return ids
+
+
+## The unit whose turn is in progress, -1 between turns.
+func get_active_unit() -> int:
+	return _active_id
 
 
 ## Id of the unit whose turn starts now (sets `now` to its next_at). -1 when empty.
 func next_unit() -> int:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.next_unit (done in M10-T2)")
-	return -1
+	if _active_id != -1:
+		push_error("Timeline.next_unit: unit %d's turn is still in progress (call end_turn or wait first)"
+			% _active_id)
+		return -1
+	var best: Entry = null
+	for entry: Entry in _entries.values():
+		if best == null or _goes_before(entry, best):
+			best = entry
+	if best == null:
+		return -1
+	now = best.next_at
+	_active_id = best.unit_id
+	return best.unit_id
 
 
 ## Called when a unit's turn ends normally: next_at += interval.
 func end_turn(unit_id: int, rules: RulesConfig) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.end_turn (done in M10-T2) %d %s" % [unit_id, rules])
+	_finish_turn(unit_id, rules, 1.0, "end_turn")
 
 
-## Wait: the unit acts again half an interval later instead of a full one.
+## Wait: the unit acts again half an interval later instead of a full one. Ends its turn.
 func wait(unit_id: int, rules: RulesConfig) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.wait (done in M10-T2) %d %s" % [unit_id, rules])
+	_finish_turn(unit_id, rules, 0.5, "wait")
 
 
 ## "Act now" cards: the unit is next (next_at = now; the tie rule still applies).
+## Used on the active unit it changes nothing (its next_at already is now).
 func act_now(unit_id: int) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.act_now (done in M10-T2) %d" % unit_id)
+	var entry := _get_entry(unit_id, "act_now")
+	if entry == null:
+		return
+	entry.next_at = now
 
 
 ## "Delay" cards: pushes the unit back one full interval.
 func delay(unit_id: int, rules: RulesConfig) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.delay (done in M10-T2) %d %s" % [unit_id, rules])
+	var entry := _get_entry(unit_id, "delay")
+	if entry == null or not _check_rules(rules, "delay"):
+		return
+	entry.next_at += interval_for(entry.ini, rules)
 
 
 ## INI changed (Haste, Slow, an effect ending): rescales the time still to wait.
+## The next full interval (after this unit's next turn) uses the new INI too.
 func set_initiative(unit_id: int, new_ini: int) -> void:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.set_initiative (done in M10-T2) %d ini %d" % [unit_id, new_ini])
+	var entry := _get_entry(unit_id, "set_initiative")
+	if entry == null:
+		return
+	var ini := maxi(new_ini, 1)
+	var remaining := maxf(entry.next_at - now, 0.0)
+	entry.next_at = now + remaining * float(entry.ini) / float(ini)
+	entry.ini = ini
 
 
 func get_next_at(unit_id: int) -> float:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.get_next_at (done in M10-T2) %d" % unit_id)
-	return 0.0
+	var entry := _get_entry(unit_id, "get_next_at")
+	return entry.next_at if entry != null else 0.0
+
+
+## Current INI of a unit (modifiers included, at least 1). 0 for a unit not on the timeline.
+func get_ini(unit_id: int) -> int:
+	var entry := _get_entry(unit_id, "get_ini")
+	return entry.ini if entry != null else 0
 
 
 ## The next `count` turns as unit ids (a fast unit can appear more than once). Changes nothing.
+## While a turn is in progress the active unit is first: it is the turn being played.
 func preview_turns(count: int, rules: RulesConfig) -> Array[int]:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.preview_turns (done in M10-T2) %d %s" % [count, rules])
-	return []
+	var result: Array[int] = []
+	if count <= 0 or not _check_rules(rules, "preview_turns"):
+		return result
+	var sim := copy()
+	if sim._active_id != -1:
+		result.append(sim._active_id)
+		sim.end_turn(sim._active_id, rules)
+	while result.size() < count:
+		var unit_id := sim.next_unit()
+		if unit_id == -1:
+			break
+		result.append(unit_id)
+		sim.end_turn(unit_id, rules)
+	return result
 
 
 ## A deep copy, so a card preview can change the copy and call preview_turns on it.
 func copy() -> Timeline:
-	# STUB M9-T1 -> M10-T2
-	push_error("STUB M9-T1: Timeline.copy (done in M10-T2)")
-	return null
+	var result := Timeline.new()
+	result.now = now
+	result._active_id = _active_id
+	for unit_id: int in _entries:
+		var source: Entry = _entries[unit_id]
+		var entry := Entry.new()
+		entry.unit_id = source.unit_id
+		entry.side = source.side
+		entry.ini = source.ini
+		entry.next_at = source.next_at
+		result._entries[unit_id] = entry
+	return result
+
+
+## True when a acts before b: lower next_at, then higher INI, then the player's side, then lower id.
+## Times closer than TIE_EPSILON are a tie, so float rounding (3 x 1000/12 against 1000/4) cannot break the rule.
+static func _goes_before(a: Entry, b: Entry) -> bool:
+	if absf(a.next_at - b.next_at) > TIE_EPSILON:
+		return a.next_at < b.next_at
+	if a.ini != b.ini:
+		return a.ini > b.ini
+	if a.side != b.side:
+		return a.side == Ids.SIDE_HERO
+	return a.unit_id < b.unit_id
+
+
+func _finish_turn(unit_id: int, rules: RulesConfig, fraction: float, caller: String) -> void:
+	if _active_id != unit_id:
+		push_error("Timeline.%s: unit %d is not the active unit (active: %d)" % [caller, unit_id, _active_id])
+		return
+	var entry := _get_entry(unit_id, caller)
+	if entry == null or not _check_rules(rules, caller):
+		return
+	entry.next_at += interval_for(entry.ini, rules) * fraction
+	_active_id = -1
+
+
+func _get_entry(unit_id: int, caller: String) -> Entry:
+	var entry: Entry = _entries.get(unit_id)
+	if entry == null:
+		push_error("Timeline.%s: unit %d is not on the timeline" % [caller, unit_id])
+	return entry
+
+
+func _check_rules(rules: RulesConfig, caller: String) -> bool:
+	if rules == null:
+		push_error("Timeline.%s: needs RulesConfig" % caller)
+		return false
+	return true

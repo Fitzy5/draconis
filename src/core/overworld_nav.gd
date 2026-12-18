@@ -182,12 +182,7 @@ func stop_at_zone(path: PackedVector2Array, zone_centres: PackedVector2Array, ru
 ## (20 + 10 + 2 * clamp(MOV - 4, -2, 2)). The slowest MOV is the lowest base MOV among the army's creature
 ## stacks (champions do not count); with no creature stacks the MOV term is 0.
 static func daily_stamina(army: Army, rules: RulesConfig) -> int:
-	var slowest := -1
-	if army != null:
-		for stack: StackState in army.stacks:
-			if stack != null and stack.type != null and (slowest == -1 or stack.type.mov < slowest):
-				slowest = stack.type.mov
-	return stamina_for_slowest_mov(slowest, rules)
+	return stamina_for_slowest_mov(army.get_slowest_mov() if army != null else -1, rules)
 
 
 ## The daily stamina formula for a known slowest MOV (-1 = no creature stacks, MOV term 0).
