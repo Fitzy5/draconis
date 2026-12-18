@@ -1,7 +1,7 @@
 class_name Grid
 extends RefCounted
 ## A rectangular tile grid: size, blocked tiles and per-tile movement cost. Used for the battle
-## grid (cost 1 everywhere; 10x8 on the overworld, 6x5 in dungeons, sizes in RulesConfig) and by
+## grid (cost 1 everywhere; v1 10x8 on the overworld and 6x5 in dungeons, v2 16x13 and 10x8; sizes in RulesConfig) and by
 ## OverworldState (cost from terrain).
 ## Square grid [PLACEHOLDER]: only neighbors() and distance() know the shape, so a hex grid can
 ## replace this class without changing callers. Units are not stored here: occupancy is passed
@@ -106,22 +106,54 @@ func tiles_in_range(center: Vector2i, max_distance: int) -> Array[Vector2i]:
 # anchor. Like neighbors() and distance(), these are the only footprint methods that know the grid is square.
 
 
-## The tiles of a size x size footprint at `anchor`, row by row.
+## The tiles of a size x size footprint at `anchor`, row by row (y, then x). Tiles outside the grid are
+## included: footprint_fits() tells whether they are all usable. `size` must be at least 1.
 func footprint_tiles(anchor: Vector2i, size: int) -> Array[Vector2i]:
-	# STUB M9-T1 -> M10-T1
-	push_error("STUB M9-T1: Grid.footprint_tiles (done in M10-T1) %s %d" % [anchor, size])
-	return []
+	var result: Array[Vector2i] = []
+	if size < 1:
+		push_error("Grid.footprint_tiles: size must be at least 1 (got %d)" % size)
+		return result
+	for dy in size:
+		for dx in size:
+			result.append(anchor + Vector2i(dx, dy))
+	return result
 
 
-## True when every tile of the footprint is in bounds and not blocked.
+## True when every tile of the footprint is in bounds and not blocked. `size` must be at least 1.
 func footprint_fits(anchor: Vector2i, size: int) -> bool:
-	# STUB M9-T1 -> M10-T1
-	push_error("STUB M9-T1: Grid.footprint_fits (done in M10-T1) %s %d" % [anchor, size])
-	return false
+	if size < 1:
+		push_error("Grid.footprint_fits: size must be at least 1 (got %d)" % size)
+		return false
+	if not footprint_in_bounds(anchor, size):
+		return false
+	for tile: Vector2i in footprint_tiles(anchor, size):
+		if _blocked.has(tile):
+			return false
+	return true
 
 
-## Shortest distance() between any tile of one footprint and any tile of the other (1 = adjacent).
+## True when every tile of the footprint is on the grid (walls allowed). Flying units need only this on the way.
+func footprint_in_bounds(anchor: Vector2i, size: int) -> bool:
+	if size < 1:
+		push_error("Grid.footprint_in_bounds: size must be at least 1 (got %d)" % size)
+		return false
+	return anchor.x >= 0 and anchor.y >= 0 and anchor.x + size <= width and anchor.y + size <= height
+
+
+## Shortest distance() between any tile of one footprint and any tile of the other (1 = adjacent, 0 = they
+## overlap). On the square grid: the gap between the two squares on x plus the gap on y, so two footprints
+## that touch only at a corner are 2 apart, as two single tiles on a diagonal are. Sizes must be at least 1.
 func footprint_distance(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, size_b: int) -> int:
-	# STUB M9-T1 -> M10-T1
-	push_error("STUB M9-T1: Grid.footprint_distance (done in M10-T1) %s %d %s %d" % [anchor_a, size_a, anchor_b, size_b])
-	return -1
+	if size_a < 1 or size_b < 1:
+		push_error("Grid.footprint_distance: sizes must be at least 1 (got %d and %d)" % [size_a, size_b])
+		return -1
+	var gap_x := maxi(0, maxi(anchor_a.x - (anchor_b.x + size_b - 1), anchor_b.x - (anchor_a.x + size_a - 1)))
+	var gap_y := maxi(0, maxi(anchor_a.y - (anchor_b.y + size_b - 1), anchor_b.y - (anchor_a.y + size_a - 1)))
+	return gap_x + gap_y
+
+
+## is_in_range() between footprints: true when footprint_distance() is between 1 and `max_distance`.
+## Range 1 = melee (the footprints share an edge). Overlapping footprints are never in range.
+func is_footprint_in_range(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, size_b: int, max_distance: int) -> bool:
+	var steps := footprint_distance(anchor_a, size_a, anchor_b, size_b)
+	return steps >= 1 and steps <= max_distance

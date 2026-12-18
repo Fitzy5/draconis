@@ -248,7 +248,7 @@ champions down come back with 1 HP, commander HP (at least 1 after a victory), g
 | `RulesConfig` | One field group per task, listed in `data/README.md` "Phase 2 formats" | `initiative_die`, hit chances, variance, `combat_grid_*`, `max_party_size`, `food_per_hero_per_day`, ... |
 | `Content` | `units` catalog (M9-T5) | `heroes`, `enemies` |
 | `Damage` | `roll_stack_attack`, `expected_stack_damage`, `stack_attack_mod`, `stack_ranged_multiplier`, `can_retaliate` (M9-T3) | `roll_attack`, `expected_damage`, `hit_chance`, `raw_damage`, `distance_multiplier` |
-| `Grid` | `footprint_tiles`, `footprint_fits`, `footprint_distance` (M10-T1) | — |
+| `Grid` | `footprint_tiles`, `footprint_fits`, `footprint_distance`, `footprint_in_bounds`, `is_footprint_in_range` (M10-T1) | — |
 | `Pathfinding` | `find_path_sized`, `reachable_anchors` (flying, footprints) (M10-T1) | — |
 | `Deck` | `start_cycle(max_energy, ...)`: energy resets only at a reroll (M10-T4) | `start_round` |
 | `CardCollection` | `slot_card`, `unslot_card`, `get_slotted`, `get_slot_owner`; `get_equipped_ids` leaves slotted cards out (M10-T9) | — |
