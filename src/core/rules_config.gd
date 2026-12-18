@@ -60,6 +60,8 @@ extends Resource
 
 @export_group("Army (phase 2)")
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
+@export var battle_grid_overworld := Vector2i.ZERO ## v2 battle grid size for arena overworld (4b.2, M10-T1).
+@export var battle_grid_dungeon := Vector2i.ZERO ## v2 battle grid size for arena dungeon (4b.2, M10-T1).
 ## Creature type id -> count of a new game's army (4b.5). Ids must be creature files in data/units.
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
@@ -105,6 +107,17 @@ func get_combat_grid_size(arena: StringName) -> Vector2i:
 	return Vector2i.ZERO
 
 
+## v2 battle grid size for an arena (one of Ids.ARENAS). The v1 battle keeps get_combat_grid_size().
+func get_battle_grid_size(arena: StringName) -> Vector2i:
+	match arena:
+		Ids.ARENA_OVERWORLD:
+			return battle_grid_overworld
+		Ids.ARENA_DUNGEON:
+			return battle_grid_dungeon
+	push_error("RulesConfig.get_battle_grid_size: unknown arena '%s'" % arena)
+	return Vector2i.ZERO
+
+
 ## True when the party can walk onto this terrain.
 func is_passable(terrain: StringName) -> bool:
 	return terrain_costs.has(terrain)
@@ -134,7 +147,7 @@ func validate() -> PackedStringArray:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
-	for field in ["combat_grid_overworld", "combat_grid_dungeon"]:
+	for field in ["combat_grid_overworld", "combat_grid_dungeon", "battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
 			problems.append("%s must be at least 1x1 (got %s)" % [field, size])
