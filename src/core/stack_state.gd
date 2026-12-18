@@ -21,64 +21,150 @@ var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by co
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
 var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5).
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
+## Stat modifiers by source id, same shape as UnitState: {"stat": StringName, "add": int, "mult": float}.
+var _modifiers: Dictionary[StringName, Array] = {}
 
 
 ## A full stack of `new_count` creatures (count 1 for champions and the commander).
+## Returns null (and reports an error) for a missing or invalid-HP type, an unknown side, a count
+## below 1, or a champion or commander with a count other than 1.
 static func from_type(new_unit_id: int, definition: UnitTypeData, new_side: StringName, new_count: int) -> StackState:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.from_type (done in M9-T2) id %d %s %s x%d" % [new_unit_id, definition, new_side, new_count])
-	return null
+	if definition == null or definition.hp < 1:
+		push_error("StackState.from_type: stack %d needs a unit type with hp of at least 1" % new_unit_id)
+		return null
+	if not Ids.SIDES.has(new_side):
+		push_error("StackState.from_type: unknown side '%s' for stack %d" % [new_side, new_unit_id])
+		return null
+	if new_count < 1:
+		push_error("StackState.from_type: count must be at least 1 (got %d for %s)" % [new_count, definition.id])
+		return null
+	if definition.kind != Ids.UNIT_KIND_CREATURE and new_count != 1:
+		push_error("StackState.from_type: a %s always has count 1 (got %d for %s)"
+			% [definition.kind, new_count, definition.id])
+		return null
+	var stack := StackState.new()
+	stack.unit_id = new_unit_id
+	stack.type = definition
+	stack.side = new_side
+	stack.count = new_count
+	stack.top_hp = definition.hp
+	stack.start_count = new_count
+	stack.shots_left = definition.shots
+	return stack
 
 
 ## A battle copy: same type, side, count and top_hp; start_count = count, shots full, no statuses.
+## Changing the copy never changes this stack.
 func copy_for_battle() -> StackState:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.copy_for_battle (done in M9-T2)")
-	return null
+	var copy := StackState.new()
+	copy.unit_id = unit_id
+	copy.type = type
+	copy.side = side
+	copy.count = count
+	copy.top_hp = top_hp
+	copy.start_count = count
+	copy.anchor = anchor
+	copy.shots_left = type.shots if type != null else 0
+	return copy
 
 
 ## (count - 1) * hp + top_hp; 0 when dead.
 func get_total_hp() -> int:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.get_total_hp (done in M9-T2)")
-	return 0
+	if count <= 0:
+		return 0
+	return (count - 1) * type.hp + top_hp
 
 
 func is_dead() -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.is_dead (done in M9-T2)")
-	return true
+	return count <= 0
 
 
 ## Takes `amount` off the total HP (never below 0). Returns the creatures killed.
+## Zero or negative amounts and hits on a dead stack change nothing and return 0.
 func take_damage(amount: int) -> int:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.take_damage (done in M9-T2) amount %d" % amount)
-	return 0
+	if amount <= 0 or is_dead():
+		return 0
+	var before := count
+	_set_total_hp(maxi(0, get_total_hp() - amount))
+	return before - count
 
 
 ## Restores top_hp first, then revives creatures up to start_count. Does nothing when dead.
-## Returns the HP actually restored.
+## Returns the HP actually restored. Zero or negative amounts change nothing and return 0.
 func heal(amount: int) -> int:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.heal (done in M9-T2) amount %d" % amount)
+	if amount <= 0 or is_dead():
+		return 0
+	var total := get_total_hp()
+	var max_total := start_count * type.hp
+	var restored := clampi(max_total - total, 0, amount)
+	if restored > 0:
+		_set_total_hp(total + restored)
+	return restored
+
+
+## Base value of a stack stat from the type, without modifiers. `stat` is one of Ids.STACK_STATS.
+func get_base_stat(stat: StringName) -> int:
+	match stat:
+		Ids.STAT_ATK:
+			return type.atk
+		Ids.STAT_DEF:
+			return type.def
+		Ids.STAT_INI:
+			return type.ini
+		Ids.STAT_MOV:
+			return type.mov
+		Ids.STAT_ATTACK_RANGE:
+			return type.attack_range
+	push_error("StackState.get_base_stat: unknown stack stat '%s'" % stat)
 	return 0
 
 
 ## Stat with modifiers, same rule as UnitState.get_stat: (base + adds) * mults, rounded, min 0.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.get_stat (done in M9-T2) %s" % stat)
-	return 0
+	var total_add := 0
+	var total_mult := 1.0
+	for source: StringName in _modifiers:
+		for entry: Dictionary in _modifiers[source]:
+			if entry["stat"] == stat:
+				total_add += int(entry["add"])
+				total_mult *= float(entry["mult"])
+	return maxi(0, roundi((get_base_stat(stat) + total_add) * total_mult))
 
 
 ## Same contract as UnitState.set_modifier: one modifier per source and stat, never stacks.
 func set_modifier(source: StringName, stat: StringName, add: int, mult: float = 1.0) -> void:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.set_modifier (done in M9-T2) %s %s %d %f" % [source, stat, add, mult])
+	if not Ids.STACK_STATS.has(stat):
+		push_error("StackState.set_modifier: unknown stack stat '%s' from source '%s'" % [stat, source])
+		return
+	if mult < 0.0:
+		push_error("StackState.set_modifier: mult must not be negative (got %s from '%s')" % [mult, source])
+		return
+	var entries: Array = _modifiers.get(source, [])
+	var replaced := false
+	for entry: Dictionary in entries:
+		if entry["stat"] == stat:
+			entry["add"] = add
+			entry["mult"] = mult
+			replaced = true
+	if not replaced:
+		entries.append({"stat": stat, "add": add, "mult": mult})
+	_modifiers[source] = entries
 
 
 func remove_modifier(source: StringName) -> void:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: StackState.remove_modifier (done in M9-T2) %s" % source)
+	_modifiers.erase(source)
+
+
+func has_modifier(source: StringName) -> bool:
+	return _modifiers.has(source)
+
+
+## Sets count and top_hp from a total (4b.4.1): count = ceil(total / hp), top_hp = the rest.
+func _set_total_hp(total: int) -> void:
+	if total <= 0:
+		count = 0
+		top_hp = 0
+		return
+	count = ceili(float(total) / float(type.hp))
+	top_hp = total - (count - 1) * type.hp

@@ -761,7 +761,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: project loads with no script errors; all existing tests still pass; the doc says which old class each
     new one replaces and which old tests each later task will rewrite.
   - Model: **Opus / high**. Deps: M8-T2.
-- [ ] **M9-T2: Unit types and stacks**
+- [x] **M9-T2: Unit types and stacks**
   - Files: `src/core/unit_type_data.gd`, `src/core/stack_state.gd`, `src/core/army.gd`, `tests/unit/test_stacks.gd`
   - Acceptance: damage removes the top creature first, then whole creatures (hand-checked cases: exact kill, overkill,
     1 HP left); healing never revives above the starting count; army refuses an 8th stack and merges same-type stacks.
@@ -999,3 +999,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: Phase 2 plan: the commander plays cards only on its own timeline turn, like any unit (camilo); energy lasts the whole cycle.
 - 2026-12-18: Phase 2 plan: placeholder portraits added (new M11-T7) for the timeline bar and the commander on the overworld HUD (camilo).
 - 2026-12-18: M9-T1 done: 13 phase 2 classes in `src/core/` with `# STUB M9-T1 -> <task>` stubs, stub methods on Damage/Grid/Pathfinding/Deck/CardCollection, docs/architecture.md section 6 and data/README.md "Phase 2 formats". v2 is built beside v1 (BattleState/BattleCards/BattleAI instead of rewriting CombatState/CardEffects/EnemyAI); M10 file lists and M14-T1 updated. Open: commander HP per level (+20 in 4b.4.5 vs +10 in 4b.4.11; 20 assumed). Next: M9-T2, M10-T2, M13-T1 (parallel).
+- 2026-12-18: M9-T2 done: `UnitTypeData` (validate, traits, resistances), `StackState` (total-HP damage and healing capped at start_count, battle copy, stack-stat modifiers) and `Army` (merges same type, cap from new `army_max_stacks` = 7, champions apart); 32 tests in `tests/unit/test_stacks.gd`. `Army.get_stack` renamed `find_stack` (clashes with the built-in GDScript `get_stack()`). Next: M9-T3, M9-T4, M9-T5, M10-T1.

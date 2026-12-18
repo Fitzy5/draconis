@@ -41,6 +41,9 @@ extends Resource
 ## Card ids of a new game's collection, all equipped (one entry per copy; starter_card_count entries).
 @export var starter_cards: Array[StringName] = []
 
+@export_group("Army (phase 2)")
+@export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -73,7 +76,7 @@ func validate() -> PackedStringArray:
 	if variance_min > variance_max:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
 	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
-			"save_slot_count"]:
+			"save_slot_count", "army_max_stacks"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",
