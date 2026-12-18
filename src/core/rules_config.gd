@@ -47,6 +47,11 @@ extends Resource
 
 @export_group("Army (phase 2)")
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
+@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
+@export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
+@export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
+@export var long_range_multiplier: float = 0.0 ## Damage multiplier for a shot beyond the shooter's RNG.
+@export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
 
 @export_group("Power rating (phase 2)")
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
@@ -94,7 +99,8 @@ func validate() -> PackedStringArray:
 	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier", "timeline_scale"]:
+			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "stack_atk_weight", "stack_mod_min",
+			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if variance_min > variance_max:
@@ -107,6 +113,8 @@ func validate() -> PackedStringArray:
 			"flee_stamina_cost"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if stack_mod_min > stack_mod_max:
+		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
 	for field in ["combat_grid_overworld", "combat_grid_dungeon"]:
