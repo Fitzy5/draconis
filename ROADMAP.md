@@ -489,7 +489,7 @@ killed, and has far more HP than any other unit.
 | Player | Party of up to 6 heroes | One commander hero on the grid (killable, much more HP than any unit), plus an army of up to **7 stacks** [PROPOSAL] |
 | Heroes | The 6 party heroes | The 6 heroes become **champions**: strong single units, deployable like a stack, each with its own equipped cards that the commander cannot use (4b.4.13) |
 | Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
-| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck. Hand of 5 rerolls after every **cycle** (see 4b.4.4). Energy from the commander's Knowledge |
+| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. Hand of 5 rerolls after every **cycle** (see 4b.4.4). Energy from the commander's Knowledge |
 | Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
 | Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
 | Battle start | Everyone fights | Deployment: choose which stacks and champions fight (up to 5 on the overworld, 3 in dungeons; a champion takes one slot) and place them [PROPOSAL]. The commander always fights |
@@ -580,12 +580,18 @@ wait          : next_at += interval / 2        (act again later, not skip)
 - This gives camilo's trade-off: one slow stack makes every cycle longer, so the commander gets fewer rerolls (fewer
   spells) per battle, while enemy stacks keep acting.
 - Safety cap [PROPOSAL]: a cycle also ends after 250 time units, so one very slow stack cannot freeze the hand forever.
-- Cards are played during **any player turn** (any stack's or the commander's), as now.
+- The commander is just another unit on the timeline (camilo, 2026-12-18): commander cards are played **only on the
+  commander's own turn**, which comes from its INI like any unit's. On that turn the commander may move, play any number
+  of cards it has energy for, and then attack, defend or wait (playing a card does not end the turn) [PROPOSAL].
+- Energy is per cycle, not per turn: unspent energy carries to the commander's next turn in the same cycle and is
+  lost at the reroll. So a fast commander gets more chances to spend the same energy, and Haste on the commander
+  matters [PROPOSAL].
+- Champions play their own slotted cards on their own turns (4b.4.13).
 - Max energy = `3 + floor(Knowledge / 2)`.
 
 #### 4b.4.5 The commander on the grid
 
-- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline: move, a weak attack, defend or wait.
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play cards (4b.4.4), then a weak attack, defend or wait.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
 - The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
@@ -796,7 +802,8 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 - [ ] **M10-T4: Cards v2: cycles, rerolls, new effects**
   - Files: `src/core/deck.gd`, `src/core/card_effects.gd`, `src/core/effect_data.gd`, `tests/unit/test_cards_v2.gd`
   - Acceptance: hand rerolls exactly when the cycle rule says (test with a slow stack lengthening the cycle, and the
-    safety cap); each new effect type has a test with exact numbers; SP scaling; area targeting hits every stack touching the square.
+    safety cap); commander cards are refused on any turn but the commander's own; energy carries between the commander's
+    turns within a cycle and resets at the reroll; each new effect type has a test with exact numbers; SP scaling; area targeting hits every stack touching the square.
   - Model: **Opus / high**. Deps: M10-T3.
 - [ ] **M10-T5: Unit abilities v2**
   - Files: `src/core/card_effects.gd`, `data/abilities/*.tres`, `tests/unit/test_abilities_v2.gd`
@@ -977,3 +984,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: M8-T2 done: `tests/scene/test_smoke.gd` plays one seeded run through the real scenes with nothing forced: main menu New Game (new `new_game_seed` on the menu for tests) -> two clicks move the party -> it walks to the nearest enemy group (End Day on the HUD when stamina runs out) -> the battle is auto-played (each hero turn: one playable card on the first target the input offers, then EnemyAI's plan for that hero sent as CombatInput clicks/keys; enemy turns by the view) and won -> Continue -> walk onto the dungeon entrance -> real physics walk down the corridor into the Pillar Room skeletons -> dungeon battle auto-played and won -> walk back onto the exit -> Esc, Save slot 1 -> move and End Day -> Esc, Load slot 1 -> every block of `SaveSystem.to_dict` equals the save, plus hero HP, Rng state and the party marker on screen. Run: 31 hero actions, 8 cards played, day 4; same numbers on every run. Breaking the day field in loading on purpose makes it fail. About 21 s; 675 tests pass headless on Godot 4.8 (35 scripts). M8 (the skeleton) is complete.
 - 2026-12-18: Phase 2 plan (section 4b, M9 to M14, 27 tasks) added with camilo's answers: one commander + army of stacks replaces the 6-hero party, battle grid 2.5x the area (16x13 / 10x8), hand rerolls once every one of the player's own stacks has had a turn. Next: M9-T1.
 - 2026-12-18: Phase 2 plan revised with camilo: the 6 heroes stay as champions (strong single units with 2 card slots each, cards not usable by the commander), commander HP 250 and killable. New tasks M10-T9 and M11-T6; stack Archers renamed Bowmen. Next: M9-T1.
+- 2026-12-18: Phase 2 plan: the commander plays cards only on its own timeline turn, like any unit (camilo); energy lasts the whole cycle.
