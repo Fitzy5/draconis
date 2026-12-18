@@ -2,16 +2,22 @@
 
 ## Start here, every session
 
-1. Open `ROADMAP.md` first. It is the project's memory.
-2. Find the **first unchecked task** whose dependencies are all checked. Do only that task.
-3. Read its **Goal**, **Files** and **Acceptance**. Use the **model and effort** it lists. If a lower model is in use, stop and say so instead of starting.
+Progress is tracked **outside the repo**, in the project's shared file `/mnt/project-files/roadmap/ROADMAP.md`
+(the progress tracker): task checkboxes, work-in-progress notes and the session log. The repo's `ROADMAP.md` is
+the plan only (goals, files, acceptance, models) and has no status. **Never add checkboxes, status or session log
+lines to the repo's `ROADMAP.md`**: parallel PRs then conflict on it. If the tracker is not reachable, ask; merged
+PRs whose titles start with the task id are the fallback record of what is done.
+
+1. Open the progress tracker first. It is the project's memory.
+2. Find the **first task not marked done** whose dependencies are all done. Do only that task.
+3. Read its **Goal**, **Files** and **Acceptance** in the repo's `ROADMAP.md`. Use the **model and effort** it lists. If a lower model is in use, stop and say so instead of starting.
 4. Work on a branch named after the task (for example `m2-t3-attack-resolution`). One task = one branch = one PR.
-5. A task is done only when **every acceptance check passes** and the PR is merged. Then tick its box and add one line to the **Session log** in `ROADMAP.md`.
+5. A task is done only when **every acceptance check passes** and the PR is merged. Then tick its box and add one line to the session log, both in the progress tracker.
 
 ## Resume procedure (rate limits or interruptions)
 
 - If you hit a rate limit mid-task, commit the work in progress with the message `WIP M2-T3: <what is left>` (use the real task id).
-- Write what is left in the Session log in `ROADMAP.md`.
+- Write what is left in the progress tracker's session log.
 - The next session resumes from that note: check out the task branch, read the note, and continue. Do not start a new task.
 
 ## Rules against shortcuts (apply to every task)
@@ -38,7 +44,7 @@
 |---|---|---|
 | Architecture, core rules (combat, cards, turns, initiative, save format), AI, anything with tricky state | Opus | high |
 | Scene wiring, UI, cameras, input, data entry, CI config | Sonnet | medium |
-| Renames, typo fixes, number tweaks, ticking checkboxes | Haiku | low |
+| Renames, typo fixes, number tweaks | Haiku | low |
 
 When unsure, pick the higher row. Never use Haiku for a task that has tests to write.
 

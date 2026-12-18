@@ -102,6 +102,17 @@ func heal(amount: int) -> int:
 	return restored
 
 
+## True when this stack's attack now is a shot: a ranged type with shots left (4b.4.2). With 0 shots
+## a ranged stack can only fight in melee.
+func can_shoot() -> bool:
+	return type != null and type.is_ranged() and shots_left > 0
+
+
+## Called at the start of this stack's own turn: it may strike back again (4b.4.2).
+func clear_retaliation() -> void:
+	has_retaliated = false
+
+
 ## Base value of a stack stat from the type, without modifiers. `stat` is one of Ids.STACK_STATS.
 func get_base_stat(stat: StringName) -> int:
 	match stat:

@@ -21,6 +21,10 @@ extends Resource
 @export var combat_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon.
 @export var flee_stamina_cost: int = 0 ## Stamina spent to flee (overworld battles only).
 
+@export_group("Battle v2")
+## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
+@export var timeline_scale: float = 0.0
+
 @export_group("Cards")
 @export var hand_size: int = 0 ## Cards drawn at the start of each round.
 @export var energy_per_round: int = 0 ## Energy set at the start of each round.
@@ -35,6 +39,19 @@ extends Resource
 ## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
 @export var terrain_costs: Dictionary[StringName, int] = {}
 
+@export_group("Overworld free movement")
+## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
+## grass 1, forest 2, swamp 3). Terrain not listed here is impassable for free movement.
+@export var move_costs: Dictionary[StringName, float] = {}
+@export var nav_cells_per_unit: int = 0 ## Path search cells per world unit (one old tile).
+@export var object_radius: float = 0.0 ## Map objects are circles of this radius that paths go around.
+@export var enemy_zone_radius: float = 0.0 ## A path that comes this close to an enemy group stops there.
+@export var stamina_base: int = 0 ## Daily stamina before the horse and the army's speed.
+@export var stamina_horse: int = 0 ## Daily stamina the commander's horse adds.
+@export var stamina_per_mov: int = 0 ## Daily stamina per point of the slowest stack's MOV above the pivot.
+@export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
+@export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
+
 @export_group("New game")
 ## Hero ids of a new game's party, in party order (unit ids 1..n follow this order).
 @export var starter_party: Array[StringName] = []
@@ -45,6 +62,31 @@ extends Resource
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
 @export var battle_grid_overworld := Vector2i.ZERO ## v2 battle grid size for arena overworld (4b.2, M10-T1).
 @export var battle_grid_dungeon := Vector2i.ZERO ## v2 battle grid size for arena dungeon (4b.2, M10-T1).
+@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
+@export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
+@export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
+@export var long_range_multiplier: float = 0.0 ## Damage multiplier for a shot beyond the shooter's RNG.
+@export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
+
+@export_group("Power rating (phase 2)")
+## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
+@export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
+@export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
+@export var power_def_weight: float = 0.0 ## defense = HP * (1 + this * DEF).
+@export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
+@export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
+## offense *= the factor of every trait the unit has. Traits not listed count 1.0.
+@export var power_trait_factors: Dictionary[StringName, float] = {}
+@export var power_ability_weight: float = 0.0 ## creature_power *= 1 + this * number of abilities.
+@export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
+@export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
+@export var hero_bonus_level_weight: float = 0.0 ## hero_bonus += this * level.
+@export var hero_bonus_tier_weight: float = 0.0 ## hero_bonus += this * (average card tier - 1).
+## Threat labels from enemy_power / player_power: below weak -> Weak, below even -> Even-ish,
+## below strong -> Strong, else Deadly.
+@export var threat_weak_below: float = 0.0
+@export var threat_even_below: float = 0.0
+@export var threat_strong_below: float = 0.0
 
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
@@ -83,7 +125,8 @@ func validate() -> PackedStringArray:
 	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier"]:
+			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "stack_atk_weight", "stack_mod_min",
+			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if variance_min > variance_max:
@@ -96,6 +139,8 @@ func validate() -> PackedStringArray:
 			"flee_stamina_cost"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if stack_mod_min > stack_mod_max:
+		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
 	for field in ["combat_grid_overworld", "combat_grid_dungeon", "battle_grid_overworld", "battle_grid_dungeon"]:
@@ -108,6 +153,38 @@ func validate() -> PackedStringArray:
 	if starter_cards.size() != starter_card_count:
 		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
 			% [starter_card_count, starter_cards.size()])
+	for field in ["nav_cells_per_unit", "stamina_base"]:
+		if int(get(field)) < 1:
+			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
+	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	for field in ["object_radius", "enemy_zone_radius"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if move_costs.is_empty():
+		problems.append("move_costs is empty")
+	for terrain: StringName in move_costs:
+		if not Ids.TERRAINS.has(terrain):
+			problems.append("move_costs: unknown terrain '%s'" % terrain)
+		elif move_costs[terrain] <= 0.0:
+			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
+	for field in ["power_scale", "power_def_weight", "power_ini_divisor", "power_ranged_factor",
+			"threat_weak_below"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
+			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight"]:
+		if float(get(field)) < 0.0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if not (threat_weak_below < threat_even_below and threat_even_below < threat_strong_below):
+		problems.append("threat thresholds must rise: weak (%s) < even (%s) < strong (%s)"
+			% [threat_weak_below, threat_even_below, threat_strong_below])
+	for trait_id: StringName in power_trait_factors:
+		if not Ids.TRAITS.has(trait_id):
+			problems.append("power_trait_factors: unknown trait '%s'" % trait_id)
+		elif power_trait_factors[trait_id] <= 0.0:
+			problems.append("power_trait_factors: %s must be above 0 (got %s)" % [trait_id, power_trait_factors[trait_id]])
 	if terrain_costs.is_empty():
 		problems.append("terrain_costs is empty")
 	for terrain: StringName in terrain_costs:
