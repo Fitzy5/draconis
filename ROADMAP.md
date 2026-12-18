@@ -840,10 +840,19 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: before each battle, pick stacks from the army panel and drag them into the zone; Fight starts the
     battle with that layout; illegal drops refused. Scene test deploys 3 stacks and checks `CombatState`.
   - Model: Sonnet / medium. Deps: M11-T1.
+- [ ] **M11-T7: Placeholder portraits**
+  - Goal: Every unit type, champion, enemy and the commander has a portrait (camilo, 2026-12-18). Placeholder art
+    [PROPOSAL]: a square image per unit made by a small tool script from simple shapes (side colour background, a
+    silhouette by unit kind, the unit's initial), saved as PNG so real art can replace each file later.
+  - Files: `tools/make_portraits.gd` (or `.py`), `art/portraits/*.png`, a `portrait` field on unit, champion and
+    commander data, `tests/unit/test_portraits.gd`
+  - Acceptance: every unit, champion, enemy and the commander in `data/` points at a portrait file that exists and
+    loads (test checks all); a missing portrait falls back to a generic one instead of crashing.
+  - Model: Sonnet / medium. Deps: M9-T5.
 - [ ] **M11-T3: Timeline bar with card previews**
-  - Acceptance: top bar shows the next 12 turns; hovering an initiative card shows the new order with arrows; the bar
+  - Acceptance: top bar shows the next 12 turns as unit portraits (M11-T7) with a stack count badge and a side-coloured frame; hovering an initiative card shows the new order with arrows; the bar
     animates when a card is played. Scene test plays Haste and checks bar order equals `Timeline` order.
-  - Model: Sonnet / medium. Deps: M11-T1, M10-T4.
+  - Model: Sonnet / medium. Deps: M11-T1, M10-T4, M11-T7.
 - [ ] **M11-T4: Card hand v2, commander panel, ranged visuals**
   - Acceptance: hand rerolls with an animation at each cycle; area cards show the 3x3 square; commander panel with HP,
     SP, KN, energy; ranged attacks fire a projectile, cursor shows full/half damage, shots left shown.
@@ -891,8 +900,8 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: rider on a horse built from primitives (with a walk bob); a model for every object type: base (keep with
     towers), cave entrance, treasure chest, gold, wood and food piles, card pickup (floating card on a pedestal), enemy
     group (its strongest unit's model plus a threat-coloured flag), trees on forest, rocks on mountains, water surface.
-    Screenshots in the PR.
-  - Model: Sonnet / medium. Deps: M13-T2, M9-T5.
+    The overworld HUD shows the commander's portrait (M11-T7) with HP, level and stamina. Screenshots in the PR.
+  - Model: Sonnet / medium. Deps: M13-T2, M9-T5, M11-T7.
 
 #### M14: Phase wrap-up
 
@@ -905,7 +914,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     scenes with cards, including a champion card → level up and pick a card → auto-combat a second fight → dungeon battle → save → load → state matches.
   - Model: **Opus / high**. Deps: M14-T1.
 
-29 tasks total: 17 Opus, 12 Sonnet.
+30 tasks total: 17 Opus, 13 Sonnet.
 
 ---
 
@@ -985,3 +994,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: Phase 2 plan (section 4b, M9 to M14, 27 tasks) added with camilo's answers: one commander + army of stacks replaces the 6-hero party, battle grid 2.5x the area (16x13 / 10x8), hand rerolls once every one of the player's own stacks has had a turn. Next: M9-T1.
 - 2026-12-18: Phase 2 plan revised with camilo: the 6 heroes stay as champions (strong single units with 2 card slots each, cards not usable by the commander), commander HP 250 and killable. New tasks M10-T9 and M11-T6; stack Archers renamed Bowmen. Next: M9-T1.
 - 2026-12-18: Phase 2 plan: the commander plays cards only on its own timeline turn, like any unit (camilo); energy lasts the whole cycle.
+- 2026-12-18: Phase 2 plan: placeholder portraits added (new M11-T7) for the timeline bar and the commander on the overworld HUD (camilo).
