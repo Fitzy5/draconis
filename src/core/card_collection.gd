@@ -97,3 +97,28 @@ func count_of(card_id: StringName) -> int:
 
 func size() -> int:
 	return _cards.size()
+
+
+## The instance id the next added card will get (saved, so ids are never reused after a load).
+func get_next_instance_id() -> int:
+	return _next_instance_id
+
+
+## Replaces the whole collection with a saved one (M7-T1): `cards` maps instance id -> CardData id,
+## `equipped_ids` are owned instance ids in equip order, and the next new card gets `next_instance_id`.
+## Returns false and changes nothing when an instance id is below 1 or not below next_instance_id, a card id
+## is empty, or an equipped id is not owned or listed twice.
+func restore(cards: Dictionary[int, StringName], equipped_ids: Array[int], next_instance_id: int) -> bool:
+	for instance_id: int in cards:
+		if instance_id < 1 or instance_id >= next_instance_id or String(cards[instance_id]).is_empty():
+			push_error("CardCollection.restore: bad card %d -> '%s' (next id %d)" % [
+				instance_id, cards[instance_id], next_instance_id])
+			return false
+	for i in equipped_ids.size():
+		if not cards.has(equipped_ids[i]) or equipped_ids.find(equipped_ids[i]) != i:
+			push_error("CardCollection.restore: equipped card %d is not owned or listed twice" % equipped_ids[i])
+			return false
+	_cards = cards.duplicate()
+	equipped = equipped_ids.duplicate()
+	_next_instance_id = next_instance_id
+	return true
