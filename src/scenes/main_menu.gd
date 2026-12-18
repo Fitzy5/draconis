@@ -9,6 +9,7 @@ extends Control
 signal quit_requested ## Quit was pressed (the game closes unless `quit_on_request` is off, as in tests).
 
 var quit_on_request := true
+var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests set a fixed one).
 
 @onready var new_game_button: Button = %NewGameButton
 @onready var continue_button: Button = %ContinueButton
@@ -34,7 +35,7 @@ func refresh() -> void:
 
 
 func _on_new_game_pressed() -> void:
-	if GameManager.start_new_game() == null:
+	if GameManager.start_new_game(new_game_seed) == null:
 		status_label.text = "Could not start a new game (see the log)."
 
 
