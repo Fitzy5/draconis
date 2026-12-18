@@ -318,7 +318,7 @@ Legend: **Model** = recommended model / effort. **Deps** = tasks that must be do
     reachable tiles respect MOV and occupied tiles; units cannot end on an occupied tile; range check works for range 1 and 4.
   - Model: **Opus / high**. Deps: M1-T1.
 - [x] **M2-T2: Combat state machine**
-  - Files: `src/core/combat_state.gd`, `tests/unit/test_combat_state.gd`
+  - Files: `src/core/battle_state.gd`, `src/core/commander_state.gd`, `src/core/army.gd`, `src/core/game_state.gd` (`army`, `commander`, `begin_battle`, `apply_battle_result`), `src/core/save_system.gd`, `tests/unit/test_battle_state.gd`
   - Acceptance: states `setup → round_start → unit_turn → round_end → … → victory/defeat`;
     actions `move`, `attack`, `defend`, `wait` validated (illegal move/attack returns an error and changes nothing);
     each unit acts once per round; emits signals/events for every change (for the view to animate).
@@ -503,7 +503,9 @@ killed, and has far more HP than any other unit.
 
 ### 4b.3 Rule added for this phase
 
-**Superseded rules.** Several tasks replace an M1 to M8 rule on purpose (stacks replace single units, the timeline
+**Superseded rules.** (M9-T1: see docs/architecture.md 6.1. v2 is built beside v1, scene tasks switch over, and
+M14-T1 deletes the v1 code with its tests, so logic tasks leave old tests untouched. The rest of this paragraph
+applies to M14-T1 and to any rule that has to change in place.) Several tasks replace an M1 to M8 rule on purpose (stacks replace single units, the timeline
 replaces round rolls, and so on). Such a task rewrites the old rule's tests to the new rule in the same PR, lists every
 changed or removed test in the PR description with the reason, and updates section 2. This is not
 "weakening a test": the rule itself changed. Tests of rules that did not change stay untouched.
@@ -751,7 +753,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 #### M9: Army model (pure logic)
 
-- [ ] **M9-T1: Architecture for commander, stacks, timeline and free overworld**
+- [x] **M9-T1: Architecture for commander, stacks, timeline and free overworld**
   - Goal: Update `docs/architecture.md` and `data/README.md` for this phase: `UnitTypeData`, `StackState`, `Army`,
     `CommanderState`, `Timeline`, footprints, `PowerRating`, `AutoCombat`, `HeroProgression`, `Recruiting`,
     `OverworldNav`, save format v2. Stubs allowed only here, marked `# STUB M9-T1 -> <task>`.
@@ -776,7 +778,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     unit types; all weights read from `data/rules/`.
   - Model: **Opus / high**. Deps: M9-T2.
 - [ ] **M9-T5: Unit roster data**
-  - Files: `data/units/*.tres`, `tests/unit/test_units.gd`
+  - Files: `data/units/*.tres` (creatures, champions, `commander.tres`), `tests/unit/test_unit_roster.gd`
   - Acceptance: the 10 roster types, the 6 champions (4b.4.13) and the 4 converted enemies load with the section's numbers
     (test checks each); starter army and champions in `default_rules.tres`.
   - Model: Sonnet / medium. Deps: M9-T2.
@@ -800,17 +802,17 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     commander down = cards locked; result writes back stack counts and commander HP.
   - Model: **Opus / high**. Deps: M10-T1, M10-T2, M9-T3.
 - [ ] **M10-T4: Cards v2: cycles, rerolls, new effects**
-  - Files: `src/core/deck.gd`, `src/core/card_effects.gd`, `src/core/effect_data.gd`, `tests/unit/test_cards_v2.gd`
+  - Files: `src/core/deck.gd`, `src/core/battle_cards.gd`, `src/core/battle_state.gd`, `src/core/effect_data.gd`, `tests/unit/test_cards_v2.gd`
   - Acceptance: hand rerolls exactly when the cycle rule says (test with a slow stack lengthening the cycle, and the
     safety cap); commander cards are refused on any turn but the commander's own; energy carries between the commander's
     turns within a cycle and resets at the reroll; each new effect type has a test with exact numbers; SP scaling; area targeting hits every stack touching the square.
   - Model: **Opus / high**. Deps: M10-T3.
 - [ ] **M10-T5: Unit abilities v2**
-  - Files: `src/core/card_effects.gd`, `data/abilities/*.tres`, `tests/unit/test_abilities_v2.gd`
+  - Files: `src/core/battle_cards.gd`, `data/abilities/*.tres`, `tests/unit/test_abilities_v2.gd`
   - Acceptance: uses per battle run out; amount scales with count and respects the cap.
   - Model: **Opus / high**. Deps: M10-T4.
 - [ ] **M10-T6: Enemy AI for stacks + battle sim**
-  - Files: `src/core/enemy_ai.gd`, `tests/unit/test_enemy_ai.gd`, `tests/unit/test_battle_sim.gd`
+  - Files: `src/core/battle_ai.gd`, `tests/unit/test_battle_ai.gd`, `tests/unit/test_battle_sim_v2.gd`
   - Acceptance: AI handles footprints, flying, ranged (shoots when it can, no wasted moves), abilities; never illegal
     over 200 seeds; battle sim of two AI armies with cards ends within 300 turns on 100 seeds, counts never negative.
   - Model: **Opus / high**. Deps: M10-T5.
@@ -820,11 +822,11 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     specified with whole creatures; works from a fresh army or a battle in progress.
   - Model: **Opus / high**. Deps: M9-T4, M10-T3.
 - [ ] **M10-T8: Card pool data**
-  - Files: `data/cards/*.tres`, `tests/unit/test_deck.gd`
+  - Files: `data/cards/*.tres`, `tests/unit/test_card_pool.gd`
   - Acceptance: the 18 cards in 4b.5 load with tier, cost and effect checked by test.
   - Model: Sonnet / medium. Deps: M10-T4.
 - [ ] **M10-T9: Champion card slots**
-  - Files: `src/core/champion_state.gd`, `src/core/card_collection.gd`, `src/core/combat_state.gd`, `src/core/save_system.gd`, `tests/unit/test_champions.gd`
+  - Files: `src/core/card_collection.gd`, `src/core/battle_cards.gd`, `src/core/battle_state.gd`, `src/core/save_system.gd`, `tests/unit/test_champions.gd` (no `ChampionState`: see docs/architecture.md 6.3)
   - Acceptance: slotting a card removes it from the commander's deck (test: never drawn over 30 cycles) and puts it in the
     champion's slots (max 2); a champion plays a slotted card as its action with its own MAG, once per cycle; the commander can
     never play it; a down champion cannot; slots survive save/load.
@@ -905,9 +907,10 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 #### M14: Phase wrap-up
 
-- [ ] **M14-T1: Save format v2 audit and old-save handling**
+- [ ] **M14-T1: Save format v2 audit, old-save handling and v1 code removal**
   - Acceptance: one round-trip test covering army, commander, level, pending offer, recruit availability and float
-    position; a v1 file gives a clear "old save" message instead of a crash.
+    position; `SAVE_VERSION` is 2 and a v1 file gives a clear "old save" message instead of a crash; the v1 code, data
+    and tests listed in docs/architecture.md 6.4 and 6.7 are deleted, each listed in the PR with its v2 replacement.
   - Model: **Opus / high**. Deps: M12-T4, M13-T3.
 - [ ] **M14-T2: End-to-end smoke test v2**
   - Acceptance: new game → recruit at base → walk freely to an enemy → deploy → battle auto-played through the real
@@ -995,3 +998,4 @@ Add one line per session: date, task, result, what is left.
 - 2026-12-18: Phase 2 plan revised with camilo: the 6 heroes stay as champions (strong single units with 2 card slots each, cards not usable by the commander), commander HP 250 and killable. New tasks M10-T9 and M11-T6; stack Archers renamed Bowmen. Next: M9-T1.
 - 2026-12-18: Phase 2 plan: the commander plays cards only on its own timeline turn, like any unit (camilo); energy lasts the whole cycle.
 - 2026-12-18: Phase 2 plan: placeholder portraits added (new M11-T7) for the timeline bar and the commander on the overworld HUD (camilo).
+- 2026-12-18: M9-T1 done: 13 phase 2 classes in `src/core/` with `# STUB M9-T1 -> <task>` stubs, stub methods on Damage/Grid/Pathfinding/Deck/CardCollection, docs/architecture.md section 6 and data/README.md "Phase 2 formats". v2 is built beside v1 (BattleState/BattleCards/BattleAI instead of rewriting CombatState/CardEffects/EnemyAI); M10 file lists and M14-T1 updated. Open: commander HP per level (+20 in 4b.4.5 vs +10 in 4b.4.11; 20 assumed). Next: M9-T2, M10-T2, M13-T1 (parallel).

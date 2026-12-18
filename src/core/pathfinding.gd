@@ -176,3 +176,24 @@ static func _heap_pop(heap: Array[Array]) -> Array:
 		heap[smallest] = swap
 		i = smallest
 	return top
+
+
+# --- Phase 2 footprints (ROADMAP 4b.2). Paths of anchors: every step must fit the whole footprint.
+# `occupied` = tiles of other units the mover may not end on; `impassable` = tiles it may not cross
+# (enemies). Flying units ignore walls and units on the way but must land where the footprint fits free.
+
+
+## Cheapest anchor path for a size x size unit, both ends included. Empty when there is none.
+static func find_path_sized(grid: Grid, from_anchor: Vector2i, to_anchor: Vector2i, size: int, flying: bool,
+		impassable: Dictionary[Vector2i, bool] = {}, occupied: Dictionary[Vector2i, bool] = {}) -> Array[Vector2i]:
+	# STUB M9-T1 -> M10-T1
+	push_error("STUB M9-T1: Pathfinding.find_path_sized (done in M10-T1) %s %s %d %s %d %d" % [grid, from_anchor, to_anchor, size, flying, impassable.size(), occupied.size()])
+	return []
+
+
+## Anchors reachable within max_cost -> cost, for a size x size unit.
+static func reachable_anchors(grid: Grid, from_anchor: Vector2i, size: int, max_cost: int, flying: bool,
+		impassable: Dictionary[Vector2i, bool] = {}, occupied: Dictionary[Vector2i, bool] = {}) -> Dictionary[Vector2i, int]:
+	# STUB M9-T1 -> M10-T1
+	push_error("STUB M9-T1: Pathfinding.reachable_anchors (done in M10-T1) %s %s %d %d %s %d %d" % [grid, from_anchor, size, max_cost, flying, impassable.size(), occupied.size()])
+	return {}

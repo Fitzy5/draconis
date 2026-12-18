@@ -100,3 +100,28 @@ func tiles_in_range(center: Vector2i, max_distance: int) -> Array[Vector2i]:
 			if is_in_range(center, tile, max_distance):
 				result.append(tile)
 	return result
+
+
+# --- Phase 2 footprints (ROADMAP 4b.2). A unit of size S covers the S x S square whose top-left tile is its
+# anchor. Like neighbors() and distance(), these are the only footprint methods that know the grid is square.
+
+
+## The tiles of a size x size footprint at `anchor`, row by row.
+func footprint_tiles(anchor: Vector2i, size: int) -> Array[Vector2i]:
+	# STUB M9-T1 -> M10-T1
+	push_error("STUB M9-T1: Grid.footprint_tiles (done in M10-T1) %s %d" % [anchor, size])
+	return []
+
+
+## True when every tile of the footprint is in bounds and not blocked.
+func footprint_fits(anchor: Vector2i, size: int) -> bool:
+	# STUB M9-T1 -> M10-T1
+	push_error("STUB M9-T1: Grid.footprint_fits (done in M10-T1) %s %d" % [anchor, size])
+	return false
+
+
+## Shortest distance() between any tile of one footprint and any tile of the other (1 = adjacent).
+func footprint_distance(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, size_b: int) -> int:
+	# STUB M9-T1 -> M10-T1
+	push_error("STUB M9-T1: Grid.footprint_distance (done in M10-T1) %s %d %s %d" % [anchor_a, size_a, anchor_b, size_b])
+	return -1
