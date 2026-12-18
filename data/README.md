@@ -343,10 +343,13 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T9 | `champion_card_slots` (2) |
 | M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7) |
-| M13-T1 | `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `road` terrain cost, stamina base / horse / per-MOV numbers, `food_per_stack_per_day` (4b.4.10) |
+| M13-T1 (done) | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2); v1 `terrain_costs` gains `road` = 1 so v1 tile movement still loads the map. `food_per_stack_per_day` moves to M14-T1 (4b.4.10) |
 
 ### Overworld maps v2 (M13-T1)
 
 Same file, still `rows` of terrain letters (a road letter is added). Each object may add `"pos": [x, y]` (floats,
 world units; tile (x, y) covers x..x+1, y..y+1) and the map may add `"party_start_pos"`. When `pos` is missing it is
-the centre of `tile`, so v1 map files and their tests keep working until M14-T1.
+the centre of `tile`, so v1 map files and their tests keep working until M14-T1. `pos` must lie inside
+`tile` and `party_start_pos` inside `party_start` (so v1 tile logic and v2 points agree). Legend letter `r`
+is `road` in `overworld_01.json`. Saves store `party_pos` and each object's `pos` the same way, and stamina
+as a number (an int when whole).

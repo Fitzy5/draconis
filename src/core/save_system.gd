@@ -12,9 +12,11 @@ extends RefCounted
 ##    "party": [{"unit_id": int >= 1, "hero": hero id, "hp": int >= 0}, ...],
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
-##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y], "stamina": int >= 0,
+##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y],
+##                  "party_pos": [x, y] floats inside party_tile (M13-T1), "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
-##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], ...fields as in a map file}]},
+##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
+##                               ...fields as in a map file}]},
 ##    "dungeon": null or {"id": dungeon id (data/dungeons/<id>.json), "entrance_tile": [x, y],
 ##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids]},
 ##    "rng": {"seed": int as a string, "state": int as a string}}
@@ -27,7 +29,9 @@ extends RefCounted
 ## stamina, day 1, location overworld (dungeon when there is a "dungeon" block), and an Rng seeded with 0.
 ## Inside a block the same holds field by field: a hero without "hp" has full HP; "equipped" missing = every
 ## card equipped; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
-## stands at the layout's start; "entrance_tile" missing = the party tile; an Rng without "state" starts
+## stands at the layout's start; "entrance_tile" missing = the party tile; "party_pos" missing = the centre
+## of the party tile (and "party_tile" missing with a "party_pos" = the tile under it); an object without
+## "pos" stands on its tile centre; an Rng without "state" starts
 ## at its seed. A file without "version" is read as the current version.
 ##
 ## Corrupt files: invalid JSON, a field of the wrong type or out of range, an unknown id, a version newer
@@ -89,6 +93,7 @@ static func to_dict(state: GameState) -> Dictionary:
 		var fields: Dictionary = world.objects[object_id]
 		for key: String in fields:
 			entry[key] = _to_json_value(fields[key])
+		entry["pos"] = _to_json_value(world.get_object_pos(object_id))
 		objects.append(entry)
 	var data: Dictionary = {
 		"version": SAVE_VERSION,
@@ -102,7 +107,8 @@ static func to_dict(state: GameState) -> Dictionary:
 		"overworld": {
 			"map": String(world.map_id),
 			"party_tile": _to_json_value(world.party_tile),
-			"stamina": world.stamina,
+			"party_pos": _to_json_value(world.party_pos),
+			"stamina": int(world.stamina) if world.stamina == floorf(world.stamina) else world.stamina,
 			"day": world.day,
 			"resources": resources,
 			"objects": objects,
@@ -210,10 +216,10 @@ static func load_from_slot(slot: int, content: Content, dir: String = SAVE_DIR) 
 	return result
 
 
-## Vector2i -> [x, y], Vector3 -> [x, y, z], StringName -> String, arrays and dictionaries converted inside.
+## Vector2i and Vector2 -> [x, y], Vector3 -> [x, y, z], StringName -> String, arrays and dictionaries converted inside.
 static func _to_json_value(value: Variant) -> Variant:
 	match typeof(value):
-		TYPE_VECTOR2I:
+		TYPE_VECTOR2I, TYPE_VECTOR2:
 			return [value.x, value.y]
 		TYPE_VECTOR3:
 			return [value.x, value.y, value.z]
@@ -362,7 +368,19 @@ class _Reader:
 			errors.append("overworld.party_tile %s is not a passable tile of the map" % [tile])
 		elif tile != null:
 			world.party_tile = tile
-		world.stamina = _int(data, "stamina", world.stamina, 0, "overworld")
+			world.party_pos = OverworldState.tile_centre(tile)
+		if data.has("party_pos"):
+			var pos: Variant = OverworldMapData.read_point(data["party_pos"])
+			if pos == null:
+				errors.append("overworld.party_pos must be [x, y]")
+			elif world.nav.cost_at(pos) < 0.0:
+				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
+			elif data.has("party_tile") and OverworldState.tile_of(pos) != world.party_tile:
+				errors.append("overworld.party_pos %s is not inside party_tile %s" % [pos, world.party_tile])
+			else:
+				world.party_pos = pos
+				world.party_tile = OverworldState.tile_of(pos)
+		world.stamina = _number(data, "stamina", world.stamina, 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")
 		for key: Variant in resources:
@@ -373,7 +391,7 @@ class _Reader:
 				"overworld.resources")
 		if data.has("objects"):
 			var entries: Array = _list(data, "objects", "overworld")
-			world.objects.clear()
+			world.clear_objects()
 			for i in entries.size():
 				_read_object(entries[i], "overworld.objects[%d]" % i, world)
 
@@ -400,6 +418,9 @@ class _Reader:
 			problem = "tile %s is not passable" % tile
 		elif world.get_object_at(tile) != -1:
 			problem = "tile %s already has object %d" % [tile, world.get_object_at(tile)]
+		elif fields.has("pos") and (typeof(fields["pos"]) != TYPE_VECTOR2
+				or OverworldState.tile_of(fields["pos"]) != tile):
+			problem = "'pos' must be [x, y] inside tile %s" % tile
 		else:
 			problem = OverworldState.check_object_fields(object_type, fields)
 		if problem == "" and object_type == Ids.OBJECT_ENEMY_GROUP:
@@ -513,6 +534,15 @@ class _Reader:
 			errors.append("%s must be a whole number of at least %d (got %s)" % [_name(key, where), min_value, data[key]])
 			return default
 		return value
+
+	func _number(data: Dictionary, key: String, default: float, min_value: float, where: String) -> float:
+		if not data.has(key):
+			return default
+		var value: Variant = data[key]
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)) or value < min_value:
+			errors.append("%s must be a number of at least %s (got %s)" % [_name(key, where), min_value, value])
+			return default
+		return float(value)
 
 	func _id(data: Dictionary, key: String, default: StringName, where: String) -> StringName:
 		if not data.has(key):

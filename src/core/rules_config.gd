@@ -39,6 +39,19 @@ extends Resource
 ## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
 @export var terrain_costs: Dictionary[StringName, int] = {}
 
+@export_group("Overworld free movement")
+## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
+## grass 1, forest 2, swamp 3). Terrain not listed here is impassable for free movement.
+@export var move_costs: Dictionary[StringName, float] = {}
+@export var nav_cells_per_unit: int = 0 ## Path search cells per world unit (one old tile).
+@export var object_radius: float = 0.0 ## Map objects are circles of this radius that paths go around.
+@export var enemy_zone_radius: float = 0.0 ## A path that comes this close to an enemy group stops there.
+@export var stamina_base: int = 0 ## Daily stamina before the horse and the army's speed.
+@export var stamina_horse: int = 0 ## Daily stamina the commander's horse adds.
+@export var stamina_per_mov: int = 0 ## Daily stamina per point of the slowest stack's MOV above the pivot.
+@export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
+@export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
+
 @export_group("New game")
 ## Hero ids of a new game's party, in party order (unit ids 1..n follow this order).
 @export var starter_party: Array[StringName] = []
@@ -51,6 +64,11 @@ extends Resource
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
+@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
+@export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
+@export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
+@export var long_range_multiplier: float = 0.0 ## Damage multiplier for a shot beyond the shooter's RNG.
+@export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
 
 @export_group("Power rating (phase 2)")
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
@@ -98,7 +116,8 @@ func validate() -> PackedStringArray:
 	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier", "timeline_scale"]:
+			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "stack_atk_weight", "stack_mod_min",
+			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if variance_min > variance_max:
@@ -111,6 +130,8 @@ func validate() -> PackedStringArray:
 			"flee_stamina_cost"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if stack_mod_min > stack_mod_max:
+		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
 	for field in ["combat_grid_overworld", "combat_grid_dungeon"]:
@@ -136,6 +157,22 @@ func validate() -> PackedStringArray:
 		if seen_champions.has(champion_id):
 			problems.append("starter_champions: '%s' is listed more than once" % champion_id)
 		seen_champions[champion_id] = true
+	for field in ["nav_cells_per_unit", "stamina_base"]:
+		if int(get(field)) < 1:
+			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
+	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	for field in ["object_radius", "enemy_zone_radius"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if move_costs.is_empty():
+		problems.append("move_costs is empty")
+	for terrain: StringName in move_costs:
+		if not Ids.TERRAINS.has(terrain):
+			problems.append("move_costs: unknown terrain '%s'" % terrain)
+		elif move_costs[terrain] <= 0.0:
+			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
 	for field in ["power_scale", "power_def_weight", "power_ini_divisor", "power_ranged_factor",
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
