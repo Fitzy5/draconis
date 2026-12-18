@@ -100,8 +100,9 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 
 Autoloads (Nodes, added in M5-T4, not in `src/core`):
 
-- `GameManager` (`src/autoload/game_manager.gd`): holds `content: Content` and `state: GameState`; starts new games, loads/saves through `SaveSystem`.
+- `GameManager` (`src/autoload/game_manager.gd`): holds `content: Content` and `state: GameState`; starts new games, loads/saves through `SaveSystem` (M7-T2: `can_save`, `save_game(slot)`, `read_slot`, `load_game(slot)` which drops any battle and opens the overworld or dungeon; `save_dir` lets tests use their own folder).
 - `SceneRouter` (`src/autoload/scene_router.gd`): swaps scenes (`MainMenu → Overworld ⇄ Combat`, `Overworld → Dungeon ⇄ Combat → Overworld`) and plays transitions.
+- `PauseMenu` (`src/scenes/ui/pause_menu.tscn`, M7-T2): Esc on the overworld, in a dungeon or in a battle pauses the tree and shows Resume / Save / Load / Quit to Main Menu. Save and Load open `save_load_menu.tscn` (`SaveLoadMenu`: `save_slot_count` slots from the rules, each showing day and save time, Empty or Damaged save; overwriting needs a second click). Save is disabled during battles. Scenes see Esc first, so an Esc that cancels a path preview or a selected card does not open it.
 
 ## 4. How scenes talk to core
 
@@ -154,7 +155,7 @@ map is rebuilt from `data/maps/<map id>.json` and then the saved objects replace
 objects through `Content`, so a renamed data file never breaks a save; a changed id does. A missing field gets
 its new-game value; a corrupt file (bad JSON, wrong type, unknown id, newer version, a tile or position that does not
 fit the map) returns `LoadResult.ok = false` with a message and never calls `push_error`. A pending battle is never
-saved (`save_to_slot` returns `ERR_BUSY`).
+saved (`save_to_slot` returns `ERR_BUSY`). The pause menu (M7-T2) is the only place the player saves and loads.
 
 ## 5. Conventions
 

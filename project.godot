@@ -19,3 +19,4 @@ window/size/viewport_height=720
 
 GameManager="*res://src/autoload/game_manager.gd"
 SceneRouter="*res://src/autoload/scene_router.gd"
+PauseMenu="*res://src/scenes/ui/pause_menu.tscn"
