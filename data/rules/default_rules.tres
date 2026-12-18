@@ -19,6 +19,7 @@ max_party_size = 6
 combat_grid_overworld = Vector2i(10, 8)
 combat_grid_dungeon = Vector2i(6, 5)
 flee_stamina_cost = 2
+timeline_scale = 1000.0
 hand_size = 5
 energy_per_round = 3
 starter_card_count = 10

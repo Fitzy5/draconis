@@ -21,6 +21,10 @@ extends Resource
 @export var combat_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon.
 @export var flee_stamina_cost: int = 0 ## Stamina spent to flee (overworld battles only).
 
+@export_group("Battle v2")
+## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
+@export var timeline_scale: float = 0.0
+
 @export_group("Cards")
 @export var hand_size: int = 0 ## Cards drawn at the start of each round.
 @export var energy_per_round: int = 0 ## Energy set at the start of each round.
@@ -70,7 +74,7 @@ func validate() -> PackedStringArray:
 	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier"]:
+			"defense_stat_divisor", "defend_multiplier", "timeline_scale"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if variance_min > variance_max:
