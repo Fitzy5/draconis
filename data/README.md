@@ -295,6 +295,17 @@ Champions have count 1 and are never recruited (`gold_cost` 0, `weekly_growth` 0
 level-1 stat block (4b.4.5); its per-level gains are rules numbers. Goblin, Skeleton, Wolf and Cultist get unit
 files too (M9-T5); the v1 `enemies/` files stay for the v1 battle.
 
+Roster written in M9-T5 (21 files, loaded into `Content.units` from `data/units`): the 10 creatures of ROADMAP 4b.5,
+the 6 champions of 4b.4.13, the 4 converted enemies and `commander.tres`. Values the roadmap tables do not give are
+`[PLACEHOLDER]`: weekly growth, resistances (copied from the v1 hero or enemy each unit comes from; the Dragon resists
+fire) and the converted enemies' stat blocks (tier 1, size 1). The converted enemies have `weekly_growth` 0: they are
+never sold at the base. Creatures' lesser abilities come with M10-T5; champions already list their v1 abilities.
+`tests/unit/test_unit_roster.gd` repeats every number, so a change here must change that table too.
+
+Starter army (`RulesConfig`, M9-T5): `starter_army` (Dictionary creature id -> count, 1 to `army_max_stacks`
+entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty). `Content.load_default()`
+also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`.
+
 ### Cards and abilities (M10-T4, M10-T5, M10-T8)
 
 `EffectData` gains, without changing what the v1 fields mean:
