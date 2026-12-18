@@ -35,6 +35,9 @@ extends Resource
 ## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
 @export var terrain_costs: Dictionary[StringName, int] = {}
 
+@export_group("Saves")
+@export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
+
 
 ## Battle grid size for an arena (one of Ids.ARENAS).
 func get_combat_grid_size(arena: StringName) -> Vector2i:
@@ -63,7 +66,8 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if variance_min > variance_max:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
-	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day"]:
+	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
+			"save_slot_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",
