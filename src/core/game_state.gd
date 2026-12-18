@@ -5,7 +5,11 @@ extends RefCounted
 ## GameManager (autoload) holds exactly one GameState. Scenes read it and call its methods;
 ## SceneRouter swaps scenes. The battle handoff goes through begin_encounter/apply_combat_result
 ## so HP, loot and removed enemies are written back in one place.
-## Implemented in M5-T4 (dungeons: enter_dungeon / leave_dungeon in M6-T1, begin_dungeon_encounter in M6-T2; extended by M7-T1).
+## Implemented in M5-T4 (dungeons: enter_dungeon / leave_dungeon in M6-T1, begin_dungeon_encounter in M6-T2).
+## Saved by SaveSystem (M7-T1): party (hero id + HP), the card collection and equipped list, the overworld
+## (map id, party tile, stamina, day, resources, the map objects still there), location, the dungeon
+## (id, entrance tile, exact position and yaw, defeated encounters) and the Rng seed and state.
+## pending_encounter is never saved: SaveSystem refuses to save while a battle is pending.
 ##
 ## Battle handoff (M5-T4):
 ##   1. begin_encounter() checks the enemy group (or dungeon encounter), records pending_encounter and
@@ -272,6 +276,11 @@ func apply_combat_result(result: CombatState.Result, content: Content) -> Loot:
 			dungeon.mark_encounter_defeated(StringName(pending_encounter["id"]))
 	pending_encounter.clear()
 	return loot
+
+
+## True while a battle has been begun and not yet applied or cancelled (saving is refused then).
+func is_battle_pending() -> bool:
+	return not pending_encounter.is_empty()
 
 
 ## True when every hero is down (game over: reload from a save). An empty party counts as wiped.

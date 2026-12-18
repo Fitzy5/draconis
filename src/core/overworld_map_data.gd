@@ -5,7 +5,11 @@ extends RefCounted
 ## optional "start_resources": {resource id: amount >= 0} (used for a try-out game until new_game exists),
 ## "rows": [height strings of width letters; row y, column x = tile (x, y)],
 ## "objects": [{"type": object type, "tile": [x, y], ...the fields OverworldState.add_object wants}]}.
+## A save (M7-T1) stores the map by its id and reloads it from path_for(id), so the file name must be
+## "<id>.json" in data/maps. Saved map objects use the same object format (read_object()).
 ## Nothing in here touches a Node, so it is tested headless.
+
+const MAP_DIR := "res://data/maps"
 
 var id: StringName = &""
 var width: int = 0
@@ -15,6 +19,11 @@ var party_start := Vector2i.ZERO
 var start_resources: Dictionary[StringName, int] = {} ## Optional: resources the party starts with.
 var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
+
+
+## File path of a map id.
+static func path_for(map_id: StringName) -> String:
+	return "%s/%s.json" % [MAP_DIR, map_id]
 
 
 ## Reads a map file. Check is_valid() afterwards: a bad file never crashes, it fills `errors`.
@@ -46,7 +55,7 @@ func is_valid() -> bool:
 	return errors.is_empty()
 
 
-## Builds the map and objects in `state` and puts the party on party_start.
+## Builds the map and objects in `state`, records the map id in it and puts the party on party_start.
 ## Returns false (and changes nothing it can avoid) when the file was invalid or the state refuses it.
 func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 	if not is_valid():
@@ -54,6 +63,7 @@ func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 		return false
 	if not state.setup_map(width, height, terrain, rules):
 		return false
+	state.map_id = id
 	if not state.place_party(party_start):
 		return false
 	for entry in objects:
@@ -117,27 +127,37 @@ func _read(data: Dictionary) -> void:
 		if typeof(raw_objects[i]) != TYPE_DICTIONARY:
 			errors.append("objects[%d] must be an object" % i)
 			continue
-		var raw: Dictionary = raw_objects[i]
-		var tile: Variant = _read_tile(raw.get("tile"))
-		if tile == null:
+		var entry: Variant = read_object(raw_objects[i])
+		if entry == null:
 			errors.append("objects[%d] needs a tile [x, y]" % i)
 			continue
-		var entry: Dictionary = {}
-		for key: String in raw:
-			var value: Variant = raw[key]
-			if typeof(value) == TYPE_FLOAT and value == floorf(value):
-				value = int(value) # JSON numbers are floats; amounts are ints
-			entry[key] = value
-		entry["type"] = StringName(str(raw.get("type", "")))
-		entry["tile"] = tile
-		if typeof(entry.get("resource")) == TYPE_STRING:
-			entry["resource"] = StringName(entry["resource"])
-		if typeof(entry.get("enemies")) == TYPE_ARRAY:
-			var enemy_ids: Array = []
-			for enemy_id in entry["enemies"]:
-				enemy_ids.append(StringName(str(enemy_id)))
-			entry["enemies"] = enemy_ids
 		objects.append(entry)
+
+
+## One map object as written in a map file (or a save) -> the entry OverworldState keeps:
+## "type" and "resource" become StringName, "tile" a Vector2i, whole numbers ints (JSON numbers are floats)
+## and "enemies" an Array of StringName; other fields are copied. Returns null when there is no tile [x, y].
+## The fields are checked later, by OverworldState.add_object / restore_object.
+static func read_object(raw: Dictionary) -> Variant:
+	var tile: Variant = _read_tile(raw.get("tile"))
+	if tile == null:
+		return null
+	var entry: Dictionary = {}
+	for key: String in raw:
+		var value: Variant = raw[key]
+		if typeof(value) == TYPE_FLOAT and value == floorf(value):
+			value = int(value) # JSON numbers are floats; amounts are ints
+		entry[key] = value
+	entry["type"] = StringName(str(raw.get("type", "")))
+	entry["tile"] = tile
+	if typeof(entry.get("resource")) == TYPE_STRING:
+		entry["resource"] = StringName(entry["resource"])
+	if typeof(entry.get("enemies")) == TYPE_ARRAY:
+		var enemy_ids: Array = []
+		for enemy_id in entry["enemies"]:
+			enemy_ids.append(StringName(str(enemy_id)))
+		entry["enemies"] = enemy_ids
+	return entry
 
 
 ## [x, y] -> Vector2i, or null when it is not two numbers.

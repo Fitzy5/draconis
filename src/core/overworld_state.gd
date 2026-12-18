@@ -33,6 +33,9 @@ const EVENT_HERO_STARVED := &"hero_starved"
 ## A new day began. {"type", "day": int, "stamina": int}
 const EVENT_DAY_STARTED := &"day_started"
 
+## Id of the map file the terrain came from (OverworldMapData.apply_to sets it). A save stores the map by
+## this id and rebuilds terrain and grid from the file on load (M7-T1). Empty for a map built by hand.
+var map_id: StringName = &""
 var grid: Grid ## Size, impassable tiles and per-tile costs, built from terrain. null until setup_map.
 var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAINS.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
@@ -112,27 +115,36 @@ func place_party(tile: Vector2i) -> bool:
 ## Adds a map object on a passable tile with no other object. `fields` are the type fields listed at
 ## `objects`. Returns the new object id, or -1 (and adds nothing) when anything is invalid.
 func add_object(object_type: StringName, tile: Vector2i, fields: Dictionary = {}) -> int:
-	if not Ids.MAP_OBJECT_TYPES.has(object_type):
-		push_error("OverworldState.add_object: unknown object type '%s'" % object_type)
-		return -1
-	if not is_passable(tile):
-		push_error("OverworldState.add_object: tile %s is not passable" % tile)
-		return -1
-	if get_object_at(tile) != -1:
-		push_error("OverworldState.add_object: tile %s already has object %d" % [tile, get_object_at(tile)])
-		return -1
-	var problem := _check_object_fields(object_type, fields)
-	if problem != "":
-		push_error("OverworldState.add_object: %s %s" % [object_type, problem])
-		return -1
 	var object_id := 1
 	for existing_id: int in objects:
 		object_id = maxi(object_id, existing_id + 1)
+	return object_id if restore_object(object_id, object_type, tile, fields) else -1
+
+
+## Puts back a map object under a known id (loading a save, M7-T1), with the same checks as add_object.
+## Returns false (and adds nothing) when the id is below 1 or taken, or anything else is invalid.
+func restore_object(object_id: int, object_type: StringName, tile: Vector2i, fields: Dictionary = {}) -> bool:
+	if object_id < 1 or objects.has(object_id):
+		push_error("OverworldState.restore_object: object id %d is below 1 or taken" % object_id)
+		return false
+	if not Ids.MAP_OBJECT_TYPES.has(object_type):
+		push_error("OverworldState.add_object: unknown object type '%s'" % object_type)
+		return false
+	if not is_passable(tile):
+		push_error("OverworldState.add_object: tile %s is not passable" % tile)
+		return false
+	if get_object_at(tile) != -1:
+		push_error("OverworldState.add_object: tile %s already has object %d" % [tile, get_object_at(tile)])
+		return false
+	var problem := check_object_fields(object_type, fields)
+	if problem != "":
+		push_error("OverworldState.add_object: %s %s" % [object_type, problem])
+		return false
 	var entry := fields.duplicate(true)
 	entry["type"] = object_type
 	entry["tile"] = tile
 	objects[object_id] = entry
-	return object_id
+	return true
 
 
 ## Path to a tile and what it costs, for the path preview:
@@ -291,7 +303,7 @@ func _find_path(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
 
 
 ## Returns "" when the fields fit the object type, else what is wrong.
-static func _check_object_fields(object_type: StringName, fields: Dictionary) -> String:
+static func check_object_fields(object_type: StringName, fields: Dictionary) -> String:
 	match object_type:
 		Ids.OBJECT_RESOURCE_PILE:
 			if not Ids.RESOURCES.has(fields.get("resource", &"")):
