@@ -82,3 +82,22 @@ const OBJECT_TOWN := &"town"
 const MAP_OBJECT_TYPES: Array[StringName] = [
 	OBJECT_RESOURCE_PILE, OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_CARD_PICKUP, OBJECT_TOWN,
 ]
+
+# --- Phase 2 (ROADMAP 4b, from M9-T1). New lists only: the v1 lists above are unchanged, so v1 data still
+# validates exactly as before. Later tasks add their own ids here first (see docs/architecture.md section 6).
+
+# Stack stats (ROADMAP 4b.4.1). ATK, DEF, MOV and RNG reuse the v1 ids above; INI is new.
+const STAT_INI := &"ini" # INI: how often a stack acts on the timeline
+const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
+
+# What a UnitTypeData describes.
+const UNIT_KIND_CREATURE := &"creature" # recruitable, lives in stacks
+const UNIT_KIND_CHAMPION := &"champion" # one of the 6 heroes: always count 1, never merged (4b.4.13)
+const UNIT_KIND_COMMANDER := &"commander" # the player's mounted hero (4b.4.5)
+const UNIT_KINDS: Array[StringName] = [UNIT_KIND_CREATURE, UNIT_KIND_CHAMPION, UNIT_KIND_COMMANDER]
+
+# Unit traits (4b.4.1). A trait is legal in data only if it is listed here.
+const TRAIT_FLYING := &"flying" # ignores walls and units on the way, must land on free tiles
+const TRAIT_MULTI_STRIKE := &"multi_strike" # a melee attack hits every adjacent enemy
+const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
+const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION]

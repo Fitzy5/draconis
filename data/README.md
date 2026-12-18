@@ -13,6 +13,10 @@ the Godot Inspector or by hand, and is checked by that class's `validate()` when
 | `abilities/` | unit ability | `AbilityData` (format: M3-T2, see below) | M6-T3 |
 | `maps/` | overworld map (`.json`, see below) | `OverworldMapData` | M5-T2 |
 | `dungeons/` | dungeon layout (`.json`, see below) | `DungeonData` | M6-T1 |
+| `units/` | unit type: creature, champion or the commander (phase 2) | `UnitTypeData` (format: M9-T1, see below) | M9-T5 |
+
+Phase 2 (ROADMAP 4b, M9 to M14) adds `units/` and extends `cards/`, `abilities/`, `rules/` and `maps/`; see
+"Phase 2 formats" at the end. `heroes/` and `enemies/` stay for the v1 battle until M14-T1 removes them.
 
 Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporary.
 
@@ -251,3 +255,87 @@ returns the party to the overworld entrance). The outer border must be all wall,
 reachable from the start, and the start and each exit must be inside a room. Cell (x, y) covers world
 x from `x * cell_size` to `(x + 1) * cell_size` (and z the same with y); the floor is at height 0.
 
+
+## Phase 2 formats (M9 to M14)
+
+Written in M9-T1. Each later task fills in or extends the format it is named for, keeps this section current,
+and adds every new id to `src/core/ids.gd` first. Old files keep loading exactly as before until M14-T1, so
+the v1 game runs while phase 2 is built (see `docs/architecture.md` section 6).
+
+### Unit types: `UnitTypeData` (`data/units/*.tres`)
+
+One file per creature type, per champion and one for the commander (`commander.tres`). Replaces `heroes/` and
+`enemies/` for the v2 battle. Numbers are for **one** creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
+
+| Field | Type | Meaning | Rule (checked by `validate()`, M9-T2) |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `display_name` | String | shown in the UI | not empty |
+| `kind` | StringName | `creature`, `champion` or `commander` (`Ids.UNIT_KINDS`) | listed |
+| `hp` | int | HP of one creature | at least 1 |
+| `atk` / `def` | int | attack / defense skill | 0 or more |
+| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
+| `ini` | int | initiative | at least 1 |
+| `mov` | int | tiles per turn | 0 or more |
+| `attack_range` | int | 1 = melee, above 1 = ranged (full damage up to it) | at least 1 |
+| `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
+| `size` | int | footprint 1x1, 2x2 or 3x3 | 1, 2 or 3 |
+| `damage_type` | StringName | damage type of the attack | one of the damage types |
+| `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
+| `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation` (`Ids.TRAITS`) | listed, no repeats |
+| `resistances` | Dictionary[StringName, float] | as for heroes | as for heroes |
+| `abilities` | Array[AbilityData] | lesser spells (format extended in M10-T5) | as for heroes |
+| `ai_profile` | StringName | enemy AI override; empty = from range | empty or one of the AI profiles |
+| `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
+| `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
+| `weekly_growth` | int | creatures added to the base every 7 days | 0 or more |
+| `portrait` | String | added by M11-T7 | path to a PNG that exists, else the generic one |
+
+Champions have count 1 and are never recruited (`gold_cost` 0, `weekly_growth` 0). The commander file holds the
+level-1 stat block (4b.4.5); its per-level gains are rules numbers. Goblin, Skeleton, Wolf and Cultist get unit
+files too (M9-T5); the v1 `enemies/` files stay for the v1 battle.
+
+### Cards and abilities (M10-T4, M10-T5, M10-T8)
+
+`EffectData` gains, without changing what the v1 fields mean:
+
+| Field | Meaning | Task |
+|---|---|---|
+| `tier` (cards) | 1..3, for level-up offers | M10-T4 |
+| `rarity` (cards) | `common`, `uncommon`, `rare` (offer weights) | M12-T1 (format) / M10-T8 (values) |
+| `per_sp` | added per point of SP (or a champion's MAG) to `amount` for damage and heal | M10-T4 |
+| `duration_turns` | duration in the affected stack's own turns (v2); `duration_rounds` stays for v1 | M10-T4 |
+| `area_size` | side of the square for area targets (3 = 3x3) | M10-T4 |
+| `uses_per_battle`, `per_creature` (abilities) | 4b.4.7 | M10-T5 |
+
+New effect ids (`damage_pct`, `modify_initiative`, `act_now`, `delay`) and the target `area` are added to
+`Ids` by M10-T4; `ini` becomes a legal `stat` for `modify_stat` then.
+
+### Rules: new `RulesConfig` groups
+
+Every phase 2 number is a new field in `RulesConfig`, defaulting to 0 so a missing number fails `validate()`.
+The v1 fields keep their values (for example `combat_grid_overworld` stays 10x8 for the v1 battle; the v2 grid
+has its own field). Planned fields, by the task that adds them:
+
+| Task | Fields (ROADMAP section) |
+|---|---|
+| M9-T2 | `army_max_stacks` (7) |
+| M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); crit reuses `crit_chance` / `crit_multiplier` (4b.4.2) |
+| M9-T4 | power weights and threat thresholds (4b.4.8) |
+| M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
+| M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
+| M10-T2 | `timeline_scale` (1000) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), commander SP/KN at start (2, 2), `commander_hp_per_level` |
+| M10-T4 | `cycle_cap_time` (250), `energy_base` (3), `energy_per_knowledge` (2); hand size reuses `hand_size` |
+| M10-T5 | `ability_sp_cap` (5) |
+| M10-T7 | auto-combat loss scale, exponent, min and max (4b.4.9) |
+| M10-T9 | `champion_card_slots` (2) |
+| M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
+| M12-T3 | `growth_interval_days` (7) |
+| M13-T1 | `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `road` terrain cost, stamina base / horse / per-MOV numbers, `food_per_stack_per_day` (4b.4.10) |
+
+### Overworld maps v2 (M13-T1)
+
+Same file, still `rows` of terrain letters (a road letter is added). Each object may add `"pos": [x, y]` (floats,
+world units; tile (x, y) covers x..x+1, y..y+1) and the map may add `"party_start_pos"`. When `pos` is missing it is
+the centre of `tile`, so v1 map files and their tests keep working until M14-T1.

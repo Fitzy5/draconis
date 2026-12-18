@@ -2,7 +2,8 @@
 
 This is the map of the game's code. It says what each core class does, who owns which state, and
 how scenes talk to the core. Written in M1-T1; later tasks keep it current when they change a
-public method or move state.
+public method or move state. Sections 1 to 5 describe the game as it runs today (v1). **Section 6** is the
+phase 2 plan (ROADMAP 4b, M9 to M14: commander, stacks, timeline, free overworld), written in M9-T1.
 
 Rules behind it (from `CLAUDE.md`): game rules are plain GDScript classes in `src/core/` with no Node
 dependencies; all randomness goes through `Rng`; numbers live in `data/`.
@@ -166,6 +167,159 @@ saved (`save_to_slot` returns `ERR_BUSY`). The pause menu (M7-T2) is the only pl
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Square grid** is a placeholder: only `Grid.neighbors` and `Grid.distance` may assume it.
-- **Stubs**: only M1-T1 may add them. Each is marked `# STUB M1-T1 -> <task>` and calls
-  `push_error("STUB M1-T1: ...")` so a test that reaches one fails. The task named after the arrow replaces every stub in its
-  files with real code and tests. `grep -rn "STUB M1-T1" src/` lists what is left.
+- **Stubs**: only M1-T1 and M9-T1 may add them. Each is marked `# STUB M1-T1 -> <task>` (or `# STUB M9-T1 -> <task>`) and
+  calls `push_error("STUB M1-T1: ...")` (`"STUB M9-T1: ..."`) so a test that reaches one fails. The task named after the
+  arrow replaces every stub in its files with real code and tests. `grep -rn "STUB M9-T1" src/` lists what is left;
+  `test_core_architecture.gd` checks the marker names a task and the `push_error` follows it.
+
+
+## 6. Phase 2: commander, stacks, timeline and free overworld (M9 to M14)
+
+Written in M9-T1. ROADMAP section 4b has the rules and numbers; this section says where they live in code,
+which old class each new one replaces, and which old tests each later task touches. Every class below exists in
+`src/core/` with its public methods; bodies are `# STUB M9-T1 -> <task>` until that task lands.
+
+### 6.1 How v2 replaces v1: side by side, then switch, then delete
+
+Phase 2 replaces most of the battle and the overworld movement. Rewriting `CombatState` or `OverworldState` in
+place would break the combat and overworld scenes (and their scene tests) from the first logic task until the
+matching scene task, weeks of a game that does not run. So:
+
+1. **Logic tasks (M9, M10, M12-T1, M12-T3, M13-T1) build v2 next to v1.** New behaviour goes into new classes
+   (`BattleState`, `Timeline`, `StackState`, ...) or new methods on existing ones (`Damage.roll_stack_attack`,
+   `Grid.footprint_tiles`, `Deck.start_cycle`, ...). Nothing v1 calls changes meaning, so **every v1 test keeps
+   passing unchanged** and the game stays playable after every PR.
+2. **Scene tasks switch over.** M11-T1 / M11-T2 move the combat scene and `GameState`'s battle flow to `BattleState`;
+   M13-T2 moves the overworld scene to free movement. After that the v1 path is unused but still compiles.
+3. **M14-T1 deletes v1**: the classes, methods, data folders and tests marked "v1, removed in M14-T1" below,
+   listed one by one in its PR with the reason (ROADMAP 4b.3 "superseded rules"). It also bumps `SAVE_VERSION` to 2.
+
+This replaces the "rewrite the old tests in the same PR" wording of ROADMAP 4b.3 for the classes below: old tests
+are not rewritten piecemeal, they are deleted together with the code they test, once nothing uses it.
+
+### 6.2 Who owns what (v2)
+
+| State | Owner | Saved? | Added in |
+|---|---|---|---|
+| Unit type definitions (creatures, champions, commander) | `Content.units` (`DataCatalog` of `UnitTypeData`) | No | M9-T5 |
+| Creature stacks and champions between battles | `GameState.army` (`Army`) | Yes | M10-T3 |
+| The commander: level, XP, SP, KN, HP, pending card offer | `GameState.commander` (`CommanderState`) | Yes (offer from M12-T1) | M10-T3 |
+| Which champion a card is slotted on | `GameState.collection` (`CardCollection`) | Yes | M10-T9 |
+| Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | M12-T3 |
+| Party position (float) on the overworld | `GameState.overworld.party_pos` (`OverworldState`) | Yes | M13-T1 |
+| Overworld cost field and paths | `OverworldState.nav` (`OverworldNav`) | No (rebuilt from the map) | M13-T1 |
+| A v2 battle in progress | `BattleState` (owned by the combat scene) | No | M10-T3 |
+| Units inside a v2 battle | `BattleState.stacks` (**copies** of army stacks, champions and the commander) | No | M10-T3 |
+| Turn order | `BattleState.timeline` (`Timeline`, unit ids only) | No | M10-T2 / M10-T3 |
+| Card cycle, champion cards used this cycle | `BattleState` | No | M10-T4 / M10-T9 |
+
+The two rules of section 2 hold: one owner per piece of state, and battles work on copies. `GameState.apply_battle_result`
+(M10-T3) is the single place a v2 battle (played or auto-resolved) writes back: stack counts (top creature healed),
+champions down come back with 1 HP, commander HP (at least 1 after a victory), gold, loot, XP (from M12-T1).
+`GameState.party` stays until M14-T1 for the v1 battle.
+
+### 6.3 New classes
+
+| Class | File | Done in | Replaces (v1, removed in M14-T1) | What it is |
+|---|---|---|---|---|
+| `UnitTypeData` | `unit_type_data.gd` | M9-T2 (format), M9-T5 (files) | `UnitData`, `EnemyData`, `Stats` | Read-only stat block per creature type, champion or the commander: HP, ATK, DEF, DMG range, INI, MOV, RNG, shots, size, traits, resistances, abilities, tier, cost, growth, MAG (champions). `get_resistance`, `has_trait`, `is_ranged`, `validate`. Format in `data/README.md`. |
+| `StackState` | `stack_state.gd` | M9-T2 | `UnitState` | A unit type plus `count` and `top_hp` (4b.4.1). Champions and the commander are stacks of count 1, so battle, timeline, damage and AI handle one kind of unit. `from_type`, `copy_for_battle`, `get_total_hp`, `is_dead`, `take_damage` (returns creatures killed), `heal` (never above `start_count`), `get_stat` / `set_modifier` / `remove_modifier` (same rule as `UnitState`), plus battle fields `anchor`, `shots_left`, `has_retaliated`, `ability_uses`, `statuses`. |
+| `Army` | `army.gd` | M9-T2 | `GameState.party` | Up to `army_max_stacks` creature stacks (same type merges) plus champions (kept apart, never merged). `add_creatures`, `remove_stack`, `get_stack`, `add_champion`, `get_champion`, `get_slowest_mov`. |
+| `CommanderState` | `commander_state.gd` | M10-T3 (progression fields used by M12-T1) | the party as "the player" | The player's hero: `type` (kind commander), `level`, `xp`, `spell_power`, `knowledge`, `current_hp`, `pending_offer`. `create`, `get_max_hp`, `get_max_energy` (3 + floor(KN / 2)), `make_battle_stack`. |
+| `Timeline` | `timeline.gd` | M10-T2 | `Initiative` | Initiative timeline (4b.4.3): `next_at` per unit, interval = scale / INI, random start offset, ties INI → player side → lower id. `add_unit`, `remove_unit`, `next_unit`, `end_turn`, `wait` (half interval), `act_now`, `delay`, `set_initiative` (rescales the wait), `preview_turns(n)` and `copy()` for card previews (neither changes state). |
+| `PowerRating` | `power_rating.gd` | M9-T4 | (new) | Stateless 4b.4.8 formulas: `creature_power`, `stack_power` (wounded counts less), `champion_power`, `commander_power`, `hero_bonus`, `army_power`, `stacks_power`, `threat_label` (`THREAT_*`). Weights from `RulesConfig`. |
+| `AutoCombat` | `auto_combat.gd` | M10-T7 | (new) | Stateless 4b.4.9: `win_chance`, `winner_loss_fraction`, `preview(battle)` (odds, no roll), `resolve(battle)` (rolls, applies losses with whole creatures, ends the battle). Works on a `BattleState` right after setup or mid-battle, so the result goes through the normal `get_result` → `apply_battle_result` path. |
+| `HeroProgression` | `hero_progression.gd` | M12-T1 | (new; v1 XP was display only) | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level`, `add_xp` (stat gains, stores the offer before it is shown), `roll_offer` (3 distinct, tier cap, rarity weights, game Rng), `choose_offer`. |
+| `Recruiting` | `recruiting.gd` | M12-T3 | (new) | Base stock (4b.4.12): `available` per type, `last_growth_day`. `setup`, `price`, `buy` (gold, availability, merge, cap), `on_new_day` (growth on day 8, 15, ...). |
+| `OverworldNav` | `overworld_nav.gd` | M13-T1 | 4-direction `OverworldState.move_party` / `preview_path` | Free movement (4b.4.10): terrain cost field, any-angle path around object circles, `path_cost` (length × terrain), `cut_path` (last affordable point), `stop_at_zone` (enemy zones), `daily_stamina(army)`. |
+| `BattleState` | `battle_state.gd` | M10-T3 (cards M10-T4, abilities M10-T5, champion cards M10-T9) | `CombatState` | One v2 battle. `Setup` (commander, `Placement`s of army stacks and champions, enemy stacks, arena), `Result` (counts left per type, champions down, commander HP, killed enemy power). `setup` (refuses too many units, tiles outside the left `deploy_columns`, overlaps, huge units in dungeons), `start`, `apply_action` (reuses `CombatAction`; MOVE takes an anchor tile; WAIT = half interval later), `play_card` (commander's turn only), queries (`get_active_stack`, `get_stacks_on_side`, `get_stack_at`, `get_reachable_anchors`, `get_attack_targets`, `preview_turns`, `is_commander_down`), `get_result`. Same event contract as `CombatState` plus `cycle_ended`, `creatures_killed`, `retaliated`, `timeline_changed`. |
+| `BattleCards` | `battle_cards.gd` | M10-T4 (abilities M10-T5, champion cards M10-T9) | `CardEffects` | Stateless effects for `BattleState`: `check_card`, `apply_card`, `area_targets`, `preview_timeline`, `ability_amount`, `check_ability`, `check_champion_card`. SP (or a champion's MAG) scaling, the new effect types. |
+| `BattleAI` | `battle_ai.gd` | M10-T6 | `EnemyAI` | Stateless: `choose_actions(battle, unit_id)` (footprints, flying, ranged, abilities, never illegal) and `choose_cards(battle)` for simulated commanders. |
+
+**Not added: `ChampionState`.** ROADMAP M10-T9 listed `champion_state.gd`, but a champion's HP already lives in its
+`StackState` inside `Army`, and which cards sit in its slots belongs with the card instances in `CardCollection`
+(one owner per piece of state). Cards used this cycle are battle state in `BattleState`. M10-T9's file list is updated.
+
+### 6.4 Existing classes that grow (v1 behaviour unchanged)
+
+| Class | New (task) | v1 part removed in M14-T1 |
+|---|---|---|
+| `Ids` | Phase 2 lists so far: `STAT_INI`, `STACK_STATS`, `UNIT_KIND_*`, `TRAIT_*` (M9-T1). Later: effect and target ids (M10-T4), `road` terrain and `base` object (M13-T1), rarity (M12-T1) | v1 stats `mag`, `res`, `spd` if unused |
+| `RulesConfig` | One field group per task, listed in `data/README.md` "Phase 2 formats" | `initiative_die`, hit chances, variance, `combat_grid_*`, `max_party_size`, `food_per_hero_per_day`, ... |
+| `Content` | `units` catalog (M9-T5) | `heroes`, `enemies` |
+| `Damage` | `roll_stack_attack`, `expected_stack_damage`, `stack_attack_mod`, `stack_ranged_multiplier`, `can_retaliate` (M9-T3) | `roll_attack`, `expected_damage`, `hit_chance`, `raw_damage`, `distance_multiplier` |
+| `Grid` | `footprint_tiles`, `footprint_fits`, `footprint_distance` (M10-T1) | — |
+| `Pathfinding` | `find_path_sized`, `reachable_anchors` (flying, footprints) (M10-T1) | — |
+| `Deck` | `start_cycle(max_energy, ...)`: energy resets only at a reroll (M10-T4) | `start_round` |
+| `CardCollection` | `slot_card`, `unslot_card`, `get_slotted`, `get_slot_owner`; `get_equipped_ids` leaves slotted cards out (M10-T9) | — |
+| `EffectData` / `CardData` / `AbilityData` | `tier`, `per_sp`, `duration_turns`, `area_size` (M10-T4), `rarity` (M12-T1), `uses_per_battle`, `per_creature` (M10-T5) | `duration_rounds` |
+| `StatusEffects` | owner parameter widened from `UnitState` to any unit with `statuses` / `set_modifier` / `remove_modifier`, so `StackState` uses it (M10-T3) | `apply_for_rounds`, `on_round_end` |
+| `GameState` | `army`, `commander`, `begin_battle(...) -> BattleState.Setup`, `apply_battle_result` (M10-T3); offer handling (M12-T1); `recruiting` (M12-T3) | `party`, `begin_encounter`, `apply_combat_result`, `is_party_wiped` |
+| `OverworldState` | `nav`, `party_pos`, `move_party_to(point)`, `preview_path_to(point)` (M13-T1); `end_day` feeds stacks (M13-T1) | `party_tile`, tile `move_party`, `preview_path` |
+| `OverworldMapData` | object `pos` floats, `party_start_pos` (M13-T1); `pos` defaults to the tile centre | `tile`-only objects |
+| `SaveSystem` | each task above saves its own state (ROADMAP 4b.3); version bump and old-save message in M14-T1 | `party` block |
+
+### 6.5 A v2 battle, start to end (from M11-T2)
+
+```
+Overworld: the commander's path enters an enemy group's zone (OverworldNav.stop_at_zone, M13-T1)
+Deployment screen (M11-T2):
+  pick up to 5 (dungeon 3) stacks and champions from GameState.army, place them in the left 3 columns
+  setup := state.begin_battle(object_id, placements, content)          # BattleState.Setup, M10-T3
+  battle := BattleState.new(); battle.setup(setup)
+  [Auto] → AutoCombat.preview(battle) shows odds → AutoCombat.resolve(battle)   # M10-T7, M11-T5
+  [Fight] → battle.start()
+Combat scene loop:
+  active unit is the player's commander → move, play_card(...) any number of times, then one action
+  active unit is a player stack/champion → move, then attack / ability / champion card / defend / wait
+  active unit is an enemy → for a in BattleAI.choose_actions(battle, id): battle.apply_action(a)
+  timeline bar = battle.preview_turns(12); hovering a card = BattleCards.preview_timeline(...)
+Back in GameManager:
+  loot := state.apply_battle_result(battle.get_result(), content)      # counts, HP, gold, loot, XP
+  level up → HeroProgression offer is already in commander.pending_offer → level-up screen (M12-T2)
+```
+
+### 6.6 Save format v2
+
+Format version stays `1` while fields are added (every field is optional and a missing one gets its new-game
+value, so no step breaks loading). New blocks, each added by the task that adds the state:
+
+```
+"army":       {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
+               "champions": [{"type": unit type id, "hp": int >= 1}, ...]}                         (M10-T3)
+"commander":  {"type": unit type id, "level", "xp", "sp", "kn", "hp", "pending_offer": [card ids]}  (M10-T3; offer M12-T1)
+"collection": {..., "slots": [{"instance": int, "champion": unit type id}, ...]}                   (M10-T9)
+"recruiting": {"available": {unit type id: int >= 0}, "last_growth_day": int >= 1}                 (M12-T3)
+"overworld":  {..., "party_pos": [x, y] floats, objects with "pos": [x, y]}                        (M13-T1)
+```
+
+M14-T1 sets `SAVE_VERSION = 2`, removes the `party` block, and makes a version 1 file fail with a clear
+"this save is from an older version" message (camilo agreed old saves may stop loading, ROADMAP 4b.7 #14).
+
+### 6.7 Old tests: who touches what
+
+Because v2 is built beside v1 (6.1), **no M9 to M13 logic task rewrites or deletes an existing test**. New tests go
+in new files. The exceptions and the final removal:
+
+| Task | Existing test files touched | Why |
+|---|---|---|
+| M9-T1 | `tests/unit/test_core_architecture.gd` (extended, nothing removed) | Phase 2 classes and `# STUB M9-T1` markers are checked like the M1-T1 ones |
+| M9-T5 | none: its tests go in a new `tests/unit/test_unit_roster.gd` (the roadmap said `test_units.gd`, which already tests the v1 heroes and enemies) | |
+| M10-T8 | none: its tests go in a new `tests/unit/test_card_pool.gd` (the roadmap said `test_deck.gd`, which tests v1 `Deck`). The 6 kept cards gain v2 fields; their v1 fields keep their values | |
+| M10-T3 | none expected. If widening `StatusEffects`' owner type changes an error message a test checks, that test is updated and listed | |
+| M10-T6 | none: new `tests/unit/test_battle_ai.gd` and `tests/unit/test_battle_sim_v2.gd` (the roadmap names were the v1 `test_enemy_ai.gd` / `test_battle_sim.gd`) | |
+| M11-T1, M11-T2 | `tests/scene/test_combat_view.gd`, `test_combat_input.gd`, `test_combat_hud.gd`, `test_combat_result.gd`, `test_combat_camera.gd`, `test_encounter_flow.gd`, `test_dungeon_encounters.gd` (scene) | The combat scene now shows a `BattleState`: tests that build a v1 `CombatState` are rewritten to the v2 battle, each listed in the PR |
+| M13-T2 | `tests/scene/test_overworld_input.gd` | Click-to-move in any direction replaces tile clicks |
+| M14-T1 | **deletes** `test_initiative.gd`, `test_damage.gd` (v1 cases), `test_combat_state.gd`, `test_combat_cards.gd`, `test_card_effects.gd` (v1 cases), `test_enemy_ai.gd`, `test_battle_sim.gd`, `test_status_effects.gd` (round cases), `test_units.gd` (heroes/enemies), v1 parts of `test_game_state.gd`, `test_overworld.gd` (tile movement), `test_save.gd` (`party`, version 1) | Their classes and rules are gone; v2 tests cover the replacements. Each deleted test listed with its v2 replacement |
+
+### 6.8 Decisions taken in M9-T1 (and roadmap updates)
+
+- `BattleState`, `BattleCards` and `BattleAI` are new classes instead of in-place rewrites of `CombatState`,
+  `CardEffects` and `EnemyAI` (6.1). The M10 file lists in ROADMAP 4b.6 are updated to match.
+- No `ChampionState` (6.3).
+- The commander's stat block is a unit file, `data/units/commander.tres` (M9-T5), so it gets a portrait and power
+  like any unit.
+- The v2 battle grid sizes are new rules fields (`battle_grid_*`), so v1 battles keep 10x8 and 6x5.
+- `Ids.SIDE_HERO` means "the player's side" in v2 (stacks, champions and the commander); it is not renamed.
+- ROADMAP 4b.4.5 says the commander gains +20 HP per level and 4b.4.11 says +10. The code reads one rules number,
+  `commander_hp_per_level`; M10-T3 uses **20** (4b.4.5) until camilo picks.

@@ -133,3 +133,13 @@ func _reshuffle(rng: Rng) -> bool:
 	discard_pile.clear()
 	rng.shuffle(draw_pile)
 	return true
+
+
+# --- Phase 2 cycles (ROADMAP 4b.4.4). start_round() above stays for the v1 CombatState until M14-T1.
+
+
+## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
+## here, so it carries between the commander's turns inside one cycle).
+func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
+	# STUB M9-T1 -> M10-T4
+	push_error("STUB M9-T1: Deck.start_cycle (done in M10-T4) %d %s %s" % [max_energy, rules, rng])

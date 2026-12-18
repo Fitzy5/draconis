@@ -122,3 +122,35 @@ func restore(cards: Dictionary[int, StringName], equipped_ids: Array[int], next_
 	equipped = equipped_ids.duplicate()
 	_next_instance_id = next_instance_id
 	return true
+
+
+# --- Phase 2 champion slots (ROADMAP 4b.4.13). CardCollection stays the one owner of where a card is:
+# a card slotted on a champion is not in the commander's deck (get_equipped_ids leaves it out from M10-T9).
+
+
+## Moves an owned card into a champion's slots (at most `max_slots`). False when it changes nothing.
+func slot_card(instance_id: int, champion_id: StringName, max_slots: int) -> bool:
+	# STUB M9-T1 -> M10-T9
+	push_error("STUB M9-T1: CardCollection.slot_card (done in M10-T9) %d %s %d" % [instance_id, champion_id, max_slots])
+	return false
+
+
+## Takes a card out of its champion slot (back to the commander's collection).
+func unslot_card(instance_id: int) -> bool:
+	# STUB M9-T1 -> M10-T9
+	push_error("STUB M9-T1: CardCollection.unslot_card (done in M10-T9) %d" % instance_id)
+	return false
+
+
+## Instance ids slotted on that champion, ascending.
+func get_slotted(champion_id: StringName) -> Array[int]:
+	# STUB M9-T1 -> M10-T9
+	push_error("STUB M9-T1: CardCollection.get_slotted (done in M10-T9) %s" % champion_id)
+	return []
+
+
+## The champion a card is slotted on, or &"".
+func get_slot_owner(instance_id: int) -> StringName:
+	# STUB M9-T1 -> M10-T9
+	push_error("STUB M9-T1: CardCollection.get_slot_owner (done in M10-T9) %d" % instance_id)
+	return &""

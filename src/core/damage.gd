@@ -111,3 +111,50 @@ static func _check_input(attacker: UnitState, target: UnitState, power: int, dam
 	if power < 0:
 		return "power must not be negative (got %d)" % power
 	return ""
+
+
+# --- Phase 2 stack damage (ROADMAP 4b.4.2). Added next to the v1 formula above, which keeps serving the
+# v1 CombatState until M14-T1. Stacks have no miss roll; one damage roll per attack, then the crit roll.
+#   base = count * random in [DMG_MIN, DMG_MAX]
+#   mod  = clamp(1 + stack_atk_weight * (ATK - target DEF), stack_mod_min, stack_mod_max)
+#   damage = max(1, round(base * mod * resist * ranged_mult * pct_mods * crit))
+
+
+## Rolls one stack attack (damage roll, then crit roll). `pct_mods` is the product of active
+## "+/- % damage" effects. Returns a Result with hit = true. Does not change either stack.
+static func roll_stack_attack(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
+		pct_mods: float, rng: Rng, rules: RulesConfig) -> Result:
+	# STUB M9-T1 -> M9-T3
+	push_error("STUB M9-T1: Damage.roll_stack_attack (done in M9-T3) %s %s %d %s %f %s %s" % [attacker, target, distance, shooter_is_adjacent, pct_mods, rng, rules])
+	return Result.new()
+
+
+## Average damage with no rolls, for previews and the range cursor (no crit).
+static func expected_stack_damage(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
+		pct_mods: float, rules: RulesConfig) -> float:
+	# STUB M9-T1 -> M9-T3
+	push_error("STUB M9-T1: Damage.expected_stack_damage (done in M9-T3) %s %s %d %s %f %s" % [attacker, target, distance, shooter_is_adjacent, pct_mods, rules])
+	return 0.0
+
+
+## clamp(1 + w * (ATK - DEF), min, max).
+static func stack_attack_mod(atk: int, def: int, rules: RulesConfig) -> float:
+	# STUB M9-T1 -> M9-T3
+	push_error("STUB M9-T1: Damage.stack_attack_mod (done in M9-T3) %d %d %s" % [atk, def, rules])
+	return 0.0
+
+
+## 1.0 within RNG, long-range multiplier beyond it, and the adjacent multiplier when an enemy is next
+## to the shooter. 1.0 for melee attacks.
+static func stack_ranged_multiplier(attacker: StackState, distance: int, shooter_is_adjacent: bool, rules: RulesConfig) -> float:
+	# STUB M9-T1 -> M9-T3
+	push_error("STUB M9-T1: Damage.stack_ranged_multiplier (done in M9-T3) %s %d %s %s" % [attacker, distance, shooter_is_adjacent, rules])
+	return 0.0
+
+
+## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
+## last turn, and the attacker is not no_retaliation.
+static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
+	# STUB M9-T1 -> M9-T3
+	push_error("STUB M9-T1: Damage.can_retaliate (done in M9-T3) %s %s" % [defender, attacker])
+	return false
