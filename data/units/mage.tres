@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"mage"
+display_name = "Mage"
+kind = &"champion"
+hp = 60
+atk = 8
+def = 6
+dmg_min = 10
+dmg_max = 14
+ini = 9
+mov = 4
+attack_range = 7
+shots = 12
+size = 1
+damage_type = &"fire"
+mag = 4
+resistances = Dictionary[StringName, float]({
+&"fire": 0.5,
+&"ice": 0.5,
+&"physical": 1.5
+})
+tier = 1
+gold_cost = 0
+weekly_growth = 0

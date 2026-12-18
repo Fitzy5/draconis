@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"rogue"
+display_name = "Rogue"
+kind = &"champion"
+hp = 70
+atk = 14
+def = 8
+dmg_min = 9
+dmg_max = 13
+ini = 14
+mov = 6
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 1
+resistances = Dictionary[StringName, float]({
+&"fire": 1.5
+})
+tier = 1
+gold_cost = 0
+weekly_growth = 0

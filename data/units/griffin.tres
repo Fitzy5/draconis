@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"griffin"
+display_name = "Griffin"
+kind = &"creature"
+hp = 35
+atk = 11
+def = 8
+dmg_min = 6
+dmg_max = 10
+ini = 12
+mov = 7
+attack_range = 1
+shots = 0
+size = 2
+damage_type = &"physical"
+mag = 0
+traits = Array[StringName]([&"flying"])
+tier = 3
+gold_cost = 300
+weekly_growth = 3

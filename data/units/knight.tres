@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Resource" path="res://data/abilities/shield_wall.tres" id="3_shield_wall"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"knight"
+display_name = "Knight"
+kind = &"champion"
+hp = 110
+atk = 12
+def = 14
+dmg_min = 10
+dmg_max = 14
+ini = 8
+mov = 4
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 1
+resistances = Dictionary[StringName, float]({
+&"lightning": 1.5
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall")])
+tier = 1
+gold_cost = 0
+weekly_growth = 0

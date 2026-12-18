@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"cave_bear"
+display_name = "Cave Bear"
+kind = &"creature"
+hp = 45
+atk = 10
+def = 9
+dmg_min = 8
+dmg_max = 12
+ini = 7
+mov = 4
+attack_range = 1
+shots = 0
+size = 2
+damage_type = &"physical"
+mag = 0
+tier = 3
+gold_cost = 250
+weekly_growth = 3
