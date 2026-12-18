@@ -14,40 +14,67 @@ var champions: Array[StackState] = [] ## One per champion type, count 1. A champ
 ## starts a new stack. Refuses (false, nothing changes) a new stack past the cap, a champion or
 ## commander type, or amount below 1.
 func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.add_creatures (done in M9-T2) %s x%d %s" % [definition, amount, rules])
-	return false
+	if definition == null or definition.kind != Ids.UNIT_KIND_CREATURE or amount < 1:
+		return false
+	var existing := find_stack(definition.id)
+	if existing != null:
+		existing.count += amount
+		existing.start_count = existing.count
+		existing.top_hp = definition.hp
+		return true
+	if rules == null:
+		push_error("Army.add_creatures: rules are needed to check army_max_stacks")
+		return false
+	if stacks.size() >= rules.army_max_stacks:
+		return false
+	var stack := StackState.from_type(-1, definition, Ids.SIDE_HERO, amount)
+	if stack == null:
+		return false
+	stacks.append(stack)
+	return true
 
 
 ## Removes the stack of that type. False when there is none.
 func remove_stack(type_id: StringName) -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.remove_stack (done in M9-T2) %s" % type_id)
+	for i in stacks.size():
+		if stacks[i].type.id == type_id:
+			stacks.remove_at(i)
+			return true
 	return false
 
 
-## The stack of that type, or null.
-func get_stack(type_id: StringName) -> StackState:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.get_stack (done in M9-T2) %s" % type_id)
+## The stack of that type, or null. (Not `get_stack`: that name is a built-in GDScript function.)
+func find_stack(type_id: StringName) -> StackState:
+	for stack in stacks:
+		if stack.type.id == type_id:
+			return stack
 	return null
 
 
 ## Adds a champion (count 1). Refuses a non-champion type or one already in the army.
 func add_champion(definition: UnitTypeData) -> bool:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.add_champion (done in M9-T2) %s" % definition)
-	return false
+	if definition == null or definition.kind != Ids.UNIT_KIND_CHAMPION:
+		return false
+	if get_champion(definition.id) != null:
+		return false
+	var champion := StackState.from_type(-1, definition, Ids.SIDE_HERO, 1)
+	if champion == null:
+		return false
+	champions.append(champion)
+	return true
 
 
 func get_champion(type_id: StringName) -> StackState:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.get_champion (done in M9-T2) %s" % type_id)
+	for champion in champions:
+		if champion.type.id == type_id:
+			return champion
 	return null
 
 
 ## Lowest base MOV among creature stacks (for daily stamina, 4b.4.10). -1 when there are none.
 func get_slowest_mov() -> int:
-	# STUB M9-T1 -> M9-T2
-	push_error("STUB M9-T1: Army.get_slowest_mov (done in M9-T2)")
-	return -1
+	var slowest := -1
+	for stack in stacks:
+		if slowest < 0 or stack.type.mov < slowest:
+			slowest = stack.type.mov
+	return slowest
