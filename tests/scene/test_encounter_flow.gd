@@ -7,12 +7,14 @@ extends GutTest
 
 const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
 const SEED := 99
+const TEST_SAVE_DIR := "user://test_saves_m5_t4_empty" ## Never written: "no save yet" on game over.
 
 var _host: Node
 
 
 func before_each() -> void:
 	GameManager.end_game()
+	GameManager.save_dir = TEST_SAVE_DIR
 	_host = Node.new()
 	add_child_autofree(_host)
 	SceneRouter.host = _host
@@ -21,6 +23,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	GameManager.save_dir = SaveSystem.SAVE_DIR
 	SceneRouter.host = null
 	SceneRouter.animate_combat = true
 	SceneRouter.current = null
@@ -139,7 +142,7 @@ func test_forced_defeat_goes_to_game_over_then_main_menu() -> void:
 	assert_true(game.overworld.objects.has(group), "group still on the map")
 	var screen := SceneRouter.current
 	var load_button := screen.get_node("%LoadButton") as Button
-	assert_true(load_button.disabled, "no saves until M7")
+	assert_true(load_button.disabled, "no save in the (empty) save folder")
 	(screen.get_node("%MenuButton") as Button).pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"MainMenu",
 		3.0, "main menu")

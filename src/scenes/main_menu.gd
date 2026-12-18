@@ -1,12 +1,52 @@
 extends Control
-## Main menu placeholder. "New Game" does nothing yet (wired up in M8-T1).
+## Main menu (M8-T1): New Game, Continue, Quit.
+##   New Game starts the starter party and starter cards from the rules data on the overworld.
+##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none,
+##   and the line under it says which slot, day and save time it will load.
+##   Quit closes the game.
+## All game logic goes through GameManager; this only shows buttons and sends clicks.
 
-@onready var new_game_button: Button = $CenterContainer/VBox/NewGameButton
+signal quit_requested ## Quit was pressed (the game closes unless `quit_on_request` is off, as in tests).
+
+var quit_on_request := true
+var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests set a fixed one).
+
+@onready var new_game_button: Button = %NewGameButton
+@onready var continue_button: Button = %ContinueButton
+@onready var continue_info: Label = %ContinueInfo
+@onready var quit_button: Button = %QuitButton
+@onready var status_label: Label = %Status
 
 
 func _ready() -> void:
 	new_game_button.pressed.connect(_on_new_game_pressed)
+	continue_button.pressed.connect(_on_continue_pressed)
+	quit_button.pressed.connect(_on_quit_pressed)
+	refresh()
+	(continue_button if continue_button.visible else new_game_button).grab_focus.call_deferred()
+
+
+## Shows or hides Continue from the save folder.
+func refresh() -> void:
+	var slot := GameManager.newest_save_slot()
+	continue_button.visible = slot != 0
+	continue_info.visible = slot != 0
+	continue_info.text = GameManager.describe_save(slot) if slot != 0 else ""
 
 
 func _on_new_game_pressed() -> void:
-	pass # Intentionally empty until M8-T1; see ROADMAP.md.
+	if GameManager.start_new_game(new_game_seed) == null:
+		status_label.text = "Could not start a new game (see the log)."
+
+
+func _on_continue_pressed() -> void:
+	var result := GameManager.load_newest_save()
+	if not result.ok:
+		status_label.text = "Could not load: %s" % result.error
+		refresh()
+
+
+func _on_quit_pressed() -> void:
+	quit_requested.emit()
+	if quit_on_request:
+		get_tree().quit()

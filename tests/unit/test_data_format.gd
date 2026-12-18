@@ -87,6 +87,18 @@ func test_rules_reject_inverted_ranges_and_bad_terrain():
 	assert_string_contains(text, "grass must cost at least 1")
 
 
+func test_rules_reject_bad_starter_party_and_cards():
+	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
+	assert_eq(_joined(rules.validate()), "", "default rules are valid")
+	rules.starter_party = [] as Array[StringName]
+	rules.starter_cards = rules.starter_cards.slice(0, 9)
+	var text := _joined(rules.validate())
+	assert_string_contains(text, "starter_party must have 1 to max_party_size (6) heroes (got 0)")
+	assert_string_contains(text, "starter_cards must list starter_card_count (10) cards (got 9)")
+	rules.starter_party = [&"a", &"b", &"c", &"d", &"e", &"f", &"g"] as Array[StringName]
+	assert_string_contains(_joined(rules.validate()), "(got 7)")
+
+
 # --- Units and enemies ------------------------------------------------------------------------
 
 func test_fixture_hero_loads_with_its_fields():

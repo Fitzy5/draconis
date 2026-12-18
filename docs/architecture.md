@@ -100,7 +100,7 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 
 Autoloads (Nodes, added in M5-T4, not in `src/core`):
 
-- `GameManager` (`src/autoload/game_manager.gd`): holds `content: Content` and `state: GameState`; starts new games, loads/saves through `SaveSystem` (M7-T2: `can_save`, `save_game(slot)`, `read_slot`, `load_game(slot)` which drops any battle and opens the overworld or dungeon; `save_dir` lets tests use their own folder).
+- `GameManager` (`src/autoload/game_manager.gd`): holds `content: Content` and `state: GameState`; starts new games, loads/saves through `SaveSystem` (M7-T2: `can_save`, `save_game(slot)`, `read_slot`, `load_game(slot)` which drops any battle and opens the overworld or dungeon; `save_dir` lets tests use their own folder; M8-T1: `start_new_game` opens the overworld on a new game, `newest_save_slot`/`load_newest_save` back Continue on the main menu and Load Last Save on game over).
 - `SceneRouter` (`src/autoload/scene_router.gd`): swaps scenes (`MainMenu → Overworld ⇄ Combat`, `Overworld → Dungeon ⇄ Combat → Overworld`) and plays transitions.
 - `PauseMenu` (`src/scenes/ui/pause_menu.tscn`, M7-T2): Esc on the overworld, in a dungeon or in a battle pauses the tree and shows Resume / Save / Load / Quit to Main Menu. Save and Load open `save_load_menu.tscn` (`SaveLoadMenu`: `save_slot_count` slots from the rules, each showing day and save time, Empty or Damaged save; overwriting needs a second click). Save is disabled during battles. Scenes see Esc first, so an Esc that cancels a path preview or a selected card does not open it.
 

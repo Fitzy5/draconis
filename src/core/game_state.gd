@@ -87,22 +87,14 @@ static func new_game(content: Content, hero_ids: Array[StringName], starter_card
 	return game
 
 
-## [PLACEHOLDER] party for a new game until M8-T1 picks one: the first max_party_size heroes by id.
+## The new-game party from the rules data (`starter_party` in data/rules/default_rules.tres [PLACEHOLDER]).
 static func default_hero_ids(content: Content) -> Array[StringName]:
-	var ids := content.heroes.get_ids()
-	return ids.slice(0, mini(ids.size(), content.rules.max_party_size))
+	return content.rules.starter_party.duplicate()
 
 
-## [PLACEHOLDER] starter cards until M8-T1 picks them: starter_card_count cards, going round the card
-## catalog in id order (10 cards from the 6 starters = one of each, then the first 4 again).
+## The new-game cards from the rules data (`starter_cards`, starter_card_count entries [PLACEHOLDER]).
 static func default_starter_cards(content: Content) -> Array[StringName]:
-	var ids := content.cards.get_ids()
-	var cards: Array[StringName] = []
-	if ids.is_empty():
-		return cards
-	for i in content.rules.starter_card_count:
-		cards.append(ids[i % ids.size()])
-	return cards
+	return content.rules.starter_cards.duplicate()
 
 
 ## Builds the battle for an enemy group (overworld object id, int) or a dungeon encounter (StringName id),
