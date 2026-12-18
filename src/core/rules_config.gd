@@ -35,6 +35,12 @@ extends Resource
 ## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
 @export var terrain_costs: Dictionary[StringName, int] = {}
 
+@export_group("New game")
+## Hero ids of a new game's party, in party order (unit ids 1..n follow this order).
+@export var starter_party: Array[StringName] = []
+## Card ids of a new game's collection, all equipped (one entry per copy; starter_card_count entries).
+@export var starter_cards: Array[StringName] = []
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -80,6 +86,12 @@ func validate() -> PackedStringArray:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
 			problems.append("%s must be at least 1x1 (got %s)" % [field, size])
+	if starter_party.is_empty() or starter_party.size() > max_party_size:
+		problems.append("starter_party must have 1 to max_party_size (%d) heroes (got %d)"
+			% [max_party_size, starter_party.size()])
+	if starter_cards.size() != starter_card_count:
+		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
+			% [starter_card_count, starter_cards.size()])
 	if terrain_costs.is_empty():
 		problems.append("terrain_costs is empty")
 	for terrain: StringName in terrain_costs:

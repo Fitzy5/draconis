@@ -60,12 +60,23 @@ func test_new_game_has_party_cards_map_and_stamina() -> void:
 	assert_false(game.is_party_wiped())
 
 
-func test_default_starter_cards_cycle_the_catalog() -> void:
+func test_starter_party_and_cards_come_from_rules_data() -> void:
+	var heroes := GameState.default_hero_ids(_content)
 	var cards := GameState.default_starter_cards(_content)
-	var ids := _content.cards.get_ids()
-	assert_eq(cards.size(), 10)
-	for i in cards.size():
-		assert_eq(cards[i], ids[i % ids.size()])
+	assert_eq(heroes, _content.rules.starter_party)
+	assert_eq(cards, _content.rules.starter_cards)
+	assert_eq(heroes.size(), 6, "6-hero starter party")
+	assert_eq(cards.size(), 10, "10 starter cards")
+	for hero_id in heroes:
+		assert_not_null(_content.heroes.get_by_id(hero_id), "starter hero %s exists" % hero_id)
+	for card_id in cards:
+		assert_not_null(_content.cards.get_by_id(card_id), "starter card %s exists" % card_id)
+	var unique := {}
+	for hero_id in heroes:
+		unique[hero_id] = true
+	assert_eq(unique.size(), 6, "six different heroes")
+	heroes.append(&"dragon")
+	assert_eq(_content.rules.starter_party.size(), 6, "callers get a copy, not the rules' own list")
 
 
 func test_new_game_refuses_bad_input() -> void:

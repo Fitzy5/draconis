@@ -27,6 +27,8 @@ loot_cards_max = 2
 stamina_per_day = 20
 food_per_hero_per_day = 1
 starvation_hp_fraction = 0.1
+starter_party = Array[StringName]([&"knight", &"archer", &"cleric", &"mage", &"rogue", &"shaman"])
+starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
 save_slot_count = 3
 terrain_costs = Dictionary[StringName, int]({
 &"forest": 2,

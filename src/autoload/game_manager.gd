@@ -35,8 +35,9 @@ func get_content() -> Content:
 	return content
 
 
-## Starts a new game with the [PLACEHOLDER] default party and starter cards (M8-T1 replaces them).
-## A seed of 0 picks one from the clock. Returns the game, or null when it could not be built.
+## Starts a new game with the starter party and starter cards from the rules data (`starter_party`,
+## `starter_cards` [PLACEHOLDER]). A seed of 0 picks one from the clock. Returns the game, or null when it
+## could not be built. Does not change scenes (start_new_game() does).
 func new_game(seed_value: int = 0) -> GameState:
 	var data := get_content()
 	if seed_value == 0:
@@ -50,6 +51,15 @@ func new_game(seed_value: int = 0) -> GameState:
 	dungeon_layout = null
 	_message = ""
 	game_started.emit(game)
+	return game
+
+
+## Main menu New Game: starts a new game and opens the overworld on it. Returns the game, or null (no scene
+## change) when it could not be built.
+func start_new_game(seed_value: int = 0) -> GameState:
+	if new_game(seed_value) == null:
+		return null
+	SceneRouter.go_to_overworld()
 	return game
 
 
@@ -139,7 +149,7 @@ func take_message() -> String:
 	return text
 
 
-## Game over: back to the main menu (Load Last Save arrives with saves in M7).
+## Game over / pause menu: drops the game and goes back to the main menu.
 func quit_to_main_menu() -> void:
 	end_game()
 	SceneRouter.go_to_main_menu()
@@ -200,6 +210,44 @@ func load_game(slot: int) -> SaveSystem.LoadResult:
 		SceneRouter.go_to_overworld()
 	game_loaded.emit(game, slot)
 	return result
+
+
+## The slot with the newest good save (latest `saved_at`; on a tie the lower slot), or 0 when no slot has
+## one. Empty and damaged slots are skipped. Used by Continue (main menu) and Load Last Save (game over).
+func newest_save_slot() -> int:
+	var best_slot := 0
+	var best_time := -1
+	for slot in range(1, get_save_slot_count() + 1):
+		if not slot_exists(slot):
+			continue
+		var result := read_slot(slot)
+		if result.ok and result.saved_at > best_time:
+			best_slot = slot
+			best_time = result.saved_at
+	return best_slot
+
+
+## One line about a slot's save for Continue and Load Last Save: "Slot 2 · Day 3 · 2026-12-18 14:05", with
+## " (dungeon)" after the day when it was saved in one. Empty for an empty or damaged slot.
+func describe_save(slot: int) -> String:
+	var result := read_slot(slot)
+	if not result.ok:
+		return ""
+	var text := "Slot %d · Day %d" % [slot, result.state.overworld.day]
+	if result.state.location == GameState.Location.DUNGEON:
+		text += " (dungeon)"
+	if result.saved_at > 0:
+		text += " · " + SaveLoadMenu.format_timestamp(result.saved_at)
+	return text
+
+
+## Continue / Load Last Save: loads newest_save_slot() and opens its scene. Returns the LoadResult
+## (not ok, with nothing changed, when there is no save).
+func load_newest_save() -> SaveSystem.LoadResult:
+	var slot := newest_save_slot()
+	if slot == 0:
+		return SaveSystem.LoadResult.failure("no save to load")
+	return load_game(slot)
 
 
 ## Connects an overworld view that was opened without a state to the running game (starting one when
