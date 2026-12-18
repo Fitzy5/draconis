@@ -60,6 +60,10 @@ extends Resource
 
 @export_group("Army (phase 2)")
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
+## Creature type id -> count of a new game's army (4b.5). Ids must be creature files in data/units.
+@export var starter_army: Dictionary[StringName, int] = {}
+## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
+@export var starter_champions: Array[StringName] = []
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -140,6 +144,19 @@ func validate() -> PackedStringArray:
 	if starter_cards.size() != starter_card_count:
 		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
 			% [starter_card_count, starter_cards.size()])
+	if starter_army.is_empty() or starter_army.size() > army_max_stacks:
+		problems.append("starter_army must have 1 to army_max_stacks (%d) stacks (got %d)"
+			% [army_max_stacks, starter_army.size()])
+	for type_id: StringName in starter_army:
+		if starter_army[type_id] < 1:
+			problems.append("starter_army: %s must have at least 1 creature (got %d)" % [type_id, starter_army[type_id]])
+	if starter_champions.is_empty():
+		problems.append("starter_champions is empty")
+	var seen_champions: Dictionary[StringName, bool] = {}
+	for champion_id: StringName in starter_champions:
+		if seen_champions.has(champion_id):
+			problems.append("starter_champions: '%s' is listed more than once" % champion_id)
+		seen_champions[champion_id] = true
 	for field in ["nav_cells_per_unit", "stamina_base"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])

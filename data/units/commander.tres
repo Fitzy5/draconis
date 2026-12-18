@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"commander"
+display_name = "Commander"
+kind = &"commander"
+hp = 250
+atk = 4
+def = 4
+dmg_min = 4
+dmg_max = 8
+ini = 9
+mov = 5
+attack_range = 1
+shots = 0
+size = 2
+damage_type = &"physical"
+mag = 0
+tier = 1
+gold_cost = 0
+weekly_growth = 0

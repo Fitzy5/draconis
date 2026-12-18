@@ -1,0 +1,208 @@
+extends GutTest
+# M9-T5: the phase 2 unit roster in data/units (ROADMAP 4b.4.5, 4b.4.13, 4b.5).
+# Each file is checked field by field against the roadmap tables, written out again below so a changed
+# number in data fails here until the roadmap and this table agree.
+# Not in the roadmap tables, so [PLACEHOLDER] values chosen in this task: weekly growth, resistances
+# (copied from the v1 hero or enemy each unit comes from; Dragon resists fire) and the four converted
+# enemies' stat blocks (tier 1, size 1, scaled from the v1 enemies to the size of a tier 1 creature).
+# Creature lesser abilities (Shield Wall (lesser), Prayer, Ember, Static, Fire Breath) come with M10-T5.
+
+const UNITS_DIR := "res://data/units"
+
+const FIELDS := ["kind", "tier", "size", "hp", "atk", "def", "dmg_min", "dmg_max", "ini", "mov",
+	"attack_range", "shots", "damage_type", "traits", "gold_cost", "weekly_growth", "mag", "abilities", "ai_profile"]
+
+const C := Ids.UNIT_KIND_CREATURE
+const H := Ids.UNIT_KIND_CHAMPION
+const K := Ids.UNIT_KIND_COMMANDER
+const PHY := Ids.DAMAGE_PHYSICAL
+const FIRE := Ids.DAMAGE_FIRE
+const LIGHT := Ids.DAMAGE_LIGHTNING
+
+# id: [kind, tier, size, hp, atk, def, dmg_min, dmg_max, ini, mov, rng, shots, damage type, traits,
+#      gold, growth, mag, ability ids, ai_profile]
+const ROSTER := {
+	# 4b.5 unit roster (the 10 recruitable types).
+	&"swordsman": [C, 1, 1, 12, 5, 7, 2, 4, 8, 4, 1, 0, PHY, [], 40, 12, 0, [], &""],
+	&"bowman": [C, 1, 1, 8, 6, 3, 2, 3, 9, 4, 8, 10, PHY, [], 50, 10, 0, [], &""],
+	&"skirmisher": [C, 1, 1, 9, 6, 4, 2, 4, 13, 6, 1, 0, PHY, [], 45, 10, 0, [], &""],
+	&"acolyte": [C, 2, 1, 14, 4, 6, 2, 4, 8, 4, 1, 0, PHY, [], 70, 6, 0, [], &""],
+	&"battle_mage": [C, 2, 1, 10, 7, 3, 4, 6, 9, 4, 6, 8, FIRE, [], 90, 5, 0, [], &""],
+	&"storm_shaman": [C, 2, 1, 12, 5, 4, 3, 5, 10, 4, 6, 8, LIGHT, [], 85, 5, 0, [], &""],
+	&"cave_bear": [C, 3, 2, 45, 10, 9, 8, 12, 7, 4, 1, 0, PHY, [], 250, 3, 0, [], &""],
+	&"griffin": [C, 3, 2, 35, 11, 8, 6, 10, 12, 7, 1, 0, PHY, [&"flying"], 300, 3, 0, [], &""],
+	&"hydra": [C, 4, 3, 140, 15, 14, 18, 26, 6, 3, 1, 0, PHY, [&"multi_strike", &"no_retaliation"], 1200, 1, 0, [], &""],
+	&"dragon": [C, 5, 3, 220, 20, 18, 30, 45, 11, 8, 1, 0, FIRE, [&"flying"], 2500, 1, 0, [], &""],
+	# 4b.4.13 champions: count 1, never recruited, MAG replaces SP for their cards.
+	&"knight": [H, 1, 1, 110, 12, 14, 10, 14, 8, 4, 1, 0, PHY, [], 0, 0, 1, [&"shield_wall"], &""],
+	&"archer": [H, 1, 1, 70, 13, 7, 8, 12, 10, 4, 10, 16, PHY, [], 0, 0, 1, [&"volley"], &""],
+	&"mage": [H, 1, 1, 60, 8, 6, 10, 14, 9, 4, 7, 12, FIRE, [], 0, 0, 4, [], &""],
+	&"cleric": [H, 1, 1, 90, 8, 11, 6, 10, 8, 4, 1, 0, PHY, [], 0, 0, 3, [&"prayer"], &""],
+	&"rogue": [H, 1, 1, 70, 14, 8, 9, 13, 14, 6, 1, 0, PHY, [], 0, 0, 1, [], &""],
+	&"shaman": [H, 1, 1, 75, 9, 8, 8, 12, 10, 4, 7, 12, LIGHT, [], 0, 0, 3, [&"call_lightning"], &""],
+	# 4b.5 converted enemies: tier 1, size 1 [PLACEHOLDER numbers]; never sold at the base (growth 0).
+	&"goblin": [C, 1, 1, 8, 5, 3, 1, 3, 10, 4, 1, 0, PHY, [], 30, 0, 0, [], &"melee"],
+	&"skeleton": [C, 1, 1, 11, 5, 6, 2, 3, 7, 3, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
+	&"wolf": [C, 1, 1, 9, 6, 3, 2, 4, 12, 5, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
+	&"cultist": [C, 1, 1, 8, 4, 3, 2, 3, 8, 3, 4, 8, FIRE, [], 45, 0, 0, [], &"ranged"],
+	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, ATK 4, DEF 4, DMG 4-8, INI 9, MOV 5.
+	&"commander": [K, 1, 2, 250, 4, 4, 4, 8, 9, 5, 1, 0, PHY, [], 0, 0, 0, [], &""],
+}
+
+const RESISTANCES := {
+	&"swordsman": {&"lightning": 1.5},
+	&"bowman": {&"ice": 1.5},
+	&"skirmisher": {&"fire": 1.5},
+	&"acolyte": {&"lightning": 0.5},
+	&"battle_mage": {&"fire": 0.5, &"ice": 0.5, &"physical": 1.5},
+	&"storm_shaman": {&"lightning": 0.5, &"fire": 1.5},
+	&"dragon": {&"fire": 0.5},
+	&"knight": {&"lightning": 1.5},
+	&"archer": {&"ice": 1.5},
+	&"mage": {&"fire": 0.5, &"ice": 0.5, &"physical": 1.5},
+	&"cleric": {&"lightning": 0.5},
+	&"rogue": {&"fire": 1.5},
+	&"shaman": {&"lightning": 0.5, &"fire": 1.5},
+	&"goblin": {&"fire": 1.5},
+	&"skeleton": {&"fire": 1.5, &"ice": 0.5},
+	&"wolf": {&"ice": 0.5, &"fire": 1.5},
+	&"cultist": {&"fire": 0.5, &"lightning": 1.5},
+}
+
+const DISPLAY_NAMES := {
+	&"swordsman": "Swordsman", &"bowman": "Bowman", &"skirmisher": "Skirmisher", &"acolyte": "Acolyte",
+	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
+	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Knight", &"archer": "Archer",
+	&"mage": "Mage", &"cleric": "Cleric", &"rogue": "Rogue", &"shaman": "Shaman", &"goblin": "Goblin",
+	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Commander",
+}
+
+
+func _catalog() -> DataCatalog:
+	var catalog := DataCatalog.new()
+	catalog.load_dir(UNITS_DIR, UnitTypeData)
+	return catalog
+
+
+func _ids_of_kind(catalog: DataCatalog, kind: StringName) -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for id in catalog.get_ids():
+		if (catalog.get_by_id(id) as UnitTypeData).kind == kind:
+			ids.append(id)
+	return ids
+
+
+func test_every_unit_file_loads_with_no_errors():
+	var catalog := _catalog()
+	assert_eq(catalog.errors.size(), 0, "load errors: %s" % "; ".join(catalog.errors))
+	assert_eq(catalog.size(), ROSTER.size(), "data/units should hold exactly the 21 roster files")
+	for id: StringName in ROSTER:
+		assert_true(catalog.has_id(id), "data/units/%s.tres is missing" % id)
+
+
+func test_roster_counts_by_kind():
+	var catalog := _catalog()
+	var creatures := _ids_of_kind(catalog, C)
+	assert_eq(creatures.size(), 14, "10 roster types + 4 converted enemies")
+	assert_eq(_ids_of_kind(catalog, H),
+		[&"archer", &"cleric", &"knight", &"mage", &"rogue", &"shaman"] as Array[StringName])
+	assert_eq(_ids_of_kind(catalog, K), [&"commander"] as Array[StringName])
+
+
+func test_each_unit_matches_the_roadmap_numbers():
+	var catalog := _catalog()
+	for id: StringName in ROSTER:
+		var unit := catalog.get_by_id(id) as UnitTypeData
+		if unit == null:
+			fail_test("%s did not load" % id)
+			continue
+		var expected: Array = ROSTER[id]
+		for i in FIELDS.size():
+			var field: String = FIELDS[i]
+			var actual: Variant = unit.get(field)
+			if field == "abilities":
+				var ability_ids: Array = []
+				for ability: AbilityData in unit.abilities:
+					ability_ids.append(ability.id)
+				actual = ability_ids
+			elif field == "traits":
+				actual = Array(unit.traits)
+			assert_eq(actual, expected[i], "%s.%s" % [id, field])
+		assert_eq(unit.display_name, DISPLAY_NAMES[id], "%s.display_name" % id)
+		var resistances: Dictionary = RESISTANCES.get(id, {})
+		assert_eq(unit.resistances.size(), resistances.size(), "%s: resistance count" % id)
+		for damage_type: StringName in resistances:
+			assert_almost_eq(unit.get_resistance(damage_type), float(resistances[damage_type]), 0.0001,
+				"%s resistance to %s" % [id, damage_type])
+
+
+func test_ranged_units_and_shots_follow_the_table():
+	var catalog := _catalog()
+	var ranged: Array[StringName] = []
+	for id in catalog.get_ids():
+		if (catalog.get_by_id(id) as UnitTypeData).is_ranged():
+			ranged.append(id)
+	assert_eq(ranged, [&"archer", &"battle_mage", &"bowman", &"cultist", &"mage", &"shaman", &"storm_shaman"]
+		as Array[StringName])
+
+
+func test_commander_is_more_robust_than_any_creature():
+	# 4b.4.5: "more than any single creature, a Dragon has 220".
+	var catalog := _catalog()
+	var commander := catalog.get_by_id(&"commander") as UnitTypeData
+	for id in _ids_of_kind(catalog, C):
+		assert_gt(commander.hp, (catalog.get_by_id(id) as UnitTypeData).hp, "commander HP above %s" % id)
+	for id in _ids_of_kind(catalog, H):
+		assert_gt(commander.hp, (catalog.get_by_id(id) as UnitTypeData).hp, "commander HP above %s" % id)
+
+
+func test_default_rules_hold_the_starter_army_and_champions():
+	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH)
+	assert_eq(rules.starter_army, {&"swordsman": 30, &"bowman": 20, &"acolyte": 10} as Dictionary[StringName, int])
+	assert_eq(rules.starter_champions,
+		[&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"] as Array[StringName])
+
+
+func test_starter_army_builds_an_army():
+	var content := Content.load_default()
+	assert_true(content.is_valid(), "default content errors: %s" % "; ".join(content.errors))
+	assert_eq(content.units.size(), ROSTER.size())
+	var army := Army.new()
+	for type_id: StringName in content.rules.starter_army:
+		var definition := content.units.get_by_id(type_id) as UnitTypeData
+		assert_true(army.add_creatures(definition, content.rules.starter_army[type_id], content.rules),
+			"starter stack %s" % type_id)
+	for type_id in content.rules.starter_champions:
+		assert_true(army.add_champion(content.units.get_by_id(type_id) as UnitTypeData), "champion %s" % type_id)
+	assert_eq(army.stacks.size(), 3)
+	assert_eq(army.find_stack(&"swordsman").count, 30)
+	assert_eq(army.find_stack(&"bowman").count, 20)
+	assert_eq(army.find_stack(&"acolyte").count, 10)
+	assert_eq(army.champions.size(), 6)
+
+
+func test_rules_reject_a_bad_starter_army():
+	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
+	rules.starter_army = {&"swordsman": 0} as Dictionary[StringName, int]
+	rules.starter_champions = [&"knight", &"knight"] as Array[StringName]
+	var text := "\n".join(rules.validate())
+	assert_string_contains(text, "starter_army: swordsman must have at least 1 creature (got 0)")
+	assert_string_contains(text, "starter_champions: 'knight' is listed more than once")
+	rules.starter_army = {} as Dictionary[StringName, int]
+	rules.starter_champions = [] as Array[StringName]
+	text = "\n".join(rules.validate())
+	assert_string_contains(text, "starter_army must have 1 to army_max_stacks (7) stacks (got 0)")
+	assert_string_contains(text, "starter_champions is empty")
+
+
+func test_content_rejects_starter_ids_of_the_wrong_kind():
+	var content := Content.load_default()
+	content.rules = content.rules.duplicate()
+	content.rules.starter_army = {&"knight": 5, &"nobody": 3} as Dictionary[StringName, int]
+	content.rules.starter_champions = [&"swordsman", &"commander"] as Array[StringName]
+	var text := "\n".join(content.check_starter_units())
+	assert_string_contains(text, "starter_army: 'knight' is not a creature in the units catalog")
+	assert_string_contains(text, "starter_army: 'nobody' is not a creature in the units catalog")
+	assert_string_contains(text, "starter_champions: 'swordsman' is not a champion in the units catalog")
+	assert_string_contains(text, "starter_champions: 'commander' is not a champion in the units catalog")
+	assert_eq(Content.load_default().check_starter_units().size(), 0)

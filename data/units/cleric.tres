@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Resource" path="res://data/abilities/prayer.tres" id="3_prayer"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"cleric"
+display_name = "Cleric"
+kind = &"champion"
+hp = 90
+atk = 8
+def = 11
+dmg_min = 6
+dmg_max = 10
+ini = 8
+mov = 4
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 3
+resistances = Dictionary[StringName, float]({
+&"lightning": 0.5
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("3_prayer")])
+tier = 1
+gold_cost = 0
+weekly_growth = 0

@@ -49,6 +49,12 @@ threat_weak_below = 0.5
 threat_even_below = 0.9
 threat_strong_below = 1.3
 army_max_stacks = 7
+starter_army = Dictionary[StringName, int]({
+&"swordsman": 30,
+&"bowman": 20,
+&"acolyte": 10
+})
+starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
 stack_atk_weight = 0.05
 stack_mod_min = 0.3
 stack_mod_max = 3.0

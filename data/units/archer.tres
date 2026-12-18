@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Resource" path="res://data/abilities/volley.tres" id="3_volley"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"archer"
+display_name = "Archer"
+kind = &"champion"
+hp = 70
+atk = 13
+def = 7
+dmg_min = 8
+dmg_max = 12
+ini = 10
+mov = 4
+attack_range = 10
+shots = 16
+size = 1
+damage_type = &"physical"
+mag = 1
+resistances = Dictionary[StringName, float]({
+&"ice": 1.5
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("3_volley")])
+tier = 1
+gold_cost = 0
+weekly_growth = 0

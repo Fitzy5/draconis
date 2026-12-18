@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"skirmisher"
+display_name = "Skirmisher"
+kind = &"creature"
+hp = 9
+atk = 6
+def = 4
+dmg_min = 2
+dmg_max = 4
+ini = 13
+mov = 6
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 0
+resistances = Dictionary[StringName, float]({
+&"fire": 1.5
+})
+tier = 1
+gold_cost = 45
+weekly_growth = 10
