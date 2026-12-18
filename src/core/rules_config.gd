@@ -44,6 +44,26 @@ extends Resource
 @export_group("Army (phase 2)")
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
 
+@export_group("Power rating (phase 2)")
+## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
+@export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
+@export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
+@export var power_def_weight: float = 0.0 ## defense = HP * (1 + this * DEF).
+@export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
+@export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
+## offense *= the factor of every trait the unit has. Traits not listed count 1.0.
+@export var power_trait_factors: Dictionary[StringName, float] = {}
+@export var power_ability_weight: float = 0.0 ## creature_power *= 1 + this * number of abilities.
+@export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
+@export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
+@export var hero_bonus_level_weight: float = 0.0 ## hero_bonus += this * level.
+@export var hero_bonus_tier_weight: float = 0.0 ## hero_bonus += this * (average card tier - 1).
+## Threat labels from enemy_power / player_power: below weak -> Weak, below even -> Even-ish,
+## below strong -> Strong, else Deadly.
+@export var threat_weak_below: float = 0.0
+@export var threat_even_below: float = 0.0
+@export var threat_strong_below: float = 0.0
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -95,6 +115,22 @@ func validate() -> PackedStringArray:
 	if starter_cards.size() != starter_card_count:
 		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
 			% [starter_card_count, starter_cards.size()])
+	for field in ["power_scale", "power_def_weight", "power_ini_divisor", "power_ranged_factor",
+			"threat_weak_below"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
+			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight"]:
+		if float(get(field)) < 0.0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if not (threat_weak_below < threat_even_below and threat_even_below < threat_strong_below):
+		problems.append("threat thresholds must rise: weak (%s) < even (%s) < strong (%s)"
+			% [threat_weak_below, threat_even_below, threat_strong_below])
+	for trait_id: StringName in power_trait_factors:
+		if not Ids.TRAITS.has(trait_id):
+			problems.append("power_trait_factors: unknown trait '%s'" % trait_id)
+		elif power_trait_factors[trait_id] <= 0.0:
+			problems.append("power_trait_factors: %s must be above 0 (got %s)" % [trait_id, power_trait_factors[trait_id]])
 	if terrain_costs.is_empty():
 		problems.append("terrain_costs is empty")
 	for terrain: StringName in terrain_costs:

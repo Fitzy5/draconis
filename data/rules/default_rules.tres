@@ -30,6 +30,23 @@ starvation_hp_fraction = 0.1
 starter_party = Array[StringName]([&"knight", &"archer", &"cleric", &"mage", &"rogue", &"shaman"])
 starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
 save_slot_count = 3
+power_scale = 10.0
+power_atk_weight = 0.05
+power_def_weight = 0.05
+power_ini_divisor = 10.0
+power_ranged_factor = 1.4
+power_trait_factors = Dictionary[StringName, float]({
+&"flying": 1.2,
+&"multi_strike": 1.3
+})
+power_ability_weight = 0.1
+power_champion_slot_weight = 0.1
+hero_bonus_sp_kn_weight = 0.03
+hero_bonus_level_weight = 0.02
+hero_bonus_tier_weight = 0.05
+threat_weak_below = 0.5
+threat_even_below = 0.9
+threat_strong_below = 1.3
 army_max_stacks = 7
 terrain_costs = Dictionary[StringName, int]({
 &"forest": 2,
