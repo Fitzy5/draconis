@@ -69,8 +69,9 @@ const TERRAIN_FOREST := &"forest"
 const TERRAIN_SWAMP := &"swamp"
 const TERRAIN_WATER := &"water"
 const TERRAIN_MOUNTAIN := &"mountain"
+const TERRAIN_ROAD := &"road" # M13-T1: cheap to walk with free movement (4b.4.10)
 const TERRAINS: Array[StringName] = [
-	TERRAIN_GRASS, TERRAIN_FOREST, TERRAIN_SWAMP, TERRAIN_WATER, TERRAIN_MOUNTAIN,
+	TERRAIN_GRASS, TERRAIN_FOREST, TERRAIN_SWAMP, TERRAIN_WATER, TERRAIN_MOUNTAIN, TERRAIN_ROAD,
 ]
 
 # Overworld map object types.

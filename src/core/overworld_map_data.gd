@@ -5,6 +5,10 @@ extends RefCounted
 ## optional "start_resources": {resource id: amount >= 0} (used for a try-out game until new_game exists),
 ## "rows": [height strings of width letters; row y, column x = tile (x, y)],
 ## "objects": [{"type": object type, "tile": [x, y], ...the fields OverworldState.add_object wants}]}.
+## Format v2 (M13-T1, free movement): the same file, terrain still in "rows" (letters may name "road"). Each
+## object may add "pos": [x, y] (floats in world units, inside its tile: tile (x, y) covers x..x+1, y..y+1)
+## and the map may add "party_start_pos": [x, y] (inside the party_start tile). A missing "pos" is the
+## centre of the tile, so v1 files still load.
 ## A save (M7-T1) stores the map by its id and reloads it from path_for(id), so the file name must be
 ## "<id>.json" in data/maps. Saved map objects use the same object format (read_object()).
 ## Nothing in here touches a Node, so it is tested headless.
@@ -16,6 +20,7 @@ var width: int = 0
 var height: int = 0
 var terrain: Dictionary[Vector2i, StringName] = {}
 var party_start := Vector2i.ZERO
+var party_start_pos := Vector2.ZERO ## v2: float start point; the centre of party_start when the file has none.
 var start_resources: Dictionary[StringName, int] = {} ## Optional: resources the party starts with.
 var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
@@ -64,7 +69,7 @@ func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 	if not state.setup_map(width, height, terrain, rules):
 		return false
 	state.map_id = id
-	if not state.place_party(party_start):
+	if not state.place_party(party_start) or not state.place_party_at(party_start_pos):
 		return false
 	for entry in objects:
 		var fields := entry.duplicate()
@@ -110,6 +115,13 @@ func _read(data: Dictionary) -> void:
 		errors.append("party_start must be [x, y]")
 	else:
 		party_start = start
+		party_start_pos = OverworldState.tile_centre(start)
+		if data.has("party_start_pos"):
+			var start_pos: Variant = read_point(data["party_start_pos"])
+			if start_pos == null or OverworldState.tile_of(start_pos) != start:
+				errors.append("party_start_pos must be [x, y] inside the party_start tile %s" % start)
+			else:
+				party_start_pos = start_pos
 	var raw_start: Variant = data.get("start_resources", {})
 	if typeof(raw_start) != TYPE_DICTIONARY:
 		errors.append("start_resources must be an object")
@@ -135,7 +147,7 @@ func _read(data: Dictionary) -> void:
 
 
 ## One map object as written in a map file (or a save) -> the entry OverworldState keeps:
-## "type" and "resource" become StringName, "tile" a Vector2i, whole numbers ints (JSON numbers are floats)
+## "type" and "resource" become StringName, "tile" a Vector2i, "pos" a Vector2, whole numbers ints (JSON numbers are floats)
 ## and "enemies" an Array of StringName; other fields are copied. Returns null when there is no tile [x, y].
 ## The fields are checked later, by OverworldState.add_object / restore_object.
 static func read_object(raw: Dictionary) -> Variant:
@@ -152,12 +164,26 @@ static func read_object(raw: Dictionary) -> Variant:
 	entry["tile"] = tile
 	if typeof(entry.get("resource")) == TYPE_STRING:
 		entry["resource"] = StringName(entry["resource"])
+	if raw.has("pos"):
+		var pos: Variant = read_point(raw["pos"])
+		if pos != null:
+			entry["pos"] = pos # else left as written: OverworldState.add_object refuses it
 	if typeof(entry.get("enemies")) == TYPE_ARRAY:
 		var enemy_ids: Array = []
 		for enemy_id in entry["enemies"]:
 			enemy_ids.append(StringName(str(enemy_id)))
 		entry["enemies"] = enemy_ids
 	return entry
+
+
+## [x, y] -> Vector2 (floats kept), or null when it is not two finite numbers.
+static func read_point(value: Variant) -> Variant:
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2:
+		return null
+	for part: Variant in value:
+		if typeof(part) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(part)):
+			return null
+	return Vector2(float(value[0]), float(value[1]))
 
 
 ## [x, y] -> Vector2i, or null when it is not two numbers.
