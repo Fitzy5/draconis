@@ -588,7 +588,7 @@ wait          : next_at += interval / 2        (act again later, not skip)
 - One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline: move, a weak attack, defend or wait.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
-- The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on. After a victory the commander is back at 1 HP.
+- The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
 - Defeat = every player stack, champion and the commander are down [PROPOSAL].
 - Card range: cards reach anywhere on the grid [PROPOSAL]; see open questions for a "command radius" alternative.
 
@@ -678,8 +678,8 @@ The odds are shown before the player confirms. Available at the deployment scree
   the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
   its cards as its action instead of attacking (no energy). Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
   The champion's own MAG replaces SP in the card formula.
-- A champion at 0 HP is down for the rest of the battle. After a victory it comes back with 1 HP [PROPOSAL]; it heals by
-  resting a day at the base (see open questions for permanent death).
+- A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
+  battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.
 - Power: champions use the creature formula with count 1, times `1 + 0.1 * slotted cards`.
 
 | Champion | HP | ATK | DEF | DMG | INI | MOV | RNG / shots | MAG | Innate ability |
@@ -909,7 +909,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 1 | Is the 6-hero party fully replaced by one commander + army, with the 6 heroes turned into unit types? | **Answered (revised 2026-12-18):** one commander + army, and the 6 heroes stay as champions with their own cards (4b.4.13) |
 | 2 | "2.5 times bigger": 2.5x the **area** (16x13) or 2.5x **each side** (25x20, over 6x the tiles)? | **Answered: area**, 16x13 overworld, 10x8 dungeon |
 | 3 | Card rerolls: is the cycle rule in 4b.4.4 what you meant (hand rerolls when every one of your stacks has acted, so slow units mean fewer spells)? | **Answered: once every stack has had a turn.** Only your own stacks count |
-| 4 | Can the commander be attacked, and what happens when they fall? | **Answered: yes, can be killed.** Still open: what happens then? Plan: commander cards locked, army fights on |
+| 4 | Can the commander be attacked, and what happens when they fall? | **Answered:** can be killed; then commander cards are locked and the army fights on |
 | 5 | Can cards be cast anywhere, or only within a "command radius" around the commander? A radius ties cards to positioning. | Anywhere |
 | 6 | How many stacks in the army, and how many can be deployed per battle? | 7 in army; deploy 5 overworld, 3 dungeon |
 | 7 | Auto combat: random winner weighted by power (4b.4.9), or the stronger army always wins? | Weighted random with odds shown |
@@ -922,7 +922,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 14 | Is it fine that old saves stop loading? | Yes |
 | 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
 | 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each |
-| 17 | Can a champion die for good, or always come back after a battle? | Back at 1 HP after a win |
+| 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
 | 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
 | 19 | Do champions level up too? | No, only the commander, in this phase |
 
