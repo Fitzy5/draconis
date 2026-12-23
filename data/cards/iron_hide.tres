@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"iron_hide"
+display_name = "Iron Hide"
+description = "+4 DEF to an ally for 3 of its turns."
+cost = 1
+tier = 1
+effect = &"modify_stat"
+target = &"ally"
+amount = 4
+stat = &"def"
+duration_turns = 3

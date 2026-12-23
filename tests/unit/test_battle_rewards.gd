@@ -116,7 +116,8 @@ func test_quick_battle_builds_the_asked_battle():
 	assert_eq(state.units[2].data.id, &"shaman")
 	assert_eq(state.get_units_on_side(Ids.SIDE_ENEMY).size(), 3)
 	assert_not_null(state.deck, "card_copies above 0 gives a deck")
-	assert_eq(state.deck.size(), _content.cards.size(), "one copy of every card")
+	var v1_cards := _content.cards.get_all().filter(func(card: CardData) -> bool: return card.works_in_v1())
+	assert_eq(state.deck.size(), v1_cards.size(), "one copy of every card the v1 battle can play")
 	assert_eq(state.phase, CombatState.Phase.SETUP, "set up, not started")
 
 
