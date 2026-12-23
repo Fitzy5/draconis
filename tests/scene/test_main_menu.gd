@@ -1,7 +1,7 @@
 extends GutTest
 ## M8-T1 scene test: main menu (New Game, Continue, Quit), the game over screen (Load Last Save, Main Menu)
-## and the overworld Cards screen, through GameManager and SceneRouter (scenes go under a test node).
-## Buttons are pressed by emitting `pressed`; keys and the cards screen's click-blocking backdrop are sent as
+## and the overworld Cards panel, through GameManager and SceneRouter (scenes go under a test node).
+## Buttons are pressed by emitting `pressed`; keys and clicks on and beside the cards panel are sent as
 ## real input events through the viewport. Saves go to a test folder, never the real one.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
@@ -48,6 +48,18 @@ func _clear_saves() -> void:
 
 func _settle() -> void:
 	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _click(point: Vector2) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		event.pressed = pressed
+		event.position = point
+		event.global_position = point
+		get_viewport().push_input(event)
 	await get_tree().process_frame
 
 
@@ -341,15 +353,20 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 	assert_eq((sunder.find_child("Equipped", true, false) as Label).text, "Equipped 1 / 2")
 
 
-func test_cards_screen_keys_and_it_blocks_map_clicks() -> void:
+func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
+	var headless_size := get_tree().root.size
+	get_tree().root.size = Vector2i(1280, 720) # headless windows are tiny; the panel would cover it all
 	GameManager.new_game(SEED)
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	var hud := view.hud
 	await _key(KEY_C)
 	assert_true(hud.cards_screen.visible, "C opens it")
-	assert_eq((hud.cards_screen.get_node("Backdrop") as Control).mouse_filter, Control.MOUSE_FILTER_STOP,
-		"the backdrop takes clicks meant for the map")
+	await _click(hud.cards_screen.get_global_rect().get_center())
+	assert_true(view.mouse_input.preview.is_empty(), "a click on the panel does not reach the map")
+	await _click(Vector2(600, 360)) # ground left of the panel
+	assert_false(view.mouse_input.preview.is_empty(), "the map beside the floating panel still takes clicks")
+	view.mouse_input.clear_preview()
 	await _key(KEY_ESCAPE)
 	assert_false(hud.cards_screen.visible, "Esc closes it")
 	assert_false(PauseMenu.is_open(), "and does not open the pause menu")
@@ -360,6 +377,7 @@ func test_cards_screen_keys_and_it_blocks_map_clicks() -> void:
 	hud.cards_button.pressed.emit()
 	hud.cards_screen.close_button.pressed.emit()
 	assert_false(hud.cards_screen.visible, "Close closes it")
+	get_tree().root.size = headless_size
 
 
 func test_describe_arenas() -> void:
