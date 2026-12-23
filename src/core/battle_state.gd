@@ -15,7 +15,8 @@ extends RefCounted
 ## Turn: Timeline.next_unit -> StatusEffects.on_owner_turn_start -> at most one MOVE -> (commander
 ## only: any number of cards it has energy for) -> one of ATTACK, ABILITY, DEFEND, WAIT, or (champion)
 ## a slotted card. WAIT puts the unit half an interval later on the timeline.
-## ABILITY is refused (ERR_INVALID_ACTION) until M10-T5 gives unit types their v2 abilities.
+## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
+## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Cycle (4b.4.4, M10-T4): start() deals the first hand and fills the energy. When every living player creature
 ## stack and champion on the grid has had a turn since the last reroll, the hand is discarded, a new one is drawn
 ## and energy goes back to the commander's maximum. Checked whenever a turn ends, so a stack that falls stops
@@ -43,7 +44,8 @@ signal event_added(event: Dictionary)
 ## energy) at the start and after every cycle_ended; card_played (unit_id, instance_id, card_id, cost, energy =
 ## left after paying, target_id and target_tile, -1 / (-1, -1) when not chosen), then its effects: status_added
 ## (unit_id, kind, stat, add, mult, turns), healed (unit_id, amount, hp, revived, count), damaged, cards_drawn
-## (count, instance_ids). New ones (fields):
+## (count, instance_ids). ability_used (unit_id, ability_id, target_id and target_tile as in card_played, amount =
+## X for this stack, uses_left), then its effects, the same events as a card's. New ones (fields):
 const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
 const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, crit, amount
@@ -184,7 +186,7 @@ func start() -> ActionResult:
 	return _finish_call()
 
 
-## MOVE (anchor tile), ATTACK, DEFEND or WAIT for the active unit. Same error ids as CombatState. An illegal
+## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND or WAIT for the active unit. Same error ids as CombatState. An illegal
 ## action returns a failed ActionResult and changes nothing (no event, no roll). Everything but MOVE ends the
 ## turn, and the next unit's turn start is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
@@ -194,6 +196,8 @@ func apply_action(action: CombatAction) -> ActionResult:
 	_pending = []
 	var stack := stacks[action.unit_id]
 	match action.type:
+		CombatAction.ABILITY:
+			_do_ability(stack, stack.type.get_ability(action.ability_id), action.target_id, action.tile)
 		CombatAction.MOVE:
 			var path := get_move_path(stack.unit_id, action.tile)
 			stack.anchor = action.tile
@@ -214,6 +218,7 @@ func apply_action(action: CombatAction) -> ActionResult:
 
 
 ## Error an apply_action() call would get now (ERR_NONE when it would be accepted). Reads state only.
+## An ability gets BattleCards.check_ability()'s errors.
 func check_action(action: CombatAction) -> StringName:
 	if action == null or not CombatAction.TYPES.has(action.type):
 		return ActionResult.ERR_INVALID_ACTION
@@ -241,7 +246,7 @@ func check_action(action: CombatAction) -> StringName:
 			if not Damage.can_attack_at(stack, get_distance(stack, target)):
 				return ActionResult.ERR_OUT_OF_RANGE
 		CombatAction.ABILITY:
-			return ActionResult.ERR_INVALID_ACTION
+			return BattleCards.check_ability(self, stack.unit_id, action.ability_id, action.target_id, action.tile)
 	return ActionResult.ERR_NONE
 
 
@@ -543,6 +548,21 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 		timeline.remove_unit(stack.unit_id)
 		events.append({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 	return events
+
+
+# --- Abilities ------------------------------------------------------------------------------
+
+## Spends a use, then applies the ability. The numbers are those of the stack before it: an area that also hits
+## the user does not weaken itself.
+func _do_ability(stack: StackState, ability: AbilityData, target_id: int, target_tile: Vector2i) -> void:
+	var filled := BattleCards.ability_for(ability, stack, rules)
+	stack.ability_uses[ability.id] -= 1
+	_emit({"type": CombatState.EVENT_ABILITY_USED, "unit_id": stack.unit_id, "ability_id": ability.id,
+		"target_id": target_id if ability.needs_target_choice() else BattleCards.NO_TARGET,
+		"target_tile": target_tile if ability.needs_tile_choice() else BattleCards.NO_TILE,
+		"amount": filled.get_battle_amount(), "uses_left": stack.ability_uses[ability.id]})
+	for event: Dictionary in BattleCards.apply_card(self, filled, 0, target_id, target_tile, stack.side):
+		_emit(event)
 
 
 # --- Helpers --------------------------------------------------------------------------------

@@ -13,7 +13,8 @@ const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT, ABILITY]
 
 var type: StringName = &""
 var unit_id: int = -1 ## Who acts.
-var tile := Vector2i.ZERO ## MOVE: destination tile.
+## MOVE: destination tile. ABILITY: the tile an area is centred on (v2; (-1, -1) = none chosen).
+var tile := Vector2i.ZERO
 var target_id: int = -1 ## ATTACK: unit attacked. ABILITY: the chosen unit (ignored for all_* targets).
 var ability_id: StringName = &"" ## ABILITY: id of one of the unit's abilities (UnitData.abilities).
 
@@ -34,12 +35,14 @@ static func attack(actor_id: int, target_unit_id: int) -> CombatAction:
 	return action
 
 
-static func ability(actor_id: int, used_ability_id: StringName, target_unit_id: int = -1) -> CombatAction:
+static func ability(actor_id: int, used_ability_id: StringName, target_unit_id: int = -1,
+		target_tile: Vector2i = Vector2i(-1, -1)) -> CombatAction:
 	var action := CombatAction.new()
 	action.type = ABILITY
 	action.unit_id = actor_id
 	action.ability_id = used_ability_id
 	action.target_id = target_unit_id
+	action.tile = target_tile
 	return action
 
 

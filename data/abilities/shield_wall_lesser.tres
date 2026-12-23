@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"shield_wall_lesser"
+display_name = "Shield Wall"
+description = "+1 DEF per Swordsman to an allied stack for 2 of its turns, up to +4."
+effect = &"modify_stat"
+target = &"ally"
+amount = 4
+stat = &"def"
+allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
+duration_turns = 2
+uses_per_battle = 1
+per_creature = 1

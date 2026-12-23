@@ -285,7 +285,7 @@ One file per creature type, per champion and one for the commander (`commander.t
 | `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation` (`Ids.TRAITS`) | listed, no repeats |
 | `resistances` | Dictionary[StringName, float] | as for heroes | as for heroes |
-| `abilities` | Array[AbilityData] | lesser spells (format extended in M10-T5) | as for heroes |
+| `abilities` | Array[AbilityData] | lesser spells ("Abilities in the v2 battle" below) | as for heroes |
 | `ai_profile` | StringName | enemy AI override; empty = from range | empty or one of the AI profiles |
 | `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
 | `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
@@ -305,7 +305,7 @@ Roster written in M9-T5 (21 files, loaded into `Content.units` from `data/units`
 the 6 champions of 4b.4.13, the 4 converted enemies and `commander.tres`. Values the roadmap tables do not give are
 `[PLACEHOLDER]`: weekly growth, resistances (copied from the v1 hero or enemy each unit comes from; the Dragon resists
 fire) and the converted enemies' stat blocks (tier 1, size 1). The converted enemies have `weekly_growth` 0: they are
-never sold at the base. Creatures' lesser abilities come with M10-T5; champions already list their v1 abilities.
+never sold at the base. Five creatures have a lesser ability of their own (M10-T5); champions list their v1 abilities.
 `tests/unit/test_unit_roster.gd` repeats every number, so a change here must change that table too.
 
 Starter army (`RulesConfig`, M9-T5): `starter_army` (Dictionary creature id -> count, 1 to `army_max_stacks`
@@ -326,7 +326,8 @@ them, the v1 battle ignores them; each defaults to 0 = not used.
 | `area_size` | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` | M10-T4 (done) |
 | `chain_count`, `chain_percent` | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither | M10-T4 (done) |
 | `rarity` (cards) | `common`, `uncommon`, `rare` (offer weights) | | M12-T1 (format) / M10-T8 (values) |
-| `uses_per_battle`, `per_creature` (abilities) | 4b.4.7 | | M10-T5 |
+| `uses_per_battle` (abilities) | times one stack can use it in one battle | at least 1, default 1 | M10-T5 (done) |
+| `per_creature` (abilities) | X per living creature; 0 = a champion's ability | 0 or more; needs an `amount` | M10-T5 (done) |
 
 New effects and the target `area` (`Ids.BATTLE_CARD_EFFECTS`, `Ids.BATTLE_CARD_TARGETS`; X = `battle_amount` or `amount`):
 
@@ -346,6 +347,33 @@ of kind `<stat>_up` or `<stat>_down`, so two different buffs of the same stat do
 the values [PLACEHOLDER]. A card that needs any of the new things (`EffectData.works_in_v1()` is false) is refused in a
 v1 battle.
 
+#### Abilities in the v2 battle (M10-T5, ROADMAP 4b.4.7)
+
+An ability is a lesser version of a card. Its file repeats that card's numbers (`amount`, `per_sp`), so
+`X + per_sp x ability_sp_cap` is the card at SP 5, and that is the cap. When a unit uses it:
+
+- a stack ability (`per_creature` above 0) has X = `per_creature` x living creatures, up to the cap. The sign comes from
+  `amount`, so Static is -1 INI per Storm Shaman down to -4. `per_sp` only sets the cap;
+- a champion's ability (`per_creature` 0) has X = `amount + per_sp x MAG`, MAG counting up to `ability_sp_cap`.
+
+It is the unit's action, needs no energy, and each stack has its own `uses_per_battle`, full again in the next battle.
+Numbers below are [PLACEHOLDER]; `tests/unit/test_abilities_v2.gd` checks them.
+
+| File | Used by | Lesser | X | Cap | Uses |
+|---|---|---|---|---|---|
+| `shield_wall_lesser` | Swordsman | Iron Hide | +1 DEF per creature to one ally, 2 turns | +4 | 1 |
+| `prayer_lesser` | Acolyte | Mend | heal 2 per creature | 40 | 2 |
+| `ember` | Battle Mage | Fire Bolt | 2 fire per creature | 30 | 2 |
+| `static` | Storm Shaman | Slow | -1 INI per creature to one enemy, 2 turns | -4 | 2 |
+| `fire_breath` | Dragon | Firestorm | 15 fire per creature in a 3x3 square, friends and the Dragon itself too | 23 | 2 |
+| `shield_wall` | Knight | | +3 DEF to all allies, 2 turns | | 1 |
+| `volley` | Archer | Rain of Arrows | 5 + 2 x MAG = 7 to all enemies | 15 | 2 |
+| `prayer` | Cleric | Mend | heal 8 + 5 x MAG = 23 | 33 | 2 |
+| `call_lightning` | Shaman | Chain Lightning | 10 + 4 x MAG = 22 to one enemy | 30 | 2 |
+
+The champion files are shared with the v1 heroes, whose battle still uses `amount` alone; the `description` texts of
+those four are the v1 ones until M14-T1.
+
 ### Rules: new `RulesConfig` groups
 
 Every phase 2 number is a new field in `RulesConfig`, defaulting to 0 so a missing number fails `validate()`.
@@ -362,7 +390,7 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 (done) | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 (done) | `cycle_cap_time` (250); hand size reuses `hand_size` |
-| M10-T5 | `ability_sp_cap` (5) |
+| M10-T5 (done) | `ability_sp_cap` (5) |
 | M10-T7 (done) | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2) |
 | M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |

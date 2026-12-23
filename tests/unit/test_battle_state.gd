@@ -461,7 +461,7 @@ func test_illegal_actions_say_why_and_change_nothing():
 			[CombatAction.attack(2, 3), ActionResult.ERR_OUT_OF_RANGE],
 			[CombatAction.attack(2, 1), ActionResult.ERR_INVALID_TARGET],
 			[CombatAction.attack(2, 99), ActionResult.ERR_INVALID_TARGET],
-			[CombatAction.ability(2, &"shield_wall"), ActionResult.ERR_INVALID_ACTION]]:
+			[CombatAction.ability(2, &"volley"), ActionResult.ERR_INVALID_ACTION]]:
 		assert_eq(battle.check_action(case[0]), case[1])
 		var result := battle.apply_action(case[0])
 		assert_false(result.ok)

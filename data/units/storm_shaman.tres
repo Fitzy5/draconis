@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Resource" path="res://data/abilities/static.tres" id="3_static"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -23,6 +25,7 @@ resistances = Dictionary[StringName, float]({
 &"lightning": 0.5,
 &"fire": 1.5
 })
+abilities = Array[ExtResource("2_ability")]([ExtResource("3_static")])
 tier = 2
 gold_cost = 85
 weekly_growth = 5

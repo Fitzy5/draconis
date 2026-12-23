@@ -13,3 +13,4 @@ amount = 3
 stat = &"def"
 duration_rounds = 2
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
+uses_per_battle = 1

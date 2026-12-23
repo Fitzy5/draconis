@@ -18,6 +18,7 @@ const ERR_INVALID_TARGET := &"invalid_target"
 const ERR_NOT_IN_HAND := &"not_in_hand"
 const ERR_NOT_ENOUGH_ENERGY := &"not_enough_energy"
 const ERR_ARENA_BLOCKED := &"arena_blocked"
+const ERR_NO_USES_LEFT := &"no_uses_left" # v2: the ability was used as often as it can be this battle
 const ERR_NOT_ENOUGH_STAMINA := &"not_enough_stamina"
 const ERR_NOT_ENOUGH_GOLD := &"not_enough_gold"
 const ERR_NOT_AVAILABLE := &"not_available" # fewer creatures for sale than asked for
