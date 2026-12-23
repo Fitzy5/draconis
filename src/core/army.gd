@@ -34,6 +34,20 @@ func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) ->
 	return true
 
 
+## Sets the count of the stack of that type after a battle (its top creature is healed). 0 removes the
+## stack. Returns false, changing nothing, for a type not in the army or a negative count.
+func set_creature_count(type_id: StringName, new_count: int) -> bool:
+	var stack := find_stack(type_id)
+	if stack == null or new_count < 0:
+		return false
+	if new_count == 0:
+		return remove_stack(type_id)
+	stack.count = new_count
+	stack.start_count = new_count
+	stack.top_hp = stack.type.hp
+	return true
+
+
 ## Removes the stack of that type. False when there is none.
 func remove_stack(type_id: StringName) -> bool:
 	for i in stacks.size():

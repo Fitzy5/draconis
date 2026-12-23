@@ -1,7 +1,7 @@
 class_name CommanderState
 extends RefCounted
 ## The player's hero (ROADMAP 4b.4.5): a mounted unit on the battle grid that casts the commander's
-## cards on its own timeline turns. Owned by GameState from M10-T3 and saved; replaces the party as
+## cards on its own timeline turns. Owned by GameState (M10-T3) and saved; replaces the party as
 ## "who the player is". Its stat block is a UnitTypeData of kind commander (data/units/commander.tres).
 ## In battle it is a StackState of count 1 made by make_battle_stack(); HP comes back through
 ## BattleState.Result. Level, XP and the pending card offer change only through HeroProgression (M12-T1).
@@ -11,33 +11,47 @@ var level: int = 1
 var xp: int = 0 ## Total XP earned; HeroProgression compares it with the level thresholds.
 var spell_power: int = 0 ## SP: scales commander card damage and healing.
 var knowledge: int = 0 ## KN: max energy = energy_base + floor(KN / energy_per_knowledge).
-var current_hp: int = 0 ## Between battles. At least 1 after a victory.
-var pending_offer: Array[StringName] = [] ## Card ids offered at a level up, not yet picked (M12-T1). Saved.
+var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after a defeat.
+var pending_offer: Array[StringName] = [] ## Card ids offered at a level up, not yet picked (M12-T1, which also saves it).
 
 
 ## A level-1 commander at full HP, with SP and KN from the rules.
+## Returns null (and reports an error) without rules or for a type that is not a commander.
 static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderState:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: CommanderState.create (done in M10-T3) %s %s" % [definition, rules])
-	return null
+	if definition == null or definition.kind != Ids.UNIT_KIND_COMMANDER or rules == null:
+		push_error("CommanderState.create: needs a unit type of kind commander and rules (got %s, %s)"
+			% [definition.id if definition != null else &"null", rules])
+		return null
+	var commander := CommanderState.new()
+	commander.type = definition
+	commander.spell_power = rules.commander_start_spell_power
+	commander.knowledge = rules.commander_start_knowledge
+	commander.current_hp = commander.get_max_hp(rules)
+	return commander
 
 
 ## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig).
 func get_max_hp(rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: CommanderState.get_max_hp (done in M10-T3) %s" % rules)
-	return 0
+	return type.hp + rules.commander_hp_per_level * (level - 1)
 
 
 ## Energy at every reroll (4b.4.4): energy_base + floor(knowledge / energy_per_knowledge).
 func get_max_energy(rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: CommanderState.get_max_energy (done in M10-T3) %s" % rules)
-	return 0
+	return rules.energy_base + floori(float(knowledge) / rules.energy_per_knowledge)
 
 
-## The commander as a battle unit: count 1, top_hp = current_hp, side hero.
+## The commander as a battle unit: count 1, top_hp = current_hp, side hero. StackState works from type.hp,
+## so above level 1 the stack gets its own copy of the stat block with hp = the commander's maximum.
+## Returns null (and reports an error) for a commander at 0 HP.
 func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: CommanderState.make_battle_stack (done in M10-T3) id %d %s" % [unit_id, rules])
-	return null
+	if current_hp < 1:
+		push_error("CommanderState.make_battle_stack: the commander is down")
+		return null
+	var definition := type
+	var max_hp := get_max_hp(rules)
+	if max_hp != type.hp:
+		definition = type.duplicate() as UnitTypeData
+		definition.hp = max_hp
+	var stack := StackState.from_type(unit_id, definition, Ids.SIDE_HERO, 1)
+	stack.top_hp = mini(current_hp, max_hp)
+	return stack

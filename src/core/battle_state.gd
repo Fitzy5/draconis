@@ -4,21 +4,46 @@ extends RefCounted
 ## Timeline, the commander's cards on the commander's own turns. Built in M10-T3 next to the v1
 ## CombatState, which keeps running the current game until the combat scene switches over (M11-T1)
 ## and is removed in M14-T1. Same contract as CombatState: every request is validated first and a
-## failed request changes nothing; results are ActionResults with events; `event_log` keeps them all.
+## failed request changes nothing; results are ActionResults with events; `event_log` keeps them all and
+## `event_added` emits them as they happen.
+##
+## Setup: the commander always fights. The player deploys up to RulesConfig.get_deploy_slots(arena) stacks
+## and champions, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
+## cannot fight in a dungeon, on either side. Unit ids: commander 1, then the placements in order, then the
+## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
 ## Turn: Timeline.next_unit -> StatusEffects.on_owner_turn_start -> at most one MOVE -> (commander
 ## only: any number of cards it has energy for) -> one of ATTACK, ABILITY, DEFEND, WAIT, or (champion)
 ## a slotted card. WAIT puts the unit half an interval later on the timeline instead of ending the cycle.
+## ABILITY is refused (ERR_INVALID_ACTION) until M10-T5 gives unit types their v2 abilities.
 ## Cycle (4b.4.4): when every living player creature stack and champion on the grid has had a turn since
 ## the last reroll, or `cycle_cap_time` passed, the hand rerolls and energy refills (M10-T4).
 ## Commander down: no more commander cards this battle; the army fights on. Defeat = every player
-## unit, the commander included, is down.
+## unit, the commander included, is down. Checked when a turn ends.
+##
+## Attack: Damage.resolve_stack_attack (shots, retaliation). A multi_strike unit's melee attack hits every
+## adjacent enemy, the chosen one first, then by unit id; each may strike back, and the attack stops if the
+## attacker falls. A stack that falls leaves the grid and the timeline at once.
 
-## Events reuse CombatState's EVENT_* ids where the meaning is the same. New ones (fields):
+signal event_added(event: Dictionary)
+
+## Events reuse CombatState's EVENT_* ids where the meaning is the same: battle_started (arena, unit_ids),
+## turn_started (unit_id, time = the timeline's now), status_added / status_removed, moved (unit_id, path of
+## anchors), attacked (unit_id, target_id, hit = true, crit, amount, shot), damaged (unit_id, amount = HP really
+## lost, hp = the stack's total HP left), went_down, defended, waited, turn_ended, battle_ended (outcome).
+## An attack and its retaliation are resolved together, so a listener should show the numbers in the events:
+## the stacks already hold the final values. New ones (fields):
 const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
-const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id
-const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose next_at changed)
+const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, crit, amount
+const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or next_at changed)
+
+## Setup.commander_anchor value that lets setup() pick the commander's place.
+const AUTO_ANCHOR := Vector2i(-1, -1)
+## The commander's unit id in every battle.
+const COMMANDER_UNIT_ID := 1
+## "% damage" product when no such effect exists: damage_pct effects arrive with the v2 cards (M10-T4).
+const NEUTRAL_DAMAGE_PCT := 1.0
 
 
 ## Where one deployed army unit starts.
@@ -32,7 +57,10 @@ class Placement:
 class Setup:
 	extends RefCounted
 	var arena: StringName = Ids.ARENA_OVERWORLD ## Grid size, deployment slots, which cards are allowed.
-	var commander: CommanderState ## Always fights (make_battle_stack).
+	var commander: CommanderState ## Always fights (make_battle_stack), on top of the deployment slots.
+	## Top-left tile of the commander inside the deployment zone. AUTO_ANCHOR = the free place closest to the
+	## left edge, then to the middle row, that the placements leave.
+	var commander_anchor := AUTO_ANCHOR
 	var placements: Array[Placement] = [] ## Deployed stacks and champions; at most the arena's slots.
 	var enemies: Array[StackState] = [] ## Enemy stacks (copied); placed on the right by BattleState.
 	var blocked_tiles: Array[Vector2i] = []
@@ -47,20 +75,23 @@ class Result:
 	extends RefCounted
 	var outcome: StringName = &"" ## Ids.SIDE_HERO = victory.
 	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left.
+	var champion_hp: Dictionary[StringName, int] = {} ## Deployed champion type id -> HP at the end (0 = fell).
 	var champions_down: Array[StringName] = [] ## Champion type ids that fell (back with 1 HP afterwards).
 	var commander_hp: int = 0 ## HP at the end (GameState sets at least 1 after a victory).
-	var killed_enemy_power: float = 0.0 ## For XP (HeroProgression.xp_for_victory).
-	var defeated_enemies: Array[StackState] = [] ## For gold and loot.
+	var killed_enemy_power: float = 0.0 ## Power of every enemy creature killed, for XP (HeroProgression.xp_for_victory).
+	var defeated_enemies: Array[StackState] = [] ## Enemy stacks that fell (start_count = their size), for gold and loot.
 
 
 var arena: StringName = Ids.ARENA_OVERWORLD
 var grid: Grid
 var stacks: Dictionary[int, StackState] = {} ## Every unit in the battle by unit id (copies).
 var timeline := Timeline.new()
+var commander: CommanderState ## The player's hero, read only here (SP, KN, level). Its battle HP is in `stacks`.
 var commander_unit_id: int = -1
 var active_unit_id: int = -1
 var active_has_moved: bool = false
 var is_battle_over: bool = false
+var outcome: StringName = &"" ## Ids.SIDE_HERO (victory) or Ids.SIDE_ENEMY (defeat) once the battle is over.
 var cycle: int = 1 ## Current card cycle (M10-T4).
 var event_log: Array[Dictionary] = []
 var deck: Deck = null ## Commander's deck; null in a battle without cards.
@@ -68,83 +99,548 @@ var rng: Rng
 var rules: RulesConfig
 
 
-## Checks the setup and builds the battle. Refuses (false, push_error) too many placements, anchors
-## outside the deployment zone (left `deploy_columns` columns), overlaps, a huge unit in a dungeon.
+var _is_set_up: bool = false
+var _is_started: bool = false
+var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
+
+
+## Where everything goes, worked out from a Setup before anything is built.
+class Plan:
+	extends RefCounted
+	var problem: String = "" ## Why the Setup is refused. Empty = usable.
+	var grid: Grid
+	var commander_anchor := AUTO_ANCHOR
+	var enemy_anchors: Array[Vector2i] = [] ## Same order as Setup.enemies.
+
+
+## Why setup() would refuse this Setup, in words (empty = it is fine). Changes nothing and reports no error,
+## so the deployment screen can call it after every drop.
+static func check_setup(config: Setup) -> String:
+	return _make_plan(config).problem
+
+
+## Checks the setup and builds the battle. Refuses (false, push_error, nothing changed) too many placements,
+## anchors outside the deployment zone (left `deploy_columns` columns), blocked tiles, overlaps, a unit too
+## big for a dungeon, the same unit twice, dead units, a commander at 0 HP, no enemies, no room, or a second call.
+## Army stacks, champions and enemies are copied. Enemies fill the grid from the right edge, each as close to
+## the right and then to the middle row as it fits, biggest first, never inside the player's zone [PLACEHOLDER].
+## With a collection, the deck is built last (its shuffle is the only Rng use in setup()).
 func setup(config: Setup) -> bool:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.setup (done in M10-T3) %s" % config)
-	return false
+	if _is_set_up:
+		push_error("BattleState.setup: already set up; use a new BattleState for each battle")
+		return false
+	var plan := _make_plan(config)
+	if not plan.problem.is_empty():
+		push_error("BattleState.setup: " + plan.problem)
+		return false
+
+	arena = config.arena
+	grid = plan.grid
+	rng = config.rng
+	rules = config.rules
+	commander = config.commander
+	commander_unit_id = COMMANDER_UNIT_ID
+	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
+	for placement: Placement in config.placements:
+		_add_stack(placement.source.copy_for_battle(), stacks.size() + 1, placement.anchor)
+	for i in config.enemies.size():
+		_add_stack(config.enemies[i].copy_for_battle(), stacks.size() + 1, plan.enemy_anchors[i])
+	if config.collection != null:
+		deck = Deck.new()
+		deck.build(config.collection, config.cards, rng)
+	_is_set_up = true
+	return true
 
 
-## battle_started, puts every unit on the timeline, starts the first turn.
+## battle_started, puts every unit on the timeline (one Rng roll each, in unit id order), starts the first
+## turn. Fails, changing nothing, if the battle was not set up (also a push_error), already started or over.
 func start() -> ActionResult:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.start (done in M10-T3)")
-	return null
+	if not _is_set_up:
+		push_error("BattleState.start: call setup() first")
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if is_battle_over:
+		return ActionResult.failure(ActionResult.ERR_BATTLE_OVER)
+	if _is_started:
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	_is_started = true
+	_pending = []
+	var ids := _unit_ids()
+	_emit({"type": CombatState.EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
+	for id in ids:
+		timeline.add_unit(id, stacks[id].side, stacks[id].get_stat(Ids.STAT_INI), rng, rules)
+	_next_turn()
+	return _finish_call()
 
 
-## MOVE (anchor tile), ATTACK, ABILITY, DEFEND or WAIT for the active unit. Same error ids as CombatState.
+## MOVE (anchor tile), ATTACK, DEFEND or WAIT for the active unit. Same error ids as CombatState. An illegal
+## action returns a failed ActionResult and changes nothing (no event, no roll). Everything but MOVE ends the
+## turn, and the next unit's turn start is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.apply_action (done in M10-T3) %s" % action)
-	return null
+	var error := check_action(action)
+	if error != ActionResult.ERR_NONE:
+		return ActionResult.failure(error)
+	_pending = []
+	var stack := stacks[action.unit_id]
+	match action.type:
+		CombatAction.MOVE:
+			var path := get_move_path(stack.unit_id, action.tile)
+			stack.anchor = action.tile
+			active_has_moved = true
+			_emit({"type": CombatState.EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
+		CombatAction.ATTACK:
+			_do_attack(stack, stacks[action.target_id])
+		CombatAction.DEFEND:
+			stack.statuses.apply_defend(stack, rules)
+			_emit({"type": CombatState.EVENT_DEFENDED, "unit_id": stack.unit_id})
+			_emit({"type": CombatState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": StatusEffects.DEFEND,
+				"turns": stack.statuses.get_turns_left(StatusEffects.DEFEND)})
+		CombatAction.WAIT:
+			_emit({"type": CombatState.EVENT_WAITED, "unit_id": stack.unit_id})
+	if action.ends_turn():
+		_end_turn(action.type == CombatAction.WAIT)
+	return _finish_call()
+
+
+## Error an apply_action() call would get now (ERR_NONE when it would be accepted). Reads state only.
+func check_action(action: CombatAction) -> StringName:
+	if action == null or not CombatAction.TYPES.has(action.type):
+		return ActionResult.ERR_INVALID_ACTION
+	if is_battle_over:
+		return ActionResult.ERR_BATTLE_OVER
+	if not _is_started:
+		return ActionResult.ERR_INVALID_ACTION
+	var stack: StackState = stacks.get(action.unit_id)
+	if stack == null:
+		return ActionResult.ERR_UNKNOWN_UNIT
+	if stack.is_dead():
+		return ActionResult.ERR_UNIT_DOWN
+	if action.unit_id != active_unit_id:
+		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	match action.type:
+		CombatAction.MOVE:
+			if active_has_moved:
+				return ActionResult.ERR_ALREADY_MOVED
+			if not get_reachable_anchors(stack.unit_id).has(action.tile):
+				return ActionResult.ERR_TILE_UNREACHABLE
+		CombatAction.ATTACK:
+			var target: StackState = stacks.get(action.target_id)
+			if target == null or target.is_dead() or target.side == stack.side:
+				return ActionResult.ERR_INVALID_TARGET
+			if not Damage.can_attack_at(stack, get_distance(stack, target)):
+				return ActionResult.ERR_OUT_OF_RANGE
+		CombatAction.ABILITY:
+			return ActionResult.ERR_INVALID_ACTION
+	return ActionResult.ERR_NONE
+
+
+## Why no commander card at all can be played now (ERR_NONE = the commander may play cards), the first that
+## applies: ERR_BATTLE_OVER; ERR_COMMANDER_DOWN (cards stay locked for the rest of the battle);
+## ERR_INVALID_ACTION (no deck, or not started); ERR_NOT_ACTIVE_UNIT (not the commander's own turn).
+func check_card_turn() -> StringName:
+	if is_battle_over:
+		return ActionResult.ERR_BATTLE_OVER
+	if is_commander_down():
+		return ActionResult.ERR_COMMANDER_DOWN
+	if deck == null or not _is_started:
+		return ActionResult.ERR_INVALID_ACTION
+	if active_unit_id != commander_unit_id:
+		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	return ActionResult.ERR_NONE
 
 
 ## Plays a commander card on the commander's turn (M10-T4). `target_tile` is for area cards.
+## Refused with check_card_turn()'s error while cards are locked, changing nothing.
 func play_card(instance_id: int, target_id: int = -1, target_tile := Vector2i(-1, -1)) -> ActionResult:
+	var locked := check_card_turn()
+	if locked != ActionResult.ERR_NONE:
+		return ActionResult.failure(locked)
 	# STUB M9-T1 -> M10-T4
 	push_error("STUB M9-T1: BattleState.play_card (done in M10-T4) %d %d %s" % [instance_id, target_id, target_tile])
 	return null
 
 
+## The unit whose turn it is, or null before the start and once the battle is over.
 func get_active_stack() -> StackState:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_active_stack (done in M10-T3)")
-	return null
+	return stacks.get(active_unit_id)
 
 
+## Units of one side, by ascending unit id. Includes dead ones only if include_dead.
 func get_stacks_on_side(side: StringName, include_dead: bool = false) -> Array[StackState]:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_stacks_on_side (done in M10-T3) %s %s" % [side, include_dead])
-	return []
+	var result: Array[StackState] = []
+	for id in _unit_ids():
+		var stack := stacks[id]
+		if stack.side == side and (include_dead or not stack.is_dead()):
+			result.append(stack)
+	return result
 
 
-## The unit whose footprint covers `tile`, or null.
+## The living unit whose footprint covers `tile`, or null.
 func get_stack_at(tile: Vector2i) -> StackState:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_stack_at (done in M10-T3) %s" % tile)
+	for stack: StackState in stacks.values():
+		if not stack.is_dead() and Rect2i(stack.anchor, Vector2i.ONE * stack.type.size).has_point(tile):
+			return stack
 	return null
 
 
-## Anchors the active unit can move to -> cost. Empty once it moved.
+## Tiles between two units' footprints (Grid.footprint_distance): 1 = adjacent.
+func get_distance(a: StackState, b: StackState) -> int:
+	return grid.footprint_distance(a.anchor, a.type.size, b.anchor, b.type.size)
+
+
+## True when a living enemy of this unit is adjacent to it (a shooter then deals half damage).
+func has_adjacent_enemy(stack: StackState) -> bool:
+	for other: StackState in stacks.values():
+		if other.side != stack.side and not other.is_dead() and get_distance(stack, other) == 1:
+			return true
+	return false
+
+
+## Anchors the unit can move to with its MOV -> cost. Allies can be passed but not ended on; enemies and walls
+## block, except for flyers. Empty for an unknown or dead unit, once the battle is over, and for the active unit
+## once it moved. For a unit that is not active this is the range it would have on its turn (for previews).
 func get_reachable_anchors(unit_id: int) -> Dictionary[Vector2i, int]:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_reachable_anchors (done in M10-T3) %d" % unit_id)
-	return {}
+	var stack: StackState = stacks.get(unit_id)
+	if stack == null or stack.is_dead() or is_battle_over or (unit_id == active_unit_id and active_has_moved):
+		return {}
+	return Pathfinding.reachable_anchors(grid, stack.anchor, stack.type.size, stack.get_stat(Ids.STAT_MOV),
+		stack.type.has_trait(Ids.TRAIT_FLYING), _tiles_of_others(stack, false), _tiles_of_others(stack, true))
 
 
-## Unit ids this unit can attack from where it stands (ranged: any enemy while it has shots).
+## Path of anchors a MOVE of this unit to `anchor` would take (start first, the same path the moved event will
+## carry), or empty when get_reachable_anchors() does not list it. Reads state only (for previews).
+func get_move_path(unit_id: int, anchor: Vector2i) -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	if not get_reachable_anchors(unit_id).has(anchor):
+		return none
+	var stack := stacks[unit_id]
+	return Pathfinding.find_path_sized(grid, stack.anchor, anchor, stack.type.size,
+		stack.type.has_trait(Ids.TRAIT_FLYING), _tiles_of_others(stack, false), _tiles_of_others(stack, true))
+
+
+## Living enemies this unit can attack from where it stands, ascending (ranged: every enemy while it has
+## shots; otherwise the adjacent ones). Empty for an unknown or dead unit and once the battle is over.
 func get_attack_targets(unit_id: int) -> Array[int]:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_attack_targets (done in M10-T3) %d" % unit_id)
-	return []
+	var result: Array[int] = []
+	var stack: StackState = stacks.get(unit_id)
+	if stack == null or stack.is_dead() or is_battle_over:
+		return result
+	for id in _unit_ids():
+		var other := stacks[id]
+		if other.side != stack.side and not other.is_dead() \
+				and Damage.can_attack_at(stack, get_distance(stack, other)):
+			result.append(id)
+	return result
 
 
-## The next `count` turns as unit ids, for the timeline bar. Changes nothing.
+## The next `count` turns as unit ids, for the timeline bar (the turn in progress first). Changes nothing.
+## Empty before the start and once the battle is over.
 func preview_turns(count: int) -> Array[int]:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.preview_turns (done in M10-T3) %d" % count)
-	return []
+	var none: Array[int] = []
+	return none if is_battle_over or not _is_started else timeline.preview_turns(count, rules)
 
 
+## True once the commander has fallen (and in a battle that was not set up: there is no commander).
 func is_commander_down() -> bool:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.is_commander_down (done in M10-T3)")
-	return true
+	var stack: StackState = stacks.get(commander_unit_id)
+	return stack == null or stack.is_dead()
 
 
-## Only once the battle is over.
+## Summary for GameState.apply_battle_result(). Only once the battle is over; before that it reports an error
+## and returns null.
 func get_result() -> Result:
-	# STUB M9-T1 -> M10-T3
-	push_error("STUB M9-T1: BattleState.get_result (done in M10-T3)")
-	return null
+	if not is_battle_over:
+		push_error("BattleState.get_result: the battle is not over")
+		return null
+	var result := Result.new()
+	result.outcome = outcome
+	for id in _unit_ids():
+		var stack := stacks[id]
+		if stack.side == Ids.SIDE_ENEMY:
+			result.killed_enemy_power += PowerRating.creature_power(stack.type, rules) * (stack.start_count - stack.count)
+			if stack.is_dead():
+				result.defeated_enemies.append(stack)
+		elif id == commander_unit_id:
+			result.commander_hp = stack.get_total_hp()
+		elif stack.type.kind == Ids.UNIT_KIND_CHAMPION:
+			result.champion_hp[stack.type.id] = stack.get_total_hp()
+			if stack.is_dead():
+				result.champions_down.append(stack.type.id)
+		else:
+			result.counts_left[stack.type.id] = stack.count
+	return result
+
+
+# --- Flow -----------------------------------------------------------------------------------
+
+func _next_turn() -> void:
+	active_unit_id = timeline.next_unit()
+	active_has_moved = false
+	var stack := stacks[active_unit_id]
+	stack.clear_retaliation()
+	_emit({"type": CombatState.EVENT_TURN_STARTED, "unit_id": active_unit_id, "time": timeline.now})
+	for kind: StringName in stack.statuses.on_owner_turn_start(stack):
+		_emit({"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
+	_sync_initiative(stack)
+
+
+## Ends the active unit's turn, then starts the next one or ends the battle when a side has nobody left.
+func _end_turn(waited: bool) -> void:
+	var unit_id := active_unit_id
+	active_unit_id = -1
+	active_has_moved = false
+	_emit({"type": CombatState.EVENT_TURN_ENDED, "unit_id": unit_id})
+	var player_left := not get_stacks_on_side(Ids.SIDE_HERO).is_empty()
+	var enemies_left := not get_stacks_on_side(Ids.SIDE_ENEMY).is_empty()
+	if player_left and enemies_left:
+		if timeline.has_unit(unit_id): # a unit that fell on its own turn already left the timeline
+			if waited:
+				timeline.wait(unit_id, rules)
+			else:
+				timeline.end_turn(unit_id, rules)
+		_next_turn()
+		return
+	is_battle_over = true
+	outcome = Ids.SIDE_HERO if player_left else Ids.SIDE_ENEMY
+	# Buffs and Defend never outlive the battle.
+	for id in _unit_ids():
+		for kind: StringName in stacks[id].statuses.clear(stacks[id]):
+			_emit({"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": id, "kind": kind})
+	_emit({"type": CombatState.EVENT_BATTLE_ENDED, "outcome": outcome})
+
+
+## Tells the timeline when a unit's INI is not the one it is running on (an effect started or ended).
+func _sync_initiative(stack: StackState) -> void:
+	var ini := maxi(stack.get_stat(Ids.STAT_INI), 1)
+	if timeline.get_ini(stack.unit_id) == ini:
+		return
+	timeline.set_initiative(stack.unit_id, ini)
+	_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
+
+
+# --- Attacks --------------------------------------------------------------------------------
+
+func _do_attack(attacker: StackState, target: StackState) -> void:
+	var targets: Array[int] = [target.unit_id]
+	if attacker.type.has_trait(Ids.TRAIT_MULTI_STRIKE) and not attacker.can_shoot():
+		for id in get_attack_targets(attacker.unit_id):
+			if id != target.unit_id:
+				targets.append(id)
+	for id in targets:
+		if attacker.is_dead():
+			return
+		_strike(attacker, stacks[id])
+
+
+## One attack on one target, with its retaliation.
+func _strike(attacker: StackState, target: StackState) -> void:
+	var attacker_hp := attacker.get_total_hp()
+	var target_hp := target.get_total_hp()
+	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target),
+		has_adjacent_enemy(attacker), NEUTRAL_DAMAGE_PCT, NEUTRAL_DAMAGE_PCT, rng, rules)
+	_emit({"type": CombatState.EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
+		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
+	_report_damage(target, target_hp - target.get_total_hp(), hit.killed)
+	if hit.retaliated:
+		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
+			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
+		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
+
+
+## Events for damage already taken; a stack that fell leaves the timeline.
+func _report_damage(stack: StackState, lost: int, killed: int) -> void:
+	_emit({"type": CombatState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()})
+	if killed > 0:
+		_emit({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed, "count": stack.count})
+	if stack.is_dead():
+		timeline.remove_unit(stack.unit_id)
+		_emit({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+
+
+# --- Helpers --------------------------------------------------------------------------------
+
+func _emit(event: Dictionary) -> void:
+	event_log.append(event)
+	_pending.append(event)
+	event_added.emit(event)
+
+
+func _finish_call() -> ActionResult:
+	var events := _pending
+	_pending = []
+	return ActionResult.success(events)
+
+
+func _add_stack(stack: StackState, unit_id: int, anchor: Vector2i) -> void:
+	stack.unit_id = unit_id
+	stack.anchor = anchor
+	stacks[unit_id] = stack
+
+
+## Every unit id, ascending (a fixed order, so seeds reproduce).
+func _unit_ids() -> Array[int]:
+	var ids: Array[int] = []
+	ids.assign(stacks.keys())
+	ids.sort()
+	return ids
+
+
+## Tiles covered by the other living units on the mover's side (allies) or on the other side.
+func _tiles_of_others(mover: StackState, allies: bool) -> Dictionary[Vector2i, bool]:
+	var tiles: Dictionary[Vector2i, bool] = {}
+	for other: StackState in stacks.values():
+		if other != mover and not other.is_dead() and (other.side == mover.side) == allies:
+			_cover(tiles, grid, other.anchor, other.type.size)
+	return tiles
+
+
+# --- Setup checks and placement ---------------------------------------------------------------
+
+static func _make_plan(config: Setup) -> Plan:
+	var plan := Plan.new()
+	plan.problem = _check_inputs(config)
+	if not plan.problem.is_empty():
+		return plan
+	var size := config.rules.get_battle_grid_size(config.arena)
+	plan.grid = Grid.new(size.x, size.y)
+	for tile: Vector2i in config.blocked_tiles:
+		plan.grid.set_blocked(tile, true)
+
+	var used: Dictionary[Vector2i, bool] = {}
+	for placement: Placement in config.placements:
+		var unit := placement.source.type
+		plan.problem = _check_anchor(plan.grid, unit, placement.anchor, used, config.rules)
+		if not plan.problem.is_empty():
+			return plan
+		_cover(used, plan.grid, placement.anchor, unit.size)
+
+	var rider := config.commander.type
+	plan.commander_anchor = config.commander_anchor
+	if plan.commander_anchor == AUTO_ANCHOR:
+		plan.commander_anchor = _find_anchor(plan.grid, rider.size, 0, config.rules.deploy_columns - rider.size, 1, used)
+		if plan.commander_anchor == AUTO_ANCHOR:
+			plan.problem = "the deployed units leave no room for the commander in the deployment zone"
+			return plan
+	plan.problem = _check_anchor(plan.grid, rider, plan.commander_anchor, used, config.rules)
+	if not plan.problem.is_empty():
+		return plan
+	_cover(used, plan.grid, plan.commander_anchor, rider.size)
+
+	# Biggest first, so small units cannot take the only places a big one fits; ties keep the Setup order.
+	var order := range(config.enemies.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var size_a := config.enemies[a].type.size
+		var size_b := config.enemies[b].type.size
+		return size_a > size_b if size_a != size_b else a < b)
+	plan.enemy_anchors.resize(config.enemies.size())
+	for i: int in order:
+		var unit := config.enemies[i].type
+		var anchor := _find_anchor(plan.grid, unit.size, size.x - unit.size, config.rules.deploy_columns, -1, used)
+		if anchor == AUTO_ANCHOR:
+			plan.problem = "no room for the enemy %s on the %d x %d grid" % [unit.id, size.x, size.y]
+			return plan
+		plan.enemy_anchors[i] = anchor
+		_cover(used, plan.grid, anchor, unit.size)
+	return plan
+
+
+## Problems that do not depend on where units stand. Empty = fine.
+static func _check_inputs(config: Setup) -> String:
+	if config == null:
+		return "config is null"
+	if config.rng == null:
+		return "rng is missing"
+	if config.rules == null:
+		return "rules are missing"
+	if not Ids.ARENAS.has(config.arena):
+		return "unknown arena '%s'" % config.arena
+	if config.commander == null or config.commander.type == null:
+		return "the commander is missing"
+	if config.commander.current_hp < 1:
+		return "the commander is down"
+	if config.collection != null and config.cards == null:
+		return "a card collection was given without the card catalog"
+	var grid_rect := Rect2i(Vector2i.ZERO, config.rules.get_battle_grid_size(config.arena))
+	for tile: Vector2i in config.blocked_tiles:
+		if not grid_rect.has_point(tile):
+			return "blocked tile %s is outside the %d x %d grid" % [tile, grid_rect.size.x, grid_rect.size.y]
+
+	var slots := config.rules.get_deploy_slots(config.arena)
+	if config.placements.size() > slots:
+		return "%d units deployed, but only %d fit in a battle here" % [config.placements.size(), slots]
+	var seen: Dictionary[StringName, bool] = {}
+	for placement: Placement in config.placements:
+		var problem := "a placement has no unit" if placement == null \
+			else _check_unit(placement.source, Ids.SIDE_HERO, config)
+		if not problem.is_empty():
+			return problem
+		var unit := placement.source.type
+		if unit.kind == Ids.UNIT_KIND_COMMANDER:
+			return "the commander is not deployed in a slot: it always fights"
+		if seen.has(unit.id):
+			return "%s is deployed twice" % unit.id
+		seen[unit.id] = true
+	if config.enemies.is_empty():
+		return "no enemies"
+	for enemy: StackState in config.enemies:
+		var problem := _check_unit(enemy, Ids.SIDE_ENEMY, config)
+		if not problem.is_empty():
+			return problem
+	return ""
+
+
+static func _check_unit(stack: StackState, side: StringName, config: Setup) -> String:
+	if stack == null or stack.type == null:
+		return "a unit of side '%s' is missing" % side
+	if stack.side != side:
+		return "%s is on side '%s', expected '%s'" % [stack.type.id, stack.side, side]
+	if stack.is_dead():
+		return "%s has no living creature" % stack.type.id
+	if config.arena == Ids.ARENA_DUNGEON and stack.type.size > config.rules.max_dungeon_unit_size:
+		return "%s is too big for a dungeon (size %d, at most %d)" % [
+			stack.type.id, stack.type.size, config.rules.max_dungeon_unit_size]
+	return ""
+
+
+## Why a player unit cannot start at `anchor` (empty = it can).
+static func _check_anchor(on_grid: Grid, unit: UnitTypeData, anchor: Vector2i, used: Dictionary[Vector2i, bool],
+		with_rules: RulesConfig) -> String:
+	if not on_grid.footprint_in_bounds(anchor, unit.size) or anchor.x + unit.size > with_rules.deploy_columns:
+		return "%s at %s is outside the deployment zone (the left %d columns)" % [
+			unit.id, anchor, with_rules.deploy_columns]
+	if not on_grid.footprint_fits(anchor, unit.size):
+		return "%s at %s stands on a blocked tile" % [unit.id, anchor]
+	if _overlaps(on_grid, anchor, unit.size, used):
+		return "%s at %s overlaps another unit" % [unit.id, anchor]
+	return ""
+
+
+## First free anchor for a footprint: columns from `from_x` to `to_x` (both included) going by `step` (1 or
+## -1), each from the middle row outward. AUTO_ANCHOR when there is none.
+static func _find_anchor(on_grid: Grid, size: int, from_x: int, to_x: int, step: int,
+		used: Dictionary[Vector2i, bool]) -> Vector2i:
+	var rows := range(on_grid.height - size + 1)
+	var middle_twice := on_grid.height - size
+	rows.sort_custom(func(a: int, b: int) -> bool:
+		var from_middle_a := absi(2 * a - middle_twice)
+		var from_middle_b := absi(2 * b - middle_twice)
+		return from_middle_a < from_middle_b if from_middle_a != from_middle_b else a < b)
+	var x := from_x
+	while (to_x - x) * step >= 0:
+		for y: int in rows:
+			var anchor := Vector2i(x, y)
+			if on_grid.footprint_fits(anchor, size) and not _overlaps(on_grid, anchor, size, used):
+				return anchor
+		x += step
+	return AUTO_ANCHOR
+
+
+static func _overlaps(on_grid: Grid, anchor: Vector2i, size: int, used: Dictionary[Vector2i, bool]) -> bool:
+	for tile: Vector2i in on_grid.footprint_tiles(anchor, size):
+		if used.has(tile):
+			return true
+	return false
+
+
+static func _cover(tiles: Dictionary[Vector2i, bool], on_grid: Grid, anchor: Vector2i, size: int) -> void:
+	for tile: Vector2i in on_grid.footprint_tiles(anchor, size):
+		tiles[tile] = true

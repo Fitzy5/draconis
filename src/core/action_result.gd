@@ -8,6 +8,7 @@ const ERR_NONE := &""
 const ERR_BATTLE_OVER := &"battle_over"
 const ERR_NOT_ACTIVE_UNIT := &"not_active_unit"
 const ERR_UNIT_DOWN := &"unit_down"
+const ERR_COMMANDER_DOWN := &"commander_down" # v2: commander cards are locked for the rest of the battle
 const ERR_UNKNOWN_UNIT := &"unknown_unit"
 const ERR_ALREADY_MOVED := &"already_moved"
 const ERR_ALREADY_ACTED := &"already_acted"

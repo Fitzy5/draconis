@@ -79,6 +79,16 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.collection.unequip(5)
 	game.collection.equip(5) # equip order now differs from instance order
 	game.collection.unequip(1)
+	# v2 army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
+	game.army.set_creature_count(&"swordsman", 17)
+	game.army.remove_stack(&"bowman")
+	game.army.add_creatures(_content.units.get_by_id(&"griffin") as UnitTypeData, 3, _content.rules)
+	game.army.get_champion(&"mage").top_hp = 1
+	game.commander.level = 3
+	game.commander.xp = 345
+	game.commander.spell_power = 4
+	game.commander.knowledge = 3
+	game.commander.current_hp = 271
 	# A day passes (food eaten), then some stamina is spent and dice are rolled.
 	assert_true(world.end_day(game.party, _content.rules).ok)
 	world.stamina = 13
@@ -128,6 +138,18 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		assert_eq(a.side, Ids.SIDE_HERO)
 		assert_eq(a.current_hp, b.current_hp, "hero %d HP" % i)
 		assert_eq(a.is_down, b.is_down, "hero %d down" % i)
+	# Army and commander (M10-T3).
+	for pair: Array in [[loaded.army.stacks, original.army.stacks], [loaded.army.champions, original.army.champions]]:
+		assert_eq(pair[0].size(), pair[1].size(), "army size")
+		for i in mini(pair[0].size(), pair[1].size()):
+			var a: StackState = pair[0][i]
+			var b: StackState = pair[1][i]
+			assert_eq(a.type, b.type, "unit %d type" % i)
+			assert_eq([a.count, a.start_count, a.top_hp, a.side], [b.count, b.start_count, b.top_hp, b.side], "unit %d" % i)
+	assert_eq(loaded.commander.type, original.commander.type, "commander type")
+	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
+		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
+		original.commander.knowledge, original.commander.current_hp], "commander")
 	# Cards.
 	assert_eq(loaded.collection.get_instance_ids(), original.collection.get_instance_ids(), "owned instance ids")
 	for instance_id in original.collection.get_instance_ids():
@@ -191,7 +213,7 @@ func test_dict_has_version_and_every_section() -> void:
 	var game := _played_game_in_dungeon()
 	var data := SaveSystem.to_dict(game)
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
-	for key in ["location", "party", "collection", "overworld", "dungeon", "rng"]:
+	for key in ["location", "party", "army", "commander", "collection", "overworld", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
 	assert_eq(data["overworld"]["map"], "overworld_01", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
@@ -338,7 +360,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 	var game := _played_game_in_dungeon()
 	var fresh := _new_game(SaveSystem.DEFAULT_SEED)
 	var full := SaveSystem.to_dict(game)
-	for key in ["version", "location", "party", "collection", "overworld", "rng"]:
+	for key in ["version", "location", "party", "army", "commander", "collection", "overworld", "rng"]:
 		var data := full.duplicate(true)
 		data.erase(key)
 		var result := SaveSystem.from_dict(data, _content)
@@ -351,6 +373,13 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 				assert_eq(loaded.party.size(), fresh.party.size(), "default party")
 				assert_eq(loaded.party[5].current_hp, loaded.party[5].get_max_hp(), "at full HP")
 				assert_eq(loaded.collection.equipped, game.collection.equipped, "cards kept")
+			"army":
+				assert_eq(loaded.army.find_stack(&"bowman").count, 20, "starter army")
+				assert_eq(loaded.army.get_champion(&"mage").get_total_hp(), 60, "champions at full HP")
+				assert_eq(loaded.commander.level, 3, "commander kept")
+			"commander":
+				assert_eq([loaded.commander.level, loaded.commander.current_hp], [1, 250], "a new commander")
+				assert_eq(loaded.army.find_stack(&"swordsman").count, 17, "army kept")
 			"collection":
 				assert_eq(loaded.collection.get_instance_ids(), fresh.collection.get_instance_ids(), "starter cards")
 				assert_eq(loaded.party[0].current_hp, game.party[0].current_hp, "party kept")
@@ -371,6 +400,8 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	var game := _played_game_in_dungeon()
 	var data := SaveSystem.to_dict(game)
 	(data["party"][1] as Dictionary).erase("hp")
+	(data["army"]["champions"][2] as Dictionary).erase("hp")
+	(data["commander"] as Dictionary).erase("hp")
 	(data["collection"] as Dictionary).erase("equipped")
 	(data["collection"] as Dictionary).erase("next_instance")
 	(data["overworld"]["resources"] as Dictionary).erase("wood")
@@ -385,6 +416,8 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	var fresh := _new_game()
 	assert_eq(loaded.party[1].current_hp, loaded.party[1].get_max_hp(), "hero without hp: full HP")
 	assert_eq(loaded.party[0].current_hp, game.party[0].current_hp, "other heroes as saved")
+	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
+	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
 	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_WOOD), fresh.overworld.get_resource(Ids.RESOURCE_WOOD),
@@ -570,3 +603,33 @@ func test_restore_object_keeps_the_id_and_checks_it() -> void:
 	assert_push_error("object id 77 is below 1 or taken")
 	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.party_tile))
 	assert_push_error("object id 0 is below 1 or taken")
+
+
+func test_corrupt_army_or_commander_is_an_error() -> void:
+	var full := SaveSystem.to_dict(_new_game())
+	for case: Array in [
+			["army", [], "'army' must be an object"],
+			["army", {"stacks": 5}, "army.stacks must be a list"],
+			["army", {"stacks": [5]}, "army.stacks[0] must be an object"],
+			["army", {"stacks": [{"type": "joker", "count": 1}]}, "army.stacks[0]: 'joker' is not a creature"],
+			["army", {"stacks": [{"type": "knight", "count": 1}]}, "'knight' is not a creature"],
+			["army", {"stacks": [{"type": "wolf"}]}, "army.stacks[0] needs a 'count'"],
+			["army", {"stacks": [{"type": "wolf", "count": 0}]}, "army.stacks[0].count must be a whole number of at least 1"],
+			["army", {"stacks": [{"type": "wolf", "count": 1}, {"type": "wolf", "count": 2}]}, "'wolf' is listed twice"],
+			["army", {"stacks": ["swordsman", "bowman", "acolyte", "wolf", "goblin", "griffin", "hydra", "dragon"].map(
+				func(id: String) -> Dictionary: return {"type": id, "count": 1})}, "more than 7 stacks"],
+			["army", {"champions": [{"type": "wolf"}]}, "'wolf' is not a champion"],
+			["army", {"champions": [{"type": "mage", "hp": 0}]}, "army.champions[0].hp must be a whole number of at least 1"],
+			["commander", {"type": "mage"}, "commander.type: 'mage' is not a commander"],
+			["commander", {"level": 0}, "commander.level must be a whole number of at least 1"],
+			["commander", {"sp": -1}, "commander.sp"], ["commander", {"kn": 1.5}, "commander.kn"],
+			["commander", {"xp": "9"}, "commander.xp"], ["commander", {"hp": -1}, "commander.hp"]]:
+		var data := full.duplicate(true)
+		data[case[0]] = case[1]
+		_expect_error(data, case[2])
+	var too_healthy := full.duplicate(true)
+	too_healthy["commander"]["hp"] = 9999
+	too_healthy["army"]["champions"][0]["hp"] = 9999
+	var loaded := SaveSystem.from_dict(too_healthy, _content).state
+	assert_eq(loaded.commander.current_hp, 250, "capped at the maximum")
+	assert_eq(loaded.army.champions[0].top_hp, 110)
