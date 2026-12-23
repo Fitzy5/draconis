@@ -1,12 +1,18 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/scenes/ui/pause_menu.gd" id="1_pause"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="2_slots"]
+[ext_resource type="Script" path="res://src/scenes/ui/pause_menu.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="slots"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/play.svg" id="play"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/save.svg" id="save"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/load.svg" id="load"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3
 layer = 50
-script = ExtResource("1_pause")
+script = ExtResource("script")
 
 [node name="Root" type="Control" parent="."]
 visible = false
@@ -16,72 +22,53 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("layer")
 
-[node name="Dim" type="ColorRect" parent="Root"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0, 0, 0, 0.75)
-
-[node name="ButtonsPanel" type="CenterContainer" parent="Root"]
+[node name="ButtonsPanel" parent="Root" instance=ExtResource("panel")]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+layout_mode = 0
+modal = true
+title = "Paused"
+panel_id = &"pause"
 
-[node name="VBox" type="VBoxContainer" parent="Root/ButtonsPanel"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="Title" type="Label" parent="Root/ButtonsPanel/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 44
-text = "Paused"
-horizontal_alignment = 1
-
-[node name="ResumeButton" type="Button" parent="Root/ButtonsPanel/VBox"]
+[node name="ResumeButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Resume"
+icon = ExtResource("play")
 
-[node name="SaveButton" type="Button" parent="Root/ButtonsPanel/VBox"]
+[node name="SaveButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Save"
+icon = ExtResource("save")
 
-[node name="SaveNote" type="Label" parent="Root/ButtonsPanel/VBox"]
+[node name="SaveNote" type="Label" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
-theme_override_colors/font_color = Color(0.9, 0.75, 0.4, 1)
+theme_type_variation = &"MutedLabel"
 text = "Saving is disabled during battles."
 horizontal_alignment = 1
+visible = false
 
-[node name="LoadButton" type="Button" parent="Root/ButtonsPanel/VBox"]
+[node name="LoadButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Load"
+icon = ExtResource("load")
 
-[node name="QuitButton" type="Button" parent="Root/ButtonsPanel/VBox"]
+[node name="QuitButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Quit to Main Menu"
+icon = ExtResource("home")
 
-[node name="SaveLoadMenu" parent="Root" instance=ExtResource("2_slots")]
+[node name="SaveLoadMenu" parent="Root" instance=ExtResource("slots")]
 unique_name_in_owner = true
 visible = false
-layout_mode = 1
+layout_mode = 0
