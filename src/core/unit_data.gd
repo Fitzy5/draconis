@@ -10,6 +10,8 @@ const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does no
 @export var id: StringName ## Unique id across all units, e.g. &"knight". Saves refer to units by it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
 @export var stats: Stats ## Base stats.
+## PNG shown in the UI. Empty or missing = the generic one (Portraits).
+@export_file("*.png") var portrait: String = ""
 @export var attack_damage_type: StringName = Ids.DAMAGE_PHYSICAL ## Damage type of the basic attack.
 @export var attack_power: int = 0 ## "power" in the damage formula for the basic attack (100 = 1x stat).
 ## Damage multiplier per damage type: 0.5 resist, 1.0 normal, 1.5 weak. Missing types are 1.0.

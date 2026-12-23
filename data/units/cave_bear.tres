@@ -22,3 +22,4 @@ mag = 0
 tier = 3
 gold_cost = 250
 weekly_growth = 3
+portrait = "res://art/portraits/cave_bear.png"

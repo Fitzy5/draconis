@@ -26,3 +26,4 @@ ai_profile = &"melee"
 tier = 1
 gold_cost = 30
 weekly_growth = 0
+portrait = "res://art/portraits/goblin.png"

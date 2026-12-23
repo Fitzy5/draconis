@@ -28,3 +28,4 @@ abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall")])
 tier = 1
 gold_cost = 0
 weekly_growth = 0
+portrait = "res://art/portraits/knight.png"
