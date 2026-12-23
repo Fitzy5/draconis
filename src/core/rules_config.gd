@@ -113,6 +113,10 @@ extends Resource
 @export var auto_loss_min: float = 0.0
 @export var auto_loss_max: float = 0.0 ## Below 1, so the winner always has somebody left.
 
+@export_group("Recruiting (phase 2)")
+## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
+@export var growth_interval_days: int = 0
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -250,6 +254,8 @@ func validate() -> PackedStringArray:
 	if auto_loss_min < 0.0 or auto_loss_min > auto_loss_max or auto_loss_max <= 0.0 or auto_loss_max >= 1.0:
 		problems.append("auto losses need 0 <= auto_loss_min <= auto_loss_max, and auto_loss_max between 0 and 1 (got %s, %s)"
 			% [auto_loss_min, auto_loss_max])
+	if growth_interval_days < 1:
+		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	if terrain_costs.is_empty():
 		problems.append("terrain_costs is empty")
 	for terrain: StringName in terrain_costs:

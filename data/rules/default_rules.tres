@@ -58,6 +58,7 @@ auto_loss_scale = 0.5
 auto_loss_exponent = 1.5
 auto_loss_min = 0.02
 auto_loss_max = 0.9
+growth_interval_days = 7
 army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)
