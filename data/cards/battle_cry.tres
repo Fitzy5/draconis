@@ -14,3 +14,5 @@ amount = 3
 stat = &"atk"
 duration_rounds = 2
 allowed_arenas = Array[StringName]([&"overworld"])
+battle_amount = 4
+duration_turns = 3

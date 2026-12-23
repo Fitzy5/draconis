@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"forced_march"
+display_name = "Forced March"
+description = "+3 INI to all allies for 2 of their turns."
+cost = 2
+tier = 2
+effect = &"modify_initiative"
+target = &"all_allies"
+amount = 3
+duration_turns = 2

@@ -197,7 +197,7 @@ func test_forced_victory_writes_hp_gold_loot_and_removes_the_group() -> void:
 	assert_between(loot.card_ids.size(), _content.rules.loot_cards_min, _content.rules.loot_cards_max)
 	assert_eq(game.collection.size(), cards_before + loot.card_ids.size())
 	for i in loot.card_ids.size():
-		assert_true(_content.cards.has_id(loot.card_ids[i]))
+		assert_true((_content.cards.get_by_id(loot.card_ids[i]) as CardData).works_in_v1(), "no v2-only card in v1 loot")
 		assert_eq(game.collection.get_card_id(loot.instance_ids[i]), loot.card_ids[i])
 		assert_true(game.collection.is_equipped(loot.instance_ids[i]))
 	# the group is gone, nothing else changed on the map, the party is where it was

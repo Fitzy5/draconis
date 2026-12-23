@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"stall"
+display_name = "Stall"
+description = "Push an enemy back one full turn."
+cost = 2
+tier = 3
+effect = &"delay"
+target = &"enemy"
