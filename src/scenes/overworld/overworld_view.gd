@@ -3,22 +3,26 @@ extends Node3D
 ## Draws an OverworldState in 3D with placeholder boxes: one coloured tile per terrain, a box per map
 ## object and a marker for the party. It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
+## The party and the objects stand at their float positions (free movement, M13-T2).
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
 ## shows stamina, day, resources and party HP and has the End Day button.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game (starting one if
-## there is none); then stopping on an enemy group emits enemy_group_reached once the walk has ended, and
+## there is none); then walking into an enemy group's zone emits enemy_group_reached once the walk has ended, and
 ## GameManager opens the battle (M5-T4); stopping on a dungeon entrance emits dungeon_entrance_reached and
 ## GameManager opens the dungeon (M6-T1).
 
 ## Sent after the state changed (a move, End Day, a new state shown) so the HUD can refresh.
 signal state_changed
-## The party stopped on an enemy group (sent when the walk animation ends).
+## The party walked into an enemy group's zone (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
-const STEP_SECONDS := 0.18 ## How long the party marker takes for one tile.
+const NO_POINT := Vector2(-1.0, -1.0) ## Returned by point_at_screen when the map is not hit.
+const STEP_SECONDS := 0.18 ## How long the party marker takes for one world unit.
+const WALK_SAMPLE := 0.25 ## The walk and the path line follow the ground in pieces at most this long.
+const PATH_WIDTH := 0.16
 
 ## Terrain look [PLACEHOLDER]: colour and block height.
 const TERRAIN_LOOK: Dictionary[StringName, Dictionary] = {
@@ -55,6 +59,7 @@ var _objects_root: Node3D
 var _object_nodes: Dictionary[int, Node3D] = {}
 var _party_marker: MeshInstance3D
 var _move_tween: Tween
+var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
 
 @onready var camera_rig: OverworldCamera = $OverworldCamera
@@ -79,13 +84,14 @@ static func world_to_tile(position: Vector3) -> Vector2i:
 	return Vector2i(floori(position.x), floori(position.z))
 
 
-## Draws a state. Rebuilds everything, puts the party marker on its tile and centres the camera on it.
+## Draws a state. Rebuilds everything, puts the party marker where the party is and centres the camera on it.
 func show_state(new_state: OverworldState) -> void:
 	state = new_state
 	for child in get_children():
 		if child == _terrain_root or child == _objects_root or child == _party_marker or child == _preview_root:
 			child.queue_free()
 	mouse_input.clear_preview()
+	_arriving = false
 	_build_terrain()
 	_objects_root = Node3D.new()
 	_objects_root.name = "Objects"
@@ -93,7 +99,7 @@ func show_state(new_state: OverworldState) -> void:
 	_party_marker = _make_box(PARTY_SIZE, PARTY_COLOR)
 	_party_marker.name = "Party"
 	add_child(_party_marker)
-	_party_marker.position = _stand_position(state.party_tile, PARTY_SIZE.y)
+	_party_marker.position = _stand_at(state.party_pos, PARTY_SIZE.y)
 	refresh_objects()
 	camera_rig.bounds = Rect2(0.0, 0.0, state.grid.width, state.grid.height)
 	camera_rig.focus_on(_party_marker.position)
@@ -114,37 +120,55 @@ func refresh_objects() -> void:
 		var size: Vector3 = look["size"]
 		var box := _make_box(size, color)
 		_objects_root.add_child(box)
-		box.position = _stand_position(entry["tile"], size.y)
+		box.position = _stand_at(state.get_object_pos(object_id), size.y)
 		_object_nodes[object_id] = box
 
 
-## Walks the party marker along the party_step events of a move and makes the camera follow it.
-## Events of other types are ignored. The state is already final; this only animates.
+## Walks the party marker along the path of a move's party_moved event and makes the camera follow it.
+## Events of other types only decide which signal follows the walk. The state is already final; this only
+## animates.
 func play_events(events: Array[Dictionary]) -> void:
 	if _move_tween != null and _move_tween.is_valid():
 		_move_tween.kill()
-	_move_tween = create_tween()
-	var any_step := false
+	var path := PackedVector2Array()
 	var reached_group := -1
 	var reached_entrance := -1
 	for event in events:
-		if event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
-			reached_group = event["object_id"]
-		if event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
-			reached_entrance = event["object_id"]
-		if event["type"] == OverworldState.EVENT_PARTY_STEP:
-			var tile: Vector2i = event["to"]
-			var goal := _stand_position(tile, PARTY_SIZE.y)
-			_move_tween.tween_property(_party_marker, "position", goal, STEP_SECONDS)
-			any_step = true
-	if any_step:
+		match event["type"]:
+			OverworldState.EVENT_PARTY_MOVED:
+				path = event["path"]
+			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
+				reached_group = event["object_id"]
+			OverworldState.EVENT_OBJECT_REACHED:
+				if event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
+					reached_group = event["object_id"]
+				elif event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
+					reached_entrance = event["object_id"]
+	var points := _ground_points(path)
+	if points.size() >= 2:
+		_move_tween = create_tween()
+		_party_marker.position = _stand_at(points[0], PARTY_SIZE.y)
+		for i in range(1, points.size()):
+			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i], PARTY_SIZE.y),
+				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
-	if reached_group != -1:
-		_move_tween.finished.connect(func() -> void: enemy_group_reached.emit(reached_group))
-	if reached_entrance != -1:
-		_move_tween.finished.connect(func() -> void: dungeon_entrance_reached.emit(reached_entrance))
+		if reached_group != -1:
+			_arriving = true
+			_move_tween.finished.connect(func() -> void:
+				_arriving = false
+				enemy_group_reached.emit(reached_group))
+		if reached_entrance != -1:
+			_arriving = true
+			_move_tween.finished.connect(func() -> void:
+				_arriving = false
+				dungeon_entrance_reached.emit(reached_entrance))
 	refresh_objects()
 	state_changed.emit()
+
+
+## True while the party is walking into an enemy group or a dungeon entrance: no new move until it arrives.
+func is_arriving() -> bool:
+	return _arriving
 
 
 ## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
@@ -156,8 +180,8 @@ func end_day() -> ActionResult:
 	return result
 
 
-## Draws the path preview of an OverworldInput preview: a flat marker per step after the party tile,
-## green while stamina pays for it and red beyond, and the total cost over the target tile.
+## Draws the path preview of an OverworldInput preview: a line along the path, green as far as today's
+## stamina pays for it and red beyond, a ring on the target and the total cost over it.
 ## An empty preview removes the drawing.
 func show_preview(preview: Dictionary) -> void:
 	if _preview_root != null:
@@ -169,37 +193,119 @@ func show_preview(preview: Dictionary) -> void:
 	_preview_root = Node3D.new()
 	_preview_root.name = "PathPreview"
 	add_child(_preview_root)
-	var path: Array[Vector2i] = preview["path"]
-	var affordable: int = preview["affordable_steps"]
-	for i in range(1, path.size()):
-		var color := PREVIEW_REACHABLE if i <= affordable else PREVIEW_UNREACHABLE
-		var marker := _make_box(Vector3(0.6, 0.04, 0.6), color)
-		(marker.mesh.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		(marker.mesh.material as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_preview_root.add_child(marker)
-		marker.position = _stand_position(path[i], 0.04) + Vector3(0.0, 0.02, 0.0)
+	var path: PackedVector2Array = preview["path"]
+	var affordable: PackedVector2Array = preview["affordable"]
+	var beyond := PackedVector2Array([affordable[-1]])
+	beyond.append_array(path.slice(affordable.size() - 1))
+	_draw_line(affordable, PREVIEW_REACHABLE, "Reachable")
+	_draw_line(beyond, PREVIEW_UNREACHABLE, "Beyond")
+	var color := PREVIEW_REACHABLE if preview["reachable"] else PREVIEW_UNREACHABLE
+	var end := path[-1]
+	var ring := MeshInstance3D.new()
+	ring.name = "Target"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.24
+	torus.outer_radius = 0.34
+	torus.material = _preview_material(color)
+	ring.mesh = torus
+	_preview_root.add_child(ring)
+	ring.position = _stand_at(end, 0.0) + Vector3(0.0, 0.06, 0.0)
 	var label := Label3D.new()
-	label.text = "Cost %d" % preview["cost"]
+	label.name = "CostLabel"
+	label.text = "Cost %s" % OverworldHud.format_stamina(preview["cost"])
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 64
 	label.pixel_size = 0.01
 	label.outline_size = 16
-	label.modulate = PREVIEW_REACHABLE if preview["reachable"] else PREVIEW_UNREACHABLE
+	label.modulate = color
 	_preview_root.add_child(label)
-	label.position = _stand_position(preview["tile"], 0.0) + Vector3(0.0, 1.6, 0.0)
+	label.position = _stand_at(end, 0.0) + Vector3(0.0, 1.6, 0.0)
 
 
 ## Tile under a screen position, or (-1, -1) when the ray misses the ground or the map.
 func tile_at_screen(screen_position: Vector2) -> Vector2i:
+	var point := point_at_screen(screen_position)
+	return NO_TILE if point == NO_POINT else OverworldState.tile_of(point)
+
+
+## Ground point (world units) under a screen position: the position of a map object when its box is under
+## the cursor, else where the ray meets the top of the terrain. NO_POINT when it misses the map.
+func point_at_screen(screen_position: Vector2) -> Vector2:
+	if state == null:
+		return NO_POINT
 	var camera := camera_rig.camera
 	var origin := camera.project_ray_origin(screen_position)
 	var direction := camera.project_ray_normal(screen_position)
 	if direction.y >= -0.0001:
-		return NO_TILE
-	var hit := origin + direction * (-origin.y / direction.y)
-	var tile := world_to_tile(hit)
-	return tile if state != null and state.grid.in_bounds(tile) else NO_TILE
+		return NO_POINT
+	var nearest := INF
+	var clicked := -1
+	for object_id: int in _object_nodes:
+		var node := _object_nodes[object_id] as MeshInstance3D
+		var bounds: AABB = node.transform * node.get_aabb()
+		var hit: Variant = bounds.intersects_ray(origin, direction)
+		if hit != null and origin.distance_to(hit) < nearest:
+			nearest = origin.distance_to(hit)
+			clicked = object_id
+	if clicked != -1:
+		return state.get_object_pos(clicked)
+	# Meet the grass height first, then the real height of the tile found there.
+	var point := _ray_at_height(origin, direction, TERRAIN_LOOK[Ids.TERRAIN_GRASS]["height"])
+	if not state.grid.in_bounds(OverworldState.tile_of(point)):
+		return NO_POINT
+	var refined := _ray_at_height(origin, direction, _tile_height(OverworldState.tile_of(point)))
+	return refined if state.grid.in_bounds(OverworldState.tile_of(refined)) else point
+
+
+func _ray_at_height(origin: Vector3, direction: Vector3, height: float) -> Vector2:
+	var hit := origin + direction * ((height - origin.y) / direction.y)
+	return Vector2(hit.x, hit.z)
+
+
+## The path with extra points so no piece is longer than WALK_SAMPLE.
+func _ground_points(path: PackedVector2Array) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in path.size():
+		if i > 0:
+			var pieces := ceili(path[i - 1].distance_to(path[i]) / WALK_SAMPLE)
+			for piece in range(1, pieces):
+				points.append(path[i - 1].lerp(path[i], float(piece) / pieces))
+			if pieces == 0:
+				continue
+		points.append(path[i])
+	return points
+
+
+## A flat ribbon along a path, lying on the ground. Draws nothing for a path without length.
+func _draw_line(path: PackedVector2Array, color: Color, line_name: String) -> void:
+	var points := _ground_points(path)
+	if points.size() < 2:
+		return
+	var line := Node3D.new()
+	line.name = line_name
+	_preview_root.add_child(line)
+	var material := _preview_material(color)
+	for i in range(1, points.size()):
+		var a := _stand_at(points[i - 1], 0.0)
+		var b := _stand_at(points[i], 0.0)
+		var height := maxf(a.y, b.y) + 0.04
+		a.y = height
+		b.y = height
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(PATH_WIDTH, 0.04, a.distance_to(b) + PATH_WIDTH * 0.5)
+		mesh.material = material
+		var piece := MeshInstance3D.new()
+		piece.mesh = mesh
+		line.add_child(piece)
+		piece.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
+
+
+func _preview_material(color: Color) -> StandardMaterial3D:
+	var material := _material(color)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
 
 
 func _build_terrain() -> void:
@@ -231,9 +337,9 @@ func _build_terrain() -> void:
 		_terrain_root.add_child(holder)
 
 
-## Centre of a box of the given height standing on a tile.
-func _stand_position(tile: Vector2i, box_height: float) -> Vector3:
-	return tile_to_world(tile) + Vector3(0.0, _tile_height(tile) + box_height * 0.5, 0.0)
+## Centre of a box of the given height standing on a ground point.
+func _stand_at(point: Vector2, box_height: float) -> Vector3:
+	return Vector3(point.x, _tile_height(OverworldState.tile_of(point)) + box_height * 0.5, point.y)
 
 
 ## Top of the terrain block on a tile (objects stand on it).

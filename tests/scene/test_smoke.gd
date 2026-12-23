@@ -15,6 +15,7 @@ const SEED := 20261218
 const TEST_SAVE_DIR := "user://test_saves_m8_t2"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
+const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_BATTLE_ROUNDS := 50
 
 var _host: Node
@@ -74,14 +75,15 @@ func _press_escape() -> void:
 # --- overworld travel --------------------------------------------------------------------------------------
 
 ## Walks the party to a tile with the overworld's own clicks (preview, then move), pressing End Day on the
-## HUD whenever today's stamina runs out. Returns true once the party stands on the tile.
+## HUD whenever today's stamina runs out. Returns true once the party stands on the tile, or once it walked
+## into an enemy zone on the way (free movement, M13-T2: the battle then starts when the walk ends).
 func _travel_to(target: Vector2i) -> bool:
 	var view := SceneRouter.current as OverworldView
 	var world := GameManager.game.overworld
 	for day in MAX_DAYS:
 		view.mouse_input.click_tile(target) # preview
 		view.mouse_input.click_tile(target) # move as far as today's stamina pays for
-		if world.party_tile == target:
+		if world.party_tile == target or view.is_arriving():
 			return true
 		view.hud.end_day_button.pressed.emit() # out of stamina for today
 		await _settle()
@@ -227,6 +229,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var group := _nearest_group()
 	assert_ne(group, -1, "an enemy group can be reached")
 	var group_tile: Vector2i = game.overworld.objects[group]["tile"]
+	var group_pos := game.overworld.get_object_pos(group)
 	var gold_before := game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_true(await _travel_to(group_tile), "walked to the enemy group")
 	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 6.0, "overworld battle opens")
@@ -235,7 +238,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var rewards := await _win_battle(battle)
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
 	assert_false(game.overworld.objects.has(group), "the group is gone")
-	assert_eq(game.overworld.party_tile, group_tile)
+	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
+		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + rewards.gold, "gold looted")
 	assert_gt(game.collection.size(), 10, "cards looted")
 	assert_false(game.is_party_wiped())
@@ -243,8 +247,15 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	# Into the dungeon.
 	var entrance := _dungeon_entrance()
 	var entrance_tile: Vector2i = game.overworld.objects[entrance]["tile"]
-	assert_true(await _travel_to(entrance_tile), "walked to the dungeon entrance")
-	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 6.0, "dungeon opens")
+	# Free paths do not detour around enemy zones, so groups on the way are fought first (M13-T2).
+	for i in MAX_ROADBLOCKS:
+		assert_true(await _travel_to(entrance_tile), "walked toward the dungeon entrance")
+		await wait_until(func() -> bool:
+			return SceneRouter.current is CombatView or SceneRouter.current is DungeonView, 30.0, "arrived")
+		if not SceneRouter.current is CombatView:
+			break
+		await _win_battle(SceneRouter.current as CombatView)
+		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	await wait_physics_frames(2)

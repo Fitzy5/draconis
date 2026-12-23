@@ -190,7 +190,7 @@ matching scene task, weeks of a game that does not run. So:
    `Grid.footprint_tiles`, `Deck.start_cycle`, ...). Nothing v1 calls changes meaning, so **every v1 test keeps
    passing unchanged** and the game stays playable after every PR.
 2. **Scene tasks switch over.** M11-T1 / M11-T2 move the combat scene and `GameState`'s battle flow to `BattleState`;
-   M13-T2 moves the overworld scene to free movement. After that the v1 path is unused but still compiles.
+   M13-T2 moved the overworld scene to free movement. After that the v1 path is unused but still compiles.
 3. **M14-T1 deletes v1**: the classes, methods, data folders and tests marked "v1, removed in M14-T1" below,
    listed one by one in its PR with the reason (ROADMAP 4b.3 "superseded rules"). It also bumps `SAVE_VERSION` to 2.
 
