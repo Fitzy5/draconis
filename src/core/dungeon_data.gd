@@ -47,7 +47,8 @@ var start_yaw: float = 0.0
 var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here is floor).
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
-## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float}, in file order.
+## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float} and, when the
+## file has it, "army" (EnemyArmy), in file order.
 var encounters: Array[Dictionary] = []
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
@@ -323,4 +324,11 @@ func _read_encounters(value: Variant) -> void:
 		if cell_to_world(cell).distance_to(start_position()) < radius + START_CLEARANCE:
 			errors.append("encounter '%s' zone reaches the start" % encounter_id)
 			continue
-		encounters.append({"id": encounter_id, "cell": cell, "enemies": enemy_ids, "radius": radius})
+		var encounter := {"id": encounter_id, "cell": cell, "enemies": enemy_ids, "radius": radius}
+		if raw.has(EnemyArmy.KEY):
+			var problem := EnemyArmy.check(raw[EnemyArmy.KEY])
+			if not problem.is_empty():
+				errors.append("encounter '%s': %s" % [encounter_id, problem])
+				continue
+			encounter[EnemyArmy.KEY] = raw[EnemyArmy.KEY]
+		encounters.append(encounter)

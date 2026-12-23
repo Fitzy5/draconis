@@ -293,15 +293,9 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	var config := BattleState.Setup.new()
 	var source := SOURCE_OVERWORLD if location == Location.OVERWORLD else SOURCE_DUNGEON
 	config.arena = Ids.ARENA_OVERWORLD if source == SOURCE_OVERWORLD else Ids.ARENA_DUNGEON
-	var counts: Dictionary[StringName, int] = {} # keeps the order ids first appear in
-	for enemy_id in enemy_ids:
-		if not content.units.has_id(enemy_id):
-			push_error("GameState.begin_battle: unknown enemy unit '%s'" % enemy_id)
-			return null
-		counts[enemy_id] = counts.get(enemy_id, 0) + 1
-	for enemy_id: StringName in counts:
-		config.enemies.append(StackState.from_type(-1, content.units.get_by_id(enemy_id) as UnitTypeData,
-			Ids.SIDE_ENEMY, counts[enemy_id]))
+	config.enemies = make_enemy_stacks(enemy_ids, content)
+	if config.enemies.is_empty() and not enemy_ids.is_empty():
+		return null
 	config.commander = commander
 	config.commander_anchor = commander_anchor
 	config.placements = placements
@@ -315,6 +309,22 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 		return null
 	pending_encounter = {"source": source, "id": source_id}
 	return config
+
+
+## Enemy stacks for a v2 battle: each id is one creature, and an id listed several times is one stack of
+## that many, in the order ids first appear. Empty (with push_error) when an id is not a unit type.
+static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) -> Array[StackState]:
+	var stacks: Array[StackState] = []
+	var counts: Dictionary[StringName, int] = {} # keeps the order ids first appear in
+	for enemy_id in enemy_ids:
+		if not content.units.has_id(enemy_id):
+			push_error("GameState.begin_battle: unknown enemy unit '%s'" % enemy_id)
+			return []
+		counts[enemy_id] = counts.get(enemy_id, 0) + 1
+	for enemy_id: StringName in counts:
+		stacks.append(StackState.from_type(-1, content.units.get_by_id(enemy_id) as UnitTypeData,
+			Ids.SIDE_ENEMY, counts[enemy_id]))
+	return stacks
 
 
 ## Writes a finished v2 battle back and clears pending_encounter. Every deployed stack gets the count it has
