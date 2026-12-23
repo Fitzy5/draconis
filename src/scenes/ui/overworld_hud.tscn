@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
 
 [node name="OverworldHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -88,12 +89,57 @@ horizontal_alignment = 1
 [node name="PartyLabel" type="Label" parent="."]
 unique_name_in_owner = true
 offset_left = 12.0
-offset_top = 52.0
+offset_top = 180.0
 offset_right = 240.0
-offset_bottom = 220.0
+offset_bottom = 348.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 text = "Party"
+
+[node name="CommanderPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+offset_left = 12.0
+offset_top = 52.0
+offset_right = 260.0
+offset_bottom = 164.0
+mouse_filter = 2
+theme = ExtResource("4_theme")
+
+[node name="Row" type="HBoxContainer" parent="CommanderPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="CommanderPortrait" type="TextureRect" parent="CommanderPanel/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Lines" type="VBoxContainer" parent="CommanderPanel/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+
+[node name="CommanderLevelLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelTitle"
+text = "Level 1"
+
+[node name="CommanderHpLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "HP"
+
+[node name="CommanderStaminaLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Stamina"
 
 [node name="Panels" type="Control" parent="."]
 unique_name_in_owner = true
