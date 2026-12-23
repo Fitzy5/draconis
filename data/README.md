@@ -345,10 +345,10 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T3 (done) | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | `cycle_cap_time` (250); hand size reuses `hand_size` |
 | M10-T5 | `ability_sp_cap` (5) |
-| M10-T7 | auto-combat loss scale, exponent, min and max (4b.4.9) |
+| M10-T7 (done) | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2) |
 | M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
-| M12-T3 | `growth_interval_days` (7) |
+| M12-T3 (done) | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 (done) | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2); v1 `terrain_costs` gains `road` = 1 so v1 tile movement still loads the map. `food_per_stack_per_day` moves to M14-T1 (4b.4.10) |
 
 ### Overworld maps v2 (M13-T1)

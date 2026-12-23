@@ -13,6 +13,7 @@ extends RefCounted
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},                     (M10-T3)
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0}, (M10-T3)
+##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},   (M12-T3)
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y],
@@ -30,13 +31,15 @@ extends RefCounted
 ## [PLACEHOLDER] default party at full HP and starter cards (GameState.default_hero_ids /
 ## default_starter_cards), the default map with its party start, start resources and objects, a full day of
 ## stamina, day 1, location overworld (dungeon when there is a "dungeon" block), and an Rng seeded with 0. The
-## default army, champions and commander come from the rules (starter_army, starter_champions, starter_commander).
+## default army, champions and commander come from the rules (starter_army, starter_champions, starter_commander),
+## and the base has a new game's stock for sale (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a hero, champion or commander without "hp" has full HP (a
 ## stack without a "count" is an error); "equipped" missing = every card equipped; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
 ## stands at the layout's start; "entrance_tile" missing = the party tile; "party_pos" missing = the centre
 ## of the party tile (and "party_tile" missing with a "party_pos" = the tile under it); an object without
 ## "pos" stands on its tile centre; an Rng without "state" starts
-## at its seed. A file without "version" is read as the current version.
+## at its seed. A file without "version" is read as the current version. A "last_growth_day" after the saved day
+## counts as the saved day.
 ##
 ## Corrupt files: invalid JSON, a field of the wrong type or out of range, an unknown id, a version newer
 ## than SAVE_VERSION, a map or dungeon that does not load, or objects/positions that do not fit the map
@@ -117,6 +120,10 @@ static func to_dict(state: GameState) -> Dictionary:
 			"sp": state.commander.spell_power,
 			"kn": state.commander.knowledge,
 			"hp": state.commander.current_hp,
+		},
+		"recruiting": {
+			"available": _to_json_value(state.recruiting.available),
+			"last_growth_day": state.recruiting.last_growth_day,
 		},
 		"collection": {
 			"cards": cards,
@@ -297,6 +304,7 @@ class _Reader:
 		_read_commander(_block(data, "commander", ""), state)
 		_read_collection(_block(data, "collection", ""), state)
 		_read_overworld(world_data, state)
+		_read_recruiting(_block(data, "recruiting", ""), state)
 		_read_location(data, state)
 		_read_rng(_block(data, "rng", ""), state)
 		return state if errors.is_empty() else null
@@ -371,6 +379,19 @@ class _Reader:
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
+
+	## Read after the overworld: last_growth_day is capped at the saved day.
+	func _read_recruiting(data: Dictionary, state: GameState) -> void:
+		var available := _block(data, "available", "recruiting")
+		for key: Variant in available:
+			var type_id := StringName(str(key))
+			var definition := _content.units.get_by_id(type_id) as UnitTypeData
+			if definition == null or definition.kind != Ids.UNIT_KIND_CREATURE:
+				errors.append("recruiting.available: '%s' is not a creature" % key)
+				continue
+			state.recruiting.available[type_id] = _int(available, key, 0, 0, "recruiting.available")
+		state.recruiting.last_growth_day = mini(
+			_int(data, "last_growth_day", state.recruiting.last_growth_day, 1, "recruiting"), state.overworld.day)
 
 	## The usable entries of army.<key> as {"type": UnitTypeData, "raw": the saved entry, "where": its name}.
 	## An entry that is not an object, or whose type is unknown, of another kind or listed twice, is an error.
