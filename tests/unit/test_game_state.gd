@@ -89,6 +89,21 @@ func test_new_game_refuses_bad_input() -> void:
 	assert_push_error("unknown card 'joker'")
 
 
+
+## Content that failed to load (none, no errors listed, or several) is refused with a readable message,
+## not a format-string script error (camilo's New Game log, 2026-12-18).
+func test_new_game_refuses_content_that_did_not_load() -> void:
+	var cards := GameState.default_starter_cards(_content)
+	var heroes := GameState.default_hero_ids(_content)
+	assert_null(GameState.new_game(null, heroes, cards, 1))
+	assert_push_error("content did not load")
+	var broken := Content.new()
+	broken.errors.append("rules: missing")
+	broken.errors.append("units: bad file")
+	assert_null(GameState.new_game(broken, heroes, cards, 1))
+	assert_push_error("content did not load: rules: missing; units: bad file")
+	assert_engine_error_count(0, "no script error while reporting bad content")
+
 # --- begin_encounter ---
 
 func test_encounter_setup_carries_party_hp_cards_and_rng() -> void:
