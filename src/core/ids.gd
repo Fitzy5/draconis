@@ -90,6 +90,27 @@ const MAP_OBJECT_TYPES: Array[StringName] = [
 # Stack stats (ROADMAP 4b.4.1). ATK, DEF, MOV and RNG reuse the v1 ids above; INI is new.
 const STAT_INI := &"ini" # INI: how often a stack acts on the timeline
 const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
+## Not a stat with a base value: only modifiers use it. Their multipliers are the stack's "+/- % damage" (4b.4.2).
+const STAT_DAMAGE_PCT := &"damage_pct"
+## What a modifier or a status effect may change on a stack.
+const STACK_MODIFIERS: Array[StringName] = [
+	STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_DAMAGE_PCT,
+]
+
+# Card effects and targets of the v2 battle (4b.4.6, M10-T4): the v1 ones plus these. A card that uses a new one
+# cannot be played in a v1 battle.
+const EFFECT_DAMAGE_PCT := &"damage_pct" # +X% / -X% damage dealt for N turns
+const EFFECT_MODIFY_INITIATIVE := &"modify_initiative" # +X / -X INI for N turns
+const EFFECT_ACT_NOW := &"act_now" # the unit acts next
+const EFFECT_DELAY := &"delay" # the unit is pushed back one full interval
+const BATTLE_CARD_EFFECTS: Array[StringName] = [
+	EFFECT_MODIFY_STAT, EFFECT_HEAL, EFFECT_DAMAGE, EFFECT_DRAW,
+	EFFECT_DAMAGE_PCT, EFFECT_MODIFY_INITIATIVE, EFFECT_ACT_NOW, EFFECT_DELAY,
+]
+const TARGET_AREA := &"area" # every stack touching a square centred on a chosen tile, friends too
+const BATTLE_CARD_TARGETS: Array[StringName] = [
+	TARGET_ALLY, TARGET_ENEMY, TARGET_ALL_ALLIES, TARGET_ALL_ENEMIES, TARGET_NONE, TARGET_AREA,
+]
 
 # What a UnitTypeData describes.
 const UNIT_KIND_CREATURE := &"creature" # recruitable, lives in stacks

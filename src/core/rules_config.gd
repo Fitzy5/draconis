@@ -29,6 +29,8 @@ extends Resource
 @export var deploy_slots_dungeon: int = 0
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
+## Safety cap (4b.4.4, M10-T4): a card cycle ends after this many timeline units even if a stack has not acted.
+@export var cycle_cap_time: float = 0.0
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
@@ -165,7 +167,7 @@ func validate() -> PackedStringArray:
 	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "stack_atk_weight", "stack_mod_min",
+			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "cycle_cap_time", "stack_atk_weight", "stack_mod_min",
 			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])

@@ -8,7 +8,8 @@ extends RefCounted
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
 ## Deck only moves cards and spends energy. What a card does is CardEffects' job.
-## Owned by CombatState from M3-T3.
+## Owned by CombatState from M3-T3, and by BattleState in the v2 battle, which deals a hand per cycle instead
+## (start_cycle) and leaves what a card does to BattleCards.
 
 const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, energy (left after paying)
 
@@ -141,5 +142,9 @@ func _reshuffle(rng: Rng) -> bool:
 ## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
 ## here, so it carries between the commander's turns inside one cycle).
 func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: Deck.start_cycle (done in M10-T4) %d %s %s" % [max_energy, rules, rng])
+	if rules == null or rng == null:
+		push_error("Deck.start_cycle: rules and rng are required (got %s %s)" % [rules, rng])
+		return
+	discard_hand()
+	draw(rules.hand_size, rng)
+	energy = maxi(max_energy, 0)

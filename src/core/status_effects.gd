@@ -4,7 +4,7 @@ extends RefCounted
 ## (apply, apply_defend) or in battle rounds (apply_for_rounds, used by cards and abilities).
 ## Each UnitState (v1) and StackState (v2) owns one StatusEffects (`statuses`). The owner is passed in as a
 ## parameter instead of stored, so there is no reference cycle. It is typed RefCounted because it may be
-## either class; anything else is refused. Legal stats are Ids.STATS for a UnitState, Ids.STACK_STATS for a
+## either class; anything else is refused. Legal stats are Ids.STATS for a UnitState, Ids.STACK_MODIFIERS for a
 ## StackState.
 ## An active effect is applied as a stat modifier on the owner (UnitState.set_modifier with
 ## source = effect kind), so removing the effect restores the stat exactly.
@@ -40,7 +40,7 @@ const DEFEND := &"defend"
 class Effect:
 	extends RefCounted
 	var kind: StringName ## Identity for the refresh rule, e.g. &"atk_up" or DEFEND.
-	var stats: Array[StringName] = [] ## Stats changed (Ids.STATS or Ids.STACK_STATS), all by the same add and mult.
+	var stats: Array[StringName] = [] ## Stats changed (Ids.STATS or Ids.STACK_MODIFIERS), all by the same add and mult.
 	var add: int = 0 ## Added to each stat.
 	var mult: float = 1.0 ## Multiplies each stat.
 	var turns_left: int = 0 ## Owner's turns still covered. At 0 it ends when the owner's next turn starts.
@@ -265,7 +265,7 @@ func _put(owner: RefCounted, kind: StringName, stats: Array[StringName], add: in
 
 ## The stats an effect may change on this owner.
 static func _legal_stats(owner: RefCounted) -> Array[StringName]:
-	return Ids.STACK_STATS if owner is StackState else Ids.STATS
+	return Ids.STACK_MODIFIERS if owner is StackState else Ids.STATS
 
 
 func _index_of(kind: StringName) -> int:
