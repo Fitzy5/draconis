@@ -27,3 +27,4 @@ attack_power = 100
 resistances = Dictionary[StringName, float]({
 &"fire": 1.5
 })
+portrait = "res://art/portraits/goblin.png"

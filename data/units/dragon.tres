@@ -26,3 +26,4 @@ resistances = Dictionary[StringName, float]({
 tier = 5
 gold_cost = 2500
 weekly_growth = 1
+portrait = "res://art/portraits/dragon.png"
