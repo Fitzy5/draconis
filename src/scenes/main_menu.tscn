@@ -1,6 +1,12 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/scenes/main_menu.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/main_menu.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
+[ext_resource type="Script" path="res://src/scenes/ui/map_backdrop.gd" id="backdrop"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/play.svg" id="play"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/plus.svg" id="plus"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/power.svg" id="power"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -9,74 +15,64 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1")
+mouse_filter = 2
+script = ExtResource("script")
 
-[node name="Backdrop" type="ColorRect" parent="."]
+[node name="Backdrop" type="Node3D" parent="."]
+script = ExtResource("backdrop")
+
+[node name="Layer" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.07, 0.08, 0.12, 1)
+mouse_filter = 2
+script = ExtResource("layer")
 
-[node name="CenterContainer" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="MenuPanel" parent="Layer" instance=ExtResource("panel")]
+unique_name_in_owner = true
+layout_mode = 0
+closable = false
+title = "Draconis"
+panel_id = &"main_menu"
 
-[node name="VBox" type="VBoxContainer" parent="CenterContainer"]
+[node name="Subtitle" type="Label" parent="Layer/MenuPanel/VBox/Body"]
 layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="Title" type="Label" parent="CenterContainer/VBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 56
-text = "Draconis"
-horizontal_alignment = 1
-
-[node name="Subtitle" type="Label" parent="CenterContainer/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.68, 0.75, 1)
+theme_type_variation = &"MutedLabel"
 text = "[PLACEHOLDER] title"
 horizontal_alignment = 1
 
-[node name="Spacer" type="Control" parent="CenterContainer/VBox"]
-custom_minimum_size = Vector2(0, 16)
-layout_mode = 2
-
-[node name="ContinueButton" type="Button" parent="CenterContainer/VBox"]
+[node name="ContinueButton" type="Button" parent="Layer/MenuPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 48)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Continue"
+icon = ExtResource("play")
 
-[node name="ContinueInfo" type="Label" parent="CenterContainer/VBox"]
+[node name="ContinueInfo" type="Label" parent="Layer/MenuPanel/VBox/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.68, 0.75, 1)
+theme_type_variation = &"MutedLabel"
 horizontal_alignment = 1
 
-[node name="NewGameButton" type="Button" parent="CenterContainer/VBox"]
+[node name="NewGameButton" type="Button" parent="Layer/MenuPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 48)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "New Game"
+icon = ExtResource("plus")
 
-[node name="QuitButton" type="Button" parent="CenterContainer/VBox"]
+[node name="QuitButton" type="Button" parent="Layer/MenuPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(260, 48)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Quit"
+icon = ExtResource("power")
 
-[node name="Status" type="Label" parent="CenterContainer/VBox"]
+[node name="Status" type="Label" parent="Layer/MenuPanel/VBox/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.55, 0.45, 1)
 horizontal_alignment = 1
+autowrap_mode = 3

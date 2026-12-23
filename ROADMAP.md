@@ -1003,7 +1003,7 @@ detail.
 | Trees, rocks | [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) |
 | Dragon | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0, FBX): flying, attack, hit and death clips. No idle or walk, so it hovers with the flying clip |
 | Wolf, horse | [Quaternius Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) (CC0, glTF, 12 animals; confirm both are in it when importing) |
-| Bear, griffin, hydra | An improved model built from simple parts in the same colours. Free models exist but need a credit (CC-BY); use them only if camilo allows it |
+| Bear, griffin, hydra | An improved model built from simple parts in the same colours. Public domain only (camilo, 2026-12-23): no CC-BY models. Possible CC0 starting points are in the asset list named in M15-T2 |
 | Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
 | UI | Floating panels with one Godot theme: dark, slightly see-through, rounded, thin gold border, one readable font, the M11-T7 portraits. Rules in 4c.8 |

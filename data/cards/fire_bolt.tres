@@ -12,3 +12,5 @@ effect = &"damage"
 target = &"enemy"
 amount = 8
 damage_type = &"fire"
+battle_amount = 10
+per_sp = 4

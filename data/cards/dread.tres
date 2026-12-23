@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"dread"
+display_name = "Dread"
+description = "All enemies deal 20% less damage for 2 of their turns."
+cost = 2
+tier = 2
+effect = &"damage_pct"
+target = &"all_enemies"
+amount = -20
+duration_turns = 2

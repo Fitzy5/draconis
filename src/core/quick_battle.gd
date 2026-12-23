@@ -61,9 +61,11 @@ func build(content: Content) -> CombatState:
 	if card_copies > 0:
 		config.cards = content.cards
 		config.collection = CardCollection.new()
-		for card_id in content.cards.get_ids():
+		for card: CardData in content.cards.get_all():
+			if not card.works_in_v1():
+				continue
 			for i in card_copies:
-				config.collection.add_card(card_id)
+				config.collection.add_card(card.id)
 	var state := CombatState.new()
 	if not state.setup(config):
 		errors.append("CombatState.setup refused this battle (see the error log)")

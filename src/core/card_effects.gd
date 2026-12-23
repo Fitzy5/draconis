@@ -17,7 +17,8 @@ extends RefCounted
 ## - draw: draws `amount` cards from CombatState.deck (fewer if the piles run out).
 ## Targets: "ally" / "enemy" = one living unit of the user's side / the other side (chosen by id);
 ## "all_allies" / "all_enemies" = every living unit of that side; "none" = no unit. For targets that need
-## no choice the target id is ignored. Cards are used by the heroes' side, only during a hero's turn.
+## no choice the target id is ignored. A definition that needs the v2 battle (EffectData.works_in_v1) is refused
+## with ERR_INVALID_ACTION. Cards are used by the heroes' side, only during a hero's turn.
 
 const NO_TARGET := -1 ## Target id to pass when the definition needs no choice.
 
@@ -118,6 +119,8 @@ static func status_kind(definition: EffectData) -> StringName:
 
 ## Arena, target and (for draw) deck checks shared by cards and abilities.
 static func _check_use(definition: EffectData, state: CombatState, side: StringName, target_id: int) -> ActionResult:
+	if not definition.works_in_v1():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	if not definition.is_allowed_in(state.arena):
 		return ActionResult.failure(ActionResult.ERR_ARENA_BLOCKED)
 	if definition.needs_target_choice() and not valid_targets(definition, state, side).has(target_id):

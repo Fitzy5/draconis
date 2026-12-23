@@ -1,0 +1,153 @@
+class_name BattleInput
+extends Node
+## Mouse and key input for a v2 battle (M11-T1). It only reads BattleState through its queries and sends
+## CombatAction objects to apply_action(); rules stay in BattleState.
+##
+## Until the enemy AI for stacks exists (M10-T6), whoever is at the mouse plays both sides: every turn,
+## blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
+## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
+## the click), left click a red enemy to attack it, Space waits, F defends.
+
+signal message(text: String) ## Short feedback line for the hint bar.
+
+const NO_SPOT := Vector2i(-1, -1)
+
+var view: BattleView
+var _hovered := NO_SPOT ## Hovered move destination (an anchor).
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if view == null or view.state == null:
+		return
+	if event is InputEventMouseMotion:
+		var point: Variant = view.ground_point(event.position)
+		if point != null:
+			hover_point(point)
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if click_screen(event.position):
+			get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_SPACE:
+				end_turn_with(CombatAction.WAIT)
+				get_viewport().set_input_as_handled()
+			KEY_F:
+				end_turn_with(CombatAction.DEFEND)
+				get_viewport().set_input_as_handled()
+
+
+## The unit that can take orders now: the active one, while nothing is animating. Otherwise null.
+func ready_unit() -> StackState:
+	if view.state == null or view.state.is_battle_over or view.grid_view.is_animating():
+		return null
+	return view.state.get_active_stack()
+
+
+## A left click at a screen position: on a unit's capsule it means that unit (unless it is the active one,
+## whose own capsule may hide a tile it can step to), otherwise the ground under the mouse.
+func click_screen(screen_position: Vector2) -> bool:
+	var unit := ready_unit()
+	if unit == null:
+		return false
+	var unit_id := view.unit_at(screen_position)
+	if unit_id != BattleGridView.NO_UNIT and unit_id != unit.unit_id:
+		return click_unit(unit_id)
+	var point: Variant = view.ground_point(screen_position)
+	return point != null and click_point(point)
+
+
+## A click on the ground: attacks the enemy standing there, or moves there.
+func click_point(point: Vector3) -> bool:
+	var unit := ready_unit()
+	if unit == null:
+		return false
+	var other := view.state.get_stack_at(BattleGridView.world_to_tile(point))
+	if other != null and other != unit:
+		return click_unit(other.unit_id)
+	var anchor := spot_for_point(point)
+	if anchor == NO_SPOT:
+		return false
+	return _send(CombatAction.move(unit.unit_id, anchor))
+
+
+## A click on a unit: attacks it when it is an enemy in reach.
+func click_unit(unit_id: int) -> bool:
+	var unit := ready_unit()
+	if unit == null:
+		return false
+	var other: StackState = view.state.stacks.get(unit_id)
+	if other == null or other.side == unit.side:
+		return false
+	if not view.state.get_attack_targets(unit.unit_id).has(unit_id):
+		message.emit("%s is out of range" % other.type.display_name)
+		return false
+	return _send(CombatAction.attack(unit.unit_id, unit_id))
+
+
+func end_turn_with(action_type: StringName) -> bool:
+	var unit := ready_unit()
+	if unit == null:
+		return false
+	match action_type:
+		CombatAction.WAIT:
+			return _send(CombatAction.wait(unit.unit_id))
+		CombatAction.DEFEND:
+			return _send(CombatAction.defend(unit.unit_id))
+	push_error("BattleInput.end_turn_with: %s does not end a turn here" % action_type)
+	return false
+
+
+## The anchor the active unit would move to for a point on the ground, or NO_SPOT.
+func spot_for_point(point: Vector3) -> Vector2i:
+	var unit := ready_unit()
+	if unit == null:
+		return NO_SPOT
+	return BattleGridView.anchor_for_point(point, _reachable_anchors(unit), unit.type.size)
+
+
+func hover_point(point: Vector3) -> void:
+	var spot := spot_for_point(point)
+	if spot != _hovered:
+		_hovered = spot
+		refresh()
+
+
+## Redraws the overlays and the hint for the current state.
+func refresh() -> void:
+	if view == null or view.state == null:
+		return
+	var state := view.state
+	var unit := ready_unit()
+	if unit == null:
+		view.grid_view.clear_highlights()
+		return
+	var covered: Dictionary[Vector2i, bool] = {}
+	for anchor in _reachable_anchors(unit):
+		for tile in state.grid.footprint_tiles(anchor, unit.type.size):
+			covered[tile] = true
+	var reachable: Array[Vector2i] = []
+	reachable.assign(covered.keys())
+	reachable.sort()
+	var targets: Array[StackState] = []
+	for unit_id in state.get_attack_targets(unit.unit_id):
+		targets.append(state.stacks[unit_id])
+	var path: Array[Vector2i] = []
+	if _hovered != NO_SPOT:
+		path = state.get_move_path(unit.unit_id, _hovered)
+	view.grid_view.show_highlights(unit, reachable, targets, path)
+
+
+func _reachable_anchors(unit: StackState) -> Array[Vector2i]:
+	var anchors: Array[Vector2i] = []
+	anchors.assign(view.state.get_reachable_anchors(unit.unit_id).keys())
+	anchors.sort()
+	return anchors
+
+
+func _send(action: CombatAction) -> bool:
+	_hovered = NO_SPOT
+	var result := view.state.apply_action(action)
+	if not result.ok:
+		message.emit("Cannot do that: %s" % result.error)
+	refresh()
+	return result.ok

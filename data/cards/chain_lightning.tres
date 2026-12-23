@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"chain_lightning"
+display_name = "Chain Lightning"
+description = "Deal 12 lightning damage to an enemy, plus 4 per Spell Power. The 2 nearest other enemies take half."
+cost = 3
+tier = 3
+effect = &"damage"
+target = &"enemy"
+amount = 12
+per_sp = 4
+damage_type = &"lightning"
+chain_count = 2
+chain_percent = 50

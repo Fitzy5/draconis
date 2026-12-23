@@ -1,6 +1,6 @@
 class_name SaveLoadMenu
-extends Control
-## The save slot list (M7-T2), shown by the pause menu in one of two modes:
+extends FloatingPanel
+## The save slot list (M7-T2; a floating panel since M20-T2), shown by the pause menu in one of two modes:
 ##   SAVE: a click on an empty slot writes the game there; a slot that already holds a save asks for a second
 ##         click before it is overwritten. Every slot is disabled while saving is not allowed (in battle).
 ##   LOAD: a click on a slot with a good save loads it (GameManager.load_game opens its scene). Empty and
@@ -19,13 +19,13 @@ var mode: Mode = Mode.SAVE
 ## Slot that asked "click again to overwrite" (0 when none).
 var _confirm_slot := 0
 
-@onready var title_label: Label = %Title
 @onready var slot_list: VBoxContainer = %SlotList
 @onready var status_label: Label = %Status
 @onready var back_button: Button = %BackButton
 
 
 func _ready() -> void:
+	super._ready()
 	back_button.pressed.connect(func() -> void: back_pressed.emit())
 
 
@@ -35,12 +35,12 @@ func open(new_mode: Mode) -> void:
 	_confirm_slot = 0
 	status_label.text = ""
 	refresh()
-	show()
+	open_panel()
 
 
 ## Updates the slot buttons from the files (one button per slot, made once).
 func refresh() -> void:
-	title_label.text = "Save Game" if mode == Mode.SAVE else "Load Game"
+	title = "Save Game" if mode == Mode.SAVE else "Load Game"
 	var count := GameManager.get_save_slot_count()
 	while slot_list.get_child_count() > count:
 		var extra := slot_list.get_child(slot_list.get_child_count() - 1)

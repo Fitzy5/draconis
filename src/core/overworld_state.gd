@@ -62,7 +62,7 @@ var nav: OverworldNav ## v2 cost field and paths, built from terrain by setup_ma
 var _nav_rules: RulesConfig ## The rules setup_map was given (enemy zone radius for v2 paths).
 var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAINS.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
-## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of EnemyData ids).
+## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of EnemyData ids), optional "army" (EnemyArmy).
 ## dungeon_entrance: "dungeon_id". card_pickup: "card_id". town: none.
 ## Add objects with add_object so they are checked.
 var objects: Dictionary[int, Dictionary] = {}
@@ -496,6 +496,8 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 		Ids.OBJECT_ENEMY_GROUP:
 			if typeof(fields.get("enemies")) != TYPE_ARRAY or (fields["enemies"] as Array).is_empty():
 				return "needs a non-empty 'enemies' array"
+			if fields.has(EnemyArmy.KEY):
+				return EnemyArmy.check(fields[EnemyArmy.KEY])
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			if String(fields.get("dungeon_id", "")) == "":
 				return "needs a 'dungeon_id'"

@@ -14,12 +14,19 @@ extends RefCounted
 ##
 ## Turn: Timeline.next_unit -> StatusEffects.on_owner_turn_start -> at most one MOVE -> (commander
 ## only: any number of cards it has energy for) -> one of ATTACK, ABILITY, DEFEND, WAIT, or (champion)
-## a slotted card. WAIT puts the unit half an interval later on the timeline instead of ending the cycle.
+## a slotted card. WAIT puts the unit half an interval later on the timeline.
 ## ABILITY is refused (ERR_INVALID_ACTION) until M10-T5 gives unit types their v2 abilities.
-## Cycle (4b.4.4): when every living player creature stack and champion on the grid has had a turn since
-## the last reroll, or `cycle_cap_time` passed, the hand rerolls and energy refills (M10-T4).
-## Commander down: no more commander cards this battle; the army fights on. Defeat = every player
-## unit, the commander included, is down. Checked when a turn ends.
+## Cycle (4b.4.4, M10-T4): start() deals the first hand and fills the energy. When every living player creature
+## stack and champion on the grid has had a turn since the last reroll, the hand is discarded, a new one is drawn
+## and energy goes back to the commander's maximum. Checked whenever a turn ends, so a stack that falls stops
+## holding the cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is
+## the only player unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the last reroll starts
+## with a reroll. Unspent energy stays for the commander's next turn in the same cycle and is lost at the reroll.
+## Cards: play_card() on the commander's turn, as often as energy allows; it is neither the move nor the action.
+## What a card does is BattleCards' job.
+## Commander down: no more commander cards this battle (cycles go on, but the deck is not dealt again); the army
+## fights on. Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that
+## fells the last enemy or the commander ends the turn at once.
 ##
 ## Attack: Damage.resolve_stack_attack (shots, retaliation). A multi_strike unit's melee attack hits every
 ## adjacent enemy, the chosen one first, then by unit id; each may strike back, and the attack stops if the
@@ -32,7 +39,11 @@ signal event_added(event: Dictionary)
 ## anchors), attacked (unit_id, target_id, hit = true, crit, amount, shot), damaged (unit_id, amount = HP really
 ## lost, hp = the stack's total HP left), went_down, defended, waited, turn_ended, battle_ended (outcome).
 ## An attack and its retaliation are resolved together, so a listener should show the numbers in the events:
-## the stacks already hold the final values. New ones (fields):
+## the stacks already hold the final values. Card events (M10-T4): hand_drawn (cycle, discarded, instance_ids,
+## energy) at the start and after every cycle_ended; card_played (unit_id, instance_id, card_id, cost, energy =
+## left after paying, target_id and target_tile, -1 / (-1, -1) when not chosen), then its effects: status_added
+## (unit_id, kind, stat, add, mult, turns), healed (unit_id, amount, hp, revived, count), damaged, cards_drawn
+## (count, instance_ids). New ones (fields):
 const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
 const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, crit, amount
@@ -42,8 +53,6 @@ const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or nex
 const AUTO_ANCHOR := Vector2i(-1, -1)
 ## The commander's unit id in every battle.
 const COMMANDER_UNIT_ID := 1
-## "% damage" product when no such effect exists: damage_pct effects arrive with the v2 cards (M10-T4).
-const NEUTRAL_DAMAGE_PCT := 1.0
 
 
 ## Where one deployed army unit starts.
@@ -92,7 +101,8 @@ var active_unit_id: int = -1
 var active_has_moved: bool = false
 var is_battle_over: bool = false
 var outcome: StringName = &"" ## Ids.SIDE_HERO (victory) or Ids.SIDE_ENEMY (defeat) once the battle is over.
-var cycle: int = 1 ## Current card cycle (M10-T4).
+var cycle: int = 1 ## Current card cycle, from 1.
+var cycle_started_at: float = 0.0 ## Timeline time of the last reroll.
 var event_log: Array[Dictionary] = []
 var deck: Deck = null ## Commander's deck; null in a battle without cards.
 var rng: Rng
@@ -101,6 +111,7 @@ var rules: RulesConfig
 
 var _is_set_up: bool = false
 var _is_started: bool = false
+var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -152,8 +163,8 @@ func setup(config: Setup) -> bool:
 	return true
 
 
-## battle_started, puts every unit on the timeline (one Rng roll each, in unit id order), starts the first
-## turn. Fails, changing nothing, if the battle was not set up (also a push_error), already started or over.
+## battle_started, puts every unit on the timeline (one Rng roll each, in unit id order), deals the first hand,
+## starts the first turn. Fails, changing nothing, if the battle was not set up (also a push_error), already started or over.
 func start() -> ActionResult:
 	if not _is_set_up:
 		push_error("BattleState.start: call setup() first")
@@ -168,6 +179,7 @@ func start() -> ActionResult:
 	_emit({"type": CombatState.EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
 	for id in ids:
 		timeline.add_unit(id, stacks[id].side, stacks[id].get_stat(Ids.STAT_INI), rng, rules)
+	_deal_hand()
 	_next_turn()
 	return _finish_call()
 
@@ -248,15 +260,47 @@ func check_card_turn() -> StringName:
 	return ActionResult.ERR_NONE
 
 
-## Plays a commander card on the commander's turn (M10-T4). `target_tile` is for area cards.
-## Refused with check_card_turn()'s error while cards are locked, changing nothing.
-func play_card(instance_id: int, target_id: int = -1, target_tile := Vector2i(-1, -1)) -> ActionResult:
-	var locked := check_card_turn()
-	if locked != ActionResult.ERR_NONE:
-		return ActionResult.failure(locked)
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: BattleState.play_card (done in M10-T4) %d %d %s" % [instance_id, target_id, target_tile])
-	return null
+## Plays a card from the commander's hand on the commander's turn: pays its cost, moves it to the discard pile,
+## then applies its effect with the commander's SP. `target_id` is for cards aimed at one unit, `target_tile`
+## (the centre of the square) for area cards; both are ignored by cards that do not need them.
+## Rejected with check_card()'s error, changing nothing.
+func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
+		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
+	var error := check_card(instance_id, target_id, target_tile)
+	if error != ActionResult.ERR_NONE:
+		return ActionResult.failure(error)
+	_pending = []
+	var card := deck.get_card(instance_id)
+	var spent: Dictionary = deck.spend(instance_id).events[0]
+	_emit({"type": CombatState.EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
+		"card_id": card.id, "cost": spent["cost"], "energy": spent["energy"],
+		"target_id": target_id if card.needs_target_choice() else BattleCards.NO_TARGET,
+		"target_tile": target_tile if card.needs_tile_choice() else BattleCards.NO_TILE})
+	for event: Dictionary in BattleCards.apply_card(self, card, commander.spell_power, target_id, target_tile):
+		_emit(event)
+	if is_commander_down() or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty():
+		_end_turn(false)
+	return _finish_call()
+
+
+## Error a play_card() call would get now (ERR_NONE when it would be played), the first that applies:
+## check_card_turn()'s; ERR_NOT_IN_HAND; ERR_INVALID_ACTION (the v2 battle cannot use this card);
+## ERR_ARENA_BLOCKED; ERR_INVALID_TARGET; ERR_NOT_ENOUGH_ENERGY. Reads state only.
+func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
+		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
+	return BattleCards.check_card(self, instance_id, target_id, target_tile)
+
+
+## Living player units that still need a turn before the cycle ends, ascending: creature stacks and champions,
+## or the commander when it is the only one left. For the HUD ("waiting for ...").
+func get_cycle_waiting() -> Array[int]:
+	var counted: Array[int] = []
+	for stack: StackState in get_stacks_on_side(Ids.SIDE_HERO):
+		if stack.unit_id != commander_unit_id:
+			counted.append(stack.unit_id)
+	if counted.is_empty() and not is_commander_down():
+		counted.append(commander_unit_id)
+	return counted.filter(func(id: int) -> bool: return not _had_turn.has(id))
 
 
 ## The unit whose turn it is, or null before the start and once the battle is over.
@@ -375,12 +419,15 @@ func get_result() -> Result:
 func _next_turn() -> void:
 	active_unit_id = timeline.next_unit()
 	active_has_moved = false
+	if timeline.now - cycle_started_at >= rules.cycle_cap_time - Timeline.TIE_EPSILON:
+		_end_cycle()
 	var stack := stacks[active_unit_id]
 	stack.clear_retaliation()
 	_emit({"type": CombatState.EVENT_TURN_STARTED, "unit_id": active_unit_id, "time": timeline.now})
 	for kind: StringName in stack.statuses.on_owner_turn_start(stack):
 		_emit({"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
-	_sync_initiative(stack)
+	if sync_initiative(stack):
+		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
 
 
 ## Ends the active unit's turn, then starts the next one or ends the battle when a side has nobody left.
@@ -397,6 +444,9 @@ func _end_turn(waited: bool) -> void:
 				timeline.wait(unit_id, rules)
 			else:
 				timeline.end_turn(unit_id, rules)
+		_had_turn[unit_id] = true
+		if get_cycle_waiting().is_empty():
+			_end_cycle()
 		_next_turn()
 		return
 	is_battle_over = true
@@ -408,13 +458,44 @@ func _end_turn(waited: bool) -> void:
 	_emit({"type": CombatState.EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
+## Ends the cycle and starts the next one with a new hand and full energy.
+func _end_cycle() -> void:
+	_emit({"type": EVENT_CYCLE_ENDED, "cycle": cycle})
+	cycle += 1
+	cycle_started_at = timeline.now
+	_had_turn.clear()
+	_deal_hand()
+
+
+## The hand and energy of the current cycle. Nothing without a deck or once the commander is down.
+func _deal_hand() -> void:
+	if deck == null or is_commander_down():
+		return
+	var discarded := deck.hand.duplicate()
+	deck.start_cycle(commander.get_max_energy(rules), rules, rng)
+	_emit({"type": CombatState.EVENT_HAND_DRAWN, "cycle": cycle, "discarded": discarded,
+		"instance_ids": deck.hand.duplicate(), "energy": deck.energy})
+
+
+# --- For BattleCards ------------------------------------------------------------------------
+# These change the battle but log nothing: BattleCards returns the events and BattleState logs them.
+
 ## Tells the timeline when a unit's INI is not the one it is running on (an effect started or ended).
-func _sync_initiative(stack: StackState) -> void:
+## Returns true when the timeline changed.
+func sync_initiative(stack: StackState) -> bool:
 	var ini := maxi(stack.get_stat(Ids.STAT_INI), 1)
 	if timeline.get_ini(stack.unit_id) == ini:
-		return
+		return false
 	timeline.set_initiative(stack.unit_id, ini)
-	_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
+	return true
+
+
+## Takes `amount` off a stack's total HP. Returns the events (damaged, creatures_killed, went_down); a stack
+## that falls leaves the timeline.
+func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
+	var before := stack.get_total_hp()
+	var killed := stack.take_damage(amount)
+	return _damage_events(stack, before - stack.get_total_hp(), killed)
 
 
 # --- Attacks --------------------------------------------------------------------------------
@@ -436,7 +517,7 @@ func _strike(attacker: StackState, target: StackState) -> void:
 	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target),
-		has_adjacent_enemy(attacker), NEUTRAL_DAMAGE_PCT, NEUTRAL_DAMAGE_PCT, rng, rules)
+		has_adjacent_enemy(attacker), attacker.get_damage_multiplier(), target.get_damage_multiplier(), rng, rules)
 	_emit({"type": CombatState.EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
 	_report_damage(target, target_hp - target.get_total_hp(), hit.killed)
@@ -446,14 +527,22 @@ func _strike(attacker: StackState, target: StackState) -> void:
 		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
 
 
-## Events for damage already taken; a stack that fell leaves the timeline.
 func _report_damage(stack: StackState, lost: int, killed: int) -> void:
-	_emit({"type": CombatState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()})
+	for event: Dictionary in _damage_events(stack, lost, killed):
+		_emit(event)
+
+
+## Events for damage already taken; a stack that fell leaves the timeline.
+func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictionary]:
+	var events: Array[Dictionary] = [
+		{"type": CombatState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()}]
 	if killed > 0:
-		_emit({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed, "count": stack.count})
+		events.append({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed,
+			"count": stack.count})
 	if stack.is_dead():
 		timeline.remove_unit(stack.unit_id)
-		_emit({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+		events.append({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+	return events
 
 
 # --- Helpers --------------------------------------------------------------------------------
