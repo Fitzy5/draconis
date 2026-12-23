@@ -89,7 +89,7 @@ func test_party_is_a_rider_that_stands_on_the_ground_after_walking() -> void:
 	var result := _view.state.move_party_to(goal)
 	assert_true(result.ok)
 	_view.play_events(result.events)
-	await wait_seconds(OverworldView.STEP_SECONDS * 0.4)
+	_view._process(0.1) # one frame of the walk, however fast this machine is
 	assert_gt(rider.position.y, 0.0, "bobs while walking")
 	await wait_seconds(OverworldView.STEP_SECONDS + 0.3)
 	assert_eq(rider.position.y, 0.0, "still when standing")
