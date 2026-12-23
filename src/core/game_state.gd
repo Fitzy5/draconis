@@ -20,10 +20,16 @@ extends RefCounted
 ##      and on a victory the gold, 1 to 2 random loot cards and the removal of the enemy group.
 ##      A defeat changes HP only. Either way pending_encounter is cleared.
 ##   cancel_encounter() drops a pending battle that could not be started.
+##
+## v2 battle handoff (M10-T3, used by the scenes from M11-T2): begin_battle() -> BattleState.Setup from the army,
+## the champions and the commander; apply_battle_result() writes a BattleState.Result back. Same pending_encounter,
+## loot cards and removal of the enemy group as v1. `army` and `commander` are saved; `party` stays for v1.
 
 enum Location { OVERWORLD, DUNGEON }
 
 var party: Array[UnitState] = [] ## Heroes, by ascending unit id (1..max_party_size).
+var army := Army.new() ## v2: creature stacks and champions (M10-T3).
+var commander: CommanderState ## v2: the player's hero (M10-T3). Set by new_game().
 var collection := CardCollection.new()
 var overworld := OverworldState.new()
 var dungeon: DungeonState ## null while on the overworld.
@@ -47,14 +53,15 @@ class Loot:
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
 
 
-## A fresh game: the party from `hero_ids` (in order, unit ids 1, 2, ...), the starter cards (all equipped),
+## A fresh game: the party from `hero_ids` (in order, unit ids 1, 2, ...), the v2 starter army, champions and
+## commander from the rules (starter_army, starter_champions, starter_commander), the starter cards (all equipped),
 ## the map (`map_data`, or the default map when null) with its start resources, a full day of stamina, and
 ## the Rng seeded with `seed_value`. Returns null (with push_error) on unknown ids, an empty or too big party,
 ## or a map that does not load.
 static func new_game(content: Content, hero_ids: Array[StringName], starter_card_ids: Array[StringName],
 		seed_value: int, map_data: OverworldMapData = null) -> GameState:
 	if content == null or not content.is_valid():
-		push_error("GameState.new_game: content did not load: %s" % ([] if content == null else content.errors))
+		push_error("GameState.new_game: content did not load: %s" % ("no content" if content == null else "; ".join(content.errors)))
 		return null
 	if hero_ids.is_empty() or hero_ids.size() > content.rules.max_party_size:
 		push_error("GameState.new_game: party must have 1 to %d heroes (got %d)" % [
@@ -81,6 +88,8 @@ static func new_game(content: Content, hero_ids: Array[StringName], starter_card
 	game.overworld.stamina = content.rules.stamina_per_day
 	for i in hero_ids.size():
 		game.party.append(UnitState.from_data(i + 1, content.heroes.get_by_id(hero_ids[i]), Ids.SIDE_HERO))
+	if not game._add_starter_army(content):
+		return null
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
 	game.rng.set_seed(seed_value)
@@ -116,19 +125,9 @@ func begin_encounter(source_id: Variant, enemy_ids: Array[StringName], content: 
 		push_error("GameState.begin_encounter: no enemies")
 		return null
 	var source := SOURCE_OVERWORLD if location == Location.OVERWORLD else SOURCE_DUNGEON
-	if source == SOURCE_OVERWORLD:
-		if typeof(source_id) != TYPE_INT or not overworld.objects.has(source_id) \
-				or overworld.objects[source_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
-			push_error("GameState.begin_encounter: %s is not an enemy group on the overworld" % [source_id])
-			return null
-	elif dungeon == null:
-		push_error("GameState.begin_encounter: location is DUNGEON but there is no dungeon")
-		return null
-	elif typeof(source_id) != TYPE_STRING_NAME and typeof(source_id) != TYPE_STRING:
-		push_error("GameState.begin_encounter: a dungeon encounter needs a StringName id (got %s)" % [source_id])
-		return null
-	elif dungeon.is_encounter_defeated(StringName(source_id)):
-		push_error("GameState.begin_encounter: dungeon encounter '%s' is already defeated" % source_id)
+	var problem := _check_battle_source(source_id)
+	if not problem.is_empty():
+		push_error("GameState.begin_encounter: " + problem)
 		return null
 	var config := CombatState.Setup.new()
 	config.arena = Ids.ARENA_OVERWORLD if source == SOURCE_OVERWORLD else Ids.ARENA_DUNGEON
@@ -254,18 +253,93 @@ func apply_combat_result(result: CombatState.Result, content: Content) -> Loot:
 	if result.outcome == Ids.SIDE_HERO:
 		for enemy: EnemyData in result.defeated_enemies:
 			loot.gold += enemy.gold_reward
-		overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
-		var card_ids := content.cards.get_ids()
-		if not card_ids.is_empty():
-			var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
-			for i in count:
-				var card_id := card_ids[rng.roll(0, card_ids.size() - 1)]
-				loot.card_ids.append(card_id)
-				loot.instance_ids.append(collection.add_card(card_id))
-		if pending_encounter["source"] == SOURCE_OVERWORLD:
-			overworld.remove_object(pending_encounter["id"])
-		elif dungeon != null:
-			dungeon.mark_encounter_defeated(StringName(pending_encounter["id"]))
+		_collect_victory(loot, content)
+	pending_encounter.clear()
+	return loot
+
+
+## Builds the v2 battle (M10-T3) for an enemy group (overworld object id, int) or a dungeon encounter
+## (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
+## deployed stacks and champions, each a unit of this game's army; the commander always fights, at
+## `commander_anchor` (BattleState picks the place by default). Each enemy id is one creature: the same id
+## listed several times is one stack of that many. The battle uses the equipped cards and this game's Rng.
+## Returns null (with push_error) and records nothing when a battle is already pending, the source is not a
+## battle, an enemy id is unknown, a placement is not from the army, or BattleState.check_setup() refuses the
+## deployment.
+func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: Array[BattleState.Placement],
+		content: Content, commander_anchor := BattleState.AUTO_ANCHOR) -> BattleState.Setup:
+	if content == null or not content.is_valid():
+		push_error("GameState.begin_battle: content did not load")
+		return null
+	if not pending_encounter.is_empty():
+		push_error("GameState.begin_battle: a battle is already pending: %s" % pending_encounter)
+		return null
+	var problem := _check_battle_source(source_id)
+	if not problem.is_empty():
+		push_error("GameState.begin_battle: " + problem)
+		return null
+	for placement in placements:
+		if placement == null or not (army.stacks.has(placement.source) or army.champions.has(placement.source)):
+			push_error("GameState.begin_battle: a deployed unit is not in the army")
+			return null
+	var config := BattleState.Setup.new()
+	var source := SOURCE_OVERWORLD if location == Location.OVERWORLD else SOURCE_DUNGEON
+	config.arena = Ids.ARENA_OVERWORLD if source == SOURCE_OVERWORLD else Ids.ARENA_DUNGEON
+	var counts: Dictionary[StringName, int] = {} # keeps the order ids first appear in
+	for enemy_id in enemy_ids:
+		if not content.units.has_id(enemy_id):
+			push_error("GameState.begin_battle: unknown enemy unit '%s'" % enemy_id)
+			return null
+		counts[enemy_id] = counts.get(enemy_id, 0) + 1
+	for enemy_id: StringName in counts:
+		config.enemies.append(StackState.from_type(-1, content.units.get_by_id(enemy_id) as UnitTypeData,
+			Ids.SIDE_ENEMY, counts[enemy_id]))
+	config.commander = commander
+	config.commander_anchor = commander_anchor
+	config.placements = placements
+	config.rng = rng
+	config.rules = content.rules
+	config.collection = collection
+	config.cards = content.cards
+	problem = BattleState.check_setup(config)
+	if not problem.is_empty():
+		push_error("GameState.begin_battle: " + problem)
+		return null
+	pending_encounter = {"source": source, "id": source_id}
+	return config
+
+
+## Writes a finished v2 battle back and clears pending_encounter. Every deployed stack gets the count it has
+## left (top creature healed; 0 = the stack is gone from the army) and every deployed champion its HP, at least
+## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
+## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
+## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group, as in v1.
+## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
+func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
+	if pending_encounter.is_empty():
+		push_error("GameState.apply_battle_result: no battle is pending")
+		return null
+	if result == null or content == null:
+		push_error("GameState.apply_battle_result: needs a result and the content")
+		return null
+	var victory := result.outcome == Ids.SIDE_HERO
+	for type_id: StringName in result.counts_left:
+		if not army.set_creature_count(type_id, result.counts_left[type_id]):
+			push_error("GameState.apply_battle_result: no stack of '%s' in the army" % type_id)
+	for type_id: StringName in result.champion_hp:
+		var champion := army.get_champion(type_id)
+		if champion == null:
+			push_error("GameState.apply_battle_result: no champion '%s' in the army" % type_id)
+			continue
+		champion.top_hp = clampi(result.champion_hp[type_id], 1, champion.type.hp)
+	commander.current_hp = clampi(result.commander_hp, 1 if victory else 0, commander.get_max_hp(content.rules))
+	var loot := Loot.new()
+	if victory:
+		var beaten_cost := 0
+		for enemy: StackState in result.defeated_enemies:
+			beaten_cost += enemy.type.gold_cost * enemy.start_count
+		loot.gold = roundi(content.rules.battle_gold_fraction * beaten_cost)
+		_collect_victory(loot, content)
 	pending_encounter.clear()
 	return loot
 
@@ -280,4 +354,53 @@ func is_party_wiped() -> bool:
 	for hero in party:
 		if not hero.is_down:
 			return false
+	return true
+
+
+## Adds loot.gold, rolls the loot cards (count, then each card from the whole catalog in id order) into `loot`
+## and the collection, and removes the beaten enemy group or marks the dungeon encounter.
+func _collect_victory(loot: Loot, content: Content) -> void:
+	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
+	var card_ids := content.cards.get_ids()
+	if not card_ids.is_empty():
+		var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
+		for i in count:
+			var card_id := card_ids[rng.roll(0, card_ids.size() - 1)]
+			loot.card_ids.append(card_id)
+			loot.instance_ids.append(collection.add_card(card_id))
+	if pending_encounter["source"] == SOURCE_OVERWORLD:
+		overworld.remove_object(pending_encounter["id"])
+	elif dungeon != null:
+		dungeon.mark_encounter_defeated(StringName(pending_encounter["id"]))
+
+
+## Why `source_id` is not a battle the party can start where it is now. Empty = it is.
+func _check_battle_source(source_id: Variant) -> String:
+	if location == Location.OVERWORLD:
+		if typeof(source_id) != TYPE_INT or not overworld.objects.has(source_id) \
+				or overworld.objects[source_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
+			return "%s is not an enemy group on the overworld" % [source_id]
+	elif dungeon == null:
+		return "location is DUNGEON but there is no dungeon"
+	elif typeof(source_id) != TYPE_STRING_NAME and typeof(source_id) != TYPE_STRING:
+		return "a dungeon encounter needs a StringName id (got %s)" % [source_id]
+	elif dungeon.is_encounter_defeated(StringName(source_id)):
+		return "dungeon encounter '%s' is already defeated" % source_id
+	return ""
+
+
+## Fills `army` and `commander` from the rules' starter_* fields. False (with push_error) when one is not in
+## the units catalog.
+func _add_starter_army(content: Content) -> bool:
+	var problems := content.check_starter_units()
+	if not problems.is_empty():
+		push_error("GameState.new_game: " + "; ".join(problems))
+		return false
+	for type_id: StringName in content.rules.starter_army:
+		army.add_creatures(content.units.get_by_id(type_id) as UnitTypeData, content.rules.starter_army[type_id],
+			content.rules)
+	for type_id in content.rules.starter_champions:
+		army.add_champion(content.units.get_by_id(type_id) as UnitTypeData)
+	commander = CommanderState.create(content.units.get_by_id(content.rules.starter_commander) as UnitTypeData,
+		content.rules)
 	return true

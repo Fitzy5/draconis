@@ -27,3 +27,4 @@ resistances = Dictionary[StringName, float]({
 &"ice": 1.5
 })
 abilities = Array[ExtResource("3_ability")]([ExtResource("4_volley")])
+portrait = "res://art/portraits/archer.png"

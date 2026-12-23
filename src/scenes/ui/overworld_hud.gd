@@ -53,7 +53,7 @@ func refresh() -> void:
 		return
 	var state := view.state
 	var per_day: int = view.rules.stamina_per_day if view.rules != null else state.stamina
-	stamina_label.text = "Stamina %d / %d" % [state.stamina, per_day]
+	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
 	day_label.text = "Day %d" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
@@ -71,6 +71,12 @@ func _on_end_day_pressed() -> void:
 		show_message("Cannot end the day")
 		return
 	show_message(describe_day_events(result.events))
+
+
+## Stamina for display, to one decimal: 17.55 -> "17.6", 4.0 -> "4".
+static func format_stamina(value: float) -> String:
+	var rounded := snappedf(value, 0.1)
+	return "%d" % roundi(rounded) if is_equal_approx(rounded, roundf(rounded)) else "%.1f" % rounded
 
 
 ## One line per hero: "Knight 32 / 40", or "Knight down".

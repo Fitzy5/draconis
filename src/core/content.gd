@@ -57,7 +57,8 @@ func is_valid() -> bool:
 
 
 ## Problems with the rules' starter army and champions against the units catalog (empty = fine):
-## every starter_army id must be a creature type, every starter_champions id a champion type.
+## every starter_army id must be a creature type, every starter_champions id a champion type and
+## starter_commander the commander type.
 func check_starter_units() -> PackedStringArray:
 	var problems := PackedStringArray()
 	for type_id: StringName in rules.starter_army:
@@ -66,6 +67,8 @@ func check_starter_units() -> PackedStringArray:
 	for type_id: StringName in rules.starter_champions:
 		if not _unit_is_kind(type_id, Ids.UNIT_KIND_CHAMPION):
 			problems.append("starter_champions: '%s' is not a champion in the units catalog" % type_id)
+	if not _unit_is_kind(rules.starter_commander, Ids.UNIT_KIND_COMMANDER):
+		problems.append("starter_commander: '%s' is not a commander in the units catalog" % rules.starter_commander)
 	return problems
 
 

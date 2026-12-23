@@ -20,6 +20,11 @@ combat_grid_overworld = Vector2i(10, 8)
 combat_grid_dungeon = Vector2i(6, 5)
 flee_stamina_cost = 2
 timeline_scale = 1000.0
+deploy_slots_overworld = 5
+deploy_slots_dungeon = 3
+deploy_columns = 3
+max_dungeon_unit_size = 2
+battle_gold_fraction = 0.15
 hand_size = 5
 energy_per_round = 3
 starter_card_count = 10
@@ -58,6 +63,12 @@ starter_army = Dictionary[StringName, int]({
 &"acolyte": 10
 })
 starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
+starter_commander = &"commander"
+commander_start_spell_power = 2
+commander_start_knowledge = 2
+commander_hp_per_level = 20
+energy_base = 3
+energy_per_knowledge = 2
 stack_atk_weight = 0.05
 stack_mod_min = 0.3
 stack_mod_max = 3.0

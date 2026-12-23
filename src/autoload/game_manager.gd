@@ -71,17 +71,18 @@ func end_game() -> void:
 	_message = ""
 
 
-## Called by the overworld view when the party stops on an enemy group. Builds the battle from the group
+## Called by the overworld view when the party walks into an enemy group's zone. Builds the battle from the group
 ## and the party (current HP, cards, the game's Rng), starts it and opens the combat scene.
 ## Returns the battle, or null (nothing changes) when there is no game, a battle is running, the party is
-## not on that group's tile, or the battle could not be set up.
+## not within that group's zone (RulesConfig.enemy_zone_radius), or the battle could not be set up.
 func start_overworld_battle(object_id: int) -> CombatState:
 	if game == null or combat != null:
 		push_error("GameManager.start_overworld_battle: no game, or a battle is already running")
 		return null
 	var enemy_ids := game.get_enemy_group(object_id)
-	if enemy_ids.is_empty() or game.overworld.objects[object_id]["tile"] != game.overworld.party_tile:
-		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d" % object_id)
+	var reach := get_content().rules.enemy_zone_radius + 0.001
+	if enemy_ids.is_empty() or game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) > reach:
+		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d (or in its zone)" % object_id)
 		return null
 	var setup := game.begin_encounter(object_id, enemy_ids, get_content())
 	if setup == null:

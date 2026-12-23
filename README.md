@@ -13,7 +13,7 @@ Verified with the Linux headless binary: `godot --headless --path . --quit` exit
 
 1. Install the Godot 4 standard build.
 2. Project Manager -> Import -> select `project.godot`.
-3. Press F5. The main menu shows a "New Game" button (does nothing yet).
+3. Press F5. The main menu opens (New Game, Continue, Quit).
 
 ### Troubleshooting (Windows)
 
@@ -21,6 +21,11 @@ If Godot says "Error starting the editor" (or "assets must be imported first") w
 the project folder is probably not writable for the normal user account (Godot must create a `.godot`
 cache folder there). Fix: run Godot as administrator once, or move the project to a folder you own.
 Deleting the project's `.godot` folder and trying again is also safe.
+
+If the game fails after a `git pull` with errors like `Could not find type "StackState"` or
+`Identifier "UnitTypeData" not declared` (new `class_name` scripts), Godot's local class list in `.godot`
+is out of date. Open the project in the editor once so it rescans (or run
+`godot --headless --path . --import`), then run again. Deleting `.godot` also works.
 
 ## Checks
 

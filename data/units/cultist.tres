@@ -27,3 +27,4 @@ ai_profile = &"ranged"
 tier = 1
 gold_cost = 45
 weekly_growth = 0
+portrait = "res://art/portraits/cultist.png"

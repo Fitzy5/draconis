@@ -25,6 +25,9 @@ extends Resource
 @export var damage_type: StringName = Ids.DAMAGE_PHYSICAL ## One of Ids.DAMAGE_TYPES.
 @export var mag: int = 0 ## Champions only: replaces the commander's SP in their slotted card formulas.
 
+## PNG shown in the UI. Empty or missing = the generic one (Portraits).
+@export_file("*.png") var portrait: String = ""
+
 @export_group("Traits and abilities")
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.

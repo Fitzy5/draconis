@@ -23,3 +23,4 @@ traits = Array[StringName]([&"multi_strike", &"no_retaliation"])
 tier = 4
 gold_cost = 1200
 weekly_growth = 1
+portrait = "res://art/portraits/hydra.png"
