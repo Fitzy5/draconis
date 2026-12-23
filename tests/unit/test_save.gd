@@ -89,6 +89,9 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.spell_power = 4
 	game.commander.knowledge = 3
 	game.commander.current_hp = 271
+	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
+	world.add_resource(Ids.RESOURCE_GOLD, 180)
+	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
 	# A day passes (food eaten), then some stamina is spent and dice are rolled.
 	assert_true(world.end_day(game.party, _content.rules).ok)
 	world.stamina = 13
@@ -150,6 +153,9 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
 		original.commander.knowledge, original.commander.current_hp], "commander")
+	# Recruiting (M12-T3).
+	assert_eq(loaded.recruiting.available, original.recruiting.available, "creatures for sale")
+	assert_eq(loaded.recruiting.last_growth_day, original.recruiting.last_growth_day, "last growth day")
 	# Cards.
 	assert_eq(loaded.collection.get_instance_ids(), original.collection.get_instance_ids(), "owned instance ids")
 	for instance_id in original.collection.get_instance_ids():
@@ -213,7 +219,7 @@ func test_dict_has_version_and_every_section() -> void:
 	var game := _played_game_in_dungeon()
 	var data := SaveSystem.to_dict(game)
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
-	for key in ["location", "party", "army", "commander", "collection", "overworld", "dungeon", "rng"]:
+	for key in ["location", "party", "army", "commander", "recruiting", "collection", "overworld", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
 	assert_eq(data["overworld"]["map"], "overworld_01", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
@@ -360,7 +366,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 	var game := _played_game_in_dungeon()
 	var fresh := _new_game(SaveSystem.DEFAULT_SEED)
 	var full := SaveSystem.to_dict(game)
-	for key in ["version", "location", "party", "army", "commander", "collection", "overworld", "rng"]:
+	for key in ["version", "location", "party", "army", "commander", "recruiting", "collection", "overworld", "rng"]:
 		var data := full.duplicate(true)
 		data.erase(key)
 		var result := SaveSystem.from_dict(data, _content)
@@ -380,6 +386,9 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 			"commander":
 				assert_eq([loaded.commander.level, loaded.commander.current_hp], [1, 250], "a new commander")
 				assert_eq(loaded.army.find_stack(&"swordsman").count, 17, "army kept")
+			"recruiting":
+				assert_eq(loaded.recruiting.available, fresh.recruiting.available, "a new game's stock")
+				assert_eq(loaded.army.find_stack(&"skirmisher").count, 4, "army kept")
 			"collection":
 				assert_eq(loaded.collection.get_instance_ids(), fresh.collection.get_instance_ids(), "starter cards")
 				assert_eq(loaded.party[0].current_hp, game.party[0].current_hp, "party kept")
@@ -603,6 +612,44 @@ func test_restore_object_keeps_the_id_and_checks_it() -> void:
 	assert_push_error("object id 77 is below 1 or taken")
 	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.party_tile))
 	assert_push_error("object id 0 is below 1 or taken")
+
+
+func test_recruiting_stock_and_growth_day_survive_a_save() -> void:
+	var game := _new_game()
+	game.overworld.day = 17
+	assert_true(game.recruiting.on_new_day(17, _content.units, _content.rules))
+	game.recruiting.available[&"dragon"] = 0 # sold out stays sold out
+	var loaded := _round_trip(game)
+	_assert_same_game(loaded, game)
+	assert_eq(loaded.recruiting.last_growth_day, 15)
+	assert_eq(loaded.recruiting.available[&"swordsman"], 36, "three weeks of 12")
+	assert_eq(loaded.recruiting.available[&"dragon"], 0)
+	assert_false(loaded.recruiting.on_new_day(21, _content.units, _content.rules), "the calendar carries on")
+	assert_true(loaded.recruiting.on_new_day(22, _content.units, _content.rules))
+
+
+func test_missing_or_late_recruiting_fields() -> void:
+	var data := SaveSystem.to_dict(_new_game())
+	data["recruiting"] = {"available": {"bowman": 3}, "last_growth_day": 50}
+	var loaded := SaveSystem.from_dict(data, _content).state
+	assert_eq(loaded.recruiting.available[&"bowman"], 3)
+	assert_eq(loaded.recruiting.available[&"swordsman"], 12, "a type not listed: the starting stock")
+	assert_eq(loaded.recruiting.last_growth_day, 1, "never after the saved day")
+
+
+func test_corrupt_recruiting_is_an_error() -> void:
+	var full := SaveSystem.to_dict(_new_game())
+	for case: Array in [
+			[[], "'recruiting' must be an object"],
+			[{"available": 5}, "recruiting.available must be an object"],
+			[{"available": {"joker": 1}}, "recruiting.available: 'joker' is not a creature"],
+			[{"available": {"knight": 1}}, "recruiting.available: 'knight' is not a creature"],
+			[{"available": {"bowman": -1}}, "recruiting.available.bowman must be a whole number of at least 0"],
+			[{"available": {"bowman": "3"}}, "recruiting.available.bowman"],
+			[{"last_growth_day": 0}, "recruiting.last_growth_day must be a whole number of at least 1"]]:
+		var data := full.duplicate(true)
+		data["recruiting"] = case[0]
+		_expect_error(data, case[1])
 
 
 func test_corrupt_army_or_commander_is_an_error() -> void:
