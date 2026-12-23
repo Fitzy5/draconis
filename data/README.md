@@ -345,7 +345,7 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T3 (done) | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | `cycle_cap_time` (250); hand size reuses `hand_size` |
 | M10-T5 | `ability_sp_cap` (5) |
-| M10-T7 | auto-combat loss scale, exponent, min and max (4b.4.9) |
+| M10-T7 (done) | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2) |
 | M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
 | M12-T3 (done) | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
