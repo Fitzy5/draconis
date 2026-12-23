@@ -233,7 +233,7 @@ Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list
 ```
 
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
-`enemy_group` (`enemies`: enemy ids), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none).
+`enemy_group` (`enemies`: enemy ids for the v1 battle; optional `army`: `{unit id: count}`, the size of the group in the v2 battle), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none).
 
 ## Dungeons: `data/dungeons/*.json`
 
@@ -249,7 +249,7 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}` (optional) | enemies standing in the dungeon (M6-T2). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 6x5 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `enemies/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` for the v2 battle (optional) | enemies standing in the dungeon (M6-T2). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 6x5 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `enemies/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it
 returns the party to the overworld entrance). The outer border must be all wall, every floor cell must be

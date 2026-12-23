@@ -237,8 +237,8 @@ func cancel_encounter() -> void:
 ## removes the defeated enemy group or marks the dungeon encounter. Clears pending_encounter.
 ## Every party hero listed in the result gets that HP (clamped to 0..max HP); 0 HP = down.
 ## Victory: gold = sum of the defeated enemies' gold_reward; a card count rolled from loot_cards_min to
-## loot_cards_max, each card picked from the whole card catalog (id order) with this game's Rng and added
-## (equipped) to the collection; the enemy group is removed from the map. Defeat: HP only.
+## loot_cards_max, each card picked from the cards the v1 battle can play (EffectData.works_in_v1, id order;
+## until M14-T1) with this game's Rng and added (equipped) to the collection; the enemy group is removed from the map. Defeat: HP only.
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_combat_result(result: CombatState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -257,7 +257,11 @@ func apply_combat_result(result: CombatState.Result, content: Content) -> Loot:
 	if result.outcome == Ids.SIDE_HERO:
 		for enemy: EnemyData in result.defeated_enemies:
 			loot.gold += enemy.gold_reward
-		_collect_victory(loot, content)
+		var v1_pool: Array[StringName] = []
+		for card: CardData in content.cards.get_all():
+			if card.works_in_v1():
+				v1_pool.append(card.id)
+		_collect_victory(loot, content, v1_pool)
 	pending_encounter.clear()
 	return loot
 
@@ -289,15 +293,9 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	var config := BattleState.Setup.new()
 	var source := SOURCE_OVERWORLD if location == Location.OVERWORLD else SOURCE_DUNGEON
 	config.arena = Ids.ARENA_OVERWORLD if source == SOURCE_OVERWORLD else Ids.ARENA_DUNGEON
-	var counts: Dictionary[StringName, int] = {} # keeps the order ids first appear in
-	for enemy_id in enemy_ids:
-		if not content.units.has_id(enemy_id):
-			push_error("GameState.begin_battle: unknown enemy unit '%s'" % enemy_id)
-			return null
-		counts[enemy_id] = counts.get(enemy_id, 0) + 1
-	for enemy_id: StringName in counts:
-		config.enemies.append(StackState.from_type(-1, content.units.get_by_id(enemy_id) as UnitTypeData,
-			Ids.SIDE_ENEMY, counts[enemy_id]))
+	config.enemies = make_enemy_stacks(enemy_ids, content)
+	if config.enemies.is_empty() and not enemy_ids.is_empty():
+		return null
 	config.commander = commander
 	config.commander_anchor = commander_anchor
 	config.placements = placements
@@ -311,6 +309,22 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 		return null
 	pending_encounter = {"source": source, "id": source_id}
 	return config
+
+
+## Enemy stacks for a v2 battle: each id is one creature, and an id listed several times is one stack of
+## that many, in the order ids first appear. Empty (with push_error) when an id is not a unit type.
+static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) -> Array[StackState]:
+	var stacks: Array[StackState] = []
+	var counts: Dictionary[StringName, int] = {} # keeps the order ids first appear in
+	for enemy_id in enemy_ids:
+		if not content.units.has_id(enemy_id):
+			push_error("GameState.begin_battle: unknown enemy unit '%s'" % enemy_id)
+			return []
+		counts[enemy_id] = counts.get(enemy_id, 0) + 1
+	for enemy_id: StringName in counts:
+		stacks.append(StackState.from_type(-1, content.units.get_by_id(enemy_id) as UnitTypeData,
+			Ids.SIDE_ENEMY, counts[enemy_id]))
+	return stacks
 
 
 ## Writes a finished v2 battle back and clears pending_encounter. Every deployed stack gets the count it has
@@ -343,7 +357,7 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		for enemy: StackState in result.defeated_enemies:
 			beaten_cost += enemy.type.gold_cost * enemy.start_count
 		loot.gold = roundi(content.rules.battle_gold_fraction * beaten_cost)
-		_collect_victory(loot, content)
+		_collect_victory(loot, content, content.cards.get_ids())
 	pending_encounter.clear()
 	return loot
 
@@ -361,11 +375,10 @@ func is_party_wiped() -> bool:
 	return true
 
 
-## Adds loot.gold, rolls the loot cards (count, then each card from the whole catalog in id order) into `loot`
+## Adds loot.gold, rolls the loot cards (count, then each card from `card_ids`, in id order) into `loot`
 ## and the collection, and removes the beaten enemy group or marks the dungeon encounter.
-func _collect_victory(loot: Loot, content: Content) -> void:
+func _collect_victory(loot: Loot, content: Content, card_ids: Array[StringName]) -> void:
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
-	var card_ids := content.cards.get_ids()
 	if not card_ids.is_empty():
 		var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
 		for i in count:

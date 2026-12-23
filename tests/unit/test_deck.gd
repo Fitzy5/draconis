@@ -77,9 +77,8 @@ func test_card_rules_come_from_data():
 
 func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 	assert_eq(" | ".join(_content.cards.errors), "", "data/cards should load cleanly")
-	assert_eq(_content.cards.get_ids(), [
-		&"battle_cry", &"fire_bolt", &"mend", &"quick_draw", &"rally", &"sunder",
-	] as Array[StringName])
+	for card_id in STARTER_TEN:
+		assert_true(_content.cards.has_id(card_id), "%s exists" % card_id)
 	var battle_cry: CardData = _content.cards.get_by_id(&"battle_cry")
 	assert_eq([battle_cry.effect, battle_cry.target, battle_cry.stat, battle_cry.amount, battle_cry.duration_rounds],
 		[Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, Ids.STAT_ATK, 3, 2], "+X ATK to an ally for N rounds")
@@ -98,8 +97,8 @@ func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 	assert_eq([quick_draw.effect, quick_draw.target, quick_draw.amount], [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
 		"draw 2 cards")
 	var costs := {}
-	for card: CardData in _content.cards.get_all():
-		costs[card.id] = card.cost
+	for card_id in STARTER_TEN:
+		costs[card_id] = (_content.cards.get_by_id(card_id) as CardData).cost
 	assert_eq(costs, {&"battle_cry": 1, &"sunder": 1, &"mend": 1, &"fire_bolt": 2, &"rally": 2, &"quick_draw": 1},
 		"costs match ROADMAP section 2")
 

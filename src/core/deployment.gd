@@ -1,0 +1,164 @@
+class_name Deployment
+extends RefCounted
+## The layout the player builds before a v2 battle (M11-T2): which stacks and champions fight and where
+## they and the commander start. It holds no rules of its own: every change is checked with
+## BattleState.check_setup(), so a layout it accepts is one GameState.begin_battle() accepts. A refused
+## change leaves the layout as it was. Units are the Army's own StackStates, told apart by type id.
+
+var arena: StringName
+var army: Army
+var commander: CommanderState
+var rules: RulesConfig
+var enemies: Array[StackState] = []
+var commander_anchor := BattleState.AUTO_ANCHOR
+var _anchors: Dictionary[StringName, Vector2i] = {} ## Deployed type id -> top-left tile.
+
+
+## An empty layout with the commander on the free place closest to the left edge and the middle row.
+## Null (with push_error) when something is missing or the commander cannot fight these enemies.
+static func create(new_arena: StringName, new_army: Army, new_commander: CommanderState,
+		new_enemies: Array[StackState], new_rules: RulesConfig) -> Deployment:
+	if new_army == null or new_commander == null or new_commander.type == null or new_rules == null:
+		push_error("Deployment.create: needs an army, a commander and rules")
+		return null
+	var deployment := Deployment.new()
+	deployment.arena = new_arena
+	deployment.army = new_army
+	deployment.commander = new_commander
+	deployment.rules = new_rules
+	deployment.enemies = new_enemies
+	var grid_size := new_rules.get_battle_grid_size(new_arena)
+	var size := new_commander.type.size
+	var rows := range(grid_size.y - size + 1)
+	rows.sort_custom(func(a: int, b: int) -> bool:
+		var from_a := absi(2 * a - (grid_size.y - size))
+		var from_b := absi(2 * b - (grid_size.y - size))
+		return from_a < from_b if from_a != from_b else a < b)
+	var problem := "no room in the deployment zone"
+	for x in new_rules.deploy_columns - size + 1:
+		for y: int in rows:
+			deployment.commander_anchor = Vector2i(x, y)
+			problem = BattleState.check_setup(deployment.make_setup())
+			if problem.is_empty():
+				return deployment
+	push_error("Deployment.create: " + problem)
+	return null
+
+
+func get_slots() -> int:
+	return rules.get_deploy_slots(arena)
+
+
+func get_deployed_count() -> int:
+	return _anchors.size()
+
+
+## The army's stacks, then its champions.
+func get_units() -> Array[StackState]:
+	var units: Array[StackState] = []
+	units.append_array(army.stacks)
+	units.append_array(army.champions)
+	return units
+
+
+func is_deployed(unit: StackState) -> bool:
+	return unit != null and _anchors.has(unit.type.id)
+
+
+## Top-left tile of a deployed unit, or BattleState.AUTO_ANCHOR.
+func get_anchor(unit: StackState) -> Vector2i:
+	return _anchors[unit.type.id] if is_deployed(unit) else BattleState.AUTO_ANCHOR
+
+
+## Why this unit can never fight here (empty = it can, if there is a slot and room).
+func unavailable_reason(unit: StackState) -> String:
+	if unit.is_dead():
+		return "No living creature"
+	if arena == Ids.ARENA_DUNGEON and unit.type.size > rules.max_dungeon_unit_size:
+		return "Too big for a dungeon"
+	return ""
+
+
+## Why `unit` cannot stand at `anchor` (deploying it, or moving it there). Empty = it can.
+func check_place(unit: StackState, anchor: Vector2i) -> String:
+	if not get_units().has(unit):
+		return "that unit is not in the army"
+	var had := _anchors.duplicate()
+	_anchors[unit.type.id] = anchor
+	var problem := BattleState.check_setup(make_setup())
+	_anchors = had
+	return problem
+
+
+## Deploys or moves `unit`. Returns check_place(): empty = done.
+func place(unit: StackState, anchor: Vector2i) -> String:
+	var problem := check_place(unit, anchor)
+	if problem.is_empty():
+		_anchors[unit.type.id] = anchor
+	return problem
+
+
+## Takes a unit out of the battle. False when it was not deployed.
+func remove(unit: StackState) -> bool:
+	return unit != null and _anchors.erase(unit.type.id)
+
+
+func clear() -> void:
+	_anchors.clear()
+
+
+func check_commander(anchor: Vector2i) -> String:
+	var had := commander_anchor
+	commander_anchor = anchor
+	# AUTO_ANCHOR would let BattleState pick a place; here it is just a bad tile.
+	var problem := "outside the deployment zone" if anchor == BattleState.AUTO_ANCHOR \
+		else BattleState.check_setup(make_setup())
+	commander_anchor = had
+	return problem
+
+
+## Moves the commander. Returns check_commander(): empty = done.
+func move_commander(anchor: Vector2i) -> String:
+	var problem := check_commander(anchor)
+	if problem.is_empty():
+		commander_anchor = anchor
+	return problem
+
+
+## At least one unit must be picked, unless none of the army could fight here.
+func can_fight() -> bool:
+	if not _anchors.is_empty():
+		return true
+	return get_units().all(func(unit: StackState) -> bool: return not unavailable_reason(unit).is_empty())
+
+
+## The deployed units in army order, for GameState.begin_battle().
+func get_placements() -> Array[BattleState.Placement]:
+	var placements: Array[BattleState.Placement] = []
+	for unit in get_units():
+		if is_deployed(unit):
+			var placement := BattleState.Placement.new()
+			placement.source = unit
+			placement.anchor = _anchors[unit.type.id]
+			placements.append(placement)
+	return placements
+
+
+## The layout as a battle Setup without cards (a fresh Rng: the game's dice are not touched).
+func make_setup() -> BattleState.Setup:
+	var config := BattleState.Setup.new()
+	config.arena = arena
+	config.rules = rules
+	config.rng = Rng.new()
+	config.commander = commander
+	config.commander_anchor = commander_anchor
+	config.placements = get_placements()
+	config.enemies = enemies
+	return config
+
+
+## The battlefield as it would look now, set up but not started: what the screen draws. Unit ids are
+## BattleState's: commander first, then get_placements() in order, then the enemies.
+func make_preview() -> BattleState:
+	var preview := BattleState.new()
+	return preview if preview.setup(make_setup()) else null

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"haste"
+display_name = "Haste"
+description = "+4 INI to an ally for 3 of its turns."
+cost = 1
+tier = 1
+effect = &"modify_initiative"
+target = &"ally"
+amount = 4
+duration_turns = 3

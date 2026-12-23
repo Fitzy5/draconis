@@ -1,0 +1,119 @@
+extends GutTest
+## M11-T2: the Deployment layout, and the enemy group sizes it is fought against.
+
+const MAP_PATH := "res://data/maps/overworld_01.json"
+const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
+
+var _content: Content
+var _game: GameState
+
+
+func before_all() -> void:
+	_content = Content.load_default()
+
+
+func before_each() -> void:
+	_game = GameState.new_game(_content, GameState.default_hero_ids(_content),
+		GameState.default_starter_cards(_content), 3)
+
+
+func _deployment(arena: StringName = Ids.ARENA_OVERWORLD) -> Deployment:
+	var ids: Array[StringName] = [&"goblin", &"goblin"]
+	return Deployment.create(arena, _game.army, _game.commander,
+		GameState.make_enemy_stacks(ids, _content), _content.rules)
+
+
+func test_a_refused_change_leaves_the_layout_alone() -> void:
+	var layout := _deployment()
+	var swords := _game.army.find_stack(&"swordsman")
+	var bows := _game.army.find_stack(&"bowman")
+	assert_eq(layout.place(swords, Vector2i(2, 2)), "")
+	assert_ne(layout.place(bows, Vector2i(2, 2)), "")
+	assert_ne(layout.place(swords, Vector2i(3, 2)), "")
+	assert_ne(layout.move_commander(BattleState.AUTO_ANCHOR), "")
+	assert_false(layout.is_deployed(bows))
+	assert_eq(layout.get_anchor(swords), Vector2i(2, 2))
+	assert_eq(layout.get_placements().size(), 1)
+
+
+func test_the_preview_matches_the_layout_and_leaves_the_army_alone() -> void:
+	var layout := _deployment()
+	var swords := _game.army.find_stack(&"swordsman")
+	layout.place(swords, Vector2i(2, 2))
+	var preview := layout.make_preview()
+	assert_eq(preview.stacks[BattleState.COMMANDER_UNIT_ID].anchor, layout.commander_anchor)
+	assert_eq(preview.stacks[2].anchor, Vector2i(2, 2))
+	assert_ne(preview.stacks[2], swords, "a copy")
+
+
+func test_dungeon_has_three_slots() -> void:
+	var layout := _deployment(Ids.ARENA_DUNGEON)
+	var units := layout.get_units()
+	for i in 3:
+		assert_eq(layout.place(units[i], Vector2i(2, i)), "")
+	assert_ne(layout.place(units[3], Vector2i(2, 4)), "")
+
+
+func test_army_field_sizes_a_group_and_enemies_is_the_fallback() -> void:
+	var sized := EnemyArmy.ids_from({"enemies": [&"wolf"], "army": {"wolf": 3.0, "goblin": 2.0}})
+	assert_eq(sized, [&"wolf", &"wolf", &"wolf", &"goblin", &"goblin"] as Array[StringName])
+	assert_eq(EnemyArmy.ids_from({"enemies": [&"wolf"]}), [&"wolf"] as Array[StringName])
+	assert_eq(EnemyArmy.check({"wolf": 3}), "")
+	for bad: Variant in [{}, [], {"wolf": 0}, {"wolf": 1.5}, {"wolf": "3"}]:
+		assert_ne(EnemyArmy.check(bad), "", str(bad))
+
+
+func test_army_sizes_survive_a_save() -> void:
+	var dir := "user://test_deployment_saves"
+	assert_eq(SaveSystem.save_to_slot(_game, 1, dir), OK)
+	var loaded := SaveSystem.load_from_slot(1, _content, dir)
+	assert_true(loaded.ok)
+	for object_id: int in _game.overworld.objects:
+		assert_eq(EnemyArmy.ids_from(loaded.state.overworld.objects[object_id]),
+			EnemyArmy.ids_from(_game.overworld.objects[object_id]))
+	DirAccess.remove_absolute(SaveSystem.slot_path(1, dir))
+
+
+## Enemy power / the power of the best layout a new army can field there.
+func _ratio(group: Dictionary, arena: StringName) -> float:
+	var ids := EnemyArmy.ids_from(group)
+	var layout := Deployment.create(arena, _game.army, _game.commander,
+		GameState.make_enemy_stacks(ids, _content), _content.rules)
+	var units := layout.get_units()
+	units.sort_custom(func(a: StackState, b: StackState) -> bool:
+		return PowerRating.stack_power(a, _content.rules) > PowerRating.stack_power(b, _content.rules))
+	for i in layout.get_slots():
+		assert_eq(layout.place(units[i], Vector2i(2, i * 2)), "")
+	var preview := layout.make_preview()
+	return AutoCombat.enemy_power(preview) / AutoCombat.player_power(preview)
+
+
+func test_first_groups_are_weak_and_later_ones_harder() -> void:
+	# Overworld groups from the one nearest the start to the farthest by walking cost.
+	var groups: Array[Dictionary] = []
+	for entry: Dictionary in _game.overworld.objects.values():
+		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
+			assert_true(entry.has("army"), "every group on the map is sized")
+			groups.append(entry)
+	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _game.overworld.preview_path(a["tile"])["cost"] < _game.overworld.preview_path(b["tile"])["cost"])
+	var last := 0.0
+	for group in groups:
+		var ratio := _ratio(group, Ids.ARENA_OVERWORLD)
+		assert_gt(ratio, last, "%s is harder than the one before" % [group["army"]])
+		assert_lt(ratio, 0.9, "%s is winnable" % [group["army"]])
+		last = ratio
+	assert_lt(_ratio(groups[0], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
+	assert_lt(_ratio(groups[1], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
+
+
+func test_dungeon_encounters_are_sized_and_winnable() -> void:
+	var layout := DungeonData.load_file(DUNGEON_PATH)
+	assert_true(layout.is_valid())
+	var last := _content.rules.threat_weak_below
+	for encounter: Dictionary in layout.encounters:
+		assert_true(encounter.has("army"))
+		var ratio := _ratio(encounter, Ids.ARENA_DUNGEON)
+		assert_gt(ratio, last)
+		assert_lt(ratio, 0.9)
+		last = ratio
