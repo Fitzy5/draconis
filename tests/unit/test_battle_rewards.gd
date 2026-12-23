@@ -87,6 +87,18 @@ func test_null_result_reports_an_error():
 	assert_push_error("no result")
 
 
+
+func test_quick_battle_reports_content_that_did_not_load():
+	var battle := QuickBattle.new()
+	assert_null(battle.build(null))
+	assert_eq(battle.errors, PackedStringArray(["content did not load: no content"]))
+	var broken := Content.new()
+	broken.errors.append("rules: missing")
+	broken.errors.append("units: bad file")
+	assert_null(battle.build(broken))
+	assert_eq(battle.errors, PackedStringArray(["content did not load: rules: missing; units: bad file"]))
+	assert_engine_error_count(0, "no script error while reporting bad content")
+
 func test_quick_battle_builds_the_asked_battle():
 	var battle := QuickBattle.new()
 	battle.arena = Ids.ARENA_DUNGEON

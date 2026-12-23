@@ -21,7 +21,7 @@ var errors := PackedStringArray() ## Why the last build() returned null.
 func build(content: Content) -> CombatState:
 	errors.clear()
 	if content == null or not content.is_valid():
-		errors.append("content did not load: %s" % ([] if content == null else content.errors))
+		errors.append("content did not load: %s" % ("no content" if content == null else "; ".join(content.errors)))
 		return null
 	if not Ids.ARENAS.has(arena):
 		errors.append("unknown arena '%s'" % arena)

@@ -54,7 +54,7 @@ class Loot:
 static func new_game(content: Content, hero_ids: Array[StringName], starter_card_ids: Array[StringName],
 		seed_value: int, map_data: OverworldMapData = null) -> GameState:
 	if content == null or not content.is_valid():
-		push_error("GameState.new_game: content did not load: %s" % ([] if content == null else content.errors))
+		push_error("GameState.new_game: content did not load: %s" % ("no content" if content == null else "; ".join(content.errors)))
 		return null
 	if hero_ids.is_empty() or hero_ids.size() > content.rules.max_party_size:
 		push_error("GameState.new_game: party must have 1 to %d heroes (got %d)" % [
