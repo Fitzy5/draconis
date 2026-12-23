@@ -5,7 +5,8 @@ extends RefCounted
 ## timeline and deck of a BattleState. Returns events and never writes event_log: BattleState logs them.
 ## Nothing here rolls dice (only a draw that reshuffles uses the Rng), so previews are exact.
 ##
-## Effects (X = EffectData.get_battle_amount(), N = get_battle_turns(), power = the commander's SP or a champion's MAG):
+## Effects (X = EffectData.get_battle_amount(), N = get_battle_turns(), power = the commander's SP or a champion's MAG;
+## an ability goes through ability_for() first and then has power 0):
 ## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule).
 ## - modify_initiative: the same for INI, and the timeline rescales the target's wait at once (4b.4.3).
 ## - damage_pct: the target's attacks and retaliations deal X% more (or less). Different effects multiply.
@@ -170,18 +171,43 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 	return after.preview_turns(count, battle.rules)
 
 
-## Ability amount: per_creature * count, capped at the matching card's value with SP = ability_sp_cap.
+## X of an ability used by this stack now (4b.4.7), negative for a debuff.
+## Stack ability (per_creature above 0): per_creature * living creatures. Champion ability (per_creature 0):
+## the card formula with the champion's MAG as SP. Either way at most the matching card's value with
+## SP = ability_sp_cap.
 static func ability_amount(ability: AbilityData, stack: StackState, rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M10-T5
-	push_error("STUB M9-T1: BattleCards.ability_amount (done in M10-T5) %s %s %s" % [ability, stack, rules])
-	return 0
+	if ability.per_creature == 0:
+		return scaled_amount(ability, mini(stack.type.mag, rules.ability_sp_cap))
+	var cap := scaled_amount(ability, rules.ability_sp_cap)
+	return signi(cap) * mini(ability.per_creature * stack.count, absi(cap))
 
 
-## Why the active stack cannot use the ability now (&"" = it can); includes "no uses left".
-static func check_ability(battle: BattleState, unit_id: int, ability_id: StringName, target_id: int) -> StringName:
-	# STUB M9-T1 -> M10-T5
-	push_error("STUB M9-T1: BattleCards.check_ability (done in M10-T5) %s %d %s %d" % [battle, unit_id, ability_id, target_id])
-	return ActionResult.ERR_INVALID_ACTION
+## The ability with this stack's numbers filled in (X = ability_amount, no per_sp left), so everything above
+## that takes a definition and a power works on it with power 0, previews too:
+## damage_by_unit(battle, ability_for(...), 0, side, target_id, target_tile). A copy: the original is read-only.
+static func ability_for(ability: AbilityData, stack: StackState, rules: RulesConfig) -> AbilityData:
+	var filled := ability.duplicate() as AbilityData
+	filled.battle_amount = ability_amount(ability, stack, rules)
+	filled.per_sp = 0
+	return filled
+
+
+## Why this unit cannot use the ability on this target (&"" = it can), the first that applies: ERR_UNKNOWN_UNIT;
+## ERR_UNIT_DOWN; ERR_INVALID_ACTION (it does not know the ability); ERR_NO_USES_LEFT; then check_use()'s.
+## Whose turn it is does not matter here: BattleState.check_action checks that first.
+static func check_ability(battle: BattleState, unit_id: int, ability_id: StringName, target_id: int = NO_TARGET,
+		target_tile: Vector2i = NO_TILE) -> StringName:
+	var stack: StackState = battle.stacks.get(unit_id)
+	if stack == null:
+		return ActionResult.ERR_UNKNOWN_UNIT
+	if stack.is_dead():
+		return ActionResult.ERR_UNIT_DOWN
+	var ability := stack.type.get_ability(ability_id)
+	if ability == null:
+		return ActionResult.ERR_INVALID_ACTION
+	if stack.get_uses_left(ability_id) < 1:
+		return ActionResult.ERR_NO_USES_LEFT
+	return check_use(battle, ability, stack.side, target_id, target_tile)
 
 
 ## Why a champion cannot play its slotted card now (&"" = it can): not its turn, down, not slotted on

@@ -12,3 +12,5 @@ target = &"enemy"
 amount = 10
 damage_type = &"lightning"
 allowed_arenas = Array[StringName]([&"overworld"])
+per_sp = 4
+uses_per_battle = 2

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"prayer_lesser"
+display_name = "Prayer"
+description = "Heal an allied stack 2 HP per Acolyte, up to 40. Brings back creatures lost in this battle."
+effect = &"heal"
+target = &"ally"
+amount = 15
+allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
+per_sp = 5
+uses_per_battle = 2
+per_creature = 2

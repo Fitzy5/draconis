@@ -31,6 +31,8 @@ extends Resource
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
 ## Safety cap (4b.4.4, M10-T4): a card cycle ends after this many timeline units even if a stack has not acted.
 @export var cycle_cap_time: float = 0.0
+## The most a unit ability can do is what its matching card does at this SP (4b.4.7, M10-T5).
+@export var ability_sp_cap: int = 0
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
@@ -175,7 +177,7 @@ func validate() -> PackedStringArray:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
 	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
 			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge"]:
+			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",

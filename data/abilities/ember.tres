@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"ember"
+display_name = "Ember"
+description = "Deal 2 fire damage per Battle Mage to an enemy stack, up to 30."
+effect = &"damage"
+target = &"enemy"
+amount = 10
+damage_type = &"fire"
+allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
+per_sp = 4
+uses_per_battle = 2
+per_creature = 2

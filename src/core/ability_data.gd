@@ -6,8 +6,24 @@ extends EffectData
 ## "ally"/"enemy" are seen from the user's side, so an enemy can use the same ability against heroes.
 ## [PLACEHOLDER] rules: an ability reaches any unit on the grid (no range), costs nothing and has no
 ## cooldown; it cannot draw cards (the deck belongs to the heroes' party, not to a unit).
+##
+## In the v2 battle (ROADMAP 4b.4.7, M10-T5) it also has uses per battle, and its X comes from the stack that
+## uses it (BattleCards.ability_amount). The other fields repeat the numbers of the card it is a lesser version
+## of, so X + per_sp * RulesConfig.ability_sp_cap is that card at SP 5: the most the ability can ever do.
+
+@export_group("Battle v2")
+@export var uses_per_battle: int = 1 ## Times one stack can use it in one battle (at least 1).
+## Size of the effect per living creature: X = per_creature * count, up to the cap, with the sign of `amount`.
+## 0 = not a stack ability (champions): X is the full `amount + per_sp * MAG`, with the same cap.
+@export var per_creature: int = 0
 
 
 func _validate_own_fields(problems: PackedStringArray) -> void:
 	if effect == Ids.EFFECT_DRAW:
 		problems.append("an ability cannot use effect draw (only cards draw cards)")
+	if uses_per_battle < 1:
+		problems.append("uses_per_battle must be at least 1 (got %d)" % uses_per_battle)
+	if per_creature < 0:
+		problems.append("per_creature must not be negative (got %d)" % per_creature)
+	elif per_creature > 0 and amount == 0:
+		problems.append("per_creature needs an effect with an amount (got %d)" % per_creature)

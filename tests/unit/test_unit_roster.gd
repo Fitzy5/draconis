@@ -5,7 +5,7 @@ extends GutTest
 # Not in the roadmap tables, so [PLACEHOLDER] values chosen in this task: weekly growth, resistances
 # (copied from the v1 hero or enemy each unit comes from; Dragon resists fire) and the four converted
 # enemies' stat blocks (tier 1, size 1, scaled from the v1 enemies to the size of a tier 1 creature).
-# Creature lesser abilities (Shield Wall (lesser), Prayer, Ember, Static, Fire Breath) come with M10-T5.
+# Creature lesser abilities (4b.5) were added in M10-T5; their numbers are checked in test_abilities_v2.gd.
 
 const UNITS_DIR := "res://data/units"
 
@@ -23,16 +23,16 @@ const LIGHT := Ids.DAMAGE_LIGHTNING
 #      gold, growth, mag, ability ids, ai_profile]
 const ROSTER := {
 	# 4b.5 unit roster (the 10 recruitable types).
-	&"swordsman": [C, 1, 1, 12, 5, 7, 2, 4, 8, 4, 1, 0, PHY, [], 40, 12, 0, [], &""],
+	&"swordsman": [C, 1, 1, 12, 5, 7, 2, 4, 8, 4, 1, 0, PHY, [], 40, 12, 0, [&"shield_wall_lesser"], &""],
 	&"bowman": [C, 1, 1, 8, 6, 3, 2, 3, 9, 4, 8, 10, PHY, [], 50, 10, 0, [], &""],
 	&"skirmisher": [C, 1, 1, 9, 6, 4, 2, 4, 13, 6, 1, 0, PHY, [], 45, 10, 0, [], &""],
-	&"acolyte": [C, 2, 1, 14, 4, 6, 2, 4, 8, 4, 1, 0, PHY, [], 70, 6, 0, [], &""],
-	&"battle_mage": [C, 2, 1, 10, 7, 3, 4, 6, 9, 4, 6, 8, FIRE, [], 90, 5, 0, [], &""],
-	&"storm_shaman": [C, 2, 1, 12, 5, 4, 3, 5, 10, 4, 6, 8, LIGHT, [], 85, 5, 0, [], &""],
+	&"acolyte": [C, 2, 1, 14, 4, 6, 2, 4, 8, 4, 1, 0, PHY, [], 70, 6, 0, [&"prayer_lesser"], &""],
+	&"battle_mage": [C, 2, 1, 10, 7, 3, 4, 6, 9, 4, 6, 8, FIRE, [], 90, 5, 0, [&"ember"], &""],
+	&"storm_shaman": [C, 2, 1, 12, 5, 4, 3, 5, 10, 4, 6, 8, LIGHT, [], 85, 5, 0, [&"static"], &""],
 	&"cave_bear": [C, 3, 2, 45, 10, 9, 8, 12, 7, 4, 1, 0, PHY, [], 250, 3, 0, [], &""],
 	&"griffin": [C, 3, 2, 35, 11, 8, 6, 10, 12, 7, 1, 0, PHY, [&"flying"], 300, 3, 0, [], &""],
 	&"hydra": [C, 4, 3, 140, 15, 14, 18, 26, 6, 3, 1, 0, PHY, [&"multi_strike", &"no_retaliation"], 1200, 1, 0, [], &""],
-	&"dragon": [C, 5, 3, 220, 20, 18, 30, 45, 11, 8, 1, 0, FIRE, [&"flying"], 2500, 1, 0, [], &""],
+	&"dragon": [C, 5, 3, 220, 20, 18, 30, 45, 11, 8, 1, 0, FIRE, [&"flying"], 2500, 1, 0, [&"fire_breath"], &""],
 	# 4b.4.13 champions: count 1, never recruited, MAG replaces SP for their cards.
 	&"knight": [H, 1, 1, 110, 12, 14, 10, 14, 8, 4, 1, 0, PHY, [], 0, 0, 1, [&"shield_wall"], &""],
 	&"archer": [H, 1, 1, 70, 13, 7, 8, 12, 10, 4, 10, 16, PHY, [], 0, 0, 1, [&"volley"], &""],

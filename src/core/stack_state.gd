@@ -19,7 +19,7 @@ var start_count: int = 0 ## Count at the start of this battle; healing never goe
 var anchor := Vector2i.ZERO ## Top-left tile of the footprint (type.size x type.size). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
-var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5).
+var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5). Refilled by copy_for_battle.
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
 ## Stat modifiers by source id, same shape as UnitState: {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
@@ -50,10 +50,12 @@ static func from_type(new_unit_id: int, definition: UnitTypeData, new_side: Stri
 	stack.top_hp = definition.hp
 	stack.start_count = new_count
 	stack.shots_left = definition.shots
+	stack._refill_abilities()
 	return stack
 
 
-## A battle copy: same type, side, count and top_hp; start_count = count, shots full, no statuses.
+## A battle copy: same type, side, count and top_hp; start_count = count, shots and ability uses full,
+## no statuses.
 ## Changing the copy never changes this stack.
 func copy_for_battle() -> StackState:
 	var copy := StackState.new()
@@ -65,6 +67,7 @@ func copy_for_battle() -> StackState:
 	copy.start_count = count
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
+	copy._refill_abilities()
 	return copy
 
 
@@ -106,6 +109,11 @@ func heal(amount: int) -> int:
 ## a ranged stack can only fight in melee.
 func can_shoot() -> bool:
 	return type != null and type.is_ranged() and shots_left > 0
+
+
+## Times this stack can still use the ability in this battle; 0 for one it does not know.
+func get_uses_left(ability_id: StringName) -> int:
+	return int(ability_uses.get(ability_id, 0))
 
 
 ## Called at the start of this stack's own turn: it may strike back again (4b.4.2).
@@ -193,6 +201,13 @@ func _total(stat: StringName, replaced_source: StringName, replacement_add: int)
 				total_add += int(entry["add"])
 				total_mult *= float(entry["mult"])
 	return maxi(0, roundi((get_base_stat(stat) + total_add) * total_mult))
+
+
+func _refill_abilities() -> void:
+	ability_uses.clear()
+	if type != null:
+		for ability: AbilityData in type.abilities:
+			ability_uses[ability.id] = ability.uses_per_battle
 
 
 ## Sets count and top_hp from a total (4b.4.1): count = ceil(total / hp), top_hp = the rest.

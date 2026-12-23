@@ -32,7 +32,7 @@ extends Resource
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
-@export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7); format extended in M10-T5.
+@export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
 @export var ai_profile: StringName = &"" ## Enemy AI override, one of Ids.AI_PROFILES; empty = from RNG.
 
 @export_group("Recruiting")
@@ -49,6 +49,14 @@ func get_resistance(damage_type_id: StringName) -> float:
 ## True when `trait_id` (one of Ids.TRAITS) is listed in traits.
 func has_trait(trait_id: StringName) -> bool:
 	return traits.has(trait_id)
+
+
+## The ability with this id, or null when this unit does not know it.
+func get_ability(ability_id: StringName) -> AbilityData:
+	for ability: AbilityData in abilities:
+		if ability.id == ability_id:
+			return ability
+	return null
 
 
 ## Base RNG above 1.
