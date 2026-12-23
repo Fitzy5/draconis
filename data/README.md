@@ -40,6 +40,7 @@ Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporar
 | `id` | StringName | unique id | not empty |
 | `display_name` | String | shown in the UI | not empty |
 | `stats` | `Stats` (sub-resource) | base stats, see below | required |
+| `portrait` | String | PNG shown in the UI (M11-T7) | a missing one shows the generic portrait |
 | `attack_damage_type` | StringName | damage type of the basic attack | one of `physical`, `fire`, `ice`, `lightning`; default `physical` |
 | `attack_power` | int | `power` in the damage formula (100 = 1x the stat) | at least 1 |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
@@ -289,7 +290,12 @@ One file per creature type, per champion and one for the commander (`commander.t
 | `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
 | `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
 | `weekly_growth` | int | creatures added to the base every 7 days | 0 or more |
-| `portrait` | String | added by M11-T7 | path to a PNG that exists, else the generic one |
+| `portrait` | String | PNG shown in the UI (M11-T7) | a missing one shows the generic portrait |
+
+Portraits (M11-T7) are 256x256 PNGs in `art/portraits/`, named after the id, and always read through
+`Portraits.load_for(definition.portrait)`, which falls back to `generic.png`. The placeholders come from
+`python3 tools/make_portraits.py` (needs Pillow). It never overwrites a file that exists, so real art can
+replace any PNG; `--force` redraws them all. A new unit file needs a `portrait` line and a run of the script.
 
 Champions have count 1 and are never recruited (`gold_cost` 0, `weekly_growth` 0). The commander file holds the
 level-1 stat block (4b.4.5); its per-level gains are rules numbers. Goblin, Skeleton, Wolf and Cultist get unit

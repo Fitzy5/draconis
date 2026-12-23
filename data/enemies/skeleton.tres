@@ -28,3 +28,4 @@ resistances = Dictionary[StringName, float]({
 &"fire": 1.5,
 &"ice": 0.5
 })
+portrait = "res://art/portraits/skeleton.png"
