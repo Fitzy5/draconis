@@ -1,6 +1,7 @@
 class_name Recruiting
 extends RefCounted
 ## Creatures for sale at the player's base, the `town` map object (ROADMAP 4b.4.12).
+## Owned by GameState (`recruiting`) and saved.
 ## Each creature type for sale has an availability. It starts at one week of growth and every
 ## `growth_interval_days` days (7 [PLACEHOLDER]: day 8, 15, 22, ...) it grows by the type's weekly_growth.
 ## Unsold creatures stay, so availability adds up. A creature with weekly_growth 0 (the converted enemies)
