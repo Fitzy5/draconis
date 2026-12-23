@@ -130,6 +130,16 @@ func test_the_stack_abilities_hold_the_numbers_of_the_plan():
 	assert_eq(_ability(&"fire_breath").area_size, 3)
 
 
+func test_the_caps_are_the_matching_cards_at_sp_5():
+	for pair: Array in [[&"shield_wall_lesser", &"iron_hide"], [&"prayer_lesser", &"mend"], [&"ember", &"fire_bolt"],
+			[&"static", &"slow"], [&"fire_breath", &"firestorm"]]:
+		var ability := _ability(pair[0])
+		var card := _content.cards.get_by_id(pair[1]) as CardData
+		assert_eq([ability.effect, ability.target, ability.stat, ability.damage_type, ability.area_size],
+			[card.effect, card.target, card.stat, card.damage_type, card.area_size], String(pair[0]))
+		assert_eq(BattleCards.scaled_amount(ability, 5), BattleCards.scaled_amount(card, 5), String(pair[0]))
+
+
 func test_ability_fields_are_checked():
 	for case: Array in [
 			[{"uses_per_battle": 0}, "uses_per_battle must be at least 1 (got 0)"],
