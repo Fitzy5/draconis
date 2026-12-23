@@ -844,7 +844,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 - **M11-T2: Deployment screen**
   - Acceptance: before each battle, pick stacks from the army panel and drag them into the zone; Fight starts the
     battle with that layout; illegal drops refused. Scene test deploys 3 stacks and checks `CombatState`.
-  - Model: Sonnet / medium. Deps: M11-T1.
+  - Model: Sonnet / medium. Deps: M11-T1, M20-T1 (build its UI with the floating panel).
 - **M11-T7: Placeholder portraits**
   - Goal: Every unit type, champion, enemy and the commander has a portrait (camilo, 2026-12-18). Placeholder art
     [PROPOSAL]: a square image per unit made by a small tool script from simple shapes (side colour background, a
@@ -857,19 +857,19 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 - **M11-T3: Timeline bar with card previews**
   - Acceptance: top bar shows the next 12 turns as unit portraits (M11-T7) with a stack count badge and a side-coloured frame; hovering an initiative card shows the new order with arrows; the bar
     animates when a card is played. Scene test plays Haste and checks bar order equals `Timeline` order.
-  - Model: Sonnet / medium. Deps: M11-T1, M10-T4, M11-T7.
+  - Model: Sonnet / medium. Deps: M11-T1, M10-T4, M11-T7, M20-T1 (build its UI with the floating panel).
 - **M11-T4: Card hand v2, commander panel, ranged visuals**
   - Acceptance: hand rerolls with an animation at each cycle; area cards show the 3x3 square; commander panel with HP,
     SP, KN, energy; ranged attacks fire a projectile, cursor shows full/half damage, shots left shown.
-  - Model: Sonnet / medium. Deps: M11-T3, M10-T6.
+  - Model: Sonnet / medium. Deps: M11-T3, M10-T6, M20-T1 (build its UI with the floating panel).
 - **M11-T6: Champion cards in battle and on the army screen**
   - Acceptance: an army screen (overworld) shows the 6 champions with 2 slots each; drag a card from the collection into a
     slot. In battle, a champion's turn shows its slotted cards next to its abilities, used ones greyed until the next cycle.
     Scene test slots Fire Bolt on the Mage and plays it on the Mage's turn.
-  - Model: Sonnet / medium. Deps: M10-T9, M11-T4.
+  - Model: Sonnet / medium. Deps: M10-T9, M11-T4, M20-T1 (build its UI with the floating panel).
 - **M11-T5: Auto combat UI**
   - Acceptance: Auto button on the deployment screen and in the HUD shows the odds, then the result with losses per stack.
-  - Model: Sonnet / medium. Deps: M11-T2, M10-T7.
+  - Model: Sonnet / medium. Deps: M11-T2, M10-T7, M20-T1 (build its UI with the floating panel).
 
 #### M12: Commander progression and recruiting
 
@@ -880,14 +880,14 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Model: **Opus / high**. Deps: M10-T8, M9-T4.
 - **M12-T2: Level-up screen**
   - Acceptance: after a battle that levels up, a screen offers 3 cards; the pick goes into the deck (Cards screen shows it).
-  - Model: Sonnet / medium. Deps: M12-T1, M11-T4.
+  - Model: Sonnet / medium. Deps: M12-T1, M11-T4, M20-T1 (build its UI with the floating panel).
 - **M12-T3: Recruiting (logic)**
   - Files: `src/core/recruiting.gd`, `tests/unit/test_recruiting.gd`
   - Acceptance: buying spends gold and availability, merges stacks, respects the 7-stack cap; weekly growth on day 8, 15...
   - Model: **Opus / high**. Deps: M9-T5.
 - **M12-T4: Base recruit screen**
   - Acceptance: visiting the base opens Recruit; buy creatures; army panel updates. Scene test buys 5 Archers.
-  - Model: Sonnet / medium. Deps: M12-T3, M13-T3.
+  - Model: Sonnet / medium. Deps: M12-T3, M13-T3, M20-T1 (build its UI with the floating panel).
 
 #### M13: Overworld v2
 
@@ -906,7 +906,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     towers), cave entrance, treasure chest, gold, wood and food piles, card pickup (floating card on a pedestal), enemy
     group (its strongest unit's model plus a threat-coloured flag), trees on forest, rocks on mountains, water surface.
     The overworld HUD shows the commander's portrait (M11-T7) with HP, level and stamina. Screenshots in the PR.
-  - Model: Sonnet / medium. Deps: M13-T2, M9-T5, M11-T7.
+  - Model: Sonnet / medium. Deps: M13-T2, M9-T5, M11-T7, M20-T1 (build its UI with the floating panel).
 
 #### M14: Phase wrap-up
 
@@ -950,11 +950,11 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 ---
 
-## 4c. Phase 3: The road to the red castle (M15 to M19)
+## 4c. Phase 3: The road to the red castle (M15 to M20)
 
 > Asked for by camilo on 2026-12-23: a graphics overhaul, the missing gameplay, and an overworld that is a path from
 > the start to a final red castle, with encounters and a couple of dungeons on the way. Keep it simple.
-> This phase starts after M14. Where it differs from sections 1 to 4b, **this section wins** from M15 onward.
+> This phase starts after M14, except M20-T1 and M20-T2 (UI), which can start now. Where it differs from sections 1 to 4b, **this section wins** from M15 onward.
 > Graphics choices are Claude's to make (camilo). Gameplay choices marked **[PROPOSAL]** are defaults until camilo
 > answers the questions in 4c.6. All names and numbers are `[PLACEHOLDER]` and live in `data/`.
 
@@ -963,9 +963,9 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 The game gets a goal and an ending. The player starts at their base on the west edge of a long map and follows a road
 east to a **red castle**, visible from far away. The road splits into two routes, a forest and a marsh, and rejoins.
 Fights guard the road and two dungeons on the shared part each hold a key to the castle. The last stretch is a run of
-fights, each harder than the one before, and the castle itself is the final battle. Winning it wins the
-game. Boxes and capsules are replaced by free low-poly models with animations, proper light, scenery that changes by
-region, spell effects and one consistent UI style.
+fights, each harder than the one before, and the castle itself is the final battle. Winning it wins the game. Boxes
+and capsules are replaced by free low-poly models with animations, proper light, scenery that changes by region, spell
+effects and one consistent UI style.
 
 ### 4c.2 Decisions this phase adds or changes
 
@@ -981,6 +981,7 @@ region, spell effects and one consistent UI style.
 | New thing to collect | none | Gear for the commander [PROPOSAL] |
 | Losing a battle | Reload a save | Unchanged |
 | Models | Primitives | Free CC0 low-poly packs; the M13-T3 primitive models stay as the fallback |
+| Menus | Full screens and fixed bars | Simple floating panels over the 3D view (camilo, 2026-12-23), see 4c.8 |
 | Sound and music | none | Still later (section 5) |
 
 ### 4c.3 Art direction
@@ -997,7 +998,7 @@ detail.
 | Monsters | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0) where a model fits. Any creature with no good match (likely wolf, bear, griffin, hydra, horse) gets an improved model built from simple parts in the same colours |
 | Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
-| UI | One Godot theme: dark panels, thin gold border, one readable font, the M11-T7 portraits |
+| UI | Floating panels with one Godot theme: dark, slightly see-through, rounded, thin gold border, one readable font, the M11-T7 portraits. Rules in 4c.8 |
 
 Model for each unit [PLACEHOLDER]; the stack unit is plain, its champion is 15% bigger with gold trim:
 
@@ -1107,8 +1108,8 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 
 - **M15-T1: Architecture for phase 3**
   - Goal: Add a phase 3 section to `docs/architecture.md` and `data/README.md`: keys and win state, dungeon cleared
-    state, camps, enemy growth, `GearData` and `GearState`, map regions, and the
-    visuals data that links ids to models. Stubs allowed only here, marked `# STUB M15-T1 -> <task>`.
+    state, camps, enemy growth, `GearData` and `GearState`, map regions, and the visuals data that links ids to
+    models. Stubs allowed only here, marked `# STUB M15-T1 -> <task>`.
   - Files: `docs/architecture.md`, `data/README.md`, new `src/core/*.gd` signatures
   - Acceptance: project loads with no script errors; all existing tests pass; every new piece of state has one owner,
     a save block and the task that fills it in.
@@ -1128,12 +1129,6 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: overworld, battle and dungeon share one light setup with a day look and a dungeon look; no grey
     background is visible anywhere at any camera angle the player can reach.
   - Model: Sonnet / medium. Deps: M15-T1.
-- **M15-T4: One UI theme**
-  - Files: `art/ui/theme.tres`, `art/fonts/`, `src/scenes/ui/*.tscn`
-  - Acceptance: every screen uses the theme (test loads each UI scene and checks it); cards show a frame coloured by
-    type, cost, art icon and text; nothing overlaps or is cut off at 1280x720 and 1920x1080.
-  - Model: Sonnet / medium. Deps: M15-T1.
-
 #### M16: The road map
 
 - **M16-T1: Road map, regions and guards**
@@ -1199,13 +1194,13 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
     `src/scenes/dungeon/dungeon_view.gd`, `tests/scene/test_gear_screen.gd`
   - Acceptance: in the running game, opening a chest shows the item found; the gear screen shows 4 slots, the bag and
     the stat change before equipping. Scene test opens a chest, equips the item and checks the commander's stats.
-  - Model: Sonnet / medium. Deps: M17-T5, M16-T1, M15-T4.
+  - Model: Sonnet / medium. Deps: M17-T5, M16-T1, M20-T1.
 - **M17-T7: Final battle and victory screen**
   - Files: `src/scenes/ui/victory.*`, `src/autoload/game_manager.gd`, `src/scenes/main_menu.gd`,
     `tests/scene/test_victory_flow.gd`
-  - Acceptance: in the running game, reaching the castle with 2 keys starts the final battle; winning shows the victory
-    screen with days, battles and army left, then the main menu; a won save is marked in the load list.
-  - Model: Sonnet / medium. Deps: M17-T2, M15-T4.
+  - Acceptance: in the running game, reaching the castle with 2 keys starts the final battle; winning shows the
+    victory screen with days, battles and army left, then the main menu; a won save is marked in the load list.
+  - Model: Sonnet / medium. Deps: M17-T2, M20-T1.
 
 #### M18: Battle and dungeon graphics
 
@@ -1217,9 +1212,9 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Model: Sonnet / medium. Deps: M15-T2, M15-T3.
 - **M18-T2: Battlefields that match the place**
   - Files: `src/scenes/combat/arena_*.tscn`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_arenas.gd`
-  - Acceptance: 5 region looks, 2 dungeon looks and the red castle's courtyard, chosen by where the battle
-    starts; scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not
-    coloured blocks.
+  - Acceptance: 5 region looks, 2 dungeon looks and the red castle's courtyard, chosen by where the battle starts;
+    scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not coloured
+    blocks.
   - Model: Sonnet / medium. Deps: M18-T1, M16-T2.
 - **M18-T3: Spell and hit effects**
   - Files: `src/scenes/combat/effects/`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_battle_effects.gd`
@@ -1240,17 +1235,86 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 - **M19-T1: Balance the whole road**
   - Files: `tools/simulate_run.gd`, `data/maps/overworld_02.json`, `data/rules/default_rules.tres`, `docs/balance.md`
   - Acceptance: a headless simulated player walks the road, takes a random route, recruits, levels up, equips gear and
-    fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the final battle in 40% to 70%
-    of runs; neither route wins more than 15 points more often than the other. Results go in `docs/balance.md`; only
-    numbers in `data/` change.
+    fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the final battle in 40%
+    to 70% of runs; neither route wins more than 15 points more often than the other. Results go in `docs/balance.md`;
+    only numbers in `data/` change.
   - Model: **Opus / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T7.
 - **M19-T2: Full playthrough test**
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its key → forest route:
-    camp, chest and gear → dungeon 2 and its key → last stretch → save and load → final battle → victory screen → main menu.
-    The PR has a screenshot of each step.
-  - Model: **Opus / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4.
+    camp, chest and gear → dungeon 2 and its key → last stretch → save and load → final battle → victory screen → main
+    menu. The PR has a screenshot of each step.
+  - Model: **Opus / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4, M20-T6.
 
-20 tasks: 8 Opus, 12 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+#### M20: UI overhaul (floating menus)
+
+M20-T1 comes first of everything: the UI tasks still open in M11, M12 and M13-T3 depend on it, so their screens are built
+once, in the new style. The rest of M20 restyles what already exists and ends with one check of every screen.
+
+- **M20-T1: UI style and the floating panel**
+  - Files: `art/ui/theme.tres`, `art/fonts/`, `src/scenes/ui/floating_panel.tscn`, `src/scenes/ui/floating_panel.gd`,
+    `src/scenes/ui/panel_layer.gd`, `docs/ui_style.md`, `tests/scene/test_floating_panel.gd`
+  - Acceptance: one theme and one reusable panel that follows every rule in 4c.8. Scene tests cover: drag, staying inside
+    the window, the X, Esc closing only the top panel, click bringing a panel to the front, and clicks on a panel never
+    reaching the game behind it. The existing Cards screen is moved to the panel as proof, with a screenshot.
+  - Model: Sonnet / medium. Deps: M11-T7.
+- **M20-T2: Main menu, pause, saves and game over**
+  - Files: `src/scenes/main_menu.*`, `src/scenes/ui/pause_menu.*`, `src/scenes/ui/save_load_menu.*`,
+    `src/scenes/ui/game_over.*`
+  - Acceptance: in the running game, each is a small panel over a 3D view (the main menu shows a slow camera over the
+    map); no full-screen menu is left; the existing menu and save tests pass.
+  - Model: Sonnet / medium. Deps: M20-T1.
+- **M20-T3: Overworld HUD**
+  - Files: `src/scenes/ui/overworld_hud.*`, `tests/scene/test_overworld_hud.gd`
+  - Acceptance: the layout in 4c.8; the top bar and the hero list are gone; hovering an object shows a small tooltip
+    panel (name, threat, what it gives); each button opens and closes its panel, also by its key.
+  - Model: Sonnet / medium. Deps: M20-T1, M13-T3.
+- **M20-T4: Battle HUD**
+  - Files: `src/scenes/ui/combat_hud.gd`, `src/scenes/ui/card_hand.*`, `src/scenes/ui/unit_panel.*`,
+    `src/scenes/ui/turn_order_bar.*`, `tests/scene/test_combat_hud.gd`
+  - Acceptance: the layout in 4c.8; the two columns of unit panels are replaced by one panel for the hovered or active
+    unit; the hand is a slim fan that lifts a card on hover; at the default camera no HUD piece covers a grid tile.
+  - Model: Sonnet / medium. Deps: M20-T1, M11-T4, M11-T5, M11-T6.
+- **M20-T5: Cards, army and recruiting panels**
+  - Files: `src/scenes/ui/cards_screen.*`, the M11-T6 army screen, the M12-T4 recruit screen
+  - Acceptance: the three share one look for a card and one for a unit; the army and cards panels can be open side by
+    side, and a card can be dragged from one onto a champion in the other (scene test).
+  - Model: Sonnet / medium. Deps: M20-T1, M11-T6, M12-T4.
+- **M20-T6: Check every screen**
+  - Files: `src/scenes/ui/`, `tests/scene/test_ui_all_screens.gd`
+  - Acceptance: a test opens every UI scene at 1280x720, 1920x1080 and 2560x1440 and finds the shared theme, no text cut
+    off and no panel outside the window; gear, victory, level-up, deployment and result panels match the rest; one
+    screenshot of every screen is in the PR.
+  - Model: Sonnet / medium. Deps: M20-T2, M20-T3, M20-T4, M20-T5, M17-T6, M17-T7.
+
+25 tasks: 8 Opus, 17 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+
+### 4c.8 UI rules: simple floating menus
+
+camilo asked for a simple UI with floating menus (2026-12-23). The details are Claude's choice.
+
+- **Floating:** menus are panels over the 3D view. The world stays visible behind them. No full-screen menus.
+- **One panel type:** title, X button, content. Drag it by the title; it stays inside the window. It remembers its place
+  until the game closes. Esc closes the top panel, and opens the pause menu when none is open.
+- **Few at once:** at most two panels open side by side; opening a third closes the oldest. Choices that must be made
+  (level-up, pause, deployment, battle result) dim the world and stay in the centre.
+- **Small HUD:** always-visible pieces sit in the corners and show only what is needed now. Everything else is one
+  click, one key or a hover away.
+- **Simple:** icon plus a short word, one accent colour (gold), text at least 16 px at 1280x720, no nested menus.
+
+```
+ OVERWORLD                                      BATTLE
+ +-----------------------------------------+    +-----------------------------------------+
+ | [Portrait HP Lv]            [Goal]      |    |          [ turn order timeline ]        |
+ | [Stamina]           [Gold Food Wood]    |    |                                         |
+ |                                         |    |                                         |
+ |            3D map, clear view           |    |        3D battlefield, clear view       |
+ |                        +-- Army ---X-+  |    |                                         |
+ |                        | floating    |  |    | [Hovered or                      [Auto] |
+ |                        | panel       |  |    |  active unit]                    [Wait] |
+ | [Cards][Army][Gear]    +-------------+  |    | [Energy]     [ card hand ]     [Defend] |
+ | [Menu]                 [Day 3: End Day] |    |                                         |
+ +-----------------------------------------+    +-----------------------------------------+
+```
 
 ---
 
