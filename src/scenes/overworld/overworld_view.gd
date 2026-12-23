@@ -1,7 +1,8 @@
 class_name OverworldView
 extends Node3D
-## Draws an OverworldState in 3D with placeholder boxes: one coloured tile per terrain, a box per map
-## object and a marker for the party. It only displays state; all rules stay in OverworldState.
+## Draws an OverworldState in 3D: one coloured tile per terrain with trees, rocks and water on it
+## (TerrainDressing), a placeholder model per map object and the commander on a horse for the party
+## (PrimitiveModels, M13-T3). It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
 ## The party and the objects stand at their float positions (free movement, M13-T2).
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
@@ -35,20 +36,22 @@ const TERRAIN_LOOK: Dictionary[StringName, Dictionary] = {
 	Ids.TERRAIN_MOUNTAIN: {"color": Color(0.5, 0.48, 0.46), "height": 1.0},
 	Ids.TERRAIN_ROAD: {"color": Color(0.62, 0.52, 0.36), "height": 0.08},
 }
-## Map object look [PLACEHOLDER]: colour and box size.
-const OBJECT_LOOK: Dictionary[StringName, Dictionary] = {
-	Ids.OBJECT_RESOURCE_PILE: {"color": Color(0.95, 0.8, 0.2), "size": Vector3(0.4, 0.4, 0.4)},
-	Ids.OBJECT_ENEMY_GROUP: {"color": Color(0.8, 0.12, 0.12), "size": Vector3(0.6, 0.8, 0.6)},
-	Ids.OBJECT_DUNGEON_ENTRANCE: {"color": Color(0.15, 0.1, 0.2), "size": Vector3(0.8, 0.9, 0.8)},
-	Ids.OBJECT_CARD_PICKUP: {"color": Color(0.7, 0.4, 0.9), "size": Vector3(0.3, 0.5, 0.3)},
-	Ids.OBJECT_TOWN: {"color": Color(0.9, 0.9, 0.85), "size": Vector3(0.9, 0.7, 0.9)},
+## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
+const PICK_SIZE: Dictionary[StringName, Vector3] = {
+	Ids.OBJECT_RESOURCE_PILE: Vector3(0.6, 0.5, 0.6),
+	Ids.OBJECT_ENEMY_GROUP: Vector3(0.7, 0.9, 0.7),
+	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
+	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
+	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
 }
-const RESOURCE_COLORS: Dictionary[StringName, Color] = {
-	Ids.RESOURCE_GOLD: Color(0.95, 0.8, 0.2), Ids.RESOURCE_FOOD: Color(0.85, 0.35, 0.3),
-	Ids.RESOURCE_WOOD: Color(0.55, 0.35, 0.18),
+## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
+const THREAT_COLORS: Dictionary[StringName, Color] = {
+	PowerRating.THREAT_WEAK: Color(0.25, 0.8, 0.3), PowerRating.THREAT_EVEN: Color(0.98, 0.85, 0.2),
+	PowerRating.THREAT_STRONG: Color(0.98, 0.5, 0.1), PowerRating.THREAT_DEADLY: Color(0.85, 0.1, 0.1),
 }
-const PARTY_COLOR := Color(0.1, 0.9, 0.95)
-const PARTY_SIZE := Vector3(0.5, 1.0, 0.5)
+const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads from the map camera.
+const BOB_HEIGHT := 0.07 ## The rider's walk bob.
+const BOB_SPEED := 14.0
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
 const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
@@ -57,9 +60,13 @@ var rules: RulesConfig
 var party: Array[UnitState] = [] ## Heroes, for End Day food and the HUD. The game's party when attached to GameManager.
 
 var _terrain_root: Node3D
+var _scenery_root: Node3D ## Trees, rocks and the water surface (TerrainDressing).
 var _objects_root: Node3D
 var _object_nodes: Dictionary[int, Node3D] = {}
-var _party_marker: MeshInstance3D
+var _party_marker: Node3D
+var _rider: Node3D ## Child of the marker: bobs and turns while walking; the marker only moves.
+var _walk_time := 0.0
+var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
@@ -90,7 +97,7 @@ static func world_to_tile(position: Vector3) -> Vector2i:
 func show_state(new_state: OverworldState) -> void:
 	state = new_state
 	for child in get_children():
-		if child == _terrain_root or child == _objects_root or child == _party_marker or child == _preview_root:
+		if child == _terrain_root or child == _scenery_root or child == _objects_root or child == _party_marker or child == _preview_root:
 			child.queue_free()
 	mouse_input.clear_preview()
 	_arriving = false
@@ -98,10 +105,22 @@ func show_state(new_state: OverworldState) -> void:
 	_objects_root = Node3D.new()
 	_objects_root.name = "Objects"
 	add_child(_objects_root)
-	_party_marker = _make_box(PARTY_SIZE, PARTY_COLOR)
+	var keep_clear: Array[Vector2] = []
+	for object_id: int in state.objects:
+		keep_clear.append(state.get_object_pos(object_id))
+	_scenery_root = Node3D.new()
+	_scenery_root.name = "Scenery"
+	add_child(_scenery_root)
+	TerrainDressing.build(_scenery_root, state, TERRAIN_LOOK[Ids.TERRAIN_FOREST]["height"],
+		TERRAIN_LOOK[Ids.TERRAIN_MOUNTAIN]["height"], TERRAIN_LOOK[Ids.TERRAIN_WATER]["height"], keep_clear)
+	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
-	_party_marker.position = _stand_at(state.party_pos, PARTY_SIZE.y)
+	_rider = PrimitiveModels.rider()
+	_party_marker.add_child(_rider)
+	_party_marker.add_child(PrimitiveModels.base_ring(PrimitiveModels.PLAYER_BLUE, 0.48))
+	_party_marker.position = _stand_at(state.party_pos)
+	_last_marker_pos = _party_marker.position
 	refresh_objects()
 	camera_rig.bounds = Rect2(0.0, 0.0, state.grid.width, state.grid.height)
 	camera_rig.focus_on(_party_marker.position)
@@ -114,16 +133,72 @@ func refresh_objects() -> void:
 		node.queue_free()
 	_object_nodes.clear()
 	for object_id: int in state.objects:
-		var entry: Dictionary = state.objects[object_id]
-		var look: Dictionary = OBJECT_LOOK[entry["type"]]
-		var color: Color = look["color"]
-		if entry["type"] == Ids.OBJECT_RESOURCE_PILE:
-			color = RESOURCE_COLORS[entry["resource"]]
-		var size: Vector3 = look["size"]
-		var box := _make_box(size, color)
-		_objects_root.add_child(box)
-		box.position = _stand_at(state.get_object_pos(object_id), size.y)
-		_object_nodes[object_id] = box
+		var node := _make_object(state.objects[object_id])
+		node.set_meta("object_type", state.objects[object_id]["type"])
+		node.set_meta("model", String(node.name))
+		_objects_root.add_child(node)
+		node.position = _stand_at(state.get_object_pos(object_id))
+		_object_nodes[object_id] = node
+
+
+## The model of one map object.
+func _make_object(entry: Dictionary) -> Node3D:
+	match entry["type"]:
+		Ids.OBJECT_RESOURCE_PILE:
+			return PrimitiveModels.pile(entry["resource"])
+		Ids.OBJECT_ENEMY_GROUP:
+			return _make_enemy_group(entry["enemies"])
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			return PrimitiveModels.cave()
+		Ids.OBJECT_CARD_PICKUP:
+			return PrimitiveModels.card_pedestal()
+		_:
+			return PrimitiveModels.keep()
+
+
+## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.
+## Without a running game there is nothing to compare with and the flag is plain red.
+func _make_enemy_group(enemy_ids: Array) -> Node3D:
+	var content := GameManager.get_content()
+	var strongest: StringName = enemy_ids[0]
+	var best := -1
+	var power := 0.0
+	for enemy_id: StringName in enemy_ids:
+		var definition := content.units.get_by_id(enemy_id) as UnitTypeData
+		var creature := PowerRating.creature_power(definition, content.rules)
+		power += creature
+		if creature > best:
+			best = creature
+			strongest = enemy_id
+	var color := PrimitiveModels.ENEMY_RED
+	var game := GameManager.game
+	if game != null and game.commander != null:
+		var own := PowerRating.army_power(game.army, game.commander, 1.0, {}, content.rules)
+		color = THREAT_COLORS[PowerRating.threat_label(power, own, content.rules)]
+	var group := Node3D.new()
+	group.name = "EnemyGroup"
+	var figure := PrimitiveModels.unit(strongest)
+	figure.scale *= GROUP_UNIT_SCALE
+	group.add_child(figure)
+	group.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
+	var flag := PrimitiveModels.flag(color)
+	flag.position = Vector3(-0.38, 0.0, -0.2)
+	group.add_child(flag)
+	return group
+
+
+func _process(delta: float) -> void:
+	if _rider == null or not is_instance_valid(_rider):
+		return
+	if _move_tween != null and _move_tween.is_running():
+		_walk_time += delta
+		_rider.position.y = absf(sin(_walk_time * BOB_SPEED)) * BOB_HEIGHT
+		var step := _party_marker.position - _last_marker_pos
+		if Vector2(step.x, step.z).length_squared() > 0.000001:
+			_rider.rotation.y = atan2(step.x, step.z)
+	else:
+		_rider.position.y = 0.0
+	_last_marker_pos = _party_marker.position
 
 
 ## Walks the party marker along the path of a move's party_moved event and makes the camera follow it.
@@ -149,9 +224,10 @@ func play_events(events: Array[Dictionary]) -> void:
 	var points := _ground_points(path)
 	if points.size() >= 2:
 		_move_tween = create_tween()
-		_party_marker.position = _stand_at(points[0], PARTY_SIZE.y)
+		_party_marker.position = _stand_at(points[0])
+		_last_marker_pos = _party_marker.position
 		for i in range(1, points.size()):
-			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i], PARTY_SIZE.y),
+			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i]),
 				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
 		if reached_group != -1:
@@ -212,7 +288,7 @@ func show_preview(preview: Dictionary) -> void:
 	torus.material = _preview_material(color)
 	ring.mesh = torus
 	_preview_root.add_child(ring)
-	ring.position = _stand_at(end, 0.0) + Vector3(0.0, 0.06, 0.0)
+	ring.position = _stand_at(end) + Vector3(0.0, 0.06, 0.0)
 	var label := Label3D.new()
 	label.name = "CostLabel"
 	label.text = "Cost %s" % OverworldHud.format_stamina(preview["cost"])
@@ -223,7 +299,7 @@ func show_preview(preview: Dictionary) -> void:
 	label.outline_size = 16
 	label.modulate = color
 	_preview_root.add_child(label)
-	label.position = _stand_at(end, 0.0) + Vector3(0.0, 1.6, 0.0)
+	label.position = _stand_at(end) + Vector3(0.0, 1.6, 0.0)
 
 
 ## Tile under a screen position, or (-1, -1) when the ray misses the ground or the map.
@@ -245,8 +321,8 @@ func point_at_screen(screen_position: Vector2) -> Vector2:
 	var nearest := INF
 	var clicked := -1
 	for object_id: int in _object_nodes:
-		var node := _object_nodes[object_id] as MeshInstance3D
-		var bounds: AABB = node.transform * node.get_aabb()
+		var size: Vector3 = PICK_SIZE[state.objects[object_id]["type"]]
+		var bounds := AABB(_object_nodes[object_id].position - Vector3(size.x, 0.0, size.z) * 0.5, size)
 		var hit: Variant = bounds.intersects_ray(origin, direction)
 		if hit != null and origin.distance_to(hit) < nearest:
 			nearest = origin.distance_to(hit)
@@ -290,8 +366,8 @@ func _draw_line(path: PackedVector2Array, color: Color, line_name: String) -> vo
 	_preview_root.add_child(line)
 	var material := _preview_material(color)
 	for i in range(1, points.size()):
-		var a := _stand_at(points[i - 1], 0.0)
-		var b := _stand_at(points[i], 0.0)
+		var a := _stand_at(points[i - 1])
+		var b := _stand_at(points[i])
 		var height := maxf(a.y, b.y) + 0.04
 		a.y = height
 		b.y = height
@@ -340,23 +416,14 @@ func _build_terrain() -> void:
 		_terrain_root.add_child(holder)
 
 
-## Centre of a box of the given height standing on a ground point.
-func _stand_at(point: Vector2, box_height: float) -> Vector3:
-	return Vector3(point.x, _tile_height(OverworldState.tile_of(point)) + box_height * 0.5, point.y)
+## A point on top of the terrain.
+func _stand_at(point: Vector2) -> Vector3:
+	return Vector3(point.x, _tile_height(OverworldState.tile_of(point)), point.y)
 
 
 ## Top of the terrain block on a tile (objects stand on it).
 func _tile_height(tile: Vector2i) -> float:
 	return TERRAIN_LOOK[state.terrain[tile]]["height"]
-
-
-func _make_box(size: Vector3, color: Color) -> MeshInstance3D:
-	var box := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = _material(color)
-	box.mesh = mesh
-	return box
 
 
 func _material(color: Color) -> StandardMaterial3D:

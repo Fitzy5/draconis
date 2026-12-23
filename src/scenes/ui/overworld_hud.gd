@@ -1,7 +1,7 @@
 class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display: stamina, day number, Gold / Food / Wood, each hero's HP, a feedback line
-## and the End Day button. It only shows OverworldState and asks OverworldView to end the day.
+## and the End Day button, plus the commander's portrait with level, HP and stamina (M13-T3). It only shows OverworldState and asks OverworldView to end the day.
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
 
@@ -17,6 +17,11 @@ var view: OverworldView
 @onready var end_day_button: Button = %EndDayButton
 @onready var cards_button: Button = %CardsButton
 @onready var cards_screen: CardsScreen = %CardsScreen
+@onready var commander_panel: PanelContainer = %CommanderPanel
+@onready var commander_portrait: TextureRect = %CommanderPortrait
+@onready var commander_level_label: Label = %CommanderLevelLabel
+@onready var commander_hp_label: Label = %CommanderHpLabel
+@onready var commander_stamina_label: Label = %CommanderStaminaLabel
 
 
 func _ready() -> void:
@@ -67,6 +72,21 @@ func refresh() -> void:
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
 	party_label.text = describe_party(view.party)
+	_refresh_commander()
+
+
+## Hidden when no game is running (there is no commander then).
+func _refresh_commander() -> void:
+	var game := GameManager.game
+	commander_panel.visible = game != null and game.commander != null
+	if not commander_panel.visible:
+		return
+	var commander := game.commander
+	commander_portrait.texture = Portraits.load_for(commander.type.portrait)
+	commander_portrait.tooltip_text = commander.type.display_name
+	commander_level_label.text = "Level %d" % commander.level
+	commander_hp_label.text = "HP %d / %d" % [commander.current_hp, commander.get_max_hp(GameManager.get_content().rules)]
+	commander_stamina_label.text = "Stamina %s" % format_stamina(view.state.stamina)
 
 
 func show_message(text: String) -> void:
