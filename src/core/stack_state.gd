@@ -133,19 +133,29 @@ func get_base_stat(stat: StringName) -> int:
 ## Stat with modifiers, same rule as UnitState.get_stat: (base + adds) * mults, rounded, min 0.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
-	var total_add := 0
-	var total_mult := 1.0
+	return _total(stat, &"", 0)
+
+
+## get_stat() as it would be with `source` adding `add` (in place of what that source does now), for card
+## previews. Changes nothing.
+func get_stat_with(stat: StringName, source: StringName, add: int) -> int:
+	return _total(stat, source, add)
+
+
+## Product of the active "+/- % damage" effects (pct_mods in 4b.4.2): 1.0 without any, 1.2 for +20%.
+func get_damage_multiplier() -> float:
+	var product := 1.0
 	for source: StringName in _modifiers:
 		for entry: Dictionary in _modifiers[source]:
-			if entry["stat"] == stat:
-				total_add += int(entry["add"])
-				total_mult *= float(entry["mult"])
-	return maxi(0, roundi((get_base_stat(stat) + total_add) * total_mult))
+			if entry["stat"] == Ids.STAT_DAMAGE_PCT:
+				product *= float(entry["mult"])
+	return product
 
 
 ## Same contract as UnitState.set_modifier: one modifier per source and stat, never stacks.
+## `stat` is one of Ids.STACK_MODIFIERS.
 func set_modifier(source: StringName, stat: StringName, add: int, mult: float = 1.0) -> void:
-	if not Ids.STACK_STATS.has(stat):
+	if not Ids.STACK_MODIFIERS.has(stat):
 		push_error("StackState.set_modifier: unknown stack stat '%s' from source '%s'" % [stat, source])
 		return
 	if mult < 0.0:
@@ -169,6 +179,20 @@ func remove_modifier(source: StringName) -> void:
 
 func has_modifier(source: StringName) -> bool:
 	return _modifiers.has(source)
+
+
+## (base + adds) * mults without the modifiers of `replaced_source`, whose part is `replacement_add` instead.
+func _total(stat: StringName, replaced_source: StringName, replacement_add: int) -> int:
+	var total_add := replacement_add
+	var total_mult := 1.0
+	for source: StringName in _modifiers:
+		if source == replaced_source:
+			continue
+		for entry: Dictionary in _modifiers[source]:
+			if entry["stat"] == stat:
+				total_add += int(entry["add"])
+				total_mult *= float(entry["mult"])
+	return maxi(0, roundi((get_base_stat(stat) + total_add) * total_mult))
 
 
 ## Sets count and top_hp from a total (4b.4.1): count = ceil(total / hp), top_hp = the rest.

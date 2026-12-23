@@ -1,41 +1,173 @@
 class_name BattleCards
 extends RefCounted
 ## Cards and abilities in a v2 battle (ROADMAP 4b.4.4, 4b.4.6, 4b.4.7, 4b.4.13). Stateless, like
-## CardEffects, which keeps doing the same job for the v1 CombatState until M14-T1. Reuses its rules
-## where they did not change (arena check, status kinds) and adds the new effect types:
-##   damage / heal: (base + per_sp * SP) * resistance; SP is the commander's, or a champion's MAG
-##   damage_pct, modify_initiative, act_now, delay, area (every stack touching the square)
-## Returns events and never writes event_log; BattleState logs them. A rejected play changes nothing.
+## CardEffects, which keeps doing the same job for the v1 CombatState until M14-T1. Changes go to the units,
+## timeline and deck of a BattleState. Returns events and never writes event_log: BattleState logs them.
+## Nothing here rolls dice (only a draw that reshuffles uses the Rng), so previews are exact.
+##
+## Effects (X = EffectData.get_battle_amount(), N = get_battle_turns(), power = the commander's SP or a champion's MAG):
+## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule).
+## - modify_initiative: the same for INI, and the timeline rescales the target's wait at once (4b.4.3).
+## - damage_pct: the target's attacks and retaliations deal X% more (or less). Different effects multiply.
+## - act_now: the target's next turn is now. It cannot aim at the unit whose turn it is.
+## - delay: the target waits one full interval longer.
+## - damage: round((X + per_sp * power) * resistance), at least min_damage, off the total HP. No roll, crit,
+##   ATK, DEF or % damage. With chain_count it then hits that many other enemies, nearest to the first one
+##   first (ties: lower unit id), for chain_percent of the damage.
+## - heal: X + per_sp * power HP; brings back creatures lost in this battle (StackState.heal).
+## - draw: X cards from the commander's deck.
+## The status kind is "<stat>_up" or "<stat>_down" as in v1, so a second buff of the same stat replaces the
+## first (new values, longer duration) instead of adding up [PLACEHOLDER].
+## Targets: as in CardEffects, plus area = every living stack whose footprint touches the square of area_size
+## tiles centred on the chosen tile, both sides alike. The square may hang over the grid's edge, not its centre.
+
+const NO_TARGET := -1 ## Target id to pass when the definition is not aimed at one unit.
+const NO_TILE := Vector2i(-1, -1) ## Tile to pass when the definition is not aimed at a tile.
 
 
 ## Why a commander card cannot be played now (&"" = it can): not the commander's turn, commander down,
-## not in hand, not enough energy, wrong arena, bad target.
+## not in hand, wrong arena, bad target, not enough energy (the order is in BattleState.check_card).
 static func check_card(battle: BattleState, instance_id: int, target_id: int, target_tile: Vector2i) -> StringName:
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: BattleCards.check_card (done in M10-T4) %s %d %d %s" % [battle, instance_id, target_id, target_tile])
-	return ActionResult.ERR_INVALID_ACTION
+	var locked := battle.check_card_turn()
+	if locked != ActionResult.ERR_NONE:
+		return locked
+	if not battle.deck.hand.has(instance_id):
+		return ActionResult.ERR_NOT_IN_HAND
+	var error := check_use(battle, battle.deck.get_card(instance_id), Ids.SIDE_HERO, target_id, target_tile)
+	if error != ActionResult.ERR_NONE:
+		return error
+	return ActionResult.ERR_NONE if battle.deck.can_afford(instance_id) else ActionResult.ERR_NOT_ENOUGH_ENERGY
 
 
-## Applies a card's effect (energy is Deck's). Returns the events.
-static func apply_card(battle: BattleState, definition: CardData, power: int, target_id: int,
-		target_tile: Vector2i) -> Array[Dictionary]:
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: BattleCards.apply_card (done in M10-T4) %s %s %d %d %s" % [battle, definition, power, target_id, target_tile])
-	return []
+## Why `side` cannot use this definition on this target now (&"" = it can), whoever's turn it is:
+## ERR_INVALID_ACTION (a stat stacks do not have, or a draw without a deck); ERR_ARENA_BLOCKED;
+## ERR_INVALID_TARGET (also an area that touches nobody).
+static func check_use(battle: BattleState, definition: EffectData, side: StringName, target_id: int,
+		target_tile: Vector2i) -> StringName:
+	if definition.effect == Ids.EFFECT_MODIFY_STAT and not Ids.STACK_STATS.has(definition.stat):
+		return ActionResult.ERR_INVALID_ACTION
+	if definition.effect == Ids.EFFECT_DRAW and battle.deck == null:
+		return ActionResult.ERR_INVALID_ACTION
+	if not definition.is_allowed_in(battle.arena):
+		return ActionResult.ERR_ARENA_BLOCKED
+	if definition.needs_target_choice() and not valid_targets(battle, definition, side).has(target_id):
+		return ActionResult.ERR_INVALID_TARGET
+	if definition.needs_tile_choice() and (not battle.grid.in_bounds(target_tile)
+			or area_targets(battle, target_tile, definition.area_size).is_empty()):
+		return ActionResult.ERR_INVALID_TARGET
+	return ActionResult.ERR_NONE
 
 
-## Unit ids touched by an area card centred on `centre` (every stack whose footprint touches the square).
+## Unit ids (ascending) that may be chosen as the target when `side` uses the definition. Empty when it is not
+## aimed at one unit.
+static func valid_targets(battle: BattleState, definition: EffectData, side: StringName = Ids.SIDE_HERO) -> Array[int]:
+	var result: Array[int] = []
+	if not definition.needs_target_choice():
+		return result
+	for stack: StackState in battle.get_stacks_on_side(_target_side(definition, side)):
+		if definition.effect != Ids.EFFECT_ACT_NOW or stack.unit_id != battle.active_unit_id:
+			result.append(stack.unit_id)
+	return result
+
+
+## Applies a definition used by `side` with this power (energy is Deck's, logging BattleState's). Returns the
+## events. The caller has checked it: a use check_use() refuses is an error that changes nothing.
+static func apply_card(battle: BattleState, definition: EffectData, power: int, target_id: int,
+		target_tile: Vector2i, side: StringName = Ids.SIDE_HERO) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var error := check_use(battle, definition, side, target_id, target_tile)
+	if error != ActionResult.ERR_NONE:
+		push_error("BattleCards.apply_card: %s cannot be used now (%s)" % [definition.id, error])
+		return events
+	match definition.effect:
+		Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MODIFY_INITIATIVE, Ids.EFFECT_DAMAGE_PCT:
+			_apply_status(battle, definition, _targets(battle, definition, side, target_id), events)
+		Ids.EFFECT_ACT_NOW:
+			battle.timeline.act_now(target_id)
+			events.append(_timeline_event([target_id]))
+		Ids.EFFECT_DELAY:
+			battle.timeline.delay(target_id, battle.rules)
+			events.append(_timeline_event([target_id]))
+		Ids.EFFECT_DAMAGE:
+			var damages := damage_by_unit(battle, definition, power, side, target_id, target_tile)
+			for unit_id: int in damages:
+				events.append_array(battle.deal_damage(battle.stacks[unit_id], damages[unit_id]))
+		Ids.EFFECT_HEAL:
+			for stack: StackState in _targets(battle, definition, side, target_id):
+				var before := stack.count
+				var restored := stack.heal(scaled_amount(definition, power))
+				events.append({"type": CombatState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
+					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
+		Ids.EFFECT_DRAW:
+			var hand_before := battle.deck.hand.size()
+			var drawn := battle.deck.draw(definition.get_battle_amount(), battle.rng)
+			events.append({"type": CombatState.EVENT_CARDS_DRAWN, "count": drawn,
+				"instance_ids": battle.deck.hand.slice(hand_before)})
+	return events
+
+
+## X + per_sp * power: HP healed, or damage before resistance.
+static func scaled_amount(definition: EffectData, power: int) -> int:
+	return definition.get_battle_amount() + definition.per_sp * power
+
+
+## Damage each unit would take (unit id -> amount before capping at its HP), in the order it lands. Exact, so
+## it is also the preview. Empty for an effect other than damage.
+static func damage_by_unit(battle: BattleState, definition: EffectData, power: int, side: StringName,
+		target_id: int, target_tile: Vector2i) -> Dictionary[int, int]:
+	var result: Dictionary[int, int] = {}
+	if definition.effect != Ids.EFFECT_DAMAGE:
+		return result
+	if definition.needs_tile_choice():
+		for unit_id in area_targets(battle, target_tile, definition.area_size):
+			result[unit_id] = _damage_to(battle, unit_id, definition, power, 1.0)
+		return result
+	for stack: StackState in _targets(battle, definition, side, target_id):
+		result[stack.unit_id] = _damage_to(battle, stack.unit_id, definition, power, 1.0)
+	if definition.chain_count > 0:
+		for unit_id in _nearest_allies_of(battle, battle.stacks[target_id]).slice(0, definition.chain_count):
+			result[unit_id] = _damage_to(battle, unit_id, definition, power, definition.chain_percent / 100.0)
+	return result
+
+
+## Unit ids touched by an area card centred on `centre` (every living stack whose footprint touches the square),
+## ascending.
 static func area_targets(battle: BattleState, centre: Vector2i, area_size: int) -> Array[int]:
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: BattleCards.area_targets (done in M10-T4) %s %s %d" % [battle, centre, area_size])
-	return []
+	var result: Array[int] = []
+	@warning_ignore("integer_division")
+	var square := Rect2i(centre - Vector2i.ONE * (area_size / 2), Vector2i.ONE * area_size)
+	for side: StringName in Ids.SIDES:
+		for stack: StackState in battle.get_stacks_on_side(side):
+			if square.intersects(Rect2i(stack.anchor, Vector2i.ONE * stack.type.size)):
+				result.append(stack.unit_id)
+	result.sort()
+	return result
 
 
-## The turn order the card would produce (for the timeline bar hover). Changes nothing.
-static func preview_timeline(battle: BattleState, instance_id: int, target_id: int, count: int) -> Array[int]:
-	# STUB M9-T1 -> M10-T4
-	push_error("STUB M9-T1: BattleCards.preview_timeline (done in M10-T4) %s %d %d %d" % [battle, instance_id, target_id, count])
-	return []
+## The next `count` turns if the commander played this card now (for the timeline bar hover): units it moves,
+## and units it kills leave the bar (a card that would win shows the turns of the units left). The current order when the card cannot be played like this. Changes nothing.
+static func preview_timeline(battle: BattleState, instance_id: int, target_id: int, count: int,
+		target_tile: Vector2i = NO_TILE) -> Array[int]:
+	if check_card(battle, instance_id, target_id, target_tile) != ActionResult.ERR_NONE:
+		return battle.preview_turns(count)
+	var card := battle.deck.get_card(instance_id)
+	var after := battle.timeline.copy()
+	match card.effect:
+		Ids.EFFECT_ACT_NOW:
+			after.act_now(target_id)
+		Ids.EFFECT_DELAY:
+			after.delay(target_id, battle.rules)
+		Ids.EFFECT_DAMAGE:
+			var damages := damage_by_unit(battle, card, battle.commander.spell_power, Ids.SIDE_HERO, target_id, target_tile)
+			for unit_id: int in damages:
+				if damages[unit_id] >= battle.stacks[unit_id].get_total_hp():
+					after.remove_unit(unit_id)
+		Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MODIFY_INITIATIVE:
+			if _changed_stat(card) == Ids.STAT_INI:
+				for stack: StackState in _targets(battle, card, Ids.SIDE_HERO, target_id):
+					after.set_initiative(stack.unit_id,
+						stack.get_stat_with(Ids.STAT_INI, _status_kind(card), card.get_battle_amount()))
+	return after.preview_turns(count, battle.rules)
 
 
 ## Ability amount: per_creature * count, capped at the matching card's value with SP = ability_sp_cap.
@@ -58,3 +190,78 @@ static func check_champion_card(battle: BattleState, unit_id: int, instance_id: 
 	# STUB M9-T1 -> M10-T9
 	push_error("STUB M9-T1: BattleCards.check_champion_card (done in M10-T9) %s %d %d %d" % [battle, unit_id, instance_id, target_id])
 	return ActionResult.ERR_INVALID_ACTION
+
+
+# --- Internals ------------------------------------------------------------------------------
+
+static func _apply_status(battle: BattleState, definition: EffectData, targets: Array[StackState],
+		events: Array[Dictionary]) -> void:
+	var stat := _changed_stat(definition)
+	var kind := _status_kind(definition)
+	var is_percent := definition.effect == Ids.EFFECT_DAMAGE_PCT
+	var add := 0 if is_percent else definition.get_battle_amount()
+	var mult := 1.0 + definition.get_battle_amount() / 100.0 if is_percent else 1.0
+	var moved: Array[int] = []
+	for stack: StackState in targets:
+		stack.statuses.apply(stack, kind, stat, add, mult, definition.get_battle_turns())
+		events.append({"type": CombatState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": kind, "stat": stat,
+			"add": add, "mult": mult, "turns": stack.statuses.get_turns_left(kind)})
+		if battle.sync_initiative(stack):
+			moved.append(stack.unit_id)
+	if not moved.is_empty():
+		events.append(_timeline_event(moved))
+
+
+static func _timeline_event(unit_ids: Array[int]) -> Dictionary:
+	return {"type": BattleState.EVENT_TIMELINE_CHANGED, "unit_ids": unit_ids}
+
+
+## The entry of Ids.STACK_MODIFIERS a status effect changes.
+static func _changed_stat(definition: EffectData) -> StringName:
+	match definition.effect:
+		Ids.EFFECT_MODIFY_INITIATIVE:
+			return Ids.STAT_INI
+		Ids.EFFECT_DAMAGE_PCT:
+			return Ids.STAT_DAMAGE_PCT
+	return definition.stat
+
+
+static func _status_kind(definition: EffectData) -> StringName:
+	return StringName("%s_%s" % [_changed_stat(definition), "up" if definition.get_battle_amount() > 0 else "down"])
+
+
+## The side a definition's ally / enemy targets are on when `side` uses it.
+static func _target_side(definition: EffectData, side: StringName) -> StringName:
+	if definition.target == Ids.TARGET_ALLY or definition.target == Ids.TARGET_ALL_ALLIES:
+		return side
+	return Ids.SIDE_ENEMY if side == Ids.SIDE_HERO else Ids.SIDE_HERO
+
+
+## The living units a one-unit or all_* definition lands on, ascending by id. Empty for area and none.
+static func _targets(battle: BattleState, definition: EffectData, side: StringName, target_id: int) -> Array[StackState]:
+	var result: Array[StackState] = []
+	match definition.target:
+		Ids.TARGET_ALLY, Ids.TARGET_ENEMY:
+			result.append(battle.stacks[target_id])
+		Ids.TARGET_ALL_ALLIES, Ids.TARGET_ALL_ENEMIES:
+			result = battle.get_stacks_on_side(_target_side(definition, side))
+	return result
+
+
+static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData, power: int, share: float) -> int:
+	var resistance := battle.stacks[unit_id].type.get_resistance(definition.damage_type)
+	return maxi(battle.rules.min_damage, roundi(scaled_amount(definition, power) * share * resistance))
+
+
+## The other living units on this unit's side, nearest first (ties: lower id).
+static func _nearest_allies_of(battle: BattleState, stack: StackState) -> Array[int]:
+	var others: Array[StackState] = battle.get_stacks_on_side(stack.side)
+	others.erase(stack)
+	others.sort_custom(func(a: StackState, b: StackState) -> bool:
+		var to_a := battle.get_distance(stack, a)
+		var to_b := battle.get_distance(stack, b)
+		return to_a < to_b if to_a != to_b else a.unit_id < b.unit_id)
+	var ids: Array[int] = []
+	for other: StackState in others:
+		ids.append(other.unit_id)
+	return ids
