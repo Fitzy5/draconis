@@ -314,19 +314,37 @@ also checks that each `starter_army` id is a creature and each `starter_champion
 
 ### Cards and abilities (M10-T4, M10-T5, M10-T8)
 
-`EffectData` gains, without changing what the v1 fields mean:
+`EffectData` gains these fields without changing what the v1 fields mean. The v2 battle (`BattleCards`) reads
+them, the v1 battle ignores them; each defaults to 0 = not used.
 
-| Field | Meaning | Task |
+| Field | Meaning | Rule | Task |
+|---|---|---|---|
+| `tier` (cards) | for level-up offers and army power | 1 to 3, default 1 | M10-T4 (done) |
+| `battle_amount` | X in the v2 battle, for a card whose v1 `amount` must stay until M14-T1 (Battle Cry: 3 in v1, 4 in v2). 0 = `amount` | same sign as `amount` | M10-T4 (done) |
+| `per_sp` | added to X per point of SP (or a champion's MAG) | `damage` and `heal` only, 0 or more | M10-T4 (done) |
+| `duration_turns` | duration in the affected stack's own turns. 0 = `duration_rounds` | `modify_stat` needs one of the two; `modify_initiative` and `damage_pct` need `duration_turns` | M10-T4 (done) |
+| `area_size` | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` | M10-T4 (done) |
+| `chain_count`, `chain_percent` | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither | M10-T4 (done) |
+| `rarity` (cards) | `common`, `uncommon`, `rare` (offer weights) | | M12-T1 (format) / M10-T8 (values) |
+| `uses_per_battle`, `per_creature` (abilities) | 4b.4.7 | | M10-T5 |
+
+New effects and the target `area` (`Ids.BATTLE_CARD_EFFECTS`, `Ids.BATTLE_CARD_TARGETS`; X = `battle_amount` or `amount`):
+
+| Effect | Allowed targets | In the v2 battle |
 |---|---|---|
-| `tier` (cards) | 1..3, for level-up offers | M10-T4 |
-| `rarity` (cards) | `common`, `uncommon`, `rare` (offer weights) | M12-T1 (format) / M10-T8 (values) |
-| `per_sp` | added per point of SP (or a champion's MAG) to `amount` for damage and heal | M10-T4 |
-| `duration_turns` | duration in the affected stack's own turns (v2); `duration_rounds` stays for v1 | M10-T4 |
-| `area_size` | side of the square for area targets (3 = 3x3) | M10-T4 |
-| `uses_per_battle`, `per_creature` (abilities) | 4b.4.7 | M10-T5 |
+| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | +X to `stat`: `atk`, `def`, `mov`, `attack_range`, `ini` (a v1-only stat such as `mag` is refused) |
+| `modify_initiative` | same four | +X INI; the timeline rescales the wait at once |
+| `damage_pct` | same four | attacks and retaliations deal X% more (negative: less, above -100) |
+| `act_now` | `ally` | the unit acts next; no `amount` |
+| `delay` | `enemy` | the unit waits one full interval longer; no `amount` |
+| `damage` | `enemy`, `all_enemies`, `area` | round((X + `per_sp` x SP) x resistance), at least `min_damage` |
+| `heal` | `ally`, `all_allies` | X + `per_sp` x SP HP, brings back creatures lost in this battle |
+| `draw` | `none` | X cards |
 
-New effect ids (`damage_pct`, `modify_initiative`, `act_now`, `delay`) and the target `area` are added to
-`Ids` by M10-T4; `ini` becomes a legal `stat` for `modify_stat` then.
+`area` hits every stack, friends too, whose footprint touches the square centred on the chosen tile. A status is still
+of kind `<stat>_up` or `<stat>_down`, so two different buffs of the same stat do not add up: the later one replaces
+the values [PLACEHOLDER]. A card that needs any of the new things (`EffectData.works_in_v1()` is false) is refused in a
+v1 battle.
 
 ### Rules: new `RulesConfig` groups
 
@@ -343,7 +361,7 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 (done) | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250); hand size reuses `hand_size` |
+| M10-T4 (done) | `cycle_cap_time` (250); hand size reuses `hand_size` |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | auto-combat loss scale, exponent, min and max (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2) |
