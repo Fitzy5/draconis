@@ -18,6 +18,9 @@ const ERR_NOT_IN_HAND := &"not_in_hand"
 const ERR_NOT_ENOUGH_ENERGY := &"not_enough_energy"
 const ERR_ARENA_BLOCKED := &"arena_blocked"
 const ERR_NOT_ENOUGH_STAMINA := &"not_enough_stamina"
+const ERR_NOT_ENOUGH_GOLD := &"not_enough_gold"
+const ERR_NOT_AVAILABLE := &"not_available" # fewer creatures for sale than asked for
+const ERR_ARMY_FULL := &"army_full" # a new stack past army_max_stacks
 const ERR_INVALID_ACTION := &"invalid_action"
 
 var ok: bool = false
