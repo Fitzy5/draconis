@@ -950,9 +950,330 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 ---
 
+## 4c. Phase 3: The road to the red castle (M15 to M19)
+
+> Asked for by camilo on 2026-12-23: a graphics overhaul, the missing gameplay, and an overworld that is a path from
+> the start to a final red castle, with encounters and a couple of dungeons on the way. Keep it simple.
+> This phase starts after M14. Where it differs from sections 1 to 4b, **this section wins** from M15 onward.
+> Graphics choices are Claude's to make (camilo). Gameplay choices marked **[PROPOSAL]** are defaults until camilo
+> answers the questions in 4c.6. All names and numbers are `[PLACEHOLDER]` and live in `data/`.
+
+### 4c.1 What changes, in one paragraph
+
+The game gets a goal and an ending. The player starts at their base on the west edge of a long map and follows a road
+east to a **red castle**, visible from far away. The road splits into two routes, a forest and a marsh, and rejoins.
+Fights guard the road and two dungeons on the shared part each hold a key to the castle. The last stretch is a run of
+fights, each harder than the one before, and the castle itself is the final battle: a **siege**. Winning it wins the
+game. Boxes and capsules are replaced by free low-poly models with animations, proper light, scenery that changes by
+region, spell effects and one consistent UI style.
+
+### 4c.2 Decisions this phase adds or changes
+
+| Topic | Before | Now |
+|---|---|---|
+| Overworld map | Open 40x40 field, objects scattered | A long map with a road from the base to the red castle, 5 regions |
+| Road layout | none | The road splits into two routes and rejoins (camilo, 2026-12-23) |
+| Goal | none | Win the siege of the red castle (camilo, 2026-12-23) |
+| Last stretch | none | A series of fights of increasing difficulty right before the castle (camilo, 2026-12-23) |
+| Castle access | none | One key from each of the 2 dungeons [PROPOSAL] |
+| New troops | Only at the base | Also at camps on the road, one per route and one after they rejoin [PROPOSAL] |
+| Time pressure | none | Undefeated enemies grow every week [PROPOSAL] |
+| New thing to collect | none | Gear for the commander [PROPOSAL] |
+| Losing a battle | Reload a save | Unchanged |
+| Models | Primitives | Free CC0 low-poly packs; the M13-T3 primitive models stay as the fallback |
+| Sound and music | none | Still later (section 5) |
+
+### 4c.3 Art direction
+
+**Style:** bright, chunky low-poly, flat colours, like a painted board game. One style everywhere matters more than
+detail.
+
+| Piece | Choice |
+|---|---|
+| Characters | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) (5 free characters, CC0) and [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) (4 free, CC0), glTF, with basic movement animations |
+| Dungeons | [KayKit Dungeon Remastered](https://kaylousberg.itch.io/kaykit-dungeon-remastered) (200 free pieces, CC0) |
+| Castle, base, camps | [Kenney Castle Kit](https://www.kenney.nl/assets/castle-kit) (75 files, CC0), tinted red for the final castle |
+| Trees, rocks | [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) |
+| Monsters | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0) where a model fits. Any creature with no good match (likely wolf, bear, griffin, hydra, horse) gets an improved model built from simple parts in the same colours |
+| Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
+| Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
+| UI | One Godot theme: dark panels, thin gold border, one readable font, the M11-T7 portraits |
+
+Model for each unit [PLACEHOLDER]; the stack unit is plain, its champion is 15% bigger with gold trim:
+
+| Model | Units |
+|---|---|
+| Knight | Swordsman, Knight, Commander (on the horse) |
+| Ranger | Bowman, Archer |
+| Rogue | Skirmisher, Rogue, Goblin (hooded, green, 70% size) |
+| Mage | Battle Mage, Mage; Acolyte and Cleric in white |
+| Barbarian | Storm Shaman, Shaman (with a staff) |
+| Skeletons | Skeleton (warrior), Cultist (mage) |
+
+Asset rules: check the licence on the pack's own page before importing and record pack, author, link and licence in
+`art/CREDITS.md`. Only CC0. Commit only the files the game uses, at most 60 MB in total.
+
+### 4c.4 The map
+
+```
+ WEST                                                                                         EAST
+
+                                 2 OLD FOREST (north route)
+                              +--F--chest--F--Forest Camp--G2--+
+ 1 GREEN FIELDS               |                                |   4 ASH MOUNTAINS        5 RED LANDS
+ [Base]--F--chest--G1--Dungeon 1                           Dungeon 2--F--Ash Camp--L1--L2--L3--L4--[RED CASTLE]
+                       Old Crypt                           Ember Mine                                 siege
+                              |                                |
+                              +--gold--F--Marsh Camp--card--G3-+
+                                 3 RIVER MARSH (south route)
+
+ F = fight beside the road (can be walked around)    G = guard in a narrow pass (must be beaten)
+ L = the last stretch: four guards in a row, each stronger than the one before (must be beaten)
+```
+
+- **The two routes** are a real choice: the forest has more fights and better loot, the marsh has fewer fights, slower
+  ground and more gold. Each camp sells different troops (4c.5.2). Walking back to take the other route too is
+  allowed, but costs days.
+- Both dungeons, the Ash Camp and the last stretch are on the shared road, so no route misses them.
+- Size 120x40 tiles, same v2 map format. Mountains, water and cliffs form the edges, so there is no visible void.
+- **Guards** stand in passes narrower than their 1.5 unit zone, so the road cannot be crossed without fighting them.
+- **Pace:** walking the road straight to the castle takes 7 to 9 days on either route; a normal run with one route,
+  its loot and both dungeons takes 14 to 18. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
+- **Difficulty** rises along the road. Guard army power against the player's expected power there: G1 0.5, G2 0.7, G3
+  0.6, then the last stretch 0.75, 0.8, 0.85, 0.9, and 1.0 for the siege.
+- Troop losses carry over between the last stretch's fights. The player may turn back to the Ash Camp to recruit, at
+  the cost of days.
+
+### 4c.5 Gameplay rules [PROPOSAL]
+
+#### 4c.5.1 Dungeons, siege and winning
+
+- The last fight of each dungeon is a **boss**. Beating it gives that dungeon's key, a tier 3 gear item and a rare
+  card, and marks the dungeon cleared for good (today a second visit starts it fresh; a cleared one stays empty).
+- The castle needs `castle_keys_required` = 2 keys. With fewer, visiting it says how many are missing. With enough,
+  and the last guard (L4) beaten, visiting it starts the siege.
+- **Siege rules** [PROPOSAL], a normal 16x13 battle plus:
+  - A wall crosses the grid in front of the defenders, with a gate in the middle. Walls block walking and cannot be
+    broken.
+  - The gate has 200 HP and 5 DEF. Any attack or damage card can hit it; at 0 HP it becomes open floor. Flying units
+    cross the wall.
+  - Two towers on the wall shoot the nearest player unit, once each per 100 time units on the timeline. They stop when
+    the gate falls.
+  - Ranged attacks over an intact wall do half damage, both ways, unless the shooter is a tower.
+  - The garrison is led by the castle's lord, a size 2 boss. The player wins when every defender is down.
+  - Auto combat is off for the siege, so the ending is always played.
+- Winning shows a victory screen (days taken, battles won, army left) and returns to the main menu. The save is kept,
+  marked as won.
+
+#### 4c.5.2 Camps
+
+- Three camps sell troops through the same recruit screen as the base, each with its own stock and weekly growth.
+- Base: tiers 1 and 2. Forest Camp: Bowmen, Cave Bears, Griffins. Marsh Camp: Battle Mages, Storm Shamans, a few
+  Hydras. Ash Camp: tiers 3 to 5, few of each.
+- Visiting a camp heals the commander to full.
+
+#### 4c.5.3 Weekly enemy growth
+
+- On day 8, 15, 22... every undefeated overworld group and the castle garrison grow: `count = ceil(count * 1.1)`,
+  never above twice the starting count. Dungeon fights do not grow.
+- The HUD warns the day before: "Enemies grow tomorrow".
+
+#### 4c.5.4 Gear
+
+- The commander has 4 slots: weapon, armor, banner, relic. One item each; spare items stay in the bag.
+- An item adds flat bonuses. Weapon, armor and relic change the commander (HP, ATK, DEF, INI, SP, KN). The banner
+  changes one stat of every stack in the army.
+- 12 items, 3 per slot, tiers 1 to 3. Found in chests along both routes and from dungeon bosses. No random stats, no
+  selling.
+- Gear changes only outside battle, and counts in the power rating through the stats it changes.
+
+| Slot | Tier 1 | Tier 2 | Tier 3 |
+|---|---|---|---|
+| Weapon | Iron Sword: +2 ATK | Rune Blade: +3 ATK, +1 SP | Dragon Lance: +6 ATK, +2 INI |
+| Armor | Chain Mail: +40 HP | Plate Armor: +60 HP, +3 DEF | Red Aegis: +100 HP, +5 DEF |
+| Banner | Banner of Haste: army +1 INI | Banner of Iron: army +2 DEF | Banner of War: army +3 ATK |
+| Relic | Old Tome: +1 KN | Fire Orb: +2 SP | Crown of Stars: +2 SP, +2 KN |
+
+### 4c.6 Questions for camilo
+
+| # | Question | What the plan assumes meanwhile |
+|---|---|---|
+| 1 | How is the road laid out: one road with side trips, one road only, or a road that splits and rejoins? | **Answered (2026-12-23):** it splits and rejoins, and the last part before the castle is a series of fights of increasing difficulty |
+| 2 | What is needed to start the siege: a key from each dungeon, nothing, or do cleared dungeons weaken it? | A key from each dungeon. That the castle is a siege is settled (2026-12-23) |
+| 3 | Where do new troops come from: camps on the road, wins, or only the base? | Camps on the road |
+| 4 | What stops waiting forever: enemies grow weekly, food runs out, or nothing? | Enemies grow weekly |
+| 5 | What is the main new thing to collect: gear, card upgrades with a shop, or story events? | Gear for the commander |
+
+### 4c.7 Milestones and tasks
+
+Same rules as before: one task = one branch = one PR, logic in `src/core/` with GUT tests, and every task that adds
+state to `GameState` saves it and extends the save round-trip test. Every graphics task puts before and after
+screenshots from the running game in its PR, and keeps 60 fps at 1280x720 on a normal PC as the goal: at most 1,500
+draw calls in the busiest view, read from Godot's `Performance` monitor and written in the PR.
+
+#### M15: Foundations
+
+- **M15-T1: Architecture for phase 3**
+  - Goal: Add a phase 3 section to `docs/architecture.md` and `data/README.md`: keys and win state, dungeon cleared
+    state, the siege (wall, gate, towers), camps, enemy growth, `GearData` and `GearState`, map regions, and the
+    visuals data that links ids to models. Stubs allowed only here, marked `# STUB M15-T1 -> <task>`.
+  - Files: `docs/architecture.md`, `data/README.md`, new `src/core/*.gd` signatures
+  - Acceptance: project loads with no script errors; all existing tests pass; every new piece of state has one owner,
+    a save block and the task that fills it in.
+  - Model: **Opus / high**. Deps: M14-T2.
+- **M15-T2: Model packs and model library**
+  - Goal: Import the packs from 4c.3 and give every unit and map object a model through one lookup.
+  - Files: `art/models/`, `art/CREDITS.md`, `data/visuals/*.tres`, `src/scenes/common/model_library.gd`,
+    `tests/scene/test_model_library.gd`
+  - Acceptance: every id in `data/units/` and every map object type returns a model that loads (test checks all); each
+    model has idle, walk, attack, hit and death, from the pack or a simple code tween; a missing file falls back to
+    the M13-T3 primitive model; `CREDITS.md` lists every pack; a line-up screenshot of all units is in the PR.
+  - Note: the pack sites may be blocked in Claude's cloud environment. If so, ask camilo to allow them or to upload
+    the zip files to the project, before starting.
+  - Model: Sonnet / medium. Deps: M15-T1.
+- **M15-T3: Light, sky and mood**
+  - Files: `src/scenes/common/environment_*.tres`, the overworld, combat and dungeon scenes
+  - Acceptance: overworld, battle and dungeon share one light setup with a day look and a dungeon look; no grey
+    background is visible anywhere at any camera angle the player can reach.
+  - Model: Sonnet / medium. Deps: M15-T1.
+- **M15-T4: One UI theme**
+  - Files: `art/ui/theme.tres`, `art/fonts/`, `src/scenes/ui/*.tscn`
+  - Acceptance: every screen uses the theme (test loads each UI scene and checks it); cards show a frame coloured by
+    type, cost, art icon and text; nothing overlaps or is cut off at 1280x720 and 1920x1080.
+  - Model: Sonnet / medium. Deps: M15-T1.
+
+#### M16: The road map
+
+- **M16-T1: Road map, regions and guards**
+  - Files: `data/maps/overworld_02.json`, `src/core/overworld_map_data.gd`, `src/core/overworld_state.gd`,
+    `data/rules/default_rules.tres`, `tests/unit/test_road_map.gd`
+  - Acceptance: the map in 4c.4 loads and a new game starts on it. Tests check that the castle is reachable once the
+    guards are gone; that no path reaches it past any living guard; that each last-stretch army is stronger than the
+    one before; that both routes reach the second dungeon on their own; that every chest, camp and dungeon is
+    reachable; that the straight walk costs 7 to 9 days of stamina on each route; and that every tile belongs to one
+    of the 5 regions.
+  - Model: **Opus / high**. Deps: M15-T1.
+- **M16-T2: Terrain that looks like land**
+  - Files: `src/scenes/overworld/terrain_view.gd`, `src/scenes/overworld/overworld_view.gd`,
+    `tests/scene/test_terrain_view.gd`
+  - Acceptance: in the running game, smooth ground instead of tile blocks, a visible road, moving water, trees and
+    rocks drawn in batches, and a different ground colour and scenery in each region. Movement and costs are unchanged
+    (existing overworld tests pass).
+  - Model: Sonnet / medium. Deps: M16-T1, M15-T2, M15-T3.
+- **M16-T3: Landmarks, objects and camera**
+  - Files: `src/scenes/overworld/overworld_view.gd`, `src/scenes/overworld/overworld_camera.gd`,
+    `src/scenes/ui/overworld_hud.*`
+  - Acceptance: in the running game, base, camps, dungeon entrances, chests and enemy groups use their models; the red
+    castle stands on a hill and can be seen from region 4; the camera follows the commander and stays inside the map;
+    entering a region shows its name; the HUD shows the current goal ("Keys 1 / 2", then "Last stretch 2 / 4").
+  - Model: Sonnet / medium. Deps: M16-T2, M17-T1.
+
+#### M17: Missing gameplay
+
+- **M17-T1: Keys, castle and winning (logic)**
+  - Files: `src/core/game_state.gd`, `src/core/dungeon_state.gd`, `src/core/save_system.gd`,
+    `tests/unit/test_win_condition.gd`
+  - Acceptance: a boss win gives its key and rewards once; a cleared dungeon stays cleared after leaving and after
+    save and load; the castle refuses with 0 or 1 key and starts the final battle with 2; winning sets the won state
+    and it survives save and load; losing does not set it.
+  - Model: **Opus / high**. Deps: M16-T1.
+- **M17-T2: Second dungeon and dungeon bosses**
+  - Files: `data/dungeons/dungeon_01.json`, `data/dungeons/dungeon_02.json`, `data/units/*.tres`,
+    `tests/unit/test_dungeon_content.gd`
+  - Acceptance: Ember Mine has 4 to 6 rooms, 3 fights and a boss, and a different layout from the Old Crypt; the Old
+    Crypt gets a boss; the castle lord has a unit file; both dungeons can be walked from start to boss (test); one
+    full run of each is described in the PR.
+  - Model: Sonnet / medium. Deps: M17-T1.
+- **M17-T3: Camps**
+  - Files: `src/core/recruiting.gd`, `src/core/game_state.gd`, the M12-T4 recruit screen, `tests/unit/test_camps.gd`
+  - Acceptance: base and camps keep separate stock, tiers and weekly growth; buying at one does not change another; a
+    visit heals the commander; stock survives save and load; in the running game, buying at the Forest Camp updates
+    the army.
+  - Model: **Opus / high**. Deps: M16-T1.
+- **M17-T4: Weekly enemy growth**
+  - Files: `src/core/overworld_state.gd`, `tests/unit/test_enemy_growth.gd`
+  - Acceptance: counts match hand-worked values on days 7, 8, 15 and at the cap; defeated groups and dungeon fights do
+    not grow; threat labels update; the warning shows on days 7, 14...; loading a save does not apply growth twice.
+  - Model: **Opus / high**. Deps: M16-T1.
+- **M17-T5: Gear (logic and data)**
+  - Files: `src/core/gear_data.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`, `data/gear/*.tres`,
+    `tests/unit/test_gear.gd`
+  - Acceptance: the 12 items load with the 4c.5.4 values; equipping, swapping and removing change stats exactly and
+    never leave a bonus behind; removing HP gear never kills the commander; banner bonuses reach every stack in battle
+    and the power rating; gear survives save and load.
+  - Model: **Opus / high**. Deps: M15-T1.
+- **M17-T6: Gear screen and chests**
+  - Files: `src/scenes/ui/gear_screen.*`, `src/scenes/overworld/overworld_view.gd`,
+    `src/scenes/dungeon/dungeon_view.gd`, `tests/scene/test_gear_screen.gd`
+  - Acceptance: in the running game, opening a chest shows the item found; the gear screen shows 4 slots, the bag and
+    the stat change before equipping. Scene test opens a chest, equips the item and checks the commander's stats.
+  - Model: Sonnet / medium. Deps: M17-T5, M16-T1, M15-T4.
+- **M17-T7: Siege battle (logic)**
+  - Files: `src/core/battle_state.gd`, `src/core/siege.gd`, `src/core/battle_ai.gd`, `src/core/grid.gd`,
+    `data/rules/default_rules.tres`, `tests/unit/test_siege.gd`
+  - Acceptance: tests cover every siege rule in 4c.5.1: walls block walkers and not flyers, the gate takes damage and
+    opens, towers shoot on schedule and stop when the gate falls, the wall halves ranged damage, auto combat is
+    refused. The AI attacks and defends a siege with no illegal action over 200 seeds, and every siege ends. Normal
+    battles are unchanged (existing battle tests pass).
+  - Model: **Opus / high**. Deps: M17-T1.
+- **M17-T8: Siege scene and victory screen**
+  - Files: `src/scenes/combat/siege_view.gd`, `src/scenes/combat/combat_input.gd`, `src/scenes/ui/victory.*`,
+    `src/autoload/game_manager.gd`, `src/scenes/main_menu.gd`, `tests/scene/test_victory_flow.gd`
+  - Acceptance: in the running game, reaching the castle starts the siege with wall, gate and towers on the grid, the
+    gate's HP shown, and the gate breaking open; winning shows the victory screen with days, battles and army left,
+    then the main menu; a won save is marked in the load list.
+  - Model: Sonnet / medium. Deps: M17-T7, M17-T2, M15-T4.
+
+#### M18: Battle and dungeon graphics
+
+- **M18-T1: Animated units in battle**
+  - Files: `src/scenes/combat/grid_view.gd`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_unit_animation.gd`
+  - Acceptance: in the running game, units idle, walk, attack, get hit and die with their model's animations; they
+    face their target; the stack count stays readable; name labels show only on hover. A battle never waits forever on
+    an animation (test plays one with animations missing).
+  - Model: Sonnet / medium. Deps: M15-T2, M15-T3.
+- **M18-T2: Battlefields that match the place**
+  - Files: `src/scenes/combat/arena_*.tscn`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_arenas.gd`
+  - Acceptance: 5 region looks, 2 dungeon looks and the red castle's walls for the siege, chosen by where the battle
+    starts; scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not
+    coloured blocks.
+  - Model: Sonnet / medium. Deps: M18-T1, M16-T2.
+- **M18-T3: Spell and hit effects**
+  - Files: `src/scenes/combat/effects/`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_battle_effects.gd`
+  - Acceptance: every card and ability shows an effect by type (fire, lightning, heal, buff, debuff, arrows); damage
+    and creatures lost float over the target; every effect cleans itself up (test plays all cards and finds no
+    leftover nodes).
+  - Model: Sonnet / medium. Deps: M18-T1.
+- **M18-T4: Dungeons that look like dungeons**
+  - Files: `src/scenes/dungeon/dungeon_view.gd`, `src/scenes/dungeon/encounter_trigger.gd`,
+    `tests/scene/test_dungeon_look.gd`
+  - Acceptance: in the running game, both dungeons use stone pieces for walls, floor and pillars, with torches and
+    props, each with its own look; enemies stand visible in their room before the fight; the exit is a real door.
+    Existing dungeon walking tests pass unchanged.
+  - Model: Sonnet / medium. Deps: M15-T2, M15-T3, M17-T2.
+
+#### M19: Finish
+
+- **M19-T1: Balance the whole road**
+  - Files: `tools/simulate_run.gd`, `data/maps/overworld_02.json`, `data/rules/default_rules.tres`, `docs/balance.md`
+  - Acceptance: a headless simulated player walks the road, takes a random route, recruits, levels up, equips gear and
+    fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the siege in 40% to 70%
+    of runs; neither route wins more than 15 points more often than the other. Results go in `docs/balance.md`; only
+    numbers in `data/` change.
+  - Model: **Opus / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T8.
+- **M19-T2: Full playthrough test**
+  - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its key → forest route:
+    camp, chest and gear → dungeon 2 and its key → last stretch → save and load → siege → victory screen → main menu.
+    The PR has a screenshot of each step.
+  - Model: **Opus / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4.
+
+21 tasks: 9 Opus, 12 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+
+---
+
 ## 5. Later (not in the skeleton)
 
-Real art and animation, sound, town and shop, levelling and XP curve, card rewards and deck building,
+Sound and music, custom art, town and shop, card rewards and deck building,
 real stat/damage design, story and names, hex grid (if chosen), more AI, controller support, settings menu, exports.
 
 ---
