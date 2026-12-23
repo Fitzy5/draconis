@@ -40,11 +40,17 @@
 
 ### Model and effort guide
 
-| Work type | Model | Effort |
-|---|---|---|
-| Architecture, core rules (combat, cards, turns, initiative, save format), AI, anything with tricky state | **Opus** | **high** |
-| Scene wiring, UI, cameras, input, data entry, CI config | **Sonnet** | **medium** |
-| Renames, typo fixes, number tweaks | **Haiku** | low |
+Updated 2026-12-23 to the current Claude models.
+
+| Work type | Model | Model ID | Effort |
+|---|---|---|---|
+| Architecture, core rules (combat, cards, turns, initiative, save format), AI, anything with tricky state | **Opus 5.6** | `claude-opus-5-6` | **high** |
+| Scene wiring, UI, cameras, input, data entry, CI config | **Sonnet 5.6** | `claude-sonnet-5-6` | **medium** |
+| Renames, typo fixes, number tweaks, ticking checkboxes | **Haiku 5.5** | `claude-haiku-5-5` | low |
+| Escalation only: a task Opus 5.6 at high effort tried and could not finish | **Fable 5.2** | `claude-fable-5-2` | high |
+
+Set the effort explicitly: Opus 5.6, Sonnet 5.6 and Haiku 5.5 default to medium. Fable 5.2 costs twice as much
+as Opus 5.6 per token, so no task starts on it. Finished tasks keep the model names they were planned with.
 
 When unsure, pick the higher row. Never use Haiku for a task that has tests to write.
 
@@ -803,48 +809,48 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: setup takes an `Army` + champions + commander and a deployment (which stacks and champions, which tiles in
     the left 3 columns); a champion takes one slot; refuses too many units, tiles outside the zone, overlaps and huge units in dungeons; turns come from the timeline;
     commander down = cards locked; result writes back stack counts and commander HP.
-  - Model: **Opus / high**. Deps: M10-T1, M10-T2, M9-T3.
+  - Model: **Opus 5.6 / high**. Deps: M10-T1, M10-T2, M9-T3.
 - **M10-T4: Cards v2: cycles, rerolls, new effects**
   - Files: `src/core/deck.gd`, `src/core/battle_cards.gd`, `src/core/battle_state.gd`, `src/core/effect_data.gd`, `tests/unit/test_cards_v2.gd`
   - Acceptance: hand rerolls exactly when the cycle rule says (test with a slow stack lengthening the cycle, and the
     safety cap); commander cards are refused on any turn but the commander's own; energy carries between the commander's
     turns within a cycle and resets at the reroll; each new effect type has a test with exact numbers; SP scaling; area targeting hits every stack touching the square.
-  - Model: **Opus / high**. Deps: M10-T3.
+  - Model: **Opus 5.6 / high**. Deps: M10-T3.
 - **M10-T5: Unit abilities v2**
   - Files: `src/core/battle_cards.gd`, `data/abilities/*.tres`, `tests/unit/test_abilities_v2.gd`
   - Acceptance: uses per battle run out; amount scales with count and respects the cap.
-  - Model: **Opus / high**. Deps: M10-T4.
+  - Model: **Opus 5.6 / high**. Deps: M10-T4.
 - **M10-T6: Enemy AI for stacks + battle sim**
   - Files: `src/core/battle_ai.gd`, `tests/unit/test_battle_ai.gd`, `tests/unit/test_battle_sim_v2.gd`
   - Acceptance: AI handles footprints, flying, ranged (shoots when it can, no wasted moves), abilities; never illegal
     over 200 seeds; battle sim of two AI armies with cards ends within 300 turns on 100 seeds, counts never negative.
-  - Model: **Opus / high**. Deps: M10-T5.
+  - Model: **Opus 5.6 / high**. Deps: M10-T5.
 - **M10-T7: Auto combat**
   - Files: `src/core/auto_combat.gd`, `tests/unit/test_auto_combat.gd`
   - Acceptance: p_win matches 4b.4.9; over 10,000 seeded runs at r = 2 the player wins 78% to 82%; losses spread as
     specified with whole creatures; works from a fresh army or a battle in progress.
-  - Model: **Opus / high**. Deps: M9-T4, M10-T3.
+  - Model: **Opus 5.6 / high**. Deps: M9-T4, M10-T3.
 - **M10-T8: Card pool data**
   - Files: `data/cards/*.tres`, `tests/unit/test_card_pool.gd`
   - Acceptance: the 18 cards in 4b.5 load with tier, cost and effect checked by test.
-  - Model: Sonnet / medium. Deps: M10-T4.
+  - Model: Sonnet 5.6 / medium. Deps: M10-T4.
 - **M10-T9: Champion card slots**
   - Files: `src/core/card_collection.gd`, `src/core/battle_cards.gd`, `src/core/battle_state.gd`, `src/core/save_system.gd`, `tests/unit/test_champions.gd` (no `ChampionState`: see docs/architecture.md 6.3)
   - Acceptance: slotting a card removes it from the commander's deck (test: never drawn over 30 cycles) and puts it in the
     champion's slots (max 2); a champion plays a slotted card as its action with its own MAG, once per cycle; the commander can
     never play it; a down champion cannot; slots survive save/load.
-  - Model: **Opus / high**. Deps: M10-T4.
+  - Model: **Opus 5.6 / high**. Deps: M10-T4.
 
 #### M11: Combat scene v2
 
 - **M11-T1: Bigger grid, bigger tiles, multi-tile units, stack badges**
   - Acceptance: in the running game, 16x13 grid with tiles 2x the old size; each unit sized to its footprint (about
     60% of it), count badge on every stack; screenshot before/after in the PR. Scene test checks node footprints.
-  - Model: Sonnet / medium. Deps: M10-T3.
+  - Model: Sonnet 5.6 / medium. Deps: M10-T3.
 - **M11-T2: Deployment screen**
   - Acceptance: before each battle, pick stacks from the army panel and drag them into the zone; Fight starts the
     battle with that layout; illegal drops refused. Scene test deploys 3 stacks and checks `CombatState`.
-  - Model: Sonnet / medium. Deps: M11-T1, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M11-T1, M20-T1 (build its UI with the floating panel).
 - **M11-T7: Placeholder portraits**
   - Goal: Every unit type, champion, enemy and the commander has a portrait (camilo, 2026-12-18). Placeholder art
     [PROPOSAL]: a square image per unit made by a small tool script from simple shapes (side colour background, a
@@ -853,23 +859,23 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
     commander data, `tests/unit/test_portraits.gd`
   - Acceptance: every unit, champion, enemy and the commander in `data/` points at a portrait file that exists and
     loads (test checks all); a missing portrait falls back to a generic one instead of crashing.
-  - Model: Sonnet / medium. Deps: M9-T5.
+  - Model: Sonnet 5.6 / medium. Deps: M9-T5.
 - **M11-T3: Timeline bar with card previews**
   - Acceptance: top bar shows the next 12 turns as unit portraits (M11-T7) with a stack count badge and a side-coloured frame; hovering an initiative card shows the new order with arrows; the bar
     animates when a card is played. Scene test plays Haste and checks bar order equals `Timeline` order.
-  - Model: Sonnet / medium. Deps: M11-T1, M10-T4, M11-T7, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M11-T1, M10-T4, M11-T7, M20-T1 (build its UI with the floating panel).
 - **M11-T4: Card hand v2, commander panel, ranged visuals**
   - Acceptance: hand rerolls with an animation at each cycle; area cards show the 3x3 square; commander panel with HP,
     SP, KN, energy; ranged attacks fire a projectile, cursor shows full/half damage, shots left shown.
-  - Model: Sonnet / medium. Deps: M11-T3, M10-T6, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M11-T3, M10-T6, M20-T1 (build its UI with the floating panel).
 - **M11-T6: Champion cards in battle and on the army screen**
   - Acceptance: an army screen (overworld) shows the 6 champions with 2 slots each; drag a card from the collection into a
     slot. In battle, a champion's turn shows its slotted cards next to its abilities, used ones greyed until the next cycle.
     Scene test slots Fire Bolt on the Mage and plays it on the Mage's turn.
-  - Model: Sonnet / medium. Deps: M10-T9, M11-T4, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M10-T9, M11-T4, M20-T1 (build its UI with the floating panel).
 - **M11-T5: Auto combat UI**
   - Acceptance: Auto button on the deployment screen and in the HUD shows the odds, then the result with losses per stack.
-  - Model: Sonnet / medium. Deps: M11-T2, M10-T7, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M11-T2, M10-T7, M20-T1 (build its UI with the floating panel).
 
 #### M12: Commander progression and recruiting
 
@@ -877,17 +883,17 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Files: `src/core/hero_progression.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`, `tests/unit/test_progression.gd`
   - Acceptance: XP from killed power; level thresholds; stat gains; offers follow tier and weights (seeded, 3 distinct);
     pending choice survives save/load.
-  - Model: **Opus / high**. Deps: M10-T8, M9-T4.
+  - Model: **Opus 5.6 / high**. Deps: M10-T8, M9-T4.
 - **M12-T2: Level-up screen**
   - Acceptance: after a battle that levels up, a screen offers 3 cards; the pick goes into the deck (Cards screen shows it).
-  - Model: Sonnet / medium. Deps: M12-T1, M11-T4, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M12-T1, M11-T4, M20-T1 (build its UI with the floating panel).
 - **M12-T3: Recruiting (logic)**
   - Files: `src/core/recruiting.gd`, `tests/unit/test_recruiting.gd`
   - Acceptance: buying spends gold and availability, merges stacks, respects the 7-stack cap; weekly growth on day 8, 15...
-  - Model: **Opus / high**. Deps: M9-T5.
+  - Model: **Opus 5.6 / high**. Deps: M9-T5.
 - **M12-T4: Base recruit screen**
   - Acceptance: visiting the base opens Recruit; buy creatures; army panel updates. Scene test buys 5 Archers.
-  - Model: Sonnet / medium. Deps: M12-T3, M13-T3, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M12-T3, M13-T3, M20-T1 (build its UI with the floating panel).
 
 #### M13: Overworld v2
 
@@ -900,13 +906,13 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 - **M13-T2: Click-to-move in any direction**
   - Acceptance: in the running game, click anywhere: a path line with its cost (green today, red beyond), second
     click moves smoothly; camera follows. Scene test clicks a point and checks position and stamina.
-  - Model: Sonnet / medium. Deps: M13-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M13-T1.
 - **M13-T3: Commander on a horse and 3D placeholder models**
   - Acceptance: rider on a horse built from primitives (with a walk bob); a model for every object type: base (keep with
     towers), cave entrance, treasure chest, gold, wood and food piles, card pickup (floating card on a pedestal), enemy
     group (its strongest unit's model plus a threat-coloured flag), trees on forest, rocks on mountains, water surface.
     The overworld HUD shows the commander's portrait (M11-T7) with HP, level and stamina. Screenshots in the PR.
-  - Model: Sonnet / medium. Deps: M13-T2, M9-T5, M11-T7, M20-T1 (build its UI with the floating panel).
+  - Model: Sonnet 5.6 / medium. Deps: M13-T2, M9-T5, M11-T7, M20-T1 (build its UI with the floating panel).
 
 #### M14: Phase wrap-up
 
@@ -914,11 +920,11 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
   - Acceptance: one round-trip test covering army, commander, level, pending offer, recruit availability and float
     position; `SAVE_VERSION` is 2 and a v1 file gives a clear "old save" message instead of a crash; the v1 code, data
     and tests listed in docs/architecture.md 6.4 and 6.7 are deleted, each listed in the PR with its v2 replacement.
-  - Model: **Opus / high**. Deps: M12-T4, M13-T3.
+  - Model: **Opus 5.6 / high**. Deps: M12-T4, M13-T3.
 - **M14-T2: End-to-end smoke test v2**
   - Acceptance: new game → recruit at base → walk freely to an enemy → deploy → battle auto-played through the real
     scenes with cards, including a champion card → level up and pick a card → auto-combat a second fight → dungeon battle → save → load → state matches.
-  - Model: **Opus / high**. Deps: M14-T1.
+  - Model: **Opus 5.6 / high**. Deps: M14-T1.
 
 30 tasks total: 17 Opus, 13 Sonnet.
 
@@ -1113,7 +1119,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Files: `docs/architecture.md`, `data/README.md`, new `src/core/*.gd` signatures
   - Acceptance: project loads with no script errors; all existing tests pass; every new piece of state has one owner,
     a save block and the task that fills it in.
-  - Model: **Opus / high**. Deps: M14-T2.
+  - Model: **Opus 5.6 / high**. Deps: M14-T2.
 - **M15-T2: Model packs and model library**
   - Goal: Import the packs from 4c.3 and give every unit and map object a model through one lookup.
   - Files: `art/models/`, `art/CREDITS.md`, `data/visuals/*.tres`, `src/scenes/common/model_library.gd`,
@@ -1123,12 +1129,12 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
     the M13-T3 primitive model; `CREDITS.md` lists every pack; a line-up screenshot of all units is in the PR.
   - Note: the pack sites may be blocked in Claude's cloud environment. If so, ask camilo to allow them or to upload
     the zip files to the project, before starting.
-  - Model: Sonnet / medium. Deps: M15-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M15-T1.
 - **M15-T3: Light, sky and mood**
   - Files: `src/scenes/common/environment_*.tres`, the overworld, combat and dungeon scenes
   - Acceptance: overworld, battle and dungeon share one light setup with a day look and a dungeon look; no grey
     background is visible anywhere at any camera angle the player can reach.
-  - Model: Sonnet / medium. Deps: M15-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M15-T1.
 #### M16: The road map
 
 - **M16-T1: Road map, regions and guards**
@@ -1139,21 +1145,21 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
     one before; that both routes reach the second dungeon on their own; that every chest, camp and dungeon is
     reachable; that the straight walk costs 7 to 9 days of stamina on each route; and that every tile belongs to one
     of the 5 regions.
-  - Model: **Opus / high**. Deps: M15-T1.
+  - Model: **Opus 5.6 / high**. Deps: M15-T1.
 - **M16-T2: Terrain that looks like land**
   - Files: `src/scenes/overworld/terrain_view.gd`, `src/scenes/overworld/overworld_view.gd`,
     `tests/scene/test_terrain_view.gd`
   - Acceptance: in the running game, smooth ground instead of tile blocks, a visible road, moving water, trees and
     rocks drawn in batches, and a different ground colour and scenery in each region. Movement and costs are unchanged
     (existing overworld tests pass).
-  - Model: Sonnet / medium. Deps: M16-T1, M15-T2, M15-T3.
+  - Model: Sonnet 5.6 / medium. Deps: M16-T1, M15-T2, M15-T3.
 - **M16-T3: Landmarks, objects and camera**
   - Files: `src/scenes/overworld/overworld_view.gd`, `src/scenes/overworld/overworld_camera.gd`,
     `src/scenes/ui/overworld_hud.*`
   - Acceptance: in the running game, base, camps, dungeon entrances, chests and enemy groups use their models; the red
     castle stands on a hill and can be seen from region 4; the camera follows the commander and stays inside the map;
     entering a region shows its name; the HUD shows the current goal ("Keys 1 / 2", then "Last stretch 2 / 4").
-  - Model: Sonnet / medium. Deps: M16-T2, M17-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M16-T2, M17-T1.
 
 #### M17: Missing gameplay
 
@@ -1163,44 +1169,44 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: a boss win gives its key and rewards once; a cleared dungeon stays cleared after leaving and after
     save and load; the castle refuses with 0 or 1 key and starts the final battle with 2; winning sets the won state
     and it survives save and load; losing does not set it.
-  - Model: **Opus / high**. Deps: M16-T1.
+  - Model: **Opus 5.6 / high**. Deps: M16-T1.
 - **M17-T2: Second dungeon and dungeon bosses**
   - Files: `data/dungeons/dungeon_01.json`, `data/dungeons/dungeon_02.json`, `data/units/*.tres`,
     `tests/unit/test_dungeon_content.gd`
   - Acceptance: Ember Mine has 4 to 6 rooms, 3 fights and a boss, and a different layout from the Old Crypt; the Old
     Crypt gets a boss; the castle lord has a unit file; both dungeons can be walked from start to boss (test); one
     full run of each is described in the PR.
-  - Model: Sonnet / medium. Deps: M17-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M17-T1.
 - **M17-T3: Camps**
   - Files: `src/core/recruiting.gd`, `src/core/game_state.gd`, the M12-T4 recruit screen, `tests/unit/test_camps.gd`
   - Acceptance: base and camps keep separate stock, tiers and weekly growth; buying at one does not change another; a
     visit heals the commander; stock survives save and load; in the running game, buying at the Forest Camp updates
     the army.
-  - Model: **Opus / high**. Deps: M16-T1.
+  - Model: **Opus 5.6 / high**. Deps: M16-T1.
 - **M17-T4: Weekly enemy growth**
   - Files: `src/core/overworld_state.gd`, `tests/unit/test_enemy_growth.gd`
   - Acceptance: counts match hand-worked values on days 7, 8, 15 and at the cap; defeated groups and dungeon fights do
     not grow; threat labels update; the warning shows on days 7, 14...; loading a save does not apply growth twice.
-  - Model: **Opus / high**. Deps: M16-T1.
+  - Model: **Opus 5.6 / high**. Deps: M16-T1.
 - **M17-T5: Gear (logic and data)**
   - Files: `src/core/gear_data.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`, `data/gear/*.tres`,
     `tests/unit/test_gear.gd`
   - Acceptance: the 12 items load with the 4c.5.4 values; equipping, swapping and removing change stats exactly and
     never leave a bonus behind; removing HP gear never kills the commander; banner bonuses reach every stack in battle
     and the power rating; gear survives save and load.
-  - Model: **Opus / high**. Deps: M15-T1.
+  - Model: **Opus 5.6 / high**. Deps: M15-T1.
 - **M17-T6: Gear screen and chests**
   - Files: `src/scenes/ui/gear_screen.*`, `src/scenes/overworld/overworld_view.gd`,
     `src/scenes/dungeon/dungeon_view.gd`, `tests/scene/test_gear_screen.gd`
   - Acceptance: in the running game, opening a chest shows the item found; the gear screen shows 4 slots, the bag and
     the stat change before equipping. Scene test opens a chest, equips the item and checks the commander's stats.
-  - Model: Sonnet / medium. Deps: M17-T5, M16-T1, M20-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M17-T5, M16-T1, M20-T1.
 - **M17-T7: Final battle and victory screen**
   - Files: `src/scenes/ui/victory.*`, `src/autoload/game_manager.gd`, `src/scenes/main_menu.gd`,
     `tests/scene/test_victory_flow.gd`
   - Acceptance: in the running game, reaching the castle with 2 keys starts the final battle; winning shows the
     victory screen with days, battles and army left, then the main menu; a won save is marked in the load list.
-  - Model: Sonnet / medium. Deps: M17-T2, M20-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M17-T2, M20-T1.
 
 #### M18: Battle and dungeon graphics
 
@@ -1209,26 +1215,26 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: in the running game, units idle, walk, attack, get hit and die with their model's animations; they
     face their target; the stack count stays readable; name labels show only on hover. A battle never waits forever on
     an animation (test plays one with animations missing).
-  - Model: Sonnet / medium. Deps: M15-T2, M15-T3.
+  - Model: Sonnet 5.6 / medium. Deps: M15-T2, M15-T3.
 - **M18-T2: Battlefields that match the place**
   - Files: `src/scenes/combat/arena_*.tscn`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_arenas.gd`
   - Acceptance: 5 region looks, 2 dungeon looks and the red castle's courtyard, chosen by where the battle starts;
     scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not coloured
     blocks.
-  - Model: Sonnet / medium. Deps: M18-T1, M16-T2.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T1, M16-T2.
 - **M18-T3: Spell and hit effects**
   - Files: `src/scenes/combat/effects/`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_battle_effects.gd`
   - Acceptance: every card and ability shows an effect by type (fire, lightning, heal, buff, debuff, arrows); damage
     and creatures lost float over the target; every effect cleans itself up (test plays all cards and finds no
     leftover nodes).
-  - Model: Sonnet / medium. Deps: M18-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T1.
 - **M18-T4: Dungeons that look like dungeons**
   - Files: `src/scenes/dungeon/dungeon_view.gd`, `src/scenes/dungeon/encounter_trigger.gd`,
     `tests/scene/test_dungeon_look.gd`
   - Acceptance: in the running game, both dungeons use stone pieces for walls, floor and pillars, with torches and
     props, each with its own look; enemies stand visible in their room before the fight; the exit is a real door.
     Existing dungeon walking tests pass unchanged.
-  - Model: Sonnet / medium. Deps: M15-T2, M15-T3, M17-T2.
+  - Model: Sonnet 5.6 / medium. Deps: M15-T2, M15-T3, M17-T2.
 
 #### M19: Finish
 
@@ -1238,12 +1244,12 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
     fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the final battle in 40%
     to 70% of runs; neither route wins more than 15 points more often than the other. Results go in `docs/balance.md`;
     only numbers in `data/` change.
-  - Model: **Opus / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T7.
+  - Model: **Opus 5.6 / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T7.
 - **M19-T2: Full playthrough test**
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its key → forest route:
     camp, chest and gear → dungeon 2 and its key → last stretch → save and load → final battle → victory screen → main
     menu. The PR has a screenshot of each step.
-  - Model: **Opus / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4, M20-T6.
+  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4, M20-T6.
 
 #### M20: UI overhaul (floating menus)
 
@@ -1256,35 +1262,35 @@ once, in the new style. The rest of M20 restyles what already exists and ends wi
   - Acceptance: one theme and one reusable panel that follows every rule in 4c.8. Scene tests cover: drag, staying inside
     the window, the X, Esc closing only the top panel, click bringing a panel to the front, and clicks on a panel never
     reaching the game behind it. The existing Cards screen is moved to the panel as proof, with a screenshot.
-  - Model: Sonnet / medium. Deps: M11-T7.
+  - Model: Sonnet 5.6 / medium. Deps: M11-T7.
 - **M20-T2: Main menu, pause, saves and game over**
   - Files: `src/scenes/main_menu.*`, `src/scenes/ui/pause_menu.*`, `src/scenes/ui/save_load_menu.*`,
     `src/scenes/ui/game_over.*`
   - Acceptance: in the running game, each is a small panel over a 3D view (the main menu shows a slow camera over the
     map); no full-screen menu is left; the existing menu and save tests pass.
-  - Model: Sonnet / medium. Deps: M20-T1.
+  - Model: Sonnet 5.6 / medium. Deps: M20-T1.
 - **M20-T3: Overworld HUD**
   - Files: `src/scenes/ui/overworld_hud.*`, `tests/scene/test_overworld_hud.gd`
   - Acceptance: the layout in 4c.8; the top bar and the hero list are gone; hovering an object shows a small tooltip
     panel (name, threat, what it gives); each button opens and closes its panel, also by its key.
-  - Model: Sonnet / medium. Deps: M20-T1, M13-T3.
+  - Model: Sonnet 5.6 / medium. Deps: M20-T1, M13-T3.
 - **M20-T4: Battle HUD**
   - Files: `src/scenes/ui/combat_hud.gd`, `src/scenes/ui/card_hand.*`, `src/scenes/ui/unit_panel.*`,
     `src/scenes/ui/turn_order_bar.*`, `tests/scene/test_combat_hud.gd`
   - Acceptance: the layout in 4c.8; the two columns of unit panels are replaced by one panel for the hovered or active
     unit; the hand is a slim fan that lifts a card on hover; at the default camera no HUD piece covers a grid tile.
-  - Model: Sonnet / medium. Deps: M20-T1, M11-T4, M11-T5, M11-T6.
+  - Model: Sonnet 5.6 / medium. Deps: M20-T1, M11-T4, M11-T5, M11-T6.
 - **M20-T5: Cards, army and recruiting panels**
   - Files: `src/scenes/ui/cards_screen.*`, the M11-T6 army screen, the M12-T4 recruit screen
   - Acceptance: the three share one look for a card and one for a unit; the army and cards panels can be open side by
     side, and a card can be dragged from one onto a champion in the other (scene test).
-  - Model: Sonnet / medium. Deps: M20-T1, M11-T6, M12-T4.
+  - Model: Sonnet 5.6 / medium. Deps: M20-T1, M11-T6, M12-T4.
 - **M20-T6: Check every screen**
   - Files: `src/scenes/ui/`, `tests/scene/test_ui_all_screens.gd`
   - Acceptance: a test opens every UI scene at 1280x720, 1920x1080 and 2560x1440 and finds the shared theme, no text cut
     off and no panel outside the window; gear, victory, level-up, deployment and result panels match the rest; one
     screenshot of every screen is in the PR.
-  - Model: Sonnet / medium. Deps: M20-T2, M20-T3, M20-T4, M20-T5, M17-T6, M17-T7.
+  - Model: Sonnet 5.6 / medium. Deps: M20-T2, M20-T3, M20-T4, M20-T5, M17-T6, M17-T7.
 
 25 tasks: 8 Opus, 17 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
 

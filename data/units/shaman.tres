@@ -29,3 +29,4 @@ abilities = Array[ExtResource("2_ability")]([ExtResource("3_call_lightning")])
 tier = 1
 gold_cost = 0
 weekly_growth = 0
+portrait = "res://art/portraits/shaman.png"
