@@ -24,12 +24,14 @@ extends RefCounted
 ## v2 battle handoff (M10-T3, used by the scenes from M11-T2): begin_battle() -> BattleState.Setup from the army,
 ## the champions and the commander; apply_battle_result() writes a BattleState.Result back. Same pending_encounter,
 ## loot cards and removal of the enemy group as v1. `army` and `commander` are saved; `party` stays for v1.
+## `recruiting` (M12-T3) is the stock of creatures at the base, saved too.
 
 enum Location { OVERWORLD, DUNGEON }
 
 var party: Array[UnitState] = [] ## Heroes, by ascending unit id (1..max_party_size).
 var army := Army.new() ## v2: creature stacks and champions (M10-T3).
 var commander: CommanderState ## v2: the player's hero (M10-T3). Set by new_game().
+var recruiting := Recruiting.new() ## v2: creatures for sale at the base (M12-T3). Stocked by new_game().
 var collection := CardCollection.new()
 var overworld := OverworldState.new()
 var dungeon: DungeonState ## null while on the overworld.
@@ -54,7 +56,8 @@ class Loot:
 
 
 ## A fresh game: the party from `hero_ids` (in order, unit ids 1, 2, ...), the v2 starter army, champions and
-## commander from the rules (starter_army, starter_champions, starter_commander), the starter cards (all equipped),
+## commander from the rules (starter_army, starter_champions, starter_commander), the base's first week of
+## creatures for sale, the starter cards (all equipped),
 ## the map (`map_data`, or the default map when null) with its start resources, a full day of stamina, and
 ## the Rng seeded with `seed_value`. Returns null (with push_error) on unknown ids, an empty or too big party,
 ## or a map that does not load.
@@ -90,6 +93,7 @@ static func new_game(content: Content, hero_ids: Array[StringName], starter_card
 		game.party.append(UnitState.from_data(i + 1, content.heroes.get_by_id(hero_ids[i]), Ids.SIDE_HERO))
 	if not game._add_starter_army(content):
 		return null
+	game.recruiting.setup(content.units)
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
 	game.rng.set_seed(seed_value)

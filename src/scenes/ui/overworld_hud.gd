@@ -2,7 +2,8 @@ class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display: stamina, day number, Gold / Food / Wood, each hero's HP, a feedback line
 ## and the End Day button. It only shows OverworldState and asks OverworldView to end the day.
-## The Cards button (or C) opens the cards screen on the party's collection (M8-T1).
+## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
+## M20-T1). Panels live in the PanelLayer, which handles Esc.
 
 var view: OverworldView
 
@@ -20,7 +21,7 @@ var view: OverworldView
 
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
-	cards_button.pressed.connect(open_cards)
+	cards_button.pressed.connect(toggle_cards)
 
 
 ## Opens the cards screen on the running game's collection (nothing when there is no game).
@@ -31,11 +32,18 @@ func open_cards() -> void:
 	cards_screen.open(GameManager.game.collection, GameManager.get_content())
 
 
+func toggle_cards() -> void:
+	if cards_screen.visible:
+		cards_screen.close()
+	else:
+		open_cards()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if cards_screen.visible or not (event is InputEventKey and event.pressed and not event.echo):
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	if (event as InputEventKey).keycode == KEY_C:
-		open_cards()
+		toggle_cards()
 		get_viewport().set_input_as_handled()
 
 

@@ -260,6 +260,8 @@ func attach_overworld(view: OverworldView) -> void:
 	view.party = game.party
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
+	view.day_started.connect(func(day: int) -> void:
+		game.recruiting.on_new_day(day, get_content().units, get_content().rules))
 	view.show_state(game.overworld)
 	var text := take_message()
 	if text != "":
