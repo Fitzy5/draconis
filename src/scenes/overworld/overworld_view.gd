@@ -17,6 +17,8 @@ signal state_changed
 signal enemy_group_reached(object_id: int)
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
+## End Day began a new day (sent before state_changed). GameManager restocks the base on it (M12-T3).
+signal day_started(day: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const NO_POINT := Vector2(-1.0, -1.0) ## Returned by point_at_screen when the map is not hit.
@@ -176,6 +178,7 @@ func end_day() -> ActionResult:
 	var result := state.end_day(party, rules)
 	if result.ok:
 		mouse_input.clear_preview()
+		day_started.emit(state.day)
 		state_changed.emit()
 	return result
 
