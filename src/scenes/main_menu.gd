@@ -1,5 +1,6 @@
 extends Control
-## Main menu (M8-T1): New Game, Continue, Quit.
+## Main menu (M8-T1, a floating panel since M20-T2) over a slowly turning view of the map (MapBackdrop):
+## New Game, Continue, Quit.
 ##   New Game starts the starter party and starter cards from the rules data on the overworld.
 ##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none,
 ##   and the line under it says which slot, day and save time it will load.
@@ -11,6 +12,7 @@ signal quit_requested ## Quit was pressed (the game closes unless `quit_on_reque
 var quit_on_request := true
 var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests set a fixed one).
 
+@onready var menu_panel: FloatingPanel = %MenuPanel
 @onready var new_game_button: Button = %NewGameButton
 @onready var continue_button: Button = %ContinueButton
 @onready var continue_info: Label = %ContinueInfo
@@ -23,6 +25,7 @@ func _ready() -> void:
 	continue_button.pressed.connect(_on_continue_pressed)
 	quit_button.pressed.connect(_on_quit_pressed)
 	refresh()
+	menu_panel.open_panel()
 	(continue_button if continue_button.visible else new_game_button).grab_focus.call_deferred()
 
 
@@ -32,18 +35,25 @@ func refresh() -> void:
 	continue_button.visible = slot != 0
 	continue_info.visible = slot != 0
 	continue_info.text = GameManager.describe_save(slot) if slot != 0 else ""
+	status_label.visible = status_label.text != ""
+	menu_panel.reset_size()
 
 
 func _on_new_game_pressed() -> void:
 	if GameManager.start_new_game(new_game_seed) == null:
-		status_label.text = "Could not start a new game (see the log)."
+		_show_status("Could not start a new game (see the log).")
 
 
 func _on_continue_pressed() -> void:
 	var result := GameManager.load_newest_save()
 	if not result.ok:
-		status_label.text = "Could not load: %s" % result.error
+		_show_status("Could not load: %s" % result.error)
 		refresh()
+
+
+func _show_status(text: String) -> void:
+	status_label.text = text
+	status_label.show()
 
 
 func _on_quit_pressed() -> void:

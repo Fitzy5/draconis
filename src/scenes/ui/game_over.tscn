@@ -1,6 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/scenes/ui/game_over.gd" id="1_over"]
+[ext_resource type="Script" path="res://src/scenes/ui/game_over.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
+[ext_resource type="Script" path="res://src/scenes/ui/map_backdrop.gd" id="backdrop"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/load.svg" id="load"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
 
 [node name="GameOver" type="Control"]
 layout_mode = 3
@@ -9,57 +14,51 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_over")
+mouse_filter = 2
+script = ExtResource("script")
 
-[node name="Backdrop" type="ColorRect" parent="."]
+[node name="Backdrop" type="Node3D" parent="."]
+script = ExtResource("backdrop")
+
+[node name="Layer" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.08, 0.02, 0.03, 1)
+mouse_filter = 2
+script = ExtResource("layer")
 
-[node name="Center" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="OverPanel" parent="Layer" instance=ExtResource("panel")]
+unique_name_in_owner = true
+layout_mode = 0
+modal = true
+closable = false
+title = "Game Over"
+panel_id = &"game_over"
 
-[node name="VBox" type="VBoxContainer" parent="Center"]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="Title" type="Label" parent="Center/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.9, 0.25, 0.25, 1)
-theme_override_font_sizes/font_size = 56
-text = "Game Over"
-horizontal_alignment = 1
-
-[node name="Text" type="Label" parent="Center/VBox"]
+[node name="Text" type="Label" parent="Layer/OverPanel/VBox/Body"]
 layout_mode = 2
 text = "Your party has fallen."
 horizontal_alignment = 1
 
-[node name="LoadButton" type="Button" parent="Center/VBox"]
+[node name="LoadButton" type="Button" parent="Layer/OverPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Load Last Save"
+icon = ExtResource("load")
 
-[node name="LoadInfo" type="Label" parent="Center/VBox"]
+[node name="LoadInfo" type="Label" parent="Layer/OverPanel/VBox/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.6, 0.6, 1)
+theme_type_variation = &"MutedLabel"
 horizontal_alignment = 1
 
-[node name="MenuButton" type="Button" parent="Center/VBox"]
+[node name="MenuButton" type="Button" parent="Layer/OverPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(240, 44)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-size_flags_horizontal = 4
 text = "Main Menu"
+icon = ExtResource("home")

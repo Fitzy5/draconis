@@ -1,8 +1,9 @@
 extends Control
-## Game over screen (party wiped, M8-T1): Load Last Save loads the newest good save
+## Game over (party wiped, M8-T1; a floating panel over the map since M20-T2): Load Last Save loads the newest good save
 ## (GameManager.newest_save_slot) and opens its scene; it is disabled, with a note, when there is no save.
 ## Main Menu ends the game. All loading goes through GameManager.
 
+@onready var over_panel: FloatingPanel = %OverPanel
 @onready var load_button: Button = %LoadButton
 @onready var load_info: Label = %LoadInfo
 @onready var menu_button: Button = %MenuButton
@@ -12,6 +13,7 @@ func _ready() -> void:
 	load_button.pressed.connect(_on_load_pressed)
 	menu_button.pressed.connect(GameManager.quit_to_main_menu)
 	refresh()
+	over_panel.open_panel()
 
 
 ## Enables Load Last Save when there is a save, and says which one it loads.

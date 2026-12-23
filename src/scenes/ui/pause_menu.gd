@@ -1,8 +1,8 @@
 extends CanvasLayer
-## Autoload "PauseMenu" (M7-T2): Esc during a game (overworld, dungeon or battle) pauses the game and shows
+## Autoload "PauseMenu" (M7-T2; floating panels since M20-T2): Esc during a game (overworld, dungeon or battle) pauses the game and shows
 ## Resume / Save / Load / Quit to Main Menu. Save and Load open the slot list (save_load_menu.tscn).
 ## Saving is disabled during battles ([PLACEHOLDER] rule): the Save button is greyed out with a note.
-## Esc again goes back from the slot list, then closes the menu. Scenes handle Esc first, so Esc that
+## Esc or X goes back from the slot list, then closes the menu (Root is a PanelLayer). Scenes handle Esc first, so Esc that
 ## cancels something there (a path preview, a selected card) does not open the menu.
 ## The menu keeps running while the tree is paused (process_mode ALWAYS). Tests set `pause_tree` off.
 
@@ -12,7 +12,7 @@ signal closed
 var pause_tree := true ## Pause the scene tree while open (tests turn it off).
 
 @onready var root: Control = $Root
-@onready var buttons_panel: Control = %ButtonsPanel
+@onready var buttons_panel: FloatingPanel = %ButtonsPanel
 @onready var resume_button: Button = %ResumeButton
 @onready var save_button: Button = %SaveButton
 @onready var load_button: Button = %LoadButton
@@ -29,6 +29,8 @@ func _ready() -> void:
 	load_button.pressed.connect(_show_slots.bind(SaveLoadMenu.Mode.LOAD))
 	quit_button.pressed.connect(_quit)
 	slots.back_pressed.connect(_show_buttons)
+	slots.closed.connect(_show_buttons)
+	buttons_panel.closed.connect(close)
 	slots.loaded.connect(func(_slot: int) -> void: close())
 
 
@@ -57,8 +59,8 @@ func _game_scene() -> Node:
 func open() -> void:
 	if is_open() or not can_open():
 		return
-	_show_buttons()
 	root.show()
+	_show_buttons()
 	if pause_tree:
 		get_tree().paused = true
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -69,8 +71,9 @@ func open() -> void:
 func close() -> void:
 	if not is_open():
 		return
-	root.hide()
+	buttons_panel.hide() # panels first: hiding Root with one showing would reorder its children mid-update
 	slots.hide()
+	root.hide()
 	if pause_tree:
 		get_tree().paused = false
 	if SceneRouter.capture_mouse and _game_scene() is DungeonView:
@@ -83,23 +86,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if (event as InputEventKey).physical_keycode != KEY_ESCAPE and (event as InputEventKey).keycode != KEY_ESCAPE:
 		return
-	if is_open():
-		if slots.visible:
-			_show_buttons()
-		else:
-			close()
-		get_viewport().set_input_as_handled()
-	elif can_open():
+	if not is_open() and can_open(): # while open, Root (the PanelLayer) takes Esc
 		open()
 		get_viewport().set_input_as_handled()
 
 
 func _show_buttons() -> void:
 	slots.hide()
-	buttons_panel.show()
 	save_button.disabled = not GameManager.can_save()
 	save_note.visible = save_button.disabled
 	save_button.tooltip_text = "Saving is disabled during battles" if save_button.disabled else ""
+	buttons_panel.open_panel()
+	buttons_panel.reset_size()
 	resume_button.grab_focus.call_deferred()
 
 
