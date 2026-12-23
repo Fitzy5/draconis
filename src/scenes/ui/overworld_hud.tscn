@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
 
 [node name="OverworldHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -94,5 +95,15 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 text = "Party"
 
-[node name="CardsScreen" parent="." instance=ExtResource("2_cards")]
+[node name="Panels" type="Control" parent="."]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_layer")
+
+[node name="CardsScreen" parent="Panels" instance=ExtResource("2_cards")]
 unique_name_in_owner = true

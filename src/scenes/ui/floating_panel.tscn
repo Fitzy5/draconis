@@ -1,0 +1,42 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/ui/floating_panel.gd" id="1_panel"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="2_theme"]
+
+[node name="FloatingPanel" type="PanelContainer"]
+custom_minimum_size = Vector2(320, 0)
+theme = ExtResource("2_theme")
+mouse_force_pass_scroll_events = false
+script = ExtResource("1_panel")
+
+[node name="VBox" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleBar" type="HBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+mouse_default_cursor_shape = 13
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="VBox/TitleBar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PanelTitle"
+
+[node name="CloseButton" type="Button" parent="VBox/TitleBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Close (Esc)"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "×"
+
+[node name="Body" type="VBoxContainer" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8

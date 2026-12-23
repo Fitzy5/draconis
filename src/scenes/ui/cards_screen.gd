@@ -1,24 +1,15 @@
 class_name CardsScreen
-extends Control
-## Cards screen (M8-T1): lists the party's card collection, one row per kind of card with how many copies
-## the party owns, how many are equipped, the energy cost, the rules text and where it can be played.
-## Opened from the overworld HUD (Cards button or C); Close, Esc or C again closes it. While open, a
-## backdrop takes every click so the map underneath is not clicked. It only shows the collection.
-
-signal closed
+extends FloatingPanel
+## Cards panel (M8-T1, a floating panel since M20-T1): lists the party's card collection, one row per kind of
+## card with how many copies the party owns, how many are equipped, the energy cost, the rules text and where
+## it can be played. Opened from the overworld HUD (Cards button or C); X, Esc or C again closes it. It only
+## shows the collection.
 
 var collection: CardCollection
 var content: Content
 
-@onready var title_label: Label = %Title
 @onready var summary_label: Label = %Summary
 @onready var rows: VBoxContainer = %Rows
-@onready var close_button: Button = %CloseButton
-
-
-func _ready() -> void:
-	hide()
-	close_button.pressed.connect(close)
 
 
 ## Shows a collection (cards looked up in content's catalog).
@@ -26,15 +17,7 @@ func open(new_collection: CardCollection, new_content: Content) -> void:
 	collection = new_collection
 	content = new_content
 	refresh()
-	show()
-	close_button.grab_focus.call_deferred()
-
-
-func close() -> void:
-	if not visible:
-		return
-	hide()
-	closed.emit()
+	open_panel()
 
 
 ## Rebuilds the rows from the collection.
@@ -92,20 +75,26 @@ static func describe_arenas(arenas: Array[StringName]) -> String:
 func _make_row(entry: Dictionary) -> Control:
 	var row := PanelContainer.new()
 	row.name = "Row_%s" % entry["card_id"]
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 16)
-	row.add_child(line)
-	line.add_child(_label("Count", "%d×" % entry["count"], 40))
-	line.add_child(_label("Cost", "Cost %d" % entry["cost"], 64))
-	line.add_child(_label("Name", entry["name"], 130))
+	row.theme_type_variation = &"PanelRow"
+	row.mouse_filter = Control.MOUSE_FILTER_PASS
+	var lines := VBoxContainer.new()
+	row.add_child(lines)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 12)
+	lines.add_child(head)
+	head.add_child(_label("Count", "%d×" % entry["count"], 28))
+	var name_label := _label("Name", entry["name"], 0)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	head.add_child(_label("Cost", "Cost %d" % entry["cost"], 0))
+	head.add_child(_label("Equipped", "Equipped %d / %d" % [entry["equipped"], entry["count"]], 128))
 	var text: String = entry["text"]
 	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
 		text += "  (%s)" % entry["arenas"]
-	var text_label := _label("Text", text, 360)
+	var text_label := _label("Text", text, 0)
+	text_label.theme_type_variation = &"MutedLabel"
 	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(text_label)
-	line.add_child(_label("Equipped", "Equipped %d / %d" % [entry["equipped"], entry["count"]], 120))
+	lines.add_child(text_label)
 	return row
 
 
@@ -115,12 +104,3 @@ func _label(node_name: String, text: String, min_width: float) -> Label:
 	label.text = text
 	label.custom_minimum_size = Vector2(min_width, 0)
 	return label
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey and event.pressed and not event.echo):
-		return
-	var key := (event as InputEventKey).keycode
-	if key == KEY_ESCAPE or key == KEY_C:
-		close()
-		get_viewport().set_input_as_handled()
