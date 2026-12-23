@@ -23,3 +23,4 @@ traits = Array[StringName]([&"flying"])
 tier = 3
 gold_cost = 300
 weekly_growth = 3
+portrait = "res://art/portraits/griffin.png"

@@ -28,3 +28,4 @@ resistances = Dictionary[StringName, float]({
 &"fire": 1.5
 })
 abilities = Array[ExtResource("3_ability")]([ExtResource("4_call_lightning")])
+portrait = "res://art/portraits/shaman.png"
