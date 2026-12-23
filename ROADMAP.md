@@ -997,11 +997,13 @@ detail.
 
 | Piece | Choice |
 |---|---|
-| Characters | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) (5 free characters, CC0) and [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) (4 free, CC0), glTF, with basic movement animations |
+| Characters | [KayKit Adventurers](https://kaylousberg.itch.io/kaykit-adventurers) (5 free characters, CC0) and [KayKit Skeletons](https://kaylousberg.itch.io/kaykit-skeletons) (4 free, CC0), glTF. Attack, hit and death clips come from [KayKit Character Animations](https://kaylousberg.itch.io/kaykit-character-animations) (free, CC0), because the free characters only include basic movement |
 | Dungeons | [KayKit Dungeon Remastered](https://kaylousberg.itch.io/kaykit-dungeon-remastered) (200 free pieces, CC0) |
-| Castle, base | [Kenney Castle Kit](https://www.kenney.nl/assets/castle-kit) (75 files, CC0), tinted red for the final castle |
+| Castle, base | [Kenney Castle Kit](https://www.kenney.nl/assets/castle-kit) (75 files, CC0), tinted red for the final castle; base buildings from [KayKit Medieval Hexagon](https://kaylousberg.itch.io/kaykit-medieval-hexagon) (free tier), without its hex tiles |
 | Trees, rocks | [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) |
-| Monsters | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0) where a model fits. Any creature with no good match (likely wolf, bear, griffin, hydra, horse) gets an improved model built from simple parts in the same colours |
+| Dragon | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0, FBX): flying, attack, hit and death clips. No idle or walk, so it hovers with the flying clip |
+| Wolf, horse | [Quaternius Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) (CC0, glTF, 12 animals; confirm both are in it when importing) |
+| Bear, griffin, hydra | An improved model built from simple parts in the same colours. Free models exist but need a credit (CC-BY); use them only if camilo allows it |
 | Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
 | UI | Floating panels with one Godot theme: dark, slightly see-through, rounded, thin gold border, one readable font, the M11-T7 portraits. Rules in 4c.8 |
@@ -1125,8 +1127,9 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: every id in `data/units/` and every map object type returns a model that loads (test checks all); each
     model has idle, walk, attack, hit and death, from the pack or a simple code tween; a missing file falls back to
     the M13-T3 primitive model; `CREDITS.md` lists every pack; a line-up screenshot of all units is in the PR.
-  - Note: the pack sites may be blocked in Claude's cloud environment. If so, ask camilo to allow them or to upload
-    the zip files to the project, before starting.
+  - Note: the full list of picks is in the project files, `/mnt/project-files/asset-packs/asset-picks.md`. The Kenney
+    kits, the dragon pack and a fallback wolf are downloaded there. The KayKit packs and the 12-animal pack could not be
+    downloaded from Claude's cloud environment: ask camilo to upload those zip files before starting.
   - Model: Sonnet 5.6 / medium. Deps: M15-T1.
 - **M15-T3: Light, sky and mood**
   - Files: `src/scenes/common/environment_*.tres`, the overworld, combat and dungeon scenes
