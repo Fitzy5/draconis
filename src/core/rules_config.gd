@@ -106,6 +106,15 @@ extends Resource
 @export var threat_even_below: float = 0.0
 @export var threat_strong_below: float = 0.0
 
+@export_group("Auto combat (phase 2)")
+## AutoCombat (ROADMAP 4b.4.9, M10-T7). r = player power / enemy power.
+@export var auto_win_exponent: float = 0.0 ## Win chance = r^this / (r^this + 1).
+## The winner loses clamp(scale * (loser power / winner power)^exponent, min, max) of its total HP.
+@export var auto_loss_scale: float = 0.0
+@export var auto_loss_exponent: float = 0.0
+@export var auto_loss_min: float = 0.0
+@export var auto_loss_max: float = 0.0 ## Below 1, so the winner always has somebody left.
+
 @export_group("Recruiting (phase 2)")
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
@@ -241,6 +250,12 @@ func validate() -> PackedStringArray:
 			problems.append("power_trait_factors: unknown trait '%s'" % trait_id)
 		elif power_trait_factors[trait_id] <= 0.0:
 			problems.append("power_trait_factors: %s must be above 0 (got %s)" % [trait_id, power_trait_factors[trait_id]])
+	for field in ["auto_win_exponent", "auto_loss_scale", "auto_loss_exponent"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if auto_loss_min < 0.0 or auto_loss_min > auto_loss_max or auto_loss_max <= 0.0 or auto_loss_max >= 1.0:
+		problems.append("auto losses need 0 <= auto_loss_min <= auto_loss_max, and auto_loss_max between 0 and 1 (got %s, %s)"
+			% [auto_loss_min, auto_loss_max])
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	if terrain_costs.is_empty():
