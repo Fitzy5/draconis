@@ -197,6 +197,12 @@ matching scene task, weeks of a game that does not run. So:
 This replaces the "rewrite the old tests in the same PR" wording of ROADMAP 4b.3 for the classes below: old tests
 are not rewritten piecemeal, they are deleted together with the code they test, once nothing uses it.
 
+**M11-T1 (battle scene).** The v2 battle has its own scene, `src/scenes/combat/battle.tscn` (`BattleView`,
+`BattleGridView`, `BattleInput`), beside `combat.tscn`. It draws the 16x13 / 10x8 grid (one tile = 2 world
+units), sizes units to their footprint, badges creature stacks with their count, and takes move, attack, wait
+and defend for **both** sides until the stack AI (M10-T6) exists. Opened alone (F6) it plays a preview battle.
+The game itself still opens `combat.tscn`; M11-T2 routes `GameManager` to the new scene.
+
 ### 6.2 Who owns what (v2)
 
 | State | Owner | Saved? | Added in |
