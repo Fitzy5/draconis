@@ -963,7 +963,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 The game gets a goal and an ending. The player starts at their base on the west edge of a long map and follows a road
 east to a **red castle**, visible from far away. The road splits into two routes, a forest and a marsh, and rejoins.
 Fights guard the road and two dungeons on the shared part each hold a key to the castle. The last stretch is a run of
-fights, each harder than the one before, and the castle itself is the final battle: a **siege**. Winning it wins the
+fights, each harder than the one before, and the castle itself is the final battle. Winning it wins the
 game. Boxes and capsules are replaced by free low-poly models with animations, proper light, scenery that changes by
 region, spell effects and one consistent UI style.
 
@@ -973,7 +973,7 @@ region, spell effects and one consistent UI style.
 |---|---|---|
 | Overworld map | Open 40x40 field, objects scattered | A long map with a road from the base to the red castle, 5 regions |
 | Road layout | none | The road splits into two routes and rejoins (camilo, 2026-12-23) |
-| Goal | none | Win the siege of the red castle (camilo, 2026-12-23) |
+| Goal | none | Win the battle at the red castle, a normal fight (camilo, 2026-12-23) |
 | Last stretch | none | A series of fights of increasing difficulty right before the castle (camilo, 2026-12-23) |
 | Castle access | none | One key from each of the 2 dungeons [PROPOSAL] |
 | New troops | Only at the base | Also at camps on the road, one per route and one after they rejoin [PROPOSAL] |
@@ -1022,7 +1022,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
                               +--F--chest--F--Forest Camp--G2--+
  1 GREEN FIELDS               |                                |   4 ASH MOUNTAINS        5 RED LANDS
  [Base]--F--chest--G1--Dungeon 1                           Dungeon 2--F--Ash Camp--L1--L2--L3--L4--[RED CASTLE]
-                       Old Crypt                           Ember Mine                                 siege
+                       Old Crypt                           Ember Mine                               final battle
                               |                                |
                               +--gold--F--Marsh Camp--card--G3-+
                                  3 RIVER MARSH (south route)
@@ -1040,28 +1040,20 @@ Asset rules: check the licence on the pack's own page before importing and recor
 - **Pace:** walking the road straight to the castle takes 7 to 9 days on either route; a normal run with one route,
   its loot and both dungeons takes 14 to 18. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
 - **Difficulty** rises along the road. Guard army power against the player's expected power there: G1 0.5, G2 0.7, G3
-  0.6, then the last stretch 0.75, 0.8, 0.85, 0.9, and 1.0 for the siege.
+  0.6, then the last stretch 0.75, 0.8, 0.85, 0.9, and 1.0 for the castle.
 - Troop losses carry over between the last stretch's fights. The player may turn back to the Ash Camp to recruit, at
   the cost of days.
 
 ### 4c.5 Gameplay rules [PROPOSAL]
 
-#### 4c.5.1 Dungeons, siege and winning
+#### 4c.5.1 Dungeons, final battle and winning
 
 - The last fight of each dungeon is a **boss**. Beating it gives that dungeon's key, a tier 3 gear item and a rare
   card, and marks the dungeon cleared for good (today a second visit starts it fresh; a cleared one stays empty).
 - The castle needs `castle_keys_required` = 2 keys. With fewer, visiting it says how many are missing. With enough,
-  and the last guard (L4) beaten, visiting it starts the siege.
-- **Siege rules** [PROPOSAL], a normal 16x13 battle plus:
-  - A wall crosses the grid in front of the defenders, with a gate in the middle. Walls block walking and cannot be
-    broken.
-  - The gate has 200 HP and 5 DEF. Any attack or damage card can hit it; at 0 HP it becomes open floor. Flying units
-    cross the wall.
-  - Two towers on the wall shoot the nearest player unit, once each per 100 time units on the timeline. They stop when
-    the gate falls.
-  - Ranged attacks over an intact wall do half damage, both ways, unless the shooter is a tower.
-  - The garrison is led by the castle's lord, a size 2 boss. The player wins when every defender is down.
-  - Auto combat is off for the siege, so the ending is always played.
+  and the last guard (L4) beaten, visiting it starts the final battle.
+- The final battle is a **normal battle** with the normal overworld rules, no walls or special siege rules (camilo,
+  2026-12-23), against the castle garrison and its lord, a size 2 boss.
 - Winning shows a victory screen (days taken, battles won, army left) and returns to the main menu. The save is kept,
   marked as won.
 
@@ -1099,7 +1091,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
 | # | Question | What the plan assumes meanwhile |
 |---|---|---|
 | 1 | How is the road laid out: one road with side trips, one road only, or a road that splits and rejoins? | **Answered (2026-12-23):** it splits and rejoins, and the last part before the castle is a series of fights of increasing difficulty |
-| 2 | What is needed to start the siege: a key from each dungeon, nothing, or do cleared dungeons weaken it? | A key from each dungeon. That the castle is a siege is settled (2026-12-23) |
+| 2 | What is needed to start the final battle: a key from each dungeon, nothing, or do cleared dungeons weaken it? | A key from each dungeon. Settled (2026-12-23): the castle is a normal fight |
 | 3 | Where do new troops come from: camps on the road, wins, or only the base? | Camps on the road |
 | 4 | What stops waiting forever: enemies grow weekly, food runs out, or nothing? | Enemies grow weekly |
 | 5 | What is the main new thing to collect: gear, card upgrades with a shop, or story events? | Gear for the commander |
@@ -1115,7 +1107,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 
 - **M15-T1: Architecture for phase 3**
   - Goal: Add a phase 3 section to `docs/architecture.md` and `data/README.md`: keys and win state, dungeon cleared
-    state, the siege (wall, gate, towers), camps, enemy growth, `GearData` and `GearState`, map regions, and the
+    state, camps, enemy growth, `GearData` and `GearState`, map regions, and the
     visuals data that links ids to models. Stubs allowed only here, marked `# STUB M15-T1 -> <task>`.
   - Files: `docs/architecture.md`, `data/README.md`, new `src/core/*.gd` signatures
   - Acceptance: project loads with no script errors; all existing tests pass; every new piece of state has one owner,
@@ -1208,21 +1200,12 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: in the running game, opening a chest shows the item found; the gear screen shows 4 slots, the bag and
     the stat change before equipping. Scene test opens a chest, equips the item and checks the commander's stats.
   - Model: Sonnet / medium. Deps: M17-T5, M16-T1, M15-T4.
-- **M17-T7: Siege battle (logic)**
-  - Files: `src/core/battle_state.gd`, `src/core/siege.gd`, `src/core/battle_ai.gd`, `src/core/grid.gd`,
-    `data/rules/default_rules.tres`, `tests/unit/test_siege.gd`
-  - Acceptance: tests cover every siege rule in 4c.5.1: walls block walkers and not flyers, the gate takes damage and
-    opens, towers shoot on schedule and stop when the gate falls, the wall halves ranged damage, auto combat is
-    refused. The AI attacks and defends a siege with no illegal action over 200 seeds, and every siege ends. Normal
-    battles are unchanged (existing battle tests pass).
-  - Model: **Opus / high**. Deps: M17-T1.
-- **M17-T8: Siege scene and victory screen**
-  - Files: `src/scenes/combat/siege_view.gd`, `src/scenes/combat/combat_input.gd`, `src/scenes/ui/victory.*`,
-    `src/autoload/game_manager.gd`, `src/scenes/main_menu.gd`, `tests/scene/test_victory_flow.gd`
-  - Acceptance: in the running game, reaching the castle starts the siege with wall, gate and towers on the grid, the
-    gate's HP shown, and the gate breaking open; winning shows the victory screen with days, battles and army left,
-    then the main menu; a won save is marked in the load list.
-  - Model: Sonnet / medium. Deps: M17-T7, M17-T2, M15-T4.
+- **M17-T7: Final battle and victory screen**
+  - Files: `src/scenes/ui/victory.*`, `src/autoload/game_manager.gd`, `src/scenes/main_menu.gd`,
+    `tests/scene/test_victory_flow.gd`
+  - Acceptance: in the running game, reaching the castle with 2 keys starts the final battle; winning shows the victory
+    screen with days, battles and army left, then the main menu; a won save is marked in the load list.
+  - Model: Sonnet / medium. Deps: M17-T2, M15-T4.
 
 #### M18: Battle and dungeon graphics
 
@@ -1234,7 +1217,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Model: Sonnet / medium. Deps: M15-T2, M15-T3.
 - **M18-T2: Battlefields that match the place**
   - Files: `src/scenes/combat/arena_*.tscn`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_arenas.gd`
-  - Acceptance: 5 region looks, 2 dungeon looks and the red castle's walls for the siege, chosen by where the battle
+  - Acceptance: 5 region looks, 2 dungeon looks and the red castle's courtyard, chosen by where the battle
     starts; scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not
     coloured blocks.
   - Model: Sonnet / medium. Deps: M18-T1, M16-T2.
@@ -1257,17 +1240,17 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 - **M19-T1: Balance the whole road**
   - Files: `tools/simulate_run.gd`, `data/maps/overworld_02.json`, `data/rules/default_rules.tres`, `docs/balance.md`
   - Acceptance: a headless simulated player walks the road, takes a random route, recruits, levels up, equips gear and
-    fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the siege in 40% to 70%
+    fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18 days and wins the final battle in 40% to 70%
     of runs; neither route wins more than 15 points more often than the other. Results go in `docs/balance.md`; only
     numbers in `data/` change.
-  - Model: **Opus / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T8.
+  - Model: **Opus / high**. Deps: M17-T3, M17-T4, M17-T6, M17-T7.
 - **M19-T2: Full playthrough test**
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its key → forest route:
-    camp, chest and gear → dungeon 2 and its key → last stretch → save and load → siege → victory screen → main menu.
+    camp, chest and gear → dungeon 2 and its key → last stretch → save and load → final battle → victory screen → main menu.
     The PR has a screenshot of each step.
   - Model: **Opus / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4.
 
-21 tasks: 9 Opus, 12 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+20 tasks: 8 Opus, 12 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
 
 ---
 
