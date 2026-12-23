@@ -24,6 +24,12 @@ extends Resource
 @export_group("Battle v2")
 ## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
 @export var timeline_scale: float = 0.0
+## Deployment (4b.2, M10-T3): stacks and champions the player may deploy per arena (the commander is extra).
+@export var deploy_slots_overworld: int = 0
+@export var deploy_slots_dungeon: int = 0
+@export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
+@export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
+@export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
 @export var hand_size: int = 0 ## Cards drawn at the start of each round.
@@ -66,6 +72,12 @@ extends Resource
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
+@export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
+@export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
+@export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
+@export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
+@export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
+@export var energy_per_knowledge: int = 0 ## Points of KN for one more energy.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -118,6 +130,17 @@ func get_battle_grid_size(arena: StringName) -> Vector2i:
 	return Vector2i.ZERO
 
 
+## Stacks and champions the player may deploy in an arena (one of Ids.ARENAS).
+func get_deploy_slots(arena: StringName) -> int:
+	match arena:
+		Ids.ARENA_OVERWORLD:
+			return deploy_slots_overworld
+		Ids.ARENA_DUNGEON:
+			return deploy_slots_dungeon
+	push_error("RulesConfig.get_deploy_slots: unknown arena '%s'" % arena)
+	return 0
+
+
 ## True when the party can walk onto this terrain.
 func is_passable(terrain: StringName) -> bool:
 	return terrain_costs.has(terrain)
@@ -136,11 +159,13 @@ func validate() -> PackedStringArray:
 	if variance_min > variance_max:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
 	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
-			"save_slot_count", "army_max_stacks"]:
+			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
+			"max_dungeon_unit_size", "energy_per_knowledge"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",
-			"flee_stamina_cost"]:
+			"flee_stamina_cost", "commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
+			"energy_base"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -163,6 +188,14 @@ func validate() -> PackedStringArray:
 	for type_id: StringName in starter_army:
 		if starter_army[type_id] < 1:
 			problems.append("starter_army: %s must have at least 1 creature (got %d)" % [type_id, starter_army[type_id]])
+	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
+		if deploy_columns >= (get(field) as Vector2i).x:
+			problems.append("deploy_columns (%d) must leave room for the enemy on %s (%s)"
+				% [deploy_columns, field, get(field)])
+	if battle_gold_fraction < 0.0:
+		problems.append("battle_gold_fraction must not be negative (got %s)" % battle_gold_fraction)
+	if starter_commander.is_empty():
+		problems.append("starter_commander is empty")
 	if starter_champions.is_empty():
 		problems.append("starter_champions is empty")
 	var seen_champions: Dictionary[StringName, bool] = {}

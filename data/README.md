@@ -342,8 +342,8 @@ has its own field). Planned fields, by the task that adds them:
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), commander SP/KN at start (2, 2), `commander_hp_per_level` |
-| M10-T4 | `cycle_cap_time` (250), `energy_base` (3), `energy_per_knowledge` (2); hand size reuses `hand_size` |
+| M10-T3 (done) | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T4 | `cycle_cap_time` (250); hand size reuses `hand_size` |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | auto-combat loss scale, exponent, min and max (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2) |

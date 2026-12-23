@@ -10,6 +10,9 @@ extends RefCounted
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
 ##    "party": [{"unit_id": int >= 1, "hero": hero id, "hp": int >= 0}, ...],
+##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
+##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},                     (M10-T3)
+##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0}, (M10-T3)
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y],
@@ -26,9 +29,10 @@ extends RefCounted
 ## Missing fields: a field that is not in the file gets the value a new game would have: the
 ## [PLACEHOLDER] default party at full HP and starter cards (GameState.default_hero_ids /
 ## default_starter_cards), the default map with its party start, start resources and objects, a full day of
-## stamina, day 1, location overworld (dungeon when there is a "dungeon" block), and an Rng seeded with 0.
-## Inside a block the same holds field by field: a hero without "hp" has full HP; "equipped" missing = every
-## card equipped; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
+## stamina, day 1, location overworld (dungeon when there is a "dungeon" block), and an Rng seeded with 0. The
+## default army, champions and commander come from the rules (starter_army, starter_champions, starter_commander).
+## Inside a block the same holds field by field: a hero, champion or commander without "hp" has full HP (a
+## stack without a "count" is an error); "equipped" missing = every card equipped; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
 ## stands at the layout's start; "entrance_tile" missing = the party tile; "party_pos" missing = the centre
 ## of the party tile (and "party_tile" missing with a "party_pos" = the tile under it); an object without
 ## "pos" stands on its tile centre; an Rng without "state" starts
@@ -81,6 +85,12 @@ static func to_dict(state: GameState) -> Dictionary:
 	var cards: Array = []
 	for instance_id in state.collection.get_instance_ids():
 		cards.append({"instance": instance_id, "card": String(state.collection.get_card_id(instance_id))})
+	var stacks: Array = []
+	for stack: StackState in state.army.stacks:
+		stacks.append({"type": String(stack.type.id), "count": stack.count})
+	var champions: Array = []
+	for champion: StackState in state.army.champions:
+		champions.append({"type": String(champion.type.id), "hp": champion.top_hp})
 	var world := state.overworld
 	var resources: Dictionary = {}
 	for resource: StringName in world.resources:
@@ -99,6 +109,15 @@ static func to_dict(state: GameState) -> Dictionary:
 		"version": SAVE_VERSION,
 		"location": LOCATION_DUNGEON if state.location == GameState.Location.DUNGEON else LOCATION_OVERWORLD,
 		"party": party,
+		"army": {"stacks": stacks, "champions": champions},
+		"commander": {
+			"type": String(state.commander.type.id),
+			"level": state.commander.level,
+			"xp": state.commander.xp,
+			"sp": state.commander.spell_power,
+			"kn": state.commander.knowledge,
+			"hp": state.commander.current_hp,
+		},
 		"collection": {
 			"cards": cards,
 			"equipped": Array(state.collection.equipped),
@@ -274,6 +293,8 @@ class _Reader:
 			errors.append("a new game could not be built from the game data")
 			return null
 		_read_party(data, state)
+		_read_army(_block(data, "army", ""), state)
+		_read_commander(_block(data, "commander", ""), state)
 		_read_collection(_block(data, "collection", ""), state)
 		_read_overworld(world_data, state)
 		_read_location(data, state)
@@ -314,6 +335,64 @@ class _Reader:
 			party.append(hero)
 		party.sort_custom(func(a: UnitState, b: UnitState) -> bool: return a.unit_id < b.unit_id)
 		state.party = party
+
+	func _read_army(data: Dictionary, state: GameState) -> void:
+		var army := Army.new()
+		if data.has("stacks"):
+			for entry: Dictionary in _unit_entries(data, "stacks", Ids.UNIT_KIND_CREATURE):
+				if not (entry["raw"] as Dictionary).has("count"):
+					errors.append("%s needs a 'count'" % entry["where"])
+				elif not army.add_creatures(entry["type"], _int(entry["raw"], "count", 1, 1, entry["where"]), _content.rules):
+					errors.append("army.stacks has more than %d stacks" % _content.rules.army_max_stacks)
+					break
+		else:
+			army.stacks = state.army.stacks
+		if data.has("champions"):
+			for entry: Dictionary in _unit_entries(data, "champions", Ids.UNIT_KIND_CHAMPION):
+				var definition: UnitTypeData = entry["type"]
+				army.add_champion(definition)
+				army.get_champion(definition.id).top_hp = mini(
+					_int(entry["raw"], "hp", definition.hp, 1, entry["where"]), definition.hp)
+		else:
+			army.champions = state.army.champions
+		state.army = army
+
+	func _read_commander(data: Dictionary, state: GameState) -> void:
+		var type_id := _id(data, "type", state.commander.type.id, "commander")
+		var definition := _content.units.get_by_id(type_id) as UnitTypeData
+		if definition == null or definition.kind != Ids.UNIT_KIND_COMMANDER:
+			errors.append("commander.type: '%s' is not a commander" % type_id)
+			return
+		var commander := state.commander
+		commander.type = definition
+		commander.level = _int(data, "level", commander.level, 1, "commander")
+		commander.xp = _int(data, "xp", commander.xp, 0, "commander")
+		commander.spell_power = _int(data, "sp", commander.spell_power, 0, "commander")
+		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
+		var max_hp := commander.get_max_hp(_content.rules)
+		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
+
+	## The usable entries of army.<key> as {"type": UnitTypeData, "raw": the saved entry, "where": its name}.
+	## An entry that is not an object, or whose type is unknown, of another kind or listed twice, is an error.
+	func _unit_entries(data: Dictionary, key: String, kind: StringName) -> Array[Dictionary]:
+		var result: Array[Dictionary] = []
+		var seen: Dictionary[StringName, bool] = {}
+		var entries: Array = _list(data, key, "army")
+		for i in entries.size():
+			var where := "army.%s[%d]" % [key, i]
+			if typeof(entries[i]) != TYPE_DICTIONARY:
+				errors.append("%s must be an object" % where)
+				continue
+			var type_id := _id(entries[i], "type", &"", where)
+			var definition := _content.units.get_by_id(type_id) as UnitTypeData
+			if definition == null or definition.kind != kind:
+				errors.append("%s: '%s' is not a %s" % [where, type_id, kind])
+			elif seen.has(type_id):
+				errors.append("%s: '%s' is listed twice" % [where, type_id])
+			else:
+				seen[type_id] = true
+				result.append({"type": definition, "raw": entries[i], "where": where})
+		return result
 
 	func _read_collection(data: Dictionary, state: GameState) -> void:
 		var collection := state.collection
