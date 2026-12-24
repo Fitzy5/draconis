@@ -64,7 +64,6 @@ reward_gear_tier_weights = Dictionary[int, Dictionary]({
 })
 tough_reward_tier = 3
 first_tough_passive = &"war_band"
-boss_only_gear = Array[StringName]([&"crown_of_stars", &"dragon_lance"])
 starter_cards = Array[StringName]([&"mend", &"mend", &"battle_cry", &"battle_cry", &"iron_hide", &"weaken", &"sunder", &"sunder", &"greater_mend", &"war_fury"])
 save_slot_count = 3
 power_scale = 10.0

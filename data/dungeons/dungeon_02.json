@@ -12,10 +12,10 @@
     {"name": "Deep Seam", "rect": [21, 1, 9, 5]}
   ],
   "encounters": [
-    {"id": "gallery_goblins", "cell": [3, 3], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 30, "wolf": 12}, "radius": 1.6, "reward_tier": 2},
-    {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 5, "cultist": 26}, "radius": 1.6, "reward_tier": 2},
-    {"id": "smelter_shamans", "cell": [26, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 24, "storm_shaman": 8, "cultist": 16}, "radius": 1.6, "reward_tier": 2},
-    {"id": "seam_warden", "cell": [25, 2], "enemies": ["cave_bear", "battle_mage", "skeleton"], "army": {"cave_bear": 7, "battle_mage": 10, "skeleton": 22}, "radius": 1.6, "boss": {"gear": "dragon_lance", "card": "healing_rain"}}
+    {"id": "gallery_goblins", "cell": [3, 3], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 30, "wolf": 12}, "radius": 1.6},
+    {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 5, "cultist": 26}, "radius": 1.6},
+    {"id": "smelter_shamans", "cell": [26, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 24, "storm_shaman": 8, "cultist": 16}, "radius": 1.6},
+    {"id": "seam_warden", "cell": [25, 2], "enemies": ["cave_bear", "battle_mage", "skeleton"], "army": {"cave_bear": 7, "battle_mage": 10, "skeleton": 22}, "radius": 1.6, "boss": {"card": "healing_rain"}}
   ],
   "rows": [
     "###############################",
