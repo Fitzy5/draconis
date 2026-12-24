@@ -401,6 +401,10 @@ no path or volume is in code.
   changes or the game is paused. A look with `resumes` (regions, dungeons, base) goes on from where it stopped; the others
   start over with their next take. The normal battle music is one id, `battle`, whose two takes play in turns. A file that
   does not loop by itself crossfades into its next take or its own start. So M21-T3 only has to name the right id.
+- **Music and background noise** (M21-T3): scenes say where the player is through `PlaceSound`
+  (`src/scenes/common/place_sound.gd`), which names the ids: `explore`, `recruit`, `deployment`, `battle` and `screen`.
+  A new dungeon needs a line in `PlaceSound.DUNGEON_TRACKS`. `OverworldView` only sounds for the running game, so the map
+  behind the menus is silent.
 - **Buses** (`default_bus_layout.tres`): Music (also the jingles), Effects, Interface (menus and cards) and Background, all
   under Master. Only the volume settings set the bus volumes and mutes (`Audio.set_volume`, `set_muted`, kept by
   `SoundSettings` in `user://settings.cfg`, not in the save slots); playing sounds changes only the players.

@@ -25,6 +25,7 @@ var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests s
 
 
 func _ready() -> void:
+	PlaceSound.screen(&"main_menu")
 	new_game_button.pressed.connect(_on_new_game_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
 	sound_button.pressed.connect(sound_panel.open_panel)
