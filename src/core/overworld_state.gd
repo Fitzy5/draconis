@@ -35,6 +35,7 @@ const EVENT_MOVE_STOPPED := &"move_stopped"
 const EVENT_ENEMY_ZONE_ENTERED := &"enemy_zone_entered"
 
 const _EPSILON := 0.000001
+const _VISIT_STEP := 0.25 ## World units between the points of a walk that are checked for a new region.
 
 ## Id of the map file the terrain came from (OverworldMapData.apply_to sets it). A save stores the map by
 ## this id and rebuilds terrain and grid from the file on load (M7-T1). Empty for a map built by hand.
@@ -46,6 +47,8 @@ var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAIN
 ## Tile -> region id (Ids.REGIONS), from the map file, set by OverworldMapData.apply_to. Empty when the map has none.
 ## Not saved, like the terrain.
 var regions: Dictionary[Vector2i, StringName] = {}
+## Regions the party has set foot in, in that order, also when it only walked through. For the story moments (4d.3).
+var visited_regions: Array[StringName] = []
 var region_names: Dictionary[StringName, String] = {} ## Region id -> name shown on entering it. Not saved.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
 ## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of unit type ids: the
@@ -102,6 +105,7 @@ func setup_map(map_width: int, map_height: int, tiles: Dictionary[Vector2i, Stri
 	terrain = tiles.duplicate()
 	regions.clear()
 	region_names.clear()
+	visited_regions.clear()
 	for tile: Vector2i in terrain:
 		if not rules.is_passable(terrain[tile]):
 			grid.set_blocked(tile, true)
@@ -125,6 +129,7 @@ func place_party(tile: Vector2i) -> bool:
 		push_error("OverworldState.place_party: tile %s is not passable" % tile)
 		return false
 	party_pos = tile_centre(tile)
+	mark_region_visited(party_pos)
 	return true
 
 
@@ -134,7 +139,15 @@ func place_party_at(point: Vector2) -> bool:
 		push_error("OverworldState.place_party_at: %s is not on passable terrain of the map" % point)
 		return false
 	party_pos = point
+	mark_region_visited(party_pos)
 	return true
+
+
+## Records the region a point is in as visited, if it is in one.
+func mark_region_visited(point: Vector2) -> void:
+	var region := region_at(tile_of(point))
+	if region != &"" and not visited_regions.has(region):
+		visited_regions.append(region)
 
 
 ## The tile the party stands on.
@@ -271,6 +284,7 @@ func move_party_to(point: Vector2) -> ActionResult:
 	var from := party_pos
 	stamina = _tidy(stamina - cost)
 	party_pos = walked[walked.size() - 1]
+	_visit_regions_along(walked)
 	var events: Array[Dictionary] = [{"type": EVENT_PARTY_MOVED, "from": from, "to": party_pos, "path": walked,
 		"cost": cost, "stamina_left": stamina}]
 	if walked.size() < path.size() or walked[walked.size() - 1].distance_to(path[path.size() - 1]) > _EPSILON:
@@ -287,6 +301,13 @@ func move_party_to(point: Vector2) -> ActionResult:
 		if object_type == Ids.OBJECT_RESOURCE_PILE:
 			events.append_array(pick_up(object_id).events)
 	return ActionResult.success(events)
+
+
+func _visit_regions_along(path: PackedVector2Array) -> void:
+	for i in range(1, path.size()):
+		var steps := ceili(path[i - 1].distance_to(path[i]) / _VISIT_STEP)
+		for step in range(1, steps + 1):
+			mark_region_visited(path[i - 1].lerp(path[i], float(step) / steps))
 
 
 ## The object whose pos is within `radius` of a point (the nearest), or -1.

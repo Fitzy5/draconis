@@ -9,10 +9,14 @@ extends RefCounted
 ## Days are OverworldState.day; the army left is GameState.army.
 
 # Goals shown on the overworld HUD (M16-T3).
+const GOAL_FOLLOW_ROAD := &"follow_road" ## The city has not fallen yet, as far as the player knows: FIRST_GUARD stands.
 const GOAL_REACH_CASTLE := &"reach_castle" ## On the way: no last-stretch guard beaten yet.
 const GOAL_LAST_STRETCH := &"last_stretch" ## At least one of them beaten, at least one left.
 const GOAL_CASTLE := &"castle" ## All beaten: the final battle can start.
 const GOAL_WON := &"won"
+
+## `guard` name of the group whose defeat brings the news from the city (4d.3).
+const FIRST_GUARD := &"g1"
 
 var cleared_dungeons: Array[StringName] = [] ## Dungeon ids whose boss is beaten, in the order it happened.
 var battles_won: int = 0 ## Played or auto-resolved, the final battle included. For the victory screen.
@@ -55,15 +59,24 @@ static func is_castle_open(overworld: OverworldState) -> bool:
 
 
 ## The goal for the HUD: {"goal": a GOAL_ id, "step": the lowest "stretch" left, "total": the highest one left}.
-## "step" and "total" are 0 unless the goal is GOAL_LAST_STRETCH ("Last stretch 2 / 4"). The guards stand in a row, so
+## "step" and "total" are 0 unless the goal is GOAL_LAST_STRETCH ("The road to Veyra 2 / 4"). The guards stand in a row, so
 ## the last one is there until the end and its number is the total.
 func get_goal(overworld: OverworldState) -> Dictionary:
 	var left := _stretch_left(overworld)
 	if won or left.is_empty():
 		return {"goal": GOAL_WON if won else GOAL_CASTLE, "step": 0, "total": 0}
 	if left.min() == 1:
-		return {"goal": GOAL_REACH_CASTLE, "step": 0, "total": 0}
+		var knows := is_guard_beaten(FIRST_GUARD, overworld)
+		return {"goal": GOAL_REACH_CASTLE if knows else GOAL_FOLLOW_ROAD, "step": 0, "total": 0}
 	return {"goal": GOAL_LAST_STRETCH, "step": left.min(), "total": left.max()}
+
+
+## True when no enemy group with this `guard` name is left on the map.
+static func is_guard_beaten(guard: StringName, overworld: OverworldState) -> bool:
+	for entry: Dictionary in overworld.objects.values():
+		if entry["type"] == Ids.OBJECT_ENEMY_GROUP and StringName(str(entry.get("guard", ""))) == guard:
+			return false
+	return true
 
 
 ## The "stretch" number of every last-stretch guard still on the map.

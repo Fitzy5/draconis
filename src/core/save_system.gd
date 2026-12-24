@@ -24,6 +24,7 @@ extends RefCounted
 ##                   "slots": [{"instance": owned instance id, "champion": id of a champion in the army}, ...]},
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_pos": [x, y] floats, "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
+##                  "visited_regions": [region ids, in the order the party entered them],
 ##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
 ##                               ...fields as in a map file}]},
 ##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
@@ -44,7 +45,7 @@ extends RefCounted
 ## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
 ## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an
-## Rng without "state" starts at its seed. A file without "version" is read as the current version. A
+## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
 ## Old saves: a version 1 file (the six-hero party, before M14-T1) is refused with OLD_SAVE_ERROR and
@@ -153,6 +154,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"stamina": int(world.stamina) if world.stamina == floorf(world.stamina) else world.stamina,
 			"day": world.day,
 			"resources": resources,
+			"visited_regions": _to_json_value(world.visited_regions),
 			"objects": objects,
 		},
 		"progress": {
@@ -610,6 +612,15 @@ class _Reader:
 				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
 			else:
 				world.party_pos = pos
+		if data.has("visited_regions"):
+			world.visited_regions.clear()
+			for value: Variant in _list(data, "visited_regions", "overworld"):
+				var region := StringName(str(value))
+				if not Ids.REGIONS.has(region) or world.visited_regions.has(region):
+					errors.append("overworld.visited_regions: '%s' is not a known region listed once" % [value])
+				else:
+					world.visited_regions.append(region)
+		world.mark_region_visited(world.party_pos)
 		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules, state.commander), 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")

@@ -31,6 +31,9 @@ extends Resource
 ## Trait split: each of the two stacks gets this share of the creatures (0.66 = 10 become 7 and 7).
 @export var split_share: float = 0.0
 @export var split_min_count: int = 0 ## A stack with fewer creatures than this does not split.
+## What each friendly faction sends to the battle for the city (4d.3, FactionAllies): Ids.FACTIONS -> {"name": what players
+## call it, "unit": creature type id, "count": creatures}.
+@export var faction_allies: Dictionary[StringName, Dictionary] = {}
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
@@ -219,6 +222,14 @@ func validate() -> PackedStringArray:
 			problems.append("actions_per_turn: %s needs at least 1" % kind)
 	if split_share <= 0.0 or split_share > 1.0:
 		problems.append("split_share must be above 0 and at most 1 (got %s)" % split_share)
+	for faction in Ids.FACTIONS:
+		var sent: Dictionary = faction_allies.get(faction, {})
+		if str(sent.get("name", "")).is_empty() or str(sent.get("unit", "")).is_empty() \
+				or typeof(sent.get("count")) != TYPE_INT or sent["count"] < 1:
+			problems.append("faction_allies: '%s' needs a name, a unit and a count of at least 1 (got %s)" % [faction, sent])
+	for faction: StringName in faction_allies:
+		if not Ids.FACTIONS.has(faction):
+			problems.append("faction_allies: unknown faction '%s'" % faction)
 	if battle_gold_fraction < 0.0:
 		problems.append("battle_gold_fraction must not be negative (got %s)" % battle_gold_fraction)
 	if starter_commander.is_empty():

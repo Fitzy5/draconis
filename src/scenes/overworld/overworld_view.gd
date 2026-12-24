@@ -305,14 +305,16 @@ func _strongest_of(enemy_ids: Array) -> StringName:
 
 
 ## The PowerRating.THREAT_* of an enemy group against the player's army (the flag colour and the tooltip),
-## or &"" when there is no game to compare with.
-static func threat_of(enemy_ids: Array, content: Content, game: GameState) -> StringName:
+## or &"" when there is no game to compare with. `allies`: stacks that would help in this fight.
+static func threat_of(enemy_ids: Array, content: Content, game: GameState,
+		allies: Array[StackState] = []) -> StringName:
 	if game == null or game.commander == null:
 		return &""
 	var power := 0.0
 	for enemy_id: StringName in enemy_ids:
 		power += PowerRating.creature_power(content.units.get_by_id(enemy_id) as UnitTypeData, content.rules)
-	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules,
+		Ids.ARENA_OVERWORLD, allies)
 	return PowerRating.threat_label(power, own, content.rules)
 
 
