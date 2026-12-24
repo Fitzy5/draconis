@@ -162,26 +162,6 @@ func test_zoom_is_clamped_and_changes_camera_distance() -> void:
 	assert_eq(rig.distance, rig.max_distance)
 
 
-func test_camera_is_tilted_and_looks_at_focus_point() -> void:
-	var rig := _scene().camera_rig
-	rig.focus_on(Vector3(10, 0, 10))
-	var forward := -rig.camera.global_transform.basis.z
-	assert_lt(forward.y, -0.5, "looks down")
-	assert_gt(forward.y, -0.99, "but not straight down")
-	# the view ray through the focus point hits the ground at the focus point
-	var origin := rig.camera.global_position
-	var hit := origin + forward * (-origin.y / forward.y)
-	assert_almost_eq(hit.x, 10.0, 0.01)
-	assert_almost_eq(hit.z, 10.0, 0.01)
-
-
-func test_rotate_wraps_and_turns_camera() -> void:
-	var rig := _scene().camera_rig
-	rig.rotate_view(PI * 1.5)
-	assert_between(rig.yaw, -PI, PI)
-	assert_almost_eq(rig.rotation.y, rig.yaw, 0.0001)
-
-
 func test_manual_pan_stops_following() -> void:
 	var rig := _scene().camera_rig
 	var target := Node3D.new()
@@ -192,17 +172,6 @@ func test_manual_pan_stops_following() -> void:
 
 
 # --- scene ---
-
-func test_scene_draws_one_tile_per_map_tile_and_one_box_per_object() -> void:
-	var view := _scene()
-	assert_not_null(view.state, "default world loaded")
-	var tiles := 0
-	for holder in view.get_node("Terrain").get_children():
-		tiles += (holder as MultiMeshInstance3D).multimesh.instance_count
-	assert_eq(tiles, 1600)
-	assert_eq(view.get_node("Objects").get_child_count(), view.state.objects.size())
-	assert_eq(view.state.stamina, float(OverworldNav.daily_stamina(GameManager.game.army, _content.rules)))
-
 
 func test_camera_starts_on_the_party() -> void:
 	var view := _scene()

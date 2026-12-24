@@ -1,8 +1,15 @@
 name: tests
 
+# Once per change: on the pull request, and again on main after the merge.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A newer push to the same pull request stops the older run. Runs on main always finish.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   gut:
