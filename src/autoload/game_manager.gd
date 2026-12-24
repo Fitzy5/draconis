@@ -102,7 +102,7 @@ func start_castle_battle(view: OverworldView, object_id: int) -> DeploymentView:
 	if game == null or is_fighting():
 		return null
 	if not game.is_castle_ready(object_id):
-		view.hud.show_message("The red castle has fallen" if game.progress.won else "The gates are shut")
+		view.hud.show_message("%s is taken" % Visuals.place_name(Ids.OBJECT_RED_CASTLE) if game.progress.won else "The gates are shut")
 		return null
 	return start_overworld_battle(object_id)
 

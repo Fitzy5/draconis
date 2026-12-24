@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"stone_circle"
+title = "The stone circle"
+text = "A shaman stands alone between the old stones. The cultists around them want what sleeps below."
+closing_text = "The storm moves on. \"The old lords taxed our boats,\" says Oru. \"The new ones burn them. What will the next ones do?\" \"Ask first,\" says Leo."
+stars = 2
+army = Dictionary[StringName, int]({
+&"cultist": 38,
+&"skeleton": 20
+})
+champions = Array[StringName]([&"shaman"])
+faction = &"marsh_people"

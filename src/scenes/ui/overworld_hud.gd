@@ -9,7 +9,7 @@ extends CanvasLayer
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Inventory button (or I, or G) does the same for the inventory screen, which also opens on a chest.
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
-## The goal on the road to the red castle stands at the top, and a region's name shows there for a moment when the
+## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
 ## party walks into it (M16-T3).
 
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
@@ -193,21 +193,22 @@ func _announce_region() -> void:
 	_banner_tween.tween_callback(region_banner.hide)
 
 
-## The HUD's line for the road to the red castle; "" on a map that has no castle.
+## The HUD's line for the road to the city; "" on a map that has no red_castle.
 static func describe_goal(progress: RoadProgress, state: OverworldState) -> String:
 	var has_castle := state.objects.values().any(
 		func(entry: Dictionary) -> bool: return entry["type"] == Ids.OBJECT_RED_CASTLE)
 	if not has_castle:
 		return ""
 	var goal := progress.get_goal(state)
+	var city := Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 	match goal["goal"]:
 		RoadProgress.GOAL_LAST_STRETCH:
 			return "Last stretch %d / %d" % [goal["step"], goal["total"]]
 		RoadProgress.GOAL_CASTLE:
-			return "Storm the red castle"
+			return "Take back %s" % city
 		RoadProgress.GOAL_WON:
-			return "The red castle has fallen"
-	return "Reach the red castle"
+			return "%s is taken" % city
+	return "Reach %s" % city
 
 
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.
@@ -269,13 +270,13 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["name"] = "Card pedestal"
 			info["gives"] = "Holds the card %s" % card.display_name
 		Ids.OBJECT_TOWN:
-			info["name"] = "Your base"
+			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
 			info["gives"] = "Recruit creatures and heal"
 		Ids.OBJECT_GEAR_CHEST:
 			info["name"] = "Gear chest"
 			info["gives"] = "Holds the %s" % (content.gear.get_by_id(StringName(entry["gear_id"])) as GearData).display_name
 		Ids.OBJECT_RED_CASTLE:
-			info["name"] = "Red castle"
+			info["name"] = Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 			var threat := OverworldView.threat_of(EnemyArmy.ids_from(entry), content, game)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_city_retaken"
+title = "Veyra"
+text = "The bells ring until somebody remembers how to stop them. In the great hall people cheer the name Draconis, and Leo lets them. Later the hall empties. He is the last to leave. On his way out he rests a hand on the back of the chair, for a moment, and then goes to see about bread for the city.
+
+End of act 1"
+order = 9
+trigger = &"castle_taken"

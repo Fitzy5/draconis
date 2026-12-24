@@ -16,6 +16,7 @@ var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after 
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
 var pending_offers: Array[Array] = []
 var gear := GearState.new() ## Items found and worn (4c.5.4). They count in every getter below, never in the fields.
+var passives := PassiveState.new() ## Permanent passives found (4d.6).
 
 
 ## A level-1 commander at full HP, with SP and KN from the rules.

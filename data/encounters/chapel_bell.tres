@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"chapel_bell"
+title = "The thief in the bell tower"
+text = "The dead have surrounded a chapel, and somebody inside has been ringing the bell for two days. \"I gave it back!\" shouts a voice from the tower. \"Most of it!\""
+closing_text = "The thief is called Pim and has nowhere to be. \"The Lantern Company? I had hoped for somebody honest.\" Leo says that so had he."
+stars = 2
+army = Dictionary[StringName, int]({
+&"skeleton": 40
+})
+champions = Array[StringName]([&"rogue"])

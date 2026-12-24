@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"deserters"
+title = "The deserters' oath"
+text = "City guards who would not kneel to House Corvane are surrounded by those who did."
+closing_text = "They swore an oath to Leo's father, and now they kneel to Leo. He tells them to stand up. It takes him a moment."
+stars = 3
+army = Dictionary[StringName, int]({
+&"hydra": 2,
+&"skeleton": 40,
+&"battle_mage": 14
+})
