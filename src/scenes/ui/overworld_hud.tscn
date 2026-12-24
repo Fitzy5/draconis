@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/recruit_screen.tscn" id="5_recruit"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
 
@@ -152,4 +153,7 @@ mouse_filter = 2
 script = ExtResource("3_layer")
 
 [node name="CardsScreen" parent="Panels" instance=ExtResource("2_cards")]
+unique_name_in_owner = true
+
+[node name="RecruitScreen" parent="Panels" instance=ExtResource("5_recruit")]
 unique_name_in_owner = true

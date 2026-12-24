@@ -260,12 +260,24 @@ func attach_overworld(view: OverworldView) -> void:
 	view.party = game.party
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
+	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.day_started.connect(func(day: int) -> void:
 		game.recruiting.on_new_day(day, get_content().units, get_content().rules))
 	view.show_state(game.overworld)
 	var text := take_message()
 	if text != "":
 		view.hud.show_message(text)
+
+
+## The party is at the base: heals the champions and the commander (GameState.visit_base) and opens the
+## Recruit panel over the overworld (M12-T4). False (nothing happens) when the party is not on the base.
+func visit_base(view: OverworldView) -> bool:
+	if game == null or combat != null or not game.visit_base(get_content()):
+		return false
+	view.state_changed.emit() # the HUD shows the healed HP
+	view.hud.open_recruit()
+	view.hud.show_message("Welcome home: your champions and commander are healed")
+	return true
 
 
 ## "Victory: +9 gold, new cards: Mend, Fire Bolt".

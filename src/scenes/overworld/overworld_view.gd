@@ -18,6 +18,9 @@ signal state_changed
 signal enemy_group_reached(object_id: int)
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
+## The party stopped on the base (sent when the walk ends, or on a click on the base it stands on).
+## GameManager heals there and opens Recruit (M12-T4).
+signal base_reached(object_id: int)
 ## End Day began a new day (sent before state_changed). GameManager restocks the base on it (M12-T3).
 signal day_started(day: int)
 
@@ -210,6 +213,7 @@ func play_events(events: Array[Dictionary]) -> void:
 	var path := PackedVector2Array()
 	var reached_group := -1
 	var reached_entrance := -1
+	var reached_base := -1
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_PARTY_MOVED:
@@ -221,6 +225,8 @@ func play_events(events: Array[Dictionary]) -> void:
 					reached_group = event["object_id"]
 				elif event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
 					reached_entrance = event["object_id"]
+				elif event["object_type"] == Ids.OBJECT_TOWN:
+					reached_base = event["object_id"]
 	var points := _ground_points(path)
 	if points.size() >= 2:
 		_move_tween = create_tween()
@@ -240,6 +246,11 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.finished.connect(func() -> void:
 				_arriving = false
 				dungeon_entrance_reached.emit(reached_entrance))
+		if reached_base != -1:
+			_arriving = true
+			_move_tween.finished.connect(func() -> void:
+				_arriving = false
+				base_reached.emit(reached_base))
 	refresh_objects()
 	state_changed.emit()
 

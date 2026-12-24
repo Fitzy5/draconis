@@ -228,6 +228,35 @@ func leave_dungeon() -> bool:
 	return true
 
 
+## Object id of the base (the `town` object, 4b.4.12) the party is standing on, or -1. Only on the overworld.
+func get_base_at_party() -> int:
+	if location != Location.OVERWORLD:
+		return -1
+	var object_id := overworld.get_object_at(overworld.party_tile)
+	if object_id == -1 or overworld.objects[object_id]["type"] != Ids.OBJECT_TOWN:
+		return -1
+	return object_id
+
+
+## Visiting the base (M12-T4): the champions and the commander are healed to full (4b.4.13). The v1 party
+## heroes, who are the champions in the v1 battle the game still runs, are healed and stood back up too.
+## Creature stacks are not changed. Returns false and changes nothing when the party is not on the base, a
+## battle is pending or the content did not load.
+func visit_base(content: Content) -> bool:
+	if content == null or not content.is_valid():
+		push_error("GameState.visit_base: content did not load")
+		return false
+	if not pending_encounter.is_empty() or get_base_at_party() == -1:
+		return false
+	for champion in army.champions:
+		champion.top_hp = champion.type.hp
+	commander.current_hp = commander.get_max_hp(content.rules)
+	for hero in party:
+		hero.current_hp = hero.get_max_hp()
+		hero.is_down = false
+	return true
+
+
 ## Drops a pending battle without changing anything else (the battle could not be set up).
 func cancel_encounter() -> void:
 	pending_encounter.clear()
