@@ -11,7 +11,8 @@ extends RefCounted
 ## - modify_initiative: the same for INI, and the timeline rescales the target's wait at once (4b.4.3).
 ## - damage_pct: the target's attacks and retaliations deal X% more (or less). Different effects multiply.
 ## - act_now: the target's next turn is now. It cannot aim at the unit whose turn it is.
-## - delay: the target waits one full interval longer.
+## - delay: the target waits one full interval longer. It cannot aim at a unit that was delayed and has not taken a
+##   turn since [PLACEHOLDER].
 ## - damage: round((X + per_sp * power) * resistance), at least min_damage, off the total HP. No roll, crit,
 ##   ATK, DEF or % damage. With chain_count it then hits that many other enemies, nearest to the first one
 ##   first (ties: lower unit id), for chain_percent of the damage.
@@ -66,8 +67,11 @@ static func valid_targets(battle: BattleState, definition: EffectData, side: Str
 	if not definition.needs_target_choice():
 		return result
 	for stack: StackState in battle.get_stacks_on_side(target_side(definition, side)):
-		if definition.effect != Ids.EFFECT_ACT_NOW or stack.unit_id != battle.active_unit_id:
-			result.append(stack.unit_id)
+		if definition.effect == Ids.EFFECT_ACT_NOW and stack.unit_id == battle.active_unit_id:
+			continue
+		if definition.effect == Ids.EFFECT_DELAY and battle.timeline.is_delayed(stack.unit_id):
+			continue
+		result.append(stack.unit_id)
 	return result
 
 

@@ -184,7 +184,6 @@ func test_overworld_opened_alone_starts_a_game() -> void:
 	assert_not_null(GameManager.game, "a game was started")
 	assert_same(overworld.state, GameManager.game.overworld)
 	assert_same(overworld.party, GameManager.game.party)
-	assert_eq(overworld.hud.party_label.text.split("\n").size(), 6, "one HP line per hero")
 
 
 func test_battle_needs_the_party_on_the_group() -> void:

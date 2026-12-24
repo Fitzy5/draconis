@@ -127,7 +127,6 @@ func test_new_game_opens_overworld_with_six_hero_starter_party_and_ten_cards() -
 	owned.sort()
 	expected.sort()
 	assert_eq(owned, expected, "the starter cards from the rules data")
-	assert_eq(view.hud.party_label.text.split("\n").size(), 6)
 
 
 func test_two_new_games_differ_in_seed_but_not_in_party() -> void:

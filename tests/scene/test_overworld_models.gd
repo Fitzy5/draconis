@@ -122,4 +122,5 @@ func test_hud_shows_the_commander() -> void:
 	assert_eq(hud.commander_portrait.texture.resource_path, "res://art/portraits/commander.png")
 	assert_eq(hud.commander_level_label.text, "Level 1")
 	assert_eq(hud.commander_hp_label.text, "HP %d / %d" % [max_hp, max_hp])
-	assert_eq(hud.commander_stamina_label.text, "Stamina %s" % OverworldHud.format_stamina(_view.state.stamina))
+	assert_eq(hud.stamina_label.text, "Stamina %s / %d" % [OverworldHud.format_stamina(_view.state.stamina),
+		GameManager.get_content().rules.stamina_per_day])

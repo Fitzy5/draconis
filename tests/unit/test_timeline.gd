@@ -286,6 +286,33 @@ func test_delay_uses_the_current_ini():
 	assert_almost_eq(timeline.get_next_at(1), 250.0, EPS)
 
 
+func test_a_unit_is_delayed_once_until_it_has_taken_a_turn():
+	for waits: bool in [false, true]:
+		var timeline := _zeroed([_hero(1, 8), _enemy(2, 10)])
+		assert_eq(timeline.next_unit(), 2)
+		assert_false(timeline.is_delayed(1))
+		timeline.delay(1, _rules)
+		assert_true(timeline.is_delayed(1))
+		assert_true(timeline.copy().is_delayed(1), "a preview copy knows too")
+		timeline.set_initiative(1, 4)
+		timeline.act_now(1)
+		assert_true(timeline.is_delayed(1), "other effects do not lift it")
+		var before := _snapshot(timeline)
+		timeline.delay(1, _rules)
+		assert_push_error("already delayed")
+		assert_eq(_snapshot(timeline), before)
+		timeline.end_turn(2, _rules)
+		assert_eq(timeline.next_unit(), 1)
+		if waits:
+			timeline.wait(1, _rules)
+		else:
+			timeline.end_turn(1, _rules)
+		assert_false(timeline.is_delayed(1), "it had its turn")
+		var next_at := timeline.get_next_at(1)
+		timeline.delay(1, _rules)
+		assert_almost_eq(timeline.get_next_at(1), next_at + 250.0, EPS)
+
+
 # --- INI changes ---
 
 func test_haste_rescales_the_time_still_to_wait():

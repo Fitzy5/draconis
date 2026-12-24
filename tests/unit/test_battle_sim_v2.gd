@@ -227,10 +227,9 @@ func test_100_dungeon_battles_with_cards_end_within_300_turns():
 	_run_seeds(Ids.ARENA_DUNGEON, range(1, SEEDS + 1))
 
 
-func test_an_enemy_frozen_by_slow_and_stall_still_falls():
-	# The longest battle found (303 turns): Slow takes the Hydras to INI 2, and each Stall then adds a whole interval
-	# at INI 2, more time than passes until the next one is drawn. The Hydras get 1 turn and a few skeletons wear
-	# them down. The cards allow it, so it is slow but not stuck: the limit here is above the usual 300.
+func test_slow_and_stall_do_not_freeze_an_enemy():
+	# Before a unit could only be stalled once per turn of its own, this battle took 303 turns: Slow takes the Hydras to
+	# INI 2, each Stall then added a whole interval at INI 2, and they got 1 turn in the whole fight.
 	var config := BattleState.Setup.new()
 	config.rng = _rng(20)
 	config.rules = _rules
@@ -248,9 +247,20 @@ func test_an_enemy_frozen_by_slow_and_stall_still_falls():
 	for card_id: StringName in [&"battle_cry", &"rain_of_arrows", &"battle_cry", &"weaken", &"stall", &"firestorm",
 			&"sunder", &"slow", &"battle_cry", &"sunder", &"sunder", &"weaken"]:
 		config.collection.add_card(card_id)
-	var run := _play_setup(config, 400)
+	var run := _play_setup(config, MAX_TURNS)
 	assert_true(run.battle.is_battle_over, "ends (turn %d)" % run.turns)
 	assert_eq(run.problems.size(), 0, "\n".join(run.problems))
+	var stalls_since_turn := 0
+	var hydra_turns := 0
+	for event: Dictionary in run.battle.event_log:
+		if event["type"] == CombatState.EVENT_CARD_PLAYED and event["card_id"] == &"stall":
+			stalls_since_turn += 1
+			assert_eq(stalls_since_turn, 1, "one Stall between two turns of the Hydras")
+		elif event["type"] == CombatState.EVENT_TURN_STARTED and event["unit_id"] == 4:
+			stalls_since_turn = 0
+			hydra_turns += 1
+	assert_gt(hydra_turns, 1)
+	gut.p("Hydras: %d turns of %d, %s won" % [hydra_turns, run.turns, run.battle.outcome])
 
 
 # --- The watcher notices broken battles -----------------------------------------------------

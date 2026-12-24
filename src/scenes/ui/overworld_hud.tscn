@@ -1,110 +1,24 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/recruit_screen.tscn" id="5_recruit"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/gold.svg" id="icon_gold"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/food.svg" id="icon_food"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/wood.svg" id="icon_wood"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/cards.svg" id="icon_cards"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/menu.svg" id="icon_menu"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/day.svg" id="icon_day"]
 
 [node name="OverworldHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
 
-[node name="TopBar" type="PanelContainer" parent="."]
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 40.0
-grow_horizontal = 2
-
-[node name="Row" type="HBoxContainer" parent="TopBar"]
-layout_mode = 2
-theme_override_constants/separation = 28
-
-[node name="DayLabel" type="Label" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Day 1"
-
-[node name="StaminaLabel" type="Label" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Stamina"
-
-[node name="GoldLabel" type="Label" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Gold 0"
-
-[node name="FoodLabel" type="Label" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Food 0"
-
-[node name="WoodLabel" type="Label" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Wood 0"
-
-[node name="CardsButton" type="Button" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 10
-tooltip_text = "Card collection (C)"
-text = "Cards"
-
-[node name="EndDayButton" type="Button" parent="TopBar/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "End Day"
-
-[node name="MessageLabel" type="Label" parent="."]
-unique_name_in_owner = true
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -70.0
-offset_right = 400.0
-offset_bottom = -44.0
-grow_horizontal = 2
-grow_vertical = 0
-horizontal_alignment = 1
-
-[node name="HelpLabel" type="Label" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -400.0
-offset_top = -36.0
-offset_right = 400.0
-offset_bottom = -10.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_color = Color(1, 1, 1, 0.7)
-text = "Click anywhere: preview path and cost. Click there again: move. Right click / Esc: cancel (Esc with nothing to cancel: menu). WASD pan, Q/E rotate, wheel zoom"
-horizontal_alignment = 1
-
-[node name="PartyLabel" type="Label" parent="."]
-unique_name_in_owner = true
-offset_left = 12.0
-offset_top = 180.0
-offset_right = 240.0
-offset_bottom = 348.0
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-text = "Party"
-
 [node name="CommanderPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
-visible = false
 offset_left = 12.0
-offset_top = 52.0
-offset_right = 260.0
-offset_bottom = 164.0
-mouse_filter = 2
+offset_top = 12.0
 theme = ExtResource("4_theme")
 
 [node name="Row" type="HBoxContainer" parent="CommanderPanel"]
@@ -114,10 +28,9 @@ theme_override_constants/separation = 12
 
 [node name="CommanderPortrait" type="TextureRect" parent="CommanderPanel/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(80, 80)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_vertical = 4
-mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
@@ -125,6 +38,7 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
+theme_override_constants/separation = 0
 
 [node name="CommanderLevelLabel" type="Label" parent="CommanderPanel/Row/Lines"]
 unique_name_in_owner = true
@@ -137,10 +51,180 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "HP"
 
-[node name="CommanderStaminaLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+[node name="StaminaLabel" type="Label" parent="CommanderPanel/Row/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Stamina"
+
+[node name="Resources" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 12.0
+grow_horizontal = 0
+grow_vertical = 1
+theme = ExtResource("4_theme")
+
+[node name="Row" type="HBoxContainer" parent="Resources"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="GoldIcon" type="TextureRect" parent="Resources/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("icon_gold")
+stretch_mode = 3
+
+[node name="GoldLabel" type="Label" parent="Resources/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "Gold 0"
+
+[node name="FoodIcon" type="TextureRect" parent="Resources/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("icon_food")
+stretch_mode = 3
+
+[node name="FoodLabel" type="Label" parent="Resources/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "Food 0"
+
+[node name="WoodIcon" type="TextureRect" parent="Resources/Row"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("icon_wood")
+stretch_mode = 3
+
+[node name="WoodLabel" type="Label" parent="Resources/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "Wood 0"
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -12.0
+offset_right = 12.0
+offset_bottom = -12.0
+grow_horizontal = 1
+grow_vertical = 0
+theme = ExtResource("4_theme")
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="CardsButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Card collection (C)"
+text = "Cards"
+icon = ExtResource("icon_cards")
+
+[node name="MenuButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Save, load or quit (Esc)"
+text = "Menu"
+icon = ExtResource("icon_menu")
+
+[node name="HelpHint" type="PanelContainer" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+tooltip_text = "Click: preview a path and its cost
+Click there again: move
+Right click or Esc: cancel
+WASD: pan · Q/E: rotate · Wheel: zoom"
+
+[node name="Mark" type="Label" parent="Buttons/HelpHint"]
+layout_mode = 2
+theme_type_variation = &"PanelTitle"
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="EndDayButton" type="Button" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+anchors_preset = 3
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -12.0
+offset_top = -12.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+theme = ExtResource("4_theme")
+focus_mode = 0
+text = "Day 1: End Day"
+icon = ExtResource("icon_day")
+
+[node name="Message" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_top = -68.0
+offset_bottom = -68.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme = ExtResource("4_theme")
+
+[node name="MessageLabel" type="Label" parent="Message"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Tooltip" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+mouse_filter = 2
+theme = ExtResource("4_theme")
+
+[node name="Lines" type="VBoxContainer" parent="Tooltip"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="TooltipName" type="Label" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelTitle"
+
+[node name="TooltipThreat" type="Label" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TooltipGives" type="Label" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
 
 [node name="Panels" type="Control" parent="."]
 unique_name_in_owner = true
