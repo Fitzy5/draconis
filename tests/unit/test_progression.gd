@@ -254,14 +254,14 @@ func test_choosing_adds_the_card_equipped_and_moves_to_the_next_offer() -> void:
 	var second: Array = game.commander.pending_offers[1]
 	var before := game.collection.size()
 	var copies := game.collection.count_of(first[1])
-	assert_true(game.choose_offer(first[1]))
+	assert_true(game.choose_offer(first[1], _content))
 	assert_eq(game.collection.size(), before + 1)
 	assert_eq(game.collection.count_of(first[1]), copies + 1)
 	assert_true(game.collection.is_equipped(game.collection.get_instance_ids().back()), "it is in the deck")
 	assert_eq(Array(game.commander.get_offer()), Array(second), "the next level's offer")
-	assert_true(game.choose_offer(second[0]))
+	assert_true(game.choose_offer(second[0], _content))
 	assert_true(game.commander.get_offer().is_empty())
-	assert_false(game.choose_offer(second[0]), "nothing left to pick")
+	assert_false(game.choose_offer(second[0], _content), "nothing left to pick")
 	assert_eq(game.collection.size(), before + 2)
 
 
@@ -272,7 +272,7 @@ func test_a_card_that_is_not_offered_is_refused_and_changes_nothing() -> void:
 	var before := game.collection.size()
 	for card_id: StringName in _content.cards.get_ids() + ([&"", &"joker"] as Array[StringName]):
 		if not offer.has(card_id):
-			assert_false(game.choose_offer(card_id), String(card_id))
+			assert_false(game.choose_offer(card_id, _content), String(card_id))
 	assert_eq(game.collection.size(), before)
 	assert_eq(game.commander.get_offer(), offer)
 
@@ -326,11 +326,15 @@ func test_a_pending_choice_survives_save_and_load_and_cannot_be_rerolled() -> vo
 		var loaded := result.state
 		assert_eq(loaded.commander.pending_offers, offers, "the same cards on load %d" % attempt)
 		assert_eq([loaded.commander.level, loaded.commander.xp], [game.commander.level, game.commander.xp])
-		assert_true(loaded.choose_offer(offers[0][attempt]))
+		assert_true(loaded.choose_offer(offers[0][attempt], _content))
 		assert_eq(Array(loaded.commander.get_offer()), offers[1])
 		var again := SaveSystem.from_json(SaveSystem.to_json(loaded), _content).state
 		assert_eq(again.commander.pending_offers, [offers[1]], "a picked offer does not come back")
-		assert_eq(again.collection.count_of(offers[0][attempt]), game.collection.count_of(offers[0][attempt]) + 1)
+		var skill := _content.skills.get_by_id(offers[0][attempt]) as SkillData
+		if skill != null: # an ability of the skill tree (4e)
+			assert_true(again.commander.skills.has_skill(skill.id))
+		else:
+			assert_eq(again.collection.count_of(offers[0][attempt]), game.collection.count_of(offers[0][attempt]) + 1)
 
 
 func test_a_save_without_offers_has_none_and_a_corrupt_one_is_refused() -> void:
@@ -344,7 +348,7 @@ func test_a_save_without_offers_has_none_and_a_corrupt_one_is_refused() -> void:
 			[["mend"], "commander.pending_offers[0] must be a list of card ids"],
 			[[["mend"], []], "commander.pending_offers[1] must be a list of card ids"],
 			[[["mend", "joker"]], "'joker' is not a known card"],
-			[[["mend", "mend"]], "'mend' is not a known card listed once"],
+			[[["mend", "mend"]], "'mend' is not a known card or ability listed once"],
 			[[["mend", 3]], "'3' is not a known card"]]:
 		var data := full.duplicate(true)
 		data["commander"]["pending_offers"] = case[0]
@@ -394,5 +398,5 @@ func test_bad_calls_report_an_error_and_change_nothing() -> void:
 	assert_push_error("HeroProgression.xp_for_victory")
 	assert_eq(HeroProgression.roll_offer(0, _content.cards, _rng(), _rules).size(), 0)
 	assert_push_error("HeroProgression.roll_offer")
-	assert_false(HeroProgression.choose_offer(commander, &"mend", null))
+	assert_false(HeroProgression.choose_offer(commander, &"mend", null, null))
 	assert_push_error("HeroProgression.choose_offer")
