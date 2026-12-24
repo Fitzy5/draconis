@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SpellLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/spell_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"defend"
+delivery = &"target"
+color = Color(0.7, 0.82, 1, 1)
+lasting_effect = "res://src/scenes/combat/effects/status_shield_front.tscn"

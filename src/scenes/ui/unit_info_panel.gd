@@ -6,7 +6,7 @@ extends PanelContainer
 
 const HERO_HP_COLOR := Color(0.25, 0.55, 1.0)
 const ENEMY_HP_COLOR := Color(0.9, 0.25, 0.2)
-const MAX_EFFECTS := 3
+const MAX_EFFECTS := 6
 
 var unit_id := -1 ## The unit shown.
 var _fill := StyleBoxFlat.new()
@@ -62,6 +62,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	stats_label.text = "\n".join(lines)
 	_show_effects(stack)
+	if state.timeline.is_delayed(stack.unit_id):
+		_add_line("▼ Stalled: turn pushed back", StatSheet.DEBUFF_COLOR)
 	reset_size()
 
 
@@ -72,7 +74,7 @@ func _show_effects(stack: StackState) -> void:
 	var effects := UnitSheet.effects(stack)
 	for i in mini(effects.size(), MAX_EFFECTS):
 		var line := effects[i]
-		_add_line("%s %s" % ["▲" if line.is_buff else "▼", line.text],
+		_add_line("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.brief],
 			StatSheet.BUFF_COLOR if line.is_buff else StatSheet.DEBUFF_COLOR)
 	if effects.size() > MAX_EFFECTS:
 		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Color.WHITE)
