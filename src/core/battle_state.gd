@@ -6,7 +6,7 @@ extends RefCounted
 ## `event_added` emits them as they happen.
 ##
 ## Setup: the commander always fights. The player deploys up to CommanderState.get_stack_places(arena)
-## stacks and get_hero_places(arena) champions, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
+## stacks and get_hero_places(arena) champions, and any allies (FactionAllies) on top of those, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
 ## cannot fight in a dungeon, on either side. Unit ids: commander 1, then the placements in order, then the
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
@@ -106,7 +106,7 @@ const CARD_USE := &"card"
 ## Where one deployed army unit starts.
 class Placement:
 	extends RefCounted
-	var source: StackState ## A stack or champion from Army (BattleState copies it).
+	var source: StackState ## A stack or champion from Army, or an ally (BattleState copies it).
 	var anchor := Vector2i.ZERO ## Top-left tile of its footprint, inside the deployment zone.
 
 
@@ -131,7 +131,7 @@ class Setup:
 class Result:
 	extends RefCounted
 	var outcome: StringName = &"" ## Ids.SIDE_HERO = victory.
-	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left.
+	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left. Allies are not in it.
 	var champion_hp: Dictionary[StringName, int] = {} ## Deployed champion type id -> HP at the end (0 = fell).
 	var champions_down: Array[StringName] = [] ## Champion type ids that fell (back with 1 HP afterwards).
 	var commander_hp: int = 0 ## HP at the end (GameState sets at least 1 after a victory).
@@ -608,7 +608,7 @@ func get_result() -> Result:
 			result.champion_hp[stack.type.id] = stack.get_total_hp()
 			if stack.is_dead():
 				result.champions_down.append(stack.type.id)
-		else:
+		elif stack.faction == &"": # allies go home, whatever is left of them
 			result.counts_left[stack.type.id] = stack.count
 	return result
 
@@ -992,9 +992,12 @@ static func _check_inputs(config: Setup) -> String:
 		var unit := placement.source.type
 		if unit.kind == Ids.UNIT_KIND_COMMANDER:
 			return "the commander is not deployed in a slot: it always fights"
-		if seen.has(unit.id):
-			return "%s is deployed twice" % unit.id
-		seen[unit.id] = true
+		var deploy_id := placement.source.get_deploy_id()
+		if seen.has(deploy_id):
+			return "%s is deployed twice" % deploy_id
+		seen[deploy_id] = true
+		if placement.source.faction != &"":
+			continue # an ally takes no place
 		if unit.kind == Ids.UNIT_KIND_CHAMPION:
 			hero_count += 1
 		else:
