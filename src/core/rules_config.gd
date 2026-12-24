@@ -47,7 +47,6 @@ extends Resource
 @export var reward_gear_tier_weights: Dictionary[int, Dictionary] = {}
 @export var tough_reward_tier: int = 0 ## Fights of this reward tier are tough: they give a passive on top.
 @export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
-@export var boss_only_gear: Array[StringName] = [] ## Items that only a dungeon boss gives, never a roll.
 
 @export_group("Overworld")
 @export var food_per_stack_per_day: int = 0 ## Food each creature stack of the army eats at End Day (4b.4.10).

@@ -136,7 +136,7 @@ func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 		return false
 	dungeon = DungeonState.new()
 	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw,
-		layout.get_boss(), layout.get_reward_tiers())
+		layout.get_boss())
 	if progress.is_dungeon_cleared(dungeon_id):
 		for encounter in layout.encounters:
 			dungeon.mark_encounter_defeated(encounter["id"])
@@ -359,7 +359,7 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 ## [PLACEHOLDER]) and the reward of the fight's tier (EncounterRewards), and removes the enemy group or encounter or marks
 ## the dungeon encounter; an encounter's champion and faction join too; then the commander's XP for the
 ## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1). It counts in
-## progress.battles_won. A dungeon boss gives its item, its card and a passive instead of the roll, once, and the red
+## progress.battles_won. A dungeon fight gives a spell, its boss a fixed one, once, and the red
 ## castle sets progress.won.
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
@@ -479,28 +479,17 @@ func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
 		loot.faction = encounter.faction
 
 
+## Dungeons give spells and nothing else: a rolled one for each fight, and the boss, who clears the dungeon, its own.
 func _collect_dungeon_victory(encounter_id: StringName, loot: Loot, content: Content) -> void:
 	dungeon.mark_encounter_defeated(encounter_id)
 	if dungeon.boss.get("id") != encounter_id:
-		EncounterRewards.give(dungeon.reward_tiers.get(encounter_id, EncounterRewards.DEFAULT_TIER), self, content, loot)
+		EncounterRewards.give_card(self, content, loot)
 	elif progress.mark_dungeon_cleared(dungeon.dungeon_id):
-		_collect_boss_rewards(loot, content)
-
-
-## The item and the card of the dungeon's boss, and a passive as for a tough fight. An item already owned is not given
-## again.
-func _collect_boss_rewards(loot: Loot, content: Content) -> void:
-	var rewards: Dictionary = dungeon.boss["boss"]
-	var item := content.gear.get_by_id(rewards["gear"]) as GearData
-	if item == null:
-		push_error("GameState: the boss of '%s' gives the unknown item '%s'" % [dungeon.dungeon_id, rewards["gear"]])
-	elif commander.gear.add_item(item):
-		loot.gear_ids.append(item.id)
-	if content.cards.has_id(rewards["card"]):
-		loot.add_card(rewards["card"], collection)
-	else:
-		push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, rewards["card"]])
-	EncounterRewards.give_tough_passive(self, content, loot)
+		var card_id: StringName = dungeon.boss["boss"]["card"]
+		if content.cards.has_id(card_id):
+			loot.add_card(card_id, collection)
+		else:
+			push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, card_id])
 
 
 ## Why `source_id` is not a battle the party can start where it is now. Empty = it is.
