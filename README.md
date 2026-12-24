@@ -38,7 +38,8 @@ godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests -gexit   
 ```
 
 ```
-tools/run_tests.sh    # same, and also fails if a test script did not load (used by CI; needs bash)
+tools/run_tests.sh                            # every test, over all CPU cores (used by CI; needs bash)
+tools/run_tests.sh tests/unit/test_save.gd    # only the files you name
 ```
 
 GUT skips a test file that fails to parse and still exits 0, so with the plain command check that the

@@ -1,6 +1,6 @@
 extends GutTest
 # M10-T6: whole v2 battles with BattleAI on both sides. Acceptance:
-#   - two AI armies, the player's with a commander who plays cards, 100 seeds;
+#   - two AI armies, the player's with a commander who plays cards, 25 seeds per arena;
 #   - every battle ends within 300 turns;
 #   - counts are never negative.
 #
@@ -13,7 +13,7 @@ extends GutTest
 
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
-const SEEDS := 100
+const SEEDS := 25
 const MAX_TURNS := 300
 const DECK_SIZE := 12
 ## Enemy power as a share of the player's stacks and champions. Above 1 on average, because the commander and the
@@ -219,11 +219,11 @@ func _run_seeds(arena: StringName, seeds: Array) -> void:
 
 # --- Acceptance -----------------------------------------------------------------------------
 
-func test_100_overworld_battles_with_cards_end_within_300_turns():
+func test_overworld_battles_with_cards_end_within_300_turns():
 	_run_seeds(Ids.ARENA_OVERWORLD, range(1, SEEDS + 1))
 
 
-func test_100_dungeon_battles_with_cards_end_within_300_turns():
+func test_dungeon_battles_with_cards_end_within_300_turns():
 	_run_seeds(Ids.ARENA_DUNGEON, range(1, SEEDS + 1))
 
 

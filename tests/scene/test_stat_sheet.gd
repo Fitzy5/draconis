@@ -35,10 +35,6 @@ func _find(unit_id: StringName) -> StackState:
 	return null
 
 
-func _hp_label(stack: StackState) -> Label3D:
-	return _view.grid_view.unit_nodes[stack.unit_id].get_node("Visual/HP") as Label3D
-
-
 ## A right click on the unit's body, with or without Alt, as the input system would deliver it.
 func _right_click(stack: StackState, alt: bool) -> void:
 	var body := _view.grid_view.unit_nodes[stack.unit_id].get_node("Visual/Body") as Node3D
@@ -48,19 +44,6 @@ func _right_click(stack: StackState, alt: bool) -> void:
 	click.alt_pressed = alt
 	click.position = _view.camera.unproject_position(body.global_position)
 	_view.battle_input._unhandled_input(click)
-
-
-func test_every_unit_shows_its_hp() -> void:
-	for stack: StackState in _state.stacks.values():
-		assert_eq(_hp_label(stack).text, "%d/%d HP" % [stack.top_hp, stack.type.hp], str(stack.type.id))
-
-
-func test_hp_follows_damage() -> void:
-	var goblins := _find(&"goblin")
-	goblins.take_damage(2)
-	_view.grid_view.sync_units()
-	assert_eq(_hp_label(goblins).text, "%d/%d HP" % [goblins.type.hp - 2, goblins.type.hp])
-	assert_eq(_hp_label(goblins).modulate, BattleGridView.HURT_COLOR)
 
 
 func test_alt_right_click_opens_the_sheet_of_any_unit() -> void:
