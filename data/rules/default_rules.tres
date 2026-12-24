@@ -60,6 +60,17 @@ auto_loss_scale = 0.5
 auto_loss_exponent = 1.5
 auto_loss_min = 0.02
 auto_loss_max = 0.9
+xp_power_divisor = 10.0
+xp_level_base = 100
+spell_power_per_odd_level = 1
+knowledge_per_even_level = 1
+offer_card_count = 3
+offer_tier_step = 3
+offer_rarity_weights = Dictionary[StringName, int]({
+&"common": 60,
+&"rare": 10,
+&"uncommon": 30
+})
 growth_interval_days = 7
 army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)

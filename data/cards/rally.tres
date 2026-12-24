@@ -8,6 +8,7 @@ id = &"rally"
 display_name = "Rally"
 description = "+1 MOV to all allies this round. Overworld only."
 cost = 2
+rarity = &"uncommon"
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 1
