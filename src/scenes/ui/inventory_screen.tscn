@@ -51,6 +51,23 @@ layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
+[node name="PassivesHeading" type="Label" parent="VBox/Body/Sections/Equipment" index="4"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelTitle"
+text = "Passives"
+
+[node name="PassiveScroll" type="ScrollContainer" parent="VBox/Body/Sections/Equipment" index="5"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Passives" type="VBoxContainer" parent="VBox/Body/Sections/Equipment/PassiveScroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
 [node name="Inventory" type="VBoxContainer" parent="VBox/Body/Sections" index="1"]
 layout_mode = 2
 size_flags_horizontal = 3
