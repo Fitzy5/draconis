@@ -16,7 +16,8 @@ extends RefCounted
 ## cards are locked, gives none.
 ##
 ## How the winner's losses are spread:
-##   - Each stack's share of the HP to lose follows its power. A share bigger than the stack takes all of it,
+##   - Each stack's share of the HP to lose follows its power (without the slotted cards of a champion: a card
+##     must not cost its champion more HP). A share bigger than the stack takes all of it,
 ##     and the rest goes to the other stacks.
 ##   - A creature stack loses the whole creatures its share pays for, its wounded top creature first. What the
 ##     shares leave over then buys at most one more creature per stack, the closest to complete first. So the
@@ -64,11 +65,13 @@ static func winner_loss_fraction(winner_power: float, loser_power: float, rules:
 
 
 ## Power of the player's living units: (stacks + champions) * (1 + hero bonus) + commander (4b.4.8).
-## Champions count without slotted cards: no card can be slotted before M10-T9.
+## A champion counts with its slotted cards, also after the commander has fallen: it can still play them.
 static func player_power(battle: BattleState) -> float:
 	if not _is_usable(battle, "player_power"):
 		return 0.0
-	var units := PowerRating.stacks_power(_army_units(battle, Ids.SIDE_HERO), battle.rules)
+	var units := 0.0
+	for unit in _army_units(battle, Ids.SIDE_HERO):
+		units += PowerRating.champion_power(unit, battle.get_champion_cards(unit.unit_id).size(), battle.rules)
 	if battle.is_commander_down():
 		return units
 	# The commander's HP during a battle is in its stack; CommanderState keeps the HP from before it.
