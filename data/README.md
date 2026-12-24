@@ -238,7 +238,7 @@ that added them:
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
-| M13-T1 | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
+| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
 | older | `starter_cards`, `starter_card_count`, `loot_cards_min`, `loot_cards_max`, `save_slot_count` |
 
@@ -323,6 +323,25 @@ A map may divide its tiles into regions. With `regions` and `region_rows` (both 
 
 Region ids are `Ids.REGIONS`: `green_fields`, `old_forest`, `river_marsh`, `ash_mountains`, `red_lands`. Regions change only
 looks and names, never movement: that is the terrain's job. They are not saved.
+
+### The road map: `overworld_02.json` (M16-T1, ROADMAP 4c.4)
+
+A new game starts here; `overworld_01` stays for older saves and tests. `tests/unit/test_road_map.gd` checks what must stay
+true when the map is edited:
+
+- **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
+  a path still fits beside its 0.6 unit circle, so a click behind a guard walks up to it and starts the battle.
+- **No other group's zone overlaps a guard's**, because a zone that already holds the party does not stop it.
+- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 4 to 5 days of 30
+  stamina on each route.
+
+Guard armies are sized from simulated runs (BattleAI on both sides, buying troops on trips home, no gear). Power is
+`PowerRating`; "own" is the average army power on arriving there, with the losses of the fights before it. All [PLACEHOLDER].
+
+| Guard | G1 | G2 | G3 | L1 | L2 | L3 | L4 | Castle |
+|---|---|---|---|---|---|---|---|---|
+| Army power | 5,220 | 4,820 | 5,116 | 4,782 | 5,192 | 5,789 | 6,300 | 7,694 |
+| Share of own | 0.48 | 0.75 | 0.59 | 0.35 | 0.44 | 0.58 | 0.73 | 1.1 |
 
 ## Dungeons: `data/dungeons/*.json`
 

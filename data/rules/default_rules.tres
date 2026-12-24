@@ -86,7 +86,7 @@ shooter_adjacent_multiplier = 0.5
 move_costs = Dictionary[StringName, float]({
 &"forest": 2.0,
 &"grass": 1.0,
-&"road": 0.5,
+&"road": 0.75,
 &"swamp": 3.0
 })
 nav_cells_per_unit = 2

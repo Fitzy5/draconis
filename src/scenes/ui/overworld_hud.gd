@@ -194,6 +194,15 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 		Ids.OBJECT_TOWN:
 			info["name"] = "Your base"
 			info["gives"] = "Recruit creatures and heal"
+		Ids.OBJECT_GEAR_CHEST:
+			info["name"] = "Gear chest"
+			info["gives"] = "Holds the %s" % (content.gear.get_by_id(StringName(entry["gear_id"])) as GearData).display_name
+		Ids.OBJECT_RED_CASTLE:
+			info["name"] = "Red castle"
+			var threat := OverworldView.threat_of(EnemyArmy.ids_from(entry), content, game)
+			if threat != &"":
+				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
+			info["gives"] = "The final battle"
 	return info
 
 

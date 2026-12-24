@@ -154,9 +154,43 @@ func _read(data: Dictionary) -> void:
 
 
 ## Fills `regions` and `region_names` from "regions" and "region_rows"; problems go to `errors`.
-func _read_regions(_data: Dictionary) -> void:
-	# STUB M15-T1 -> M16-T1
-	push_error("STUB M15-T1: OverworldMapData._read_regions")
+func _read_regions(data: Dictionary) -> void:
+	var raw_regions: Variant = data.get("regions")
+	var rows: Variant = data.get("region_rows")
+	if typeof(raw_regions) != TYPE_ARRAY or typeof(rows) != TYPE_ARRAY:
+		errors.append("regions and region_rows must both be lists")
+		return
+	var ids_by_letter: Dictionary[String, StringName] = {}
+	for i in (raw_regions as Array).size():
+		if typeof(raw_regions[i]) != TYPE_DICTIONARY:
+			errors.append("regions[%d] must be an object" % i)
+			continue
+		var raw: Dictionary = raw_regions[i]
+		var letter := str(raw.get("letter", ""))
+		var region_id := StringName(str(raw.get("id", "")))
+		var region_name := str(raw.get("name", ""))
+		if letter.length() != 1 or ids_by_letter.has(letter):
+			errors.append("regions[%d]: letter '%s' must be one letter no other region has" % [i, letter])
+		elif not Ids.REGIONS.has(region_id) or region_names.has(region_id):
+			errors.append("regions[%d]: '%s' is unknown or listed twice" % [i, region_id])
+		elif region_name.is_empty():
+			errors.append("regions[%d]: '%s' needs a name" % [i, region_id])
+		else:
+			ids_by_letter[letter] = region_id
+			region_names[region_id] = region_name
+	if (rows as Array).size() != height:
+		errors.append("region_rows has %d entries, height is %d" % [rows.size(), height])
+		return
+	for y in height:
+		var row := str(rows[y])
+		if row.length() != width:
+			errors.append("region row %d has %d letters, width is %d" % [y, row.length(), width])
+			continue
+		for x in width:
+			if not ids_by_letter.has(row[x]):
+				errors.append("region row %d column %d: letter '%s' is not a region" % [y, x, row[x]])
+			else:
+				regions[Vector2i(x, y)] = ids_by_letter[row[x]]
 
 
 ## One map object as written in a map file (or a save) -> the entry OverworldState keeps:

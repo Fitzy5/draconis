@@ -240,7 +240,7 @@ func test_dict_has_version_and_every_section() -> void:
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
 	for key in ["location", "army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
-	assert_eq(data["overworld"]["map"], "overworld_01", "the map is saved by id, not tile by tile")
+	assert_eq(data["overworld"]["map"], "overworld_02", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
 	assert_eq(data["army"]["stacks"][0]["type"], String(game.army.stacks[0].type.id), "units are saved by id")
 	assert_false(data.has("party"), "the version 1 party is gone")
@@ -717,8 +717,8 @@ func test_load_without_content_is_an_error() -> void:
 
 func test_map_apply_records_its_id_and_path_for_finds_it() -> void:
 	var game := _new_game()
-	assert_eq(game.overworld.map_id, &"overworld_01")
-	assert_eq(OverworldMapData.path_for(&"overworld_01"), GameState.DEFAULT_MAP_PATH)
+	assert_eq(game.overworld.map_id, &"overworld_02")
+	assert_eq(OverworldMapData.path_for(&"overworld_02"), GameState.DEFAULT_MAP_PATH)
 
 
 func test_collection_restore_checks_its_input() -> void:
