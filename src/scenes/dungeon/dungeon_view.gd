@@ -21,6 +21,7 @@ signal encounter_started(encounter_id: StringName)
 
 const EXIT_COLOR := Color(0.55, 1.0, 0.6)
 const FLOOR_THICKNESS := 0.5
+const STEP_SOUND_EVERY := 2.0 ## Metres walked from one step sound to the next.
 const CORRIDOR_TORCH_EVERY := 4 ## One corridor cell in this many has a torch.
 
 var layout: DungeonData
@@ -28,6 +29,8 @@ var state: DungeonState
 
 var _built: Array[Node] = []
 var _on_exit := false
+var _since_step := 0.0 ## Metres walked since the last step sound.
+var _stepped_from := Vector3.ZERO
 var _left := false
 var _message := ""
 var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
@@ -97,12 +100,14 @@ func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	_build_lights()
 	_build_encounters()
 	player.place(state.player_position, state.player_yaw)
+	_stepped_from = player.position
 	_on_exit = layout.is_exit(layout.world_to_cell(state.player_position))
 	_left = false
 	_fighting = false
 	player.frozen = false
 	hud_title.text = layout.display_name
 	_update_room_label()
+	PlaceSound.explore(layout.id)
 
 
 ## The cell the player stands in.
@@ -134,9 +139,15 @@ func _physics_process(_delta: float) -> void:
 		return
 	state.set_player_pose(player.position, player.get_yaw())
 	_update_room_label()
+	_since_step += Vector2(player.position.x - _stepped_from.x, player.position.z - _stepped_from.z).length()
+	_stepped_from = player.position
+	if _since_step >= STEP_SOUND_EVERY:
+		_since_step = 0.0
+		Audio.play(&"step_stone")
 	var on_exit := layout.is_exit(get_player_cell())
 	if on_exit and not _on_exit:
 		_left = true
+		Audio.play(&"door_exit")
 		exit_reached.emit()
 	_on_exit = on_exit
 
@@ -150,6 +161,8 @@ func _on_encounter_touched(encounter_id: StringName) -> void:
 	player.velocity = Vector3.ZERO
 	transition.finished.connect(func() -> void: encounter_started.emit(encounter_id), CONNECT_ONE_SHOT)
 	transition.play()
+	Audio.play(&"encounter_start")
+	Audio.play(&"enemy_growl")
 
 
 ## The battle could not be opened: hide the transition and let the player walk again. The touched enemies
@@ -310,6 +323,7 @@ func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
 	(flame.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flame.position = flame_at
 	root.add_child(flame)
+	Audio.attach_loop(&"torch_loop", flame)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.8

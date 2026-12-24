@@ -119,9 +119,11 @@ func _save(slot: int) -> void:
 	var error := GameManager.save_game(slot)
 	if error != OK:
 		status_label.text = "Could not save to slot %d (%s)." % [slot, error_string(error)]
+		Audio.play(&"error")
 		return
 	refresh()
 	status_label.text = "Saved to slot %d." % slot
+	Audio.play(&"save_done")
 	saved.emit(slot)
 
 

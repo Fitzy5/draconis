@@ -189,6 +189,7 @@ func click_unit(unit_id: int) -> bool:
 		return false
 	if not view.state.get_attack_targets(unit.unit_id).has(unit_id):
 		message.emit("%s is out of range" % other.type.display_name)
+		Audio.play(&"error")
 		return false
 	return _send(CombatAction.attack(unit.unit_id, unit_id))
 
@@ -266,5 +267,6 @@ func _send(action: CombatAction) -> bool:
 	var result := view.state.apply_action(action)
 	if not result.ok:
 		message.emit("Cannot do that: %s" % result.error)
+		Audio.play(&"error")
 	refresh()
 	return result.ok

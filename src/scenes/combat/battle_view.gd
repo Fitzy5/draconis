@@ -124,6 +124,7 @@ func show_state(new_state: BattleState) -> void:
 	battle_hand.deal_pending = true
 	grid_view.place = _battle_place()
 	grid_view.build(state)
+	PlaceSound.battle(GameManager.game, grid_view.place)
 	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
 		ceili(state.grid.height * BattleGridView.TILE))
 	_clear_the_hud()

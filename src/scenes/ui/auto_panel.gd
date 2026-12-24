@@ -49,6 +49,7 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 	closable = false
 	close_button.hide()
 	headline_label.text = WIN_TEXT if result.player_won else DEFEAT_TEXT
+	Audio.play(&"battle_won" if result.player_won else &"battle_lost")
 	note_label.text = note
 	_clear_losses()
 	var unit_ids := result.losses.keys()
