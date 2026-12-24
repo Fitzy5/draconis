@@ -3,7 +3,7 @@ extends EffectData
 ## Definition of a card type, loaded from data/cards/*.tres. Read-only at runtime:
 ## the party owns card instances (CardCollection) that point at a CardData by id.
 ## The effect fields (what it does, target, amount, arenas) come from EffectData;
-## a card adds the energy cost, its tier, its rarity and whether the game gives it out yet. Which fields an effect uses is in data/README.md.
+## a card adds the energy cost, its tier, its rarity and whether it can be found. Which fields an effect uses is in data/README.md.
 
 const MAX_TIER := 3
 
@@ -11,8 +11,8 @@ const MAX_TIER := 3
 @export var tier: int = 1 ## 1..MAX_TIER: which level-up offers it can be in (4b.4.11) and the army's power (4b.4.8).
 @export var rarity: StringName = Ids.RARITY_COMMON ## One of Ids.RARITIES: how often level-up offers show it (4b.4.11).
 
-## False = kept for a later stage of the game: it still loads and works, but no new game, level-up, loot, pedestal or
-## boss gives it (Content.obtainable_cards).
+## False = never found: no level-up, loot, pedestal or boss gives it (Content.obtainable_cards). The basic spells every
+## new game starts with (4f).
 @export var is_obtainable: bool = true
 
 

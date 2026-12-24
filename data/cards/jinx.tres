@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"jinx"
+display_name = "Jinx"
+description = "Lower an enemy's attack by 25% for 3 of its turns."
+cost = 1
+rarity = &"common"
+effect = &"modify_stat"
+target = &"enemy"
+amount = -25
+stat = &"atk"
+is_percent = true
+duration_turns = 3
+is_obtainable = false

@@ -2,7 +2,7 @@ class_name ArmyScreen
 extends FloatingPanel
 ## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its card slots, the cards
 ## that can go in them, and the creature stacks. A card is dragged from the list into a slot (on a filled slot
-## it replaces that card), from this list or from the Cards panel open beside it, or from one champion to another; dragging it back to the list, or the slot's X button,
+## it replaces that card), or from one champion to another; dragging it back to the list, or the slot's X button,
 ## takes it out. A slotted card is not in the commander's deck. Opened from the overworld HUD (Army button or
 ## T). The rules stay in CardCollection; this only shows the game and sends the order.
 

@@ -101,7 +101,7 @@ func _key(keycode: Key) -> void:
 
 # --- new game ---------------------------------------------------------------------------------------------
 
-func test_new_game_opens_overworld_with_the_starter_army_and_ten_cards() -> void:
+func test_new_game_opens_overworld_with_the_starter_army_and_cards() -> void:
 	var menu := await _main_menu()
 	assert_eq(menu.name, &"MainMenu")
 	_button(menu, "NewGameButton").pressed.emit()
@@ -120,14 +120,13 @@ func test_new_game_opens_overworld_with_the_starter_army_and_ten_cards() -> void
 		assert_eq(game.army.champions[i].top_hp, game.army.champions[i].type.hp, "full HP")
 	for stack in game.army.stacks:
 		assert_eq(stack.count, rules.starter_army[stack.type.id], "%s count from the rules" % stack.type.id)
-	assert_eq(game.collection.size(), 11, "10 starter cards and the Cleric's")
-	assert_eq(game.collection.get_equipped_ids().size(), 10, "all but the Cleric's in the deck")
+	assert_eq(game.collection.size(), 20, "20 starter cards")
+	assert_eq(game.collection.get_equipped_ids().size(), 20, "all in the pool")
 	var owned: Array[StringName] = []
 	for instance_id in game.collection.get_instance_ids():
 		owned.append(game.collection.get_card_id(instance_id))
 	var expected := rules.starter_cards.duplicate()
 	owned.sort()
-	expected.append_array(rules.starter_champion_cards[&"cleric"])
 	expected.sort()
 	assert_eq(owned, expected, "the starter cards from the rules data")
 
@@ -144,7 +143,7 @@ func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	_button(SceneRouter.current, "NewGameButton").pressed.emit()
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
-	assert_eq(GameManager.game.collection.size(), 11)
+	assert_eq(GameManager.game.collection.size(), 20)
 	assert_eq(GameManager.game.army.champions.size(), 1)
 
 
@@ -328,28 +327,29 @@ func test_cards_screen_lists_the_collection() -> void:
 	var hud := view.hud
 	assert_false(hud.cards_screen.visible)
 	hud.cards_button.pressed.emit()
-	assert_true(hud.cards_screen.visible, "Cards opens the screen")
+	assert_true(hud.cards_screen.visible, "Spells opens the screen")
 	var game := GameManager.game
-	var entries := CardsScreen.describe_collection(game.collection, GameManager.get_content())
+	var entries := CardsScreen.describe_pool(game.collection, GameManager.get_content())
 	var total := 0
 	var kinds := {}
-	var slotted: Array = GameManager.get_content().rules.starter_champion_cards[&"cleric"]
-	for card_id: StringName in GameManager.get_content().rules.starter_cards + slotted:
+	for card_id: StringName in GameManager.get_content().rules.starter_cards:
 		kinds[card_id] = int(kinds.get(card_id, 0)) + 1
 	assert_eq(entries.size(), kinds.size(), "one row per kind of card")
 	for entry in entries:
 		total += int(entry["count"])
 		assert_eq(entry["count"], kinds[entry["card_id"]], "%s copies" % entry["card_id"])
-		assert_eq(entry["equipped"], entry["count"] - slotted.count(entry["card_id"]), "all but the Cleric's")
+		assert_eq(entry["drawn"], entry["count"])
 		var data := GameManager.get_content().cards.get_by_id(entry["card_id"]) as CardData
 		assert_eq(entry["name"], data.display_name)
 		assert_eq(entry["cost"], data.cost)
-	assert_eq(total, 11)
+	assert_eq(total, 20)
 	assert_eq(hud.cards_screen.rows.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_label.text, "11 cards, 10 equipped")
-	var sunder := hud.cards_screen.rows.get_node("Row_sunder")
-	assert_eq((sunder.find_child("Count", true, false) as Label).text, "2×")
-	assert_eq((sunder.find_child("Name", true, false) as Label).text, "Sunder")
+	assert_eq(hud.cards_screen.summary_label.text, "20 spells. You draw 5 each turn in battle.")
+	var jinx := hud.cards_screen.rows.get_node("Row_jinx")
+	assert_eq((jinx.find_child("Count", true, false) as Label).text, "5×")
+	assert_eq((jinx.find_child("Name", true, false) as Label).text, "Jinx")
+	game.collection.add_card(&"battle_cry")
+	hud.cards_screen.refresh()
 	var battle_cry := hud.cards_screen.rows.get_node("Row_battle_cry")
 	var cry_text := (battle_cry.find_child("Text", true, false) as Label).text
 	assert_string_contains(cry_text, "Overworld only")
@@ -361,19 +361,19 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	var collection := GameManager.game.collection
-	collection.add_card(&"mend")
-	var first_sunder := -1
+	collection.add_card(&"soothe")
+	var first_jinx := -1
 	for instance_id in collection.get_instance_ids():
-		if collection.get_card_id(instance_id) == &"sunder":
-			first_sunder = instance_id
+		if collection.get_card_id(instance_id) == &"jinx":
+			first_jinx = instance_id
 			break
-	assert_true(collection.unequip(first_sunder))
+	assert_true(collection.unequip(first_jinx))
 	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_label.text, "12 cards, 10 equipped")
-	var mend := view.hud.cards_screen.rows.get_node("Row_mend")
-	assert_eq((mend.find_child("Count", true, false) as Label).text, "3×")
-	var sunder := view.hud.cards_screen.rows.get_node("Row_sunder")
-	assert_eq((sunder.find_child("Equipped", true, false) as Label).text, "Equipped 1 / 2")
+	assert_eq(view.hud.cards_screen.summary_label.text, "20 spells. You draw 5 each turn in battle.")
+	var soothe := view.hud.cards_screen.rows.get_node("Row_soothe")
+	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6×")
+	var jinx := view.hud.cards_screen.rows.get_node("Row_jinx")
+	assert_eq((jinx.find_child("Drawn", true, false) as Label).text, "1 not drawn")
 
 
 func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
@@ -387,6 +387,7 @@ func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
 	assert_true(hud.cards_screen.visible, "C opens it")
 	await _click(hud.cards_screen.get_global_rect().get_center())
 	assert_true(view.mouse_input.preview.is_empty(), "a click on the panel does not reach the map")
+	hud.cards_screen.position.x = 700 # off the ground the party can walk to
 	await _click(Vector2(600, 360)) # ground left of the panel
 	assert_false(view.mouse_input.preview.is_empty(), "the map beside the floating panel still takes clicks")
 	view.mouse_input.clear_preview()

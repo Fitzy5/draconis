@@ -17,4 +17,3 @@ per_sp = 4
 damage_type = &"lightning"
 chain_count = 2
 chain_percent = 50
-is_obtainable = false

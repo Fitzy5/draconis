@@ -15,4 +15,3 @@ amount = 1
 stat = &"mov"
 allowed_arenas = Array[StringName]([&"overworld"])
 duration_turns = 2
-is_obtainable = false

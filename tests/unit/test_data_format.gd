@@ -76,7 +76,7 @@ func test_rules_reject_bad_starter_army_champions_and_cards():
 	var text := _joined(rules.validate())
 	assert_string_contains(text, "starter_army must have 1 to army_max_stacks (7) stacks (got 0)")
 	assert_string_contains(text, "starter_champions is empty")
-	assert_string_contains(text, "starter_cards must list starter_card_count (10) cards (got 9)")
+	assert_string_contains(text, "starter_cards must list starter_card_count (20) cards (got 9)")
 	rules.starter_army = {&"wolf": 0} as Dictionary[StringName, int]
 	rules.starter_champions = [&"knight", &"knight"] as Array[StringName]
 	text = _joined(rules.validate())

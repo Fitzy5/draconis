@@ -14,4 +14,3 @@ effect = &"damage_pct"
 target = &"all_enemies"
 amount = -20
 duration_turns = 2
-is_obtainable = false
