@@ -299,7 +299,7 @@ func test_game_over_load_last_save_restores_the_saved_game() -> void:
 	assert_false(game.is_defeated(), "the saved commander is alive")
 	assert_eq(game.overworld.get_party_tile(), saved_tile, "where it was saved")
 	assert_eq(game.commander.current_hp, game.commander.get_max_hp(GameManager.get_content().rules))
-	assert_eq(game.army.find_stack(&"swordsman").count, 30, "the lost creatures are back")
+	assert_eq(game.army.find_stack(&"swordsman").count, 10, "the lost creatures are back")
 	assert_null(GameManager.battle)
 
 

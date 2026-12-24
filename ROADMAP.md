@@ -756,7 +756,8 @@ Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, siz
 `split`: the first time a stack is hit and survives it becomes two, each with 66% of its creatures (camilo). Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
-Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the Cleric with Iron Hide (4b.4.13). Starter deck: Mend x2, Battle Cry x2, Sunder x2, Iron Hide, Weaken, Greater Mend,
+Starter army (camilo, 2026-12-24: one hero, one melee and one ranged unit): the Cleric with Iron Hide (4b.4.13), 10 Swordsmen
+and 6 Bowmen [PLACEHOLDER counts]. Acolytes are recruited at the base. Starter deck: Mend x2, Battle Cry x2, Sunder x2, Iron Hide, Weaken, Greater Mend,
 War Fury [PLACEHOLDER].
 
 #### Card pool
@@ -1619,6 +1620,7 @@ game, its data files or their comments.
 | Finds on the map | 20 resource piles, 7 gear chests, 2 card pedestals | None (camilo). 15 encounters instead |
 | Fights beside the road | 8 groups with no story | Replaced by the encounters. The 7 guards and 2 dungeons stay, as part of the story |
 | Rewards | Chests hold a fixed item; every win gives 1 to 2 random cards | Random: a card, equipment or a passive (camilo), by the tier of the fight (4d.5) |
+| Starting party | 30 Swordsmen, 20 Bowmen, 10 Acolytes and 6 champions | 10 Swordsmen, 6 Bowmen and the Cleric (camilo, 2026-12-24) |
 | Champions | All 6 from the start | 1 from the start (camilo): the Cleric, Odell. The other 5 are met in encounters [PROPOSAL] |
 | Deployment | Up to 5 units on the overworld and 3 in dungeons; a champion takes one of these places | Those places are for stacks only. Heroes (champions) have their own **hero places**: 1 at the start, growing to 3, at most 2 in dungeons (camilo asked for few, growing over the game; the numbers are [PROPOSAL]). The commander always fights and takes none |
 | Permanent passives | none | 12, found by chance or by beating tough fights (camilo), see 4d.6 |
@@ -1628,7 +1630,7 @@ game, its data files or their comments.
 | Older saves | Version 2 | Version 3. Older saves show the "old save" message [PROPOSAL], as in 4b.7 #14 |
 
 **Gold check:** on one route the old map paid about 12,700 to 13,100 gold, 3,200 to 4,500 of it from piles. With the armies
-below and 0.20, the new one pays about 13,300 to 13,700, the starting gold included. M19-T1 has the last word.
+below and 0.20, the new one pays about 13,300 to 13,700, the starting gold included. The smaller armies of 2026-12-24 pay less than that; M19-T1 has the last word.
 
 ### 4d.3 The map, region by region
 
@@ -1647,16 +1649,17 @@ shape of the story, and its walking times and passes are tested. What changes is
 
 | Region | What the story does there | Guards (power) | New to look at |
 |---|---|---|---|
-| Green Fields | The Company's small jobs; people remember a better Company. After G1 comes the news that Veyra has fallen | G1: 34 Skeletons, 22 Goblins, 10 Wolves (3,860) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
-| Old Forest | The search for Bastian, the uncle | G2, red banner patrol: 20 Swordsmen, 14 Bowmen, 5 Cave Bears (3,704) | The great oak, watch platforms of the Oakwardens |
-| River Marsh | The search for Iria, the sister | G3, red banner patrol: 22 Swordsmen, 10 Storm Shamans, 18 Cultists (3,802) | Jetties, canoes, houses on stilts, the stone circle |
+| Green Fields | The Company's small jobs; people remember a better Company. After G1 comes the news that Veyra has fallen | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
+| Old Forest | The search for Bastian, the uncle | G2, red banner patrol: 16 Swordsmen, 11 Bowmen, 4 Cave Bears (2,951) | The great oak, watch platforms of the Oakwardens |
+| River Marsh | The search for Iria, the sister | G3, red banner patrol: 17 Swordsmen, 8 Storm Shamans, 14 Cultists (2,973) | Jetties, canoes, houses on stilts, the stone circle |
 | Ash Mountains | Captain Harl sells the Company, and Leo becomes its leader | none | A mining village, refugees from Veyra on the road |
 | Red Lands | Occupied land: four battles up to the city gate | L1 outpost: 26 Swordsmen, 26 Bowmen (3,588). L2 griffin riders: 6 Griffins, 14 Skirmishers, 10 Storm Shamans (3,912). L3 the beasts of House Corvane: 2 Hydras, 20 Swordsmen, 10 Battle Mages (4,320). L4 the gate: 4 Griffins, 26 Swordsmen, 14 Battle Mages (4,712) | Burnt farms, red banners along the road |
-| Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 16 Swordsmen, 14 Battle Mages (7,595) | Walls, gate, houses and the castle, seen from region 4 |
+| Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 11 Swordsmen, 10 Battle Mages (6,774) | Walls, gate, houses and the castle, seen from region 4 |
 
 - **Uncle or sister:** the fork is a story choice. Whoever was not found is in the prison wagon in the Red Lands, so nobody is lost
   for good and a run on one route still ends with 5 of the 6 champions.
-- **Guards** are about 25% weaker than before, because a game starts with one champion instead of six. M19-T1 tunes them.
+- **Guards** and encounters are weaker than before, because a game starts with a much smaller party (4d.2): about half as strong
+  in the Green Fields, two thirds in the forest and the marsh, little less in the Red Lands. M19-T1 tunes them.
 - **Landmarks** (village, jetties, burnt farms and so on) are map objects without a function: paths go around them, and
   hovering shows their name and one line of text.
 - **Friendly factions [PROPOSAL]:** each faction helped on the road sends one stack to the battle for Veyra: Oakwardens 30 Bowmen,
@@ -1680,20 +1683,20 @@ How one plays:
 
 Places are fixed and reuse spots of today's piles, chests and groups, all already reachable; only the rewards are random
 [PROPOSAL]. The texts are in section 6 of the story file. Power uses the 4b.4.8 formula of 2026-12-24; for scale, a new
-game with one champion has about 6,000.
+game (4d.2) has about 2,250, and about 4,400 after the first recruits.
 
 | Id | Region, place | Stars | Enemies (power) | What it is | Brings |
 |---|---|---|---|---|---|
-| `wolves_at_the_farm` | Green Fields 14.6, 24.4 | 1 | 16 Wolves (1,440) | Wolves harass a peasant (camilo's example) | |
-| `goblin_toll` | Green Fields 19.4, 33.5 | 1 | 38 Goblins (1,824) | A toll on the lane, with a permit from the Company | |
-| `chapel_bell` | Green Fields 8.4, 11.6 | 2 | 40 Skeletons (2,240) | A thief in a bell tower, surrounded by the dead | Rogue (Pim) |
-| `meadow_bear` | Green Fields 14.5, 9.6 | 3 | 9 Cave Bears, 12 Wolves (3,438) | Bears the Company was paid to drive out | |
-| `uncles_stand` | Old Forest 41.4, 9.4 | 2 | 22 Swordsmen, 24 Bowmen (3,158) | Red banners have caught the uncle | Knight (Bastian) |
-| `great_oak` | Old Forest 50.4, 17.0 | 2 | 34 Cultists, 16 Skeletons (2,800) | Cultists want to burn the oldest tree | Archer (Wren), Oakwardens |
-| `griffin_nest` | Old Forest 44.6, 3.4 | 3 | 30 Skirmishers, 36 Bowmen (4,416) | Poachers at a griffin's nest | |
-| `sisters_ferry` | River Marsh 51.6, 22.5 | 2 | 26 Skirmishers, 22 Cultists (3,156) | Hired blades have caught the sister's ferry | Mage (Iria) |
-| `stone_circle` | River Marsh 55.5, 25.5 | 2 | 38 Cultists, 20 Skeletons (3,248) | A shaman alone between old stones | Shaman (Oru), Reed Clans |
-| `thing_in_the_reeds` | River Marsh 42.4, 36.4 | 3 | 3 Hydras, 40 Goblins (4,455) | Goblins feed a hydra family | |
+| `wolves_at_the_farm` | Green Fields 14.6, 24.4 | 1 | 12 Wolves (1,080) | Wolves harass a peasant (camilo's example) | |
+| `goblin_toll` | Green Fields 19.4, 33.5 | 1 | 20 Goblins (960) | A toll on the lane, with a permit from the Company | |
+| `chapel_bell` | Green Fields 8.4, 11.6 | 2 | 20 Skeletons (1,120) | A thief in a bell tower, surrounded by the dead | Rogue (Pim) |
+| `meadow_bear` | Green Fields 14.5, 9.6 | 3 | 4 Cave Bears, 6 Wolves (1,588) | Bears the Company was paid to drive out | |
+| `uncles_stand` | Old Forest 41.4, 9.4 | 2 | 13 Swordsmen, 14 Bowmen (1,855) | Red banners have caught the uncle | Knight (Bastian) |
+| `great_oak` | Old Forest 50.4, 17.0 | 2 | 20 Cultists, 10 Skeletons (1,680) | Cultists want to burn the oldest tree | Archer (Wren), Oakwardens |
+| `griffin_nest` | Old Forest 44.6, 3.4 | 3 | 18 Skirmishers, 22 Bowmen (2,674) | Poachers at a griffin's nest | |
+| `sisters_ferry` | River Marsh 51.6, 22.5 | 2 | 16 Skirmishers, 13 Cultists (1,912) | Hired blades have caught the sister's ferry | Mage (Iria) |
+| `stone_circle` | River Marsh 55.5, 25.5 | 2 | 23 Cultists, 12 Skeletons (1,960) | A shaman alone between old stones | Shaman (Oru), Reed Clans |
+| `thing_in_the_reeds` | River Marsh 42.4, 36.4 | 3 | 2 Hydras, 24 Goblins (2,842) | Goblins feed a hydra family | |
 | `buried_miners` | Ash Mountains 74.5, 6.5 | 2 | 50 Goblins, 12 Storm Shamans (3,720) | Miners behind a rockslide | Deep Guild |
 | `old_captain` | Ash Mountains 84.6, 5.6 | 2 | 28 Swordsmen, 16 Battle Mages (3,900) | Captain Harl and the men who took red gold | |
 | `dragons_doorstep` | Ash Mountains 86.5, 34.4 | 3 | 2 Dragons, 15 Goblins (5,196) | Refugees camp before the wrong cave | |
@@ -1914,7 +1917,7 @@ the starting spells with one champion.
     `src/core/ids.gd`, `src/scenes/ui/overworld_hud.*`, `src/autoload/game_manager.gd`, `data/visuals/objects/`,
     `data/README.md`, `docs/architecture.md`, the tests named below
   - Acceptance: the map holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the landmarks of 4d.3, and nothing else.
-    Guards have the armies of 4d.3 and the reward tiers of 4d.5; dungeon armies are cut to about 75%. Champions and the commander
+    Guards have the armies of 4d.3 and the reward tiers of 4d.5; dungeon armies stay as they are (cut to 50% and 75% on 2026-12-24). Champions and the commander
     show their story names. Gold: 400 at the start and `battle_gold_fraction` 0.20. Food and wood are gone from rules, HUD and
     End Day. The object types `resource_pile`, `gear_chest` and `card_pickup`, `overworld_01`, and their code and looks are
     deleted. `SAVE_VERSION` is 3 and a version 2 file gives the "old save" message. The route checks of `test_road_map.gd`
