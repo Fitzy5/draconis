@@ -335,7 +335,4 @@ func _animate(step: Step, event: Dictionary) -> Tween:
 			return field.play_split(unit_id, event["new_unit_id"], timing.get_length(kind))
 		BattleTiming.DEATH:
 			return field.play_death(unit_id)
-		NOTE:
-			if event["type"] == BattleState.EVENT_DEFENDED:
-				field.play_defend()
 	return null

@@ -330,8 +330,9 @@ func clear_statuses(unit_id: int) -> void:
 		remove_status(unit_id, kind)
 
 
-## The block of a defending unit, where its pack has one.
+## The block of a defending unit, where its pack has one, and its sound.
 func play_defend(unit_id: int) -> void:
+	_play_sound(SOUND_DEFEND)
 	if unit_nodes.has(unit_id) and get_model(unit_id).has_clip(UnitLook.CLIP_DEFEND):
 		get_model(unit_id).play(UnitLook.CLIP_DEFEND)
 
@@ -670,10 +671,6 @@ func _step_sound(unit_id: int) -> StringName:
 
 func play_counter() -> void:
 	_play_sound(SOUND_COUNTER)
-
-
-func play_defend() -> void:
-	_play_sound(SOUND_DEFEND)
 
 
 func play_hit(unit_id: int) -> Tween:
