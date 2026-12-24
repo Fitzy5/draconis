@@ -12,7 +12,7 @@ extends PanelContainer
 signal ability_pressed(ability_id: StringName)
 signal card_pressed(instance_id: int)
 
-const BUTTON_SIZE := Vector2(230, 0)
+const BUTTON_SIZE := Vector2(208, 48)
 const GREYED_MODULATE := Color(0.45, 0.45, 0.45, 0.85)
 const SELECTED_BORDER := Color(0.75, 0.3, 1.0)
 const BUTTON_COLOR := Color(0.14, 0.17, 0.22)
@@ -29,7 +29,7 @@ func show_abilities(unit_name: String, abilities: Array[AbilityData], usable: Ar
 		buttons.remove_child(child)
 		child.queue_free()
 	visible = not abilities.is_empty()
-	title_label.text = "%s's abilities (ends the turn)" % unit_name
+	title_label.text = "%s (ends turn)" % unit_name
 	for ability in abilities:
 		buttons.add_child(_make_button(ability, usable.has(ability.id), reasons.get(ability.id, ""),
 			ability.id == selected))
@@ -108,13 +108,12 @@ func _make_action_button(node_name: String, title: String, description: String, 
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 	button.add_child(rows)
-	rows.add_child(_label("Name", title, 15, Color.WHITE))
-	var text := _label("Text", description if can_use else reason, 11, Color(0.85, 0.85, 0.85))
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(BUTTON_SIZE.x - 12, 0)
-	rows.add_child(text)
-	# Buttons do not grow with child containers, so size it to its rows.
-	button.custom_minimum_size.y = 74
+	rows.add_child(_label("Name", title, 16, Color.WHITE))
+	# Only why it cannot be used: the rules text is in the tooltip.
+	if not can_use:
+		var text := _label("Text", reason, 13, Color(0.85, 0.85, 0.85))
+		text.clip_text = true
+		rows.add_child(text)
 	return button
 
 

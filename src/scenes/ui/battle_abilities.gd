@@ -6,8 +6,6 @@ extends AbilityBar
 ## under the abilities (M11-T6): playing one is the champion's action too, with its MAG, and one already played
 ## in this cycle is greyed out. It only calls BattleState.
 
-const BUTTON_HEIGHT := 92.0 ## Room for the ability texts.
-
 var view: BattleView
 var selected := &"" ## Ability waiting for its target.
 var selected_card := -1 ## Instance id of the champion card waiting for its target, -1 = none.
@@ -64,14 +62,12 @@ func refresh() -> void:
 		return
 	_shown = shown
 	show_abilities(unit.type.display_name if unit != null else "", abilities, usable, reasons, selected)
-	for ability in abilities:
-		get_ability_button(ability.id).custom_minimum_size.y = BUTTON_HEIGHT
 	for instance_id in card_ids:
 		var reason := _card_reason(unit, instance_id)
 		add_card_button(instance_id, state.get_champion_card(instance_id), reason.is_empty(), reason,
 			instance_id == selected_card)
 	if not card_ids.is_empty():
-		title_label.text = "%s's actions (one ends the turn)" % unit.type.display_name
+		title_label.text = "%s (ends turn)" % unit.type.display_name
 
 
 func press(ability_id: StringName) -> void:

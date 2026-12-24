@@ -1,6 +1,6 @@
 extends GutTest
 ## Scene tests for M11-T4: the card hand (a new one every commander turn, one card played, area cards showing their square), the
-## commander panel, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
+## HUD, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
 ## the enemy AI on battle.tscn, the arena restrictions and the overworld threat flags.
 
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -97,7 +97,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	var button := hand.get_card_button(_card(&"fire_bolt"))
 	assert_eq((button.get_node("Rows/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
-	assert_string_contains(hand.energy_label.text, "Energy %d / " % _state.deck.energy)
+	assert_string_contains(_view.energy_panel.energy_label.text, "Energy %d / " % _state.deck.energy)
 	await wait_seconds(1.0)
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
@@ -119,7 +119,7 @@ func test_one_card_a_turn_from_a_hand_of_two() -> void:
 		false, _content.rules.commander_start_hand_size)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
-	var panel := _view.commander_panel
+	var panel := _view.energy_panel
 	for i in 20:
 		if _state.deck.hand.any(func(id: int) -> bool: return _state.deck.get_card(id).id == &"quick_draw"):
 			break

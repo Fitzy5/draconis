@@ -1,0 +1,82 @@
+class_name UnitInfoPanel
+extends PanelContainer
+## One unit at a glance in battle (M20-T4): the one under the mouse (on the field or in the turn order bar), or
+## else the one whose turn it is. Portrait, HP, the main stats and its buffs and debuffs, worded by UnitSheet;
+## the full list is on the stat sheet (Alt + right click). It only reads BattleState.
+
+const HERO_HP_COLOR := Color(0.25, 0.55, 1.0)
+const ENEMY_HP_COLOR := Color(0.9, 0.25, 0.2)
+const MAX_EFFECTS := 3
+
+var unit_id := -1 ## The unit shown.
+var _fill := StyleBoxFlat.new()
+
+@onready var portrait: TextureRect = %Portrait
+@onready var name_label: Label = %Name
+@onready var turn_label: Label = %Turn
+@onready var hp_bar: ProgressBar = %HpBar
+@onready var hp_label: Label = %Hp
+@onready var stats_label: Label = %Stats
+@onready var effects_box: VBoxContainer = %Effects
+
+
+func _ready() -> void:
+	hp_bar.add_theme_stylebox_override("fill", _fill)
+
+
+## Shows `shown_id`, or the active unit when it names no living one.
+func show_unit(state: BattleState, shown_id := -1) -> void:
+	var stack: StackState = state.stacks.get(shown_id)
+	if stack == null or stack.is_dead():
+		stack = state.get_active_stack()
+	visible = stack != null and not state.is_battle_over
+	if not visible:
+		unit_id = -1
+		return
+	unit_id = stack.unit_id
+	var type := stack.type
+	var creature := type.kind == Ids.UNIT_KIND_CREATURE
+	portrait.texture = Portraits.load_for(type.portrait)
+	var commander := type.kind == Ids.UNIT_KIND_COMMANDER and state.commander != null
+	name_label.text = "%s%s" % ["%d " % stack.count if creature else "", type.display_name]
+	if commander:
+		name_label.text += "  Lv %d" % state.commander.level
+	if stack.unit_id == state.active_unit_id:
+		turn_label.text = "Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn"
+	else:
+		turn_label.text = UnitSheet.subtitle(stack)
+	_fill.bg_color = HERO_HP_COLOR if stack.side == Ids.SIDE_HERO else ENEMY_HP_COLOR
+	hp_bar.max_value = type.hp
+	hp_bar.value = stack.top_hp
+	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
+	var lines: PackedStringArray = [
+		"ATK %d   DEF %d" % [stack.get_stat(Ids.STAT_ATK), stack.get_stat(Ids.STAT_DEF)],
+		"DMG %d-%d   INI %d" % [type.dmg_min, type.dmg_max, stack.get_stat(Ids.STAT_INI)],
+	]
+	if type.is_ranged():
+		lines.append("%d shots" % stack.shots_left)
+	if commander:
+		lines.append("SP %d   KN %d" % [state.commander.spell_power, state.commander.knowledge])
+	stats_label.text = "\n".join(lines)
+	_show_effects(stack)
+	reset_size()
+
+
+func _show_effects(stack: StackState) -> void:
+	for child in effects_box.get_children():
+		effects_box.remove_child(child)
+		child.queue_free()
+	var effects := UnitSheet.effects(stack)
+	for i in mini(effects.size(), MAX_EFFECTS):
+		var line := effects[i]
+		_add_line("%s %s" % ["▲" if line.is_buff else "▼", line.text],
+			StatSheet.BUFF_COLOR if line.is_buff else StatSheet.DEBUFF_COLOR)
+	if effects.size() > MAX_EFFECTS:
+		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Color.WHITE)
+
+
+func _add_line(text: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", color)
+	effects_box.add_child(label)

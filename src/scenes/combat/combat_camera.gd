@@ -36,6 +36,12 @@ func frame_grid(width: int, height: int) -> void:
 	reset_view()
 
 
+## Changes how far back the home view is (BattleView fits the grid between its HUD), and goes there.
+func set_home_distance(home_distance: float) -> void:
+	_home_distance = clampf(home_distance, min_distance, max_distance)
+	reset_view()
+
+
 ## Puts back the home view set by frame_grid (centre, yaw 0, home tilt and distance).
 func reset_view() -> void:
 	follow_target = null
