@@ -6,10 +6,12 @@ extends GutTest
 #   cannot pass its tests by accident through a stub. GUT counts push_error as a test failure.
 # - No TODO / "not implemented" text in src/ (CLAUDE.md "no fake completion" check).
 # M9-T1: the same rules for the phase 2 classes and their "# STUB M9-T1 -> <task>" stubs.
+# M15-T1: and for the phase 3 classes and their "# STUB M15-T1 -> <task>" stubs.
 
 const CORE_DIR := "res://src/core"
 const STUB_MARKER := "# STUB M1-T1"
 const STUB_MARKER_V2 := "# STUB M9-T1"
+const STUB_MARKER_V3 := "# STUB M15-T1"
 
 const EXPECTED_CLASSES: Array[String] = [
 	"Ids", "RulesConfig", "CardData", "DataCatalog", "Content",
@@ -23,6 +25,9 @@ const EXPECTED_CLASSES_V2: Array[String] = [
 	"UnitTypeData", "StackState", "Army", "CommanderState", "Timeline", "PowerRating", "AutoCombat",
 	"HeroProgression", "Recruiting", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
 ]
+
+## Phase 3 classes (ROADMAP 4c, docs/architecture.md section 7), added in M15-T1.
+const EXPECTED_CLASSES_V3: Array[String] = ["GearData", "GearState", "RoadProgress"]
 
 
 ## Version 1 classes deleted in M14-T1 (docs/architecture.md 6.4): the six-hero battle and its data.
@@ -83,6 +88,7 @@ func test_expected_classes_exist_in_src_core():
 		registered[String(entry["class"])] = String(entry["path"])
 	var expected: Array[String] = EXPECTED_CLASSES.duplicate()
 	expected.append_array(EXPECTED_CLASSES_V2)
+	expected.append_array(EXPECTED_CLASSES_V3)
 	for class_name_ in expected:
 		assert_true(registered.has(class_name_), "class %s should exist" % class_name_)
 		if registered.has(class_name_):
@@ -134,9 +140,25 @@ func test_every_m9_t1_stub_names_its_task_and_fails_loudly():
 		pass_test("no M9-T1 stub is left in src/core")
 
 
-func test_architecture_doc_lists_every_phase_2_class():
+func test_every_m15_t1_stub_names_its_task_and_fails_loudly():
+	var marker := RegEx.create_from_string("^# STUB M15-T1 -> M1[5-9]-T[0-9]+$")
+	for path in _core_script_paths():
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			var line := lines[i].strip_edges()
+			if not line.begins_with(STUB_MARKER_V3):
+				continue
+			assert_not_null(marker.search(line),
+				"%s:%d: marker must be '# STUB M15-T1 -> M<n>-T<n>' naming a phase 3 task" % [path, i + 1])
+			var next_line := lines[i + 1].strip_edges() if i + 1 < lines.size() else ""
+			assert_string_starts_with(next_line, "push_error(\"STUB M15-T1:",
+				"%s:%d: a stub must push_error right after its marker" % [path, i + 1])
+	pass_test("every M15-T1 stub left in src/core was checked")
+
+
+func test_architecture_doc_lists_every_phase_2_and_3_class():
 	var doc := FileAccess.get_file_as_string("res://docs/architecture.md")
-	for class_name_ in EXPECTED_CLASSES_V2:
+	for class_name_ in EXPECTED_CLASSES_V2 + EXPECTED_CLASSES_V3:
 		assert_string_contains(doc, "`%s`" % class_name_, "docs/architecture.md should describe %s" % class_name_)
 
 

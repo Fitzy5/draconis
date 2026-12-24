@@ -12,6 +12,8 @@ extends RefCounted
 ##    "rooms": [{"name": String, "rect": [x, y, width, height]}, ...] (named areas, for the HUD and later tasks),
 ##    "rows": [height strings of width letters; row y, column x = cell (x, y)],
 ##    "encounters": optional [{"id": String, "cell": [x, y], "enemies": [enemy ids], "radius": metres}, ...]}
+## The last fight may add "boss": {"gear": gear id, "card": card id} (4c.5.1): beating it gives both and clears the
+## dungeon for good. At most one encounter has it.
 ## Letters: '#' wall, '.' floor, 'S' floor where the player starts (exactly one), 'X' exit floor (at least one).
 ## Cell (x, y) covers world x in [x, x+1) * cell_size and world z in [y, y+1) * cell_size, floor at y = 0:
 ## +x is east and +y (world +z) is south, as on the overworld.
@@ -48,7 +50,7 @@ var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
 ## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float} and, when the
-## file has it, "army" (EnemyArmy), in file order.
+## file has them, "army" (EnemyArmy) and "boss" ({"gear": StringName, "card": StringName}), in file order.
 var encounters: Array[Dictionary] = []
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
@@ -143,6 +145,14 @@ func reachable_cells() -> Dictionary[Vector2i, bool]:
 func get_encounter(encounter_id: StringName) -> Dictionary:
 	for encounter in encounters:
 		if encounter["id"] == encounter_id:
+			return encounter
+	return {}
+
+
+## The encounter that is the dungeon's boss fight, or an empty Dictionary.
+func get_boss() -> Dictionary:
+	for encounter in encounters:
+		if encounter.has("boss"):
 			return encounter
 	return {}
 
@@ -331,4 +341,12 @@ func _read_encounters(value: Variant) -> void:
 				errors.append("encounter '%s': %s" % [encounter_id, problem])
 				continue
 			encounter[EnemyArmy.KEY] = raw[EnemyArmy.KEY]
+		if raw.has("boss"):
+			_read_boss(raw["boss"], encounter)
 		encounters.append(encounter)
+
+
+## Checks an encounter's "boss" value and puts it into `encounter`; problems go to `errors`.
+func _read_boss(_value: Variant, _encounter: Dictionary) -> void:
+	# STUB M15-T1 -> M17-T1
+	push_error("STUB M15-T1: DungeonData._read_boss")

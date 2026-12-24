@@ -1,6 +1,6 @@
 class_name GameState
 extends RefCounted
-## Everything a save file needs, and nothing else: army, commander, recruiting stock, cards, overworld, dungeon,
+## Everything a save file needs, and nothing else: army, commander, recruiting stock, cards, overworld, progress, dungeon,
 ## location and the Rng. Read-only game data (Content) is passed in, never stored, and never saved.
 ## GameManager (autoload) holds exactly one GameState. Scenes read it and call its methods;
 ## SceneRouter swaps scenes. Saved by SaveSystem (format in save_system.gd). Every field below is saved except
@@ -23,6 +23,7 @@ var commander: CommanderState ## The player's hero. Set by new_game().
 var recruiting := Recruiting.new() ## Creatures for sale at the base (M12-T3). Stocked by new_game().
 var collection := CardCollection.new()
 var overworld := OverworldState.new()
+var progress := RoadProgress.new() ## Dungeons cleared, battles won, game won (4c.5.1).
 var dungeon: DungeonState ## null while on the overworld.
 var location: Location = Location.OVERWORLD
 var rng := Rng.new()
@@ -157,6 +158,27 @@ func visit_base(content: Content) -> bool:
 		champion.top_hp = champion.type.hp
 	commander.current_hp = commander.get_max_hp(content.rules)
 	return true
+
+
+## Where a battle against `source_id` (as in begin_battle) is fought, for its looks (PlaceLook, M18-T2): the dungeon id,
+## Ids.PLACE_RED_CASTLE, or the region the party is in (&"" on a map without regions). It changes no rules: those
+## follow the arena.
+func get_battle_place(source_id: Variant) -> StringName:
+	if location == Location.DUNGEON:
+		return dungeon.dungeon_id if dungeon != null else &""
+	if typeof(source_id) == TYPE_INT and overworld.objects.has(source_id) \
+			and overworld.objects[source_id]["type"] == Ids.OBJECT_RED_CASTLE:
+		return Ids.PLACE_RED_CASTLE
+	return overworld.region_at(overworld.get_party_tile())
+
+
+## Opens the gear chest the party stands on: its item goes into commander.gear and the chest leaves the map.
+## Returns the item, or null (nothing changes) when the object is not a chest the party is on, or a battle is pending.
+## An item already owned still empties the chest and is returned.
+func open_chest(_object_id: int, _content: Content) -> GearData:
+	# STUB M15-T1 -> M17-T3
+	push_error("STUB M15-T1: GameState.open_chest")
+	return null
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
