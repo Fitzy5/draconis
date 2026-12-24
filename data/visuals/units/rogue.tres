@@ -15,3 +15,7 @@ walk_metres_per_second = 0.79
 strike_at = 0.3
 strikes = 2
 hit_effect = "res://src/scenes/combat/effects/hit_slash.tscn"
+step_sound = &"walk"
+attack_sound = &"swing_light"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"

@@ -320,6 +320,8 @@ func _animate(step: Step, event: Dictionary) -> Tween:
 		BattleTiming.WALK:
 			return field.play_walk(unit_id, event["path"])
 		BattleTiming.STRIKE, BattleTiming.RETALIATION:
+			if kind == BattleTiming.RETALIATION:
+				field.play_counter()
 			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
 		BattleTiming.SHOT:
 			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))

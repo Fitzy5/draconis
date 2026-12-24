@@ -10,3 +10,5 @@ metres_per_second = 20.0
 arc = 0.06
 trail = "res://src/scenes/combat/effects/trail_fire.tscn"
 burst = "res://src/scenes/combat/effects/hit_fire.tscn"
+launch_sound = &"fireball_launch"
+land_sound = &"hit_fire"

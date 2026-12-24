@@ -7,3 +7,4 @@ script = ExtResource("1")
 style = 3
 color = Color(1, 0.97, 0.85, 1)
 seconds = 0.45
+sound = &"hit_bite"

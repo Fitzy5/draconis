@@ -7,3 +7,4 @@ script = ExtResource("1")
 style = 2
 color = Color(1, 0.25, 0.15, 1)
 seconds = 0.45
+sound = &"hit_claws"

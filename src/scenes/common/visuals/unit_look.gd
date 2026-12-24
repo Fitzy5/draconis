@@ -46,6 +46,15 @@ const CLIPS: Array[StringName] = [
 @export var projectile: StringName = &"" ## ProjectileLook id, for shots. Empty = none.
 @export_file var hit_effect: String = "" ## Scene played on the target when a melee attack lands.
 
+## Sound ids (data/audio, played by Audio). Empty = silent. What a melee blow sounds like when it lands is the `sound`
+## of its hit effect, and a shot's sounds are in its ProjectileLook.
+@export_group("Sound")
+@export var step_sound: StringName = &"" ## Once per tile walked, or per wing beat for a flyer.
+@export var attack_sound: StringName = &"" ## The swing of a melee attack, also a shooter's.
+@export var attack_voice: StringName = &"" ## A cry with every attack, melee or shot. Empty for people.
+@export var hurt_sound: StringName = &""
+@export var death_sound: StringName = &""
+
 
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()

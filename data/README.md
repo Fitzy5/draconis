@@ -294,6 +294,10 @@ One `SoundLook` file per id, in the same groups as the sound files in `audio/`. 
 `Audio.play_music` and `Audio.play_ambience`; every other folder holds sounds for `Audio.play`, whose ids must differ across
 folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
 
+A battle's sounds are named by the looks in `data/visuals/`: `step_sound`, `attack_sound`, `attack_voice`, `hurt_sound` and
+`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile. A melee blow sounds like the `sound`
+of its hit effect (`src/scenes/combat/effects/hit_*.tscn`).
+
 **To swap a sound:** replace the file in `audio/` under the same name, or add a file and change `takes`. Add its source to
 `audio/CREDITS.md` (CC0 only). No code changes. OGG for everything; a looping track may also be MP3.
 
