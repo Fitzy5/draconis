@@ -16,6 +16,10 @@ const STEPS := 3 ## Mesh quads along one side of a tile.
 const CHUNK := 16 ## Tiles along one side of a mesh piece, so what is off screen is not drawn.
 const ROAD_HALF_WIDTH := 0.36
 const SEED := 1602
+## The hill under the red castle (M16-T3): flat up to HILL_TOP from the castle, level ground again at HILL_FOOT.
+const HILL_HEIGHT := 1.3
+const HILL_TOP := 1.7
+const HILL_FOOT := 4.6
 
 ## Colours by region. A map without regions (and the fallback) uses &"".
 const PALETTES: Dictionary[StringName, Dictionary] = {
@@ -46,6 +50,7 @@ var state: OverworldState
 var _warp := FastNoiseLite.new() ## Bends the borders between grounds so they do not follow the tiles.
 var _rough := FastNoiseLite.new() ## Breaks up mountain slopes and flat colour.
 var _road_links: Dictionary[Vector2i, Array] = {} ## Road tile -> the far ends of the road pieces from it.
+var _hills: Array[Vector2] = [] ## Where the red castle stands.
 
 
 static func build(map_state: OverworldState) -> TerrainView:
@@ -57,6 +62,9 @@ static func build(map_state: OverworldState) -> TerrainView:
 	view._rough.seed = SEED + 1
 	view._rough.frequency = 0.55
 	view._link_road()
+	for object_id: int in map_state.objects:
+		if map_state.objects[object_id]["type"] == Ids.OBJECT_RED_CASTLE:
+			view._hills.append(map_state.get_object_pos(object_id))
 	view._add_ground()
 	view._add_water()
 	return view
@@ -70,6 +78,11 @@ func kind_at(tile: Vector2i) -> StringName:
 ## The region of a tile, clamped like kind_at. &"" on a map without regions.
 func region_of(tile: Vector2i) -> StringName:
 	return state.region_at(_clamped(tile))
+
+
+## True on the castle hill, where no scenery grows.
+func on_hill(point: Vector2) -> bool:
+	return _hills.any(func(hill: Vector2) -> bool: return point.distance_to(hill) < HILL_FOOT - 1.0)
 
 
 ## Height of the ground surface at a point (world units).
@@ -86,6 +99,9 @@ func height_at(point: Vector2) -> float:
 		var inside := _shore_distance(point, tile)
 		var ripple := _rough.get_noise_2d(point.x * 2.5, point.y * 2.5) * 0.3 * minf(inside * 4.0, 1.0)
 		height -= clampf(inside * 0.6 + ripple, 0.0, BED_DEPTH)
+	for hill in _hills:
+		# The higher of the two, so a mountain beside the castle does not stack on the hill.
+		height = maxf(height, GROUND + HILL_HEIGHT * smoothstep(HILL_FOOT, HILL_TOP, point.distance_to(hill)))
 	var outside := maxf(maxf(-point.x, point.x - state.grid.width), maxf(-point.y, point.y - state.grid.height))
 	var fade := clampf((outside - (MARGIN - EDGE_FADE)) / EDGE_FADE, 0.0, 1.0)
 	return lerpf(height, EDGE_HEIGHT, fade)
@@ -241,7 +257,7 @@ func _color_at(point: Vector2, height: float) -> Color:
 
 
 func _add_ground() -> void:
-	var key := hash([state.grid.width, state.grid.height, state.terrain, state.regions])
+	var key := hash([state.grid.width, state.grid.height, state.terrain, state.regions, _hills])
 	if key != _cache_key:
 		_cache_key = key
 		_cache_meshes = _make_meshes()

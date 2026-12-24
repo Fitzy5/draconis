@@ -6,4 +6,4 @@
 script = ExtResource("1")
 id = &"red_castle"
 model = "res://art/models/buildings/building_castle_red.gltf"
-scale = 0.7
+scale = 1.3

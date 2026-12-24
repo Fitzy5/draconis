@@ -9,8 +9,12 @@ extends CanvasLayer
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Gear button (or G) does the same for the gear screen, which also opens on a chest (M17-T4).
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
+## The goal on the road to the red castle stands at the top, and a region's name shows there for a moment when the
+## party walks into it (M16-T3).
 
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
+const BANNER_SECONDS := 2.0 ## How long a region's name stays before it fades.
+const BANNER_FADE := 0.6
 const TOOLTIP_OFFSET := Vector2(18.0, 18.0) ## From the mouse to the tooltip's corner.
 const THREAT_NAMES: Dictionary[StringName, String] = {
 	PowerRating.THREAT_WEAK: "Weak", PowerRating.THREAT_EVEN: "Even",
@@ -20,7 +24,12 @@ const THREAT_NAMES: Dictionary[StringName, String] = {
 var view: OverworldView
 var _mouse := NO_MOUSE
 var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
+var _region_name := "" ## The region last announced.
+var _banner_tween: Tween
 
+@onready var goal_panel: PanelContainer = %GoalPanel
+@onready var goal_label: Label = %GoalLabel
+@onready var region_banner: Label = %RegionBanner
 @onready var stamina_label: Label = %StaminaLabel
 @onready var gold_label: Label = %GoldLabel
 @onready var food_label: Label = %FoodLabel
@@ -154,10 +163,47 @@ func _notification(what: int) -> void:
 
 ## Looks under the mouse every frame, so the tooltip follows the camera and the walking party too.
 func _process(_delta: float) -> void:
+	_announce_region()
 	if view == null or view.state == null or _mouse == NO_MOUSE or get_viewport().gui_get_hovered_control() != null:
 		hide_tooltip()
 		return
 	hover_at(_mouse)
+
+
+## Shows the region's name when the party walks into another region.
+func _announce_region() -> void:
+	if view == null:
+		return
+	var region := view.get_marker_region_name()
+	if region == _region_name:
+		return
+	_region_name = region
+	if _banner_tween != null:
+		_banner_tween.kill()
+	region_banner.text = region
+	region_banner.visible = region != ""
+	region_banner.modulate.a = 1.0
+	_banner_tween = create_tween()
+	_banner_tween.tween_interval(BANNER_SECONDS)
+	_banner_tween.tween_property(region_banner, "modulate:a", 0.0, BANNER_FADE)
+	_banner_tween.tween_callback(region_banner.hide)
+
+
+## The HUD's line for the road to the red castle; "" on a map that has no castle.
+static func describe_goal(progress: RoadProgress, state: OverworldState) -> String:
+	var has_castle := state.objects.values().any(
+		func(entry: Dictionary) -> bool: return entry["type"] == Ids.OBJECT_RED_CASTLE)
+	if not has_castle:
+		return ""
+	var goal := progress.get_goal(state)
+	match goal["goal"]:
+		RoadProgress.GOAL_LAST_STRETCH:
+			return "Last stretch %d / %d" % [goal["step"], goal["total"]]
+		RoadProgress.GOAL_CASTLE:
+			return "Storm the red castle"
+		RoadProgress.GOAL_WON:
+			return "The red castle has fallen"
+	return "Reach the red castle"
 
 
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.
@@ -268,6 +314,9 @@ func refresh() -> void:
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
+	var goal := "" if GameManager.game == null else describe_goal(GameManager.game.progress, state)
+	goal_label.text = goal
+	goal_panel.visible = goal != ""
 	_refresh_commander()
 	_refresh_recruit()
 	if army_screen.visible:
