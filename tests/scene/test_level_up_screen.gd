@@ -85,7 +85,7 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	assert_true(LevelUpMenu.is_open())
 	assert_true(get_tree().paused, "nothing moves behind the choice")
 	assert_eq(_screen().title, "Level 2!")
-	assert_eq(_screen().gains_label.text, "+20 HP, +1 Knowledge. Pick a card:")
+	assert_eq(_screen().gains_label.text, "+20 HP, +1 Knowledge, +1 card in hand. Pick a card:")
 	var offer := game.commander.get_offer()
 	assert_eq(_screen().cards.get_child_count(), 3)
 	assert_false(_screen().close_button.visible, "the choice cannot be skipped")
