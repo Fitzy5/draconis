@@ -337,7 +337,7 @@ New effects and the target `area` (`Ids.BATTLE_CARD_EFFECTS`, `Ids.BATTLE_CARD_T
 | `modify_initiative` | same four | +X INI; the timeline rescales the wait at once |
 | `damage_pct` | same four | attacks and retaliations deal X% more (negative: less, above -100) |
 | `act_now` | `ally` | the unit acts next; no `amount` |
-| `delay` | `enemy` | the unit waits one full interval longer; no `amount` |
+| `delay` | `enemy` | the unit waits one full interval longer; no `amount`. Refused for a unit already delayed until it has taken a turn [PLACEHOLDER] |
 | `damage` | `enemy`, `all_enemies`, `area` | round((X + `per_sp` x SP) x resistance), at least `min_damage` |
 | `heal` | `ally`, `all_allies` | X + `per_sp` x SP HP, brings back creatures lost in this battle |
 | `draw` | `none` | X cards |

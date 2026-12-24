@@ -7,7 +7,7 @@ extends RefCounted
 ##   after a turn  : next_at += interval
 ##   wait          : next_at += interval / 2
 ##   act now       : next_at = now
-##   delay         : next_at += interval
+##   delay         : next_at += interval, once until the unit has taken a turn [PLACEHOLDER]
 ##   INI change    : remaining = (next_at - now) * old_INI / new_INI
 ## Ties: higher INI, then the player's side (Ids.SIDE_HERO), then lower unit id.
 ## There are no rounds: effect durations count the affected unit's own turns.
@@ -26,6 +26,7 @@ class Entry:
 	var side: StringName = Ids.SIDE_HERO
 	var ini: int = 1 ## Current INI, modifiers included (at least 1).
 	var next_at: float = 0.0
+	var is_delayed: bool = false ## Pushed back by delay() and has not taken a turn since.
 
 
 ## Two next_at times closer than this are the same time (float rounding, not a real difference).
@@ -129,12 +130,24 @@ func act_now(unit_id: int) -> void:
 	entry.next_at = now
 
 
-## "Delay" cards: pushes the unit back one full interval.
+## "Delay" cards: pushes the unit back one full interval. Only once until it has taken a turn (waiting counts)
+## [PLACEHOLDER]: at a slowed INI the interval is so long that repeated delays would freeze it for good. BattleCards
+## does not offer such a target, so a second delay() is an error and changes nothing.
 func delay(unit_id: int, rules: RulesConfig) -> void:
 	var entry := _get_entry(unit_id, "delay")
 	if entry == null or not _check_rules(rules, "delay"):
 		return
+	if entry.is_delayed:
+		push_error("Timeline.delay: unit %d was already delayed and has not taken a turn since" % unit_id)
+		return
 	entry.next_at += interval_for(entry.ini, rules)
+	entry.is_delayed = true
+
+
+## True while a unit cannot be delayed again (see delay()).
+func is_delayed(unit_id: int) -> bool:
+	var entry := _get_entry(unit_id, "is_delayed")
+	return entry != null and entry.is_delayed
 
 
 ## INI changed (Haste, Slow, an effect ending): rescales the time still to wait.
@@ -191,6 +204,7 @@ func copy() -> Timeline:
 		entry.side = source.side
 		entry.ini = source.ini
 		entry.next_at = source.next_at
+		entry.is_delayed = source.is_delayed
 		result._entries[unit_id] = entry
 	return result
 
@@ -215,6 +229,7 @@ func _finish_turn(unit_id: int, rules: RulesConfig, fraction: float, caller: Str
 	if entry == null or not _check_rules(rules, caller):
 		return
 	entry.next_at += interval_for(entry.ini, rules) * fraction
+	entry.is_delayed = false
 	_active_id = -1
 
 

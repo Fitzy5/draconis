@@ -539,6 +539,18 @@ func test_delay_adds_one_full_interval():
 	assert_almost_eq(battle.timeline.get_next_at(5), before + 100.0, 0.0001, "1000 / INI 10")
 
 
+func test_a_delayed_enemy_cannot_be_delayed_again_until_it_has_taken_a_turn():
+	var stall := _card(Ids.EFFECT_DELAY, Ids.TARGET_ENEMY)
+	var battle := _battle([stall, stall, stall])
+	_play(battle, 1, 5)
+	assert_eq(BattleCards.valid_targets(battle, stall), [4, 6] as Array[int])
+	_refused(battle, ActionResult.ERR_INVALID_TARGET, 2, 5)
+	_play(battle, 2, 4)
+	_run_to(battle, 5)
+	_next(battle)
+	assert_true(BattleCards.valid_targets(battle, stall).has(5))
+
+
 func test_damage_scales_with_sp_and_resistance_and_kills_creatures():
 	# 10 + 4 x SP: SP 2 -> 18, SP 5 -> 30. Unit 5 takes 1.5 x fire.
 	for row: Array in [[2, 4, 18, 9, 2], [2, 5, 27, 8, 3], [5, 4, 30, 7, 10], [5, 5, 45, 6, 5], [0, 4, 10, 9, 10]]:

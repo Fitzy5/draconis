@@ -579,7 +579,8 @@ wait          : next_at += interval / 2        (act again later, not skip)
 - The unit with the lowest `next_at` acts. Ties: higher INI, then the player's side, then lower id.
 - Changing INI mid-battle rescales the time still to wait: `remaining = remaining * old_INI / new_INI`.
   So a Haste card visibly moves a unit forward on the bar at once.
-- "Act now" cards set `next_at = now`. "Delay" cards add one full interval.
+- "Act now" cards set `next_at = now`. "Delay" cards add one full interval, and a unit
+  cannot be delayed again until it has taken a turn [PLACEHOLDER].
 - Effect durations count **the affected unit's own turns** (simpler than rounds now that rounds are gone).
 - The bar at the top shows the next 12 turns (a fast unit can appear twice). Hovering a card shows the order it
   would produce, with arrows for units that move.
