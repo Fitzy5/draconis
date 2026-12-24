@@ -155,7 +155,23 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 		target_tile: Vector2i = NO_TILE) -> Array[int]:
 	if check_card(battle, instance_id, target_id, target_tile) != ActionResult.ERR_NONE:
 		return battle.preview_turns(count)
-	var card := battle.deck.get_card(instance_id)
+	return _timeline_after(battle, battle.deck.get_card(instance_id), battle.commander.spell_power, target_id, count,
+		target_tile)
+
+
+## preview_timeline for a card in the slots of the active champion (4b.4.13): the current order when it cannot
+## be played like this. Changes nothing.
+static func preview_champion_timeline(battle: BattleState, unit_id: int, instance_id: int, target_id: int,
+		count: int, target_tile: Vector2i = NO_TILE) -> Array[int]:
+	if check_champion_card(battle, unit_id, instance_id, target_id, target_tile) != ActionResult.ERR_NONE:
+		return battle.preview_turns(count)
+	return _timeline_after(battle, battle.get_champion_card(instance_id), battle.stacks[unit_id].type.mag,
+		target_id, count, target_tile)
+
+
+## The turns that would follow a checked card played with this power.
+static func _timeline_after(battle: BattleState, card: CardData, power: int, target_id: int, count: int,
+		target_tile: Vector2i) -> Array[int]:
 	var after := battle.timeline.copy()
 	match card.effect:
 		Ids.EFFECT_ACT_NOW:
@@ -163,7 +179,7 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 		Ids.EFFECT_DELAY:
 			after.delay(target_id, battle.rules)
 		Ids.EFFECT_DAMAGE:
-			var damages := damage_by_unit(battle, card, battle.commander.spell_power, Ids.SIDE_HERO, target_id, target_tile)
+			var damages := damage_by_unit(battle, card, power, Ids.SIDE_HERO, target_id, target_tile)
 			for unit_id: int in damages:
 				if damages[unit_id] >= battle.stacks[unit_id].get_total_hp():
 					after.remove_unit(unit_id)
