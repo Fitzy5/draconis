@@ -1103,7 +1103,10 @@ Asset rules: check the licence on the pack's own page before importing and recor
 | Weapon | Iron Sword: +2 ATK | Rune Blade: +3 ATK, +1 SP | Dragon Lance: +6 ATK, +2 INI |
 | Armor | Chain Mail: +40 HP | Plate Armor: +60 HP, +3 DEF | Red Aegis: +100 HP, +5 DEF |
 | Banner | Banner of Haste: army +1 INI | Banner of Iron: army +2 DEF | Banner of War: army +3 ATK |
-| Relic | Old Tome: +1 KN | Fire Orb: +2 SP | Crown of Stars: +2 SP, +2 KN |
+| Relic | Old Tome: +1 SP [PLACEHOLDER] | Fire Orb: +2 SP | Crown of Stars: +4 SP [PLACEHOLDER] |
+
+Old Tome was +1 KN and Crown of Stars +2 SP, +2 KN. Knowledge only raises energy, and with one spell per turn energy
+limits nothing (4b.4.4), so M17-T3 turned each point of KN into SP. The power rating counts both the same.
 
 ### 4c.6 Questions answered by camilo
 

@@ -95,7 +95,9 @@ func _road_to(entry: Dictionary) -> float:
 
 
 func test_first_groups_are_weak_and_later_ones_harder() -> void:
-	# Overworld groups from the one nearest the start to the farthest by walking cost.
+	# Overworld groups from the one nearest the start to the farthest by walking cost. This is the phase 2 map, sized
+	# against the starter army; the road map is sized against the army expected at each guard (test_road_map.gd).
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3, OverworldMapData.load_file(MAP_PATH))
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:

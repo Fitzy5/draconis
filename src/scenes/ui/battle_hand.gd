@@ -122,7 +122,7 @@ func unplayable_reason(instance_id: int) -> String:
 func hover_card(instance_id: int) -> void:
 	_lifted = instance_id
 	_layout()
-	if selected != -1 or not unplayable_reason(instance_id).is_empty():
+	if view.is_busy() or selected != -1 or not unplayable_reason(instance_id).is_empty():
 		return
 	var card := view.state.deck.get_card(instance_id)
 	if card.needs_target_choice():
@@ -143,7 +143,7 @@ func leave_card() -> void:
 
 ## A click on a card: plays it, or picks it up to aim it.
 func press_card(instance_id: int) -> void:
-	if not unplayable_reason(instance_id).is_empty():
+	if view.is_busy() or not unplayable_reason(instance_id).is_empty():
 		return
 	if instance_id == selected:
 		cancel()
@@ -224,7 +224,7 @@ func _preview(instance_id: int, target_id: int, target_tile := BattleCards.NO_TI
 	var card := state.deck.get_card(instance_id)
 	if card.effect == Ids.EFFECT_DAMAGE:
 		view.show_damage_preview(card.display_name, BattleCards.damage_by_unit(state, card,
-			state.commander.spell_power, Ids.SIDE_HERO, target_id, target_tile))
+			state.commander.get_spell_power(), Ids.SIDE_HERO, target_id, target_tile))
 	if not changes_turn_order(card):
 		return
 	var targets: Array[int] = []

@@ -7,7 +7,7 @@ extends GutTest
 #   - a path is cut at the last affordable point;
 #   - entering an enemy zone stops the path;
 #   - map v2 keeps the terrain rows and gives objects float positions.
-# Numbers come from data/rules/default_rules.tres [PLACEHOLDER]: road 0.5, grass 1, forest 2, swamp 3 per unit,
+# Numbers come from data/rules/default_rules.tres [PLACEHOLDER]: road 0.75 (M16-T1; 0.5 before the road map), grass 1, forest 2, swamp 3 per unit,
 # water and mountain impassable; 2 nav cells per unit; objects are circles of radius 0.6; enemy zones 1.5.
 # Maps are rows of letters: g grass, f forest, s swamp, w water, m mountain, r road. Tile (x, y) is column x
 # of row y and covers x..x+1, y..y+1 in world units.
@@ -84,7 +84,7 @@ func _events_of(result: ActionResult, event_type: StringName) -> Array[Dictionar
 
 func test_free_movement_numbers_come_from_the_rules_file() -> void:
 	assert_eq(_rules.validate(), PackedStringArray(), "default rules still validate")
-	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_ROAD], 0.5, EPS)
+	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_ROAD], 0.75, EPS)
 	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_GRASS], 1.0, EPS)
 	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_FOREST], 2.0, EPS)
 	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_SWAMP], 3.0, EPS)
@@ -117,7 +117,7 @@ func test_cost_field_follows_terrain_and_ends_at_the_map_edge() -> void:
 	assert_almost_eq(nav.cost_at(Vector2(0.5, 0.5)), 1.0, EPS, "grass")
 	assert_almost_eq(nav.cost_at(Vector2(1.99, 0.01)), 2.0, EPS, "forest")
 	assert_almost_eq(nav.cost_at(Vector2(2.5, 0.5)), 3.0, EPS, "swamp")
-	assert_almost_eq(nav.cost_at(Vector2(3.5, 0.5)), 0.5, EPS, "road")
+	assert_almost_eq(nav.cost_at(Vector2(3.5, 0.5)), 0.75, EPS, "road")
 	assert_eq(nav.cost_at(Vector2(4.5, 0.5)), -1.0, "water is impassable")
 	assert_eq(nav.cost_at(Vector2(5.5, 0.5)), -1.0, "mountain is impassable")
 	assert_eq(nav.cost_at(Vector2(-0.1, 0.5)), -1.0, "off the map")
@@ -153,12 +153,12 @@ func test_segment_cost_is_length_inside_each_tile_times_its_cost() -> void:
 	# Through the corner (2, 1) exactly: (0.5, 0.25) -> (2.5, 1.25) has t 0 .. 0.25 in grass, 0.25 .. 0.75 in
 	# (1, 0) forest and 0.75 .. 1 in (2, 1) forest; touching the corner adds nothing: sqrt(5) * 1.75.
 	assert_almost_eq(nav.segment_cost(Vector2(0.5, 0.25), Vector2(2.5, 1.25)), sqrt(5.0) * 1.75, EPS)
-	# Along one row: grass 0.5 + forest 1 * 2 + swamp 1 * 3 + road 0.5 * 0.5 = 5.75.
+	# Along one row: grass 0.5 + forest 1 * 2 + swamp 1 * 3 + road 0.5 * 0.75 = 5.875.
 	var row := _nav(["gfsr"])
 	var path := PackedVector2Array([Vector2(0.5, 0.5), Vector2(3.5, 0.5)])
-	assert_almost_eq(row.path_cost(path), 5.75, EPS)
+	assert_almost_eq(row.path_cost(path), 5.875, EPS)
 	assert_almost_eq(row.path_cost(PackedVector2Array([Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(3.5, 0.5)])),
-		5.75, EPS, "splitting a segment does not change its cost")
+		5.875, EPS, "splitting a segment does not change its cost")
 	assert_eq(row.path_cost(PackedVector2Array([Vector2(0.5, 0.5)])), 0.0, "a single point costs nothing")
 
 
@@ -171,7 +171,7 @@ func test_path_across_impassable_terrain_has_no_cost() -> void:
 
 func test_path_takes_the_road_when_it_is_cheaper_than_the_swamp() -> void:
 	# Straight along row 0 crosses the swamp: 0.5 + 1 + 3 + 1 + 0.5 = 6. Dropping onto the road below costs
-	# at most 0.75 + 4 * 0.5 + 0.75 = 3.5.
+	# at most 0.875 + 4 * 0.75 + 0.875 = 4.75.
 	var nav := _nav(["ggsgg", "rrrrr"])
 	var from := Vector2(0.5, 0.5)
 	var to := Vector2(4.5, 0.5)
@@ -179,8 +179,8 @@ func test_path_takes_the_road_when_it_is_cheaper_than_the_swamp() -> void:
 	var path := nav.find_path(from, to, PackedVector2Array())
 	assert_eq(path[0], from)
 	assert_eq(path[path.size() - 1], to)
-	assert_lt(nav.path_cost(path), 3.5 + EPS, "goes by the road")
-	assert_gt(nav.path_cost(path), 2.0, "the road alone costs 4 * 0.5")
+	assert_lt(nav.path_cost(path), 4.75 + EPS, "goes by the road")
+	assert_gt(nav.path_cost(path), 3.0, "the road alone costs 4 * 0.75")
 
 
 func test_paths_go_around_impassable_terrain() -> void:
@@ -249,8 +249,8 @@ func test_path_leaves_the_forest_for_the_road_and_avoids_an_object() -> void:
 	assert_false(path.is_empty())
 	# Straight along row 0: 2.5 grass + 4 forest * 2 + 2.5 grass = 13 (it passes 1 from the object, allowed).
 	assert_almost_eq(nav.path_cost(PackedVector2Array([from, to])), 13.0, EPS)
-	# Straight down to the road edge, along it, straight up: 2.5 + 9 * 0.5 + 2.5 = 9.5. The path does better.
-	assert_lt(nav.path_cost(path), 9.5)
+	# Straight down to the road edge, along it, straight up: 2.5 + 9 * 0.75 + 2.5 = 11.75. The path does better.
+	assert_lt(nav.path_cost(path), 11.75)
 	assert_gt(_closest(path, Vector2(5.0, 1.5)), 0.6 - EPS)
 
 
@@ -399,7 +399,7 @@ func test_move_in_a_straight_diagonal_spends_its_length() -> void:
 func test_stamina_is_a_float_on_the_road() -> void:
 	var world := _world(["ggggg", "rrrrr"], Vector2(0.5, 1.5), 10.0)
 	assert_true(world.move_party_to(Vector2(3.5, 1.5)).ok)
-	assert_almost_eq(world.stamina, 8.5, EPS, "3 units of road cost 1.5")
+	assert_almost_eq(world.stamina, 7.75, EPS, "3 units of road cost 2.25")
 
 
 func test_move_is_cut_at_the_last_affordable_point() -> void:

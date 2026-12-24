@@ -46,6 +46,8 @@ const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
 	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
 	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
+	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
+	Ids.OBJECT_RED_CASTLE: Vector3(2.4, 2.6, 2.4),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
@@ -148,9 +150,21 @@ func refresh_objects() -> void:
 
 ## The model of one map object.
 func _make_object(entry: Dictionary) -> Node3D:
-	if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
-		return _make_enemy_group(EnemyArmy.ids_from(entry))
-	return ModelLibrary.object(entry)
+	match entry["type"]:
+		Ids.OBJECT_ENEMY_GROUP:
+			return _make_enemy_group(EnemyArmy.ids_from(entry))
+		Ids.OBJECT_RED_CASTLE:
+			return _make_castle(entry)
+		_:
+			return ModelLibrary.object(entry)
+
+
+func _make_castle(entry: Dictionary) -> Node3D:
+	var castle := Node3D.new()
+	castle.name = "RedCastle"
+	castle.add_child(ModelLibrary.object(entry))
+	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.2))
+	return castle
 
 
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.

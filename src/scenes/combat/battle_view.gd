@@ -8,6 +8,8 @@ extends Node3D
 ## When the battle is won or lost the losses are shown, and Continue emits battle_closed.
 ## Opened on its own (F6 on battle.tscn) it starts a [PLACEHOLDER] preview battle with every footprint
 ## size, on the arena chosen in the Inspector, where the mouse plays both sides.
+## Every event of the state goes through BattlePlayback (M18-T5), which plays them on the field one after another.
+## Orders, the enemy's next order and the HUD wait for it (is_busy).
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
 ## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
 ## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
@@ -34,12 +36,13 @@ const DEMO_BLOCKED_OVERWORLD: Array[Vector2i] = [Vector2i(7, 3), Vector2i(8, 3),
 const DEMO_BLOCKED_DUNGEON: Array[Vector2i] = [Vector2i(4, 2), Vector2i(5, 5)]
 
 @export var demo_arena: StringName = Ids.ARENA_OVERWORLD ## Preview only: "overworld" or "dungeon".
-@export var animate := true ## Off: walks snap (tests). Set before adding the scene to the tree.
+@export var animate := true ## Off: every battle step snaps (tests). Set before adding the scene to the tree.
 @export var play_enemies := false ## BattleAI takes the enemy turns.
-@export var enemy_delay := 0.45 ## [PLACEHOLDER] Seconds before each enemy order, so it can be followed.
 
 var state: BattleState
+var playback := BattlePlayback.new()
 var _hud_stale := false ## A refresh of the bar, the hand and the panels is queued.
+var _hud_events := -1 ## Length of the event log the HUD last showed.
 var _ai_orders: Array[CombatAction] = [] ## The rest of the computer's turn.
 var _ai_wait := 0.0
 var _start_hp: Dictionary[int, int] = {} ## Unit id -> total HP when first shown, for the losses.
@@ -71,13 +74,17 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 func _ready() -> void:
 	grid_view.animate = animate
 	grid_view.compact_labels = true
+	playback.name = "Playback"
+	playback.setup(grid_view)
+	add_child(playback)
+	playback.event_played.connect(_on_event_played)
+	playback.finished.connect(_on_playback_finished)
 	timeline_bar.animate = animate
 	battle_input.view = self
 	battle_hand.setup(self, timeline_bar)
 	abilities.setup(self)
 	battle_input.shot_aimed.connect(_show_shot)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
-	grid_view.animations_finished.connect(battle_input.refresh)
 	auto_button.pressed.connect(open_auto)
 	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
@@ -99,10 +106,12 @@ func _ready() -> void:
 
 ## Draws a state (rebuilds every node) and frames the camera on its grid.
 func show_state(new_state: BattleState) -> void:
-	if state != null and state.event_added.is_connected(_on_event_added):
-		state.event_added.disconnect(_on_event_added)
+	if state != null and state.event_added.is_connected(playback.add):
+		state.event_added.disconnect(playback.add)
 	state = new_state
-	state.event_added.connect(_on_event_added)
+	playback.reset(state)
+	state.event_added.connect(playback.add)
+	_hud_events = -1
 	_ai_orders.clear()
 	_result_shown = false
 	_played_out = false
@@ -156,6 +165,8 @@ func _show_unit() -> void:
 	if state == null:
 		return
 	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
+	if is_busy() and hovered == BattleGridView.NO_UNIT:
+		return # the state already has the next unit active: keep the one that acts on the field
 	unit_panel.show_unit(state, hovered)
 	var named: Array[int] = []
 	for unit_id in [state.active_unit_id, unit_panel.unit_id]:
@@ -177,9 +188,12 @@ func open_auto() -> void:
 	auto_panel.ask(AutoCombat.preview(state))
 
 
-## Resolve in the auto panel: settles the rest of the battle.
+## Resolve in the auto panel: settles the rest of the battle. The field goes straight to the end.
 func resolve_auto() -> void:
+	playback.flush()
+	playback.quiet = true
 	var result := AutoCombat.resolve(state)
+	playback.quiet = false
 	if result == null:
 		auto_panel.close()
 		return
@@ -187,6 +201,11 @@ func resolve_auto() -> void:
 	stat_sheet.close()
 	battle_input.refresh() # no orders are left to show on the field
 	auto_panel.show_result(state, result)
+
+
+## True while the field still plays what the last order did. Nobody gives orders then.
+func is_busy() -> bool:
+	return playback.is_playing()
 
 
 ## True while the computer has the turn: the player gives no orders then.
@@ -251,13 +270,13 @@ func _process(delta: float) -> void:
 	var ready := battle_input.ready_unit() != null
 	wait_button.disabled = not ready
 	defend_button.disabled = not ready
-	if grid_view.is_animating() or auto_panel.visible:
+	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
 		_show_result()
 	elif is_ai_turn():
 		_ai_wait += delta
-		if _ai_wait >= (enemy_delay if animate else 0.0):
+		if _ai_wait >= (grid_view.timing.enemy_delay if animate else 0.0):
 			_ai_wait = 0.0
 			_give_ai_order()
 
@@ -381,46 +400,47 @@ func _queue_hud_refresh() -> void:
 		_refresh_hud.call_deferred()
 
 
+## Waits while the field is behind: the bar and the panels would show the result before it happens.
 func _refresh_hud() -> void:
 	_hud_stale = false
+	if playback.is_behind():
+		return # refreshed again when the queue is empty
+	if not is_busy():
+		grid_view.sync_units()
+	if _hud_events == state.event_log.size():
+		return
+	_hud_events = state.event_log.size()
 	timeline_bar.visible = not state.is_battle_over
 	timeline_bar.show_state(state)
-	battle_hand.refresh()
+	_refresh_hand()
 	abilities.refresh()
-	energy_panel.show_state(state)
 	_show_unit()
 	stat_sheet.refresh()
 
 
-func _on_event_added(event: Dictionary) -> void:
+func _refresh_hand() -> void:
+	battle_hand.refresh()
+	energy_panel.show_state(state)
+
+
+func _on_playback_finished() -> void:
+	battle_input.refresh()
+	_show_unit()
+	_queue_hud_refresh()
+
+
+func _on_event_played(event: Dictionary) -> void:
 	_queue_hud_refresh()
 	match event["type"]:
+		BattleState.EVENT_CARD_PLAYED:
+			_refresh_hand.call_deferred() # the card leaves the hand at once, not after its effects
 		BattleState.EVENT_TURN_ENDED:
 			timeline_bar.drop_first_turn()
 		BattleState.EVENT_TIMELINE_CHANGED:
 			timeline_bar.flash(event["unit_ids"])
-		BattleState.EVENT_MOVED:
-			grid_view.sync_units()
-			grid_view.animate_move(event["unit_id"], event["path"])
-		BattleState.EVENT_ATTACKED:
-			if event.get("shot", false):
-				grid_view.fire_projectile(event["unit_id"], event["target_id"])
-		BattleState.EVENT_HEALED:
-			grid_view.sync_units()
-			grid_view.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 		BattleState.EVENT_HAND_DRAWN:
 			battle_hand.deal_pending = true
 		BattleState.EVENT_NEXT_HAND_RAISED:
 			grid_view.show_floating_text(state.commander_unit_id, "+%d cards" % event["count"], BattleGridView.HEAL_COLOR)
-		BattleState.EVENT_DAMAGED:
-			grid_view.sync_units()
-			grid_view.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)
-		BattleState.EVENT_STACK_SPLIT:
-			var old_anchor: Vector2i = state.stacks[event["unit_id"]].anchor
-			grid_view.add_unit(event["new_unit_id"])
-			grid_view.animate_move(event["new_unit_id"], [old_anchor, event["anchor"]])
-			grid_view.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
-		BattleState.EVENT_WENT_DOWN:
-			grid_view.sync_units()
 		BattleState.EVENT_TURN_STARTED, BattleState.EVENT_BATTLE_ENDED:
 			_show_turn()

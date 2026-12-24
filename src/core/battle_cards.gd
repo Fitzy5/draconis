@@ -154,7 +154,7 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 		target_tile: Vector2i = NO_TILE) -> Array[int]:
 	if check_card(battle, instance_id, target_id, target_tile) != ActionResult.ERR_NONE:
 		return battle.preview_turns(count)
-	return _timeline_after(battle, battle.deck.get_card(instance_id), battle.commander.spell_power, target_id, count,
+	return _timeline_after(battle, battle.deck.get_card(instance_id), battle.commander.get_spell_power(), target_id, count,
 		target_tile)
 
 

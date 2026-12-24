@@ -174,7 +174,7 @@ Deployment screen (Deployment):
   battle := BattleState.new(); battle.setup(setup)
   [Auto] → AutoCombat.preview(battle) shows odds → AutoCombat.resolve(battle)
   [Fight] → battle.start()
-Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput):
+Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput; events are shown by BattlePlayback, 7.4):
   active unit is the player's commander → move, one play_card(...), then one action
   active unit is a player stack/champion → move, then attack / ability / champion card / defend / wait
   active unit is an enemy → for a in BattleAI.choose_actions(battle, id): battle.apply_action(a)
@@ -264,7 +264,7 @@ have their phase 3 fields, save blocks and ids, so the tasks that run side by si
 
 | State | Owner | Save block | Filled in by |
 |---|---|---|---|
-| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules), M17-T4 (screen) |
+| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules, done), M17-T4 (screen) |
 | Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
 | Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
 | Game won | `GameState.progress.won` | `progress.won` | M17-T1 (set), M17-T5 (shown) |
@@ -278,7 +278,7 @@ What is deliberately **not** stored, because it can be read from the above:
   read from the enemy groups with a `stretch` that are left (`RoadProgress.is_castle_open`, `get_goal`).
 - **Whether a boss's reward was given:** it is given when `mark_dungeon_cleared` returns true, which happens once.
 - **Base healing:** `GameState.visit_base` already heals the commander and the champions to full. It uses
-  `CommanderState.get_max_hp`, so HP gear counts as soon as M17-T3 adds it there. No new state.
+  `CommanderState.get_max_hp`, so HP gear counts. No new state.
 - **Days and army left** on the victory screen: `overworld.day` and `army`.
 
 The save stays version 2: every new field is optional and a missing one gets its new-game value.
@@ -288,7 +288,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 | Class | File | What it is |
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`. Stubs: `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`, `apply_banner`. An item exists once per game. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`. Stubs: `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
@@ -298,8 +298,9 @@ Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red
 
 ### 7.3 What each task fills in
 
-**M16-T1 (map, regions, guards):** `OverworldMapData._read_regions`; the map file; `GameState.DEFAULT_MAP_PATH`. Chests can
-use the ids in `data/gear/` right away. `apply_to` already hands regions to `OverworldState`.
+**M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards, chests and castle;
+how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on a chest or the castle does
+nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
 
 **M17-T1 (castle, dungeon rewards, winning):** `RoadProgress.is_castle_open` and `get_goal`, `DungeonData._read_boss`, and in
 `GameState`:
@@ -311,19 +312,19 @@ use the ids in `data/gear/` right away. `apply_to` already hands regions to `Ove
 - `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
   beaten still starts fresh.
 
-**M17-T3 (gear):** the stubs in `GearState` and `CommanderState`, and `GameState.open_chest`. Where bonuses go in:
+**M17-T3 (gear), done.** Where the bonuses go in:
 
-- `get_max_hp` adds the HP bonus. `get_max_energy` uses `get_knowledge()`.
-- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block (it already makes one for HP), so
-  battle, timeline and AI need nothing else. `PowerRating.commander_power` must rate the same block.
-- Every reader of `commander.spell_power` and `commander.knowledge` outside `HeroProgression` and the save moves to
-  `get_spell_power()` and `get_knowledge()`: `BattleState`, `BattleCards`, `BattleAI`, `UnitSheet`, `PowerRating`,
-  `unit_info_panel.gd`, `battle_hand.gd`. The two fields stay the values earned by levels, and those are what is saved.
-- The banner is a modifier (`StackState.set_modifier`, source `gear`) on every deployed creature stack and champion
-  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline, so INI counts.
-  `StackState.split_off` already copies modifiers. `PowerRating.army_power` must count it for units outside a battle.
-- `AutoCombat.player_power` builds a temporary `CommanderState`: give it the same `gear`.
-- The save reads gear before the commander's HP, so a full HP bar above the bare maximum survives a load.
+- `CommanderState.get_max_hp`, `get_spell_power` and `get_knowledge` add the worn items. Read SP and KN through these getters:
+  the fields `spell_power` and `knowledge` are the values earned by levels, and those are what is saved.
+- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block, so battle, timeline and AI need nothing
+  else. `PowerRating.commander_power` rates the same ATK, DEF and INI, with HP counted through `current_hp`.
+- The banner is a modifier (source `GearState.MODIFIER_SOURCE`) on every deployed creature stack and champion
+  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline.
+- `PowerRating.stack_power`, `stacks_power` and `champion_power` take the player's gear as a last, optional argument to
+  count the banner. Leave it out for enemies.
+- Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP.
+  Neither knows about a battle, so the gear screen (M17-T4) must not open during one.
+- `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
 
 **M17-T5 (victory screen):** `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
 true. The load list reads `LoadResult.state.progress.won`.
@@ -331,8 +332,8 @@ true. The load list reads `LoadResult.state.progress.won`.
 ### 7.4 Looks and battle animations
 
 Each kind of look has its own folder under `data/visuals/`, and each task its own part of it; the table and all fields
-are in `data/README.md` ("Visuals"). M18-T5's queue needs no new rules code. It plays `BattleState` events, which
-already come in this order:
+are in `data/README.md` ("Visuals"). The queue (`BattlePlayback`, M18-T5) plays `BattleState` events, which come in this
+order:
 
 ```
 moved → attacked → damaged, creatures_killed, went_down (target)
@@ -348,6 +349,20 @@ card_played or ability_used → status_added / healed / damaged ... (every targe
 - Stall is no status: its marker starts at `card_played` on the target and goes at that unit's next `turn_started`.
 - A multi-strike attack is one `attacked` per target, one after the other.
 
+How the queue works, for the tasks that add looks:
+
+- `BattleView` sends every event to `BattlePlayback.add`. Each becomes a `Step` (walk, strike, shot, retaliation, cast,
+  hit, heal, status, split, death), or a note that takes no time (turns, timeline). What a card or ability does to several
+  units is one step per kind; a chain (`chain_count`) keeps one step per unit.
+- When a step starts, its result goes on the field (`BattleGridView.place_unit`, `show_total_hp`, `split_unit`, ...) and
+  `_animate()` plays its look (`play_*`). Add a look there and hold the step with `step.wait_for(tween)`, or with
+  `step.wait()`, which returns a Callable to call when it is over. The step ends when all of them are, or at its limit in
+  `data/visuals/battle_timing.tres`. `settle()` must undo a look that is cut short.
+- `status` steps play nothing yet and take no time (M18-T7).
+- Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
+  `BattleState.event_added`, which is ahead of the field.
+- With `animate` off each step is over at once. `flush()` jumps to the end (auto combat).
+
 ### 7.5 Which files belong to which task
 
 After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time:
@@ -355,7 +370,7 @@ After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time
 | Task | Its files | Shared files it may touch |
 |---|---|---|
 | M15-T2 | `art/models/`, `art/CREDITS.md`, `model_library.gd`, `data/visuals/units/`, `data/visuals/objects/` | none |
-| M15-T3 | `environment_*.tres`, the light and camera nodes in the three scenes | `battle.tscn` (light only) |
+| M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
 | M16-T1 | `overworld_02.json`, `overworld_map_data.gd`, `overworld_state.gd`, stamina and terrain rules numbers | `game_state.gd` (the default map path only) |
 | M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` (`open_chest` only) |
 | M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |

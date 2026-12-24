@@ -170,7 +170,7 @@ static func check_setup(config: Setup) -> String:
 ## Checks the setup and builds the battle. Refuses (false, push_error, nothing changed) too many placements,
 ## anchors outside the deployment zone (left `deploy_columns` columns), blocked tiles, overlaps, a unit too
 ## big for a dungeon, the same unit twice, dead units, a commander at 0 HP, no enemies, no room, or a second call.
-## Army stacks, champions and enemies are copied. Enemies fill the grid from the right edge, each as close to
+## Army stacks, champions and enemies are copied; the deployed ones get the commander's banner bonus. Enemies fill the grid from the right edge, each as close to
 ## the right and then to the middle row as it fits, biggest first, never inside the player's zone [PLACEHOLDER].
 ## With a collection, the deck is built last (its shuffle is the only Rng use in setup()).
 func setup(config: Setup) -> bool:
@@ -190,7 +190,9 @@ func setup(config: Setup) -> bool:
 	commander_unit_id = COMMANDER_UNIT_ID
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
-		_add_stack(placement.source.copy_for_battle(), stacks.size() + 1, placement.anchor)
+		var unit := placement.source.copy_for_battle()
+		commander.gear.apply_banner(unit)
+		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
 		_add_stack(config.enemies[i].copy_for_battle(), stacks.size() + 1, plan.enemy_anchors[i])
 	if config.collection != null:
@@ -338,7 +340,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	var card := deck.get_card(instance_id)
 	var spent: Dictionary = deck.spend(instance_id).events[0]
 	_cards_played += 1
-	_do_card(card, instance_id, spent["cost"], commander.spell_power, target_id, target_tile)
+	_do_card(card, instance_id, spent["cost"], commander.get_spell_power(), target_id, target_tile)
 	if is_commander_down() or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty():
 		_end_turn(false)
 	return _finish_call()

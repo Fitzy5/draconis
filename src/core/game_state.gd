@@ -34,7 +34,7 @@ var pending_encounter: Dictionary = {}
 const SOURCE_OVERWORLD := &"overworld"
 const SOURCE_DUNGEON := &"dungeon"
 ## The map a new game starts on.
-const DEFAULT_MAP_PATH := "res://data/maps/overworld_01.json"
+const DEFAULT_MAP_PATH := "res://data/maps/overworld_02.json"
 
 
 ## What a battle added to the game, for the overworld to report. Empty after a defeat.
@@ -175,10 +175,21 @@ func get_battle_place(source_id: Variant) -> StringName:
 ## Opens the gear chest the party stands on: its item goes into commander.gear and the chest leaves the map.
 ## Returns the item, or null (nothing changes) when the object is not a chest the party is on, or a battle is pending.
 ## An item already owned still empties the chest and is returned.
-func open_chest(_object_id: int, _content: Content) -> GearData:
-	# STUB M15-T1 -> M17-T3
-	push_error("STUB M15-T1: GameState.open_chest")
-	return null
+func open_chest(object_id: int, content: Content) -> GearData:
+	if content == null or not content.is_valid():
+		push_error("GameState.open_chest: content did not load")
+		return null
+	var chest: Dictionary = overworld.objects.get(object_id, {})
+	if location != Location.OVERWORLD or not pending_encounter.is_empty() \
+			or chest.get("type") != Ids.OBJECT_GEAR_CHEST or chest["tile"] != overworld.get_party_tile():
+		return null
+	var item := content.gear.get_by_id(StringName(chest["gear_id"])) as GearData
+	if item == null:
+		push_error("GameState.open_chest: chest %d holds the unknown item '%s'" % [object_id, chest["gear_id"]])
+		return null
+	commander.gear.add_item(item)
+	overworld.remove_object(object_id)
+	return item
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).

@@ -37,7 +37,7 @@ func _open_dungeon() -> DungeonView:
 	var game := GameManager.game
 	var entrance := -1
 	for object_id: int in game.overworld.objects:
-		if game.get_dungeon_entrance(object_id) != &"":
+		if game.get_dungeon_entrance(object_id) == &"dungeon_01":
 			entrance = object_id
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(GameManager.enter_dungeon(entrance), "entered the dungeon")
@@ -182,7 +182,7 @@ func test_leaving_and_coming_back_brings_the_enemies_back() -> void:
 	assert_true(GameManager.leave_dungeon())
 	var entrance := -1
 	for object_id: int in game.overworld.objects:
-		if game.get_dungeon_entrance(object_id) != &"":
+		if game.get_dungeon_entrance(object_id) == &"dungeon_01":
 			entrance = object_id
 	assert_eq(game.overworld.get_party_tile(), entrance_tile)
 	assert_true(GameManager.enter_dungeon(entrance))

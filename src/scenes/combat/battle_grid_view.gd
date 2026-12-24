@@ -2,6 +2,9 @@ class_name BattleGridView
 extends Node3D
 ## Draws a battle (BattleState): the big grid and one sized node per unit (M11-T1). It only displays
 ## state.
+## build() and sync_units() read the state. During a battle BattlePlayback tells this view what each event did
+## (place_unit, show_total_hp, split_unit, ...), because the state is already ahead; the play_* functions are the
+## looks that go with it. They return a tween to wait for and never change what the field shows.
 ##
 ## One tile is TILE world units. Tile (x, y) has its centre at
 ## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
@@ -44,18 +47,30 @@ const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card cover
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const PROJECTILE_COLOR := Color(1.0, 0.92, 0.55)
-const PROJECTILE_SECONDS := 0.35
-const STEP_SECONDS := 0.14 ## How long a unit takes to walk one tile.
 const FLOAT_RISE := 1.5
-const FLOAT_SECONDS := 1.1
+const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
+const HIT_SCALE := Vector3(1.2, 0.8, 1.2) ## Squashed by a hit.
+const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
 const HIGHLIGHT_HEIGHT := 0.02
 
-signal animations_finished ## The last running move animation ended.
+signal animations_finished ## The last running walk ended.
 
+
+## What the field shows of a unit. It lags behind the StackState while BattlePlayback has events to play.
+class Shown:
+	extends RefCounted
+	var anchor: Vector2i
+	var count: int
+	var top_hp: int
+	var shots: int
+	var is_down: bool
+
+
+var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
 var tile_nodes: Dictionary[Vector2i, MeshInstance3D] = {}
 var unit_nodes: Dictionary[int, Node3D] = {}
-var animate := true ## Off: moves snap at once. Floating numbers still appear.
+var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
 var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
 var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 	set(value):
@@ -66,7 +81,10 @@ var _tiles_root: Node3D
 var _units_root: Node3D
 var _highlights_root: Node3D
 var _effects_root: Node3D
-var _moves: Dictionary[int, Tween] = {}
+var _shown: Dictionary[int, Shown] = {}
+var _moves: Dictionary[int, Tween] = {} ## Unit id -> its running walk (moves "Visual").
+var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, hit, cast or fall (moves "Body").
+var _projectiles: Array[Node3D] = []
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -120,6 +138,9 @@ func build(new_state: BattleState) -> void:
 			root.queue_free()
 	tile_nodes.clear()
 	unit_nodes.clear()
+	_shown.clear()
+	_poses.clear()
+	_projectiles.clear()
 	_tiles_root = _add_root("Tiles")
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
@@ -137,30 +158,89 @@ func add_unit(unit_id: int) -> void:
 		return
 	_add_unit_node(unit_id)
 	_show_names()
-	sync_units()
+	_sync_unit(unit_id)
 
 
-## Puts every unit node on its footprint, refreshes the count badges and hides the dead.
+## Makes every unit node show the state: its place, count, HP and shots. The dead are hidden.
 func sync_units() -> void:
 	for unit_id: int in unit_nodes:
-		var stack: StackState = state.stacks[unit_id]
-		var node := unit_nodes[unit_id]
-		node.visible = not stack.is_dead()
-		node.position = footprint_center(stack.anchor, stack.type.size)
-		var badge := node.get_node_or_null("Visual/Badge") as Label3D
-		if badge != null:
-			badge.text = str(stack.count)
-		var hp := node.get_node_or_null("Visual/HP") as Label3D
-		if hp != null:
-			hp.text = UnitSheet.hp_line(stack)
-			hp.modulate = HURT_COLOR if stack.top_hp < stack.type.hp else HP_COLOR
-		var shots := node.get_node_or_null("Visual/Shots") as Label3D
-		if shots != null:
-			shots.text = shots_text(stack)
+		_sync_unit(unit_id)
 
 
-static func shots_text(stack: StackState) -> String:
-	return "%d shots" % stack.shots_left if stack.shots_left > 0 else "no shots"
+func _sync_unit(unit_id: int) -> void:
+	var stack: StackState = state.stacks[unit_id]
+	var shown := Shown.new()
+	shown.anchor = stack.anchor
+	shown.count = stack.count
+	shown.top_hp = stack.top_hp
+	shown.shots = stack.shots_left
+	shown.is_down = stack.is_dead()
+	_shown[unit_id] = shown
+	_draw_unit(unit_id)
+
+
+## Brings a unit's node up to date with its Shown.
+func _draw_unit(unit_id: int) -> void:
+	var type := state.stacks[unit_id].type
+	var shown := _shown[unit_id]
+	var node := unit_nodes[unit_id]
+	node.visible = not shown.is_down
+	node.position = footprint_center(shown.anchor, type.size)
+	var badge := node.get_node_or_null("Visual/Badge") as Label3D
+	if badge != null:
+		badge.text = str(shown.count)
+	var hp := node.get_node_or_null("Visual/HP") as Label3D
+	if hp != null:
+		hp.text = UnitSheet.HP_SHORT % [shown.top_hp, type.hp]
+		hp.modulate = HURT_COLOR if shown.top_hp < type.hp else HP_COLOR
+	var shots := node.get_node_or_null("Visual/Shots") as Label3D
+	if shots != null:
+		shots.text = shots_text(shown.shots)
+
+
+# --- What an event leaves behind ------------------------------------------------------------
+
+func place_unit(unit_id: int, anchor: Vector2i) -> void:
+	_shown[unit_id].anchor = anchor
+	_draw_unit(unit_id)
+
+
+## Count and top creature for a stack's total HP. A stack at 0 stays in sight until remove_fallen().
+func show_total_hp(unit_id: int, total_hp: int) -> void:
+	var creature_hp := state.stacks[unit_id].type.hp
+	var shown := _shown[unit_id]
+	shown.count = ceili(float(total_hp) / creature_hp)
+	shown.top_hp = total_hp - maxi(shown.count - 1, 0) * creature_hp
+	_draw_unit(unit_id)
+
+
+func spend_shot(unit_id: int) -> void:
+	_shown[unit_id].shots -= 1
+	_draw_unit(unit_id)
+
+
+## The stack `unit_id` became two: `new_id` appears on `anchor`.
+func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_count: int) -> void:
+	add_unit(new_id)
+	var half := _shown[new_id]
+	half.anchor = anchor
+	half.count = new_count
+	half.top_hp = state.stacks[new_id].type.hp
+	half.shots = _shown[unit_id].shots
+	half.is_down = false
+	_shown[unit_id].count = count
+	_draw_unit(unit_id)
+	_draw_unit(new_id)
+
+
+func remove_fallen(unit_id: int) -> void:
+	_shown[unit_id].is_down = true
+	_draw_unit(unit_id)
+	settle(unit_id)
+
+
+static func shots_text(shots_left: int) -> String:
+	return "%d shots" % shots_left if shots_left > 0 else "no shots"
 
 
 func _show_names() -> void:
@@ -251,64 +331,146 @@ func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE,
 		_add_unit_highlight("Hit_%d" % unit_id, state.stacks[unit_id], HIT_COLOR)
 
 
-## A shot flying from one unit to another. It only shows: the damage is already dealt.
-func fire_projectile(from_id: int, to_id: int) -> MeshInstance3D:
+func _add_unit_highlight(node_name: String, stack: StackState, color: Color) -> void:
+	_add_highlight(node_name, footprint_center(stack.anchor, stack.type.size), 0.96 * stack.type.size * TILE,
+		color, 0.04)
+
+
+# --- Looks ----------------------------------------------------------------------------------
+
+## True while a unit walks. BattlePlayback.is_playing() covers every step.
+func is_animating() -> bool:
+	return not _moves.is_empty()
+
+
+## Walks a unit's look along a path of anchors (start first, as in the moved event). The node is already on
+## the last anchor (place_unit); its Visual starts at the first and steps to the node.
+func play_walk(unit_id: int, path: Array, seconds_per_tile: float) -> Tween:
+	var node: Node3D = unit_nodes.get(unit_id)
+	if node == null or path.size() < 2:
+		return null
+	_stop_walk(unit_id)
+	var visual := node.get_node("Visual") as Node3D
+	var size: int = state.stacks[unit_id].type.size
+	var goal := footprint_center(path[path.size() - 1], size)
+	visual.position = footprint_center(path[0], size) - goal
+	var tween := visual.create_tween()
+	for i in range(1, path.size()):
+		tween.tween_property(visual, "position", footprint_center(path[i], size) - goal, seconds_per_tile)
+	_moves[unit_id] = tween
+	tween.finished.connect(_on_walk_finished.bind(unit_id, tween))
+	return tween
+
+
+## Leans towards the target. The tween ends when the blow lands; going back does not hold anything up.
+func play_strike(unit_id: int, target_id: int, seconds: float) -> Tween:
+	if not unit_nodes.has(unit_id) or not unit_nodes.has(target_id):
+		return null
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	var tween := _new_pose(unit_id)
+	var rest := body.position
+	var direction := unit_nodes[unit_id].position.direction_to(unit_nodes[target_id].position)
+	tween.tween_property(body, "position", rest + direction * LUNGE, seconds) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.finished.connect(func() -> void:
+		var back := body.create_tween()
+		back.tween_property(body, "position", rest, timing.recover)
+		_poses[unit_id] = back)
+	return tween
+
+
+## A shot flying from one unit to another. The tween ends when it lands.
+func play_shot(from_id: int, to_id: int, seconds: float) -> Tween:
+	if not unit_nodes.has(from_id) or not unit_nodes.has(to_id):
+		return null
 	var node := MeshInstance3D.new()
 	node.name = "Projectile_%d_%d" % [from_id, _effects_root.get_child_count()]
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.22
 	mesh.height = 0.44
 	node.mesh = mesh
-	var material := _flat_material(PROJECTILE_COLOR)
-	node.material_override = material
+	node.material_override = _flat_material(PROJECTILE_COLOR)
 	_effects_root.add_child(node)
+	_projectiles.append(node)
 	var from := _chest(from_id)
 	var to := _chest(to_id)
 	node.position = from
 	var rise := 0.18 * from.distance_to(to)
 	var tween := node.create_tween()
 	tween.tween_method(func(t: float) -> void:
-		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * rise, 0.0), 0.0, 1.0, PROJECTILE_SECONDS)
-	tween.tween_callback(node.queue_free)
-	return node
+		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * rise, 0.0), 0.0, 1.0, seconds)
+	tween.finished.connect(clear_projectiles)
+	return tween
+
+
+func play_hit(unit_id: int, seconds: float) -> Tween:
+	return _play_scale(unit_id, HIT_SCALE, seconds)
+
+
+func play_cast(unit_id: int, seconds: float) -> Tween:
+	return _play_scale(unit_id, CAST_SCALE, seconds)
+
+
+## The new half leaps out of the old one onto its own place.
+func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
+	if not _shown.has(unit_id) or not _shown.has(new_id):
+		return null
+	return play_walk(new_id, [_shown[unit_id].anchor, _shown[new_id].anchor], seconds)
+
+
+## Falls over, away from the other army. The unit is still in sight afterwards: see remove_fallen().
+func play_death(unit_id: int, seconds: float) -> Tween:
+	if not unit_nodes.has(unit_id):
+		return null
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	var stack: StackState = state.stacks[unit_id]
+	var tween := _new_pose(unit_id).set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_property(body, "rotation:z", PI * 0.5 if stack.side == Ids.SIDE_HERO else -PI * 0.5, seconds)
+	tween.tween_property(body, "position:y", capsule_diameter(stack.type.size) * 0.5, seconds)
+	return tween
+
+
+## Stops whatever a unit is playing and stands it upright on its place. Does nothing for an unknown unit.
+func settle(unit_id: int) -> void:
+	if not unit_nodes.has(unit_id):
+		return
+	_stop_walk(unit_id)
+	(unit_nodes[unit_id].get_node("Visual") as Node3D).position = Vector3.ZERO
+	_new_pose(unit_id).kill()
+	_poses.erase(unit_id)
+
+
+func clear_projectiles() -> void:
+	for node in _projectiles:
+		node.queue_free()
+	_projectiles.clear()
+
+
+## Changes the body's shape and back.
+func _play_scale(unit_id: int, shape: Vector3, seconds: float) -> Tween:
+	if not unit_nodes.has(unit_id):
+		return null
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	var tween := _new_pose(unit_id)
+	tween.tween_property(body, "scale", shape, seconds * 0.35).set_ease(Tween.EASE_OUT)
+	tween.tween_property(body, "scale", Vector3.ONE, seconds * 0.65).set_ease(Tween.EASE_IN)
+	return tween
+
+
+## A tween for a unit's body, which starts from its upright pose.
+func _new_pose(unit_id: int) -> Tween:
+	if _poses.has(unit_id):
+		_poses[unit_id].kill()
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	body.transform = Transform3D(Basis.IDENTITY,
+		Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.5, 0.0))
+	_poses[unit_id] = body.create_tween()
+	return _poses[unit_id]
 
 
 func _chest(unit_id: int) -> Vector3:
-	var stack: StackState = state.stacks[unit_id]
-	return footprint_center(stack.anchor, stack.type.size) \
-		+ Vector3(0.0, capsule_diameter(stack.type.size) * CAPSULE_ASPECT * 0.65, 0.0)
-
-
-func _add_unit_highlight(node_name: String, stack: StackState, color: Color) -> void:
-	_add_highlight(node_name, footprint_center(stack.anchor, stack.type.size), 0.96 * stack.type.size * TILE,
-		color, 0.04)
-
-
-func is_animating() -> bool:
-	return not _moves.is_empty()
-
-
-## Walks a unit's look along a path of anchors (start first, as in the moved event). The node is already on
-## the last anchor (sync_units); its Visual starts at the first and steps to the node.
-func animate_move(unit_id: int, path: Array) -> void:
-	var node: Node3D = unit_nodes.get(unit_id)
-	if node == null or path.size() < 2:
-		return
-	if _moves.has(unit_id):
-		_moves[unit_id].kill()
-		_moves.erase(unit_id)
-	var visual := node.get_node("Visual") as Node3D
-	if not animate:
-		visual.position = Vector3.ZERO
-		return
-	var size: int = state.stacks[unit_id].type.size
-	var goal := footprint_center(path[path.size() - 1], size)
-	visual.position = footprint_center(path[0], size) - goal
-	var tween := create_tween()
-	for i in range(1, path.size()):
-		tween.tween_property(visual, "position", footprint_center(path[i], size) - goal, STEP_SECONDS)
-	_moves[unit_id] = tween
-	tween.finished.connect(_on_move_finished.bind(unit_id, tween))
+	return unit_nodes[unit_id].position \
+		+ Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.65, 0.0)
 
 
 ## Overlays for a turn: a plate under the active unit, one per tile in `reachable`, one under each
@@ -346,12 +508,12 @@ func show_floating_text(unit_id: int, text: String, color: Color) -> Label3D:
 	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, 128, color)
 	_effects_root.add_child(label)
 	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + 1.2
-	var start := footprint_center(stack.anchor, stack.type.size) + Vector3(0.0, height, 0.0)
+	var start := unit_nodes[unit_id].position + Vector3(0.0, height, 0.0)
 	label.position = start
 	var tween := label.create_tween().set_parallel(true)
-	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), FLOAT_SECONDS)
-	tween.tween_property(label, "modulate:a", 0.0, FLOAT_SECONDS).set_ease(Tween.EASE_IN)
-	tween.tween_property(label, "outline_modulate:a", 0.0, FLOAT_SECONDS).set_ease(Tween.EASE_IN)
+	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), timing.float_text)
+	tween.tween_property(label, "modulate:a", 0.0, timing.float_text).set_ease(Tween.EASE_IN)
+	tween.tween_property(label, "outline_modulate:a", 0.0, timing.float_text).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(label.queue_free)
 	return label
 
@@ -400,9 +562,16 @@ func _add_highlight(node_name: String, at: Vector3, width: float, color: Color, 
 	_highlights_root.add_child(node)
 
 
-func _on_move_finished(unit_id: int, tween: Tween) -> void:
+func _on_walk_finished(unit_id: int, tween: Tween) -> void:
 	if _moves.get(unit_id) == tween:
-		_moves.erase(unit_id)
+		_stop_walk(unit_id)
+
+
+func _stop_walk(unit_id: int) -> void:
+	if not _moves.has(unit_id):
+		return
+	_moves[unit_id].kill()
+	_moves.erase(unit_id)
 	if _moves.is_empty():
 		animations_finished.emit()
 
@@ -491,7 +660,7 @@ func _add_unit_node(unit_id: int) -> void:
 		visual.add_child(badge)
 
 	if stack.type.is_ranged():
-		var shots := _label("Shots", shots_text(stack), 56, PROJECTILE_COLOR)
+		var shots := _label("Shots", shots_text(stack.shots_left), 56, PROJECTILE_COLOR)
 		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
 		visual.add_child(shots)
 
