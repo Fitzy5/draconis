@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/cart.tscn"
+position = Vector3(0.15, 0, -0.3)
+turn = Vector3(0, 75, 0)
+scale = Vector3(1.35, 1.35, 1.35)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/cage.tscn"
+position = Vector3(0.15, 0.33, -0.3)
+turn = Vector3(0, 75, 0)
+scale = Vector3(1.25, 1.25, 1.25)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_red.gltf"
+position = Vector3(0.62, 0, -0.55)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+unit = &"swordsman"
+position = Vector3(0.62, 0, 0.4)
+turn = Vector3(0, 20, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/characters/Rogue_Hooded.glb"
+animation = &"Sit_Floor_Idle"
+position = Vector3(0.1, 0.36, -0.28)
+scale = Vector3(0.25, 0.25, 0.25)
+tint = Color(0.7, 0.7, 0.75, 1)
+
+[resource]
+script = ExtResource("1")
+id = &"prison_wagon"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(2, 1.8)
+ground_color = Color(0.4, 0.22, 0.17, 1)
+enemy_position = Vector3(-0.4, 0, 0.45)
+enemy_turn = -15
+enemy_scale = 0.95

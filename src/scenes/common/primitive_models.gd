@@ -102,6 +102,21 @@ static func base_ring(color: Color, radius: float = 0.4) -> MeshInstance3D:
 	return ring
 
 
+## A flat oval of ground, `size` wide and deep, just above the map's own.
+static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.47
+	disc.bottom_radius = 0.5
+	disc.height = 0.05
+	disc.radial_segments = 14
+	disc.rings = 0
+	var patch := _part(disc, color, Vector3.ZERO)
+	patch.name = "Ground"
+	patch.scale = Vector3(size.x, 1.0, size.y)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return patch
+
+
 ## A flag on a pole; the cloth has the given colour.
 static func flag(color: Color) -> Node3D:
 	var model := Node3D.new()

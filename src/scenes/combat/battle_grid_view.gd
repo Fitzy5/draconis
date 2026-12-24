@@ -25,6 +25,9 @@ const NO_UNIT := -1
 const SOUND_COUNTER := &"counter" ## A retaliation, on top of its swing and hit.
 const SOUND_DEFEND := &"defend"
 const SOUND_SPLIT := &"wolf_split"
+const SOUND_CAST_PLAYER := &"cast_player" ## Any card or ability, before the sounds of its SpellLook.
+const SOUND_CAST_ENEMY := &"cast_enemy"
+const SOUND_STATUS_ENDS := &"status_ends"
 ## Look [PLACEHOLDER].
 const PLAYER_COLOR := Color(0.2, 0.4, 0.95)
 const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
@@ -314,20 +317,27 @@ func add_status(unit_id: int, kind: StringName, look_id: StringName) -> void:
 	_show_statuses(unit_id)
 
 
-func remove_status(unit_id: int, kind: StringName) -> void:
+## False when the unit showed no such status.
+func remove_status(unit_id: int, kind: StringName) -> bool:
 	var worn: Dictionary = _statuses.get(unit_id, {})
 	if not worn.has(kind):
-		return
+		return false
 	var marker: Node = worn[kind]
 	marker.get_parent().remove_child(marker)
 	marker.queue_free()
 	worn.erase(kind)
 	_show_statuses(unit_id)
+	return true
 
 
 func clear_statuses(unit_id: int) -> void:
 	for kind: StringName in (_statuses.get(unit_id, {}) as Dictionary).keys():
 		remove_status(unit_id, kind)
+
+
+## A buff or debuff ran out.
+func play_status_end() -> void:
+	_play_sound(SOUND_STATUS_ENDS)
 
 
 ## The block of a defending unit, where its pack has one, and its sound.
@@ -700,6 +710,7 @@ func play_spell(caster_id: int, look: SpellLook, targets: Array[int], target_id:
 		area_size: int, seconds: float) -> Tween:
 	if not unit_nodes.has(caster_id):
 		return null
+	_play_sound(SOUND_CAST_PLAYER if state.stacks[caster_id].side == Ids.SIDE_HERO else SOUND_CAST_ENEMY)
 	if look == null:
 		return _play_scale(caster_id, CAST_SCALE, seconds)
 	var tween := _new_pose(caster_id)
@@ -740,19 +751,24 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 		hit = [target_id]
 	var shot := Visuals.shared().projectiles.get_by_id(look.projectile) as ProjectileLook
 	var from := _chest(caster_id)
+	var land_sound := look.get_land_sound(shot)
+	_play_sound(look.get_launch_sound(shot))
 	match look.delivery:
 		SpellLook.DELIVERY_CASTER:
 			_spawn_spell_effect(look.effect, from, look.color, CRIT_EFFECT_SCALE)
+			_play_sound(land_sound)
 		SpellLook.DELIVERY_TARGET:
 			for id in hit:
 				_spawn_spell_effect(look.effect, _chest(id), look.color)
+			_play_sound(land_sound)
 		SpellLook.DELIVERY_PROJECTILE:
 			for id in hit:
-				_spell_shot(shot, look, from, _chest(id))
+				_spell_shot(shot, look, from, _chest(id), land_sound)
+				land_sound = &"" # only the first one lands with a sound
 		SpellLook.DELIVERY_CHAIN:
 			var last := from
 			for i in hit.size():
-				_spell_shot(shot, look, last, _chest(hit[i]), CHAIN_GAP * i)
+				_spell_shot(shot, look, last, _chest(hit[i]), land_sound, CHAIN_GAP * i)
 				last = _chest(hit[i])
 		SpellLook.DELIVERY_SKY:
 			for id in hit:
@@ -760,7 +776,9 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 				for i in count:
 					var spread := Vector3.ZERO if count == 1 \
 						else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count) * 0.45
-					_spell_shot(shot, look, _chest(id) + spread + SKY, _chest(id) + spread, 0.05 * i, FALL_SECONDS)
+					_spell_shot(shot, look, _chest(id) + spread + SKY, _chest(id) + spread, land_sound, 0.05 * i,
+						FALL_SECONDS)
+					land_sound = &""
 		SpellLook.DELIVERY_AREA, SpellLook.DELIVERY_CONE:
 			@warning_ignore("integer_division")
 			var corner := target_tile - Vector2i.ONE * (area_size / 2)
@@ -771,14 +789,16 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 					continue
 				var at := tile_to_world(tile) + Vector3(0.0, 0.4, 0.0)
 				if look.delivery == SpellLook.DELIVERY_CONE:
-					_spell_shot(shot, look, from, at, 0.015 * i)
+					_spell_shot(shot, look, from, at, land_sound, 0.015 * i)
 				else:
-					_spell_shot(shot, look, at + SKY, at, 0.04 * ((i * 4) % (area_size * area_size)), FALL_SECONDS)
+					_spell_shot(shot, look, at + SKY, at, land_sound, 0.04 * ((i * 4) % (area_size * area_size)),
+						FALL_SECONDS)
+				land_sound = &""
 
 
 ## One thing of a spell on its way: what the projectile bursts into (else the spell's effect) appears where it lands.
-func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vector3, delay := 0.0,
-		seconds := 0.0) -> void:
+func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vector3, land_sound: StringName,
+		delay := 0.0, seconds := 0.0) -> void:
 	var node := PROJECTILE_SCENE.instantiate() as Projectile
 	node.name = "Projectile_spell_%d" % _effects_root.get_child_count()
 	node.setup(shot, from, to)
@@ -796,6 +816,7 @@ func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vecto
 			_spawn_effect(shot.burst, to)
 		else:
 			_spawn_spell_effect(look.effect, to, look.color)
+		_play_sound(land_sound)
 		_projectiles.erase(node)
 		node.queue_free())
 

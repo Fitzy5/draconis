@@ -8,3 +8,4 @@ id = &"quick_draw"
 delivery = &"caster"
 effect = "res://src/scenes/combat/effects/spell_flash.tscn"
 color = Color(1, 0.95, 0.7, 1)
+land_sound = &"quick_draw"

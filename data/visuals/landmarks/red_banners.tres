@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_red.gltf"
+position = Vector3(-0.45, 0, 0)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.4, 4.6, 2.8)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_red.gltf"
+position = Vector3(0.45, 0, 0)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.4, 4.6, 2.8)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(-0.5, 0.015, 0.08)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0.42, 0.015, 0.08)
+turn = Vector3(0, 60, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[resource]
+script = ExtResource("1")
+id = &"red_banners"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4")])
