@@ -121,7 +121,7 @@ func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 		Ids.OBJECT_ENEMY_GROUP: ["", "Victory gives"],
 		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "dungeon"],
 		Ids.OBJECT_CARD_PICKUP: ["Card pedestal", "Holds the card "],
-		Ids.OBJECT_TOWN: ["Your base", "Recruit"],
+		Ids.OBJECT_TOWN: ["Lantern Company camp", "Recruit"],
 	}
 	for type: StringName in expected:
 		await _hover_object(_first(type))

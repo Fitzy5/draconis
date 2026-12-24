@@ -61,6 +61,8 @@ const EMBER := "ember"
 @export var wall_broken_model := "" ## Every fourth piece, when set.
 @export var wall_height := 2.4
 @export var wall_tint := Color.WHITE
+## For a wall of houses: half their depth. They stand this much further back; posts, banners and torches go in front.
+@export var wall_depth := 0.0
 ## Along the back wall, evenly spaced: pillars, towers or banners.
 @export var post_model := ""
 @export var post_height := 2.8
@@ -180,7 +182,8 @@ func _add_obstacles(tile: float, blocked: Array[Vector2i]) -> void:
 
 ## Walls behind the grid and along its two sides; the front stays open for the camera.
 func _add_walls() -> void:
-	var box := area.grow(EDGE_GAP + 0.6)
+	var box := area.grow(EDGE_GAP + 0.6 + wall_depth)
+	var face := area.grow(EDGE_GAP + 0.6)
 	var width := _bounds(wall_model).size.x * wall_height / _bounds(wall_model).size.y
 	var front := area.end.y
 	_wall_run(Vector2(box.position.x, box.position.y), Vector2(box.end.x, box.position.y), width, 0.0)
@@ -188,22 +191,22 @@ func _add_walls() -> void:
 	_wall_run(Vector2(box.end.x, box.position.y), Vector2(box.end.x, front), width, -PI * 0.5)
 	var posts := 4
 	for i in posts + 1:
-		var x := lerpf(box.position.x, box.end.x, float(i) / posts)
+		var x := lerpf(face.position.x, face.end.x, float(i) / posts)
 		if post_model != "":
 			var size := post_height / _bounds(post_model).size.y
-			_put(post_model, post_tint, Vector2(x, box.position.y + 0.2), size, 0.0)
+			_put(post_model, post_tint, Vector2(x, face.position.y + 0.2), size, 0.0)
 		if i == posts:
 			break
-		var between := lerpf(box.position.x, box.end.x, (i + 0.5) / posts)
+		var between := lerpf(face.position.x, face.end.x, (i + 0.5) / posts)
 		if banner_model != "":
 			var size := wall_height * 0.7 / _bounds(banner_model).size.y
-			_put(banner_model, Color.WHITE, Vector2(between, box.position.y + 0.45), size, 0.0)
+			_put(banner_model, Color.WHITE, Vector2(between, face.position.y + 0.45), size, 0.0)
 	if torch_model == "":
 		return
 	for i in [1, 3]:
-		_add_torch(Vector2(lerpf(box.position.x, box.end.x, i / 4.0), box.position.y + 0.5), 0.0)
-	_add_torch(Vector2(box.position.x + 0.5, area.get_center().y), PI * 0.5)
-	_add_torch(Vector2(box.end.x - 0.5, area.get_center().y), -PI * 0.5)
+		_add_torch(Vector2(lerpf(face.position.x, face.end.x, i / 4.0), face.position.y + 0.5), 0.0)
+	_add_torch(Vector2(face.position.x + 0.5, area.get_center().y), PI * 0.5)
+	_add_torch(Vector2(face.end.x - 0.5, area.get_center().y), -PI * 0.5)
 
 
 func _wall_run(from: Vector2, to: Vector2, width: float, turn: float) -> void:
@@ -229,7 +232,7 @@ func _add_torch(point: Vector2, turn: float) -> void:
 
 ## Drops `spec[0]` copies of a model around the grid. Low things may stand in front of it, kept small there.
 func _scatter(model: String, spec: Array, all_sides: bool) -> void:
-	var keep := area.grow(EDGE_GAP + (1.4 if wall_model != "" and not all_sides else 0.0))
+	var keep := area.grow(EDGE_GAP + (1.4 + wall_depth * 2.0 if wall_model != "" and not all_sides else 0.0))
 	var reach := area.grow(SCATTER_REACH)
 	var count: int = spec[0]
 	var placed := 0
