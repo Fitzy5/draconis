@@ -1722,7 +1722,7 @@ Every victory still gives gold and XP. The 1 to 2 random cards per win are repla
   equipment is paid for at the base (camilo, 2026-12-24). Crown of Stars and Dragon Lance are now normal finds [PROPOSAL]. Nothing left in a tier: the next lower one, then the higher ones.
 - Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
 - **Cards** are rolled by rarity (the level-up weights) from the cards that are in play at this stage of the game. Only
-  `Content.obtainable_cards()` count, so a switched-off spell never drops.
+  `Content.obtainable_cards()` count, so a basic spell (4f) never drops.
 - All rolls use the game's saved `Rng`. The castle gives no roll: it ends the game.
 
 ### 4d.6 Permanent passives [PROPOSAL]
