@@ -128,4 +128,5 @@ const UNIT_KINDS: Array[StringName] = [UNIT_KIND_CREATURE, UNIT_KIND_CHAMPION, U
 const TRAIT_FLYING := &"flying" # ignores walls and units on the way, must land on free tiles
 const TRAIT_MULTI_STRIKE := &"multi_strike" # a melee attack hits every adjacent enemy
 const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
-const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION]
+const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit and survives
+const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]

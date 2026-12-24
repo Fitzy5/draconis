@@ -33,6 +33,9 @@ extends Resource
 @export var cycle_cap_time: float = 0.0
 ## The most a unit ability can do is what its matching card does at this SP (4b.4.7, M10-T5).
 @export var ability_sp_cap: int = 0
+## Trait split: each of the two stacks gets this share of the creatures (0.66 = 10 become 7 and 7).
+@export var split_share: float = 0.0
+@export var split_min_count: int = 0 ## A stack with fewer creatures than this does not split.
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
@@ -189,7 +192,7 @@ func validate() -> PackedStringArray:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
 	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
 			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots"]:
+			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",
@@ -221,6 +224,8 @@ func validate() -> PackedStringArray:
 		if deploy_columns >= (get(field) as Vector2i).x:
 			problems.append("deploy_columns (%d) must leave room for the enemy on %s (%s)"
 				% [deploy_columns, field, get(field)])
+	if split_share <= 0.0 or split_share > 1.0:
+		problems.append("split_share must be above 0 and at most 1 (got %s)" % split_share)
 	if battle_gold_fraction < 0.0:
 		problems.append("battle_gold_fraction must not be negative (got %s)" % battle_gold_fraction)
 	if starter_commander.is_empty():
