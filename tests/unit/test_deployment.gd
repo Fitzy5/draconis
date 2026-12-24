@@ -1,6 +1,7 @@
 extends GutTest
 ## M11-T2: the Deployment layout, and the enemy group sizes it is fought against.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const MAP_PATH := "res://data/maps/overworld_01.json"
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
 
@@ -14,6 +15,7 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3)
+	AllChampions.add_to(_game, _content)
 
 
 func _deployment(arena: StringName = Ids.ARENA_OVERWORLD) -> Deployment:
@@ -98,6 +100,7 @@ func test_first_groups_are_weak_and_later_ones_harder() -> void:
 	# Overworld groups from the one nearest the start to the farthest by walking cost. This is the phase 2 map, sized
 	# against the starter army; the road map is sized against the army expected at each guard (test_road_map.gd).
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3, OverworldMapData.load_file(MAP_PATH))
+	AllChampions.add_to(_game, _content)
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:

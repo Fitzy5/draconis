@@ -395,6 +395,7 @@ func test_every_card_of_the_pool_finds_a_use():
 		var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(15 if far else 6, 5), 10], [Vector2i(9, 5), 10]], COMMANDER, [],
 			[id, id, id, id, id, id])
 		battle.deal_damage(battle.stacks[2], 30)
+		battle.deck.energy = 9 # enough for any card
 		var choice := BattleAI.choose_card(battle)
 		assert_false(choice.is_empty(), String(id))
 		if not choice.is_empty():

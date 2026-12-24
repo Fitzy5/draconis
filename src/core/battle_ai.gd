@@ -68,8 +68,8 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 ## The next card the commander should play now: {"instance_id": int, "target_id": int, "target_tile": Vector2i}, the
 ## arguments of BattleState.play_card(). {} when no card is worth playing or none can be played (not the
 ## commander's turn, no card left to play this turn, commander down, battle over). One card at a time, because each
-## one changes the battle: play it and ask again. It takes the card with the most value, whatever it costs: the
-## number of cards is what is short, not the energy (ties: cheaper, then lower instance id). Drawing comes last,
+## one changes the battle: play it and ask again. It takes the card with the most value it can pay for and never saves
+## energy for a later turn [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
 ## and only while the deck has cards the next hand would not hold anyway.
 static func choose_card(battle: BattleState) -> Dictionary:
 	if battle == null:
@@ -409,13 +409,13 @@ class View:
 		if stack.has_modifier(kind):
 			return 0.0
 		var stat := BattleCards.changed_stat(definition)
-		var add := definition.amount
 		var turns := definition.duration_turns
 		if stat == Ids.STAT_DAMAGE_PCT:
-			return turns * threat(stack) * add / 100.0 if _is_engaged(stack) else 0.0
+			return turns * threat(stack) * definition.amount / 100.0 if _is_engaged(stack) else 0.0
 		if not Ids.STACK_STATS.has(stat):
 			return 0.0
-		var after := stack.get_stat_with(stat, kind, add)
+		var after := stack.get_stat_with(stat, kind, BattleCards.status_add(definition),
+			BattleCards.status_mult(definition))
 		match stat:
 			Ids.STAT_ATK:
 				return turns * (_best_hit(stack, after) - threat(stack)) if _is_engaged(stack) else 0.0

@@ -5,6 +5,7 @@ extends GutTest
 ## files return an error (never a crash, never a push_error). Files go to a test folder under user://,
 ## except one test that checks the real user://saves/slot_N.json path and removes its file afterwards.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const TEST_DIR := "user://test_saves_m7"
 ## A real save written by the last version 1 build (new game, one day ended, a hurt hero).
@@ -37,6 +38,7 @@ func _remove_dir(dir: String) -> void:
 func _new_game(seed_value: int = SEED) -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
 	assert_not_null(game, "new game builds")
+	AllChampions.add_to(game, _content)
 	return game
 
 
@@ -92,7 +94,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.collection.unequip(5)
 	game.collection.equip(5) # equip order now differs from instance order
 	game.collection.unequip(1)
-	assert_eq(game.collection.slot_card(4, &"mage", _content.rules.champion_card_slots), true, "a card slotted on a champion")
+	assert_eq(game.collection.slot_card(4, &"cleric", _content.rules.champion_card_slots), true, "a card slotted on a champion")
 	# Army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
 	game.army.set_creature_count(&"swordsman", 17)
 	game.army.remove_stack(&"bowman")
@@ -509,7 +511,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 		match key:
 			"army":
 				assert_eq(loaded.army.find_stack(&"bowman").count, 20, "starter army")
-				assert_eq(loaded.army.get_champion(&"mage").get_total_hp(), 60, "champions at full HP")
+				assert_eq(loaded.army.get_champion(&"cleric").get_total_hp(), 90, "the starter champion at full HP")
 				assert_eq(loaded.commander.level, 3, "commander kept")
 			"commander":
 				assert_eq([loaded.commander.level, loaded.commander.current_hp], [1, 250], "a new commander")

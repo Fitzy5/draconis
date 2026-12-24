@@ -141,9 +141,9 @@ func test_new_commander_has_the_starting_numbers():
 	assert_eq(commander.get_max_hp(_rules), 250)
 
 
-func test_max_energy_is_3_plus_half_of_knowledge_rounded_down():
+func test_max_energy_is_5_plus_half_of_knowledge_rounded_down():
 	var commander := _commander()
-	for pair: Array in [[0, 3], [1, 3], [2, 4], [3, 4], [5, 5], [8, 7]]:
+	for pair: Array in [[0, 5], [1, 5], [2, 6], [3, 6], [5, 7], [8, 9]]:
 		commander.knowledge = pair[0]
 		assert_eq(commander.get_max_energy(_rules), pair[1], "KN %d" % pair[0])
 
@@ -848,7 +848,7 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 	assert_eq([rules.get_deploy_slots(OVERWORLD), rules.get_deploy_slots(DUNGEON), rules.deploy_columns,
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
-		rules.energy_base, rules.energy_per_knowledge], [2, 2, 20, 3, 2])
+		rules.energy_base, rules.energy_per_knowledge], [2, 2, 20, 5, 2])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns", "max_dungeon_unit_size",
 			"energy_per_knowledge", "starter_commander"]:

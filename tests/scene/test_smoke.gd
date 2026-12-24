@@ -3,9 +3,9 @@ extends GutTest
 ## gets there, through the real scenes (GameManager, SceneRouter, PauseMenu, LevelUpMenu; scenes go under a
 ## test node):
 ##   main menu New Game -> move the party (two clicks) -> walk to the nearest gold and back to the base, days
-##   ending on the HUD button as needed -> buy Bowmen -> put a card in the Mage's slot -> walk into the nearest
+##   ending on the HUD button as needed -> buy Bowmen -> put a card in the Cleric's slot -> walk into the nearest
 ##   enemy group -> deploy (the Mage too) and Fight -> the battle is auto-played (on the commander's turn the
-##   card BattleAI would play is clicked in the hand, on the Mage's turn its slotted card is clicked, otherwise
+##   card BattleAI would play is clicked in the hand, on the Cleric's turn its slotted card is clicked, otherwise
 ##   BattleAI's choice for the active unit is sent as the player's clicks and keys; enemy turns are the view's
 ##   own AI) -> Continue -> level up, pick a card -> the next group is settled with Auto -> walk onto the dungeon
 ##   entrance -> walk (real physics) down the corridor into the Pillar Room enemies -> dungeon battle auto-played
@@ -14,14 +14,14 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261218
+const SEED := 20261219
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
 const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_PLAYER_TURNS := 600
-const CHAMPION := &"mage" ## Gets CHAMPION_CARD in a slot and is deployed in every battle.
-const CHAMPION_CARD := &"fire_bolt"
+const CHAMPION := &"cleric" ## Gets CHAMPION_CARD in a slot and is deployed in every battle.
+const CHAMPION_CARD := &"weaken"
 const RECRUIT := &"bowman"
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
@@ -162,7 +162,7 @@ func _slot_champion_card() -> void:
 	assert_true(hud.army_screen.visible, "the Army button opens the panel")
 	var instance_id: int = hud.army_screen.get_card_row(CHAMPION_CARD).get_meta("instance_id")
 	assert_true(hud.army_screen.slot(CHAMPION, instance_id), "the card goes in the slot")
-	assert_eq(game.collection.get_slotted(CHAMPION), [instance_id] as Array[int])
+	assert_true(game.collection.get_slotted(CHAMPION).has(instance_id), "beside the card it starts with")
 	hud.army_button.pressed.emit()
 
 
@@ -245,11 +245,12 @@ func _play_champion_card(view: BattleView) -> bool:
 		if state.is_champion_card_played(instance_id) or targets.is_empty():
 			continue
 		var target := state.stacks[targets[0]]
-		var hp := target.get_total_hp()
 		view.abilities.refresh()
 		view.abilities.get_card_button(instance_id).pressed.emit()
 		view.battle_input.unit_picked.emit(target.unit_id)
-		assert_lt(target.get_total_hp(), hp, "the Mage's %s hit" % CHAMPION_CARD)
+		var last_card: Dictionary = state.event_log.filter(func(event: Dictionary) -> bool:
+			return event["type"] == BattleState.EVENT_CARD_PLAYED)[-1]
+		assert_eq([last_card["instance_id"], last_card["target_id"]], [instance_id, target.unit_id], "the Cleric cast it")
 		_champion_cards_played += 1
 		return true
 	return false
@@ -332,9 +333,9 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")
 	var game := GameManager.game
-	assert_eq([game.army.stacks.size(), game.army.champions.size()], [3, 6])
+	assert_eq([game.army.stacks.size(), game.army.champions.size()], [3, 1])
 	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
-	assert_eq(game.collection.size(), 10)
+	assert_eq(game.collection.size(), 11)
 	assert_eq(game.rng.get_seed(), SEED)
 	var start_tile := game.overworld.get_party_tile()
 
@@ -352,7 +353,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.overworld.get_party_tile(), step, "second click moves")
 	assert_lt(game.overworld.stamina, float(full_day), "stamina spent")
 
-	# Gold, recruits, and a card for the Mage.
+	# Gold, recruits, and a card for the Cleric.
 	await _recruit_at_base()
 	_slot_champion_card()
 
@@ -370,11 +371,11 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
-	assert_gt(game.collection.size(), 10, "cards looted")
+	assert_gt(game.collection.size(), 11, "cards looted")
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.level, 1, "the first victory is worth a level")
 	assert_gt(_cards_played, 0, "the commander cast spells")
-	assert_gt(_champion_cards_played, 0, "the Mage cast its own")
+	assert_gt(_champion_cards_played, 0, "the Cleric cast its own")
 
 	# The next group, settled with Auto.
 	group = _nearest_group()

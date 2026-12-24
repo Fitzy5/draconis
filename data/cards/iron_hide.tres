@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"iron_hide"
 display_name = "Iron Hide"
-description = "+4 DEF to an ally for 3 of its turns."
+description = "Raise an ally's defense by 40% for 3 of its turns."
 cost = 1
-tier = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"ally"
-amount = 4
+amount = 40
 stat = &"def"
+is_percent = true
 duration_turns = 3

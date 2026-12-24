@@ -9,7 +9,7 @@ const HP_SHORT := "%d/%d HP"
 ## One active buff or debuff.
 class EffectLine:
 	extends RefCounted
-	var text: String ## "ATK +4", "Damage -20%", "Defend: DEF x1.5".
+	var text: String ## "ATK +4", "DEF -30%", "Damage -20%", "Defend: DEF x1.5".
 	var duration: String ## How long it still lasts, in the unit's own turns.
 	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
@@ -91,6 +91,8 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		for stat: StringName in effect.stats:
 			if stat == Ids.STAT_DAMAGE_PCT:
 				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
+			elif effect.kind != StatusEffects.DEFEND and effect.mult != 1.0:
+				parts.append("%s %+d%%" % [_short(stat), roundi((effect.mult - 1.0) * 100.0)])
 			elif effect.add != 0:
 				parts.append("%s %+d" % [_short(stat), effect.add])
 			else:

@@ -109,12 +109,14 @@ resistances and the stat blocks of those four (tier 1, size 1). The four have `w
 sold at the base. `tests/unit/test_unit_roster.gd` repeats every number, so a change here must change that table too.
 
 Starter army (`RulesConfig`): `starter_army` (Dictionary creature id -> count, 1 to `army_max_stacks`
-entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty). `Content.load_default()`
-also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`.
+entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty);
+`starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
+also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
+and that every starter card is obtainable.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
-One card has exactly one effect [PLACEHOLDER]. Every field except `cost`, `tier` and `rarity` lives in the
+One card has exactly one effect [PLACEHOLDER]. Every field except `cost`, `tier`, `rarity` and `is_obtainable` lives in the
 shared base class `EffectData`, which unit abilities use too (see "Abilities" below).
 
 | Field | Type | Meaning | Rule |
@@ -125,11 +127,13 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `cost` | int | energy to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
+| `is_obtainable` | bool | false = switched off: it still loads and works, but nothing gives it out. New games, level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
 | `target` | StringName | who it affects | depends on effect, table below |
 | `amount` | int | X | depends on effect, table below |
 | `per_sp` | int | added to X per point of SP (or a champion's MAG) | `damage` and `heal` only, 0 or more |
 | `stat` | StringName | stat changed | `modify_stat` only: `atk`, `def`, `mov`, `attack_range` or `ini` |
+| `is_percent` | bool | `amount` is a percentage of the stat, base plus gear: 40 = x1.4, -40 = x0.6 | `modify_stat` only; `amount` above -100 |
 | `duration_turns` | int | how many of the affected unit's own turns it lasts | `modify_stat`, `modify_initiative` and `damage_pct`: at least 1 |
 | `damage_type` | StringName | damage type | `damage` only: `physical`, `fire`, `ice` or `lightning` |
 | `area_size` | int | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` |
@@ -138,7 +142,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 
 | Effect | Allowed targets | What it does (`BattleCards`) |
 |---|---|---|
-| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | +X to `stat`; X not 0 (negative = debuff) |
+| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | +X to `stat`, or +X% with `is_percent`; X not 0 (negative = debuff) |
 | `modify_initiative` | same four | +X INI; the timeline rescales the wait at once |
 | `damage_pct` | same four | attacks and retaliations deal X% more (negative: less, above -100) |
 | `act_now` | `ally` | the unit acts next; no `amount` |
@@ -177,7 +181,8 @@ allowed_arenas = Array[StringName]([&"overworld"])
 ### Champion cards (M10-T9, ROADMAP 4b.4.13)
 
 Any card can go in a champion's slot (`champion_card_slots`, 2 each); it is then not in the commander's deck. The champion
-plays it as its action, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability), once per cycle.
+plays it as its action, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability). It is
+back after as many cycles as it costs, at least 1.
 A draw card makes the commander's next hand bigger, so it is refused once the commander is down [PLACEHOLDER].
 
 ## Abilities: `AbilityData` (`data/abilities/*.tres`)
@@ -185,7 +190,7 @@ A draw card makes the commander's next hand bigger, so it is refused once the co
 A unit ability is an action a unit takes on its turn instead of attacking (it ends the turn). It uses the effect
 fields of a card with the same rules, plus:
 
-- no `cost`, `tier` or `rarity`: abilities need no energy;
+- no `cost`, `tier`, `rarity` or `is_obtainable`: abilities need no energy;
 - `effect = draw` is not allowed (only the commander's cards draw cards);
 - `ally` / `enemy` are seen from the user's side, so an enemy can use the same ability against the player;
 - no range: an ability reaches any unit on the grid [PLACEHOLDER];
@@ -228,10 +233,10 @@ that added them:
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
 | M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
-| M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
+| M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (5), `energy_per_turn` (2), `energy_per_knowledge` (2) (energy builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2), `hand_size_level_step` (2: one more card on levels 2, 4, 6, ...) (4b.4.4) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
@@ -256,8 +261,8 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names 
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
 Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
-one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` is legal but no item uses it: it only raises energy,
-which limits nothing with one spell per turn.
+one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` (energy at the start of a
+battle, and the most that can be saved up) is legal but no item uses it yet.
 
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.

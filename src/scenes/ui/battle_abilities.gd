@@ -4,7 +4,7 @@ extends AbilityBar
 ## Using one is the unit's action. An ability for a whole side is used on click; one aimed at a unit or a
 ## square is picked, then pointed like a card (BattleHand). On a champion's turn its slotted cards are listed
 ## under the abilities (M11-T6): playing one is the champion's action too, with its MAG, and one already played
-## in this cycle is greyed out. It only calls BattleState.
+## is greyed out until it is back. It only calls BattleState.
 
 var view: BattleView
 var selected := &"" ## Ability waiting for its target.
@@ -45,7 +45,8 @@ func refresh() -> void:
 			var uses := unit.get_uses_left(ability.id)
 			filled.display_name = "%s  (%d left)" % [ability.display_name, uses]
 			if ability.amount != 0:
-				filled.description = "Now %d. %s" % [absi(filled.amount), ability.description]
+				filled.description = "Now %d%s. %s" % [absi(filled.amount), "%" if ability.is_percent else "",
+					ability.description]
 			abilities.append(filled)
 			var reason := _reason(unit, ability)
 			if reason.is_empty():
@@ -222,7 +223,8 @@ func _play_card(instance_id: int, target_id := BattleCards.NO_TARGET, tile := Ba
 func _card_reason(unit: StackState, instance_id: int) -> String:
 	var state := view.state
 	if state.is_champion_card_played(instance_id):
-		return "Used this cycle: back once your whole army has had a turn"
+		var rounds := state.get_champion_card_wait(instance_id)
+		return "Used: back once your whole army has had %s" % ("a turn" if rounds == 1 else "%d turns" % rounds)
 	var card := state.get_champion_card(instance_id)
 	if not card.is_allowed_in(state.arena):
 		return "Not allowed here"

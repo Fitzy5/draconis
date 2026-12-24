@@ -275,7 +275,7 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var atk := archer.get_stat(Ids.STAT_ATK)
 	await _click(_view.battle_hand.get_card_button(battle_cry))
 	_view.battle_input.unit_picked.emit(archer.unit_id)
-	assert_eq(archer.get_stat(Ids.STAT_ATK), atk + 4)
+	assert_eq(archer.get_stat(Ids.STAT_ATK), roundi(atk * 1.4), "+40%")
 
 	await _turn_of(&"archer")
 	var button := _view.abilities.get_ability_button(&"volley")

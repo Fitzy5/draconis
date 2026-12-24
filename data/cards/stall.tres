@@ -12,3 +12,4 @@ tier = 3
 rarity = &"uncommon"
 effect = &"delay"
 target = &"enemy"
+is_obtainable = false

@@ -35,7 +35,8 @@ extends RefCounted
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
 ## 0, no gear, no progress on the road, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
-## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion;
+## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
+## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
 ## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an
 ## Rng without "state" starts at its seed. A file without "version" is read as the current version. A
@@ -500,6 +501,11 @@ class _Reader:
 		if next_instance <= highest:
 			errors.append("collection.next_instance %d must be above every instance id (%d)" % [next_instance, highest])
 		var slots := _read_slots(data, cards, state.army)
+		if not data.has("cards") and not data.has("slots"): # the starter cards, on the starter champions the army has
+			for instance_id in collection.get_instance_ids():
+				var owner := collection.get_slot_owner(instance_id)
+				if owner != &"" and state.army.get_champion(owner) != null:
+					slots[instance_id] = owner
 		if errors.is_empty():
 			collection.restore(cards, equipped, next_instance, slots)
 

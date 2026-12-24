@@ -11,7 +11,7 @@ const NO_TILE := BattleCards.NO_TILE
 
 # id: [effect, target, X at the cap (the card in 4b.4.6 / 4b.5 at SP 5), per_creature, uses]
 const STACK_ABILITIES := {
-	&"shield_wall_lesser": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 4, 1, 1], # Iron Hide: +4 DEF
+	&"shield_wall_lesser": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 40, 4, 1], # Iron Hide: +40% DEF
 	&"prayer_lesser": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 40, 2, 2], # Mend: 15 + 5 * 5
 	&"ember": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 30, 2, 2], # Fire Bolt: 10 + 4 * 5
 	&"static": [Ids.EFFECT_MODIFY_INITIATIVE, Ids.TARGET_ENEMY, -4, 1, 2], # Slow: -4 INI
@@ -19,7 +19,7 @@ const STACK_ABILITIES := {
 }
 # champion: [ability, X with its own MAG, uses]
 const CHAMPION_ABILITIES := {
-	&"knight": [&"shield_wall", 3, 1],
+	&"knight": [&"shield_wall", 40, 1],
 	&"archer": [&"volley", 7, 2], # 5 + 2 * MAG 1
 	&"cleric": [&"prayer", 23, 2], # 8 + 5 * MAG 3
 	&"shaman": [&"call_lightning", 22, 2], # 10 + 4 * MAG 3
@@ -170,7 +170,7 @@ func test_the_amount_scales_with_the_count_up_to_the_cap():
 			[&"ember", &"battle_mage", 14, 28], [&"ember", &"battle_mage", 15, 30], [&"ember", &"battle_mage", 16, 30],
 			[&"ember", &"battle_mage", 500, 30],
 			[&"prayer_lesser", &"acolyte", 10, 20], [&"prayer_lesser", &"acolyte", 19, 38], [&"prayer_lesser", &"acolyte", 21, 40],
-			[&"shield_wall_lesser", &"swordsman", 3, 3], [&"shield_wall_lesser", &"swordsman", 30, 4],
+			[&"shield_wall_lesser", &"swordsman", 3, 12], [&"shield_wall_lesser", &"swordsman", 30, 40],
 			[&"static", &"storm_shaman", 1, -1], [&"static", &"storm_shaman", 3, -3], [&"static", &"storm_shaman", 9, -4],
 			[&"fire_breath", &"dragon", 1, 15], [&"fire_breath", &"dragon", 2, 23]]:
 		assert_eq(BattleCards.ability_amount(_ability(case[0]), _stack(case[1], case[2]), _rules), case[3], str(case))
@@ -269,13 +269,13 @@ func test_prayer_brings_back_creatures_lost_in_this_battle():
 func test_shield_wall_covers_two_turns_of_the_ally():
 	var battle := _battle([_stack(&"swordsman", 30), _stack(&"bowman", 5)], [_stack(&"goblin", 5, ENEMY)])
 	var added := _of_type(_use(battle, 2, &"shield_wall_lesser", 3), BattleState.EVENT_STATUS_ADDED)[0]
-	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]], [3, &"def_up", 4, 2])
+	assert_eq([added["unit_id"], added["kind"], added["mult"], added["turns"]], [3, &"def_up", 1.4, 2])
 	var turns := 0
 	while battle.stacks[3].statuses.has_effect(&"def_up") and turns < 10:
 		_run_to(battle, 3)
 		if battle.stacks[3].statuses.has_effect(&"def_up"):
 			turns += 1
-			assert_eq(battle.stacks[3].get_stat(Ids.STAT_DEF), 7, "3 + 4")
+			assert_eq(battle.stacks[3].get_stat(Ids.STAT_DEF), 4, "3 x 1.4")
 		battle.apply_action(CombatAction.wait(3))
 	assert_eq(turns, 2)
 	assert_eq(battle.stacks[3].get_stat(Ids.STAT_DEF), 3)

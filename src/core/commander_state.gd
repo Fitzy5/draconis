@@ -10,7 +10,7 @@ var type: UnitTypeData ## Base stat block (kind commander). hp is the level-1 ma
 var level: int = 1
 var xp: int = 0 ## Total XP earned; HeroProgression compares it with the level thresholds.
 var spell_power: int = 0 ## SP earned by levels: scales commander card damage and healing. Read get_spell_power().
-var knowledge: int = 0 ## KN earned by levels: raises max energy. Read get_knowledge().
+var knowledge: int = 0 ## KN earned by levels: raises the energy in battle. Read get_knowledge().
 var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after a defeat.
 ## Level-up card offers not picked yet, oldest first, each an Array[StringName] of card ids (M12-T1). One per level,
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
@@ -52,9 +52,14 @@ func get_hand_size(rules: RulesConfig) -> int:
 	return rules.commander_start_hand_size + floori(float(level) / rules.hand_size_level_step)
 
 
-## Energy at the start of each of the commander's turns (4b.4.4): energy_base + floor(KN / energy_per_knowledge).
+## The most energy the commander can save up in a battle (4b.4.4): energy_base + floor(KN / energy_per_knowledge).
 func get_max_energy(rules: RulesConfig) -> int:
-	return rules.energy_base + floori(float(get_knowledge()) / rules.energy_per_knowledge)
+	return rules.energy_base + get_start_energy(rules)
+
+
+## Energy a battle starts with, before the first commander turn adds energy_per_turn: floor(KN / energy_per_knowledge).
+func get_start_energy(rules: RulesConfig) -> int:
+	return floori(float(get_knowledge()) / rules.energy_per_knowledge)
 
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
@@ -62,7 +67,7 @@ func get_spell_power() -> int:
 	return spell_power + gear.get_commander_bonus(Ids.STAT_SPELL_POWER)
 
 
-## KN with gear: what max energy, previews and the HUD use. `knowledge` stays the value earned by levels.
+## KN with gear: what energy, previews and the HUD use. `knowledge` stays the value earned by levels.
 func get_knowledge() -> int:
 	return knowledge + gear.get_commander_bonus(Ids.STAT_KNOWLEDGE)
 

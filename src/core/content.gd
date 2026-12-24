@@ -36,6 +36,8 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		if content.rules != null:
 			for problem in content.check_starter_units():
 				content.errors.append("%s: %s" % [rules_path, problem])
+			for problem in content.check_starter_cards():
+				content.errors.append("%s: %s" % [rules_path, problem])
 	if not gear_dir.is_empty():
 		content.gear.load_dir(gear_dir, GearData)
 		content.errors.append_array(content.gear.errors)
@@ -65,6 +67,32 @@ func check_starter_units() -> PackedStringArray:
 	if not _unit_is_kind(rules.starter_commander, Ids.UNIT_KIND_COMMANDER):
 		problems.append("starter_commander: '%s' is not a commander in the units catalog" % rules.starter_commander)
 	return problems
+
+
+## Problems with the cards a new game starts with (empty = fine): each must exist and be obtainable.
+func check_starter_cards() -> PackedStringArray:
+	var problems := PackedStringArray()
+	var ids := rules.starter_cards.duplicate()
+	for champion_id: StringName in rules.starter_champion_cards:
+		ids.append_array(rules.starter_champion_cards[champion_id])
+	for card_id: StringName in ids:
+		if not is_card_obtainable(card_id):
+			problems.append("starter cards: '%s' is not an obtainable card" % card_id)
+	return problems
+
+
+## The cards the game gives out now (CardData.is_obtainable), by id: level-up offers and loot pick from these.
+func obtainable_cards() -> Array[CardData]:
+	var result: Array[CardData] = []
+	for card: CardData in cards.get_all():
+		if card.is_obtainable:
+			result.append(card)
+	return result
+
+
+func is_card_obtainable(card_id: StringName) -> bool:
+	var card := cards.get_by_id(card_id) as CardData
+	return card != null and card.is_obtainable
 
 
 func _unit_is_kind(type_id: StringName, kind: StringName) -> bool:

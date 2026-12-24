@@ -58,8 +58,10 @@ extends Resource
 @export var battle_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon (4b.2, M10-T1).
 ## Creature type id -> count of a new game's army (4b.5). Ids must be creature files in data/units.
 @export var starter_army: Dictionary[StringName, int] = {}
-## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
+## Champion type ids a new game starts with (4b.4.13). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
+## Champion id -> card ids it starts with in its slots, on top of starter_cards.
+@export var starter_champion_cards: Dictionary[StringName, Array] = {}
 @export var champion_card_slots: int = 0 ## Cards one champion can hold (4b.4.13, M10-T9).
 @export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
@@ -69,7 +71,8 @@ extends Resource
 @export var commander_start_hand_size: int = 0 ## Cards a level-1 commander draws each turn (4b.4.4).
 @export var hand_size_level_step: int = 0 ## One more card in hand every this many levels (2 = levels 2, 4, 6, ...).
 @export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
-@export var energy_per_knowledge: int = 0 ## Points of KN for one more energy.
+@export var energy_per_turn: int = 0 ## Energy each commander turn adds, up to the maximum (4b.4.4).
+@export var energy_per_knowledge: int = 0 ## Points of KN for 1 more max energy and 1 more at the start of a battle.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -161,7 +164,7 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots",
+			"max_dungeon_unit_size", "energy_per_knowledge", "energy_per_turn", "ability_sp_cap", "champion_card_slots",
 			"commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
@@ -204,6 +207,12 @@ func validate() -> PackedStringArray:
 		if seen_champions.has(champion_id):
 			problems.append("starter_champions: '%s' is listed more than once" % champion_id)
 		seen_champions[champion_id] = true
+	for champion_id: StringName in starter_champion_cards:
+		if not starter_champions.has(champion_id):
+			problems.append("starter_champion_cards: '%s' is not in starter_champions" % champion_id)
+		if starter_champion_cards[champion_id].size() > champion_card_slots:
+			problems.append("starter_champion_cards: '%s' has %d cards for champion_card_slots (%d)"
+				% [champion_id, starter_champion_cards[champion_id].size(), champion_card_slots])
 	for field in ["nav_cells_per_unit", "stamina_base"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])

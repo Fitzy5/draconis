@@ -133,7 +133,7 @@ func test_one_card_a_turn_from_a_hand_of_two() -> void:
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
 	assert_true(left.disabled)
 	assert_string_contains(left.tooltip_text, "already cast a spell this turn")
-	assert_eq(panel.spell_label.text, "Next hand: 4 cards", "2, and 2 from Quick Draw")
+	assert_eq(panel.spell_label.text, "Next turn: 4 cards, +2 energy", "2, and 2 from Quick Draw")
 	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _pass_to_commander()
 	assert_eq(hand.get_shown_ids().size(), 4)

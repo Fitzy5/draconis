@@ -2,6 +2,7 @@ extends GutTest
 ## Scene tests for M11-T6: the army panel (6 champions, 2 slots each, cards dragged in and out with the mouse)
 ## and the champion's slotted cards next to its abilities in battle.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const SEED := 4242
 const WINDOW := Vector2i(1280, 720)
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -42,6 +43,11 @@ func _settle() -> void:
 func _open_overworld() -> void:
 	SceneRouter.host = self
 	GameManager.new_game(SEED)
+	AllChampions.add_to(GameManager.game, GameManager.get_content())
+	var cards := GameManager.game.collection
+	cards.unslot_card(cards.get_slotted(&"cleric")[0]) # every slot empty
+	for i in 2:
+		cards.add_card(&"fire_bolt")
 	_view = SceneRouter.go_to_overworld()
 	_hud = _view.hud
 	await _settle()
@@ -302,7 +308,7 @@ func test_fire_bolt_in_the_mages_slot_is_played_on_the_mages_turn() -> void:
 
 
 func test_a_used_card_is_greyed_until_the_next_cycle() -> void:
-	var view := _open_battle([&"mend", &"fire_bolt"])
+	var view := _open_battle([&"mend", &"weaken"])
 	var state := view.state
 	var mage := await _pass_to_early_mage(view)
 	var ids := state.get_champion_cards(mage.unit_id)
@@ -317,7 +323,7 @@ func test_a_used_card_is_greyed_until_the_next_cycle() -> void:
 	await _settle()
 	assert_eq(state.active_unit_id, mage.unit_id)
 	assert_true(view.abilities.get_card_button(ids[1]).disabled, "used: greyed")
-	assert_string_contains(view.abilities.get_card_button(ids[1]).tooltip_text, "Used this cycle")
+	assert_string_contains(view.abilities.get_card_button(ids[1]).tooltip_text, "Used: back once")
 	assert_false(view.abilities.get_card_button(ids[0]).disabled)
 	view.abilities.press_card(ids[1])
 	assert_eq(view.abilities.selected_card, -1, "it cannot be picked up")

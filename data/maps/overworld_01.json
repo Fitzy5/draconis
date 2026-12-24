@@ -67,7 +67,7 @@
     {"type": "enemy_group", "tile": [37, 31], "pos": [37.7, 31.55], "enemies": ["wolf", "goblin", "goblin"], "army": {"wolf": 30, "goblin": 35}},
     {"type": "enemy_group", "tile": [35, 30], "pos": [35.3, 30.4], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 55}},
     {"type": "dungeon_entrance", "tile": [28, 2], "pos": [28.5, 2.65], "dungeon_id": "dungeon_01"},
-    {"type": "card_pickup", "tile": [18, 35], "pos": [18.55, 35.45], "card_id": "fire_bolt"},
+    {"type": "card_pickup", "tile": [18, 35], "pos": [18.55, 35.45], "card_id": "battle_cry"},
     {"type": "card_pickup", "tile": [2, 19], "pos": [2.4, 19.3], "card_id": "mend"}
   ]
 }

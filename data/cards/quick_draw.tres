@@ -12,3 +12,4 @@ rarity = &"uncommon"
 effect = &"draw"
 target = &"none"
 amount = 2
+is_obtainable = false
