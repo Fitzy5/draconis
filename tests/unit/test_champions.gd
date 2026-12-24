@@ -241,7 +241,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 	collection.slot_card(1, &"mage", 2)
 	collection.slot_card(4, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage"), _made(&"men", HERO)], [_made(&"foe", ENEMY)])
-	assert_eq(battle.deck.size(), 8, "10 starter cards, 2 slotted")
+	assert_eq(battle.deck.size(), 18, "20 starter cards, 2 slotted")
 	var in_hand := {}
 	while battle.cycle <= 30:
 		if battle.active_unit_id == COMMANDER:
@@ -262,7 +262,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 	assert_gte(_of_type(battle.event_log, BattleState.EVENT_CYCLE_ENDED).size(), 30)
 	var seen := in_hand.keys()
 	seen.sort()
-	assert_eq(seen, [2, 3, 5, 6, 7, 8, 9, 10], "every other card came up, the slotted ones never")
+	assert_eq(seen, [2, 3] + range(5, 21), "every other card came up, the slotted ones never")
 
 
 func test_cards_of_a_champion_left_at_home_are_in_no_deck():
@@ -478,8 +478,8 @@ func test_a_draw_card_makes_the_commanders_next_hand_bigger():
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
 	var raised := _of_type(_play(battle, 2, 1), BattleState.EVENT_NEXT_HAND_RAISED)
-	assert_eq(raised, [{"type": &"next_hand_raised", "count": 2, "next_hand": 4}] as Array[Dictionary])
-	for expected in [4, 2]:
+	assert_eq(raised, [{"type": &"next_hand_raised", "count": 2, "next_hand": 7}] as Array[Dictionary])
+	for expected in [7, 5]:
 		_run_to(battle, COMMANDER)
 		assert_eq(battle.deck.hand.size(), expected)
 		_defend(battle)
@@ -570,7 +570,7 @@ func test_slots_survive_a_save_and_a_load():
 	assert_eq(loaded.get_slotted(&"mage"), [1, 5] as Array[int])
 	assert_eq(loaded.get_slotted(&"rogue"), [9] as Array[int])
 	assert_eq(loaded.get_slot_counts(), cards.get_slot_counts())
-	assert_eq(loaded.get_equipped_ids(), [2, 3, 4, 6, 7, 8, 10] as Array[int])
+	assert_eq(loaded.get_equipped_ids(), [2, 3, 4, 6, 7, 8, 10] + range(11, 21))
 	loaded.unslot_card(1)
 	loaded.unslot_card(5)
 	assert_true(loaded.is_equipped(1), "remembers it came from the deck")

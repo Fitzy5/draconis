@@ -12,4 +12,3 @@ tier = 2
 rarity = &"rare"
 effect = &"act_now"
 target = &"ally"
-is_obtainable = false
