@@ -640,7 +640,7 @@ stack_power     = creature_power * total_HP / HP          (wounded stacks count 
 hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
 army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
 ```
-`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.4 split. Worked examples with the roster below:
+`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. Worked examples with the roster below:
 Swordsman about 70, Bowman about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
 So roughly 32 Swordsmen = 1 Dragon.
 

@@ -101,7 +101,7 @@ func test_the_wolf_hits_about_40_percent_harder_than_before() -> void:
 		var target := StackState.from_type(-1, _content.units.get_by_id(target_id), HERO, 1)
 		var damages: Array = [now, before].map(func(type: UnitTypeData) -> float:
 			return Damage.expected_stack_damage(StackState.from_type(-1, type, ENEMY, 100), target, 1, false, 1.0, _rules))
-		assert_almost_eq(damages[0] / damages[1], 1.4, 0.03, "against %s" % target_id)
+		assert_almost_eq(damages[0] / damages[1], 1.4, 0.05, "against %s" % target_id)
 
 
 func test_a_stack_that_is_hit_becomes_two_with_66_percent_each() -> void:

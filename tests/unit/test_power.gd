@@ -121,7 +121,7 @@ func test_weights_load_from_data():
 	assert_almost_eq(rules.power_ranged_factor, 1.4, EPS)
 	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_FLYING], 1.2, EPS)
 	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_MULTI_STRIKE], 1.3, EPS)
-	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_SPLIT], 1.4, EPS)
+	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_SPLIT], 1.2, EPS)
 	assert_false(rules.power_trait_factors.has(Ids.TRAIT_NO_RETALIATION), "no_retaliation has no factor in 4b.4.8")
 	assert_almost_eq(rules.power_ability_weight, 0.1, EPS)
 	assert_almost_eq(rules.power_champion_slot_weight, 0.1, EPS)
