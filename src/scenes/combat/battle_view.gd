@@ -10,6 +10,7 @@ extends Node3D
 ## size, on the arena chosen in the Inspector, where the mouse plays both sides.
 ## Across the top is the turn order bar (M11-T3); along the bottom the commander panel, the card hand and the
 ## active unit's abilities (M11-T4). The Auto button (M11-T5) shows the odds and settles the rest of the battle.
+## Alt + right click on a unit opens its stat sheet.
 
 signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
 signal battle_closed(battle: BattleState) ## Played to the end and the result read.
@@ -55,6 +56,7 @@ var _played_out := false ## The result on screen is of a battle played to the en
 @onready var shot_label: Label = $Hud/Shot
 @onready var auto_button: Button = $Hud/Auto
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
+@onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
 
 
 func _ready() -> void:
@@ -88,6 +90,7 @@ func show_state(new_state: BattleState) -> void:
 	_played_out = false
 	_start_hp.clear()
 	_start_count.clear()
+	stat_sheet.close()
 	for unit_id: int in state.stacks:
 		_start_hp[unit_id] = state.stacks[unit_id].get_total_hp()
 		_start_count[unit_id] = state.stacks[unit_id].count
@@ -108,6 +111,11 @@ func _clear_the_hud() -> void:
 	camera.v_offset = -HUD_LIFT * window.y * units_per_pixel
 
 
+## The stats, buffs and debuffs of a unit, in a floating panel.
+func open_stat_sheet(unit_id: int) -> void:
+	stat_sheet.show_unit(state, unit_id)
+
+
 ## Shows the odds for the battle as it stands.
 func open_auto() -> void:
 	if state == null or state.is_battle_over:
@@ -123,6 +131,7 @@ func resolve_auto() -> void:
 		auto_panel.close()
 		return
 	_result_shown = true
+	stat_sheet.close()
 	battle_input.refresh() # no orders are left to show on the field
 	auto_panel.show_result(state, result)
 
@@ -212,6 +221,7 @@ func _show_result() -> void:
 		return
 	_result_shown = true
 	_played_out = true
+	stat_sheet.close()
 	var result := get_losses()
 	var note := "Your losses:"
 	if result.player_won:
@@ -312,7 +322,7 @@ func _show_turn() -> void:
 	var shots := "  ·  %d shots" % unit.shots_left if unit.type.is_ranged() else ""
 	turn_label.text = "%s turn: %s%s (%d HP)%s" % [side, count, unit.type.display_name, unit.get_total_hp(), shots]
 	hint_label.text = "The enemy is moving." if is_ai_turn() \
-		else "Click a blue tile to move, a red enemy to attack. Space waits, F defends."
+		else "Click a blue tile to move, a red enemy to attack. Space waits, F defends. Alt + right click: stats."
 
 
 ## The bar and the cards read the state once the whole call that changed it is done, not halfway through.
@@ -329,6 +339,7 @@ func _refresh_hud() -> void:
 	battle_hand.refresh()
 	abilities.refresh()
 	commander_panel.show_state(state)
+	stat_sheet.refresh()
 
 
 func _on_event_added(event: Dictionary) -> void:

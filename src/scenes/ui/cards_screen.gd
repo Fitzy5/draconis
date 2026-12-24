@@ -2,7 +2,7 @@ class_name CardsScreen
 extends FloatingPanel
 ## Cards panel (M8-T1, a floating panel since M20-T1): lists the party's card collection, one row per kind of
 ## card with how many copies the party owns, how many are equipped, the energy cost, the rules text and where
-## it can be played. Opened from the overworld HUD (Cards button or C); X, Esc or C again closes it. It only
+## it can be played. A row is dragged onto a champion's slot in the army panel (M20-T5). Opened from the overworld HUD (Cards button or C); X, Esc or C again closes it. It only
 ## shows the collection.
 
 var collection: CardCollection
@@ -24,7 +24,7 @@ func open(new_collection: CardCollection, new_content: Content) -> void:
 func refresh() -> void:
 	for child in rows.get_children():
 		rows.remove_child(child)
-		child.free()
+		child.queue_free() # a row may be the source of the drop that caused this
 	if collection == null or content == null:
 		summary_label.text = "No cards."
 		return
@@ -73,34 +73,26 @@ static func describe_arenas(arenas: Array[StringName]) -> String:
 
 
 func _make_row(entry: Dictionary) -> Control:
-	var row := PanelContainer.new()
-	row.name = "Row_%s" % entry["card_id"]
-	row.theme_type_variation = &"PanelRow"
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	var lines := VBoxContainer.new()
-	row.add_child(lines)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 12)
-	lines.add_child(head)
-	head.add_child(_label("Count", "%d×" % entry["count"], 28))
-	var name_label := _label("Name", entry["name"], 0)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name_label)
-	head.add_child(_label("Cost", "Cost %d" % entry["cost"], 0))
-	head.add_child(_label("Equipped", "Equipped %d / %d" % [entry["equipped"], entry["count"]], 128))
+	var card_id: StringName = entry["card_id"]
+	var data := content.cards.get_by_id(card_id) as CardData
+	var card_name: String = entry["name"]
+	var row := CardFace.create(data, card_name)
+	row.name = "Row_%s" % card_id
+	row.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
+	row.add_count("%d×" % entry["count"])
+	row.add_note("Equipped", "Equipped %d / %d" % [entry["equipped"], entry["count"]])
 	var text: String = entry["text"]
 	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
 		text += "  (%s)" % entry["arenas"]
-	var text_label := _label("Text", text, 0)
-	text_label.theme_type_variation = &"MutedLabel"
-	text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lines.add_child(text_label)
+	row.add_text(text)
+	var copy := CardFace.free_copy(collection, card_id)
+	row.set_meta("instance_id", copy)
+	if copy == -1:
+		row.tooltip_text = "Every copy is in a champion's slot"
+		return row
+	row.tooltip_text = "Drag onto a champion's slot in the Army panel"
+	row.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	row.set_drag_forwarding(
+		func(_at: Vector2) -> Variant: return CardFace.drag(row, copy, data, card_name, theme),
+		Callable(), Callable())
 	return row
-
-
-func _label(node_name: String, text: String, min_width: float) -> Label:
-	var label := Label.new()
-	label.name = node_name
-	label.text = text
-	label.custom_minimum_size = Vector2(min_width, 0)
-	return label

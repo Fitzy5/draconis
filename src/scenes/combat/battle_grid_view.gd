@@ -8,7 +8,7 @@ extends Node3D
 ## One node per tile ("Tile_x_y" under "Tiles") and one per unit ("Unit_<id>" under "Units"), standing on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
 ## holding "Base" (a plate over the footprint in the side's colour), "Body" (a capsule UNIT_FILL of the
-## footprint wide), "NameLabel" and, for creature stacks, "Badge" (the creature count). A dead unit keeps
+## footprint wide), "NameLabel", "HP" (the top creature's HP) and, for creature stacks, "Badge" (the creature count). A dead unit keeps
 ## its node but is hidden.
 
 const TILE := 2.0 ## World units per grid tile.
@@ -36,6 +36,9 @@ const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
+const HP_COLOR := Color(0.75, 1.0, 0.7)
+const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
+const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
@@ -130,6 +133,10 @@ func sync_units() -> void:
 		var badge := node.get_node_or_null("Visual/Badge") as Label3D
 		if badge != null:
 			badge.text = str(stack.count)
+		var hp := node.get_node_or_null("Visual/HP") as Label3D
+		if hp != null:
+			hp.text = UnitSheet.hp_line(stack)
+			hp.modulate = HURT_COLOR if stack.top_hp < stack.type.hp else HP_COLOR
 		var shots := node.get_node_or_null("Visual/Shots") as Label3D
 		if shots != null:
 			shots.text = shots_text(stack)
@@ -371,9 +378,16 @@ func _build_units() -> void:
 		body.position = Vector3(0.0, height * 0.5, 0.0)
 		visual.add_child(body)
 
+		# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
+		# would squash until the two lines overlap.
 		var name_label := _label("NameLabel", stack.type.display_name, 72, Color.WHITE)
-		name_label.position = Vector3(0.0, height + 0.45, 0.0)
+		name_label.position = Vector3(0.0, height + 0.35, 0.0)
+		name_label.offset = Vector2(0.0, NAME_LIFT)
 		visual.add_child(name_label)
+
+		var hp := _label("HP", UnitSheet.hp_line(stack), 72, HP_COLOR)
+		hp.position = name_label.position
+		visual.add_child(hp)
 
 		if stack.type.kind == Ids.UNIT_KIND_CREATURE:
 			# Front corner of the footprint on the side facing the other army, so it is not lost behind units.

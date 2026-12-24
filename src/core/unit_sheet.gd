@@ -1,0 +1,127 @@
+class_name UnitSheet
+extends RefCounted
+## What the battle shows about one unit: the HP line over it and its stat sheet (stats and active buffs
+## and debuffs). It only reads the BattleState; the scenes draw what it returns.
+
+const HP_SHORT := "%d/%d HP"
+
+
+## One active buff or debuff.
+class EffectLine:
+	extends RefCounted
+	var text: String ## "ATK +4", "Damage -20%", "Defend: DEF x1.5".
+	var duration: String ## How long it still lasts, in the unit's own turns.
+	var is_buff: bool
+
+
+## One "name: value" line. `base` is the unmodified value, empty when nothing changes the stat.
+class Row:
+	extends RefCounted
+	var label: String
+	var value: String
+	var base: String
+	var change: int ## 1 raised, -1 lowered, 0 as written.
+
+
+## The HP over a unit: the top creature of a stack (the badge has the count), or the whole unit.
+static func hp_line(stack: StackState) -> String:
+	return HP_SHORT % [stack.top_hp, stack.type.hp]
+
+
+## "Your creature stack", "Enemy champion", "Your commander".
+static func subtitle(stack: StackState) -> String:
+	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
+	var kind := "creature stack" if stack.type.kind == Ids.UNIT_KIND_CREATURE else String(stack.type.kind)
+	return "%s %s" % [side, kind]
+
+
+static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
+	var result: Array[Row] = []
+	var type := stack.type
+	if type.kind == Ids.UNIT_KIND_CREATURE:
+		result.append(_row("Creatures", "%d of %d" % [stack.count, stack.start_count]))
+		result.append(_row("Top creature HP", "%d/%d" % [stack.top_hp, type.hp]))
+		result.append(_row("Total HP", "%d/%d" % [stack.get_total_hp(), stack.start_count * type.hp]))
+	else:
+		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
+	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
+	result.append(_stat_row("Defense", stack, Ids.STAT_DEF))
+	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
+	if type.kind == Ids.UNIT_KIND_CREATURE:
+		damage += " each"
+	result.append(_row("Damage", damage))
+	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
+	result.append(_stat_row("Movement", stack, Ids.STAT_MOV))
+	if type.is_ranged():
+		result.append(_stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
+		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
+	if type.kind == Ids.UNIT_KIND_CHAMPION:
+		result.append(_row("Magic", str(type.mag)))
+	if type.kind == Ids.UNIT_KIND_COMMANDER and battle.commander != null:
+		result.append(_row("Level", str(battle.commander.level)))
+		result.append(_row("Spell power", str(battle.commander.spell_power)))
+		result.append(_row("Knowledge", str(battle.commander.knowledge)))
+	result.append(_row("Size", "%dx%d" % [type.size, type.size]))
+	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
+	if not type.traits.is_empty():
+		var names: PackedStringArray = []
+		for trait_id: StringName in type.traits:
+			names.append(String(trait_id).capitalize())
+		result.append(_row("Traits", ", ".join(names)))
+	var resistances: PackedStringArray = []
+	for damage_type: StringName in type.resistances:
+		resistances.append("%s %d%%" % [damage_type, roundi(type.resistances[damage_type] * 100.0)])
+	if not resistances.is_empty():
+		result.append(_row("Damage taken", ", ".join(resistances)))
+	for ability: AbilityData in type.abilities:
+		result.append(_row(ability.display_name,
+			"%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
+	return result
+
+
+static func effects(stack: StackState) -> Array[EffectLine]:
+	var result: Array[EffectLine] = []
+	for effect: StatusEffects.Effect in stack.statuses.get_effects():
+		var line := EffectLine.new()
+		var parts: PackedStringArray = []
+		for stat: StringName in effect.stats:
+			if stat == Ids.STAT_DAMAGE_PCT:
+				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
+			elif effect.add != 0:
+				parts.append("%s %+d" % [_short(stat), effect.add])
+			else:
+				parts.append("%s x%s" % [_short(stat), String.num(effect.mult, 2)])
+		line.text = ", ".join(parts)
+		if effect.kind == StatusEffects.DEFEND:
+			line.text = "Defend: " + line.text
+		line.is_buff = effect.add > 0 or effect.mult > 1.0
+		if effect.turns_left <= 0:
+			line.duration = "until its next turn"
+		else:
+			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+		result.append(line)
+	return result
+
+
+static func _short(stat: StringName) -> String:
+	match stat:
+		Ids.STAT_ATTACK_RANGE:
+			return "Range"
+	return String(stat).to_upper()
+
+
+static func _row(label: String, value: String) -> Row:
+	var row := Row.new()
+	row.label = label
+	row.value = value
+	return row
+
+
+static func _stat_row(label: String, stack: StackState, stat: StringName) -> Row:
+	var value := stack.get_stat(stat)
+	var base := stack.get_base_stat(stat)
+	var row := _row(label, str(value))
+	if value != base:
+		row.base = str(base)
+		row.change = 1 if value > base else -1
+	return row
