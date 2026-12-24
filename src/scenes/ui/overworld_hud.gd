@@ -1,11 +1,10 @@
 class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display (M20-T3, layout in ROADMAP 4c.8), small pieces in the corners: the commander's
-## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Cards, Army and Menu buttons
+## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Spells, Army and Menu buttons
 ## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
-## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
-## M20-T1). Panels live in the PanelLayer, which handles Esc.
+## The Spells button (or C) opens and closes the Spells screen: the pool and the heroes' spells (4f). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Inventory button (or I, or G) does the same for the inventory screen, which also opens on a chest.
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
@@ -58,6 +57,7 @@ var _banner_tween: Tween
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
 	cards_button.pressed.connect(toggle_cards)
+	cards_screen.slots_changed.connect(_on_spells_equipped)
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	recruit_screen.recruited.connect(_on_recruited)
 	army_button.pressed.connect(toggle_army)
@@ -66,12 +66,12 @@ func _ready() -> void:
 	inventory_screen.inventory_changed.connect(_on_inventory_changed)
 
 
-## Opens the cards screen on the running game's collection (nothing when there is no game).
+## Opens the Spells screen on the running game (nothing when there is no game).
 func open_cards() -> void:
 	if GameManager.game == null:
-		show_message("No cards: no game is running")
+		show_message("No spells: no game is running")
 		return
-	cards_screen.open(GameManager.game.collection, GameManager.get_content(), GameManager.game.commander.skills)
+	cards_screen.open(GameManager.game, GameManager.get_content())
 
 
 func toggle_cards() -> void:
@@ -120,10 +120,18 @@ func _on_inventory_changed() -> void:
 	view.state_changed.emit()
 
 
-## A card moved in or out of a champion's slot: an open Cards panel and everything showing the state follow.
+## A card moved in or out of a champion's slot: an open Spells screen and everything showing the state follow.
 func _on_slots_changed() -> void:
 	if cards_screen.visible:
 		cards_screen.refresh()
+	view.state_changed.emit()
+
+
+## A spell moved on the Spells screen (it shows that itself): an open Army panel and everything showing the state follow.
+func _on_spells_equipped() -> void:
+	if army_screen.visible:
+		army_screen.refresh()
+	view.refresh_objects()
 	view.state_changed.emit()
 
 
@@ -260,7 +268,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			var threat := OverworldView.threat_of(enemy_ids, content, game)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
-			info["gives"] = "Victory gives gold and cards"
+			info["gives"] = "Victory gives gold and a reward"
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
 			info["name"] = layout.display_name

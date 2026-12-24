@@ -118,7 +118,7 @@ Starter army (`RulesConfig`): `starter_army` (Dictionary creature id -> count, 1
 entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty);
 `starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
 also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
-and that every starter card is obtainable.
+and that every starter card exists.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
@@ -133,7 +133,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `cost` | int | energy to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
-| `is_obtainable` | bool | false = switched off: it still loads and works, but nothing gives it out. New games, level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
+| `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
 | `target` | StringName | who it affects | depends on effect, table below |
 | `amount` | int | X | depends on effect, table below |
@@ -243,7 +243,7 @@ that added them:
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (5), `energy_per_turn` (2), `energy_per_knowledge` (2) (energy builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2), `hand_size_level_step` (2: one more card on levels 2, 4, 6, ...) (4b.4.4) |
+| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
 | M10-T5 | `ability_sp_cap` (5) |
@@ -254,7 +254,8 @@ that added them:
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
-| older | `starter_cards`, `starter_card_count`, `loot_cards_min`, `loot_cards_max`, `save_slot_count` |
+| older | `starter_cards`, `starter_card_count`, `save_slot_count` |
+| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found, never army items. Cards are rolled by `offer_rarity_weights` |
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
@@ -265,7 +266,7 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier, and the ar
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
 | `slot` | StringName | `weapon`, `armor`, `banner`, `relic` or `army_item` | listed |
-| `tier` | int | dungeon bosses give tier 3 | 1 to 3 |
+| `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
 Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
@@ -352,7 +353,7 @@ The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` 
 | `path` | `light` or `dark`. Never shown |
 | `min_level` | First level whose offer may hold it, at least 2 |
 | `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
-| `card_id`, `card_copies` | A card it gives, and how many. May be a card with `is_obtainable` false |
+| `card_id`, `card_copies` | A card it gives, and how many |
 | `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
 | `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
 | `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |
@@ -439,7 +440,7 @@ Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
-group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
+group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
 `gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
 `encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at). The last two
 are not on a map yet (M22-T9).
@@ -492,11 +493,11 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
 
-The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both once and
-clears the dungeon for good. At most one encounter has it; the gear is tier 3 and the card rare (ROADMAP 4c.5.1).
-The Old Crypt's boss gives `crown_of_stars` and `ambush_orders`, the Ember Mine's `dragon_lance` and `firestorm`. The
+The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
+clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
+The Old Crypt's boss gives `war_song`, the Ember Mine's `healing_rain`. The
 red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it

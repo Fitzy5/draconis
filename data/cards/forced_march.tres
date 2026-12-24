@@ -14,4 +14,3 @@ effect = &"modify_initiative"
 target = &"all_allies"
 amount = 3
 duration_turns = 2
-is_obtainable = false

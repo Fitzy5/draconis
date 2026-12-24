@@ -133,6 +133,12 @@ const GEAR_ITEM_STATS: Array[StringName] = [
 	STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_SHOTS,
 ]
 
+# What a won fight can give besides gold and XP (4d.5).
+const REWARD_CARD := &"card"
+const REWARD_GEAR := &"gear"
+const REWARD_PASSIVE := &"passive"
+const REWARDS: Array[StringName] = [REWARD_CARD, REWARD_GEAR, REWARD_PASSIVE]
+
 # What a permanent passive changes (4d.6). "Heroes" are the commander and the champions, "army" every stack and
 # champion. _pct = percent, the others are flat.
 const PASSIVE_HERO_MOV := &"hero_mov"

@@ -14,14 +14,14 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261221
+const SEED := 20261223
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
 const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_PLAYER_TURNS := 600
 const CHAMPION := &"cleric" ## Gets CHAMPION_CARD in a slot and is deployed in every battle.
-const CHAMPION_CARD := &"weaken"
+const CHAMPION_CARD := &"jinx"
 const RECRUIT := &"bowman"
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
@@ -162,7 +162,7 @@ func _slot_champion_card() -> void:
 	assert_true(hud.army_screen.visible, "the Army button opens the panel")
 	var instance_id: int = hud.army_screen.get_card_row(CHAMPION_CARD).get_meta("instance_id")
 	assert_true(hud.army_screen.slot(CHAMPION, instance_id), "the card goes in the slot")
-	assert_true(game.collection.get_slotted(CHAMPION).has(instance_id), "beside the card it starts with")
+	assert_true(game.collection.get_slotted(CHAMPION).has(instance_id), "it is there")
 	hud.army_button.pressed.emit()
 
 
@@ -342,7 +342,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var game := GameManager.game
 	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
 	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
-	assert_eq(game.collection.size(), 11)
+	assert_eq(game.collection.size(), 20)
 	assert_eq(game.rng.get_seed(), SEED)
 	var start_tile := game.overworld.get_party_tile()
 
@@ -378,7 +378,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
-	assert_gt(game.collection.size(), 11, "cards looted")
+	assert_gt(game.collection.size() - 20 + game.commander.gear.owned.size() + game.commander.passives.found.size(), 0,
+		"a reward found")
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.level, 1, "the first victory is worth a level")
 	assert_gt(_cards_played, 0, "the commander cast spells")

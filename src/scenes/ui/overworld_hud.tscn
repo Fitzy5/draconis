@@ -170,8 +170,8 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Card collection (C)"
-text = "Cards"
+tooltip_text = "Your spells and your heroes' spells (C)"
+text = "Spells"
 icon = ExtResource("icon_cards")
 
 [node name="ArmyButton" type="Button" parent="Buttons"]

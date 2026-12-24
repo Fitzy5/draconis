@@ -78,7 +78,7 @@ Two rules keep this simple:
 | `RulesConfig` | `rules_config.gd` | Every rule number, loaded from `data/rules/default_rules.tres`; field groups are listed in `data/README.md`. `get_battle_grid_size(arena)`, `get_deploy_slots(arena)` (stacks, before passives), `is_passable(terrain)`. `validate()` lists problems. |
 | `UnitTypeData` | `unit_type_data.gd` | Read-only stat block per creature type, champion or the commander: HP, ATK, DEF, DMG range, INI, MOV, RNG, shots, size, traits, resistances, abilities, tier, cost, growth, MAG (champions). `get_resistance`, `has_trait`, `is_ranged`, `validate`. Format in `data/README.md`. |
 | `EffectData` | `effect_data.gd` | What a card or ability does: one effect, target, amount, stat, duration in turns, damage type, `per_sp`, area, chain, `allowed_arenas`; `is_allowed_in(arena)`, `needs_target_choice()`, `needs_tile_choice()`, `validate()`. Base of `CardData` and `AbilityData`. |
-| `CardData` | `card_data.gd` | `EffectData` plus the energy `cost`, `tier`, `rarity` and `is_obtainable` (false = switched off for now). |
+| `CardData` | `card_data.gd` | `EffectData` plus the energy `cost`, `tier`, `rarity` and `is_obtainable` (false = never found by chance). |
 | `AbilityData` | `ability_data.gd` | `EffectData` for a unit ability (no cost; draw not allowed), plus `uses_per_battle` and `per_creature`. Units list theirs in `UnitTypeData.abilities`. |
 | `DataCatalog` | `data_catalog.gd` | Loads every `.tres` in a folder, checks the type and `validate()`, indexes by id, reports bad files in `errors` instead of crashing. |
 | `Content` | `content.gd` | Rules plus the `cards`, `units`, `gear`, `encounters`, `story` and `passives` catalogs. `Content.load_default()` reads `res://data`; `load_from(rules_path, cards_dir, ...)` reads other folders. Never saved. |
@@ -315,7 +315,7 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
 - `apply_battle_result` on a victory adds 1 to `battles_won`. For the castle it sets `won` and leaves the castle on the
   map; it cannot be fought again.
 - `DungeonState.boss` is the layout's boss encounter, set on entering and on loading (not saved). When it falls,
-  `mark_dungeon_cleared` returns true once, and the item and card go to the player and into `Loot` (`gear_ids`, `card_ids`).
+  `mark_dungeon_cleared` returns true once, and its card goes to the player and into `Loot.card_ids`.
 - `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
   beaten still starts fresh.
 - `DungeonData` checks the shape of `boss` but not its ids: the test of the dungeon files must (M17-T2).
@@ -443,7 +443,7 @@ nothing changes in play. Formats are in `data/README.md`.
 
 | State | Owner | Save block | Used by |
 |---|---|---|---|
-| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules), M22-T8 (screen) |
+| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules only, no screen) |
 | Abilities learned from the hidden skill tree | `CommanderState.skills` (`SkillState`) | `commander.skills` | M23-T1, section 9 |
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
 | Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
@@ -453,11 +453,24 @@ nothing changes in play. Formats are in `data/README.md`.
 A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
 with none found. The save stays version 2 until M22-T9.
 
+**M22-T2 (encounter fights and rewards), done:**
+
+- `GameState.get_encounter(object_id, content)` is the definition behind a map object, and `get_enemy_army(object_id, content)`
+  its army. `begin_battle` accepts an encounter only while the party stands on its tile: it has no zone.
+- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1; the
+  guards get theirs on the map in M22-T9). The castle gives nothing. Dungeons give
+  spells only: `EncounterRewards.give_card` for a fight, the card in the layout for the boss.
+- Only the commander's items are found. Army items stay in the data and the rules, but nothing gives them.
+- `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
+  `gear_ids`, `passive_ids`. After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
+  is `EncounterData.get_closing_text(loot.champion_id)`.
+
 ### 8.2 Classes
 
 | Class | File | What it is |
 |---|---|---|
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
+| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `give(tier, game, content, loot)`, `give_tough_passive`, `check_tier`. Weights are `RulesConfig.reward_*`. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. M22-T4 decides when it is due. |
 | `PassiveData` | `passive_data.gd` | Read-only passive (4d.6): `rarity`, `max_times`, `effects` (`Ids.PASSIVE_EFFECTS` → amount). |
 | `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. The rules read it through `CommanderState.get_passive_bonus(effect)`. |

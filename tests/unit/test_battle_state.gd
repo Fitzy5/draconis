@@ -684,7 +684,7 @@ func _with_cards(config: BattleState.Setup) -> BattleState.Setup:
 
 func test_cards_need_the_commanders_own_turn():
 	var battle := _started(_with_cards(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins())))
-	assert_eq(battle.deck.size(), 10, "the deck comes from the equipped cards")
+	assert_eq(battle.deck.size(), 20, "the deck comes from the equipped cards")
 	_run_to(battle, 2)
 	assert_eq(battle.check_card_turn(), ActionResult.ERR_NOT_ACTIVE_UNIT)
 	_run_to(battle, 1)

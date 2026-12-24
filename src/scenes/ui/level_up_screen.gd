@@ -32,14 +32,11 @@ func get_card_button(card_id: StringName) -> Button:
 	return cards.get_node_or_null("Card_%s" % card_id) as Button
 
 
-## "+20 HP, +1 Knowledge, +1 card in hand": what reaching `level` added (4b.4.4, 4b.4.11).
+## "+20 HP, +1 Knowledge": what reaching `level` added (4b.4.11).
 static func describe_gains(level: int, rules: RulesConfig) -> String:
 	var skill := "+%d Spell Power" % rules.spell_power_per_odd_level if level % 2 == 1 \
 		else "+%d Knowledge" % rules.knowledge_per_even_level
-	var gains := "+%d HP, %s" % [rules.commander_hp_per_level, skill]
-	if level % rules.hand_size_level_step == 0: # CommanderState.get_hand_size grows on these levels
-		gains += ", +1 card in hand"
-	return gains
+	return "+%d HP, %s" % [rules.commander_hp_per_level, skill]
 
 
 func _show_offer() -> void:

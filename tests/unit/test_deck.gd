@@ -80,7 +80,7 @@ func _first_affordable(deck: Deck) -> int:
 # --- Data ------------------------------------------------------------------------------------------------
 
 func test_card_rules_come_from_data():
-	assert_eq(_rules.commander_start_hand_size, 2, "2 cards a turn at level 1")
+	assert_eq(_rules.commander_start_hand_size, 5, "5 cards a turn")
 	assert_eq([_rules.energy_base, _rules.energy_per_turn], [5, 2], "at most 5 before Knowledge, 2 more a turn")
 
 

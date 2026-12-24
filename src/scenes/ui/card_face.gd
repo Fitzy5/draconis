@@ -1,7 +1,7 @@
 class_name CardFace
 extends PanelContainer
 ## The one look of a card outside battle (M20-T5): the energy cost in gold, the name and, under them, the rules
-## text. The Cards panel, the army panel's card list and the champions' slots all use it. It also holds the
+## text. The Spells screen, the army panel's card list and the champions' slots all use it. It also holds the
 ## drag data of a card, so a card dragged out of any panel can be dropped on any other.
 
 const DRAG_KEY := "army_card" ## Key of the drag data: the card's instance id.

@@ -31,12 +31,10 @@ func test_each_dungeon_ends_in_a_boss_that_can_be_walked_to_and_fought() -> void
 				assert_not_null(unit, "unit %s" % unit_id)
 				if unit != null:
 					assert_true(unit.size <= _content.rules.max_dungeon_unit_size, "%s fits underground" % unit_id)
-		var gear := _content.gear.get_by_id(boss["boss"]["gear"]) as GearData
 		var card := _content.cards.get_by_id(boss["boss"]["card"]) as CardData
-		assert_eq(gear.tier if gear != null else 0, 3, "%s gives tier 3 gear" % dungeon_id)
 		assert_eq(card.rarity if card != null else &"", &"rare", "%s gives a rare card" % dungeon_id)
-		rewards[boss["boss"]["gear"]] = true
-	assert_eq(rewards.size(), DUNGEONS.size(), "each boss gives its own item")
+		rewards[boss["boss"]["card"]] = true
+	assert_eq(rewards.size(), DUNGEONS.size(), "each boss gives its own spell")
 
 
 func test_the_ember_mine_is_a_bigger_place_of_its_own() -> void:

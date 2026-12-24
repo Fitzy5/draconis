@@ -62,6 +62,9 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not passives_dir.is_empty():
 		content.passives.load_dir(passives_dir, PassiveData)
 		content.errors.append_array(content.passives.errors)
+		if content.rules != null and not content.passives.has_id(content.rules.first_tough_passive):
+			content.errors.append("%s: first_tough_passive: unknown passive '%s'"
+				% [rules_path, content.rules.first_tough_passive])
 	if not skills_dir.is_empty():
 		content.skills.load_dir(skills_dir, SkillData)
 		content.errors.append_array(content.skills.errors)
@@ -95,15 +98,15 @@ func check_starter_units() -> PackedStringArray:
 	return problems
 
 
-## Problems with the cards a new game starts with (empty = fine): each must exist and be obtainable.
+## Problems with the cards a new game starts with (empty = fine): each must exist.
 func check_starter_cards() -> PackedStringArray:
 	var problems := PackedStringArray()
 	var ids := rules.starter_cards.duplicate()
 	for champion_id: StringName in rules.starter_champion_cards:
 		ids.append_array(rules.starter_champion_cards[champion_id])
 	for card_id: StringName in ids:
-		if not is_card_obtainable(card_id):
-			problems.append("starter cards: '%s' is not an obtainable card" % card_id)
+		if not cards.has_id(card_id):
+			problems.append("starter cards: '%s' is not in the card catalog" % card_id)
 	return problems
 
 
@@ -124,7 +127,7 @@ func check_skills() -> PackedStringArray:
 	return problems
 
 
-## The cards the game gives out now (CardData.is_obtainable), by id: level-up offers and loot pick from these.
+## The cards found by random chance (CardData.is_obtainable), by id: level-up offers and loot pick from these.
 func obtainable_cards() -> Array[CardData]:
 	var result: Array[CardData] = []
 	for card: CardData in cards.get_all():
