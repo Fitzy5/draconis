@@ -1,32 +1,12 @@
 extends GutTest
-# M1-T1: the data file format for rules, heroes, enemies and cards (see data/README.md).
-# Uses the fixtures in tests/fixtures/data, not the game's real content (that arrives in M1-T3 and M3-T1).
+# M1-T1: the data file format for rules, units and cards (see data/README.md).
+# Uses the fixtures in tests/fixtures/data, not the game's real content (test_unit_roster.gd, test_card_pool.gd).
 
 const FIXTURES := "res://tests/fixtures/data"
 
 
 func _fixture_content() -> Content:
-	return Content.load_from(Content.DEFAULT_RULES_PATH, FIXTURES + "/heroes", FIXTURES + "/enemies",
-		FIXTURES + "/cards")
-
-
-func _valid_stats() -> Stats:
-	var stats := Stats.new()
-	stats.max_hp = 10
-	stats.atk = 5
-	stats.def = 5
-	stats.mov = 3
-	stats.attack_range = 1
-	return stats
-
-
-func _valid_unit() -> UnitData:
-	var unit := UnitData.new()
-	unit.id = &"unit"
-	unit.display_name = "Unit"
-	unit.stats = _valid_stats()
-	unit.attack_power = 100
-	return unit
+	return Content.load_from(Content.DEFAULT_RULES_PATH, FIXTURES + "/cards")
 
 
 func _valid_card(effect: StringName, target: StringName) -> CardData:
@@ -38,7 +18,7 @@ func _valid_card(effect: StringName, target: StringName) -> CardData:
 	card.target = target
 	card.amount = 2
 	card.stat = Ids.STAT_ATK
-	card.duration_rounds = 2
+	card.duration_turns = 2
 	card.damage_type = Ids.DAMAGE_FIRE
 	return card
 
@@ -61,143 +41,68 @@ func test_default_rules_terrain_and_grid_sizes():
 		assert_true(rules.is_passable(terrain), "%s should be passable" % terrain)
 	for terrain in [Ids.TERRAIN_WATER, Ids.TERRAIN_MOUNTAIN]:
 		assert_false(rules.is_passable(terrain), "%s should be impassable (no cost listed)" % terrain)
-	assert_eq(rules.get_combat_grid_size(Ids.ARENA_OVERWORLD), rules.combat_grid_overworld)
-	assert_eq(rules.get_combat_grid_size(Ids.ARENA_DUNGEON), rules.combat_grid_dungeon)
+	assert_eq(rules.get_battle_grid_size(Ids.ARENA_OVERWORLD), rules.battle_grid_overworld)
+	assert_eq(rules.get_battle_grid_size(Ids.ARENA_DUNGEON), rules.battle_grid_dungeon)
 
 
 func test_empty_rules_are_rejected():
 	var problems := RulesConfig.new().validate()
 	assert_gt(problems.size(), 10, "a rules file with every number missing should list many problems")
-	assert_string_contains(_joined(problems), "terrain_costs is empty")
+	assert_string_contains(_joined(problems), "move_costs is empty")
 
 
 func test_rules_reject_inverted_ranges_and_bad_terrain():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
-	rules.variance_min = 1.2
-	rules.variance_max = 0.8
+	rules.stack_mod_min = 1.2
+	rules.stack_mod_max = 0.8
 	rules.loot_cards_min = 3
 	rules.loot_cards_max = 1
-	rules.hit_chance_melee = 1.5
-	rules.terrain_costs = {&"lava": 1, Ids.TERRAIN_GRASS: 0}
+	rules.crit_chance = 1.5
+	rules.move_costs = {&"lava": 1.0, Ids.TERRAIN_GRASS: 0.0}
 	var text := _joined(rules.validate())
-	assert_string_contains(text, "variance_min")
+	assert_string_contains(text, "stack_mod_min")
 	assert_string_contains(text, "loot_cards_min")
-	assert_string_contains(text, "hit_chance_melee must be between 0 and 1")
+	assert_string_contains(text, "crit_chance must be between 0 and 1")
 	assert_string_contains(text, "unknown terrain 'lava'")
-	assert_string_contains(text, "grass must cost at least 1")
+	assert_string_contains(text, "grass must cost above 0")
 
 
-func test_rules_reject_bad_starter_party_and_cards():
+func test_rules_reject_bad_starter_army_champions_and_cards():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
 	assert_eq(_joined(rules.validate()), "", "default rules are valid")
-	rules.starter_party = [] as Array[StringName]
+	rules.starter_army = {} as Dictionary[StringName, int]
+	rules.starter_champions = [] as Array[StringName]
 	rules.starter_cards = rules.starter_cards.slice(0, 9)
 	var text := _joined(rules.validate())
-	assert_string_contains(text, "starter_party must have 1 to max_party_size (6) heroes (got 0)")
+	assert_string_contains(text, "starter_army must have 1 to army_max_stacks (7) stacks (got 0)")
+	assert_string_contains(text, "starter_champions is empty")
 	assert_string_contains(text, "starter_cards must list starter_card_count (10) cards (got 9)")
-	rules.starter_party = [&"a", &"b", &"c", &"d", &"e", &"f", &"g"] as Array[StringName]
-	assert_string_contains(_joined(rules.validate()), "(got 7)")
+	rules.starter_army = {&"wolf": 0} as Dictionary[StringName, int]
+	rules.starter_champions = [&"knight", &"knight"] as Array[StringName]
+	text = _joined(rules.validate())
+	assert_string_contains(text, "starter_army: wolf must have at least 1 creature (got 0)")
+	assert_string_contains(text, "starter_champions: 'knight' is listed more than once")
 
 
-# --- Units and enemies ------------------------------------------------------------------------
+# --- Units ------------------------------------------------------------------------------------
+# UnitTypeData.validate() is tested field by field in test_stacks.gd.
 
-func test_fixture_hero_loads_with_its_fields():
-	var content := _fixture_content()
-	assert_eq(_joined(content.errors), "", "fixture content should load without errors")
-	assert_eq(content.heroes.size(), 1)
-	var knight: UnitData = content.heroes.get_by_id(&"fixture_knight")
-	assert_not_null(knight)
-	assert_eq(knight.display_name, "Fixture Knight")
-	assert_eq(knight.stats.max_hp, 40)
-	assert_eq(knight.stats.get_stat(Ids.STAT_ATK), 12)
-	assert_eq(knight.stats.get_stat(Ids.STAT_MAG), 2)
-	assert_eq(knight.attack_damage_type, Ids.DAMAGE_PHYSICAL)
-	assert_eq(knight.attack_power, 100)
-	assert_false(knight.is_ranged(), "attack_range 1 is melee")
-	assert_almost_eq(knight.get_resistance(Ids.DAMAGE_LIGHTNING), 1.5, 0.0001, "listed weakness")
-	assert_almost_eq(knight.get_resistance(Ids.DAMAGE_FIRE), 1.0, 0.0001, "unlisted type is neutral")
-
-
-func test_fixture_enemy_loads_as_enemy_data():
-	var content := _fixture_content()
-	assert_eq(content.enemies.size(), 1)
-	var goblin = content.enemies.get_by_id(&"fixture_goblin")
-	assert_true(goblin is EnemyData, "enemy files use EnemyData")
-	assert_eq(goblin.ai_profile, Ids.AI_MELEE)
-	assert_eq(goblin.gold_reward, 5)
-	assert_almost_eq(goblin.get_resistance(Ids.DAMAGE_ICE), 0.5, 0.0001)
-	assert_almost_eq(goblin.get_resistance(Ids.DAMAGE_FIRE), 1.5, 0.0001)
-
-
-func test_stats_get_stat_reads_every_stat_by_id():
-	var stats := Stats.new()
-	var value := 1
-	for stat in Ids.STATS:
-		stats.set(stat, value)
-		value += 1
-	value = 1
-	for stat in Ids.STATS:
-		assert_eq(stats.get_stat(stat), value, "get_stat(%s)" % stat)
-		value += 1
-
-
-func test_unit_validation_catches_each_problem():
-	assert_eq(_joined(_valid_unit().validate()), "", "the helper unit should be valid")
-
-	var no_stats := _valid_unit()
-	no_stats.stats = null
-	assert_string_contains(_joined(no_stats.validate()), "stats is missing")
-
-	var unnamed := _valid_unit()
-	unnamed.id = &""
-	unnamed.display_name = " "
-	var text := _joined(unnamed.validate())
-	assert_string_contains(text, "id is empty")
-	assert_string_contains(text, "display_name is empty")
-
-	var bad_attack := _valid_unit()
-	bad_attack.attack_damage_type = &"poison"
-	bad_attack.attack_power = 0
-	text = _joined(bad_attack.validate())
-	assert_string_contains(text, "attack_damage_type 'poison'")
-	assert_string_contains(text, "attack_power must be at least 1")
-
-	var bad_resist := _valid_unit()
-	bad_resist.resistances = {&"poison": 1.0, Ids.DAMAGE_ICE: 0.0}
-	text = _joined(bad_resist.validate())
-	assert_string_contains(text, "unknown damage type 'poison'")
-	assert_string_contains(text, "ice must be above 0")
-
-	var bad_stats := _valid_unit()
-	bad_stats.stats.max_hp = 0
-	bad_stats.stats.attack_range = 0
-	bad_stats.stats.spd = -1
-	text = _joined(bad_stats.validate())
-	assert_string_contains(text, "stats: max_hp must be at least 1")
-	assert_string_contains(text, "stats: attack_range must be at least 1")
-	assert_string_contains(text, "stats: spd must not be negative")
-
-
-func test_enemy_validation_checks_ai_profile_against_range():
-	var enemy := EnemyData.new()
-	enemy.id = &"enemy"
-	enemy.display_name = "Enemy"
-	enemy.stats = _valid_stats()
-	enemy.attack_power = 100
-	assert_string_contains(_joined(enemy.validate()), "ai_profile ''")
-
-	enemy.ai_profile = Ids.AI_RANGED
-	assert_string_contains(_joined(enemy.validate()), "ai_profile ranged needs attack_range above 1")
-
-	enemy.stats.attack_range = 4
-	assert_eq(_joined(enemy.validate()), "", "ranged profile with range 4 is valid")
-
-	enemy.ai_profile = Ids.AI_MELEE
-	assert_string_contains(_joined(enemy.validate()), "ai_profile melee needs attack_range 1")
-
-	enemy.stats.attack_range = 1
-	enemy.gold_reward = -3
-	assert_string_contains(_joined(enemy.validate()), "gold_reward must not be negative")
+func test_fixture_unit_loads_with_its_fields():
+	var catalog := DataCatalog.new()
+	assert_true(catalog.load_dir(FIXTURES + "/units", UnitTypeData), _joined(catalog.errors))
+	assert_eq(catalog.size(), 1)
+	var archer := catalog.get_by_id(&"fixture_archer") as UnitTypeData
+	assert_not_null(archer)
+	assert_eq(archer.display_name, "Fixture Archer")
+	assert_eq(archer.kind, Ids.UNIT_KIND_CHAMPION)
+	assert_eq([archer.hp, archer.atk, archer.def, archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
+		[40, 12, 10, 6, 9, 11, 4, 2])
+	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
+	assert_eq(archer.shots, 12)
+	assert_eq(archer.damage_type, Ids.DAMAGE_ICE)
+	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_LIGHTNING), 1.5, 0.0001, "listed weakness")
+	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 1.0, 0.0001, "unlisted type is neutral")
+	assert_eq(archer.get_ability(&"fixture_war_chant").amount, 2)
 
 
 # --- Cards ------------------------------------------------------------------------------------
@@ -215,7 +120,7 @@ func test_fixture_cards_load_with_their_fields():
 	var rally: CardData = content.cards.get_by_id(&"fixture_rally")
 	assert_eq(rally.effect, Ids.EFFECT_MODIFY_STAT)
 	assert_eq(rally.stat, Ids.STAT_MOV)
-	assert_eq(rally.duration_rounds, 1)
+	assert_eq(rally.duration_turns, 1)
 	assert_eq(rally.allowed_arenas, [Ids.ARENA_OVERWORLD] as Array[StringName], "overworld-only card")
 
 
@@ -230,7 +135,7 @@ func test_each_starter_effect_shape_is_valid():
 	var mov_all := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES)
 	mov_all.stat = Ids.STAT_MOV
 	mov_all.amount = 1
-	mov_all.duration_rounds = 1
+	mov_all.duration_turns = 1
 	var draw := _valid_card(Ids.EFFECT_DRAW, Ids.TARGET_NONE)
 	for card in [atk_up, def_down, heal, fire, mov_all, draw]:
 		assert_eq(_joined(card.validate()), "", "%s -> %s should be valid" % [card.effect, card.target])
@@ -243,11 +148,11 @@ func test_card_validation_catches_each_problem():
 	var bad_modify := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY)
 	bad_modify.stat = &"luck"
 	bad_modify.amount = 0
-	bad_modify.duration_rounds = 0
+	bad_modify.duration_turns = 0
 	var text := _joined(bad_modify.validate())
 	assert_string_contains(text, "modify_stat needs stat")
 	assert_string_contains(text, "modify_stat needs a non-zero amount")
-	assert_string_contains(text, "modify_stat needs duration_rounds")
+	assert_string_contains(text, "modify_stat needs duration_turns")
 
 	var bad_damage := _valid_card(Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY)
 	bad_damage.damage_type = &""
@@ -304,7 +209,7 @@ func test_catalog_reports_missing_folder():
 
 func test_catalog_rejects_wrong_class():
 	var catalog := DataCatalog.new()
-	assert_false(catalog.load_dir(FIXTURES + "/heroes", EnemyData), "a hero is not an EnemyData")
+	assert_false(catalog.load_dir(FIXTURES + "/cards", UnitTypeData), "a card is not a UnitTypeData")
 	assert_eq(catalog.size(), 0)
 
 
@@ -322,8 +227,7 @@ func test_catalog_get_all_follows_id_order():
 
 
 func test_content_reports_missing_rules_file():
-	var content := Content.load_from(FIXTURES + "/missing_rules.tres", FIXTURES + "/heroes",
-		FIXTURES + "/enemies", FIXTURES + "/cards")
+	var content := Content.load_from(FIXTURES + "/missing_rules.tres", FIXTURES + "/cards")
 	assert_false(content.is_valid())
 	assert_string_contains(_joined(content.errors), "missing or not a RulesConfig")
 

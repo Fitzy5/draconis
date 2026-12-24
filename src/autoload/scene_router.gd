@@ -10,13 +10,12 @@ signal scene_changed(scene: Node) ## The new scene is in the tree and ready.
 const MAIN_MENU_SCENE := "res://src/scenes/main_menu.tscn"
 const OVERWORLD_SCENE := "res://src/scenes/overworld/overworld.tscn"
 const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
-const COMBAT_SCENE := "res://src/scenes/combat/combat.tscn"
 const DEPLOYMENT_SCENE := "res://src/scenes/combat/deployment.tscn"
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const GAME_OVER_SCENE := "res://src/scenes/ui/game_over.tscn"
 
 var host: Node = null ## When set, scenes go under this node (tests).
-var animate_combat := true ## Passed to BattleView.animate and CombatView.animate (tests turn it off).
+var animate_combat := true ## Passed to BattleView.animate (tests turn it off).
 var capture_mouse := true ## Passed to the dungeon player (tests turn it off).
 var current: Node = null ## The scene this router put up last (null before the first swap).
 
@@ -54,15 +53,6 @@ func go_to_battle(battle: BattleState) -> BattleView:
 	view.animate = animate_combat
 	view.play_enemies = true
 	return _swap(view) as BattleView
-
-
-## The v1 battle view for a CombatState (already set up, started or not). The game no longer opens it; it
-## stays until M14-T1.
-func go_to_combat(combat: CombatState) -> CombatView:
-	var view := (load(COMBAT_SCENE) as PackedScene).instantiate() as CombatView
-	view.state = combat
-	view.animate = animate_combat
-	return _swap(view) as CombatView
 
 
 func go_to_game_over() -> Node:

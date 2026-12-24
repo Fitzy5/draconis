@@ -1,9 +1,9 @@
 class_name BattleGridView
 extends Node3D
-## Draws a v2 battle (BattleState): the big grid and one sized node per unit (M11-T1). It only displays
-## state. The v1 battle keeps its own GridView until M14-T1.
+## Draws a battle (BattleState): the big grid and one sized node per unit (M11-T1). It only displays
+## state.
 ##
-## One tile is TILE world units, twice the v1 tile. Tile (x, y) has its centre at
+## One tile is TILE world units. Tile (x, y) has its centre at
 ## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
 ## One node per tile ("Tile_x_y" under "Tiles") and one per unit ("Unit_<id>" under "Units"), standing on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)

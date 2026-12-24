@@ -3,13 +3,10 @@ extends RefCounted
 ## The combat deck for one battle: draw pile, hand, discard pile and energy. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each round [PLACEHOLDER]: discard the hand, draw RulesConfig.hand_size, energy = energy_per_round
-## (energy does not carry over between rounds).
+## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand, draws a new one and refills the energy.
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
-## Deck only moves cards and spends energy. What a card does is CardEffects' job.
-## Owned by CombatState from M3-T3, and by BattleState in the v2 battle, which deals a hand per commander turn
-## instead (deal_hand) and leaves what a card does to BattleCards.
+## Deck only moves cards and spends energy. What a card does is BattleCards' job. Owned by BattleState.
 
 const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, energy (left after paying)
 
@@ -17,7 +14,7 @@ var draw_pile: Array[int] = []
 var hand: Array[int] = []
 var discard_pile: Array[int] = []
 var energy: int = 0
-var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (v2 draw cards).
+var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (draw cards).
 var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 
 
@@ -46,17 +43,19 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 	rng.shuffle(draw_pile)
 
 
-## Round start: discard the hand, draw RulesConfig.hand_size cards, set energy to energy_per_round.
-func start_round(rules: RulesConfig, rng: Rng) -> void:
-	if rules == null:
-		push_error("Deck.start_round: rules is null")
+## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
+## up), energy = `max_energy` (unspent energy is lost).
+func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
+	if hand_size < 0 or rng == null:
+		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
 		return
 	discard_hand()
-	draw(rules.hand_size, rng)
-	energy = rules.energy_per_round
+	draw(hand_size + next_hand_bonus, rng)
+	next_hand_bonus = 0
+	energy = maxi(max_energy, 0)
 
 
-## Moves every card in hand to the discard pile (unplayed cards at round end).
+## Moves every card in hand to the discard pile (unplayed cards at the end of a turn).
 func discard_hand() -> void:
 	discard_pile.append_array(hand)
 	hand.clear()
@@ -80,7 +79,7 @@ func draw(count: int, rng: Rng) -> int:
 	return drawn
 
 
-## True if the card is in hand and energy covers its cost (arena checks are CardEffects').
+## True if the card is in hand and energy covers its cost (arena checks are BattleCards').
 func can_afford(instance_id: int) -> bool:
 	if not hand.has(instance_id):
 		return false
@@ -136,18 +135,3 @@ func _reshuffle(rng: Rng) -> bool:
 	discard_pile.clear()
 	rng.shuffle(draw_pile)
 	return true
-
-
-# --- Phase 2 hands (ROADMAP 4b.4.4). start_round() above stays for the v1 CombatState until M14-T1.
-
-
-## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
-## up), energy = `max_energy` (unspent energy is lost).
-func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
-	if hand_size < 0 or rng == null:
-		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
-		return
-	discard_hand()
-	draw(hand_size + next_hand_bonus, rng)
-	next_hand_bonus = 0
-	energy = maxi(max_energy, 0)

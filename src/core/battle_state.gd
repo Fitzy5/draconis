@@ -1,9 +1,7 @@
 class_name BattleState
 extends RefCounted
-## One v2 battle (ROADMAP 4b): stacks, champions and the commander on a bigger grid, turns from the
-## Timeline, the commander's cards on the commander's own turns. Built in M10-T3 next to the v1
-## CombatState, which keeps running the current game until the combat scene switches over (M11-T1)
-## and is removed in M14-T1. Same contract as CombatState: every request is validated first and a
+## One battle (ROADMAP 4b): stacks, champions and the commander on a bigger grid, turns from the
+## Timeline, the commander's cards on the commander's own turns. Every request is validated first and a
 ## failed request changes nothing; results are ActionResults with events; `event_log` keeps them all and
 ## `event_added` emits them as they happen.
 ##
@@ -30,8 +28,9 @@ extends RefCounted
 ## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
 ## they are never in the commander's deck. play_champion_card() is the champion's action (it may move first): no
 ## energy, its MAG in place of SP, each card once per cycle. They keep working after the commander has fallen.
-## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on. Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that
-## fells the last enemy or the commander ends the turn at once.
+## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
+## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
+## last enemy or the commander ends the turn at once.
 ##
 ## Attack: Damage.resolve_stack_attack (shots, retaliation). A multi_strike unit's melee attack hits every
 ## adjacent enemy, the chosen one first, then by unit id; each may strike back, and the attack stops if the
@@ -39,18 +38,32 @@ extends RefCounted
 
 signal event_added(event: Dictionary)
 
-## Events reuse CombatState's EVENT_* ids where the meaning is the same: battle_started (arena, unit_ids),
-## turn_started (unit_id, time = the timeline's now), status_added / status_removed, moved (unit_id, path of
-## anchors), attacked (unit_id, target_id, hit = true, crit, amount, shot), damaged (unit_id, amount = HP really
-## lost, hp = the stack's total HP left), went_down, defended, waited, turn_ended, battle_ended (outcome).
+## Event types. Every event is {"type": <one of these>, ...the fields listed next to it}.
 ## An attack and its retaliation are resolved together, so a listener should show the numbers in the events:
-## the stacks already hold the final values. Card events (M10-T4): hand_drawn (instance_ids, energy) just before the
-## turn_started of a commander's turn that did not come from waiting; hand_discarded; card_played (unit_id, instance_id, card_id, cost, energy =
-## left after paying, target_id and target_tile, -1 / (-1, -1) when not chosen), then its effects: status_added
-## (unit_id, kind, stat, add, mult, turns), healed (unit_id, amount, hp, revived, count), damaged,
-## next_hand_raised. A champion's card gives the same card_played event with its own unit_id, cost 0 and the
-## commander's energy as it was. ability_used (unit_id, ability_id, target_id and target_tile as in card_played, amount =
-## X for this stack, uses_left), then its effects, the same events as a card's. New ones (fields):
+## the stacks already hold the final values. A card gives card_played, then its effects (status_added, healed,
+## damaged, next_hand_raised, timeline_changed). A champion's card gives the same card_played event with its own unit_id,
+## cost 0 and the commander's energy as it was. An ability gives ability_used, then the same effect events.
+const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], ascending)
+const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
+const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
+const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), crit, amount (rolled damage), shot
+const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left)
+const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count
+const EVENT_WENT_DOWN := &"went_down" # unit_id
+const EVENT_DEFENDED := &"defended" # unit_id
+const EVENT_WAITED := &"waited" # unit_id
+## unit_id, ability_id, target_id and target_tile (-1 / (-1, -1) when not chosen), amount (X for this stack), uses_left
+const EVENT_ABILITY_USED := &"ability_used"
+## instance_ids (the new hand in draw order), energy (after the refill). Just before the turn_started of a commander's
+## turn that did not come from waiting.
+const EVENT_HAND_DRAWN := &"hand_drawn"
+## unit_id, instance_id, card_id, cost, energy (left after paying), target_id and target_tile (-1 / (-1, -1) when not
+## chosen). Comes before the card's effect events.
+const EVENT_CARD_PLAYED := &"card_played"
+const EVENT_STATUS_ADDED := &"status_added" # unit_id, kind, turns; for card and ability effects also stat, add, mult
+const EVENT_STATUS_REMOVED := &"status_removed" # unit_id, kind
+const EVENT_TURN_ENDED := &"turn_ended" # unit_id
+const EVENT_BATTLE_ENDED := &"battle_ended" # outcome (Ids.SIDE_HERO wins = victory)
 const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_HAND_DISCARDED := &"hand_discarded" # instance_ids (left in hand when the commander's turn ended)
 const EVENT_NEXT_HAND_RAISED := &"next_hand_raised" # count (extra cards), next_hand (cards the next hand will have)
@@ -189,14 +202,14 @@ func start() -> ActionResult:
 	_is_started = true
 	_pending = []
 	var ids := _unit_ids()
-	_emit({"type": CombatState.EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
+	_emit({"type": EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
 	for id in ids:
 		timeline.add_unit(id, stacks[id].side, stacks[id].get_stat(Ids.STAT_INI), rng, rules)
 	_next_turn()
 	return _finish_call()
 
 
-## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND or WAIT for the active unit. Same error ids as CombatState. An illegal
+## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND or WAIT for the active unit. An illegal
 ## action returns a failed ActionResult and changes nothing (no event, no roll). Everything but MOVE ends the
 ## turn, and the next unit's turn start is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
@@ -212,16 +225,16 @@ func apply_action(action: CombatAction) -> ActionResult:
 			var path := get_move_path(stack.unit_id, action.tile)
 			stack.anchor = action.tile
 			active_has_moved = true
-			_emit({"type": CombatState.EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
+			_emit({"type": EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
 		CombatAction.ATTACK:
 			_do_attack(stack, stacks[action.target_id])
 		CombatAction.DEFEND:
 			stack.statuses.apply_defend(stack, rules)
-			_emit({"type": CombatState.EVENT_DEFENDED, "unit_id": stack.unit_id})
-			_emit({"type": CombatState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": StatusEffects.DEFEND,
+			_emit({"type": EVENT_DEFENDED, "unit_id": stack.unit_id})
+			_emit({"type": EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": StatusEffects.DEFEND,
 				"turns": stack.statuses.get_turns_left(StatusEffects.DEFEND)})
 		CombatAction.WAIT:
-			_emit({"type": CombatState.EVENT_WAITED, "unit_id": stack.unit_id})
+			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
 	if action.ends_turn():
 		_end_turn(action.type == CombatAction.WAIT)
 	return _finish_call()
@@ -321,7 +334,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 
 
 ## Error a play_card() call would get now (ERR_NONE when it would be played), the first that applies:
-## check_card_turn()'s; ERR_NOT_IN_HAND; ERR_INVALID_ACTION (the v2 battle cannot use this card);
+## check_card_turn()'s; ERR_NOT_IN_HAND; ERR_INVALID_ACTION (no such card);
 ## ERR_ARENA_BLOCKED; ERR_INVALID_TARGET; ERR_NOT_ENOUGH_ENERGY. Reads state only.
 func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
@@ -505,9 +518,9 @@ func _next_turn() -> void:
 		_commander_waited = false
 	var stack := stacks[active_unit_id]
 	stack.clear_retaliation()
-	_emit({"type": CombatState.EVENT_TURN_STARTED, "unit_id": active_unit_id, "time": timeline.now})
+	_emit({"type": EVENT_TURN_STARTED, "unit_id": active_unit_id, "time": timeline.now})
 	for kind: StringName in stack.statuses.on_owner_turn_start(stack):
-		_emit({"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
+		_emit({"type": EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
 	if sync_initiative(stack):
 		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
 
@@ -517,7 +530,7 @@ func _end_turn(waited: bool) -> void:
 	var unit_id := active_unit_id
 	active_unit_id = -1
 	active_has_moved = false
-	_emit({"type": CombatState.EVENT_TURN_ENDED, "unit_id": unit_id})
+	_emit({"type": EVENT_TURN_ENDED, "unit_id": unit_id})
 	var player_left := not get_stacks_on_side(Ids.SIDE_HERO).is_empty()
 	var enemies_left := not get_stacks_on_side(Ids.SIDE_ENEMY).is_empty()
 	if player_left and enemies_left:
@@ -540,8 +553,8 @@ func _end_turn(waited: bool) -> void:
 	# Buffs and Defend never outlive the battle.
 	for id in _unit_ids():
 		for kind: StringName in stacks[id].statuses.clear(stacks[id]):
-			_emit({"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": id, "kind": kind})
-	_emit({"type": CombatState.EVENT_BATTLE_ENDED, "outcome": outcome})
+			_emit({"type": EVENT_STATUS_REMOVED, "unit_id": id, "kind": kind})
+	_emit({"type": EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
 ## Ends the cycle and starts the next one with every champion card playable again.
@@ -559,7 +572,7 @@ func _deal_hand() -> void:
 	if deck == null:
 		return
 	deck.deal_hand(commander.get_hand_size(rules), commander.get_max_energy(rules), rng)
-	_emit({"type": CombatState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "energy": deck.energy})
+	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "energy": deck.energy})
 
 
 ## The commander's turn is over: what it did not play goes to the discard pile.
@@ -612,7 +625,7 @@ func _strike(attacker: StackState, target: StackState) -> void:
 	var target_hp := target.get_total_hp()
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target),
 		has_adjacent_enemy(attacker), attacker.get_damage_multiplier(), target.get_damage_multiplier(), rng, rules)
-	_emit({"type": CombatState.EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
+	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
 	_report_damage(target, target_hp - target.get_total_hp(), hit.killed)
 	if hit.retaliated:
@@ -629,13 +642,13 @@ func _report_damage(stack: StackState, lost: int, killed: int) -> void:
 ## Events for damage already taken; a stack that fell leaves the timeline.
 func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = [
-		{"type": CombatState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()}]
+		{"type": EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()}]
 	if killed > 0:
 		events.append({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed,
 			"count": stack.count})
 	if stack.is_dead():
 		timeline.remove_unit(stack.unit_id)
-		events.append({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+		events.append({"type": EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 	return events
 
 
@@ -643,7 +656,7 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 
 ## Reports a card the active unit plays (already checked and paid), then applies it with this power.
 func _do_card(card: CardData, instance_id: int, cost: int, power: int, target_id: int, target_tile: Vector2i) -> void:
-	_emit({"type": CombatState.EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
+	_emit({"type": EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
 		"card_id": card.id, "cost": cost, "energy": deck.energy,
 		"target_id": target_id if card.needs_target_choice() else BattleCards.NO_TARGET,
 		"target_tile": target_tile if card.needs_tile_choice() else BattleCards.NO_TILE})
@@ -675,10 +688,10 @@ func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> voi
 func _do_ability(stack: StackState, ability: AbilityData, target_id: int, target_tile: Vector2i) -> void:
 	var filled := BattleCards.ability_for(ability, stack, rules)
 	stack.ability_uses[ability.id] -= 1
-	_emit({"type": CombatState.EVENT_ABILITY_USED, "unit_id": stack.unit_id, "ability_id": ability.id,
+	_emit({"type": EVENT_ABILITY_USED, "unit_id": stack.unit_id, "ability_id": ability.id,
 		"target_id": target_id if ability.needs_target_choice() else BattleCards.NO_TARGET,
 		"target_tile": target_tile if ability.needs_tile_choice() else BattleCards.NO_TILE,
-		"amount": filled.get_battle_amount(), "uses_left": stack.ability_uses[ability.id]})
+		"amount": filled.amount, "uses_left": stack.ability_uses[ability.id]})
 	for event: Dictionary in BattleCards.apply_card(self, filled, 0, target_id, target_tile, stack.side):
 		_emit(event)
 

@@ -1,0 +1,495 @@
+{
+	"version": 1,
+	"location": "overworld",
+	"party": [
+		{
+			"unit_id": 1,
+			"hero": "knight",
+			"hp": 40
+		},
+		{
+			"unit_id": 2,
+			"hero": "archer",
+			"hp": 23
+		},
+		{
+			"unit_id": 3,
+			"hero": "cleric",
+			"hp": 30
+		},
+		{
+			"unit_id": 4,
+			"hero": "mage",
+			"hp": 22
+		},
+		{
+			"unit_id": 5,
+			"hero": "rogue",
+			"hp": 26
+		},
+		{
+			"unit_id": 6,
+			"hero": "shaman",
+			"hp": 26
+		}
+	],
+	"army": {
+		"stacks": [
+			{
+				"type": "swordsman",
+				"count": 30
+			},
+			{
+				"type": "bowman",
+				"count": 20
+			},
+			{
+				"type": "acolyte",
+				"count": 10
+			}
+		],
+		"champions": [
+			{
+				"type": "knight",
+				"hp": 110
+			},
+			{
+				"type": "archer",
+				"hp": 70
+			},
+			{
+				"type": "mage",
+				"hp": 60
+			},
+			{
+				"type": "cleric",
+				"hp": 90
+			},
+			{
+				"type": "rogue",
+				"hp": 70
+			},
+			{
+				"type": "shaman",
+				"hp": 75
+			}
+		]
+	},
+	"commander": {
+		"type": "commander",
+		"level": 1,
+		"xp": 0,
+		"sp": 2,
+		"kn": 2,
+		"hp": 250,
+		"pending_offers": []
+	},
+	"recruiting": {
+		"available": {
+			"acolyte": 6,
+			"battle_mage": 5,
+			"bowman": 10,
+			"cave_bear": 3,
+			"dragon": 1,
+			"griffin": 3,
+			"hydra": 1,
+			"skirmisher": 10,
+			"storm_shaman": 5,
+			"swordsman": 12
+		},
+		"last_growth_day": 1
+	},
+	"collection": {
+		"cards": [
+			{
+				"instance": 1,
+				"card": "fire_bolt"
+			},
+			{
+				"instance": 2,
+				"card": "fire_bolt"
+			},
+			{
+				"instance": 3,
+				"card": "mend"
+			},
+			{
+				"instance": 4,
+				"card": "mend"
+			},
+			{
+				"instance": 5,
+				"card": "sunder"
+			},
+			{
+				"instance": 6,
+				"card": "sunder"
+			},
+			{
+				"instance": 7,
+				"card": "battle_cry"
+			},
+			{
+				"instance": 8,
+				"card": "battle_cry"
+			},
+			{
+				"instance": 9,
+				"card": "quick_draw"
+			},
+			{
+				"instance": 10,
+				"card": "rally"
+			}
+		],
+		"equipped": [
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			9,
+			10
+		],
+		"next_instance": 11,
+		"slots": []
+	},
+	"overworld": {
+		"map": "overworld_01",
+		"party_tile": [
+			5,
+			34
+		],
+		"party_pos": [
+			5.5,
+			34.5
+		],
+		"stamina": 20,
+		"day": 2,
+		"resources": {
+			"gold": 0,
+			"food": 12,
+			"wood": 9
+		},
+		"objects": [
+			{
+				"id": 1,
+				"type": "town",
+				"tile": [
+					7,
+					33
+				],
+				"pos": [
+					7.5,
+					33.400001525878906
+				]
+			},
+			{
+				"id": 2,
+				"resource": "gold",
+				"amount": 200,
+				"type": "resource_pile",
+				"tile": [
+					22,
+					1
+				],
+				"pos": [
+					22.350000381469727,
+					1.600000023841858
+				]
+			},
+			{
+				"id": 3,
+				"resource": "gold",
+				"amount": 300,
+				"type": "resource_pile",
+				"tile": [
+					5,
+					26
+				],
+				"pos": [
+					5.650000095367432,
+					26.299999237060547
+				]
+			},
+			{
+				"id": 4,
+				"resource": "gold",
+				"amount": 150,
+				"type": "resource_pile",
+				"tile": [
+					20,
+					15
+				],
+				"pos": [
+					20.399999618530273,
+					15.449999809265137
+				]
+			},
+			{
+				"id": 5,
+				"resource": "food",
+				"amount": 6,
+				"type": "resource_pile",
+				"tile": [
+					32,
+					19
+				],
+				"pos": [
+					32.599998474121094,
+					19.700000762939453
+				]
+			},
+			{
+				"id": 6,
+				"resource": "food",
+				"amount": 8,
+				"type": "resource_pile",
+				"tile": [
+					15,
+					1
+				],
+				"pos": [
+					15.300000190734863,
+					1.5499999523162842
+				]
+			},
+			{
+				"id": 7,
+				"resource": "food",
+				"amount": 5,
+				"type": "resource_pile",
+				"tile": [
+					32,
+					32
+				],
+				"pos": [
+					32.70000076293945,
+					32.400001525878906
+				]
+			},
+			{
+				"id": 8,
+				"resource": "wood",
+				"amount": 5,
+				"type": "resource_pile",
+				"tile": [
+					4,
+					2
+				],
+				"pos": [
+					4.449999809265137,
+					2.3499999046325684
+				]
+			},
+			{
+				"id": 9,
+				"resource": "wood",
+				"amount": 8,
+				"type": "resource_pile",
+				"tile": [
+					32,
+					8
+				],
+				"pos": [
+					32.54999923706055,
+					8.649999618530273
+				]
+			},
+			{
+				"id": 10,
+				"resource": "wood",
+				"amount": 4,
+				"type": "resource_pile",
+				"tile": [
+					15,
+					4
+				],
+				"pos": [
+					15.399999618530273,
+					4.599999904632568
+				]
+			},
+			{
+				"id": 11,
+				"resource": "gold",
+				"amount": 250,
+				"type": "resource_pile",
+				"tile": [
+					4,
+					19
+				],
+				"pos": [
+					4.650000095367432,
+					19.5
+				]
+			},
+			{
+				"id": 12,
+				"enemies": [
+					"goblin",
+					"goblin"
+				],
+				"army": {
+					"goblin": 92.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					34,
+					21
+				],
+				"pos": [
+					34.5,
+					21.299999237060547
+				]
+			},
+			{
+				"id": 13,
+				"enemies": [
+					"wolf",
+					"wolf"
+				],
+				"army": {
+					"wolf": 22.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					15,
+					36
+				],
+				"pos": [
+					15.350000381469727,
+					36.5
+				]
+			},
+			{
+				"id": 14,
+				"enemies": [
+					"skeleton",
+					"goblin"
+				],
+				"army": {
+					"skeleton": 25.0,
+					"goblin": 22.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					23,
+					15
+				],
+				"pos": [
+					23.600000381469727,
+					15.600000381469727
+				]
+			},
+			{
+				"id": 15,
+				"enemies": [
+					"cultist",
+					"skeleton"
+				],
+				"army": {
+					"cultist": 50.0,
+					"skeleton": 40.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					38,
+					22
+				],
+				"pos": [
+					38.45000076293945,
+					22.700000762939453
+				]
+			},
+			{
+				"id": 16,
+				"enemies": [
+					"wolf",
+					"goblin",
+					"goblin"
+				],
+				"army": {
+					"wolf": 30.0,
+					"goblin": 35.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					37,
+					31
+				],
+				"pos": [
+					37.70000076293945,
+					31.549999237060547
+				]
+			},
+			{
+				"id": 17,
+				"enemies": [
+					"skeleton",
+					"skeleton"
+				],
+				"army": {
+					"skeleton": 55.0
+				},
+				"type": "enemy_group",
+				"tile": [
+					35,
+					30
+				],
+				"pos": [
+					35.29999923706055,
+					30.399999618530273
+				]
+			},
+			{
+				"id": 18,
+				"dungeon_id": "dungeon_01",
+				"type": "dungeon_entrance",
+				"tile": [
+					28,
+					2
+				],
+				"pos": [
+					28.5,
+					2.6500000953674316
+				]
+			},
+			{
+				"id": 19,
+				"card_id": "fire_bolt",
+				"type": "card_pickup",
+				"tile": [
+					18,
+					35
+				],
+				"pos": [
+					18.549999237060547,
+					35.45000076293945
+				]
+			},
+			{
+				"id": 20,
+				"card_id": "mend",
+				"type": "card_pickup",
+				"tile": [
+					2,
+					19
+				],
+				"pos": [
+					2.4000000953674316,
+					19.299999237060547
+				]
+			}
+		]
+	},
+	"dungeon": null,
+	"rng": {
+		"seed": "7007",
+		"state": "-608491503753475515"
+	},
+	"saved_at": 1797541200
+}

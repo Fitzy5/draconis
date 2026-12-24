@@ -1,17 +1,16 @@
 class_name AbilityData
 extends EffectData
 ## Definition of a unit ability, loaded from data/abilities/*.tres and listed by the units that know
-## it (UnitData.abilities). Using one is a unit's action for the turn (CombatAction.ABILITY), like an
+## it (UnitTypeData.abilities). Using one is a unit's action for the turn (CombatAction.ABILITY), like an
 ## attack: it ends the turn. It has no energy cost. The effect fields come from EffectData, and
-## "ally"/"enemy" are seen from the user's side, so an enemy can use the same ability against heroes.
+## "ally"/"enemy" are seen from the user's side, so an enemy can use the same ability against the player.
 ## [PLACEHOLDER] rules: an ability reaches any unit on the grid (no range), costs nothing and has no
-## cooldown; it cannot draw cards (the deck belongs to the heroes' party, not to a unit).
+## cooldown; it cannot draw cards (the deck belongs to the commander, not to a unit).
 ##
-## In the v2 battle (ROADMAP 4b.4.7, M10-T5) it also has uses per battle, and its X comes from the stack that
+## It has uses per battle, and its X comes from the stack (ROADMAP 4b.4.7, M10-T5) that
 ## uses it (BattleCards.ability_amount). The other fields repeat the numbers of the card it is a lesser version
 ## of, so X + per_sp * RulesConfig.ability_sp_cap is that card at SP 5: the most the ability can ever do.
 
-@export_group("Battle v2")
 @export var uses_per_battle: int = 1 ## Times one stack can use it in one battle (at least 1).
 ## Size of the effect per living creature: X = per_creature * count, up to the cap, with the sign of `amount`.
 ## 0 = not a stack ability (champions): X is the full `amount + per_sp * MAG`, with the same cap.

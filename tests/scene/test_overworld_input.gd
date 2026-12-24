@@ -36,8 +36,8 @@ func before_each() -> void:
 	_view = (load("res://src/scenes/overworld/overworld.tscn") as PackedScene).instantiate()
 	_view.state = state # skip the default world
 	_view.rules = _content.rules
-	for i in 2:
-		_view.party.append(UnitState.from_data(i + 1, _content.heroes.get_by_id(&"knight"), Ids.SIDE_HERO))
+	for type_id: StringName in [&"swordsman", &"bowman"]:
+		_view.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 5, _content.rules)
 	add_child_autofree(_view)
 	_view.show_state(state)
 
@@ -67,11 +67,11 @@ func test_second_click_moves_party_in_any_direction_and_spends_stamina() -> void
 	var target := Vector2(3.7, 1.9)
 	_go(target)
 	assert_eq(_view.state.party_pos, target)
-	assert_eq(_view.state.party_tile, Vector2i(3, 1))
+	assert_eq(_view.state.get_party_tile(), Vector2i(3, 1))
 	assert_almost_eq(_view.state.stamina, 6.0 - START.distance_to(target), 0.001)
 	assert_true(_view.mouse_input.preview.is_empty(), "preview cleared after the move")
 	assert_null(_view.get_node_or_null("PathPreview"))
-	assert_eq(_view.hud.stamina_label.text, "Stamina 2.5 / 20")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 2.5 / 30")
 
 
 func test_a_click_close_to_the_previewed_point_confirms_it() -> void:
@@ -164,7 +164,7 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 
 func test_hud_shows_day_stamina_and_resources() -> void:
 	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 20")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 30")
 	assert_eq(_view.hud.gold_label.text, "Gold 7")
 	assert_eq(_view.hud.food_label.text, "Food 10")
 	assert_eq(_view.hud.wood_label.text, "Wood 0")
@@ -174,11 +174,11 @@ func test_end_day_button_starts_next_day_refills_stamina_and_feeds_party() -> vo
 	_go(Vector2(2.5, 0.5))
 	_view.hud.end_day_button.pressed.emit()
 	assert_eq(_view.state.day, 2)
-	assert_eq(_view.state.stamina, float(_content.rules.stamina_per_day))
-	assert_eq(_view.state.get_resource(Ids.RESOURCE_FOOD), 8, "2 heroes ate 1 food each")
+	assert_eq(_view.state.stamina, 30.0)
+	assert_eq(_view.state.get_resource(Ids.RESOURCE_FOOD), 8, "2 stacks ate 1 food each")
 	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
 	assert_eq(_view.hud.food_label.text, "Food 8")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 20 / 20")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 30 / 30")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")
 
 

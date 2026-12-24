@@ -1,6 +1,6 @@
 class_name Portraits
 extends RefCounted
-## Finds the portrait of a unit (M11-T7). Pass the `portrait` field of a UnitTypeData or UnitData.
+## Finds the portrait of a unit (M11-T7). Pass the `portrait` field of a UnitTypeData.
 ## A unit with no portrait, or with a path that does not load, gets the generic one.
 
 const GENERIC := "res://art/portraits/generic.png"

@@ -10,7 +10,6 @@ extends RefCounted
 ##   commander      = creature_power of its stat block * current_hp / type.hp
 ##   hero_bonus     = sp_kn_w * (SP + KN) + level_w * level + tier_w * (average card tier - 1)
 ##   army_power     = (sum stack_power + sum champion_power) * (1 + hero_bonus) + commander unit power
-## New: there is no v1 equivalent.
 
 const THREAT_WEAK := &"weak"
 const THREAT_EVEN := &"even"

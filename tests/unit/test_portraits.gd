@@ -1,5 +1,5 @@
 extends GutTest
-# M11-T7: every unit, champion, enemy and the commander in data/ has a portrait that loads,
+# M11-T7: every creature, champion and the commander in data/ has a portrait that loads,
 # and a missing one falls back to the generic portrait.
 
 const SIZE := Vector2(256, 256)
@@ -29,14 +29,6 @@ func _check_folder(dir: String, script: Script) -> void:
 
 func test_every_unit_champion_and_the_commander_has_a_portrait() -> void:
 	_check_folder("res://data/units", UnitTypeData)
-
-
-func test_every_hero_has_a_portrait() -> void:
-	_check_folder("res://data/heroes", UnitData)
-
-
-func test_every_enemy_has_a_portrait() -> void:
-	_check_folder("res://data/enemies", EnemyData)
 
 
 func test_generic_portrait_loads() -> void:

@@ -8,8 +8,7 @@ var _base_tile: Vector2i
 
 func before_each() -> void:
 	_content = Content.load_default()
-	_game = GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), 7)
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
 	for object_id: int in _game.overworld.objects:
 		if _game.overworld.objects[object_id]["type"] == Ids.OBJECT_TOWN:
 			_base_tile = _game.overworld.objects[object_id]["tile"]
@@ -19,9 +18,6 @@ func _hurt_everyone() -> void:
 	for champion in _game.army.champions:
 		champion.top_hp = 1
 	_game.commander.current_hp = 1
-	_game.party[0].current_hp = 0
-	_game.party[0].is_down = true
-	_game.party[1].current_hp = 3
 
 
 func test_visiting_the_base_heals_champions_and_commander() -> void:
@@ -32,9 +28,6 @@ func test_visiting_the_base_heals_champions_and_commander() -> void:
 	for champion in _game.army.champions:
 		assert_eq(champion.top_hp, champion.type.hp, String(champion.type.id))
 	assert_eq(_game.commander.current_hp, _game.commander.get_max_hp(_content.rules))
-	for hero in _game.party:
-		assert_eq(hero.current_hp, hero.get_max_hp())
-		assert_false(hero.is_down)
 
 
 func test_creature_stacks_are_left_alone() -> void:
@@ -50,7 +43,6 @@ func test_no_healing_away_from_the_base() -> void:
 	assert_false(_game.visit_base(_content))
 	assert_eq(_game.army.champions[0].top_hp, 1)
 	assert_eq(_game.commander.current_hp, 1)
-	assert_true(_game.party[0].is_down)
 
 
 func test_no_visit_while_a_battle_is_pending() -> void:

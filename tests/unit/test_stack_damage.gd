@@ -396,3 +396,25 @@ func test_shots_refill_in_the_next_battle_copy():
 	var bowmen := _stack(_ranged_type(&"bowman", 6, 2), 10)
 	bowmen.shots_left = 0
 	assert_eq(bowmen.copy_for_battle().shots_left, 2)
+
+
+func test_ten_thousand_attacks_stay_in_range_and_crit_at_the_rules_rate():
+	# 10 creatures with 2-4 damage: normal 20 to 40, crit (x1.5) 30 to 60.
+	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH)
+	var attacker_type := _type(&"skirmisher")
+	attacker_type.dmg_min = 2
+	attacker_type.dmg_max = 4
+	var attacker := _stack(attacker_type, 10)
+	var target := _enemy()
+	var rng := _rng()
+	var crits := 0
+	var bad := []
+	for i in 10000:
+		var result := Damage.roll_stack_attack(attacker, target, 1, false, 1.0, rng, rules)
+		var low := 30 if result.crit else 20
+		if result.amount < low or result.amount > low * 2:
+			bad.append([i, result.amount])
+		crits += int(result.crit)
+	assert_eq(bad, [], "out of range")
+	assert_between(crits, int(10000 * rules.crit_chance * 0.8), int(10000 * rules.crit_chance * 1.2), "crit rate")
+	assert_eq(target.get_total_hp(), 500, "rolling damage does not deal it")

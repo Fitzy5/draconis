@@ -1,6 +1,6 @@
 class_name Deployment
 extends RefCounted
-## The layout the player builds before a v2 battle (M11-T2): which stacks and champions fight and where
+## The layout the player builds before a battle (M11-T2): which stacks and champions fight and where
 ## they and the commander start. It holds no rules of its own: every change is checked with
 ## BattleState.check_setup(), so a layout it accepts is one GameState.begin_battle() accepts. A refused
 ## change leaves the layout as it was. Units are the Army's own StackStates, told apart by type id.

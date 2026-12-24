@@ -1,6 +1,6 @@
 class_name DeploymentView
 extends Node3D
-## The deployment screen before a v2 battle (M11-T2): the battlefield with the enemies in place and the
+## The deployment screen before a battle (M11-T2): the battlefield with the enemies in place and the
 ## army in a floating panel. Drag units from the panel onto the blue zone, drag placed units (and the
 ## commander) to move them, drop one on the panel or right-click it to take it back. Fight begins the
 ## battle through GameState.begin_battle() and emits battle_ready. Auto (M11-T5) shows the odds instead,
@@ -373,7 +373,7 @@ func _clear_the_panel() -> void:
 
 func _open_demo() -> void:
 	var data := Content.load_default()
-	var demo := GameState.new_game(data, GameState.default_hero_ids(data), GameState.default_starter_cards(data),
+	var demo := GameState.new_game(data, GameState.default_starter_cards(data),
 		DEMO_SEED)
 	if demo == null:
 		return

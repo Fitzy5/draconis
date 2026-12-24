@@ -14,8 +14,7 @@ var view: OverworldView
 
 func _ready() -> void:
 	var content := GameManager.get_content()
-	var game := GameState.new_game(content, GameState.default_hero_ids(content),
-		GameState.default_starter_cards(content), 1)
+	var game := GameState.new_game(content, GameState.default_starter_cards(content), 1)
 	if game == null:
 		return
 	view = (load(OVERWORLD_SCENE) as PackedScene).instantiate() as OverworldView

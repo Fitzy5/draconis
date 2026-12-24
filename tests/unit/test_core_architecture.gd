@@ -12,9 +12,9 @@ const STUB_MARKER := "# STUB M1-T1"
 const STUB_MARKER_V2 := "# STUB M9-T1"
 
 const EXPECTED_CLASSES: Array[String] = [
-	"Ids", "RulesConfig", "Stats", "UnitData", "EnemyData", "CardData", "DataCatalog", "Content",
-	"ActionResult", "CombatAction", "EffectData", "AbilityData", "Rng", "UnitState", "StatusEffects", "Damage", "Initiative",
-	"Grid", "Pathfinding", "CombatState", "EnemyAI", "CardCollection", "Deck", "CardEffects",
+	"Ids", "RulesConfig", "CardData", "DataCatalog", "Content",
+	"ActionResult", "CombatAction", "EffectData", "AbilityData", "Rng", "StatusEffects", "Damage",
+	"Grid", "Pathfinding", "CardCollection", "Deck",
 	"OverworldState", "DungeonState", "GameState", "SaveSystem",
 ]
 
@@ -22,6 +22,14 @@ const EXPECTED_CLASSES: Array[String] = [
 const EXPECTED_CLASSES_V2: Array[String] = [
 	"UnitTypeData", "StackState", "Army", "CommanderState", "Timeline", "PowerRating", "AutoCombat",
 	"HeroProgression", "Recruiting", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
+]
+
+
+## Version 1 classes deleted in M14-T1 (docs/architecture.md 6.4): the six-hero battle and its data.
+const DELETED_CLASSES: Array[String] = [
+	"CombatState", "CardEffects", "EnemyAI", "Initiative", "UnitState", "UnitData", "EnemyData", "Stats",
+	"QuickBattle", "BattleRewards", "CombatView", "CombatInput", "CombatSandbox", "GridView", "CombatHud",
+	"UnitPanel", "TurnOrderBar", "CardHand", "CombatResult",
 ]
 
 
@@ -80,6 +88,16 @@ func test_expected_classes_exist_in_src_core():
 		if registered.has(class_name_):
 			assert_string_starts_with(registered[class_name_], CORE_DIR + "/",
 				"class %s should live in src/core" % class_name_)
+
+
+func test_deleted_version_1_classes_stay_deleted():
+	var registered: Array[String] = []
+	for entry in ProjectSettings.get_global_class_list():
+		registered.append(String(entry["class"]))
+	for class_name_ in DELETED_CLASSES:
+		assert_does_not_have(registered, class_name_, "class %s was deleted in M14-T1" % class_name_)
+	for folder in ["res://data/heroes", "res://data/enemies"]:
+		assert_false(DirAccess.dir_exists_absolute(folder), "%s was replaced by data/units" % folder)
 
 
 func test_every_stub_fails_loudly_when_called():
