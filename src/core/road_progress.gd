@@ -2,7 +2,7 @@ class_name RoadProgress
 extends RefCounted
 ## What the player has achieved on the road to the red castle (ROADMAP 4c.5.1) that the map does not show by
 ## itself: dungeons cleared for good, battles won and the game won. Owned by GameState (`progress`), saved as
-## "progress". Only GameState changes it (apply_battle_result, M17-T1).
+## "progress". Only GameState changes it (apply_battle_result).
 ##
 ## Beaten guards are not kept here: a beaten group leaves OverworldState.objects, which is saved. So "how far along
 ## the last stretch" and "is the castle open" are read from the map objects and can never disagree with it.
@@ -32,16 +32,26 @@ func mark_dungeon_cleared(dungeon_id: StringName) -> bool:
 
 
 ## True when no enemy group with a "stretch" field is left on the map: visiting the castle starts the final battle.
-static func is_castle_open(_overworld: OverworldState) -> bool:
-	# STUB M15-T1 -> M17-T1
-	push_error("STUB M15-T1: RoadProgress.is_castle_open")
-	return false
+static func is_castle_open(overworld: OverworldState) -> bool:
+	return _stretch_left(overworld).is_empty()
 
 
 ## The goal for the HUD: {"goal": a GOAL_ id, "step": the lowest "stretch" left, "total": the highest one left}.
 ## "step" and "total" are 0 unless the goal is GOAL_LAST_STRETCH ("Last stretch 2 / 4"). The guards stand in a row, so
 ## the last one is there until the end and its number is the total.
-func get_goal(_overworld: OverworldState) -> Dictionary:
-	# STUB M15-T1 -> M17-T1
-	push_error("STUB M15-T1: RoadProgress.get_goal")
-	return {}
+func get_goal(overworld: OverworldState) -> Dictionary:
+	var left := _stretch_left(overworld)
+	if won or left.is_empty():
+		return {"goal": GOAL_WON if won else GOAL_CASTLE, "step": 0, "total": 0}
+	if left.min() == 1:
+		return {"goal": GOAL_REACH_CASTLE, "step": 0, "total": 0}
+	return {"goal": GOAL_LAST_STRETCH, "step": left.min(), "total": left.max()}
+
+
+## The "stretch" number of every last-stretch guard still on the map.
+static func _stretch_left(overworld: OverworldState) -> Array[int]:
+	var left: Array[int] = []
+	for entry: Dictionary in overworld.objects.values():
+		if entry["type"] == Ids.OBJECT_ENEMY_GROUP and entry.has("stretch"):
+			left.append(entry["stretch"])
+	return left

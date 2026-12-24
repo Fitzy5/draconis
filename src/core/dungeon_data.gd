@@ -13,7 +13,8 @@ extends RefCounted
 ##    "rows": [height strings of width letters; row y, column x = cell (x, y)],
 ##    "encounters": optional [{"id": String, "cell": [x, y], "enemies": [enemy ids], "radius": metres}, ...]}
 ## The last fight may add "boss": {"gear": gear id, "card": card id} (4c.5.1): beating it gives both and clears the
-## dungeon for good. At most one encounter has it.
+## dungeon for good. At most one encounter has it. The ids are looked up in the catalogs when the boss falls
+## (GameState), not here.
 ## Letters: '#' wall, '.' floor, 'S' floor where the player starts (exactly one), 'X' exit floor (at least one).
 ## Cell (x, y) covers world x in [x, x+1) * cell_size and world z in [y, y+1) * cell_size, floor at y = 0:
 ## +x is east and +y (world +z) is south, as on the overworld.
@@ -347,6 +348,15 @@ func _read_encounters(value: Variant) -> void:
 
 
 ## Checks an encounter's "boss" value and puts it into `encounter`; problems go to `errors`.
-func _read_boss(_value: Variant, _encounter: Dictionary) -> void:
-	# STUB M15-T1 -> M17-T1
-	push_error("STUB M15-T1: DungeonData._read_boss")
+func _read_boss(value: Variant, encounter: Dictionary) -> void:
+	if not get_boss().is_empty():
+		errors.append("encounter '%s': '%s' is already the boss" % [encounter["id"], get_boss()["id"]])
+		return
+	var boss: Dictionary[String, StringName] = {}
+	for key: String in ["gear", "card"]:
+		var reward: Variant = (value as Dictionary).get(key) if typeof(value) == TYPE_DICTIONARY else null
+		if typeof(reward) != TYPE_STRING or reward == "":
+			errors.append("encounter '%s': 'boss' needs a '%s' id" % [encounter["id"], key])
+			return
+		boss[key] = StringName(reward)
+	encounter["boss"] = boss

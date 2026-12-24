@@ -657,7 +657,7 @@ class _Reader:
 		if not errors.is_empty():
 			return null
 		var dungeon := DungeonState.new()
-		dungeon.enter(dungeon_id, entrance, layout.start_position(), layout.start_yaw)
+		dungeon.enter(dungeon_id, entrance, layout.start_position(), layout.start_yaw, layout.get_boss())
 		dungeon.player_position = position
 		dungeon.player_yaw = yaw # set directly: set_player_pose would wrap PI to -PI
 		for encounter_id in defeated:
