@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ObjectLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/object_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"resource_pile_gold"
+model = "res://art/models/dungeon/coin_stack_large.gltf"
+scale = 0.5

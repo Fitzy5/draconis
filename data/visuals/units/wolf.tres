@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"wolf"
+model = "res://art/models/creatures/Wolf.gltf"
+scale = 0.24
+clips = Dictionary[StringName, StringName]({&"idle": &"Idle", &"walk": &"Walk", &"attack": &"Attack", &"hit": &"Idle_HitReact1", &"death": &"Death"})

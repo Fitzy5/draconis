@@ -2,7 +2,7 @@ class_name PrimitiveModels
 extends RefCounted
 ## Placeholder 3D models (M13-T3), built from simple parts and the few Kenney CC0 pieces in art/models.
 ## Every model is a Node3D standing on y = 0 and facing +z. Display only: nothing here knows any rules.
-## M15-T2 replaces these through a model library and keeps them as the fallback.
+## ModelLibrary (M15-T2) is the lookup screens use; these are its fallback.
 ## All looks are [PLACEHOLDER].
 
 const NATURE := "res://art/models/nature/"
