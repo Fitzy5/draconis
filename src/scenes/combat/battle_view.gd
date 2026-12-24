@@ -8,6 +8,9 @@ extends Node3D
 ## size, on the arena chosen in the Inspector. The normal game still runs the v1 combat.tscn: M11-T2
 ## switches it over together with the deployment screen.
 ## Across the top is the turn order bar (M11-T3), with the cards that change it at the bottom left.
+## The Auto button (M11-T5) at the bottom right shows the odds and settles the rest of the battle.
+
+signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
 
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
@@ -36,6 +39,8 @@ var _hud_stale := false ## A refresh of the bar and the cards is queued.
 @onready var hint_label: Label = $Hud/Hint
 @onready var timeline_bar: TimelineBar = $Hud/TimelineBar
 @onready var turn_cards: TurnCards = $Hud/TurnCards
+@onready var auto_button: Button = $Hud/Auto
+@onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 
 
 func _ready() -> void:
@@ -45,6 +50,9 @@ func _ready() -> void:
 	battle_input.view = self
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	grid_view.animations_finished.connect(battle_input.refresh)
+	auto_button.pressed.connect(open_auto)
+	auto_panel.confirmed.connect(resolve_auto)
+	auto_panel.continued.connect(func() -> void: auto_finished.emit(state))
 	if state == null:
 		state = make_demo_state(demo_arena, DEMO_SEED, Content.load_default(), true)
 		if state != null:
@@ -65,6 +73,23 @@ func show_state(new_state: BattleState) -> void:
 	_show_turn()
 	battle_input.refresh()
 	_refresh_hud()
+
+
+## Shows the odds for the battle as it stands.
+func open_auto() -> void:
+	if state == null or state.is_battle_over:
+		return
+	turn_cards.cancel()
+	auto_panel.ask(AutoCombat.preview(state))
+
+
+## Resolve in the auto panel: settles the rest of the battle.
+func resolve_auto() -> void:
+	var result := AutoCombat.resolve(state)
+	if result == null:
+		auto_panel.close()
+		return
+	auto_panel.show_result(state, result)
 
 
 ## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT.
@@ -117,6 +142,7 @@ static func make_demo_state(arena: StringName, demo_seed: int, content: Content,
 
 func _show_turn() -> void:
 	var unit := state.get_active_stack()
+	auto_button.visible = not state.is_battle_over
 	if state.is_battle_over:
 		turn_label.text = "Victory!" if state.outcome == Ids.SIDE_HERO else "Defeat..."
 		hint_label.text = ""

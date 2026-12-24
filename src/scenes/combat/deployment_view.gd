@@ -3,7 +3,8 @@ extends Node3D
 ## The deployment screen before a v2 battle (M11-T2): the battlefield with the enemies in place and the
 ## army in a floating panel. Drag units from the panel onto the blue zone, drag placed units (and the
 ## commander) to move them, drop one on the panel or right-click it to take it back. Fight begins the
-## battle through GameState.begin_battle() and emits battle_ready. The layout and its rules live in
+## battle through GameState.begin_battle() and emits battle_ready. Auto (M11-T5) shows the odds instead,
+## settles the battle with AutoCombat and emits auto_finished. The layout and its rules live in
 ## Deployment; this scene draws BattleState previews of it and turns the mouse into its calls.
 ##
 ## The game itself does not open this yet: M11-T4 switches it over (open() with the running game and the
@@ -11,6 +12,8 @@ extends Node3D
 ## enemy group, or the first dungeon encounter when demo_arena is "dungeon", and Fight opens battle.tscn.
 
 signal battle_ready(battle: BattleState) ## Set up and started; the game's encounter is pending.
+## Settled by auto combat and the result read. The encounter is still pending: apply the battle's result.
+signal auto_finished(battle: BattleState)
 
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const TILE := BattleGridView.TILE
@@ -32,6 +35,7 @@ var source_id: Variant ## Enemy group object id or dungeon encounter id (GameSta
 var enemy_ids: Array[StringName] = []
 var deployment: Deployment
 var preview: BattleState ## What is drawn now.
+var _auto_battle: BattleState ## Settled by auto combat, until the result is read.
 
 var _pressed := false ## A unit is held by the left button.
 var _dragging := false ## It has moved far enough to be a drag.
@@ -46,6 +50,7 @@ var _drop_marker: MeshInstance3D
 @onready var army_panel: ArmyPanel = $Hud/Panels/ArmyPanel
 @onready var hint_label: Label = $Hud/Hint
 @onready var ghost: TextureRect = $Hud/Ghost
+@onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 
 
 func _ready() -> void:
@@ -62,6 +67,9 @@ func _ready() -> void:
 	army_panel.unit_pressed.connect(press_unit)
 	army_panel.clear_pressed.connect(clear)
 	army_panel.fight_pressed.connect(confirm)
+	army_panel.auto_pressed.connect(open_auto)
+	auto_panel.confirmed.connect(resolve_auto)
+	auto_panel.continued.connect(func() -> void: auto_finished.emit(_auto_battle))
 	get_viewport().size_changed.connect(_clear_the_panel)
 	if game == null:
 		_open_demo()
@@ -189,6 +197,37 @@ func clear() -> void:
 ## Fight: begins the battle with this layout, starts it and emits battle_ready. Null (nothing changes) when
 ## nothing is deployed or the game refuses the battle.
 func confirm() -> BattleState:
+	var battle := _begin()
+	if battle != null:
+		battle_ready.emit(battle)
+	return battle
+
+
+## Auto: shows the odds for this layout. Nothing is begun and the game's dice are not rolled.
+func open_auto() -> void:
+	if not deployment.can_fight():
+		return
+	cancel_drag()
+	var setup := deployment.make_setup()
+	setup.collection = game.collection # the odds count the deck's card tiers
+	setup.cards = content.cards
+	var battle := BattleState.new()
+	if not battle.setup(setup):
+		army_panel.set_message("This battle cannot start.")
+		return
+	auto_panel.ask(AutoCombat.preview(battle))
+
+
+## Resolve in the auto panel: begins the battle with this layout and settles it.
+func resolve_auto() -> void:
+	_auto_battle = _begin()
+	if _auto_battle == null:
+		auto_panel.close()
+		return
+	auto_panel.show_result(_auto_battle, AutoCombat.resolve(_auto_battle))
+
+
+func _begin() -> BattleState:
 	if not deployment.can_fight():
 		return null
 	var setup := game.begin_battle(source_id, enemy_ids, deployment.get_placements(), content,
@@ -205,7 +244,6 @@ func confirm() -> BattleState:
 	cancel_drag()
 	set_process_input(false)
 	set_process_unhandled_input(false)
-	battle_ready.emit(battle)
 	return battle
 
 
@@ -354,6 +392,7 @@ func _open_demo() -> void:
 				_set_fight(demo, encounter["id"], EnemyArmy.ids_from(encounter), data)
 			break
 	battle_ready.connect(_show_demo_battle)
+	auto_finished.connect(_show_demo_battle)
 
 
 func _show_demo_battle(battle: BattleState) -> void:
