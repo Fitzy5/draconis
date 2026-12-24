@@ -79,6 +79,7 @@ static func hero_bonus(commander: CommanderState, average_card_tier: float, rule
 		return 0.0
 	return rules.hero_bonus_sp_kn_weight * (commander.get_spell_power() + commander.get_knowledge()) \
 		+ rules.hero_bonus_level_weight * commander.level \
+		+ rules.hero_bonus_skill_weight * commander.skills.learned.size() \
 		+ rules.hero_bonus_tier_weight * maxf(0.0, average_card_tier - 1.0)
 
 

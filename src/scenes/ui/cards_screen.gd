@@ -7,15 +7,17 @@ extends FloatingPanel
 
 var collection: CardCollection
 var content: Content
+var skills: SkillState ## The commander's abilities, which change cards; null = none.
 
 @onready var summary_label: Label = %Summary
 @onready var rows: VBoxContainer = %Rows
 
 
-## Shows a collection (cards looked up in content's catalog).
-func open(new_collection: CardCollection, new_content: Content) -> void:
+## Shows a collection (cards looked up in content's catalog, with the changes of `new_skills`).
+func open(new_collection: CardCollection, new_content: Content, new_skills: SkillState = null) -> void:
 	collection = new_collection
 	content = new_content
+	skills = new_skills
 	refresh()
 	open_panel()
 
@@ -28,7 +30,7 @@ func refresh() -> void:
 	if collection == null or content == null:
 		summary_label.text = "No cards."
 		return
-	var entries := describe_collection(collection, content)
+	var entries := describe_collection(collection, content, skills)
 	summary_label.text = "%d cards, %d equipped" % [collection.size(), collection.get_equipped_ids().size()]
 	for entry in entries:
 		rows.add_child(_make_row(entry))
@@ -37,7 +39,8 @@ func refresh() -> void:
 ## One entry per card id the collection holds, in catalog id order:
 ## {"card_id", "name", "count", "equipped", "cost", "text", "arenas"} ("arenas" is "" when usable in both,
 ## else e.g. "Overworld only"). Ids missing from the catalog are listed with their id as the name.
-static func describe_collection(cards: CardCollection, catalog: Content) -> Array[Dictionary]:
+static func describe_collection(cards: CardCollection, catalog: Content,
+		learned: SkillState = null) -> Array[Dictionary]:
 	var counts := {}
 	var equipped := {}
 	for instance_id in cards.get_instance_ids():
@@ -50,6 +53,8 @@ static func describe_collection(cards: CardCollection, catalog: Content) -> Arra
 	var entries: Array[Dictionary] = []
 	for card_id: StringName in ids:
 		var data := catalog.cards.get_by_id(card_id) as CardData
+		if learned != null:
+			data = learned.improve_card(data)
 		entries.append({
 			"card_id": card_id,
 			"name": data.display_name if data != null else String(card_id),
@@ -75,6 +80,8 @@ static func describe_arenas(arenas: Array[StringName]) -> String:
 func _make_row(entry: Dictionary) -> Control:
 	var card_id: StringName = entry["card_id"]
 	var data := content.cards.get_by_id(card_id) as CardData
+	if skills != null:
+		data = skills.improve_card(data)
 	var card_name: String = entry["name"]
 	var row := CardFace.create(data, card_name)
 	row.name = "Row_%s" % card_id

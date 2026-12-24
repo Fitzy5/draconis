@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"one_banner"
+display_name = "One Banner"
+description = "Cards for all your troops at once cost 1 less energy, but at least 1."
+path = &"light"
+min_level = 4
+requires = Array[StringName]([&"louder_drums", &"higher_walls"])
+card_group = &"whole_army"
+card_cost_cut = 1

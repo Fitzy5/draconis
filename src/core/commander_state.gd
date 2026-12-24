@@ -12,11 +12,12 @@ var xp: int = 0 ## Total XP earned; HeroProgression compares it with the level t
 var spell_power: int = 0 ## SP earned by levels: scales commander card damage and healing. Read get_spell_power().
 var knowledge: int = 0 ## KN earned by levels: raises the energy in battle. Read get_knowledge().
 var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after a defeat.
-## Level-up card offers not picked yet, oldest first, each an Array[StringName] of card ids (M12-T1). One per level,
+## Level-up offers not picked yet, oldest first, each an Array[StringName] of card and ability ids (4e). One per level,
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
 var pending_offers: Array[Array] = []
 var gear := GearState.new() ## Items found and worn (4c.5.4). They count in every getter below, never in the fields.
 var passives := PassiveState.new() ## Permanent passives found (4d.6).
+var skills := SkillState.new() ## Abilities learned from the hidden skill tree (4e).
 
 
 ## A level-1 commander at full HP, with SP and KN from the rules.
@@ -34,7 +35,7 @@ static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderSta
 	return commander
 
 
-## The card ids to pick from now (the oldest pending offer), or empty when none is pending.
+## The card and ability ids to pick from now (the oldest pending offer), or empty when none is pending.
 func get_offer() -> Array[StringName]:
 	var offer: Array[StringName] = []
 	if not pending_offers.is_empty():
