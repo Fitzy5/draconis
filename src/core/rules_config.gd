@@ -35,8 +35,16 @@ extends Resource
 
 @export_group("Cards")
 @export var starter_card_count: int = 0 ## Cards in a new game's collection.
-@export var loot_cards_min: int = 0 ## Fewest cards a battle victory drops.
-@export var loot_cards_max: int = 0 ## Most cards a battle victory drops.
+
+@export_group("Rewards")
+## What a won fight gives (4d.5, EncounterRewards), by its reward tier (1 to 3). Tier -> {Ids.REWARDS: weight}. Cards are
+## then rolled by offer_rarity_weights.
+@export var reward_kind_weights: Dictionary[int, Dictionary] = {}
+## Reward tier -> {tier of the equipment: weight}.
+@export var reward_gear_tier_weights: Dictionary[int, Dictionary] = {}
+@export var tough_reward_tier: int = 0 ## Fights of this reward tier are tough: they give a passive on top.
+@export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
+@export var boss_only_gear: Array[StringName] = [] ## Items that only a dungeon boss gives, never a roll.
 
 @export_group("Overworld")
 @export var food_per_stack_per_day: int = 0 ## Food each creature stack of the army eats at End Day (4b.4.10).
@@ -176,18 +184,20 @@ func validate() -> PackedStringArray:
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["starter_card_count", "loot_cards_min", "food_per_stack_per_day",
+	for field in ["starter_card_count", "food_per_stack_per_day",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
 			"energy_base"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
+	_check_reward_weights(problems, "reward_kind_weights", Ids.REWARDS)
+	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
+	if tough_reward_tier < 1 or tough_reward_tier > EncounterRewards.MAX_TIER:
+		problems.append("tough_reward_tier must be 1 to %d (got %d)" % [EncounterRewards.MAX_TIER, tough_reward_tier])
 	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
 		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
 			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
-	if loot_cards_min > loot_cards_max:
-		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
 	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
@@ -283,6 +293,21 @@ func validate() -> PackedStringArray:
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	return problems
+
+
+## Every reward tier needs weights of 0 or more for some of `keys`, at least one of them above 0.
+func _check_reward_weights(problems: PackedStringArray, field: String, keys: Array) -> void:
+	var by_tier: Dictionary[int, Dictionary] = get(field)
+	for tier in range(1, EncounterRewards.MAX_TIER + 1):
+		var total := 0
+		var weights: Dictionary = by_tier.get(tier, {})
+		for key: Variant in weights:
+			if not keys.has(key) or typeof(weights[key]) != TYPE_INT or weights[key] < 0:
+				problems.append("%s: tier %d has a bad entry '%s': %s" % [field, tier, key, weights[key]])
+			else:
+				total += weights[key]
+		if total < 1:
+			problems.append("%s: tier %d needs a weight above 0" % [field, tier])
 
 
 func _check_probability(problems: PackedStringArray, field: String) -> void:

@@ -118,19 +118,25 @@ func test_next_battle_starts_with_the_carried_hp_and_bigger_deck() -> void:
 
 
 func test_loot_follows_the_seed() -> void:
-	var cards: Array = []
+	var found: Array = []
 	for attempt in 2:
 		var game := _new_game(777)
-		cards.append(_win(game, _groups(game)[0]).card_ids)
-	assert_eq(cards[0], cards[1], "same seed, same loot")
+		var loot := _win(game, _groups(game)[0])
+		found.append([loot.card_ids, loot.gear_ids, loot.passive_ids])
+	assert_eq(found[0], found[1], "same seed, same loot")
 
 
-func test_loot_count_covers_min_and_max_over_seeds() -> void:
-	var seen: Dictionary[int, bool] = {}
+func test_a_group_gives_one_thing_of_any_kind_over_seeds() -> void:
+	var seen: Dictionary[StringName, bool] = {}
 	for seed_value in range(1, 31):
 		var game := _new_game(seed_value)
-		seen[_win(game, _groups(game)[0]).card_ids.size()] = true
-	assert_eq(seen.keys().size(), 2, "both 1 and 2 cards happen: %s" % [seen.keys()])
+		var loot := _win(game, _groups(game)[0])
+		assert_eq(loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size(), 1, "seed %d" % seed_value)
+		for kind: Array in [[Ids.REWARD_CARD, loot.card_ids], [Ids.REWARD_GEAR, loot.gear_ids],
+				[Ids.REWARD_PASSIVE, loot.passive_ids]]:
+			if not kind[1].is_empty():
+				seen[kind[0]] = true
+	assert_eq(seen.size(), 3, "cards, equipment and passives all happen: %s" % [seen.keys()])
 
 
 func test_a_cancelled_battle_gives_nothing() -> void:

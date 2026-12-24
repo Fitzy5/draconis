@@ -75,6 +75,8 @@ func test_every_card_has_the_tier_cost_and_effect_of_the_table():
 		var kind: StringName = card.damage_type if card.effect == Ids.EFFECT_DAMAGE else card.stat
 		assert_eq([card.tier, card.cost, card.effect, card.target, card.amount, card.duration_turns,
 			kind, card.per_sp], table[id], String(id))
+		if card.effect == Ids.EFFECT_MODIFY_STAT:
+			assert_eq(card.is_percent, id != &"rally", "%s multiplies the stat" % id)
 		assert_eq(" | ".join(card.validate()), "", String(id))
 		assert_false(card.description.is_empty(), "%s has a description" % id)
 
@@ -107,11 +109,9 @@ func test_a_new_game_has_5_of_each_basic_spell_and_finds_only_the_others():
 	# Victory loot, over many battles.
 	for i in 100:
 		var loot := GameState.Loot.new()
-		game.pending_encounter = {"source": GameState.SOURCE_DUNGEON, "id": &"none"}
-		game._collect_victory(loot, _content)
+		EncounterRewards.give(1, game, _content, loot)
 		for id: StringName in loot.card_ids:
 			assert_true(POOL.has(id), "loot: %s" % id)
-	game.pending_encounter = {}
 	# Pedestals and dungeon bosses.
 	for entry: Dictionary in OverworldMapData.load_file(GameState.DEFAULT_MAP_PATH).objects:
 		if entry["type"] == Ids.OBJECT_CARD_PICKUP:

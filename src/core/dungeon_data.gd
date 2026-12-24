@@ -12,6 +12,7 @@ extends RefCounted
 ##    "rooms": [{"name": String, "rect": [x, y, width, height]}, ...] (named areas, for the HUD and later tasks),
 ##    "rows": [height strings of width letters; row y, column x = cell (x, y)],
 ##    "encounters": optional [{"id": String, "cell": [x, y], "enemies": [enemy ids], "radius": metres}, ...]}
+## A fight may add "reward_tier" (1 to 3, default 1): how good its reward is (4d.5).
 ## The last fight may add "boss": {"gear": gear id, "card": card id} (4c.5.1): beating it gives both and clears the
 ## dungeon for good. At most one encounter has it. The ids are looked up in the catalogs when the boss falls
 ## (GameState), not here.
@@ -50,8 +51,8 @@ var start_yaw: float = 0.0
 var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here is floor).
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
-## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float} and, when the
-## file has them, "army" (EnemyArmy) and "boss" ({"gear": StringName, "card": StringName}), in file order.
+## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float, "reward_tier": int}
+## and, when the file has them, "army" (EnemyArmy) and "boss" ({"gear": StringName, "card": StringName}), in file order.
 var encounters: Array[Dictionary] = []
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
@@ -156,6 +157,14 @@ func get_boss() -> Dictionary:
 		if encounter.has("boss"):
 			return encounter
 	return {}
+
+
+## Encounter id -> its reward tier (4d.5).
+func get_reward_tiers() -> Dictionary[StringName, int]:
+	var tiers: Dictionary[StringName, int] = {}
+	for encounter in encounters:
+		tiers[encounter["id"]] = encounter["reward_tier"]
+	return tiers
 
 
 ## Where an encounter's enemies stand: the centre of its cell on the floor (Vector3.ZERO when unknown).
@@ -335,7 +344,14 @@ func _read_encounters(value: Variant) -> void:
 		if cell_to_world(cell).distance_to(start_position()) < radius + START_CLEARANCE:
 			errors.append("encounter '%s' zone reaches the start" % encounter_id)
 			continue
-		var encounter := {"id": encounter_id, "cell": cell, "enemies": enemy_ids, "radius": radius}
+		var encounter := {"id": encounter_id, "cell": cell, "enemies": enemy_ids, "radius": radius,
+			"reward_tier": EncounterRewards.DEFAULT_TIER}
+		if raw.has("reward_tier"):
+			var tier_problem := EncounterRewards.check_tier(raw["reward_tier"])
+			if not tier_problem.is_empty():
+				errors.append("encounter '%s': %s" % [encounter_id, tier_problem])
+				continue
+			encounter["reward_tier"] = int(raw["reward_tier"])
 		if raw.has(EnemyArmy.KEY):
 			var problem := EnemyArmy.check(raw[EnemyArmy.KEY])
 			if not problem.is_empty():
