@@ -188,7 +188,7 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 	if ability.needs_target_choice():
 		_view.battle_input.unit_picked.emit(BattleCards.valid_targets(_state, ability, Ids.SIDE_HERO)[0])
 	assert_eq(knight.get_uses_left(ability.id), uses - 1)
-	assert_ne(_state.get_active_stack(), knight, "it was the unit's action")
+	assert_eq(_state.get_actions_left(), 1, "it cost one of the champion's two actions")
 
 
 func test_the_cursor_says_full_or_half_damage() -> void:

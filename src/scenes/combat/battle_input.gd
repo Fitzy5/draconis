@@ -209,6 +209,8 @@ func end_turn_with(action_type: StringName) -> bool:
 			if view.state.get_actions_left() == 0:
 				return _send(CombatAction.end_turn(unit.unit_id))
 			return _send(CombatAction.defend(unit.unit_id))
+		CombatAction.END_TURN:
+			return _send(CombatAction.end_turn(unit.unit_id))
 	push_error("BattleInput.end_turn_with: %s does not end a turn here" % action_type)
 	return false
 
