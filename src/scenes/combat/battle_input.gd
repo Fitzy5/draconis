@@ -91,7 +91,9 @@ func pointed_unit(screen_position: Vector2) -> int:
 	if point == null:
 		return BattleGridView.NO_UNIT
 	var stack := view.state.get_stack_at(BattleGridView.world_to_tile(point))
-	return stack.unit_id if stack != null else BattleGridView.NO_UNIT
+	if stack == null or not view.grid_view.unit_nodes.has(stack.unit_id): # a new half that has not appeared yet
+		return BattleGridView.NO_UNIT
+	return stack.unit_id
 
 
 func _pick_input(event: InputEventMouse) -> void:
@@ -138,10 +140,10 @@ func aim_shot(screen_position: Vector2) -> void:
 	shot_aimed.emit(unit_id, screen_position)
 
 
-## The unit that can take orders now: the active one, while nothing is animating and it is not the computer's.
+## The unit that can take orders now: the active one, while nothing is being played and it is not the computer's.
 ## Otherwise null.
 func ready_unit() -> StackState:
-	if view.state == null or view.state.is_battle_over or view.grid_view.is_animating() or view.is_ai_turn():
+	if view.state == null or view.state.is_battle_over or view.is_busy() or view.is_ai_turn():
 		return null
 	return view.state.get_active_stack()
 

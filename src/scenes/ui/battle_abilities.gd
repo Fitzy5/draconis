@@ -72,7 +72,7 @@ func refresh() -> void:
 
 func press(ability_id: StringName) -> void:
 	var unit := view.state.get_active_stack()
-	if unit == null or view.is_ai_turn() or view.grid_view.is_animating():
+	if unit == null or view.is_ai_turn() or view.is_busy():
 		return
 	if ability_id == selected:
 		cancel()
@@ -96,7 +96,7 @@ func press(ability_id: StringName) -> void:
 ## A click on a slotted card: plays it, or picks it up to aim it.
 func press_card(instance_id: int) -> void:
 	var unit := view.state.get_active_stack()
-	if unit == null or view.is_ai_turn() or view.grid_view.is_animating():
+	if unit == null or view.is_ai_turn() or view.is_busy():
 		return
 	if instance_id == selected_card:
 		cancel()

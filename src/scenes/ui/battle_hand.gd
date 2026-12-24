@@ -122,7 +122,7 @@ func unplayable_reason(instance_id: int) -> String:
 func hover_card(instance_id: int) -> void:
 	_lifted = instance_id
 	_layout()
-	if selected != -1 or not unplayable_reason(instance_id).is_empty():
+	if view.is_busy() or selected != -1 or not unplayable_reason(instance_id).is_empty():
 		return
 	var card := view.state.deck.get_card(instance_id)
 	if card.needs_target_choice():
@@ -143,7 +143,7 @@ func leave_card() -> void:
 
 ## A click on a card: plays it, or picks it up to aim it.
 func press_card(instance_id: int) -> void:
-	if not unplayable_reason(instance_id).is_empty():
+	if view.is_busy() or not unplayable_reason(instance_id).is_empty():
 		return
 	if instance_id == selected:
 		cancel()
