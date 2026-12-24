@@ -1,0 +1,64 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/encounter_panel.gd" id="2_encounter"]
+[ext_resource type="Script" path="res://src/scenes/ui/star_row.gd" id="3_stars"]
+
+[node name="EncounterPanel" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(600, 0)
+script = ExtResource("2_encounter")
+modal = true
+title = "Encounter"
+panel_id = &"encounter"
+
+[node name="Text" type="Label" parent="VBox/Body" index="0"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(570, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="Enemies" type="HFlowContainer" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Facts" type="HBoxContainer" parent="VBox/Body" index="2"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Threat" type="Label" parent="VBox/Body/Facts" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Reward" type="HBoxContainer" parent="VBox/Body/Facts" index="1"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBox/Body/Facts/Reward" index="0"]
+layout_mode = 2
+text = "Reward:"
+
+[node name="Stars" type="HBoxContainer" parent="VBox/Body/Facts/Reward" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("3_stars")
+
+[node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="3"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="WalkOnButton" type="Button" parent="VBox/Body/Buttons" index="0"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+focus_mode = 0
+text = "Walk on"
+
+[node name="StepInButton" type="Button" parent="VBox/Body/Buttons" index="1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+focus_mode = 0
+text = "Step in"

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/inventory_screen.tscn" id="7_inventory"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/bag.svg" id="icon_bag"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
+[ext_resource type="Script" path="res://src/scenes/ui/star_row.gd" id="8_stars"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/gold.svg" id="icon_gold"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/food.svg" id="icon_food"]
@@ -280,6 +281,11 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
+
+[node name="TooltipStars" type="HBoxContainer" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("8_stars")
 
 [node name="Panels" type="Control" parent="."]
 unique_name_in_owner = true
