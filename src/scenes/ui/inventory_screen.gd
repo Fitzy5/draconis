@@ -1,7 +1,8 @@
 class_name InventoryScreen
 extends FloatingPanel
 ## The inventory screen: who (the commander or a hero, picked at the top), then three sections side by side.
-## - Equipment: that unit's stats and what it wears. Only the commander has gear slots so far.
+## - Equipment: that unit's stats and what it wears (only the commander has gear slots), and under it the passives
+##   found, which count for the whole party whoever is picked.
 ## - Inventory: the gear nobody wears, with what wearing it would change.
 ## - Spells: the commander's deck, or a hero's spell slots and the spells that can go in them.
 ## Things move with a button or by dragging. A chest opens it with the item found on top; the HUD's Inventory
@@ -43,6 +44,8 @@ var _found: GearData ## The item a chest just gave; null when opened by hand.
 @onready var stats_label: Label = %Stats
 @onready var slot_box: VBoxContainer = %Slots
 @onready var equipment_note: Label = %EquipmentNote
+@onready var passives_heading: Label = %PassivesHeading
+@onready var passive_box: VBoxContainer = %Passives
 @onready var bag_note: Label = %BagNote
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_box: VBoxContainer = %Bag
@@ -90,6 +93,7 @@ func refresh() -> void:
 		found_label.text = "Found: %s (%s)" % [_found.display_name, describe_bonuses(_found)]
 	_refresh_owners()
 	_refresh_equipment()
+	_refresh_passives()
 	_refresh_bag()
 	_refresh_spells()
 
@@ -223,6 +227,18 @@ func _make_gear_slot(slot: StringName) -> PanelContainer:
 		func(_at: Vector2, data: Variant) -> bool: return _dragged_gear_slot(data) == slot,
 		func(_at: Vector2, data: Variant) -> void: equip(data[GEAR_KEY]))
 	return row
+
+
+## Every passive found with its effect, in the order they were found.
+func _refresh_passives() -> void:
+	_clear(passive_box)
+	var found := game.commander.passives.found
+	passives_heading.text = "Passives" if not found.is_empty() else "Passives: none found yet"
+	for passive: PassiveData in found:
+		var times := found[passive]
+		passive_box.add_child(_make_row("Passive_%s" % passive.id, null,
+			passive.display_name if times == 1 else "%s ×%d" % [passive.display_name, times],
+			passive.description, null))
 
 
 func _refresh_bag() -> void:

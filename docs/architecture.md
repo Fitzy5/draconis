@@ -443,7 +443,7 @@ nothing changes in play. Formats are in `data/README.md`.
 
 | State | Owner | Save block | Used by |
 |---|---|---|---|
-| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules), M22-T8 (screen) |
+| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules only, no screen) |
 | Abilities learned from the hidden skill tree | `CommanderState.skills` (`SkillState`) | `commander.skills` | M23-T1, section 9 |
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
 | Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
