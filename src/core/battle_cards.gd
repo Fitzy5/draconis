@@ -65,7 +65,7 @@ static func valid_targets(battle: BattleState, definition: EffectData, side: Str
 	var result: Array[int] = []
 	if not definition.needs_target_choice():
 		return result
-	for stack: StackState in battle.get_stacks_on_side(_target_side(definition, side)):
+	for stack: StackState in battle.get_stacks_on_side(target_side(definition, side)):
 		if definition.effect != Ids.EFFECT_ACT_NOW or stack.unit_id != battle.active_unit_id:
 			result.append(stack.unit_id)
 	return result
@@ -164,10 +164,10 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 				if damages[unit_id] >= battle.stacks[unit_id].get_total_hp():
 					after.remove_unit(unit_id)
 		Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MODIFY_INITIATIVE:
-			if _changed_stat(card) == Ids.STAT_INI:
+			if changed_stat(card) == Ids.STAT_INI:
 				for stack: StackState in _targets(battle, card, Ids.SIDE_HERO, target_id):
 					after.set_initiative(stack.unit_id,
-						stack.get_stat_with(Ids.STAT_INI, _status_kind(card), card.get_battle_amount()))
+						stack.get_stat_with(Ids.STAT_INI, status_kind(card), card.get_battle_amount()))
 	return after.preview_turns(count, battle.rules)
 
 
@@ -222,8 +222,8 @@ static func check_champion_card(battle: BattleState, unit_id: int, instance_id: 
 
 static func _apply_status(battle: BattleState, definition: EffectData, targets: Array[StackState],
 		events: Array[Dictionary]) -> void:
-	var stat := _changed_stat(definition)
-	var kind := _status_kind(definition)
+	var stat := changed_stat(definition)
+	var kind := status_kind(definition)
 	var is_percent := definition.effect == Ids.EFFECT_DAMAGE_PCT
 	var add := 0 if is_percent else definition.get_battle_amount()
 	var mult := 1.0 + definition.get_battle_amount() / 100.0 if is_percent else 1.0
@@ -243,7 +243,7 @@ static func _timeline_event(unit_ids: Array[int]) -> Dictionary:
 
 
 ## The entry of Ids.STACK_MODIFIERS a status effect changes.
-static func _changed_stat(definition: EffectData) -> StringName:
+static func changed_stat(definition: EffectData) -> StringName:
 	match definition.effect:
 		Ids.EFFECT_MODIFY_INITIATIVE:
 			return Ids.STAT_INI
@@ -252,12 +252,12 @@ static func _changed_stat(definition: EffectData) -> StringName:
 	return definition.stat
 
 
-static func _status_kind(definition: EffectData) -> StringName:
-	return StringName("%s_%s" % [_changed_stat(definition), "up" if definition.get_battle_amount() > 0 else "down"])
+static func status_kind(definition: EffectData) -> StringName:
+	return StringName("%s_%s" % [changed_stat(definition), "up" if definition.get_battle_amount() > 0 else "down"])
 
 
 ## The side a definition's ally / enemy targets are on when `side` uses it.
-static func _target_side(definition: EffectData, side: StringName) -> StringName:
+static func target_side(definition: EffectData, side: StringName) -> StringName:
 	if definition.target == Ids.TARGET_ALLY or definition.target == Ids.TARGET_ALL_ALLIES:
 		return side
 	return Ids.SIDE_ENEMY if side == Ids.SIDE_HERO else Ids.SIDE_HERO
@@ -270,7 +270,7 @@ static func _targets(battle: BattleState, definition: EffectData, side: StringNa
 		Ids.TARGET_ALLY, Ids.TARGET_ENEMY:
 			result.append(battle.stacks[target_id])
 		Ids.TARGET_ALL_ALLIES, Ids.TARGET_ALL_ENEMIES:
-			result = battle.get_stacks_on_side(_target_side(definition, side))
+			result = battle.get_stacks_on_side(target_side(definition, side))
 	return result
 
 

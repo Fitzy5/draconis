@@ -337,3 +337,42 @@ static func _step_cost(grid: Grid, current: Vector2i, next: Vector2i, size: int,
 		if not in_old:
 			cost = maxi(cost, grid.get_cost(tile))
 	return cost
+
+
+## Cost of walking (or flying) from every anchor to the nearest of `goals`, with no limit on the length, for a
+## unit that now stands at `from_anchor` (its own tiles never block). Same step rules as find_path_sized.
+## Goals the unit cannot land on are left out, and so are anchors it can never stand at or reach a goal from.
+## An anchor in `occupied` is listed when it can be crossed. Used by BattleAI to close in on a far target.
+static func costs_to_goals(grid: Grid, goals: Array[Vector2i], from_anchor: Vector2i, size: int, flying: bool,
+		impassable: Dictionary[Vector2i, bool] = {}, occupied: Dictionary[Vector2i, bool] = {}) -> Dictionary[Vector2i, int]:
+	var cost: Dictionary[Vector2i, int] = {}
+	if not _check_sized_start(grid, from_anchor, size, "costs_to_goals"):
+		return cost
+	var own := _own_tiles(grid, from_anchor, size)
+	var buckets: Array[Array] = [[]]
+	for goal: Vector2i in goals:
+		if not cost.has(goal) and _can_land(grid, goal, size, impassable, occupied, own):
+			cost[goal] = 0
+			buckets[0].append(goal)
+
+	# Dijkstra backwards from the goals, one bucket per total cost (step costs are small whole numbers).
+	var current := 0
+	while current < buckets.size():
+		for anchor: Vector2i in buckets[current]:
+			if cost.get(anchor, -1) != current:
+				continue # Reached more cheaply after it was queued.
+			if not flying and (not grid.footprint_fits(anchor, size) or _touches(grid, anchor, size, impassable, own)):
+				cost.erase(anchor)
+				continue
+			for previous: Vector2i in grid.neighbors(anchor):
+				if not grid.footprint_in_bounds(previous, size):
+					continue
+				var total := current + _step_cost(grid, previous, anchor, size, flying, impassable, own)
+				if cost.has(previous) and cost[previous] <= total:
+					continue
+				cost[previous] = total
+				while buckets.size() <= total:
+					buckets.append([])
+				buckets[total].append(previous)
+		current += 1
+	return cost
