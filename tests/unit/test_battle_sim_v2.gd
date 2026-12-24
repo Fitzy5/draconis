@@ -102,8 +102,7 @@ func _rng(seed_value: int) -> Rng:
 
 
 func _types(kind: StringName, max_size: int) -> Array:
-	var ids: Array = _content.units.get_ids()
-	ids.sort()
+	var ids: Array = _content.units.get_ids() # already in alphabetical order (sort() on StringNames would not be)
 	return ids.map(func(id: StringName) -> UnitTypeData: return _content.units.get_by_id(id)).filter(
 		func(type: UnitTypeData) -> bool: return type.kind == kind and type.size <= max_size)
 
@@ -153,20 +152,23 @@ func _setup_for_seed(seed_value: int, arena: StringName) -> BattleState.Setup:
 	config.cards = _content.cards
 	config.collection = CardCollection.new()
 	var card_ids := _content.cards.get_ids()
-	card_ids.sort()
 	for i in DECK_SIZE:
 		config.collection.add_card(card_ids[chooser.roll(0, card_ids.size() - 1)])
 	return config
 
 
-## Plays one battle to the end, or until turn MAX_TURNS + 1 starts or something is refused.
 func _play(seed_value: int, arena: StringName) -> BattleWatcher:
+	return _play_setup(_setup_for_seed(seed_value, arena), MAX_TURNS)
+
+
+## Plays one battle to the end, or until turn `max_turns` + 1 starts or something is refused.
+func _play_setup(config: BattleState.Setup, max_turns: int) -> BattleWatcher:
 	var battle := BattleState.new()
 	var watcher := BattleWatcher.new(battle)
-	if not battle.setup(_setup_for_seed(seed_value, arena)) or not battle.start().ok:
+	if not battle.setup(config) or not battle.start().ok:
 		watcher.problems.append("the battle did not start")
 		return watcher
-	while not battle.is_battle_over and watcher.turns <= MAX_TURNS:
+	while not battle.is_battle_over and watcher.turns <= max_turns:
 		var turn := watcher.turns
 		var card := BattleAI.choose_card(battle)
 		while not card.is_empty():
@@ -223,6 +225,32 @@ func test_100_overworld_battles_with_cards_end_within_300_turns():
 
 func test_100_dungeon_battles_with_cards_end_within_300_turns():
 	_run_seeds(Ids.ARENA_DUNGEON, range(1, SEEDS + 1))
+
+
+func test_an_enemy_frozen_by_slow_and_stall_still_falls():
+	# The longest battle found (303 turns): Slow takes the Hydras to INI 2, and each Stall then adds a whole interval
+	# at INI 2, more time than passes until the next one is drawn. The Hydras get 1 turn and a few skeletons wear
+	# them down. The cards allow it, so it is slow but not stuck: the limit here is above the usual 300.
+	var config := BattleState.Setup.new()
+	config.rng = _rng(20)
+	config.rules = _rules
+	config.commander = CommanderState.create(_content.units.get_by_id(_rules.starter_commander), _rules)
+	config.commander_anchor = Vector2i(0, 0)
+	for unit: Array in [[&"skeleton", 26, Vector2i(2, 2)], [&"wolf", 36, Vector2i(2, 3)]]:
+		var placement := BattleState.Placement.new()
+		placement.source = StackState.from_type(-1, _content.units.get_by_id(unit[0]), HERO, unit[1])
+		placement.anchor = unit[2]
+		config.placements.append(placement)
+	config.enemies.append(StackState.from_type(-1, _content.units.get_by_id(&"hydra"), ENEMY, 10))
+	config.blocked_tiles = [Vector2i(4, 1), Vector2i(4, 12), Vector2i(4, 5)]
+	config.cards = _content.cards
+	config.collection = CardCollection.new()
+	for card_id: StringName in [&"battle_cry", &"rain_of_arrows", &"battle_cry", &"weaken", &"stall", &"firestorm",
+			&"sunder", &"slow", &"battle_cry", &"sunder", &"sunder", &"weaken"]:
+		config.collection.add_card(card_id)
+	var run := _play_setup(config, 400)
+	assert_true(run.battle.is_battle_over, "ends (turn %d)" % run.turns)
+	assert_eq(run.problems.size(), 0, "\n".join(run.problems))
 
 
 # --- The watcher notices broken battles -----------------------------------------------------
