@@ -540,7 +540,7 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 | ATK / DEF | Attack and defense skill (compared against each other) |
 | DMG_MIN / DMG_MAX | Damage of one creature's attack |
 | INI | Initiative: how often it acts on the timeline |
-| MOV | Tiles per turn |
+| MOV | Tiles per move (one action, 4b.4.3) |
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
 | SHOTS | Ranged attacks per battle |
 | SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
@@ -580,6 +580,18 @@ first turn at = random in [0, interval]        (the opening roll is kept as a ra
 after a turn  : next_at += interval
 wait          : next_at += interval / 2        (act again later, not skip)
 ```
+
+**Actions of a turn** (camilo, 2026-12-24; counts and details [PLACEHOLDER], `actions_per_turn` in the rules file):
+
+- A creature stack has **1 action**; hero units (champions and the commander) have **2**, on either side.
+- Moving, shooting, an ability and a card cost 1 action each. **A melee attack on an enemy in reach is free.** So melee
+  units can walk and strike, or strike and walk; a stack of shooters moves or shoots.
+- Any order. Move, attack, ability and card at most once a turn each, so nobody walks or strikes twice.
+- Defend costs an action and ends the turn. Wait needs an action left and puts the rest of the turn off: what was already
+  done still counts. A player can also end the turn early. It ends by itself when nothing is left to do.
+- **Melee reaches the 8 tiles around a unit**, corners too, also for bigger units, retaliation, sweeps and "an enemy is
+  adjacent to the shooter". Walking still goes in 4 directions, and shooting range is counted as before.
+
 - The unit with the lowest `next_at` acts. Ties: higher INI, then the player's side, then lower id.
 - Changing INI mid-battle rescales the time still to wait: `remaining = remaining * old_INI / new_INI`.
   So a Haste card visibly moves a unit forward on the bar at once.
@@ -597,8 +609,8 @@ could be played in a turn.
 - The commander is just another unit on the timeline (camilo, 2026-12-18): commander cards are played **only on the
   commander's own turn**, which comes from its INI like any unit's.
 - **Every commander turn starts with a new hand, and one card of it may be played** (camilo, 2026-12-24). What is left is
-  discarded when the turn ends. On that turn the commander may also move, and then attack, defend or wait (playing a card
-  does not end the turn). So more commander turns (Haste) mean more spells.
+  discarded when the turn ends. The card costs one of the commander's 2 actions (4b.4.3), so it may also move, and a melee
+  attack is free. So more commander turns (Haste) mean more spells.
 - **Hand size: 2 at level 1** (camilo, 2026-12-24), and 1 more on levels 2, 4, 6, ... [PLACEHOLDER]:
   `2 + floor(level / 2)`.
 - Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
@@ -612,7 +624,7 @@ could be played in a turn.
 
 #### 4b.4.5 The commander on the grid
 
-- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play one card (4b.4.4), then a weak attack, defend or wait.
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: 2 actions (4b.4.3) to move, play one card (4b.4.4) or defend, and a weak free melee attack.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
 - The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
@@ -634,7 +646,7 @@ could be played in a turn.
 
 #### 4b.4.7 Unit abilities (lesser versions of hero spells)
 
-- An ability is the stack's action for its turn, as now, with **uses per battle** (usually 1 or 2).
+- An ability costs one action (4b.4.3), with **uses per battle** (usually 1 or 2).
 - Strength scales with the stack: `amount = per_creature * count`, capped at the matching card's value with SP 5.
   Example: 10 Battle Mages cast Ember for `2 * 10 = 20` fire damage.
 - Enemy AI uses abilities too.
@@ -703,7 +715,7 @@ The odds are shown before the player confirms. Available at the deployment scree
   the deployment slots (5 overworld, 3 dungeon).
 - **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
   the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
-  its cards as its action instead of attacking (no energy). Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
+  its cards for one of its 2 actions (no energy), one card a turn. Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
   The champion's own MAG replaces SP in the card formula.
 - A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
   battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.
@@ -960,7 +972,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 13 | Morale/luck as a system, or only as card themes? | Card themes only |
 | 14 | Is it fine that old saves stop loading? | Yes |
 | 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
-| 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each |
+| 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each. **Changed (camilo, 2026-12-24):** heroes have their own few places from M22-T3 on (4d.6) |
 | 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
 | 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
 | 19 | Do champions level up too? | No, only the commander, in this phase |
@@ -1588,6 +1600,7 @@ game, its data files or their comments.
 | Fights beside the road | 8 groups with no story | Replaced by the encounters. The 7 guards and 2 dungeons stay, as part of the story |
 | Rewards | Chests hold a fixed item; every win gives 1 to 2 random cards | Random: a card, equipment or a passive (camilo), by the tier of the fight (4d.5) |
 | Champions | All 6 from the start | 1 from the start (camilo): the Cleric, Odell. The other 5 are met in encounters [PROPOSAL] |
+| Deployment | Up to 5 units on the overworld and 3 in dungeons; a champion takes one of these places | Those places are for stacks only. Heroes (champions) have their own **hero places**: 1 at the start, growing to 3, at most 2 in dungeons (camilo asked for few, growing over the game; the numbers are [PROPOSAL]). The commander always fights and takes none |
 | Permanent passives | none | 12, found by chance or by beating tough fights (camilo), see 4d.6 |
 | Equipment | 4 slots on the commander | The same, plus 1 slot on every stack and champion [PROPOSAL], see 4d.7 |
 | Gold | Piles and wins | Wins only [asked, see 4d.8]: `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
@@ -1683,7 +1696,7 @@ Every victory still gives gold and XP. The 1 to 2 random cards per win are repla
 | 3, tough | 50% | 50% | always one, on top | 0 / 40 / 60 | Three-star encounters |
 
 - **Dungeon bosses** keep their fixed item and card and also give one passive, as tough fights.
-- **Passives** from a tough fight come from the rare ones first, while any are left. By chance, only common ones are found.
+- **Passives** from a tough fight come from the rare ones first, while any are left; the very first one is always War Band. By chance, only common ones are found.
 - **Equipment** is rolled from both lists in 4d.7 together, without what the player owns and without the two boss items (Crown
   of Stars, Dragon Lance). Nothing left in a tier: the next lower one, then the higher ones.
 - Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
@@ -1698,7 +1711,6 @@ the commander and the champions; "army" is every stack and champion.
 
 | Passive | Kind | Effect |
 |---|---|---|
-| Giant's Blood (found up to 3 times) | common | Heroes: +10% max HP and +1 ATK each time, and they look 8% bigger. They still take the same tiles |
 | Veteran Drill | common | Army +1 ATK |
 | Thick Skin | common | Army +1 DEF |
 | Long March | common | +3 stamina a day |
@@ -1706,13 +1718,20 @@ the commander and the champions; "army" is every stack and champion.
 | Spoils of War | common | +15% gold from victories |
 | Field Medic | common | After a win each stack gets back 10% of the creatures it lost there, rounded down |
 | Healing Hands | common | Healing spells and abilities heal 20% more |
-| Wide Front | rare | One more unit can be deployed, on the overworld and in dungeons |
+| War Band (found up to 2 times) | rare | **Hero size:** +1 hero place in battle each time |
+| Wide Front | rare | One more stack can be deployed, on the overworld and in dungeons |
 | Quick Mind | rare | +1 card in the commander's hand |
 | Deep Focus | rare | +1 energy at the start of a battle |
 | Swift Heroes | rare | Heroes +1 MOV and +1 INI |
 
-"Hero size" is read as heroes that grow bigger and stronger: Giant's Blood. If camilo meant more heroes or a bigger hand,
-Wide Front and Quick Mind cover those.
+**Hero size (camilo, 2026-12-24)** is how many heroes of the party can be deployed. It stays well below the army and grows
+over the game:
+
+- All champions met so far travel with the army, but only as many as there are hero places can be put on the field. The
+  player picks which ones on the deployment screen.
+- 1 place at the start, +1 for each War Band, so 3 at most. Dungeons allow 2 at most. All three numbers are in the rules data.
+- **The first tough fight won always gives the first War Band.** The second comes from the rare passives as usual [PROPOSAL].
+- A hero place cannot be used for a stack, nor a stack place for a hero. The friendly factions at Veyra take neither.
 
 ### 4d.7 Equipment for the army, and how it fits the commander's gear [PROPOSAL]
 
@@ -1726,8 +1745,8 @@ Wide Front and Quick Mind cover those.
   HP items are a percentage of one creature's HP, so they are worth the same on a Skirmisher and on a Dragon.
 - Items are changed outside battle only. A stack that is wiped out returns its item to the bag. HP on a champion follows
   the commander's rule: putting it on raises only the maximum, and taking it off never brings the champion below 1.
-- **Screens.** The Gear screen stays the commander's. The Army screen gets the item slot on each unit, plus a list of the
-  passives found.
+- **Screens.** The Inventory screen equips everybody: commander, champions and stacks. The Army screen only shows the
+  item each unit wears.
 
 | Army item | Tier | Bonus |
 |---|---|---|
@@ -1749,8 +1768,8 @@ Wide Front and Quick Mind cover those.
 | # | Question | What the plan assumes meanwhile |
 |---|---|---|
 | 1 | With no resources on the map, does gold for recruiting come from winning fights? | Yes, a bit more per win than now, and 400 gold at the start |
-| 2 | What does "hero size" mean: bigger, stronger heroes, more heroes, or a bigger hand? | Bigger, stronger heroes (Giant's Blood) |
-| 3 | Do the names and invented parts of the story fit? (list in section 7 of the story file) | Yes; every name is in data, so changing one is quick |
+| 2 | What does "hero size" mean: bigger, stronger heroes, more heroes, or a bigger hand? | **Answered (2026-12-24):** how many heroes can be deployed. Much fewer than the army, growing over the game (4d.6) |
+| 3 | Do the names and invented parts of the story fit? (list in section 7 of the story file) | **Answered (2026-12-24):** the names will do for now. They stay in data, so changing one is quick |
 
 ### 4d.9 Milestone and tasks
 
@@ -1791,7 +1810,7 @@ the starting spells with one champion.
   - Acceptance: standing on an encounter, its fight can be begun and applied like an enemy group's, by hand or by auto combat;
     a win removes it from the map, a refusal changes nothing. Every victory gives exactly what 4d.5 says for its tier, with all
     weights in the rules data, and `Loot` names each thing found, the champion and the faction included. The champion rule of
-    4d.4 holds, also for the prison wagon with one, both or neither relative in the army. Guards have a `reward_tier` with a
+    4d.4 holds, also for the prison wagon with one, both or neither relative in the army. The first tough win gives War Band. Guards have a `reward_tier` with a
     default of 1. The 1 to 2 random cards are gone, and the loot tests of that old rule are rewritten to the new one (4b.3).
     Tests (at most 5): one seeded win per tier, empty pools fall back as written, the prison wagon, and a save made before a
     fight gives the same reward after loading.
@@ -1801,10 +1820,13 @@ the starting spells with one champion.
   - Files: `src/core/base_stats.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`, `src/core/battle_state.gd`
     (setup only), `src/core/power_rating.gd`, `src/core/deployment.gd`, `src/core/hero_progression.gd`,
     `src/core/overworld_nav.gd` (daily stamina), `src/core/game_state.gd` (champion HP, base healing, gold, Field Medic),
+    `src/core/rules_config.gd`, `data/rules/default_rules.tres`, `src/scenes/combat/deployment_view.gd`,
     `tests/unit/test_army_items.gd`
   - Acceptance: one place, `BaseStats`, turns a unit type into its raised base (item, banner, passives), and battle, auto
     combat, power rating, threat labels and stat sheets all read it. Spells multiply the raised base. Every line of 4d.6 and
-    4d.7 has its effect, exactly. Equipping, swapping and removing never leave a bonus behind; the item of a wiped-out stack is
+    4d.7 has its effect, exactly. Deployment has separate stack and hero places, as in 4d.6: the rules refuse too many of either,
+    the deployment screen shows both counts, and army power (threat labels, odds) counts only the strongest champions that fit
+    the hero places. Tests of the old rule "a champion takes a slot" are rewritten to the new one (4b.3). Equipping, swapping and removing never leave a bonus behind; the item of a wiped-out stack is
     back in the bag; Long Bows are refused on a melee unit; a champion's current HP follows the commander's rule. Enemies get
     nothing. Tests (at most 5): an item on a stack through a real battle, items plus banner plus passive plus a spell
     multiplier, champion HP, the item of a lost stack, and the passives that change counts (deployment, hand, stamina).
@@ -1813,7 +1835,7 @@ the starting spells with one champion.
   - Files: `src/core/faction_allies.gd`, `src/core/story_beats.gd`, `src/core/deployment.gd`, `src/core/battle_state.gd` (setup and
     result only), `src/core/game_state.gd`, `src/core/road_progress.gd`, `data/rules/default_rules.tres`,
     `src/scenes/combat/deployment_view.gd`, `tests/unit/test_story.gd`
-  - Acceptance: in the battle for Veyra, and only there, each friendly faction's stack can be placed without using a slot, is led
+  - Acceptance: in the battle for Veyra, and only there, each friendly faction's stack can be placed without using a stack or hero place, is led
     by the player, counts in the odds and the threat label, and never changes the army afterwards, also when the player has a
     stack of the same type. Each story moment of 4d.3 becomes due once, at its trigger, and stays seen after saving and
     loading; two due at once come in order. `get_goal` gives the new HUD goals. Tests (at most 5): the battle with none, one
@@ -1851,14 +1873,19 @@ the starting spells with one champion.
     existing sounds (`encounter_start`, `gear_found`, `card_gained`, `chest_open`). No tests; one quick look and one screenshot.
   - Model: Sonnet 5.6 / medium. Deps: M22-T2. The story panel also needs M22-T4: until it is merged, open it with one moment by
     hand to check it, and connect it afterwards in the same PR.
-- **M22-T8: Army screen with item slots, and the passives list**
-  - Files: `src/scenes/ui/army_screen.*`, `src/scenes/ui/gear_screen.gd`, `src/scenes/ui/stat_sheet.gd`,
-    `src/scenes/combat/battle_grid_view.gd` (hero size only)
-  - Acceptance: each stack and champion on the Army screen has its item slot; clicking it lists the fitting items of the bag
-    with the stat change before choosing, as the Gear screen does. An item worn by another unit is shown as taken, and choosing
-    it moves it. The passives found are listed with their effects. The stat sheet shows raised stats. Equip in the reward panel
-    opens the right screen for the item. Heroes with Giant's Blood look bigger in battle and on the map without covering a
-    neighbour's tile. The screen cannot be used during a battle. No tests; one quick look and one screenshot.
+- **M22-T8: Army items, passives and hero places on the screens**
+  - Files: `src/scenes/ui/inventory_screen.*`, `src/scenes/ui/army_screen.*`, `src/scenes/ui/stat_sheet.gd`
+  - Already there (PR #113, `InventoryScreen`, was `GearScreen`): a row of portraits to pick the commander or a champion, then
+    Equipment, Inventory (the bag) and Spells side by side, with buttons and dragging; a champion's stats with the banner; its
+    spell slots. Left to connect: army stacks in the portrait row (`_refresh_owners`), the army item slot in Equipment for a
+    champion or stack (`_refresh_equipment` shows a note there now), Equip for army items (`_make_item`, `_drag_gear` are for the
+    commander only), and the passives list (there is room under Equipment).
+  - Acceptance: on the Inventory screen each stack and champion has its item slot, and the bag shows the items that fit it with
+    the stat change before choosing. An item worn by another unit is shown as taken, and choosing it moves it. This is the only
+    place to equip; the Army screen just shows the item each unit wears, and how many heroes can fight ("2 of 4 heroes can
+    fight"). The passives found are listed with their effects. The stat sheet shows raised stats. Equip in the reward panel
+    opens the Inventory screen on that item. The screen cannot be used during a battle. No tests; one quick look and one
+    screenshot.
   - Model: Sonnet 5.6 / medium. Deps: M22-T3. The Equip button also needs M22-T7: whichever of T7 and T8 merges second
     connects it.
 - **M22-T9: Put the story on the map and remove the piles and chests**

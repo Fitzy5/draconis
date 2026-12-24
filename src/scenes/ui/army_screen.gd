@@ -52,9 +52,7 @@ func refresh() -> void:
 func slot(champion_id: StringName, instance_id: int, replacing: int = -1) -> bool:
 	if not _can_slot(champion_id, instance_id, replacing):
 		return false
-	if game.collection.get_slotted(champion_id).size() >= content.rules.champion_card_slots:
-		game.collection.unslot_card(replacing)
-	game.collection.slot_card(instance_id, champion_id, content.rules.champion_card_slots)
+	game.collection.place_in_slot(instance_id, champion_id, content.rules.champion_card_slots, replacing)
 	_changed()
 	return true
 
@@ -85,11 +83,8 @@ func _changed() -> void:
 func _can_slot(champion_id: StringName, instance_id: int, replacing: int) -> bool:
 	if game == null or game.army.get_champion(champion_id) == null:
 		return false
-	var cards := game.collection
-	if not cards.owns(instance_id) or cards.get_slot_owner(instance_id) == champion_id:
-		return false
-	return cards.get_slotted(champion_id).size() < content.rules.champion_card_slots \
-		or cards.get_slot_owner(replacing) == champion_id
+	return game.collection.can_place_in_slot(
+		instance_id, champion_id, content.rules.champion_card_slots, replacing)
 
 
 func _make_champion_row(champion: StackState) -> PanelContainer:

@@ -241,7 +241,7 @@ static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> 
 static func _end_battle(battle: BattleState, winner: StringName) -> void:
 	var active := battle.active_unit_id
 	battle.active_unit_id = -1
-	battle.active_has_moved = false
+	battle.active_uses.clear()
 	if active != -1:
 		_emit(battle, {"type": BattleState.EVENT_TURN_ENDED, "unit_id": active})
 	battle.is_battle_over = true

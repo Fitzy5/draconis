@@ -179,6 +179,7 @@ func test_a_retaliation_splits_the_attacker_and_the_new_half_does_not_act_at_onc
 	_run_to(battle, 3)
 	var now := battle.timeline.now
 	assert_eq(_splits(battle.apply_action(CombatAction.attack(3, 2)).events).size(), 1)
+	battle.apply_action(CombatAction.end_turn(3))
 	assert_ne(battle.active_unit_id, 4)
 	assert_almost_eq(battle.timeline.get_next_at(3), now + 100.0, 0.001)
 	assert_almost_eq(battle.timeline.get_next_at(4), now + 100.0, 0.001, "1000 / INI 10 later, like the old half")

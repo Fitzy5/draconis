@@ -7,7 +7,7 @@ extends CanvasLayer
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
-## The Gear button (or G) does the same for the gear screen, which also opens on a chest (M17-T4).
+## The Inventory button (or I, or G) does the same for the inventory screen, which also opens on a chest.
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
 ## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
 ## party walks into it (M16-T3).
@@ -47,8 +47,8 @@ var _banner_tween: Tween
 @onready var army_button: Button = %ArmyButton
 @onready var army_screen: ArmyScreen = %ArmyScreen
 @onready var recruit_screen: RecruitScreen = %RecruitScreen
-@onready var gear_button: Button = %GearButton
-@onready var gear_screen: GearScreen = %GearScreen
+@onready var inventory_button: Button = %InventoryButton
+@onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
 @onready var commander_portrait: TextureRect = %CommanderPortrait
 @onready var commander_level_label: Label = %CommanderLevelLabel
@@ -62,8 +62,8 @@ func _ready() -> void:
 	recruit_screen.recruited.connect(_on_recruited)
 	army_button.pressed.connect(toggle_army)
 	army_screen.slots_changed.connect(_on_slots_changed)
-	gear_button.pressed.connect(toggle_gear)
-	gear_screen.gear_changed.connect(_on_gear_changed)
+	inventory_button.pressed.connect(toggle_inventory)
+	inventory_screen.inventory_changed.connect(_on_inventory_changed)
 
 
 ## Opens the cards screen on the running game's collection (nothing when there is no game).
@@ -96,24 +96,26 @@ func toggle_army() -> void:
 		open_army()
 
 
-## Opens the gear screen on the running game (nothing when there is no game or in a battle). `found` is the item a
+## Opens the inventory screen on the running game (nothing when there is no game or in a battle). `found` is the item a
 ## chest just gave.
-func open_gear(found: GearData = null) -> void:
+func open_inventory(found: GearData = null) -> void:
 	if GameManager.game == null or GameManager.is_fighting():
-		show_message("No gear: no game is running")
+		show_message("No inventory: no game is running")
 		return
-	gear_screen.open(GameManager.game, GameManager.get_content(), found)
+	inventory_screen.open(GameManager.game, GameManager.get_content(), found)
 
 
-func toggle_gear() -> void:
-	if gear_screen.visible:
-		gear_screen.close()
+func toggle_inventory() -> void:
+	if inventory_screen.visible:
+		inventory_screen.close()
 	else:
-		open_gear()
+		open_inventory()
 
 
-## Gear changed the commander and the army's power: the HUD and the threat flags follow.
-func _on_gear_changed() -> void:
+## Gear or spells changed the army's power: the HUD, the open panels and the threat flags follow.
+func _on_inventory_changed() -> void:
+	if cards_screen.visible:
+		cards_screen.refresh()
 	view.refresh_objects()
 	view.state_changed.emit()
 
@@ -289,8 +291,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_C:
 			toggle_cards()
 			get_viewport().set_input_as_handled()
-		KEY_G:
-			toggle_gear()
+		KEY_I, KEY_G:
+			toggle_inventory()
 			get_viewport().set_input_as_handled()
 		KEY_T:
 			toggle_army()
@@ -324,8 +326,8 @@ func refresh() -> void:
 	_refresh_recruit()
 	if army_screen.visible:
 		army_screen.refresh()
-	if gear_screen.visible:
-		gear_screen.refresh()
+	if inventory_screen.visible:
+		inventory_screen.refresh()
 
 
 ## Without a running game there is no commander: only the stamina line shows.
