@@ -76,6 +76,7 @@ var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the ca
 var _sharing := false
 var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
+var _turn_start_id := BattleGridView.NO_UNIT ## The unit whose turn just began, until the sound of an ended status.
 var _look_id: StringName = &"" ## The last card, ability or Defend: what the next status_added looks like.
 
 
@@ -96,6 +97,7 @@ func reset(new_state: BattleState) -> void:
 	_sharing = false
 	_cast = null
 	_blows.clear()
+	_turn_start_id = BattleGridView.NO_UNIT
 	_look_id = &""
 
 
@@ -261,8 +263,14 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 			field.add_status(event["unit_id"], event["kind"], _look_id)
 		BattleState.EVENT_STATUS_REMOVED:
 			field.remove_status(event["unit_id"], event["kind"])
+			if event["kind"] != StatusEffects.DEFEND: # it ends every turn
+				_sound_status_end(event["unit_id"])
 		BattleState.EVENT_TURN_STARTED:
-			field.remove_status(event["unit_id"], STALL)
+			_turn_start_id = event["unit_id"]
+			if field.remove_status(event["unit_id"], STALL):
+				_sound_status_end(event["unit_id"])
+		BattleState.EVENT_TURN_ENDED:
+			_turn_start_id = BattleGridView.NO_UNIT
 		BattleState.EVENT_BATTLE_ENDED:
 			for unit_id: int in field.unit_nodes:
 				field.clear_statuses(unit_id)
@@ -278,6 +286,15 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 			field.show_total_hp(event["unit_id"], event["hp"])
 		BattleTiming.SPLIT:
 			field.split_unit(event["unit_id"], event["new_unit_id"], event["anchor"], event["count"], event["new_count"])
+
+
+## Effects run out as their unit's turn starts: one sound, however many end. Silent when the end of the battle clears
+## them all.
+func _sound_status_end(unit_id: int) -> void:
+	if unit_id != _turn_start_id or quiet or not field.animate:
+		return
+	_turn_start_id = BattleGridView.NO_UNIT
+	field.play_status_end()
 
 
 func _show_number(kind: StringName, event: Dictionary) -> void:

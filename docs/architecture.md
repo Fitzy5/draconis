@@ -416,6 +416,9 @@ no path or volume is in code.
   closing, so a new screen needs no code. Everything else is one `Audio.play` where the thing happens.
 - **Battle sounds** start in the `play_*` looks of `BattleGridView` and the steps of `BattlePlayback` (7.4), never from
   `BattleState.event_added`. With `animate` off or during `flush()` no step plays a look, so none sounds.
+  A card or ability (M21-T5) sounds three times: `cast_player` or `cast_enemy`, then the `launch_sound` and `land_sound` of its
+  `SpellLook`, once for all its targets (a chain lands at every jump). `status_ends` plays at most once per turn start, not for
+  Defend and not when the battle ends.
 
 ### 7.6 Which files belong to which task
 

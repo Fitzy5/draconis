@@ -8,3 +8,4 @@ id = &"firestorm"
 delivery = &"area"
 projectile = &"fireball"
 color = Color(1, 0.5, 0.1, 1)
+launch_sound = &"firestorm"

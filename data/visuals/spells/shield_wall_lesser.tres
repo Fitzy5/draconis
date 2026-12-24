@@ -8,4 +8,5 @@ id = &"shield_wall_lesser"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
 color = Color(0.8, 0.88, 1, 1)
+land_sound = &"shield_wall"
 lasting_effect = "res://src/scenes/combat/effects/status_shields.tscn"

@@ -347,7 +347,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
 | `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
-| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
+| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 
@@ -375,7 +375,8 @@ One `SoundLook` file per id, in the same groups as the sound files in `audio/`. 
 folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
 
 A battle's sounds are named by the looks in `data/visuals/`: `step_sound`, `attack_sound`, `attack_voice`, `hurt_sound` and
-`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile. A melee blow sounds like the `sound`
+`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile;
+`launch_sound` and `land_sound` of a spell (empty = its projectile's, or `buff_generic` / `debuff_generic` for one that lasts). A melee blow sounds like the `sound`
 of its hit effect (`src/scenes/combat/effects/hit_*.tscn`).
 
 **To swap a sound:** replace the file in `audio/` under the same name, or add a file and change `takes`. Add its source to

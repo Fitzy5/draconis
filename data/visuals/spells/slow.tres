@@ -8,5 +8,6 @@ id = &"slow"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
 color = Color(0.35, 0.6, 1, 1)
+land_sound = &"slow"
 lasting_effect = "res://src/scenes/combat/effects/status_frost.tscn"
 is_debuff = true
