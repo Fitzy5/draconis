@@ -1,5 +1,6 @@
 extends Node
-## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, deployment, battle, game over).
+## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, deployment, battle, game over,
+## victory).
 ## It only builds and swaps scenes; what goes in them comes from GameManager.
 ## Scenes are built and set up before they enter the tree, so their _ready already sees their state.
 ## Tests set `host` to a node of theirs: scenes are then put under it (and the old one freed) instead of
@@ -13,6 +14,7 @@ const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
 const DEPLOYMENT_SCENE := "res://src/scenes/combat/deployment.tscn"
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const GAME_OVER_SCENE := "res://src/scenes/ui/game_over.tscn"
+const VICTORY_SCENE := "res://src/scenes/ui/victory.tscn"
 
 var host: Node = null ## When set, scenes go under this node (tests).
 var animate_combat := true ## Passed to BattleView.animate (tests turn it off).
@@ -57,6 +59,10 @@ func go_to_battle(battle: BattleState) -> BattleView:
 
 func go_to_game_over() -> Node:
 	return _swap((load(GAME_OVER_SCENE) as PackedScene).instantiate())
+
+
+func go_to_victory() -> Node:
+	return _swap((load(VICTORY_SCENE) as PackedScene).instantiate())
 
 
 func _swap(scene: Node) -> Node:
