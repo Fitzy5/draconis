@@ -283,8 +283,8 @@ documented in the class files in `src/scenes/common/visuals/`.
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
   before `dungeon_entrance`. An enemy group shows its strongest unit.
-- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` stays on
-  the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
+  scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
 
 ## Overworld maps: `data/maps/*.json`
 

@@ -366,7 +366,9 @@ How the queue works, for the tasks that add looks:
 - Spells (M18-T3): the `cast` step plays the card's or ability's `SpellLook` (`BattleGridView.play_spell`) and ends when
   the spell has arrived, so damage and healing numbers come after it. `Step.targets` collects the units its events name.
   A card or ability added to `data/` needs a file in `data/visuals/spells/`.
-- `status` steps play nothing yet and take no time (M18-T7).
+- `status` steps hold nothing up and take no time. What stays on a unit (M18-T7) is a `StatusMarker`
+  (`effects/status_*.tscn`, named by `lasting_effect` in the spell's look, or `defend.tres`), added and removed by
+  `BattleGridView.add_status` / `remove_status` as `BattlePlayback` shows the status events.
 - Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
   `BattleState.event_added`, which is ahead of the field.
 - Units are `ModelLibrary` models (M18-T1): `Visual` moves along the ground, `Visual/Body` carries lunges, shakes and
