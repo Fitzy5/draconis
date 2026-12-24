@@ -10,5 +10,5 @@ text = "A pack of wolves is harassing a peasant, who has climbed onto a hay cart
 closing_text = "The peasant climbs down and digs a bundle out of the hay. \"The Company used to come without being paid,\" they say, and hold it out anyway."
 stars = 1
 army = Dictionary[StringName, int]({
-&"wolf": 16
+&"wolf": 12
 })

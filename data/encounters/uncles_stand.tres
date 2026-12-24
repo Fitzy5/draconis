@@ -10,7 +10,7 @@ text = "Soldiers with red banners have caught an old knight against a fallen oak
 closing_text = "\"You left your left side open,\" says Bastian Draconis, and embraces his nephew. Leo lets him."
 stars = 2
 army = Dictionary[StringName, int]({
-&"swordsman": 22,
-&"bowman": 24
+&"swordsman": 13,
+&"bowman": 14
 })
 champions = Array[StringName]([&"knight"])

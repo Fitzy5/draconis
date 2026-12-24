@@ -262,7 +262,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 	assert_gte(_of_type(battle.event_log, BattleState.EVENT_CYCLE_ENDED).size(), 30)
 	var seen := in_hand.keys()
 	seen.sort()
-	assert_eq(seen, [2, 3, 5, 6, 7, 8, 9, 10], "every other card came up, the slotted ones never")
+	assert_eq(seen, [2, 3] + range(5, 21), "every other card came up, the slotted ones never")
 
 
 func test_cards_of_a_champion_left_at_home_are_in_no_deck():

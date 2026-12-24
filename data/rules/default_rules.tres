@@ -73,9 +73,8 @@ army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)
 starter_army = Dictionary[StringName, int]({
-&"swordsman": 30,
-&"bowman": 20,
-&"acolyte": 10
+&"swordsman": 10,
+&"bowman": 6
 })
 starter_champions = Array[StringName]([&"cleric"])
 champion_card_slots = 2

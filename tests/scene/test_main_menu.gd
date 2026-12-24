@@ -298,7 +298,7 @@ func test_game_over_load_last_save_restores_the_saved_game() -> void:
 	assert_false(game.is_defeated(), "the saved commander is alive")
 	assert_eq(game.overworld.get_party_tile(), saved_tile, "where it was saved")
 	assert_eq(game.commander.current_hp, game.commander.get_max_hp(GameManager.get_content().rules))
-	assert_eq(game.army.find_stack(&"swordsman").count, 30, "the lost creatures are back")
+	assert_eq(game.army.find_stack(&"swordsman").count, 10, "the lost creatures are back")
 	assert_null(GameManager.battle)
 
 
@@ -387,7 +387,7 @@ func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
 	assert_true(hud.cards_screen.visible, "C opens it")
 	await _click(hud.cards_screen.get_global_rect().get_center())
 	assert_true(view.mouse_input.preview.is_empty(), "a click on the panel does not reach the map")
-	await _click(Vector2(600, 360)) # ground left of the panel
+	await _click(Vector2(150, 360)) # ground left of the panel
 	assert_false(view.mouse_input.preview.is_empty(), "the map beside the floating panel still takes clicks")
 	view.mouse_input.clear_preview()
 	await _key(KEY_ESCAPE)
