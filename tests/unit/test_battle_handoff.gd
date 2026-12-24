@@ -11,6 +11,7 @@ var _layout: DungeonData
 
 func before_all() -> void:
 	_content = Content.load_default()
+	_content.rules = AllChampions.with_places(_content.rules)
 	_layout = DungeonData.load_file(DungeonData.path_for(&"dungeon_01"))
 
 
@@ -154,8 +155,12 @@ func test_dungeon_battle_uses_the_dungeon_arena_and_marks_the_encounter() -> voi
 			assert_true(game.enter_dungeon(object_id, _layout))
 			break
 	var encounter: Dictionary = _layout.encounters[0]
-	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], _deployment(game), _content))
-	assert_push_error("4 units deployed, but only 3 fit")
+	var four: Array[BattleState.Placement] = []
+	for id: StringName in [&"swordsman", &"bowman", &"acolyte", &"wolf"]:
+		game.army.add_creatures(_content.units.get_by_id(id) as UnitTypeData, 1, _content.rules)
+		four.append(_at(game.army.find_stack(id), Vector2i(2, four.size())))
+	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], four, _content))
+	assert_push_error("4 stacks deployed, but only 3 fit")
 	assert_false(game.is_battle_pending(), "a refused deployment records nothing")
 	var three := _deployment(game).slice(0, 3)
 	var setup := game.begin_battle(encounter["id"], encounter["enemies"], three, _content)

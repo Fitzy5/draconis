@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"closed_ranks"
+display_name = "Closed Ranks"
+description = "Your troops have 20% more defense in battle."
+path = &"light"
+min_level = 2
+troop_pct = Dictionary[StringName, int]({
+&"def": 20
+})

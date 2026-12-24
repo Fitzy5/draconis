@@ -211,12 +211,13 @@ func setup(config: Setup) -> bool:
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
 		var unit := BaseStats.make_unit(placement.source, commander)
+		commander.skills.apply_to_troop(unit)
 		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
 		_add_stack(config.enemies[i].copy_for_battle(), stacks.size() + 1, plan.enemy_anchors[i])
 	if config.collection != null:
 		deck = Deck.new()
-		deck.build(config.collection, config.cards, rng)
+		deck.build(config.collection, config.cards, rng, commander.skills)
 		deck.energy = commander.get_start_energy(rules)
 		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
@@ -853,7 +854,7 @@ func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> voi
 				push_error("BattleState.setup: card '%s' (instance %d) of %s is not in the card catalog" % [
 					collection.get_card_id(instance_id), instance_id, stack.type.id])
 				continue
-			slotted[instance_id] = card
+			slotted[instance_id] = commander.skills.improve_card(card)
 		_champion_cards[stack.unit_id] = slotted
 
 

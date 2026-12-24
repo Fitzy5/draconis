@@ -12,10 +12,12 @@ extends RefCounted
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
-##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first,
+##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
+##                                                     (ability ids of data/skills among them),
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id},
 ##                           "army": {unit type id in the army: owned army item id}},
-##                  "passives": {passive id: times found, int >= 1}},
+##                  "passives": {passive id: times found, int >= 1},
+##                  "skills": [ids of the abilities learned, in order]},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int,
@@ -36,7 +38,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, no gear, no passives, no progress on the road, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, no gear, no passives, no abilities, no progress on the road, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
 ## "cards" missing too, the starter champions keep the cards they start with);
@@ -133,6 +135,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
 			"passives": _passives_to_dict(state.commander.passives),
+			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
 		},
 		"recruiting": {
 			"available": _to_json_value(state.recruiting.available),
@@ -391,6 +394,7 @@ class _Reader:
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		for champion in state.army.champions:
 			champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
+		commander.skills = _read_skills(_list(data, "skills", "commander") if data.has("skills") else [])
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
 		if data.has("pending_offers"):
@@ -438,6 +442,13 @@ class _Reader:
 				passives.found[passive] = times
 		return passives
 
+	func _read_skills(entries: Array) -> SkillState:
+		var skills := SkillState.new()
+		for value: Variant in entries:
+			if not skills.learn(_content.skills.get_by_id(StringName(str(value))) as SkillData):
+				errors.append("commander.skills: '%s' is not a known ability listed once" % [value])
+		return skills
+
 	func _read_progress(data: Dictionary, state: GameState) -> void:
 		var cleared: Array = _list(data, "cleared_dungeons", "progress") if data.has("cleared_dungeons") else []
 		for value: Variant in cleared:
@@ -459,7 +470,7 @@ class _Reader:
 			if not _content.story.has_id(beat_id) or not state.progress.mark_beat_seen(beat_id):
 				errors.append("progress.seen_beats: '%s' is not a known story moment listed once" % [value])
 
-	## Level-up offers: each a list of different known card ids, at least one.
+	## Level-up offers: each a list of different known card or ability ids, at least one.
 	func _read_offers(entries: Array) -> Array[Array]:
 		var offers: Array[Array] = []
 		for i in entries.size():
@@ -470,8 +481,8 @@ class _Reader:
 			var offer: Array[StringName] = []
 			for value: Variant in entries[i]:
 				var card_id := StringName(str(value))
-				if not _content.cards.has_id(card_id) or offer.has(card_id):
-					errors.append("%s: '%s' is not a known card listed once" % [where, value])
+				if not (_content.cards.has_id(card_id) or _content.skills.has_id(card_id)) or offer.has(card_id):
+					errors.append("%s: '%s' is not a known card or ability listed once" % [where, value])
 				else:
 					offer.append(card_id)
 			offers.append(offer)

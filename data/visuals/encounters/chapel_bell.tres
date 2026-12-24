@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_church_green.gltf"
+position = Vector3(0.15, 0, -0.35)
+scale = Vector3(0.95, 0.95, 0.95)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+unit = &"rogue"
+animation = &"Waving"
+position = Vector3(0.15, 1, -0.02)
+scale = Vector3(0.62, 0.62, 0.62)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+unit = &"skeleton"
+position = Vector3(0.68, 0, 0.42)
+turn = Vector3(0, -140, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.75, 0.015, -0.45)
+scale = Vector3(0.3, 0.3, 0.3)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.6, 0.012, -0.1)
+turn = Vector3(0, 25, 0)
+scale = Vector3(0.24, 0.24, 0.24)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/nature/fence_planks.glb"
+position = Vector3(-0.4, 0.045, -0.468)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[resource]
+script = ExtResource("1")
+id = &"chapel_bell"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6")])
+ground_size = Vector2(2, 1.9)
+ground_color = Color(0.24, 0.34, 0.18, 1)
+enemy_position = Vector3(-0.35, 0, 0.5)
+enemy_turn = 150

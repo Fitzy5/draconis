@@ -7,6 +7,7 @@ extends GutTest
 ## The battle scene goes into a 1280 x 720 SubViewport so clicks land where a player would click. The commander has
 ## exactly 5 cards and these tests deal hands of 5, so its hand holds all of them.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const SCREEN_SIZE := Vector2i(1280, 720)
 ## Both overworld-only starter cards twice, plus a Fire Bolt allowed everywhere.
@@ -39,7 +40,7 @@ func before_each() -> void:
 func _open(arena: StringName, third: StringName = &"knight") -> void:
 	var config := BattleState.Setup.new()
 	config.arena = arena
-	config.rules = _content.rules.duplicate()
+	config.rules = AllChampions.with_places(_content.rules)
 	config.rules.commander_start_hand_size = DECK.size()
 	config.rng = Rng.new()
 	config.rng.set_seed(88)

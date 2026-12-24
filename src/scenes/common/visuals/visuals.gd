@@ -11,6 +11,8 @@ var units := DataCatalog.new() ## UnitLook by unit type id.
 var objects := DataCatalog.new() ## ObjectLook by object_look_id().
 var projectiles := DataCatalog.new() ## ProjectileLook by its own id.
 var spells := DataCatalog.new() ## SpellLook by card id, ability id or &"defend".
+var encounters := DataCatalog.new() ## EncounterLook by encounter id.
+var landmarks := DataCatalog.new() ## EncounterLook by landmark id.
 var errors := PackedStringArray() ## Files that did not load or validate.
 
 static var _shared: Visuals
@@ -32,6 +34,8 @@ static func load_from(dir: String) -> Visuals:
 	visuals._load(visuals.objects, dir.path_join("objects"), ObjectLook)
 	visuals._load(visuals.projectiles, dir.path_join("projectiles"), ProjectileLook)
 	visuals._load(visuals.spells, dir.path_join("spells"), SpellLook)
+	visuals._load(visuals.encounters, dir.path_join("encounters"), EncounterLook)
+	visuals._load(visuals.landmarks, dir.path_join("landmarks"), EncounterLook)
 	return visuals
 
 

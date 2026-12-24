@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/toll_rope.tscn"
+position = Vector3(-0.1, 0, 0.1)
+scale = Vector3(1.5, 1.5, 1.5)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/cart.tscn"
+position = Vector3(0.4, 0, -0.5)
+turn = Vector3(0, 20, 0)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/crate_A_big.gltf"
+position = Vector3(0.35, 0.28, -0.65)
+turn = Vector3(0, 20, 0)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/props/barrel.gltf"
+position = Vector3(0.45, 0.28, -0.4)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/sack.gltf"
+position = Vector3(0.27, 0.28, -0.38)
+scale = Vector3(1.6, 1.6, 1.6)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/characters/Ranger.glb"
+animation = &"Interact"
+position = Vector3(-0.1, 0, -0.35)
+scale = Vector3(0.35, 0.35, 0.35)
+tint = Color(1, 0.75, 0.95, 1)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/nature/sign.glb"
+position = Vector3(0.72, 0.065, 0.45)
+turn = Vector3(0, -12, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[resource]
+script = ExtResource("1")
+id = &"goblin_toll"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7")])
+ground_size = Vector2(2, 1.8)
+ground_color = Color(0.5, 0.4, 0.26, 1)
+enemy_position = Vector3(-0.3, 0, 0.5)
+enemy_turn = 25
+enemy_scale = 1.35

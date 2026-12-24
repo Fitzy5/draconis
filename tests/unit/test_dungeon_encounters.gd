@@ -12,6 +12,7 @@ var _content: Content
 
 func before_all() -> void:
 	_content = Content.load_default()
+	_content.rules = AllChampions.with_places(_content.rules)
 
 
 func _layout() -> DungeonData:

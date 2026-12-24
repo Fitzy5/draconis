@@ -48,6 +48,8 @@ const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_TOWN: Vector3(2.8, 1.2, 2.6),
 	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
 	Ids.OBJECT_RED_CASTLE: Vector3(4.6, 2.2, 4.8),
+	Ids.OBJECT_ENCOUNTER: Vector3(1.8, 1.1, 1.6),
+	Ids.OBJECT_LANDMARK: Vector3(1.8, 1.1, 1.6),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
@@ -138,18 +140,47 @@ func show_state(new_state: OverworldState) -> void:
 	state_changed.emit()
 
 
-## Redraws the map objects (call after a pile is collected or an enemy group removed).
+## Redraws the map objects (call after a pile is collected or an enemy group removed). Scenes that would look the same
+## stay: building them all on every move would make the walk stutter.
 func refresh_objects() -> void:
-	for node in _object_nodes.values():
-		node.queue_free()
+	var old := _object_nodes.duplicate()
 	_object_nodes.clear()
 	for object_id: int in state.objects:
-		var node := _make_object(state.objects[object_id])
-		node.set_meta("object_type", state.objects[object_id]["type"])
+		var entry: Dictionary = state.objects[object_id]
+		var node: Node3D = old.get(object_id)
+		if node != null and _can_stay(node, entry):
+			old.erase(object_id)
+			_object_nodes[object_id] = node
+			continue
+		node = _make_object(entry)
+		node.set_meta("object_type", entry["type"])
 		node.set_meta("model", String(node.name))
 		_objects_root.add_child(node)
 		node.position = _stand_at(state.get_object_pos(object_id))
 		_object_nodes[object_id] = node
+	for node: Node3D in old.values():
+		node.queue_free()
+
+
+## Landmarks never change, and of an encounter only the threat does.
+func _can_stay(node: Node3D, entry: Dictionary) -> bool:
+	if node.get_parent() != _objects_root:
+		return false # drawn for an earlier state
+	match entry["type"]:
+		Ids.OBJECT_LANDMARK:
+			return true
+		Ids.OBJECT_ENCOUNTER:
+			return node.get_meta("threat") == _encounter_threat(entry["encounter_id"])
+	return false
+
+
+func _encounter_threat(encounter_id: StringName) -> StringName:
+	return threat_of(_encounter_enemies(encounter_id), GameManager.get_content(), GameManager.game)
+
+
+func _encounter_enemies(encounter_id: StringName) -> Array[StringName]:
+	var definition := GameManager.get_content().encounters.get_by_id(encounter_id) as EncounterData
+	return EnemyArmy.ids_from({EnemyArmy.KEY: definition.army})
 
 
 ## The model of one map object.
@@ -159,6 +190,8 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return _make_enemy_group(EnemyArmy.ids_from(entry))
 		Ids.OBJECT_RED_CASTLE:
 			return _make_castle(entry)
+		Ids.OBJECT_ENCOUNTER:
+			return _make_encounter(entry["encounter_id"])
 		_:
 			return ModelLibrary.object(entry)
 
@@ -219,8 +252,47 @@ func _play_place_sound() -> void:
 
 
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.
-## Without a running game there is nothing to compare with and the flag is plain red.
 func _make_enemy_group(enemy_ids: Array) -> Node3D:
+	var strongest := _strongest_of(enemy_ids)
+	var footprint: int = (GameManager.get_content().units.get_by_id(strongest) as UnitTypeData).size
+	var group := _make_enemy(enemy_ids, GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1)))
+	group.name = "EnemyGroup"
+	return group
+
+
+## An encounter (4d.4): its scene from data/visuals/encounters with the strongest enemy in it, marked like an enemy
+## group. Without a look it is the enemy alone.
+func _make_encounter(encounter_id: StringName) -> Node3D:
+	var look := Visuals.shared().encounters.get_by_id(encounter_id) as EncounterLook
+	var encounter := Node3D.new()
+	encounter.name = "Encounter"
+	encounter.set_meta("threat", _encounter_threat(encounter_id))
+	encounter.add_child(ModelLibrary.scene(look))
+	var enemy := _make_enemy(_encounter_enemies(encounter_id), look.enemy_scale if look != null else 1.0)
+	encounter.add_child(enemy)
+	if look != null:
+		enemy.position = look.enemy_position
+		enemy.get_node("Unit").rotation_degrees.y = look.enemy_turn
+	return encounter
+
+
+## The strongest of these units, `figure_scale` times its own size, with the red ring and the threat flag.
+## Without a running game there is nothing to compare with and the flag is plain red.
+func _make_enemy(enemy_ids: Array, figure_scale: float) -> Node3D:
+	var threat := threat_of(enemy_ids, GameManager.get_content(), GameManager.game)
+	var enemy := Node3D.new()
+	enemy.name = "Enemy"
+	var figure := ModelLibrary.unit(_strongest_of(enemy_ids))
+	figure.scale *= figure_scale
+	enemy.add_child(figure)
+	enemy.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
+	var flag := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat])
+	flag.position = Vector3(-0.38, 0.0, -0.2)
+	enemy.add_child(flag)
+	return enemy
+
+
+func _strongest_of(enemy_ids: Array) -> StringName:
 	var content := GameManager.get_content()
 	var strongest: StringName = enemy_ids[0]
 	var best := -1
@@ -229,19 +301,7 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 		if creature > best:
 			best = creature
 			strongest = enemy_id
-	var threat := threat_of(enemy_ids, content, GameManager.game)
-	var color: Color = PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat]
-	var group := Node3D.new()
-	group.name = "EnemyGroup"
-	var figure := ModelLibrary.unit(strongest)
-	var footprint: int = (content.units.get_by_id(strongest) as UnitTypeData).size
-	figure.scale *= GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1))
-	group.add_child(figure)
-	group.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
-	var flag := PrimitiveModels.flag(color)
-	flag.position = Vector3(-0.38, 0.0, -0.2)
-	group.add_child(flag)
-	return group
+	return strongest
 
 
 ## The PowerRating.THREAT_* of an enemy group against the player's army (the flag colour and the tooltip),

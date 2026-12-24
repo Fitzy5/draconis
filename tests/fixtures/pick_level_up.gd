@@ -1,7 +1,7 @@
 extends RefCounted
 ## Test helper (M12-T2): a victory that levels the commander up opens the level-up screen, which pauses the game
-## until a card is picked. This picks like a player would: the first card offered, for every offer waiting.
-## Returns the number of cards picked.
+## until something is picked. This picks like a player would: the first choice offered, for every offer waiting.
+## Returns the number of picks.
 
 
 static func pick_all() -> int:

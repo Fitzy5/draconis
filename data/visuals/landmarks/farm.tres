@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_grain.gltf"
+position = Vector3(0.35, 0, 0.15)
+scale = Vector3(0.7, 0.7, 0.7)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_home_A_green.gltf"
+position = Vector3(-0.6, 0, -0.5)
+turn = Vector3(0, 25, 0)
+scale = Vector3(0.95, 0.95, 0.95)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/cart.tscn"
+position = Vector3(-0.6, 0, 0.35)
+turn = Vector3(0, 60, 0)
+scale = Vector3(0.85, 0.85, 0.85)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/hay.tscn"
+position = Vector3(-0.6, 0.22, 0.35)
+turn = Vector3(0, 60, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/crop_pumpkin.glb"
+position = Vector3(-0.1, 0.055, 0.75)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/nature/crop_pumpkin.glb"
+position = Vector3(0.15, 0.045, 0.85)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[resource]
+script = ExtResource("1")
+id = &"farm"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6")])
+ground_size = Vector2(2.4, 2.1)
+ground_color = Color(0.5, 0.4, 0.26, 1)

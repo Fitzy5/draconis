@@ -86,8 +86,11 @@ func _ratio(group: Dictionary, arena: StringName) -> float:
 	var units := layout.get_units()
 	units.sort_custom(func(a: StackState, b: StackState) -> bool:
 		return PowerRating.stack_power(a, _content.rules) > PowerRating.stack_power(b, _content.rules))
-	for i in layout.get_slots():
-		assert_eq(layout.place(units[i], Vector2i(2, i * 2)), "")
+	var row := 0
+	for unit in units: # the strongest stacks and champion that have a place
+		if layout.place(unit, Vector2i(2, row)).is_empty():
+			row += 1
+	assert_eq(layout.get_deployed_heroes(), 1)
 	var preview := layout.make_preview()
 	return AutoCombat.enemy_power(preview) / AutoCombat.player_power(preview)
 

@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/tree_oak.glb"
+position = Vector3(0.1, 0.08, -0.35)
+scale = Vector3(1.9, 1.6, 1.9)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+unit = &"archer"
+animation = &"Ranged_Bow_Aiming_Idle"
+position = Vector3(0.1, 1.68, -0.1)
+turn = Vector3(0, -15, 0)
+scale = Vector3(0.75, 0.75, 0.75)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/resource_lumber.gltf"
+position = Vector3(0.55, 0, 0.05)
+turn = Vector3(0, 20, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/log_stack.glb"
+position = Vector3(-0.45, 0.04, -0.15)
+turn = Vector3(0, 70, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/log_stack.glb"
+position = Vector3(0.12, 0.03, 0.25)
+turn = Vector3(0, 90, 0)
+scale = Vector3(0.6, 0.6, 0.6)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/flame.tscn"
+position = Vector3(0.68, 0, 0.2)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+unit = &"cultist"
+position = Vector3(0.75, 0, 0.6)
+turn = Vector3(0, -140, 0)
+scale = Vector3(0.7, 0.7, 0.7)
+
+[resource]
+script = ExtResource("1")
+id = &"great_oak"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7")])
+ground_size = Vector2(2, 1.9)
+ground_color = Color(0.24, 0.34, 0.18, 1)
+enemy_position = Vector3(-0.35, 0, 0.55)
+enemy_turn = 150
+enemy_scale = 0.9

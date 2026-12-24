@@ -75,7 +75,7 @@ Two rules keep this simple:
 | Class | File | What it is |
 |---|---|---|
 | `Ids` | `ids.gd` | Every string id that may appear in data or travel between classes: sides, stats, unit kinds, traits, damage types, arenas, AI profiles, card effects, targets and rarities, resources, terrain, map object types. A value is legal in data only if it is listed here. `SIDE_HERO` means the player's side (stacks, champions and the commander). |
-| `RulesConfig` | `rules_config.gd` | Every rule number, loaded from `data/rules/default_rules.tres`; field groups are listed in `data/README.md`. `get_battle_grid_size(arena)`, `get_deploy_slots(arena)`, `is_passable(terrain)`. `validate()` lists problems. |
+| `RulesConfig` | `rules_config.gd` | Every rule number, loaded from `data/rules/default_rules.tres`; field groups are listed in `data/README.md`. `get_battle_grid_size(arena)`, `get_deploy_slots(arena)` (stacks, before passives), `is_passable(terrain)`. `validate()` lists problems. |
 | `UnitTypeData` | `unit_type_data.gd` | Read-only stat block per creature type, champion or the commander: HP, ATK, DEF, DMG range, INI, MOV, RNG, shots, size, traits, resistances, abilities, tier, cost, growth, MAG (champions). `get_resistance`, `has_trait`, `is_ranged`, `validate`. Format in `data/README.md`. |
 | `EffectData` | `effect_data.gd` | What a card or ability does: one effect, target, amount, stat, duration in turns, damage type, `per_sp`, area, chain, `allowed_arenas`; `is_allowed_in(arena)`, `needs_target_choice()`, `needs_tile_choice()`, `validate()`. Base of `CardData` and `AbilityData`. |
 | `CardData` | `card_data.gd` | `EffectData` plus the energy `cost`, `tier`, `rarity` and `is_obtainable` (false = switched off for now). |
@@ -95,7 +95,7 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 | `StackState` | `stack_state.gd` | A unit type plus `count` and `top_hp` (4b.4.1). Champions and the commander are stacks of count 1, so battle, timeline, damage and AI handle one kind of unit. `from_type`, `copy_for_battle`, `get_total_hp`, `is_dead`, `take_damage` (returns creatures killed), `heal` (never above `start_count`), `get_stat` / `set_modifier` / `remove_modifier` (modifiers by source: the same source and stat replaces, never stacks), plus battle fields `anchor`, `shots_left`, `has_retaliated`, `ability_uses`, `statuses`. M9-T3 adds `can_shoot` (ranged type with shots left) and `clear_retaliation` (BattleState calls it at the start of the stack's own turn). `split_off` makes the second half for the trait `split` (`has_split`, `split_from`, `whole_start_count`). |
 | `Army` | `army.gd` | Up to `army_max_stacks` creature stacks (same type merges) plus champions (kept apart, never merged). `add_creatures`, `set_creature_count` (after a battle; 0 removes), `remove_stack`, `find_stack`, `add_champion`, `get_champion`, `get_slowest_mov`. |
 | `CommanderState` | `commander_state.gd` | The player's hero: `type` (kind commander), `level`, `xp`, `spell_power`, `knowledge`, `current_hp`, `pending_offers` (one per level reached, oldest first; `get_offer` is the one to pick from now). `create`, `get_max_hp`, `get_start_energy` (floor(KN / 2)), `get_max_energy` (5 + floor(KN / 2)), `get_hand_size` (2 + floor(level / 2)), `make_battle_stack` (above level 1 the stack gets a copy of the stat block with the higher HP, because `StackState` counts creatures from `type.hp`). |
-| `HeroProgression` | `hero_progression.gd` | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level` (total XP), `add_xp` (stat gains, stores one offer per level before it is shown), `max_offer_tier`, `roll_offer` (3 distinct, tier cap, game Rng: a rarity by weight, then any card of it), `choose_offer`. Called by `GameState.apply_battle_result` (`Loot.xp`, `Loot.levels_gained`) and `GameState.choose_offer`. |
+| `HeroProgression` | `hero_progression.gd` | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level` (total XP), `add_xp` (stat gains, stores one offer per level before it is shown), `max_offer_tier`, `roll_offer` (3 distinct, tier cap, game Rng: a rarity by weight, then any card of it), `roll_level_offer` (the same with abilities of the skill tree, section 9), `choose_offer`. Called by `GameState.apply_battle_result` (`Loot.xp`, `Loot.levels_gained`) and `GameState.choose_offer`. |
 | `Recruiting` | `recruiting.gd` | Base stock (4b.4.12): `available` per type, `last_growth_day`. `setup` (one week of growth), `is_for_sale` (creatures with weekly growth above 0), `price`, `buy` (gold, availability, merge, cap; `creatures_recruited` event), `on_new_day` (growth on day 8, 15, ...; a late call adds every missed week). |
 | `PowerRating` | `power_rating.gd` | Stateless 4b.4.8 formulas: `creature_power`, `stack_power` (wounded counts less), `champion_power`, `commander_power`, `hero_bonus`, `army_power`, `stacks_power`, `threat_label` (`THREAT_*`). Weights from `RulesConfig`. |
 | `CardCollection` | `card_collection.gd` | Owned card instances (instance id → card id), the `equipped` list and the champion slots. `add_card` (new instance id, never reused; auto-equips for now [PLACEHOLDER]), `remove_card`, `equip`/`unequip`, `is_equipped`, `owns`, `get_card_id`, `get_instance_ids`, `get_equipped_ids` (what `Deck.build` reads; slotted cards are left out), `count_of`, `slot_card`, `unslot_card` (the card is back in the deck if it was there before), `get_slotted`, `get_slot_owner`, `get_slot_counts`, `get_next_instance_id`, `restore` (load). |
@@ -184,7 +184,7 @@ Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput; events 
   timeline bar = battle.preview_turns(12); hovering a card = BattleCards.preview_timeline(...)
 Back in GameManager (finish_battle):
   loot := state.apply_battle_result(battle.get_result(), content)      # counts, HP, gold, loot, XP
-  level up → HeroProgression offers are in commander.pending_offers → state.choose_offer(card_id)
+  level up → HeroProgression offers are in commander.pending_offers → state.choose_offer(card or ability id, content)
   victory → SceneRouter returns to the same overworld point / dungeon position
   defeat  → game over screen (reload from save)
 ```
@@ -294,7 +294,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 | Class | File | What it is |
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`, `apply_banner`. An item exists once per game. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`; for army items `equip_army`, `unequip_army`, `get_army_item`, `get_army_item_wearer`. An item exists once per game. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
@@ -324,12 +324,8 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
 
 - `CommanderState.get_max_hp`, `get_spell_power` and `get_knowledge` add the worn items. Read SP and KN through these getters:
   the fields `spell_power` and `knowledge` are the values earned by levels, and those are what is saved.
-- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block, so battle, timeline and AI need nothing
-  else. `PowerRating.commander_power` rates the same ATK, DEF and INI, with HP counted through `current_hp`.
-- The banner is a modifier (source `GearState.MODIFIER_SOURCE`) on every deployed creature stack and champion
-  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline.
-- `PowerRating.stack_power`, `stacks_power` and `champion_power` take the player's gear as a last, optional argument to
-  count the banner. Leave it out for enemies.
+- ATK, DEF and INI of the commander, and the banner for every stack and champion [PLACEHOLDER: not on the commander], go in
+  through `BaseStats` (8.3), so battle, timeline, AI and power need nothing else.
 - Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP.
   Neither knows about a battle, so the inventory screen (`InventoryScreen`, was `GearScreen`) must not open during one.
 - `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
@@ -445,6 +441,7 @@ nothing changes in play. Formats are in `data/README.md`.
 | State | Owner | Save block | Used by |
 |---|---|---|---|
 | Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules), M22-T8 (screen) |
+| Abilities learned from the hidden skill tree | `CommanderState.skills` (`SkillState`) | `commander.skills` | M23-T1, section 9 |
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
 | Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
 | Story moments shown | `GameState.progress.seen_beats` | `progress.seen_beats` | M22-T4 (when), M22-T7 (panel) |
@@ -460,15 +457,51 @@ with none found. The save stays version 2 until M22-T9.
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. M22-T4 decides when it is due. |
 | `PassiveData` | `passive_data.gd` | Read-only passive (4d.6): `rarity`, `max_times`, `effects` (`Ids.PASSIVE_EFFECTS` → amount). |
-| `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. M22-T3 reads `get_bonus` where each number is used. |
+| `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. The rules read it through `CommanderState.get_passive_bonus(effect)`. |
+| `BaseStats` | `base_stats.gd` | The one place that raises the player's units: `raise(type, commander)`, `max_hp`, `make_unit(stack, commander)` (8.3). |
 
 - `GearData` has a fifth kind of slot, `army_item` (4d.7): `is_army_item()`, `fits_unit(type)`. `Ids.GEAR_SLOTS` stays the
   commander's four. `GearState.get_bag()` and `equip` leave army items out, so the Inventory screen never offers them;
-  `get_army_items()` lists them. Putting one on a unit is M22-T3.
+  `get_army_items()` lists them.
 - `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
 - `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.
 - `OverworldView`, `ModelLibrary` and the HUD tooltip do not know the object types `encounter` and `landmark` yet (M22-T5, M22-T7),
   so none may be put on a map before that.
 - Ids of factions say who they are, not what they are called: names may still change.
 - `war_band` (effect `hero_places`) is the "hero size" passive. The three limits it works within (places at the start, at
-  most, and at most in a dungeon) are rules numbers that M22-T3 adds with the rule.
+  most, and at most in a dungeon) are rules numbers (8.3).
+
+### 8.3 What each task fills in
+
+**M22-T3 (army items and passives in the rules), done:**
+
+- `BaseStats.raise(type, commander)` returns the stat block with item, banner and passives in it: the original when nothing
+  changes it, else a copy. `BattleState.setup` makes the player's units with `BaseStats.make_unit`, so in battle
+  `StackState.type` is the raised block and a spell multiplies it. `StackState.unraised_type` keeps the definition, for the
+  stat sheet. Enemies never go through it. The bonuses of the skill tree (section 9) are modifiers on top.
+- `PowerRating.stack_power` and `champion_power` rate a stack as it is. For a unit of the army outside battle pass
+  `BaseStats.make_unit(...)`; `army_power` does, and counts only the strongest champions that fit the hero places.
+- Change army items with `GameState.equip_army_item(item_id, type_id)` and `unequip_army_item(type_id)`: they refuse during a
+  battle and cap a champion's HP. A champion's maximum HP is `BaseStats.max_hp`, not `type.hp`.
+- Places: `CommanderState.get_stack_places(arena, rules)` and `get_hero_places(arena, rules)`, also on `Deployment`.
+- Passives that need the commander: pass it to `OverworldNav.daily_stamina`, `OverworldState.end_day`,
+  `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.
+- Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`. A stack that loses its last
+  creature for good returns its item to the bag.
+
+## 9. The hidden skill tree (M23)
+
+The commander's abilities (ROADMAP 4e in the progress tracker): two paths, light (troops) and dark (damage spells and hexes).
+The player never sees the tree, a path or a requirement. An ability is only ever shown as a choice at a level-up.
+
+| Class | File | What it is |
+|---|---|---|
+| `SkillData` | `skill_data.gd` | Read-only ability from `data/skills/*.tres`: `path`, `min_level`, `requires` (any one opens it) and what it does. `changes_card(card)` says whether a card is in its group. |
+| `SkillState` | `skill_state.gd` | What the commander has learned: `learn`, `is_open(skill, level)`, `apply_to_troop(stack)`, `improve_card(card)`. |
+
+- `HeroProgression.roll_level_offer` puts `offer_skills_per_path` open abilities of each path in an offer, fills it up with
+  cards and shuffles it. The ids of abilities and cards share `pending_offers`, so `Content.check_skills` refuses an id used by both.
+- `improve_card` is applied once, where a battle takes its cards (`Deck.build`, `BattleState._take_champion_cards`). Costs,
+  previews and card texts in battle need nothing else. Screens outside battle call it themselves.
+- `apply_to_troop` runs next to `GearState.apply_banner` in `BattleState.setup`. M22-T3 may move both into `BaseStats`.
+- The power rating counts every learned ability alike (`hero_bonus_skill_weight`).

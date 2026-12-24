@@ -98,6 +98,7 @@ extends Resource
 @export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
 @export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
 @export var hero_bonus_level_weight: float = 0.0 ## hero_bonus += this * level.
+@export var hero_bonus_skill_weight: float = 0.0 ## hero_bonus += this for every learned ability (4e).
 @export var hero_bonus_tier_weight: float = 0.0 ## hero_bonus += this * (average card tier - 1).
 ## Threat labels from enemy_power / player_power: below weak -> Weak, below even -> Even-ish,
 ## below strong -> Strong, else Deadly.
@@ -120,7 +121,8 @@ extends Resource
 @export var xp_level_base: int = 0 ## XP from level L to L + 1 = this * L * (L + 1) / 2.
 @export var spell_power_per_odd_level: int = 0 ## SP gained on reaching level 3, 5, 7, ...
 @export var knowledge_per_even_level: int = 0 ## KN gained on reaching level 2, 4, 6, ...
-@export var offer_card_count: int = 0 ## Different cards in one level-up offer.
+@export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
+@export var offer_skills_per_path: int = 0 ## How many of them are abilities, for each path of the skill tree (4e).
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
 ## Rarity -> weight in an offer (common 60, uncommon 30, rare 10). Every one of Ids.RARITIES needs one.
 @export var offer_rarity_weights: Dictionary[StringName, int] = {}
@@ -247,7 +249,8 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
-			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight"]:
+			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight",
+			"hero_bonus_skill_weight"]:
 		if float(get(field)) < 0.0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if not (threat_weak_below < threat_even_below and threat_even_below < threat_strong_below):
@@ -269,7 +272,7 @@ func validate() -> PackedStringArray:
 	for field in ["xp_level_base", "offer_card_count", "offer_tier_step"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["spell_power_per_odd_level", "knowledge_per_even_level"]:
+	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_skills_per_path"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	for rarity: StringName in Ids.RARITIES:
