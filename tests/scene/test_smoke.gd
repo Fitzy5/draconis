@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261219
+const SEED := 20261221
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
@@ -340,7 +340,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")
 	var game := GameManager.game
-	assert_eq([game.army.stacks.size(), game.army.champions.size()], [3, 1])
+	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
 	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
 	assert_eq(game.collection.size(), 11)
 	assert_eq(game.rng.get_seed(), SEED)

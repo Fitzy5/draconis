@@ -471,7 +471,7 @@ func test_the_result_goes_back_to_the_game() -> void:
 		assert_not_null(loot)
 		assert_false(game.is_battle_pending())
 		if winner == HERO:
-			assert_eq(game.army.find_stack(&"swordsman").count, 30 - result.losses[2])
+			assert_eq(game.army.find_stack(&"swordsman").count, 10 - result.losses[2])
 			assert_eq(game.army.get_champion(&"cleric").top_hp, 90 - result.champion_hp_lost[3])
 			assert_eq(game.commander.current_hp, 250 - result.commander_hp_lost)
 			assert_false(game.overworld.objects.has(group), "the beaten group is gone")

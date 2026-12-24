@@ -161,7 +161,7 @@ func test_commander_is_more_robust_than_any_creature():
 
 func test_default_rules_hold_the_starter_army_and_champions():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH)
-	assert_eq(rules.starter_army, {&"swordsman": 30, &"bowman": 20, &"acolyte": 10} as Dictionary[StringName, int])
+	assert_eq(rules.starter_army, {&"swordsman": 10, &"bowman": 6} as Dictionary[StringName, int])
 	assert_eq(rules.starter_champions, [&"cleric"] as Array[StringName])
 
 
@@ -176,10 +176,9 @@ func test_starter_army_builds_an_army():
 			"starter stack %s" % type_id)
 	for type_id in content.rules.starter_champions:
 		assert_true(army.add_champion(content.units.get_by_id(type_id) as UnitTypeData), "champion %s" % type_id)
-	assert_eq(army.stacks.size(), 3)
-	assert_eq(army.find_stack(&"swordsman").count, 30)
-	assert_eq(army.find_stack(&"bowman").count, 20)
-	assert_eq(army.find_stack(&"acolyte").count, 10)
+	assert_eq(army.stacks.size(), 2, "one melee and one ranged stack")
+	assert_eq(army.find_stack(&"swordsman").count, 10)
+	assert_eq(army.find_stack(&"bowman").count, 6)
 	assert_eq(army.champions.size(), 1)
 
 

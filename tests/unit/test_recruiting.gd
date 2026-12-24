@@ -287,6 +287,6 @@ func test_real_data_buying_five_bowmen():
 	var world := OverworldState.new()
 	world.add_resource(Ids.RESOURCE_GOLD, 260)
 	assert_true(base.buy(&"bowman", 5, army, world, content.units, content.rules).ok)
-	assert_eq(army.find_stack(&"bowman").count, 25, "20 at the start + 5")
+	assert_eq(army.find_stack(&"bowman").count, 11, "6 at the start + 5")
 	assert_eq(world.get_resource(Ids.RESOURCE_GOLD), 10, "260 - 5 * 50")
-	assert_eq(army.stacks.size(), 3)
+	assert_eq(army.stacks.size(), 2)
