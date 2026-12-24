@@ -43,16 +43,6 @@ const PASSIVES: Dictionary[StringName, Array] = {
 	&"deep_focus": [&"rare", 1, {&"start_energy": 1}],
 	&"swift_heroes": [&"rare", 1, {&"hero_mov": 1, &"hero_ini": 1}],
 }
-## Id -> [tier, bonuses] (4d.7).
-const ARMY_ITEMS: Dictionary[StringName, Array] = {
-	&"sharpened_blades": [1, {&"atk": 2}], &"oak_shields": [1, {&"def": 2}],
-	&"padded_coats": [1, {&"hp_pct": 15}], &"light_boots": [1, {&"mov": 1}],
-	&"forged_weapons": [2, {&"atk": 4}], &"steel_shields": [2, {&"def": 4}],
-	&"field_kits": [2, {&"hp_pct": 30}], &"war_drum": [2, {&"ini": 2}],
-	&"long_bows": [2, {&"attack_range": 2, &"shots": 4}],
-	&"dragonscale_coats": [3, {&"def": 5, &"hp_pct": 25}], &"runed_weapons": [3, {&"atk": 6, &"ini": 1}],
-	&"wind_cloaks": [3, {&"ini": 3, &"mov": 2}],
-}
 
 
 func test_the_real_data_has_the_values_of_the_plan() -> void:
@@ -78,11 +68,6 @@ func test_the_real_data_has_the_values_of_the_plan() -> void:
 		var passive := content.passives.get_by_id(id) as PassiveData
 		assert_eq([passive.rarity, passive.max_times, Dictionary(passive.effects)], PASSIVES[id], id)
 
-	var items := content.gear.get_all().filter(func(item: GearData) -> bool: return item.is_army_item())
-	assert_eq(items.size(), ARMY_ITEMS.size())
-	for item: GearData in items:
-		assert_eq([item.tier, Dictionary(item.bonuses)], ARMY_ITEMS[item.id], item.id)
-
 
 func test_bad_data_is_refused() -> void:
 	var content := Content.load_default()
@@ -95,8 +80,8 @@ func test_bad_data_is_refused() -> void:
 			[&"story", &"into_the_forest", {"trigger_id": &"moon"}, "trigger_id 'moon' is not one of"],
 			[&"passives", &"war_band", {"effects": {&"luck": 1}}, "'luck' is not one of"],
 			[&"passives", &"war_band", {"rarity": &"uncommon"}, "rarity 'uncommon' is not one of"],
-			[&"gear", &"long_bows", {"bonuses": {&"spell_power": 1}}, "'spell_power' is not one of"],
-			[&"gear", &"long_bows", {"tier": 4}, "tier must be 1 to 3"]]:
+			[&"gear", &"banner_of_war", {"bonuses": {&"spell_power": 1}}, "'spell_power' is not one of"],
+			[&"gear", &"banner_of_war", {"tier": 4}, "tier must be 1 to 3"]]:
 		var bad := (content.get(case[0]) as DataCatalog).get_by_id(case[1]).duplicate(true)
 		for field: String in case[2]:
 			var value: Variant = case[2][field]

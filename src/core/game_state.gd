@@ -90,6 +90,7 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		return null
 	game.overworld.stamina = OverworldNav.daily_stamina(game.army, content.rules, game.commander)
 	game.recruiting.setup(content.units)
+	game.progress.paid_days_left = content.rules.income_days_per_victory
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
 	for champion_id: StringName in content.rules.starter_champion_cards:
@@ -235,28 +236,40 @@ func collect_card(object_id: int, content: Content) -> CardData:
 	return card
 
 
-## Puts an owned army item on a stack or champion of the army (GearState.equip_army): the item it wore goes to the bag,
-## and one that another unit wears moves over. HP on a champion raises only the maximum; losing it caps the current HP
-## at the new one. False (nothing changes) during a battle, for a unit not in the army or an item it cannot wear.
-func equip_army_item(item_id: StringName, type_id: StringName) -> bool:
-	var unit := army.find_unit(type_id)
-	if is_battle_pending() or unit == null or not commander.gear.equip_army(item_id, unit.type):
-		return false
-	_cap_champion_hp()
-	return true
+## Buys the next level of an upgrade path for a unit type (UpgradeState.buy), from anywhere. Every stack of that type has
+## it at once. Refused during a battle (ERR_INVALID_ACTION).
+func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	return commander.upgrades.buy(content.units.get_by_id(type_id) as UnitTypeData,
+		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
 
 
-## Takes the army item off a unit, with the same HP rule. False during a battle or when it wears none.
-func unequip_army_item(type_id: StringName) -> bool:
-	if is_battle_pending() or not commander.gear.unequip_army(type_id):
-		return false
-	_cap_champion_hp()
-	return true
+## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
+## bought from afar.
+func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
+	if get_base_at_party() == -1:
+		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
+	return recruiting.buy(type_id, amount, army, overworld, content.units, content.rules)
 
 
-func _cap_champion_hp() -> void:
-	for champion in army.champions:
-		champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
+## Object id of the base, wherever the party is, or -1 on a map without one.
+func find_base() -> int:
+	for object_id: int in overworld.objects:
+		if overworld.objects[object_id]["type"] == Ids.OBJECT_TOWN:
+			return object_id
+	return -1
+
+
+## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and pays the daily gold while there
+## are paid days left (4g). Returns the gold paid.
+func on_new_day(content: Content) -> int:
+	recruiting.on_new_day(overworld.day, content.units, content.rules)
+	if progress.paid_days_left < 1:
+		return 0
+	progress.paid_days_left -= 1
+	overworld.add_resource(Ids.RESOURCE_GOLD, content.rules.income_per_day)
+	return content.rules.income_per_day
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
@@ -342,7 +355,7 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 
 ## Writes a finished battle back and clears pending_encounter. Every deployed stack gets the count it has
 ## left, after a win plus those that passives bring back (Field Medic) (top creature healed; 0 = the stack is gone
-## from the army and its item back in the bag) and every deployed champion its HP, at least
+## from the army) and every deployed champion its HP, at least
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
 ## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
 ## [PLACEHOLDER]) and the reward of the fight's tier (EncounterRewards), and removes the enemy group or encounter or marks
@@ -373,8 +386,6 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 				loot.recovered[type_id] = recovered
 				left += recovered
 		army.set_creature_count(type_id, left)
-		if left == 0:
-			commander.gear.unequip_army(type_id)
 	for type_id: StringName in result.champion_hp:
 		var champion := army.get_champion(type_id)
 		if champion == null:
@@ -435,6 +446,7 @@ func is_defeated() -> bool:
 ## dungeon encounter. The red castle stays on the map and the game is won; a dungeon boss gives its own rewards.
 func _collect_victory(loot: Loot, content: Content) -> void:
 	progress.battles_won += 1
+	progress.paid_days_left = content.rules.income_days_per_victory
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
 		_collect_overworld_victory(pending_encounter["id"], loot, content)

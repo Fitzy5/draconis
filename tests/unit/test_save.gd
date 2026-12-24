@@ -115,11 +115,13 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
 	game.commander.gear.equipped[Ids.GEAR_WEAPON] = game.commander.gear.find_item(&"iron_sword")
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
-	# Act 1 (M22-T1): army items on a stack and a champion, passives, a friendly faction, story moments shown.
-	for item_id: StringName in [&"long_bows", &"padded_coats", &"war_drum"]:
-		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.army[&"cleric"] = game.commander.gear.find_item(&"war_drum")
-	game.commander.gear.army[&"swordsman"] = game.commander.gear.find_item(&"padded_coats")
+	# Upgrades (M25-T1): one unit with both paths, one the army does not have; one paid day left.
+	var weapons := _content.upgrades.get_by_id(&"weapons") as UpgradePathData
+	game.commander.upgrades.set_level(&"swordsman", weapons, 5)
+	game.commander.upgrades.set_level(&"swordsman", _content.upgrades.get_by_id(&"armor") as UpgradePathData, 2)
+	game.commander.upgrades.set_level(&"dragon", weapons, 1)
+	game.progress.paid_days_left = 1
+	# Act 1 (M22-T1): passives, a friendly faction, story moments shown.
 	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
 		assert_true(game.commander.passives.add(_content.passives.get_by_id(passive_id) as PassiveData))
 	assert_true(game.progress.add_faction(Ids.FACTION_MINERS))
@@ -180,7 +182,8 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
 	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
 	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
-	assert_eq(loaded.commander.gear.army, original.commander.gear.army, "army items worn")
+	assert_eq(loaded.commander.upgrades.levels, original.commander.upgrades.levels, "upgrades")
+	assert_eq(loaded.progress.paid_days_left, original.progress.paid_days_left, "paid days")
 	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
 		"passives and times found")
 	assert_eq(loaded.progress.factions, original.progress.factions, "friendly factions")
@@ -445,11 +448,12 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Army": ["stacks", "champions"],
 		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
-			"passives", "skills"],
-		"GearState": ["owned", "equipped", "army"],
+			"upgrades", "passives", "skills"],
+		"GearState": ["owned", "equipped"],
+		"UpgradeState": ["levels"],
 		"PassiveState": ["found"],
 		"SkillState": ["learned"],
-		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "factions", "seen_beats"],
+		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources"],
@@ -467,6 +471,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
 		"CommanderState": game.commander, "GearState": game.commander.gear,
+		"UpgradeState": game.commander.upgrades,
 		"PassiveState": game.commander.passives, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
 	for name_: String in objects:
@@ -817,11 +822,9 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "is not an owned item for slot 'relic'"],
 			["commander", {"gear": {"owned": ["old_tome"], "equipped": {"weapon": "old_tome"}}}, "for slot 'weapon'"],
 			["progress", {"cleared_dungeons": ["atlantis"]}, "'atlantis' is not a known dungeon listed once"],
-			["commander", {"gear": {"owned": ["war_drum"], "equipped": {"army_item": "war_drum"}}}, "for slot 'army_item'"],
-			["commander", {"gear": {"army": {"mage": "war_drum"}}}, "'war_drum' is not an owned item that 'mage' can wear"],
-			["commander", {"gear": {"owned": ["long_bows"], "army": {"knight": "long_bows"}}}, "that 'knight' can wear"],
-			["commander", {"gear": {"owned": ["war_drum"], "army": {"dragon": "war_drum"}}}, "'dragon' is not a unit of the army"],
-			["commander", {"gear": {"owned": ["war_drum"], "army": {"knight": "war_drum", "mage": "war_drum"}}}, "worn once"],
+			["commander", {"upgrades": {"knight": {"weapons": 1}}}, "'knight' is not a unit with upgrades"],
+			["commander", {"upgrades": {"swordsman": {"weapons": 6}}}, "'weapons' is not a known path with a level of 1 to 5"],
+			["commander", {"upgrades": {"swordsman": {"boots": 1}}}, "'boots' is not a known path"],
 			["commander", {"passives": {"luck": 1}}, "'luck' is not a known passive"],
 			["commander", {"passives": {"war_band": 3}}, "'war_band' can be found 2 times at most"],
 			["progress", {"factions": ["moon_people"]}, "'moon_people' is not a known faction listed once"],
@@ -860,14 +863,18 @@ func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
 func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	var data := SaveSystem.to_dict(_played_game())
 	(data["commander"] as Dictionary).erase("passives")
-	(data["commander"]["gear"] as Dictionary).erase("army")
+	(data["commander"] as Dictionary).erase("upgrades")
+	(data["progress"] as Dictionary).erase("paid_days_left")
+	data["commander"]["gear"]["owned"].append("war_drum") # an army item, dropped in M25-T1
+	data["commander"]["gear"]["army"] = {"swordsman": "war_drum"}
 	(data["progress"] as Dictionary).erase("factions")
 	(data["progress"] as Dictionary).erase("seen_beats")
 	var result := SaveSystem.from_dict(data, _content)
 	assert_true(result.ok, result.error)
-	assert_true(result.state.commander.passives.found.is_empty() and result.state.commander.gear.army.is_empty())
+	assert_true(result.state.commander.passives.found.is_empty() and result.state.commander.upgrades.levels.is_empty())
 	assert_true(result.state.progress.factions.is_empty() and result.state.progress.seen_beats.is_empty())
-	assert_eq(result.state.commander.gear.owned.size(), 6, "the items found are still there")
+	assert_eq(result.state.commander.gear.owned.size(), 3, "the items found are still there")
+	assert_eq(result.state.progress.paid_days_left, _content.rules.income_days_per_victory)
 
 
 func test_corrupt_army_or_commander_is_an_error() -> void:

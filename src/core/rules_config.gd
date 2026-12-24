@@ -138,6 +138,14 @@ extends Resource
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
 
+@export_group("Base income and upgrades")
+## Gold every End Day brings (4g), but only on the first `income_days_per_victory` days after a victory (or the start of the
+## game): waiting must not give endless gold.
+@export var income_per_day: int = 0
+@export var income_days_per_victory: int = 0
+## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
+@export var upgrade_tier_price_factors: Dictionary[int, float] = {}
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -186,7 +194,7 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count", "food_per_stack_per_day",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"energy_base"]:
+			"energy_base", "income_per_day", "income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -290,6 +298,9 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
+	for tier in range(1, UnitTypeData.MAX_TIER + 1):
+		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
+			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	return problems

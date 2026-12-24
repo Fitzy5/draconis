@@ -104,6 +104,15 @@ offer_rarity_weights = Dictionary[StringName, int]({
 &"uncommon": 30
 })
 growth_interval_days = 7
+income_per_day = 100
+income_days_per_victory = 3
+upgrade_tier_price_factors = Dictionary[int, float]({
+1: 1.0,
+2: 1.5,
+3: 2.0,
+4: 3.0,
+5: 4.0
+})
 army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)

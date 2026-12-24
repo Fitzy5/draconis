@@ -141,7 +141,7 @@ func _recruit_at_base() -> void:
 	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
 		return entry["type"] == Ids.OBJECT_TOWN)
 	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
-	var recruit := view.hud.recruit_screen
+	var recruit := view.hud.base_screen
 	await wait_until(func() -> bool: return recruit.visible, 5.0, "Recruit opens at the base")
 	var count := game.army.find_stack(RECRUIT).count
 	var row := recruit.rows[RECRUIT]

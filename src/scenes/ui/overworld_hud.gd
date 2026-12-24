@@ -7,7 +7,8 @@ extends CanvasLayer
 ## The Spells button (or C) opens and closes the Spells screen: the pool and the heroes' spells (4f). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Inventory button (or I, or G) does the same for the inventory screen, which also opens on a chest.
-## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
+## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
+## camera shows the base while it is open; walking on closes it.
 ## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
 ## party walks into it (M16-T3).
 
@@ -30,6 +31,7 @@ var _banner_tween: Tween
 @onready var goal_label: Label = %GoalLabel
 @onready var region_banner: Label = %RegionBanner
 @onready var stamina_label: Label = %StaminaLabel
+@onready var resources_panel: PanelContainer = %Resources
 @onready var gold_label: Label = %GoldLabel
 @onready var food_label: Label = %FoodLabel
 @onready var wood_label: Label = %WoodLabel
@@ -45,7 +47,8 @@ var _banner_tween: Tween
 @onready var cards_screen: CardsScreen = %CardsScreen
 @onready var army_button: Button = %ArmyButton
 @onready var army_screen: ArmyScreen = %ArmyScreen
-@onready var recruit_screen: RecruitScreen = %RecruitScreen
+@onready var base_button: Button = %BaseButton
+@onready var base_screen: BaseScreen = %BaseScreen
 @onready var inventory_button: Button = %InventoryButton
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
@@ -59,7 +62,10 @@ func _ready() -> void:
 	cards_button.pressed.connect(toggle_cards)
 	cards_screen.slots_changed.connect(_on_spells_equipped)
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
-	recruit_screen.recruited.connect(_on_recruited)
+	base_button.pressed.connect(toggle_base)
+	base_screen.bought.connect(_on_bought)
+	base_screen.opened.connect(func() -> void: view.show_base(base_screen.get_rect().end.x))
+	base_screen.closed.connect(func() -> void: view.camera_rig.leave_place())
 	army_button.pressed.connect(toggle_army)
 	army_screen.slots_changed.connect(_on_slots_changed)
 	inventory_button.pressed.connect(toggle_inventory)
@@ -135,25 +141,34 @@ func _on_spells_equipped() -> void:
 	view.state_changed.emit()
 
 
-## Opens the Recruit panel on the running game (GameManager.visit_base, M12-T4).
-func open_recruit() -> void:
-	if GameManager.game != null:
-		recruit_screen.open(GameManager.game, GameManager.get_content())
+## Opens the base screen on the running game: the Base button, or a visit (GameManager.visit_base).
+func open_base() -> void:
+	if GameManager.game == null or GameManager.is_fighting() or GameManager.game.find_base() == -1:
+		show_message("No base to show")
+		return
+	base_screen.open(GameManager.game, GameManager.get_content())
 
 
-## The gold changed: the view tells everything that shows the state.
-func _on_recruited() -> void:
+func toggle_base() -> void:
+	if base_screen.visible:
+		base_screen.close()
+	elif not view.is_arriving():
+		open_base()
+
+
+## Gold and army changed: the view tells everything that shows the state.
+func _on_bought() -> void:
 	view.state_changed.emit()
 
 
-## The Recruit panel only stays while the party is at the base; gold and stock stay current.
-func _refresh_recruit() -> void:
-	if not recruit_screen.visible:
+## The base screen only stays while the party stands still; gold and stock stay current.
+func _refresh_base() -> void:
+	if not base_screen.visible:
 		return
-	if GameManager.game == null or GameManager.game.get_base_at_party() == -1:
-		recruit_screen.close()
+	if GameManager.game == null or GameManager.game.overworld.party_pos != base_screen.party_pos:
+		base_screen.close()
 	else:
-		recruit_screen.refresh()
+		base_screen.refresh()
 
 
 ## Remembers where the mouse is, for the tooltip. The event is not used up.
@@ -279,7 +294,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["gives"] = "Holds the card %s" % card.display_name
 		Ids.OBJECT_TOWN:
 			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
-			info["gives"] = "Recruit creatures and heal"
+			info["gives"] = "Recruit, upgrade and heal"
 		Ids.OBJECT_GEAR_CHEST:
 			info["name"] = "Gear chest"
 			info["gives"] = "Holds the %s" % (content.gear.get_by_id(StringName(entry["gear_id"])) as GearData).display_name
@@ -301,6 +316,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		KEY_I, KEY_G:
 			toggle_inventory()
+			get_viewport().set_input_as_handled()
+		KEY_B:
+			toggle_base()
 			get_viewport().set_input_as_handled()
 		KEY_T:
 			toggle_army()
@@ -325,13 +343,15 @@ func refresh() -> void:
 	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
 	end_day_button.text = "Day %d: End Day" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
+	resources_panel.tooltip_text = "" if GameManager.game == null or view.rules == null \
+		else "Gold: %s" % BaseScreen.describe_income(GameManager.game, view.rules)
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
 	var goal := "" if GameManager.game == null else describe_goal(GameManager.game.progress, state)
 	goal_label.text = goal
 	goal_panel.visible = goal != ""
 	_refresh_commander()
-	_refresh_recruit()
+	_refresh_base()
 	if army_screen.visible:
 		army_screen.refresh()
 	if inventory_screen.visible:
@@ -362,13 +382,15 @@ func show_message(text: String) -> void:
 
 
 func _on_end_day_pressed() -> void:
+	var gold := view.state.get_resource(Ids.RESOURCE_GOLD)
 	var result := view.end_day()
 	if not result.ok:
 		show_message("Cannot end the day")
 		Audio.play(&"error")
 		return
 	Audio.play(&"end_day")
-	show_message(describe_day_events(result.events))
+	var income := view.state.get_resource(Ids.RESOURCE_GOLD) - gold
+	show_message(describe_day_events(result.events) + (", +%d gold" % income if income > 0 else ", no gold until you win a fight"))
 
 
 ## Stamina for display, to one decimal: 17.55 -> "17.6", 4.0 -> "4".

@@ -1,7 +1,7 @@
 class_name Content
 extends RefCounted
 ## All read-only game data in one object: the rules numbers and the catalogs of cards,
-## unit types, gear, encounters, story moments and passives. Loaded once at startup (GameManager) or by a test, then passed to the
+## unit types, gear, encounters, story moments, passives and army upgrades. Loaded once at startup (GameManager) or by a test, then passed to the
 ## core classes that need definitions. Nothing in here changes during play, and none of it is saved.
 
 const DEFAULT_RULES_PATH := "res://data/rules/default_rules.tres"
@@ -11,15 +11,17 @@ const DEFAULT_GEAR_DIR := "res://data/gear"
 const DEFAULT_ENCOUNTERS_DIR := "res://data/encounters"
 const DEFAULT_STORY_DIR := "res://data/story"
 const DEFAULT_PASSIVES_DIR := "res://data/passives"
+const DEFAULT_UPGRADES_DIR := "res://data/upgrades"
 const DEFAULT_SKILLS_DIR := "res://data/skills"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
 var units := DataCatalog.new() ## UnitTypeData by id: creatures, champions and the commander.
-var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4) and the army's (4d.7).
+var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4).
 var encounters := DataCatalog.new() ## EncounterData by id (4d.4).
 var story := DataCatalog.new() ## StoryBeatData by id (4d.3).
 var passives := DataCatalog.new() ## PassiveData by id (4d.6).
+var upgrades := DataCatalog.new() ## UpgradePathData by id: weapons and armor of the army (4g).
 var skills := DataCatalog.new() ## SkillData by id: the hidden skill tree (4e).
 var errors := PackedStringArray() ## Everything that failed to load or validate.
 
@@ -29,7 +31,7 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 ## champions are checked against it, and so are the units of the encounters. Any other folder empty = none of those.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
 		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
-		skills_dir: String = "") -> Content:
+		skills_dir: String = "", upgrades_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -69,6 +71,9 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		if content.rules != null and not content.passives.has_id(content.rules.first_tough_passive):
 			content.errors.append("%s: first_tough_passive: unknown passive '%s'"
 				% [rules_path, content.rules.first_tough_passive])
+	if not upgrades_dir.is_empty():
+		content.upgrades.load_dir(upgrades_dir, UpgradePathData)
+		content.errors.append_array(content.upgrades.errors)
 	if not skills_dir.is_empty():
 		content.skills.load_dir(skills_dir, SkillData)
 		content.errors.append_array(content.skills.errors)
@@ -79,7 +84,7 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 ## Loads the game's real data from the default paths under res://data.
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
-		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR)
+		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR, DEFAULT_UPGRADES_DIR)
 
 
 func is_valid() -> bool:

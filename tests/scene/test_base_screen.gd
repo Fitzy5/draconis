@@ -31,8 +31,8 @@ func after_each() -> void:
 	GameManager.end_game()
 
 
-func _screen() -> RecruitScreen:
-	return _view.hud.recruit_screen
+func _screen() -> BaseScreen:
+	return _view.hud.base_screen
 
 
 func _click_base() -> void:

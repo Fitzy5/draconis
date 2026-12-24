@@ -117,7 +117,6 @@ const GEAR_BANNER := &"banner" # for the army; the other slots are for the comma
 const GEAR_RELIC := &"relic"
 ## What the commander wears.
 const GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
-const GEAR_ARMY_ITEM := &"army_item" # worn by one creature stack or champion, never by the commander (4d.7)
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
@@ -129,9 +128,7 @@ const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_M
 # Army items also raise these two. HP is a percentage of one creature's HP.
 const STAT_HP_PCT := &"hp_pct"
 const STAT_SHOTS := &"shots"
-const GEAR_ITEM_STATS: Array[StringName] = [
-	STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_SHOTS,
-]
+const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
 
 # What a won fight can give besides gold and XP (4d.5).
 const REWARD_CARD := &"card"
