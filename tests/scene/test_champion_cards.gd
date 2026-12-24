@@ -169,6 +169,48 @@ func test_a_full_champion_swaps_the_card_dropped_on_and_x_takes_one_out() -> voi
 	assert_eq(cards.get_slotted(&"mage"), [ids[2]] as Array[int])
 
 
+func test_a_card_is_dragged_from_the_cards_panel_onto_a_champion_beside_it() -> void:
+	await _open_overworld()
+	_hud.open_army()
+	_hud.open_cards()
+	await _settle()
+	var screen := _hud.army_screen
+	var panel := _hud.cards_screen
+	assert_true(screen.visible and panel.visible, "both stay open")
+	var window := Rect2(Vector2.ZERO, Vector2(WINDOW))
+	assert_true(window.encloses(screen.get_global_rect()), "army fits: %s" % screen.get_global_rect())
+	assert_true(window.encloses(panel.get_global_rect()), "cards fit: %s" % panel.get_global_rect())
+	assert_false(screen.get_global_rect().intersects(panel.get_global_rect()),
+		"side by side: %s and %s" % [screen.get_global_rect(), panel.get_global_rect()])
+
+	var cards := GameManager.game.collection
+	var deck_before := cards.get_equipped_ids().size()
+	var row := panel.rows.get_node("Row_fire_bolt") as CardFace
+	await _drag(row, screen.get_slot(&"mage", 0))
+	assert_eq(cards.get_slotted(&"mage").size(), 1, "the drag slotted a card")
+	assert_eq(_slot_text(&"mage", 0), "Fire Bolt")
+	assert_eq(cards.get_equipped_ids().size(), deck_before - 1)
+	assert_eq(panel.summary_label.text, "%d cards, %d equipped" % [cards.size(), deck_before - 1])
+	assert_true(screen.get_slot(&"mage", 0) is CardFace, "a slot and a row share the card look")
+	assert_true(screen.get_card_row(&"fire_bolt") is CardFace)
+
+
+func test_a_card_with_every_copy_in_a_slot_cannot_be_dragged_from_the_cards_panel() -> void:
+	await _open_overworld()
+	var cards := GameManager.game.collection
+	var copies := 0
+	for instance_id in cards.get_instance_ids():
+		if cards.get_card_id(instance_id) == &"fire_bolt":
+			cards.slot_card(instance_id, &"mage", 2)
+			copies += 1
+	assert_eq(copies, 2)
+	_hud.open_cards()
+	await _settle()
+	var row := _hud.cards_screen.rows.get_node("Row_fire_bolt") as Control
+	assert_eq(row.get_meta("instance_id"), -1)
+	assert_string_contains(row.tooltip_text, "Every copy")
+
+
 # --- Battle ---------------------------------------------------------------------------------
 
 ## A battle with the Mage (holding these cards) and two creature stacks against goblins.
