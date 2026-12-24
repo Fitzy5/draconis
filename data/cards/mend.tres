@@ -8,6 +8,7 @@ id = &"mend"
 display_name = "Mend"
 description = "Heal an ally for 10 HP."
 cost = 1
+rarity = &"common"
 effect = &"heal"
 target = &"ally"
 amount = 10

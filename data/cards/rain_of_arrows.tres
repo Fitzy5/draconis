@@ -9,6 +9,7 @@ display_name = "Rain of Arrows"
 description = "Deal 5 physical damage to all enemies, plus 2 per Spell Power."
 cost = 3
 tier = 2
+rarity = &"common"
 effect = &"damage"
 target = &"all_enemies"
 amount = 5

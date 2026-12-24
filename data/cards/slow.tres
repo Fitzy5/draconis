@@ -9,6 +9,7 @@ display_name = "Slow"
 description = "-4 INI to an enemy for 3 of its turns."
 cost = 1
 tier = 1
+rarity = &"uncommon"
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4

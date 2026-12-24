@@ -9,6 +9,7 @@ display_name = "Weaken"
 description = "-4 ATK to an enemy for 3 of its turns."
 cost = 1
 tier = 1
+rarity = &"common"
 effect = &"modify_stat"
 target = &"enemy"
 amount = -4

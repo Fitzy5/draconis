@@ -8,6 +8,7 @@ id = &"fire_bolt"
 display_name = "Fire Bolt"
 description = "Deal 8 fire damage to an enemy."
 cost = 2
+rarity = &"common"
 effect = &"damage"
 target = &"enemy"
 amount = 8
