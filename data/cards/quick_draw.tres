@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"quick_draw"
 display_name = "Quick Draw"
-description = "Draw 2 cards."
+description = "Your next hand has 2 more cards."
 cost = 1
 rarity = &"uncommon"
 effect = &"draw"
