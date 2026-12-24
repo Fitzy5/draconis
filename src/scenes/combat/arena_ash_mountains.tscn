@@ -1,0 +1,25 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/combat/arena.gd" id="1"]
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1")
+ground_color = Color(0.31, 0.3, 0.29, 1)
+patch_color = Color(0.41, 0.39, 0.36, 1)
+line_color = Color(0.07, 0.07, 0.08, 0.5)
+leaf_color = Color(0.2, 0.2, 0.21, 1)
+bark_color = Color(0.22, 0.19, 0.18, 1)
+stone_color = Color(0.5, 0.48, 0.5, 1)
+tuft_color = Color(0.33, 0.3, 0.25, 1)
+tall = {
+"stone_tallA": [26, 1.8, 4.2],
+"stone_tallC": [24, 1.6, 3.8],
+"tree_pineTallA": [11, 2.97, 4.59],
+"cliff_cave_stone": [3, 2.4, 3.0]
+}
+low = {
+"pebble": [170, 0.07, 0.2],
+"stone_largeA": [22, 0.2, 0.6],
+"tuft": [20, 0.14, 0.25]
+}
+obstacles = Array[String](["stone_tallA", "stone_largeA", "stone_tallC"])

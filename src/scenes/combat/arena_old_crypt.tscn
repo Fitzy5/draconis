@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/combat/arena.gd" id="1"]
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1")
+ground_color = Color(0.3, 0.3, 0.36, 1)
+patch_color = Color(0.36, 0.35, 0.4, 1)
+line_color = Color(0.03, 0.03, 0.07, 0.6)
+paved = true
+stone_color = Color(0.46, 0.46, 0.54, 1)
+low = {
+"pebble": [90, 0.06, 0.16],
+"arena/rubble_half.gltf": [10, 0.25, 0.6]
+}
+obstacles = Array[String](["arena/rubble_half.gltf", "arena/barrel_large.gltf"])
+wall_model = "arena/wall.gltf"
+wall_broken_model = "arena/wall_broken.gltf"
+post_model = "arena/pillar.gltf"
+post_height = 3.0
+torch_model = "arena/torch_mounted.gltf"
+torch_color = Color(0.55, 0.75, 1.0, 1)

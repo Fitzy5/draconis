@@ -13,5 +13,6 @@ Only CC0 assets. Record pack, author, link and licence for everything imported.
 | `models/buildings/building_castle_{blue,red}.*` | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/buildings/License.txt` |
 | `models/props/resource_lumber.*` | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/props/License.txt` |
 | `models/dungeon/chest.*`, `coin_stack_large.*` | Dungeon Remastered 1.1 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0 1.0, see `models/dungeon/License.txt` |
+| `models/arena/{wall,wall_broken,pillar,torch_mounted,barrel_large,box_stacked,rubble_half,banner_patternA_red}.*`, `dungeon_texture.png` | Dungeon Remastered 1.1 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0 1.0, see `models/arena/License.txt` |
 | `models/creatures/Wolf.gltf`, `Horse.gltf` | Ultimate Animated Animals | Quaternius | https://quaternius.com/packs/ultimateanimatedanimals.html | CC0 1.0, see `models/creatures/License-animals.txt` |
 | `models/creatures/Dragon.fbx` | Animated Monster Pack | Quaternius | https://opengameart.org/content/lowpoly-animated-monsters | CC0 1.0, see `models/creatures/License-monsters.txt` |
