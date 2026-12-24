@@ -17,3 +17,7 @@ seat = Vector3(0, 0.53, -0.02)
 walk_metres_per_second = 0.56
 strike_at = 0.4
 hit_effect = "res://src/scenes/combat/effects/hit_slash.tscn"
+step_sound = &"walk"
+attack_sound = &"swing_sword"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"

@@ -10,6 +10,8 @@ enum Style { SLASH, THUD, CLAWS, BITE, FIRE, SPARKS, CRIT, SWEEP, RISE, SINK, ST
 @export var style: Style = Style.SLASH
 @export var color: Color = Color.WHITE
 @export var seconds: float = 0.35
+## Sound id (data/audio) of a blow that shows this effect. The view plays it; spells and projectile bursts do not.
+@export var sound: StringName = &""
 
 ## Turns a slash the other way, for the second of two quick ones.
 var mirrored := false

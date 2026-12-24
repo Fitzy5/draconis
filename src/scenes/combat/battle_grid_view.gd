@@ -21,6 +21,10 @@ const CAPSULE_ASPECT := 1.35 ## Capsule height / width.
 const BASE_FILL := 0.92 ## Footprint plate width as a share of the footprint's width.
 const PICK_MARGIN := 1.15 ## A click this close (in capsule radii) to a capsule picks the unit.
 const NO_UNIT := -1
+## Battle sounds that are not tied to one unit's look (M21-T4).
+const SOUND_COUNTER := &"counter" ## A retaliation, on top of its swing and hit.
+const SOUND_DEFEND := &"defend"
+const SOUND_SPLIT := &"wolf_split"
 ## Look [PLACEHOLDER].
 const PLAYER_COLOR := Color(0.2, 0.4, 0.95)
 const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
@@ -411,6 +415,7 @@ func play_walk(unit_id: int, path: Array) -> Tween:
 			tween.tween_property(visual, "position", to - goal, seconds)
 			tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, next), 0.0, 1.0, minf(TURN_SECONDS, seconds))
 			yaw = next
+			tween.tween_callback(_play_sound.bind(_step_sound(unit_id)))
 		get_model(unit_id).play(UnitLook.CLIP_WALK, _walk_rate(unit_id, seconds))
 	_show_names()
 	tween.finished.connect(_on_walk_finished.bind(unit_id, tween))
@@ -433,6 +438,9 @@ func _fly(unit_id: int, tween: Tween, path: Array) -> void:
 		visual.position = start.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, t))
 		body.position.y = ground + sin(t * PI) * FLY_HEIGHT, 0.0, 1.0, seconds)
 	tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, _yaw_towards(from, to)), 0.0, 1.0, TURN_SECONDS)
+	# A beat to lift off and one half way.
+	_play_sound(_step_sound(unit_id))
+	tween.parallel().tween_callback(_play_sound.bind(_step_sound(unit_id))).set_delay(seconds * 0.5)
 
 
 ## How long a walker takes per tile: what its walk clip needs at `walk_clip_rate`, kept within the walk's limits.
@@ -473,6 +481,7 @@ func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) ->
 	var lunge := LUNGE * (CLIP_LUNGE if model.has_clip(clip) and attack.type.id != &"commander" else 1.0)
 	_turn(unit_id, _yaw_towards(unit_nodes[unit_id].position, unit_nodes[target_id].position))
 	model.play(clip, rate)
+	_play_attack_sounds(attack, true)
 	tween.tween_property(body, "position", rest + direction * lunge, contact) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.finished.connect(func() -> void:
@@ -489,11 +498,12 @@ func _land(attack: UnitVisual, unit_id: int, target_id: int, crit: bool) -> void
 	var at := _chest(target_id)
 	var size := CRIT_EFFECT_SCALE if crit else 1.0
 	for i in attack.strikes():
-		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1)
+		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1, true)
 	if attack.type.has_trait(Ids.TRAIT_MULTI_STRIKE):
-		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0))
+		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0), 1.0, 0.0,
+			false, true)
 	if crit:
-		_spawn_effect(UnitVisual.CRIT_EFFECT, at)
+		_spawn_effect(UnitVisual.CRIT_EFFECT, at, 1.0, 0.0, false, true)
 
 
 ## Draws, lets go and flies (M18-T6): an arrow on its curve, a fire ball or a bolt. The tween ends when it lands.
@@ -510,6 +520,8 @@ func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween
 	_projectiles.append(node)
 	_turn(from_id, _yaw_towards(node.from, node.to))
 	var tween := _new_pose(from_id)
+	_play_attack_sounds(attack, false)
+	_play_sound(look.draw_sound if look != null else &"")
 	if model.has_clip(UnitLook.CLIP_ATTACK_DRAW):
 		var draw_length := model.clip_length(UnitLook.CLIP_ATTACK_DRAW)
 		var draw := minf(draw_length, timing.draw_max)
@@ -520,34 +532,75 @@ func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween
 	tween.tween_callback(model.play.bind(UnitLook.CLIP_ATTACK, rate))
 	tween.tween_interval(release / rate)
 	tween.tween_callback(node.launch)
+	tween.tween_callback(_play_sound.bind(look.launch_sound if look != null else &""))
 	tween.tween_method(node.place, 0.0, 1.0, node.flight_seconds(seconds * 0.5, timing.flight_max))
 	tween.finished.connect(func() -> void:
 		if look != null:
 			_spawn_effect(look.burst, node.to, CRIT_EFFECT_SCALE if crit else 1.0)
+			_play_sound(look.land_sound)
 		if crit:
-			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to)
+			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to, 1.0, 0.0, false, true)
 		_projectiles.erase(node)
 		node.queue_free()
 		_turn(from_id, home_yaw(from_id), timing.recover))
 	return tween
 
 
-func _spawn_effect(path: String, at: Vector3, size := 1.0, delay := 0.0, mirrored := false) -> void:
+## `sounds`: the effect is a blow and is heard as it appears.
+func _spawn_effect(path: String, at: Vector3, size := 1.0, delay := 0.0, mirrored := false, sounds := false) -> void:
 	if path == "":
 		return
 	if delay > 0.0:
 		var wait := _effects_root.create_tween()
 		wait.tween_interval(delay)
-		wait.tween_callback(_spawn_effect.bind(path, at, size, 0.0, mirrored))
+		wait.tween_callback(_spawn_effect.bind(path, at, size, 0.0, mirrored, sounds))
 		return
 	var effect := (load(path) as PackedScene).instantiate() as HitEffect
 	effect.mirrored = mirrored
 	effect.position = at
 	effect.scale = Vector3.ONE * size
 	_effects_root.add_child(effect)
+	if sounds:
+		_play_sound(effect.sound)
+
+
+## The swing of a melee attack, and the cry of a unit that has one.
+func _play_attack_sounds(attack: UnitVisual, melee: bool) -> void:
+	if attack.look == null:
+		return
+	if melee:
+		_play_sound(attack.look.attack_sound)
+	_play_sound(attack.look.attack_voice)
+
+
+## An empty id is a look without that sound.
+func _play_sound(id: StringName) -> void:
+	if id != &"":
+		Audio.play(id)
+
+
+## The look of a unit, null when it has no file in data/visuals.
+func _unit_look(unit_id: int) -> UnitLook:
+	return Visuals.shared().units.get_by_id(state.stacks[unit_id].type.id) as UnitLook
+
+
+func _step_sound(unit_id: int) -> StringName:
+	var look := _unit_look(unit_id)
+	return look.step_sound if look != null else &""
+
+
+func play_counter() -> void:
+	_play_sound(SOUND_COUNTER)
+
+
+func play_defend() -> void:
+	_play_sound(SOUND_DEFEND)
 
 
 func play_hit(unit_id: int) -> Tween:
+	var look := _unit_look(unit_id) if unit_nodes.has(unit_id) else null
+	if look != null:
+		_play_sound(look.hurt_sound)
 	return _play_clip(unit_id, UnitLook.CLIP_HIT, BattleTiming.HIT)
 
 
@@ -696,6 +749,7 @@ func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
 	for half in [unit_id, new_id]:
 		_show_badge(half, false)
 	_flash(unit_id, true)
+	_play_sound(SOUND_SPLIT)
 	_puff(unit_nodes[unit_id].position, seconds)
 	var old_body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
 	var shake := _new_pose(unit_id)
@@ -719,6 +773,9 @@ func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
 
 ## Falls over (the clip of its look, or a move by code). The unit is still in sight afterwards: see remove_fallen().
 func play_death(unit_id: int) -> Tween:
+	var look := _unit_look(unit_id) if unit_nodes.has(unit_id) else null
+	if look != null:
+		_play_sound(look.death_sound)
 	return _play_clip(unit_id, UnitLook.CLIP_DEATH, BattleTiming.DEATH)
 
 
