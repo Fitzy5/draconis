@@ -7,7 +7,7 @@ extends FloatingPanel
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(190, 170)
+const CARD_SIZE := Vector2(220, 215)
 
 var game: GameState
 var content: Content
