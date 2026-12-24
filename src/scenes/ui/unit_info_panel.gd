@@ -56,7 +56,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	if type.is_ranged():
 		lines.append("%d shots" % stack.shots_left)
 	if commander:
-		lines.append("SP %d   KN %d" % [state.commander.spell_power, state.commander.knowledge])
+		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	stats_label.text = "\n".join(lines)
 	_show_effects(stack)
 	reset_size()
