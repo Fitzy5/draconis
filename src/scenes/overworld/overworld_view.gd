@@ -173,7 +173,7 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 	var color := PrimitiveModels.ENEMY_RED
 	var game := GameManager.game
 	if game != null and game.commander != null:
-		var own := PowerRating.army_power(game.army, game.commander, 1.0, {}, content.rules)
+		var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules)
 		color = THREAT_COLORS[PowerRating.threat_label(power, own, content.rules)]
 	var group := Node3D.new()
 	group.name = "EnemyGroup"

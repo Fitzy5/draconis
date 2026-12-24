@@ -25,6 +25,9 @@ extends RefCounted
 ## with a reroll. Unspent energy stays for the commander's next turn in the same cycle and is lost at the reroll.
 ## Cards: play_card() on the commander's turn, as often as energy allows; it is neither the move nor the action.
 ## What a card does is BattleCards' job.
+## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
+## they are never in the commander's deck. play_champion_card() is the champion's action (it may move first): no
+## energy, its MAG in place of SP, each card once per cycle. They keep working after the commander has fallen.
 ## Commander down: no more commander cards this battle (cycles go on, but the deck is not dealt again); the army
 ## fights on. Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that
 ## fells the last enemy or the commander ends the turn at once.
@@ -44,7 +47,8 @@ signal event_added(event: Dictionary)
 ## energy) at the start and after every cycle_ended; card_played (unit_id, instance_id, card_id, cost, energy =
 ## left after paying, target_id and target_tile, -1 / (-1, -1) when not chosen), then its effects: status_added
 ## (unit_id, kind, stat, add, mult, turns), healed (unit_id, amount, hp, revived, count), damaged, cards_drawn
-## (count, instance_ids). ability_used (unit_id, ability_id, target_id and target_tile as in card_played, amount =
+## (count, instance_ids). A champion's card gives the same card_played event with its own unit_id, cost 0 and the
+## commander's energy as it was. ability_used (unit_id, ability_id, target_id and target_tile as in card_played, amount =
 ## X for this stack, uses_left), then its effects, the same events as a card's. New ones (fields):
 const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
@@ -77,7 +81,7 @@ class Setup:
 	var blocked_tiles: Array[Vector2i] = []
 	var rng: Rng ## The game's Rng (shared).
 	var rules: RulesConfig
-	var collection: CardCollection = null ## Commander's deck source; null = a battle without cards.
+	var collection: CardCollection = null ## Source of the commander's deck and the champions' cards; null = none.
 	var cards: DataCatalog = null ## Card definitions; required when collection is set.
 
 
@@ -114,6 +118,8 @@ var rules: RulesConfig
 var _is_set_up: bool = false
 var _is_started: bool = false
 var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
+var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
+var _champion_cards_played: Dictionary[int, bool] = {} ## Instance ids champions played in this cycle.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -161,6 +167,7 @@ func setup(config: Setup) -> bool:
 	if config.collection != null:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng)
+		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
 	return true
 
@@ -222,17 +229,10 @@ func apply_action(action: CombatAction) -> ActionResult:
 func check_action(action: CombatAction) -> StringName:
 	if action == null or not CombatAction.TYPES.has(action.type):
 		return ActionResult.ERR_INVALID_ACTION
-	if is_battle_over:
-		return ActionResult.ERR_BATTLE_OVER
-	if not _is_started:
-		return ActionResult.ERR_INVALID_ACTION
-	var stack: StackState = stacks.get(action.unit_id)
-	if stack == null:
-		return ActionResult.ERR_UNKNOWN_UNIT
-	if stack.is_dead():
-		return ActionResult.ERR_UNIT_DOWN
-	if action.unit_id != active_unit_id:
-		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	var locked := check_unit_turn(action.unit_id)
+	if locked != ActionResult.ERR_NONE:
+		return locked
+	var stack := stacks[action.unit_id]
 	match action.type:
 		CombatAction.MOVE:
 			if active_has_moved:
@@ -248,6 +248,21 @@ func check_action(action: CombatAction) -> StringName:
 		CombatAction.ABILITY:
 			return BattleCards.check_ability(self, stack.unit_id, action.ability_id, action.target_id, action.tile)
 	return ActionResult.ERR_NONE
+
+
+## Why this unit cannot do anything now (ERR_NONE = it is its turn), the first that applies: ERR_BATTLE_OVER;
+## ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT.
+func check_unit_turn(unit_id: int) -> StringName:
+	if is_battle_over:
+		return ActionResult.ERR_BATTLE_OVER
+	if not _is_started:
+		return ActionResult.ERR_INVALID_ACTION
+	var stack: StackState = stacks.get(unit_id)
+	if stack == null:
+		return ActionResult.ERR_UNKNOWN_UNIT
+	if stack.is_dead():
+		return ActionResult.ERR_UNIT_DOWN
+	return ActionResult.ERR_NONE if unit_id == active_unit_id else ActionResult.ERR_NOT_ACTIVE_UNIT
 
 
 ## Why no commander card at all can be played now (ERR_NONE = the commander may play cards), the first that
@@ -277,12 +292,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	_pending = []
 	var card := deck.get_card(instance_id)
 	var spent: Dictionary = deck.spend(instance_id).events[0]
-	_emit({"type": CombatState.EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
-		"card_id": card.id, "cost": spent["cost"], "energy": spent["energy"],
-		"target_id": target_id if card.needs_target_choice() else BattleCards.NO_TARGET,
-		"target_tile": target_tile if card.needs_tile_choice() else BattleCards.NO_TILE})
-	for event: Dictionary in BattleCards.apply_card(self, card, commander.spell_power, target_id, target_tile):
-		_emit(event)
+	_do_card(card, instance_id, spent["cost"], commander.spell_power, target_id, target_tile)
 	if is_commander_down() or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty():
 		_end_turn(false)
 	return _finish_call()
@@ -294,6 +304,47 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
 	return BattleCards.check_card(self, instance_id, target_id, target_tile)
+
+
+## The active champion plays a card from its slots as its action: no energy, its MAG as the power, then its turn
+## ends. The card can be played again in the next cycle. Targets as in play_card(). Rejected with
+## check_champion_card()'s error, changing nothing.
+func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
+		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
+	var error := check_champion_card(unit_id, instance_id, target_id, target_tile)
+	if error != ActionResult.ERR_NONE:
+		return ActionResult.failure(error)
+	_pending = []
+	_champion_cards_played[instance_id] = true
+	_do_card(get_champion_card(instance_id), instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
+	_end_turn(false)
+	return _finish_call()
+
+
+## Error a play_champion_card() call would get now (BattleCards.check_champion_card's). Reads state only.
+func check_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
+		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
+	return BattleCards.check_champion_card(self, unit_id, instance_id, target_id, target_tile)
+
+
+## Instance ids of the cards in this unit's slots, ascending, played ones included. Empty for any other unit.
+func get_champion_cards(unit_id: int) -> Array[int]:
+	var ids: Array[int] = []
+	ids.assign(_champion_cards.get(unit_id, {}).keys())
+	return ids
+
+
+## Definition of a card in a deployed champion's slots, or null.
+func get_champion_card(instance_id: int) -> CardData:
+	for unit_id: int in _champion_cards:
+		if _champion_cards[unit_id].has(instance_id):
+			return _champion_cards[unit_id][instance_id]
+	return null
+
+
+## True when a champion already played this card in the current cycle.
+func is_champion_card_played(instance_id: int) -> bool:
+	return _champion_cards_played.has(instance_id)
 
 
 ## Living player units that still need a turn before the cycle ends, ascending: creature stacks and champions,
@@ -463,12 +514,13 @@ func _end_turn(waited: bool) -> void:
 	_emit({"type": CombatState.EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
-## Ends the cycle and starts the next one with a new hand and full energy.
+## Ends the cycle and starts the next one with a new hand, full energy and every champion card playable again.
 func _end_cycle() -> void:
 	_emit({"type": EVENT_CYCLE_ENDED, "cycle": cycle})
 	cycle += 1
 	cycle_started_at = timeline.now
 	_had_turn.clear()
+	_champion_cards_played.clear()
 	_deal_hand()
 
 
@@ -548,6 +600,35 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 		timeline.remove_unit(stack.unit_id)
 		events.append({"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 	return events
+
+
+# --- Cards ----------------------------------------------------------------------------------
+
+## Reports a card the active unit plays (already checked and paid), then applies it with this power.
+func _do_card(card: CardData, instance_id: int, cost: int, power: int, target_id: int, target_tile: Vector2i) -> void:
+	_emit({"type": CombatState.EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
+		"card_id": card.id, "cost": cost, "energy": deck.energy,
+		"target_id": target_id if card.needs_target_choice() else BattleCards.NO_TARGET,
+		"target_tile": target_tile if card.needs_tile_choice() else BattleCards.NO_TILE})
+	for event: Dictionary in BattleCards.apply_card(self, card, power, target_id, target_tile):
+		_emit(event)
+
+
+## Copies the slotted cards of every deployed champion. A card id that is not in the catalog is left out with an
+## error, as in Deck.build().
+func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> void:
+	for stack: StackState in get_stacks_on_side(Ids.SIDE_HERO):
+		if stack.type.kind != Ids.UNIT_KIND_CHAMPION:
+			continue
+		var slotted: Dictionary[int, CardData] = {}
+		for instance_id in collection.get_slotted(stack.type.id):
+			var card := cards.get_by_id(collection.get_card_id(instance_id)) as CardData
+			if card == null:
+				push_error("BattleState.setup: card '%s' (instance %d) of %s is not in the card catalog" % [
+					collection.get_card_id(instance_id), instance_id, stack.type.id])
+				continue
+			slotted[instance_id] = card
+		_champion_cards[stack.unit_id] = slotted
 
 
 # --- Abilities ------------------------------------------------------------------------------
