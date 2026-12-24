@@ -35,7 +35,10 @@ panel set `theme` to the same file.
 |---|---|
 | `PanelTitle` (Label) | Panel titles: gold, bold, 20 px |
 | `MutedLabel` (Label) | Secondary text |
-| `PanelRow` (PanelContainer) | A row or card inside a panel, without the gold border |
+| `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
+| `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`) |
+
+A unit is shown with `UnitFace.create`, an army stack with `UnitFace.chip` (`unit_face.gd`).
 
 Buttons show an icon plus a short word. No menus inside menus. Do not set colours, fonts or styles on single
 nodes; add a variation to the theme.
