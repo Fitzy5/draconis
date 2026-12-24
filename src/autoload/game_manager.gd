@@ -131,6 +131,8 @@ func _open_deployment(source_id: Variant, enemy_ids: Array[StringName]) -> Deplo
 	if Deployment.create(arena, game.army, game.commander,
 			GameState.make_enemy_stacks(enemy_ids, get_content()), get_content().rules) == null:
 		return null
+	if arena == Ids.ARENA_OVERWORLD: # a dungeon sounds it as its transition starts
+		Audio.play(&"encounter_start")
 	deploying = true
 	var view := SceneRouter.go_to_deployment(game, source_id, enemy_ids, get_content())
 	view.battle_ready.connect(_fight, CONNECT_ONE_SHOT)
@@ -183,11 +185,15 @@ func finish_battle() -> GameState.Loot:
 	var ended := battle
 	var result := ended.get_result()
 	var was_won := game.progress.won
+	var dungeon_id: StringName = game.dungeon.dungeon_id if game.location == GameState.Location.DUNGEON else &""
+	var was_cleared := game.progress.is_dungeon_cleared(dungeon_id)
 	var loot := game.apply_battle_result(result, get_content())
 	_drop_battle()
 	if loot == null:
 		return null
 	battle_finished.emit(ended, loot)
+	if not was_cleared and game.progress.is_dungeon_cleared(dungeon_id):
+		Audio.play(&"dungeon_cleared")
 	if game.is_defeated():
 		SceneRouter.go_to_game_over()
 	elif game.progress.won and not was_won:
@@ -337,12 +343,16 @@ func take_find(view: OverworldView, object_id: int) -> void:
 		var item := game.open_chest(object_id, data)
 		if item == null:
 			return
+		Audio.play(&"chest_open")
+		Audio.play(&"gear_found")
 		view.hud.show_message("Found the %s (%s)" % [item.display_name, GearScreen.describe_bonuses(item)])
 		view.hud.open_gear(item)
 	elif type == Ids.OBJECT_CARD_PICKUP:
 		var card := game.collect_card(object_id, data)
 		if card == null:
 			return
+		Audio.play(&"card_pedestal")
+		Audio.play(&"card_gained")
 		view.hud.show_message("Found the card %s" % card.display_name)
 		if view.hud.cards_screen.visible:
 			view.hud.cards_screen.refresh()
@@ -420,6 +430,7 @@ func enter_dungeon(object_id: int) -> bool:
 	if not game.enter_dungeon(object_id, layout):
 		return false
 	dungeon_layout = layout
+	Audio.play(&"dungeon_enter")
 	_open_dungeon()
 	return true
 

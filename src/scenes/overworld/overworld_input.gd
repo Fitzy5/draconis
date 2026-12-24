@@ -88,6 +88,8 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 	if path.size() < 2:
 		clear_preview()
 		message.emit("The party is already there" if path.size() == 1 else "No path there")
+		if path.size() != 1:
+			Audio.play(&"error")
 		return
 	var cost: float = result["cost"]
 	var affordable: PackedVector2Array = result["affordable"]
@@ -99,6 +101,7 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 		var battle := " Enemies are in the way: this starts a battle." if result["zone_object_id"] != -1 else ""
 		message.emit("Cost %s. Click again to move.%s" % [cost_text, battle])
 	elif affordable.size() < 2:
+		Audio.play(&"out_of_stamina")
 		message.emit("Cost %s, no stamina left. End the day to recover." % cost_text)
 	else:
 		message.emit("Cost %s, not all of it is affordable today. Click again to go as far as the green line." % cost_text)
@@ -110,6 +113,7 @@ func _move(target: Vector2) -> void:
 	moved.emit(result)
 	if not result.ok:
 		message.emit("Cannot move: %s" % result.error)
+		Audio.play(&"out_of_stamina" if result.error == ActionResult.ERR_NOT_ENOUGH_STAMINA else &"error")
 		return
 	message.emit("") # the preview's "click again" line no longer applies
 	view.play_events(result.events)

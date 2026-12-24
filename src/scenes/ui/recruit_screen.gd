@@ -75,11 +75,13 @@ func buy(type_id: StringName) -> ActionResult:
 	var result := game.recruiting.buy(type_id, amount, game.army, game.overworld, content.units, content.rules)
 	if not result.ok:
 		message_label.text = "Cannot recruit: %s" % result.error
+		Audio.play(&"error")
 		return result
 	var definition := content.units.get_by_id(type_id) as UnitTypeData
 	_amounts.erase(type_id)
 	message_label.text = "Recruited %d × %s" % [amount, definition.display_name]
 	refresh()
+	Audio.play(&"recruit")
 	recruited.emit()
 	return result
 

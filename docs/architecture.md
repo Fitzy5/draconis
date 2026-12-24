@@ -404,6 +404,9 @@ no path or volume is in code.
 - **Buses** (`default_bus_layout.tres`): Music (also the jingles), Effects, Interface (menus and cards) and Background, all
   under Master. The volume settings (M21-T2) set the bus volumes; `Audio` never touches them, only its players.
 - **An unknown id or a missing file** is silent with one warning. For a track, what was playing fades out.
+- **Menu, card, overworld and dungeon sounds** (M21-T6): the `UiSounds` autoload gives every button and slider its
+  sounds (a button's own sound is its metadata, or its name in `UiSounds.CLICKS`) and `FloatingPanel` sounds opening and
+  closing, so a new screen needs no code. Everything else is one `Audio.play` where the thing happens.
 - **Battle sounds** start in the `play_*` looks of `BattleGridView` and the steps of `BattlePlayback` (7.4), never from
   `BattleState.event_added`. With `animate` off or during `flush()` no step plays a look, so none sounds.
 
