@@ -34,7 +34,7 @@ var pending_encounter: Dictionary = {}
 const SOURCE_OVERWORLD := &"overworld"
 const SOURCE_DUNGEON := &"dungeon"
 ## The map a new game starts on.
-const DEFAULT_MAP_PATH := "res://data/maps/overworld_01.json"
+const DEFAULT_MAP_PATH := "res://data/maps/overworld_02.json"
 
 
 ## What a battle added to the game, for the overworld to report. Empty after a defeat.

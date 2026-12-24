@@ -2,7 +2,7 @@ class_name OverworldNav
 extends RefCounted
 ## Free movement on the overworld (ROADMAP 4b.4.10). Positions are floats in world units (1 unit = one
 ## old tile; tile (x, y) covers x..x+1, y..y+1); terrain stays a grid underneath and works as a cost field.
-##   move cost = sum over the path of (segment length * terrain cost)   (road 0.5, grass 1, forest 2, swamp 3)
+##   move cost = sum over the path of (segment length * terrain cost)   (road 0.75, grass 1, forest 2, swamp 3)
 ##   terrain without a cost in RulesConfig.move_costs (water, mountain) is impassable
 ## Paths: A* in 8 directions on a nav grid of `nav_cells_per_unit` cells per unit (2 [PLACEHOLDER]), then
 ## smoothed by string pulling: a run of points is replaced by one straight segment whenever that segment
@@ -105,11 +105,31 @@ func path_cost(path: PackedVector2Array) -> float:
 ## Stamina one straight segment costs: the length inside each tile it crosses times that tile's cost.
 ## -1.0 when it touches impassable terrain or leaves the map (crossing only a corner point does not count).
 func segment_cost(a: Vector2, b: Vector2) -> float:
+	# The same pieces as _pieces(), without building the list: path smoothing asks for thousands of segments.
+	var length := a.distance_to(b)
+	if length < EPSILON:
+		return 0.0
+	var delta := b - a
+	var step_x := signf(delta.x) if absf(delta.x) >= EPSILON else 0.0
+	var step_y := signf(delta.y) if absf(delta.y) >= EPSILON else 0.0
+	var line_x := floorf(a.x) + 1.0 if step_x > 0.0 else ceilf(a.x) - 1.0 # the next tile edges ahead
+	var line_y := floorf(a.y) + 1.0 if step_y > 0.0 else ceilf(a.y) - 1.0
 	var total := 0.0
-	for piece in _pieces(a, b):
-		if piece.y < 0.0:
-			return -1.0
-		total += piece.x * piece.y
+	var t := 0.0
+	while t < 1.0:
+		var t_x := (line_x - a.x) / delta.x if step_x != 0.0 else INF
+		var t_y := (line_y - a.y) / delta.y if step_y != 0.0 else INF
+		var t_next := minf(minf(t_x, t_y), 1.0)
+		if (t_next - t) * length >= EPSILON:
+			var cost := cost_at(a.lerp(b, (t_next + t) * 0.5))
+			if cost < 0.0:
+				return -1.0
+			total += (t_next - t) * length * cost
+		if t_x <= t_next:
+			line_x += step_x
+		if t_y <= t_next:
+			line_y += step_y
+		t = t_next
 	return total
 
 
@@ -225,9 +245,7 @@ func _pieces(a: Vector2, b: Vector2) -> Array[Vector2]:
 	return pieces
 
 
-func _segment_clear(a: Vector2, b: Vector2, circles: PackedVector2Array) -> bool:
-	if segment_cost(a, b) < 0.0:
-		return false
+func _circles_clear(a: Vector2, b: Vector2, circles: PackedVector2Array) -> bool:
 	for centre in circles:
 		if Geometry2D.get_closest_point_to_segment(centre, a, b).distance_to(centre) < object_radius:
 			return false
@@ -302,9 +320,8 @@ func _smooth(raw: PackedVector2Array, circles: PackedVector2Array) -> PackedVect
 	while i < last:
 		var next := i + 1
 		for j in range(last, i + 1, -1):
-			if not _segment_clear(raw[i], raw[j], circles):
-				continue
-			if segment_cost(raw[i], raw[j]) <= run_cost[j] - run_cost[i] + EPSILON:
+			var cost := segment_cost(raw[i], raw[j])
+			if cost >= 0.0 and cost <= run_cost[j] - run_cost[i] + EPSILON and _circles_clear(raw[i], raw[j], circles):
 				next = j
 				break
 		if raw[next].distance_to(result[result.size() - 1]) > EPSILON:

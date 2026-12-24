@@ -46,12 +46,15 @@ const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
 	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
 	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
+	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
+	Ids.OBJECT_RED_CASTLE: Vector3(2.4, 2.6, 2.4),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
 	PowerRating.THREAT_WEAK: Color(0.25, 0.8, 0.3), PowerRating.THREAT_EVEN: Color(0.98, 0.85, 0.2),
 	PowerRating.THREAT_STRONG: Color(0.98, 0.5, 0.1), PowerRating.THREAT_DEADLY: Color(0.85, 0.1, 0.1),
 }
+const CASTLE_SCALE := 1.8 ## The red castle is the base's keep, larger, until it has its own model (M16-T3).
 const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads from the map camera.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
@@ -155,8 +158,22 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return PrimitiveModels.cave()
 		Ids.OBJECT_CARD_PICKUP:
 			return PrimitiveModels.card_pedestal()
+		Ids.OBJECT_GEAR_CHEST:
+			return PrimitiveModels.chest()
+		Ids.OBJECT_RED_CASTLE:
+			return _make_castle()
 		_:
 			return PrimitiveModels.keep()
+
+
+func _make_castle() -> Node3D:
+	var castle := Node3D.new()
+	castle.name = "RedCastle"
+	var keep := PrimitiveModels.keep()
+	keep.scale *= CASTLE_SCALE
+	castle.add_child(keep)
+	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.2))
+	return castle
 
 
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.

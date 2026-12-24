@@ -23,7 +23,7 @@ const DROP_OK_COLOR := Color(0.3, 1.0, 0.35, 0.65)
 const DROP_REFUSED_COLOR := Color(1.0, 0.2, 0.15, 0.65)
 ## [PLACEHOLDER] preview fight when the scene is opened alone.
 const DEMO_SEED := 1
-const DEMO_GROUP_TILE := Vector2i(15, 36) ## The wolves nearest the start of overworld_01.
+const DEMO_GROUP_TILE := Vector2i(14, 24) ## The wolves nearest the start of overworld_02.
 const DEMO_ENTRANCE_TYPE := &"dungeon_entrance"
 
 @export var demo_arena: StringName = Ids.ARENA_OVERWORLD ## Preview only: "overworld" or "dungeon".

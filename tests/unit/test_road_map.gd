@@ -1,0 +1,208 @@
+extends GutTest
+# M16-T1: the road map, data/maps/overworld_02.json (ROADMAP 4c.4). Acceptance, in five tests:
+#   - the map reads, every tile is in one of the 5 regions, and bad region data is refused;
+#   - a new game starts on it, and every chest, dungeon, pile and enemy group can be reached;
+#   - no way leads past a living guard, and the castle is reachable once the guards are gone;
+#   - both routes reach the second dungeon on their own, and the walk to the castle takes 4 to 5 days on each;
+#   - the guards of the last stretch, and then the castle, get stronger one by one.
+#
+# "No way" is checked on the ground itself, not on the paths the game suggests, because a player can walk anywhere in
+# short clicks: a flood fill over points STEP apart that may not enter a guard's zone. Zones are taken SLACK smaller, so
+# that a gap of any width between a zone and a wall still holds a point and is found.
+
+const STEP := 0.25
+const SLACK := 0.13
+const ROAD_GUARDS: Array[String] = ["g1", "l1", "l2", "l3", "l4"] ## On the shared road: each one alone closes it.
+const LAST_STRETCH: Array[String] = ["l1", "l2", "l3", "l4"]
+
+var _content: Content
+var _game: GameState
+var _world: OverworldState
+var _guards: Dictionary[String, Vector2] = {} ## Guard name -> position.
+
+
+func before_all() -> void:
+	_content = Content.load_default()
+
+
+func before_each() -> void:
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 1)
+	_world = _game.overworld
+	_guards.clear()
+	for object_id: int in _world.objects:
+		if _world.objects[object_id].has("guard"):
+			_guards[_world.objects[object_id]["guard"]] = _world.get_object_pos(object_id)
+
+
+func _ids_of(object_type: StringName) -> Array[int]:
+	var ids: Array[int] = []
+	for object_id: int in _world.objects:
+		if _world.objects[object_id]["type"] == object_type:
+			ids.append(object_id)
+	return ids
+
+
+func _castle() -> Vector2:
+	return _world.get_object_pos(_ids_of(Ids.OBJECT_RED_CASTLE)[0])
+
+
+func _dungeon(dungeon_id: StringName) -> Vector2:
+	for object_id in _ids_of(Ids.OBJECT_DUNGEON_ENTRANCE):
+		if _game.get_dungeon_entrance(object_id) == dungeon_id:
+			return _world.get_object_pos(object_id)
+	return Vector2.INF
+
+
+## Every point the party can walk to from its start without entering the zone of a guard in `alive` or a tile of
+## `closed_region`: 2 for those, one byte per STEP x STEP cell of the map (see _holds).
+func _reach(alive: Array[String], closed_region: StringName = &"") -> PackedByteArray:
+	var size := Vector2i(roundi(_world.grid.width / STEP), roundi(_world.grid.height / STEP))
+	var cells := PackedByteArray() # 0 not visited, 1 closed, 2 reached
+	cells.resize(size.x * size.y)
+	for tile: Vector2i in _world.terrain:
+		if _world.is_passable(tile) and (closed_region == &"" or _world.region_at(tile) != closed_region):
+			continue
+		for y in range(roundi(tile.y / STEP), roundi((tile.y + 1) / STEP)):
+			for x in range(roundi(tile.x / STEP), roundi((tile.x + 1) / STEP)):
+				cells[y * size.x + x] = 1
+	var radius := _content.rules.enemy_zone_radius - SLACK
+	for guard in alive:
+		var first := Vector2i(((_guards[guard] - Vector2.ONE * radius) / STEP).floor())
+		var last := Vector2i(((_guards[guard] + Vector2.ONE * radius) / STEP).ceil())
+		for y in range(first.y, last.y):
+			for x in range(first.x, last.x):
+				if (Vector2(x + 0.5, y + 0.5) * STEP).distance_to(_guards[guard]) <= radius:
+					cells[y * size.x + x] = 1
+	var open: Array[Vector2i] = [Vector2i((_world.party_pos / STEP).floor())]
+	while not open.is_empty():
+		var point: Vector2i = open.pop_back()
+		for y in range(maxi(point.y - 1, 0), mini(point.y + 2, size.y)):
+			for x in range(maxi(point.x - 1, 0), mini(point.x + 2, size.x)):
+				if cells[y * size.x + x] == 0:
+					cells[y * size.x + x] = 2
+					open.append(Vector2i(x, y))
+	return cells
+
+
+func _holds(reach: PackedByteArray, point: Vector2) -> bool:
+	return reach[floori(point.y / STEP) * roundi(_world.grid.width / STEP) + floori(point.x / STEP)] == 2
+
+
+func _can_walk(goal: Vector2, alive: Array[String], closed_region: StringName = &"") -> bool:
+	return _holds(_reach(alive, closed_region), goal)
+
+
+func test_every_tile_belongs_to_a_region_and_bad_regions_are_refused() -> void:
+	assert_eq(_world.map_id, &"overworld_02", "a new game starts on the road map")
+	assert_eq(Vector2i(_world.grid.width, _world.grid.height), Vector2i(120, 40))
+	var tiles: Dictionary[StringName, int] = {}
+	for tile: Vector2i in _world.terrain:
+		tiles[_world.region_at(tile)] = tiles.get(_world.region_at(tile), 0) + 1
+	assert_eq(tiles.size(), Ids.REGIONS.size())
+	for region_id in Ids.REGIONS:
+		assert_gt(tiles.get(region_id, 0), 0, "%s has tiles" % region_id)
+		assert_ne(_world.region_names.get(region_id, ""), "", "%s has a name" % region_id)
+	assert_eq(_world.region_at(_world.get_party_tile()), Ids.REGION_GREEN_FIELDS)
+	assert_eq(_world.region_at(OverworldState.tile_of(_castle())), Ids.REGION_RED_LANDS)
+
+	var head := '{"id": "t", "width": 2, "height": 1, "legend": {"g": "grass"}, "rows": ["gg"], "party_start": [0, 0], '
+	var fields := '{"letter": "1", "id": "green_fields", "name": "Green Fields"}'
+	assert_true(OverworldMapData.parse(head + '"regions": [%s], "region_rows": ["11"]}' % fields).is_valid())
+	for bad: String in ['"region_rows": ["11"]}', '"regions": [%s]}' % fields,
+			'"regions": [%s], "region_rows": ["12"]}' % fields, '"regions": [%s], "region_rows": ["1"]}' % fields,
+			'"regions": [%s], "region_rows": []}' % fields, '"regions": [%s, %s], "region_rows": ["11"]}' % [fields, fields],
+			'"regions": [{"letter": "1", "id": "moon", "name": "Moon"}], "region_rows": ["11"]}']:
+		assert_false(OverworldMapData.parse(head + bad).is_valid(), bad)
+
+
+func test_every_object_is_real_and_can_be_reached() -> void:
+	for object_type in Ids.MAP_OBJECT_TYPES:
+		assert_gt(_ids_of(object_type).size(), 0, "the map has a %s" % object_type)
+	var reach := _reach([])
+	var gear: Dictionary[StringName, bool] = {}
+	for object_id: int in _world.objects:
+		var entry := _world.objects[object_id]
+		var pos := _world.get_object_pos(object_id)
+		assert_true(_holds(reach, pos), "%s at %s can be walked to" % [entry["type"], pos])
+		assert_false((_world.preview_path_to(pos)["path"] as PackedVector2Array).is_empty(),
+			"a click on the %s at %s finds a path, guards or not" % [entry["type"], pos])
+		if entry["type"] == Ids.OBJECT_GEAR_CHEST:
+			var gear_id := StringName(entry["gear_id"])
+			assert_true(_content.gear.has_id(gear_id) and not gear.has(gear_id), "%s is an item found once" % gear_id)
+			gear[gear_id] = true
+		elif entry["type"] == Ids.OBJECT_CARD_PICKUP:
+			assert_true(_content.cards.has_id(StringName(entry["card_id"])), "card %s" % entry["card_id"])
+		elif entry.has("enemies"):
+			for unit_id: StringName in entry["enemies"] + EnemyArmy.ids_from(entry):
+				if not _content.units.has_id(unit_id):
+					fail_test("unknown unit %s" % unit_id)
+	assert_ne(_dungeon(&"dungeon_01"), Vector2.INF)
+	assert_ne(_dungeon(&"dungeon_02"), Vector2.INF)
+
+
+func test_no_way_leads_past_a_living_guard() -> void:
+	assert_eq(_guards.size(), 7)
+	assert_true(_can_walk(_castle(), []), "the castle can be reached once the guards are gone")
+	for guard in ROAD_GUARDS:
+		assert_false(_can_walk(_castle(), [guard]), "%s alone closes the road" % guard)
+	assert_false(_can_walk(_dungeon(&"dungeon_01"), ["g1"]), "g1 stands before the first dungeon")
+	for i in LAST_STRETCH.size() - 1:
+		assert_false(_can_walk(_guards[LAST_STRETCH[i + 1]], [LAST_STRETCH[i]]), "the last stretch is fought in order")
+	# Each route has its own guard: beating one opens that route only.
+	assert_false(_can_walk(_castle(), ["g2", "g3"]))
+	assert_false(_can_walk(_castle(), ["g2"], Ids.REGION_RIVER_MARSH), "no way through the forest past g2")
+	assert_false(_can_walk(_castle(), ["g3"], Ids.REGION_OLD_FOREST), "no way through the marsh past g3")
+	# A zone that holds the party does not stop it, so no other group may stand close enough to hold it at a guard.
+	for guard in _guards:
+		for object_id in _ids_of(Ids.OBJECT_ENEMY_GROUP):
+			var pos := _world.get_object_pos(object_id)
+			assert_true(pos == _guards[guard] or pos.distance_to(_guards[guard]) > 2.0 * _content.rules.enemy_zone_radius,
+				"no zone overlaps the one of %s" % guard)
+
+
+func test_both_routes_lead_on_and_take_four_to_five_days() -> void:
+	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_RIVER_MARSH), "by the forest alone")
+	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_OLD_FOREST), "by the marsh alone")
+	var day := OverworldNav.daily_stamina(_game.army, _content.rules)
+	var circles := PackedVector2Array()
+	var zones := PackedVector2Array()
+	for object_id: int in _world.objects:
+		if _world.objects[object_id].has("guard") or _world.objects[object_id]["type"] == Ids.OBJECT_RED_CASTLE:
+			continue
+		circles.append(_world.get_object_pos(object_id))
+		if _world.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:
+			zones.append(_world.get_object_pos(object_id))
+	for route: Array in [["forest", "g2", Ids.REGION_RIVER_MARSH], ["marsh", "g3", Ids.REGION_OLD_FOREST]]:
+		# The same map with the other route's region turned into mountains.
+		var terrain := _world.terrain.duplicate()
+		for tile: Vector2i in terrain:
+			if _world.region_at(tile) == route[2]:
+				terrain[tile] = Ids.TERRAIN_MOUNTAIN
+		var nav := OverworldNav.new()
+		assert_true(nav.setup(Vector2i(_world.grid.width, _world.grid.height), terrain, _content.rules))
+		var path := nav.find_path(_world.party_pos, _castle(), circles)
+		var cost := nav.path_cost(path)
+		gut.p("walk by the %s: %.1f stamina, %.2f days" % [route[0], cost, cost / day])
+		assert_between(cost / day, 4.0, 5.0, "days by the %s" % route[0])
+		assert_eq(nav.stop_at_zone(path, zones, _content.rules)["index"], -1, "the other fights are beside the road")
+
+
+func test_the_last_stretch_gets_harder_up_to_the_castle() -> void:
+	var by_stretch: Dictionary[int, int] = {}
+	for object_id in _ids_of(Ids.OBJECT_ENEMY_GROUP):
+		if _world.objects[object_id].has("stretch"):
+			by_stretch[_world.objects[object_id]["stretch"]] = object_id
+	assert_eq(by_stretch.size(), LAST_STRETCH.size())
+	var armies: Array[int] = []
+	for i in LAST_STRETCH.size():
+		assert_eq(_world.objects[by_stretch[i + 1]]["guard"], LAST_STRETCH[i])
+		armies.append(by_stretch[i + 1])
+	armies.append(_ids_of(Ids.OBJECT_RED_CASTLE)[0])
+	var before := 0.0
+	for object_id in armies:
+		var stacks := GameState.make_enemy_stacks(EnemyArmy.ids_from(_world.objects[object_id]), _content)
+		var power := 0.0
+		for stack in stacks:
+			power += PowerRating.stack_power(stack, _content.rules)
+		assert_gt(power, before, "%s is stronger than the one before" % _world.objects[object_id].get("guard", "the castle"))
+		before = power

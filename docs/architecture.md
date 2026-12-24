@@ -298,8 +298,9 @@ Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red
 
 ### 7.3 What each task fills in
 
-**M16-T1 (map, regions, guards):** `OverworldMapData._read_regions`; the map file; `GameState.DEFAULT_MAP_PATH`. Chests can
-use the ids in `data/gear/` right away. `apply_to` already hands regions to `OverworldState`.
+**M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards, chests and castle;
+how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on a chest or the castle does
+nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
 
 **M17-T1 (castle, dungeon rewards, winning):** `RoadProgress.is_castle_open` and `get_goal`, `DungeonData._read_boss`, and in
 `GameState`:
