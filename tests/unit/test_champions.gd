@@ -636,3 +636,20 @@ func test_random_battles_keep_to_one_play_per_cycle_and_replay_from_the_seed():
 		assert_eq(_play_out(seed_value), text, "seed %d replays" % seed_value)
 		plays += text.count("card_played")
 	assert_gt(plays, 100, "champions play their cards")
+
+
+func test_the_timeline_preview_of_a_champion_card_changes_nothing() -> void:
+	var collection := _collection([&"slow"])
+	collection.slot_card(1, &"mage", 2)
+	var battle := _battle(collection, [_champion(&"mage")], [_made(&"brute", ENEMY, {"ini": 9, "hp": 100})])
+	for i in 20:
+		if battle.active_unit_id == 2:
+			break
+		battle.apply_action(CombatAction.defend(battle.active_unit_id))
+	assert_eq(battle.active_unit_id, 2, "the Mage's turn")
+	var before := battle.preview_turns(12)
+	var after := BattleCards.preview_champion_timeline(battle, 2, 1, 3, 12)
+	assert_ne(after, before, "a slowed enemy comes later")
+	assert_eq(battle.preview_turns(12), before, "nothing changed")
+	assert_eq(BattleCards.preview_champion_timeline(battle, 2, 99, 3, 12), before, "a card it does not have")
+	assert_true(battle.play_champion_card(2, 1, 3).ok)
