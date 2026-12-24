@@ -103,6 +103,7 @@ func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	player.frozen = false
 	hud_title.text = layout.display_name
 	_update_room_label()
+	PlaceSound.explore(layout.id)
 
 
 ## The cell the player stands in.
