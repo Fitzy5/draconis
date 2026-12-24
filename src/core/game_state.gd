@@ -387,15 +387,29 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	commander.current_hp = clampi(result.commander_hp, 1 if victory else 0, commander.get_max_hp(content.rules))
 	var loot := Loot.new()
 	if victory:
-		var beaten_cost := 0
-		for enemy: StackState in result.defeated_enemies:
-			beaten_cost += enemy.type.gold_cost * enemy.start_count
-		loot.gold = roundi(content.rules.battle_gold_fraction * beaten_cost)
+		loot.gold = victory_gold(result, content.rules)
 		_collect_victory(loot, content, content.cards.get_ids())
 		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules)
 	pending_encounter.clear()
 	return loot
+
+
+## Gold a v2 victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded.
+static func victory_gold(result: BattleState.Result, rules: RulesConfig) -> int:
+	var beaten_cost := 0
+	for enemy: StackState in result.defeated_enemies:
+		beaten_cost += enemy.type.gold_cost * enemy.start_count
+	return roundi(rules.battle_gold_fraction * beaten_cost)
+
+
+## Size of an enemy group in the v2 battle (EnemyArmy): one id per creature. Empty when object_id is not an
+## enemy group.
+func get_enemy_army(object_id: int) -> Array[StringName]:
+	var entry: Dictionary = overworld.objects.get(object_id, {})
+	if entry.get("type") != Ids.OBJECT_ENEMY_GROUP:
+		return [] as Array[StringName]
+	return EnemyArmy.ids_from(entry)
 
 
 ## Picks one card of the commander's oldest level-up offer (commander.get_offer()): it joins the collection,
@@ -409,8 +423,11 @@ func is_battle_pending() -> bool:
 	return not pending_encounter.is_empty()
 
 
-## True when every hero is down (game over: reload from a save). An empty party counts as wiped.
+## True after a defeat (game over: reload from a save): the commander is down (v2 battle), or every hero is
+## (v1 battle). An empty party counts as wiped.
 func is_party_wiped() -> bool:
+	if commander != null and commander.current_hp <= 0:
+		return true
 	for hero in party:
 		if not hero.is_down:
 			return false

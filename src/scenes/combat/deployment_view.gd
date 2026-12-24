@@ -7,9 +7,8 @@ extends Node3D
 ## settles the battle with AutoCombat and emits auto_finished. The layout and its rules live in
 ## Deployment; this scene draws BattleState previews of it and turns the mouse into its calls.
 ##
-## The game itself does not open this yet: M11-T4 switches it over (open() with the running game and the
-## enemy group, then show the battle). Opened on its own (F6) it sets up a new game against the map's first
-## enemy group, or the first dungeon encounter when demo_arena is "dungeon", and Fight opens battle.tscn.
+## GameManager opens it (M11-T4) with open(). Opened on its own (F6) it sets up a new game against the map's
+## first enemy group, or the first dungeon encounter when demo_arena is "dungeon", and Fight opens battle.tscn.
 
 signal battle_ready(battle: BattleState) ## Set up and started; the game's encounter is pending.
 ## Settled by auto combat and the result read. The encounter is still pending: apply the battle's result.

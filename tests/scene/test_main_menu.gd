@@ -4,7 +4,7 @@ extends GutTest
 ## Buttons are pressed by emitting `pressed`; keys and clicks on and beside the cards panel are sent as
 ## real input events through the viewport. Saves go to a test folder, never the real one.
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const SEED := 8181
 const TEST_SAVE_DIR := "user://test_saves_m8_t1"
 
@@ -250,13 +250,16 @@ func _save_then_wipe() -> Vector2i:
 		if game.overworld.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:
 			group = object_id
 	game.overworld.place_party(game.overworld.objects[group]["tile"])
-	var combat := GameManager.start_overworld_battle(group)
-	assert_not_null(combat, "battle started")
+	var deployment := GameManager.start_overworld_battle(group)
+	assert_not_null(deployment, "battle started")
 	await _settle()
-	var view := SceneRouter.current as CombatView
-	ForceBattle.lose(combat)
-	await wait_until(func() -> bool: return view.result_panel.visible, 3.0, "result screen")
-	view.result_panel.continue_button.pressed.emit()
+	var battle := ForceBattle.fight(deployment)
+	await _settle()
+	var view := SceneRouter.current as BattleView
+	view.play_enemies = false
+	ForceBattle.lose(battle)
+	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen")
+	view.auto_panel.ok_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
 	assert_true(GameManager.game.is_party_wiped())
@@ -277,7 +280,7 @@ func test_game_over_load_last_save_restores_the_saved_game() -> void:
 	assert_eq(game.overworld.party_tile, saved_tile, "where it was saved")
 	for hero in game.party:
 		assert_eq(hero.current_hp, hero.get_max_hp())
-	assert_null(GameManager.combat)
+	assert_null(GameManager.battle)
 
 
 func test_game_over_without_a_save_offers_only_main_menu() -> void:

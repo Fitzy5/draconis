@@ -150,7 +150,7 @@ func _make_object(entry: Dictionary) -> Node3D:
 		Ids.OBJECT_RESOURCE_PILE:
 			return PrimitiveModels.pile(entry["resource"])
 		Ids.OBJECT_ENEMY_GROUP:
-			return _make_enemy_group(entry["enemies"])
+			return _make_enemy_group(EnemyArmy.ids_from(entry))
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			return PrimitiveModels.cave()
 		Ids.OBJECT_CARD_PICKUP:

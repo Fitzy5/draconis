@@ -1,25 +1,27 @@
 extends Node
 ## Autoload "GameManager": holds the one GameState of the running game and the Content it uses,
 ## and runs the moves between scenes through SceneRouter:
-##   overworld enemy group reached -> start_overworld_battle() -> combat scene (arena overworld);
-##   result screen Continue -> finish_battle() -> overworld (victory) or game over (party wiped).
+##   overworld enemy group reached -> start_overworld_battle() -> deployment screen -> battle (arena overworld);
+##   battle result Continue -> finish_battle() -> overworld (victory) or game over (commander down).
 ##   overworld dungeon entrance reached -> enter_dungeon() -> dungeon scene;
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
-##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> combat scene (arena dungeon);
-##   result screen Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
-##   pause menu Save -> save_game() (refused during a battle); Load -> load_game() -> overworld or dungeon.
-## Rules stay in GameState and CombatState; this only connects them to the scenes.
+##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> deployment -> battle (arena dungeon);
+##   battle result Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
+##   pause menu Save -> save_game() (refused during deployment and battle); Load -> load_game() -> overworld or
+##   dungeon.
+## Rules stay in GameState and BattleState; this only connects them to the scenes.
 
 signal game_started(game: GameState)
-signal battle_started(combat: CombatState)
+signal battle_started(battle: BattleState)
 ## A battle was written back into the game. `loot` is empty after a defeat.
-signal battle_finished(combat: CombatState, loot: GameState.Loot)
+signal battle_finished(battle: BattleState, loot: GameState.Loot)
 ## A save was loaded and its scene opened (M7-T2).
 signal game_loaded(game: GameState, slot: int)
 
 var content: Content ## Loaded on first use (get_content()).
 var game: GameState ## The running game; null before New Game (the overworld scene starts one when opened alone).
-var combat: CombatState ## The battle in progress, null outside battles.
+var battle: BattleState ## The battle in progress, null outside battles and during deployment.
+var deploying := false ## The deployment screen is up (or its auto combat result).
 var dungeon_layout: DungeonData ## Layout of the dungeon the party is in (read-only data), null outside dungeons.
 var save_dir := SaveSystem.SAVE_DIR ## Where save slots live (tests point it at a folder of their own).
 ## One line for the overworld HUD about what just happened (loot after a battle). Read and cleared by
@@ -47,7 +49,7 @@ func new_game(seed_value: int = 0) -> GameState:
 	if new_game_state == null:
 		return null
 	game = new_game_state
-	combat = null
+	_drop_battle()
 	dungeon_layout = null
 	_message = ""
 	game_started.emit(game)
@@ -66,69 +68,96 @@ func start_new_game(seed_value: int = 0) -> GameState:
 ## Drops the running game (back to the main menu).
 func end_game() -> void:
 	game = null
-	combat = null
+	_drop_battle()
 	dungeon_layout = null
 	_message = ""
 
 
-## Called by the overworld view when the party walks into an enemy group's zone. Builds the battle from the group
-## and the party (current HP, cards, the game's Rng), starts it and opens the combat scene.
-## Returns the battle, or null (nothing changes) when there is no game, a battle is running, the party is
-## not within that group's zone (RulesConfig.enemy_zone_radius), or the battle could not be set up.
-func start_overworld_battle(object_id: int) -> CombatState:
-	if game == null or combat != null:
+## True from the deployment screen until the battle's result is written back.
+func is_fighting() -> bool:
+	return deploying or battle != null
+
+
+## Called by the overworld view when the party walks into an enemy group's zone: opens the deployment screen
+## against that group's army; Fight (or Auto) there begins the battle.
+## Returns the screen, or null (nothing changes) when there is no game, a battle is running, the party is
+## not within that group's zone (RulesConfig.enemy_zone_radius), or no battle could be set up.
+func start_overworld_battle(object_id: int) -> DeploymentView:
+	if game == null or is_fighting():
 		push_error("GameManager.start_overworld_battle: no game, or a battle is already running")
 		return null
-	var enemy_ids := game.get_enemy_group(object_id)
+	var enemy_ids := game.get_enemy_army(object_id)
 	var reach := get_content().rules.enemy_zone_radius + 0.001
 	if enemy_ids.is_empty() or game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) > reach:
 		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d (or in its zone)" % object_id)
 		return null
-	var setup := game.begin_encounter(object_id, enemy_ids, get_content())
-	if setup == null:
-		return null
-	return _start_battle(setup)
+	return _open_deployment(object_id, enemy_ids)
 
 
-## Sets up and starts a battle from a Setup that GameState recorded as pending, and opens the combat scene.
-func _start_battle(setup: CombatState.Setup) -> CombatState:
-	var new_combat := CombatState.new()
-	if not new_combat.setup(setup):
-		game.cancel_encounter()
-		return null
-	combat = new_combat
-	combat.start()
-	battle_started.emit(combat)
-	var view := SceneRouter.go_to_combat(combat)
-	view.result_closed.connect(func(_rewards: BattleRewards) -> void: finish_battle(), CONNECT_ONE_SHOT)
-	return combat
-
-
-## Called by the dungeon view when the player walked into an encounter and the transition finished (M6-T2).
-## Builds the battle from the layout's encounter (arena dungeon, 6x5 grid; the party's HP and cards), starts
-## it and opens the combat scene. Returns the battle, or null (nothing changes) when there is no game or
-## dungeon, a battle is running, or the encounter is unknown or already defeated.
-func start_dungeon_battle(encounter_id: StringName) -> CombatState:
-	if game == null or combat != null or dungeon_layout == null:
+## Called by the dungeon view when the player walked into an encounter and the transition finished (M6-T2):
+## opens the deployment screen against the encounter's army (arena dungeon). Returns the screen, or null
+## (nothing changes) when there is no game or dungeon, a battle is running, or the encounter is unknown or
+## already defeated.
+func start_dungeon_battle(encounter_id: StringName) -> DeploymentView:
+	if game == null or is_fighting() or dungeon_layout == null:
 		push_error("GameManager.start_dungeon_battle: no game or dungeon, or a battle is already running")
 		return null
-	var setup := game.begin_dungeon_encounter(encounter_id, dungeon_layout, get_content())
-	if setup == null:
+	var encounter := dungeon_layout.get_encounter(encounter_id)
+	if encounter.is_empty() or game.dungeon == null or game.dungeon.is_encounter_defeated(encounter_id):
+		push_error("GameManager.start_dungeon_battle: no undefeated encounter '%s' here" % encounter_id)
 		return null
-	return _start_battle(setup)
+	return _open_deployment(encounter_id, EnemyArmy.ids_from(encounter))
+
+
+func _open_deployment(source_id: Variant, enemy_ids: Array[StringName]) -> DeploymentView:
+	if game.is_party_wiped() or enemy_ids.is_empty():
+		push_error("GameManager: no battle can be fought here")
+		return null
+	var arena := Ids.ARENA_DUNGEON if game.location == GameState.Location.DUNGEON else Ids.ARENA_OVERWORLD
+	# Checked before the scene changes, so a battle that cannot be set up leaves the player where they are.
+	if Deployment.create(arena, game.army, game.commander,
+			GameState.make_enemy_stacks(enemy_ids, get_content()), get_content().rules) == null:
+		return null
+	deploying = true
+	var view := SceneRouter.go_to_deployment(game, source_id, enemy_ids, get_content())
+	view.battle_ready.connect(_fight, CONNECT_ONE_SHOT)
+	view.auto_finished.connect(_settle, CONNECT_ONE_SHOT)
+	return view
+
+
+## Fight on the deployment screen: the battle it began takes the screen.
+func _fight(new_battle: BattleState) -> void:
+	deploying = false
+	battle = new_battle
+	battle_started.emit(battle)
+	var view := SceneRouter.go_to_battle(battle)
+	view.battle_closed.connect(_settle, CONNECT_ONE_SHOT)
+	view.auto_finished.connect(_settle, CONNECT_ONE_SHOT)
+
+
+func _settle(ended: BattleState) -> void:
+	deploying = false
+	battle = ended
+	finish_battle()
+
+
+func _drop_battle() -> void:
+	battle = null
+	deploying = false
 
 
 ## Writes the finished battle into the game, then goes back to where it was fought: the overworld (the
 ## party stands where it was, the group is gone) or the dungeon (the player stands exactly where the enemies
-## were touched, and they are gone). If every hero is down it goes to the game over screen instead.
+## were touched, and they are gone). After a defeat it goes to the game over screen instead.
 ## Returns the loot (null when no battle is over).
 func finish_battle() -> GameState.Loot:
-	if combat == null or not combat.is_over():
+	if battle == null or not battle.is_battle_over:
 		push_error("GameManager.finish_battle: no finished battle")
 		return null
-	var ended := combat
-	var loot := game.apply_combat_result(ended.get_result(), get_content())
-	combat = null
+	var ended := battle
+	var result := ended.get_result()
+	var loot := game.apply_battle_result(result, get_content())
+	_drop_battle()
 	if loot == null:
 		return null
 	battle_finished.emit(ended, loot)
@@ -136,7 +165,7 @@ func finish_battle() -> GameState.Loot:
 		SceneRouter.go_to_game_over()
 	elif game.location == GameState.Location.DUNGEON:
 		var view := _open_dungeon()
-		view.show_message(describe_loot(loot) if ended.get_result().outcome == Ids.SIDE_HERO else "")
+		view.show_message(describe_loot(loot) if result.outcome == Ids.SIDE_HERO else "")
 	else:
 		_message = describe_loot(loot)
 		SceneRouter.go_to_overworld()
@@ -164,7 +193,7 @@ func get_save_slot_count() -> int:
 ## True when the running game can be saved now: there is a game, no battle is running and none is pending.
 ## Saving during combat is disabled ([PLACEHOLDER] rule).
 func can_save() -> bool:
-	return game != null and combat == null and SaveSystem.can_save(game)
+	return game != null and not is_fighting() and SaveSystem.can_save(game)
 
 
 ## Writes the running game to a slot (1..get_save_slot_count()). Returns OK, ERR_BUSY during a battle,
@@ -200,7 +229,7 @@ func load_game(slot: int) -> SaveSystem.LoadResult:
 		if not layout.is_valid():
 			return SaveSystem.LoadResult.failure("slot %d: %s" % [slot, "; ".join(layout.errors)])
 	game = result.state
-	combat = null
+	_drop_battle()
 	dungeon_layout = layout
 	if layout != null:
 		_message = ""
@@ -261,6 +290,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
+	view.hud.recruit_screen.recruited.connect(view.refresh_objects) # threat flags follow the army
 	view.day_started.connect(func(day: int) -> void:
 		game.recruiting.on_new_day(day, get_content().units, get_content().rules))
 	view.show_state(game.overworld)
@@ -272,7 +302,7 @@ func attach_overworld(view: OverworldView) -> void:
 ## The party is at the base: heals the champions and the commander (GameState.visit_base) and opens the
 ## Recruit panel over the overworld (M12-T4). False (nothing happens) when the party is not on the base.
 func visit_base(view: OverworldView) -> bool:
-	if game == null or combat != null or not game.visit_base(get_content()):
+	if game == null or is_fighting() or not game.visit_base(get_content()):
 		return false
 	view.state_changed.emit() # the HUD shows the healed HP
 	view.hud.open_recruit()
@@ -289,6 +319,10 @@ func describe_loot(loot: GameState.Loot) -> String:
 	var text := "Victory: +%d gold" % loot.gold
 	if not names.is_empty():
 		text += ", new cards: " + ", ".join(names)
+	if loot.xp > 0:
+		text += ", +%d XP" % loot.xp
+	if loot.levels_gained > 0 and game != null:
+		text += ", level %d!" % game.commander.level
 	return text
 
 
@@ -297,7 +331,7 @@ func describe_loot(loot: GameState.Loot) -> String:
 ## Returns false (nothing changes) when there is no game, a battle is running, the layout does not load or
 ## the game refuses (party not on the entrance, ...).
 func enter_dungeon(object_id: int) -> bool:
-	if game == null or combat != null:
+	if game == null or is_fighting():
 		push_error("GameManager.enter_dungeon: no game, or a battle is running")
 		return false
 	var dungeon_id := game.get_dungeon_entrance(object_id)
@@ -332,7 +366,7 @@ func _connect_dungeon(view: DungeonView) -> void:
 ## Called when the player steps on a dungeon exit: the party goes back to the entrance tile on the
 ## overworld and the overworld scene opens. Returns false (nothing changes) when not in a dungeon.
 func leave_dungeon() -> bool:
-	if game == null or combat != null:
+	if game == null or is_fighting():
 		push_error("GameManager.leave_dungeon: no game, or a battle is running")
 		return false
 	var dungeon_name := dungeon_layout.display_name if dungeon_layout != null else ""

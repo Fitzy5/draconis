@@ -8,7 +8,7 @@ var _content: Content
 var _view: BattleView
 var _state: BattleState
 var _bar: TimelineBar
-var _cards: TurnCards
+var _cards: BattleHand
 
 
 func before_all() -> void:
@@ -23,7 +23,7 @@ func _open(animate := false) -> void:
 	_view.state = _state
 	add_child_autofree(_view)
 	_bar = _view.timeline_bar
-	_cards = _view.turn_cards
+	_cards = _view.battle_hand
 
 
 ## Defends until it is the commander's turn.
@@ -157,7 +157,7 @@ func test_real_mouse_aims_and_plays_a_card_on_the_field() -> void:
 	_view.state = _state
 	viewport.add_child(_view)
 	_bar = _view.timeline_bar
-	_cards = _view.turn_cards
+	_cards = _view.battle_hand
 	await _pass_to_commander()
 	var haste := _card(&"haste")
 	var target: StackState = _state.stacks[_ally_haste_moves(haste)]

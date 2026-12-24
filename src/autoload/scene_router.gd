@@ -1,5 +1,5 @@
 extends Node
-## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, combat, game over).
+## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, deployment, battle, game over).
 ## It only builds and swaps scenes; what goes in them comes from GameManager.
 ## Scenes are built and set up before they enter the tree, so their _ready already sees their state.
 ## Tests set `host` to a node of theirs: scenes are then put under it (and the old one freed) instead of
@@ -11,10 +11,12 @@ const MAIN_MENU_SCENE := "res://src/scenes/main_menu.tscn"
 const OVERWORLD_SCENE := "res://src/scenes/overworld/overworld.tscn"
 const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
 const COMBAT_SCENE := "res://src/scenes/combat/combat.tscn"
+const DEPLOYMENT_SCENE := "res://src/scenes/combat/deployment.tscn"
+const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const GAME_OVER_SCENE := "res://src/scenes/ui/game_over.tscn"
 
 var host: Node = null ## When set, scenes go under this node (tests).
-var animate_combat := true ## Passed to CombatView.animate (tests turn it off).
+var animate_combat := true ## Passed to BattleView.animate and CombatView.animate (tests turn it off).
 var capture_mouse := true ## Passed to the dungeon player (tests turn it off).
 var current: Node = null ## The scene this router put up last (null before the first swap).
 
@@ -37,7 +39,25 @@ func go_to_dungeon(layout: DungeonData, dungeon: DungeonState) -> DungeonView:
 	return _swap(view) as DungeonView
 
 
-## The battle view for a CombatState (already set up, started or not).
+## The deployment screen before a battle against `enemy_ids` (the encounter `source_id` of the game).
+func go_to_deployment(game: GameState, source_id: Variant, enemy_ids: Array[StringName],
+		content: Content) -> DeploymentView:
+	var view := (load(DEPLOYMENT_SCENE) as PackedScene).instantiate() as DeploymentView
+	view.open(game, source_id, enemy_ids, content)
+	return _swap(view) as DeploymentView
+
+
+## The battle view for a started BattleState; BattleAI takes the enemy turns.
+func go_to_battle(battle: BattleState) -> BattleView:
+	var view := (load(BATTLE_SCENE) as PackedScene).instantiate() as BattleView
+	view.state = battle
+	view.animate = animate_combat
+	view.play_enemies = true
+	return _swap(view) as BattleView
+
+
+## The v1 battle view for a CombatState (already set up, started or not). The game no longer opens it; it
+## stays until M14-T1.
 func go_to_combat(combat: CombatState) -> CombatView:
 	var view := (load(COMBAT_SCENE) as PackedScene).instantiate() as CombatView
 	view.state = combat

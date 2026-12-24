@@ -1,10 +1,10 @@
 extends GutTest
-## M6-T2 scene test: dungeon enemies -> transition -> combat (arena dungeon, 6x5) -> back to the dungeon,
+## M6-T2 scene test: dungeon enemies -> transition -> deployment -> battle (arena dungeon) -> back to the dungeon,
 ## through GameManager and SceneRouter (scenes go under a test node instead of replacing the running scene).
 ## The player is driven by real physics frames into the Pillar Room enemies; the battle is forced to an end
-## (tests/fixtures/force_battle.gd) and Continue is pressed on the result screen.
+## (tests/fixtures/force_battle_v2.gd) and Continue is pressed on the result.
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const TRANSITION_SCENE := "res://src/scenes/ui/transition.tscn"
 const SEED := 88
 const PILLAR := &"pillar_skeletons"
@@ -47,14 +47,27 @@ func _open_dungeon() -> DungeonView:
 
 
 ## Puts the player at the Pillar Room door facing east and walks forward into the skeletons.
-## Returns the combat view once it is open.
-func _walk_into_the_pillar_room(view: DungeonView) -> CombatView:
+## Returns the battle view once deployment is done.
+func _walk_into_the_pillar_room(view: DungeonView) -> BattleView:
 	view.player.place(view.layout.cell_to_world(Vector2i(13, 10)), DungeonData.FACING_YAW["east"])
 	await wait_physics_frames(2)
 	view.player.scripted_move = Vector2(0.0, 1.0)
 	await wait_until(func() -> bool: return view.is_fighting(), 4.0, "enemies touched")
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
-	return SceneRouter.current as CombatView
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 3.0, "deployment opens")
+	return await _fight()
+
+
+func _fight() -> BattleView:
+	assert_not_null(ForceBattle.fight(SceneRouter.current as DeploymentView), "battle starts")
+	await wait_process_frames(2)
+	var view := SceneRouter.current as BattleView
+	view.play_enemies = false
+	return view
+
+
+func _continue_after_result(view: BattleView) -> void:
+	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
+	view.auto_panel.ok_button.pressed.emit()
 
 
 func test_enemies_stand_in_the_dungeon() -> void:
@@ -73,10 +86,9 @@ func test_enemies_stand_in_the_dungeon() -> void:
 	assert_false(view.transition.visible, "no transition before a fight")
 
 
-func test_touching_enemies_plays_the_transition_then_opens_a_6x5_dungeon_battle() -> void:
+func test_touching_enemies_plays_the_transition_then_opens_a_dungeon_battle() -> void:
 	var view := await _open_dungeon()
 	var game := GameManager.game
-	game.party[0].take_damage(7)
 	var transition_finished := [false]
 	view.transition.finished.connect(func() -> void: transition_finished[0] = true)
 	view.player.place(view.layout.cell_to_world(Vector2i(13, 10)), DungeonData.FACING_YAW["east"])
@@ -94,37 +106,33 @@ func test_touching_enemies_plays_the_transition_then_opens_a_6x5_dungeon_battle(
 	assert_lt(distance, 1.6 + 0.5, "touched at the edge of the zone")
 	await wait_physics_frames(10)
 	assert_eq(view.player.position, touched_at, "frozen during the transition")
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 3.0, "deployment opens")
 	assert_true(transition_finished[0], "the transition finished before the battle")
-	var combat := (SceneRouter.current as CombatView).state
-	assert_same(combat, GameManager.combat)
-	assert_eq(combat.arena, Ids.ARENA_DUNGEON)
-	assert_eq(Vector2i(combat.grid.width, combat.grid.height), Vector2i(6, 5), "dungeon arena 6x5")
-	var enemy_ids: Array[StringName] = []
-	for unit in combat.get_units_on_side(Ids.SIDE_ENEMY, true):
-		enemy_ids.append(unit.data.id)
-	assert_eq(enemy_ids, [&"skeleton", &"skeleton"] as Array[StringName])
-	assert_eq(combat.get_units_on_side(Ids.SIDE_HERO).size(), 6)
-	assert_eq(combat.units[1].current_hp, game.party[0].current_hp, "party HP carried in")
+	var battle := (await _fight()).state
+	assert_same(battle, GameManager.battle)
+	assert_eq(battle.arena, Ids.ARENA_DUNGEON)
+	assert_eq(Vector2i(battle.grid.width, battle.grid.height), Vector2i(10, 8), "dungeon arena 10x8")
+	var enemies := battle.get_stacks_on_side(Ids.SIDE_ENEMY, true)
+	assert_eq(enemies.size(), 1, "one stack of skeletons")
+	assert_eq(enemies[0].type.id, &"skeleton")
+	assert_eq(enemies[0].count, 58)
 	assert_eq(game.pending_encounter, {"source": GameState.SOURCE_DUNGEON, "id": PILLAR})
 
 
 func test_victory_returns_to_the_exact_spot_and_the_enemies_are_gone() -> void:
 	var view := await _open_dungeon()
 	var game := GameManager.game
-	var combat_view := await _walk_into_the_pillar_room(view)
+	var battle_view := await _walk_into_the_pillar_room(view)
 	var pose := game.dungeon.player_position
 	var yaw := game.dungeon.player_yaw
 	var gold := game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	ForceBattle.win(combat_view.state, {2: 6})
-	await wait_until(func() -> bool: return combat_view.result_panel.visible, 3.0, "result screen opens")
-	var end_hp: Dictionary[int, int] = combat_view.state.get_result().hero_hp.duplicate()
-	var rewards := combat_view.result_panel.rewards
-	combat_view.result_panel.continue_button.pressed.emit()
+	ForceBattle.win(battle_view.state)
+	var won_gold := GameState.victory_gold(battle_view.state.get_result(), GameManager.get_content().rules)
+	await _continue_after_result(battle_view)
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back to the dungeon")
 	var back := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)
-	assert_null(GameManager.combat)
+	assert_false(GameManager.is_fighting())
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	assert_same(back.state, game.dungeon)
 	assert_true(back.player.position.distance_to(pose) < 0.01, "exact position: %s vs %s" % [back.player.position, pose])
@@ -134,10 +142,8 @@ func test_victory_returns_to_the_exact_spot_and_the_enemies_are_gone() -> void:
 	assert_not_null(back.get_encounter_trigger(VAULT), "the vault enemies still stand")
 	assert_false(back.player.frozen, "can walk again")
 	assert_false(back.transition.visible)
-	for hero in game.party:
-		assert_eq(hero.current_hp, end_hp[hero.unit_id], "hero %d HP carried over" % hero.unit_id)
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + rewards.gold)
-	assert_string_starts_with(back.hud_message.text, "Victory: +%d gold" % rewards.gold)
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + won_gold)
+	assert_string_starts_with(back.hud_message.text, "Victory: +%d gold" % won_gold)
 	assert_true(back.hud_message.visible)
 	# Walking on through where the skeletons stood starts no battle.
 	back.player.scripted_move = Vector2(0.0, 1.0)
@@ -152,10 +158,9 @@ func test_victory_returns_to_the_exact_spot_and_the_enemies_are_gone() -> void:
 
 func test_defeat_in_the_dungeon_goes_to_game_over() -> void:
 	var view := await _open_dungeon()
-	var combat_view := await _walk_into_the_pillar_room(view)
-	ForceBattle.lose(combat_view.state)
-	await wait_until(func() -> bool: return combat_view.result_panel.visible, 3.0, "result screen opens")
-	combat_view.result_panel.continue_button.pressed.emit()
+	var battle_view := await _walk_into_the_pillar_room(view)
+	ForceBattle.lose(battle_view.state)
+	await _continue_after_result(battle_view)
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
 	assert_true(GameManager.game.is_party_wiped())
@@ -164,10 +169,9 @@ func test_defeat_in_the_dungeon_goes_to_game_over() -> void:
 
 func test_both_encounters_one_after_the_other() -> void:
 	var view := await _open_dungeon()
-	var combat_view := await _walk_into_the_pillar_room(view)
-	ForceBattle.win(combat_view.state)
-	await wait_until(func() -> bool: return combat_view.result_panel.visible, 3.0, "result screen opens")
-	combat_view.result_panel.continue_button.pressed.emit()
+	var battle_view := await _walk_into_the_pillar_room(view)
+	ForceBattle.win(battle_view.state)
+	await _continue_after_result(battle_view)
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back to the dungeon")
 	var back := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)
@@ -175,20 +179,19 @@ func test_both_encounters_one_after_the_other() -> void:
 	back.player.place(back.layout.cell_to_world(Vector2i(16, 7)), DungeonData.FACING_YAW["north"])
 	await wait_physics_frames(2)
 	back.player.scripted_move = Vector2(0.0, 1.0)
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 5.0, "second battle opens")
-	var second := (SceneRouter.current as CombatView).state
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 5.0, "second battle opens")
+	var second := (await _fight()).state
 	assert_eq(second.arena, Ids.ARENA_DUNGEON)
 	assert_eq(GameManager.game.pending_encounter["id"], VAULT)
-	assert_eq(second.get_units_on_side(Ids.SIDE_ENEMY).size(), 3)
+	assert_eq(second.get_stacks_on_side(Ids.SIDE_ENEMY).size(), 2)
 
 
 func test_leaving_and_coming_back_brings_the_enemies_back() -> void:
 	var view := await _open_dungeon()
 	var game := GameManager.game
-	var combat_view := await _walk_into_the_pillar_room(view)
-	ForceBattle.win(combat_view.state)
-	await wait_until(func() -> bool: return combat_view.result_panel.visible, 3.0, "result screen opens")
-	combat_view.result_panel.continue_button.pressed.emit()
+	var battle_view := await _walk_into_the_pillar_room(view)
+	ForceBattle.win(battle_view.state)
+	await _continue_after_result(battle_view)
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back to the dungeon")
 	var entrance_tile := game.dungeon.entrance_tile
 	assert_true(GameManager.leave_dungeon())

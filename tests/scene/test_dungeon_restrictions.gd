@@ -4,9 +4,10 @@ extends GutTest
 ## and every way of trying (a real click on the greyed button, the input calls behind the HUD, and the
 ## state's own play_card / apply_action) changes nothing.
 ##
-## The battles are opened the way the game opens them: a new game through GameManager, into dungeon_01
-## and its Pillar Room skeletons (start_dungeon_battle), or onto an overworld enemy group
-## (start_overworld_battle) for the control case where the same cards and abilities work. Scenes go into a
+## This covers the v1 battle (CombatState, until M14-T1), which the game no longer opens (M11-T4; the v2
+## restrictions are in test_game_battle.gd). The battles are built from a new game's party and cards: in
+## dungeon_01 against its Pillar Room skeletons, or against an overworld enemy group for the control case where
+## the same cards and abilities work. Scenes go into a
 ## 1280 x 720 SubViewport (SceneRouter.host) so clicks land where a player would click.
 ## The party's cards are replaced before the battle by exactly 5 cards, so every hand holds all of them.
 
@@ -64,7 +65,7 @@ func _open_dungeon_battle() -> CombatView:
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(GameManager.enter_dungeon(entrance), "entered the dungeon")
 	await wait_physics_frames(2)
-	assert_not_null(GameManager.start_dungeon_battle(PILLAR), "dungeon battle starts")
+	_open_v1(game.begin_dungeon_encounter(PILLAR, GameManager.dungeon_layout, GameManager.get_content()))
 	return await _combat_view(Ids.ARENA_DUNGEON)
 
 
@@ -76,8 +77,16 @@ func _open_overworld_battle() -> CombatView:
 		if group == -1 and not game.get_enemy_group(object_id).is_empty():
 			group = object_id
 	game.overworld.place_party(game.overworld.objects[group]["tile"])
-	assert_not_null(GameManager.start_overworld_battle(group), "overworld battle starts")
+	_open_v1(game.begin_encounter(group, game.get_enemy_group(group), GameManager.get_content()))
 	return await _combat_view(Ids.ARENA_OVERWORLD)
+
+
+## Starts the v1 battle for a Setup and shows it.
+func _open_v1(setup: CombatState.Setup) -> void:
+	var combat := CombatState.new()
+	assert_true(setup != null and combat.setup(setup), "v1 battle sets up")
+	combat.start()
+	SceneRouter.go_to_combat(combat)
 
 
 func _combat_view(arena: StringName) -> CombatView:
