@@ -9,7 +9,6 @@ signal equip_pressed(item: GearData)
 const ICON_SIZE := Vector2(40, 40)
 const PASSIVE_ICON: Texture2D = preload("res://art/ui/icons/star.svg")
 const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.svg")
-const ARMY_ITEM_ICON: Texture2D = preload("res://art/ui/icons/army.svg")
 ## Least width of wrapped text: a label measured before its first layout wraps at every letter and stretches the panel.
 const TEXT_WIDTH := 400.0
 
@@ -84,11 +83,7 @@ func _add_card(card_id: StringName) -> void:
 	finds.add_child(face)
 
 
-## Only the commander's gear can be equipped from here.
 func _add_gear(item: GearData) -> void:
-	if item.is_army_item():
-		_add_row(ARMY_ITEM_ICON, item.display_name, "For the army")
-		return
 	var button := Button.new()
 	button.name = "Equip"
 	button.custom_minimum_size = Vector2(100, 40)
