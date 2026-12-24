@@ -154,7 +154,7 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 	_view.refresh_objects()
 	await wait_frames(2) # camera needs a frame to take its transform
 	var camera := _view.camera_rig.camera
-	var height: float = OverworldView.TERRAIN_LOOK[Ids.TERRAIN_GRASS]["height"]
+	var height := TerrainView.GROUND
 	var target := Vector2(2.3, 1.7)
 	var screen := camera.unproject_position(Vector3(target.x, height, target.y))
 	assert_almost_eq(_view.point_at_screen(screen).distance_to(target), 0.0, 0.01)
