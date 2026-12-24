@@ -14,6 +14,9 @@ extends RefCounted
 ## Every method is pure on the cost field: nothing here changes after setup.
 
 const EPSILON := 0.000001
+## A segment this short inside impassable terrain is a touched corner, not a crossing. Paths often run exactly through
+## tile corners, and points are 32-bit: cutting such a path moves its line by up to about 0.00001.
+const CORNER_SLACK := 0.001
 
 var map_size := Vector2i.ZERO
 var cells_per_unit: int = 0
@@ -103,7 +106,7 @@ func path_cost(path: PackedVector2Array) -> float:
 
 
 ## Stamina one straight segment costs: the length inside each tile it crosses times that tile's cost.
-## -1.0 when it touches impassable terrain or leaves the map (crossing only a corner point does not count).
+## -1.0 when it crosses impassable terrain or leaves the map (touching a corner, CORNER_SLACK, costs nothing).
 func segment_cost(a: Vector2, b: Vector2) -> float:
 	# The same pieces as _pieces(), without building the list: path smoothing asks for thousands of segments.
 	var length := a.distance_to(b)
@@ -122,9 +125,10 @@ func segment_cost(a: Vector2, b: Vector2) -> float:
 		var t_next := minf(minf(t_x, t_y), 1.0)
 		if (t_next - t) * length >= EPSILON:
 			var cost := cost_at(a.lerp(b, (t_next + t) * 0.5))
-			if cost < 0.0:
+			if cost >= 0.0:
+				total += (t_next - t) * length * cost
+			elif (t_next - t) * length >= CORNER_SLACK:
 				return -1.0
-			total += (t_next - t) * length * cost
 		if t_x <= t_next:
 			line_x += step_x
 		if t_y <= t_next:
@@ -158,7 +162,7 @@ func cut_path(path: PackedVector2Array, budget: float) -> PackedVector2Array:
 			if piece_cost <= left:
 				left -= piece_cost
 				walked += piece.x
-			else:
+			else: # so piece.y is above 0
 				walked += left / piece.y
 				break
 		if walked > EPSILON:
@@ -241,7 +245,7 @@ func _pieces(a: Vector2, b: Vector2) -> Array[Vector2]:
 		if span * length < EPSILON:
 			continue
 		var mid := a.lerp(b, (ts[i] + ts[i - 1]) * 0.5)
-		pieces.append(Vector2(span * length, cost_at(mid)))
+		pieces.append(Vector2(span * length, maxf(cost_at(mid), 0.0))) # below 0 only for a touched corner
 	return pieces
 
 
