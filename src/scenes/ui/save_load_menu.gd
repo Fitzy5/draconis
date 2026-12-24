@@ -5,13 +5,15 @@ extends FloatingPanel
 ##         click before it is overwritten. Every slot is disabled while saving is not allowed (in battle).
 ##   LOAD: a click on a slot with a good save loads it (GameManager.load_game opens its scene). Empty,
 ##         damaged and old-version slots are disabled.
-## Each slot shows "Slot N", then the day and when it was saved, "Empty", "Damaged save" or OLD_SAVE_TEXT.
+## Each slot shows "Slot N", then the day and when it was saved, "Empty", "Damaged save" or OLD_SAVE_TEXT. A save of
+## a won game has WON_TEXT after the day.
 ## The number of slots comes from the rules data (save_slot_count). All saving and loading goes through
 ## GameManager; this only shows slots and sends clicks.
 
 enum Mode { SAVE, LOAD }
 
 const OLD_SAVE_TEXT := "Old save, from an earlier version"
+const WON_TEXT := "★ Won"
 
 signal saved(slot: int) ## The game was written to a slot.
 signal loaded(slot: int) ## A slot was loaded and became the running game.
@@ -84,6 +86,8 @@ func describe_slot(slot: int) -> Dictionary:
 	var text := "Slot %d    Day %d" % [slot, result.state.overworld.day]
 	if result.state.location == GameState.Location.DUNGEON:
 		text += " (dungeon)"
+	if result.state.progress.won:
+		text += "    " + WON_TEXT
 	if result.saved_at > 0:
 		text += "    " + format_timestamp(result.saved_at)
 	return {"text": text, "loadable": true, "has_file": true}

@@ -372,6 +372,11 @@ How the queue works, for the tasks that add looks:
   `walk_max_per_tile` in the timing).
 - With `animate` off each step is over at once. `flush()` jumps to the end (auto combat).
 
+**Arenas (M18-T2).** `BattleArena` (`src/scenes/combat/arena.gd`) is the ground, scenery, grid lines and obstacles of a
+battle; `arena_*.tscn` only set its values, one per place. `BattleGridView.place` (set from
+`GameState.get_battle_place` by the deployment and battle views before `build`) picks it. Nothing south of the grid is
+taller than `SOUTH_HEIGHT`, so the default camera sees every unit.
+
 ### 7.5 Which files belong to which task
 
 After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time:

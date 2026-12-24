@@ -57,7 +57,7 @@ text = "Room"
 [node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
-text = "WASD move, mouse look, G gear, Esc frees the mouse. Green tile = exit, red = enemies."
+text = "WASD move, mouse look, G gear, Esc frees the mouse. The door marked Exit leads out."
 
 [node name="MessageLabel" type="Label" parent="Hud/Panel/Lines"]
 unique_name_in_owner = true
