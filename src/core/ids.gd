@@ -125,9 +125,8 @@ const GEAR_COMMANDER_STATS: Array[StringName] = [
 	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
-# Army items also raise these two. HP is a percentage of one creature's HP.
+# HP as a percentage of one creature's HP: army upgrades raise it (4g).
 const STAT_HP_PCT := &"hp_pct"
-const STAT_SHOTS := &"shots"
 const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
 
 # What a won fight can give besides gold and XP (4d.5).

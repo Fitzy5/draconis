@@ -388,9 +388,9 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	# The next group, settled with Auto.
 	group = _nearest_group()
 	assert_ne(group, -1, "a second group can be reached")
-	gold_before = game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_true(await _travel_to(game.overworld.objects[group]["tile"]), "walked to the second group")
 	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 30.0, "second battle opens")
+	gold_before = game.overworld.get_resource(Ids.RESOURCE_GOLD) # after the walk: a new day brings gold too
 	gold = await _win_with_auto()
 	if gold == -1:
 		return

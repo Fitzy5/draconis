@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/base_screen.gd" id="2_recruit"]
 
 [node name="BaseScreen" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(580, 530)
+custom_minimum_size = Vector2(600, 530)
 script = ExtResource("2_recruit")
 title = "Base"
 panel_id = &"base"

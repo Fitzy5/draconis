@@ -183,10 +183,8 @@ func _refresh_row(type_id: StringName) -> void:
 	var amount := clampi(get_amount(type_id), 1, maxi(1, most))
 	_amounts[type_id] = amount
 	var status := "%d gold · %d available" % [definition.gold_cost, in_stock]
-	if most == 0:
-		if game.get_base_at_party() == -1:
-			status += " · at the base only"
-		elif in_stock == 0:
+	if most == 0 and game.get_base_at_party() != -1:
+		if in_stock == 0:
 			status += " · sold out"
 		elif game.army.find_stack(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
 			status += " · army full"
