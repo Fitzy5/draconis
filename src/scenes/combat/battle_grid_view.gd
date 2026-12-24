@@ -1,6 +1,6 @@
 class_name BattleGridView
 extends Node3D
-## Draws a battle (BattleState): the big grid and one sized node per unit (M11-T1). It only displays
+## Draws a battle (BattleState): the place (BattleArena) and one sized node per unit (M11-T1). It only displays
 ## state.
 ## build() and sync_units() read the state. During a battle BattlePlayback tells this view what each event did
 ## (place_unit, show_total_hp, split_unit, ...), because the state is already ahead; the play_* functions are the
@@ -8,7 +8,7 @@ extends Node3D
 ##
 ## One tile is TILE world units. Tile (x, y) has its centre at
 ## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
-## One node per tile ("Tile_x_y" under "Tiles") and one per unit ("Unit_<id>" under "Units"), standing on
+## The ground, grid lines and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
 ## holding "Base" (a plate over the footprint in the side's colour), "Body" (the unit's model from ModelLibrary,
 ## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (the top creature's HP) and, for creature stacks,
@@ -16,18 +16,12 @@ extends Node3D
 ## For picking and label heights a unit counts as a capsule UNIT_FILL of its footprint wide.
 
 const TILE := 2.0 ## World units per grid tile.
-const TILE_SIZE := 0.96 * TILE ## Slightly under a tile so a thin gap shows the grid lines.
-const TILE_THICKNESS := 0.1
-const BLOCKED_HEIGHT := 0.6 * TILE ## Obstacles are raised blocks.
 const UNIT_FILL := 0.6 ## Capsule width as a share of the footprint's width.
 const CAPSULE_ASPECT := 1.35 ## Capsule height / width.
 const BASE_FILL := 0.92 ## Footprint plate width as a share of the footprint's width.
 const PICK_MARGIN := 1.15 ## A click this close (in capsule radii) to a capsule picks the unit.
 const NO_UNIT := -1
 ## Look [PLACEHOLDER].
-const TILE_COLOR_LIGHT := Color(0.42, 0.55, 0.36)
-const TILE_COLOR_DARK := Color(0.36, 0.48, 0.31)
-const BLOCKED_COLOR := Color(0.3, 0.28, 0.27)
 const PLAYER_COLOR := Color(0.2, 0.4, 0.95)
 const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
 const CHAMPION_COLOR := Color(0.35, 0.75, 0.95)
@@ -81,7 +75,8 @@ class Shown:
 
 var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
-var tile_nodes: Dictionary[Vector2i, MeshInstance3D] = {}
+var place: StringName = &"" ## Where the battle is (GameState.get_battle_place). Set before build().
+var arena: BattleArena
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
 var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
@@ -90,7 +85,7 @@ var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 		named = value
 		_show_names()
 
-var _tiles_root: Node3D
+var _arena_key: Array = []
 var _units_root: Node3D
 var _highlights_root: Node3D
 var _effects_root: Node3D
@@ -151,21 +146,19 @@ func build(new_state: BattleState) -> void:
 	_moves.clear()
 	if was_animating:
 		animations_finished.emit()
-	for root in [_tiles_root, _units_root, _highlights_root, _effects_root]:
+	for root in [_units_root, _highlights_root, _effects_root]:
 		if root != null:
 			remove_child(root)
 			root.queue_free()
-	tile_nodes.clear()
 	unit_nodes.clear()
 	_shown.clear()
 	_poses.clear()
 	_turns.clear()
 	_projectiles.clear()
-	_tiles_root = _add_root("Tiles")
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
 	_effects_root = _add_root("Effects")
-	_build_tiles()
+	_build_arena()
 	_build_units()
 	_show_names()
 	sync_units()
@@ -777,27 +770,24 @@ func _stop_walk(unit_id: int) -> void:
 		animations_finished.emit()
 
 
-func _build_tiles() -> void:
-	var light := _material(TILE_COLOR_LIGHT)
-	var dark := _material(TILE_COLOR_DARK)
-	var blocked := _material(BLOCKED_COLOR)
-	var floor_mesh := BoxMesh.new()
-	floor_mesh.size = Vector3(TILE_SIZE, TILE_THICKNESS, TILE_SIZE)
-	var block_mesh := BoxMesh.new()
-	block_mesh.size = Vector3(TILE_SIZE, BLOCKED_HEIGHT, TILE_SIZE)
+## The ground, scenery, grid lines and obstacles (M18-T2). Kept while the place and the obstacles stay the same,
+## so rebuilding the units (every change in deployment) does not rebuild it.
+func _build_arena() -> void:
+	var blocked: Array[Vector2i] = []
 	for y in state.grid.height:
 		for x in state.grid.width:
-			var tile := Vector2i(x, y)
-			var node := MeshInstance3D.new()
-			node.name = "Tile_%d_%d" % [x, y]
-			var is_wall := state.grid.is_blocked(tile)
-			node.mesh = block_mesh if is_wall else floor_mesh
-			node.material_override = blocked if is_wall else (light if (x + y) % 2 == 0 else dark)
-			# Floor tiles have their top at y = 0, so units stand on y = 0; blocks rise above it.
-			var height := BLOCKED_HEIGHT if is_wall else TILE_THICKNESS
-			node.position = tile_to_world(tile) + Vector3(0.0, height * 0.5 - TILE_THICKNESS, 0.0)
-			_tiles_root.add_child(node)
-			tile_nodes[tile] = node
+			if state.grid.is_blocked(Vector2i(x, y)):
+				blocked.append(Vector2i(x, y))
+	var key := [place, state.grid.width, state.grid.height, blocked]
+	if arena != null and key == _arena_key:
+		return
+	if arena != null:
+		remove_child(arena)
+		arena.queue_free()
+	_arena_key = key
+	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
+	add_child(arena)
+	arena.build(state.grid.width, state.grid.height, TILE, blocked)
 
 
 func _build_units() -> void:

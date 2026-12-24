@@ -335,6 +335,7 @@ func _start() -> void:
 	if deployment == null:
 		return
 	army_panel.show_army(deployment)
+	grid_view.place = game.get_battle_place(source_id)
 	_redraw()
 	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
 	_clear_the_panel()
