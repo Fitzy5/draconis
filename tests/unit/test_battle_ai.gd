@@ -420,16 +420,16 @@ func test_firestorm_never_fells_the_commander():
 
 
 func test_a_draw_card_is_played_when_nothing_else_helps_and_the_deck_has_more():
-	# Unhurt and far apart: Mend does nothing. 5 cards, so a hand of 2 can grow.
+	# Unhurt and far apart: Mend does nothing. 8 cards, so a hand of 5 can grow.
 	var hands := {}
-	for size: int in [2, 5]:
-		var cards: Array = [&"quick_draw", &"mend", &"mend", &"mend", &"mend"].slice(0, size)
+	for size: int in [2, 8]:
+		var cards: Array = [&"quick_draw", &"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"mend"].slice(0, size)
 		var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(15, 5), 10]], COMMANDER, [], cards)
 		while not battle.deck.hand.has(1):
 			battle.apply_action(CombatAction.defend(battle.active_unit_id))
 		hands[size] = BattleAI.choose_card(battle)
 	assert_eq(hands[2], {}, "the whole deck is in hand every turn")
-	assert_eq(hands[5], {"instance_id": 1, "target_id": NO_TARGET, "target_tile": NO_TILE})
+	assert_eq(hands[8], {"instance_id": 1, "target_id": NO_TARGET, "target_tile": NO_TILE})
 
 
 # --- Contract -------------------------------------------------------------------------------

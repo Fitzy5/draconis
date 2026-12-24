@@ -70,11 +70,10 @@ func get_max_hp(rules: RulesConfig) -> int:
 	return type.hp + rules.commander_hp_per_level * (level - 1) + gear.get_commander_bonus(Ids.STAT_HP)
 
 
-## Cards in the hand of each of the commander's turns (4b.4.4): commander_start_hand_size, and one more on every
-## `hand_size_level_step`-th level (levels 2, 4, 6, ... [PLACEHOLDER]), plus passives (Quick Mind).
+## Cards in the hand of each of the commander's turns (4f): commander_start_hand_size at every level, plus passives
+## (Quick Mind).
 func get_hand_size(rules: RulesConfig) -> int:
-	return rules.commander_start_hand_size + floori(float(level) / rules.hand_size_level_step) \
-		+ get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
+	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
 
 
 ## The most energy the commander can save up in a battle (4b.4.4): energy_base + floor(KN / energy_per_knowledge).

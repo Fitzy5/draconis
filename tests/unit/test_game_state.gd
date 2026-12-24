@@ -58,7 +58,7 @@ func test_new_game_has_army_cards_map_and_stamina() -> void:
 	for champion in game.army.champions:
 		assert_eq(champion.top_hp, champion.type.hp, "full HP")
 		assert_eq(champion.side, Ids.SIDE_HERO)
-	assert_eq(game.collection.size(), _content.rules.starter_card_count + 1, "10 starter cards, and the Cleric's")
+	assert_eq(game.collection.size(), _content.rules.starter_card_count, "the starter cards")
 	assert_eq(game.collection.get_equipped_ids().size(), _content.rules.starter_card_count, "all equipped")
 	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 34), "map's party start")
 	assert_eq(game.overworld.stamina, 30.0, "4b.4.10: 20 + 10 on horseback, slowest stack MOV 4")
@@ -79,11 +79,11 @@ func test_starter_army_and_cards_come_from_rules_data() -> void:
 		assert_eq(stack.count, _content.rules.starter_army[stack.type.id], String(stack.type.id))
 	var cards := GameState.default_starter_cards(_content)
 	assert_eq(cards, _content.rules.starter_cards)
-	assert_eq(cards.size(), 10, "10 starter cards")
+	assert_eq(cards.size(), 20, "20 starter cards")
 	for card_id in cards:
 		assert_not_null(_content.cards.get_by_id(card_id), "starter card %s exists" % card_id)
 	cards.append(&"joker")
-	assert_eq(_content.rules.starter_cards.size(), 10, "callers get a copy, not the rules' own list")
+	assert_eq(_content.rules.starter_cards.size(), 20, "callers get a copy, not the rules' own list")
 
 
 func test_new_game_refuses_bad_input() -> void:
@@ -114,7 +114,7 @@ func test_next_battle_starts_with_the_carried_hp_and_bigger_deck() -> void:
 	assert_eq(game.army.get_champion(&"cleric").top_hp, 81, "90 - 9")
 	var second := _battle(game, groups[1])
 	assert_eq(second.stacks[3].get_total_hp(), 81, "HP from the last battle")
-	assert_eq(second.deck.total_cards(), 10 + loot.card_ids.size(), "loot in the deck")
+	assert_eq(second.deck.total_cards(), 20 + loot.card_ids.size(), "loot in the deck")
 
 
 func test_loot_follows_the_seed() -> void:
@@ -141,7 +141,7 @@ func test_a_cancelled_battle_gives_nothing() -> void:
 	assert_null(game.apply_battle_result(battle.get_result(), _content))
 	assert_push_error("no battle is pending")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), 0)
-	assert_eq(game.collection.size(), 11)
+	assert_eq(game.collection.size(), 20)
 
 
 func test_the_game_is_lost_when_the_commander_is_down() -> void:

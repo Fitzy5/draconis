@@ -74,8 +74,7 @@ extends Resource
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
-@export var commander_start_hand_size: int = 0 ## Cards a level-1 commander draws each turn (4b.4.4).
-@export var hand_size_level_step: int = 0 ## One more card in hand every this many levels (2 = levels 2, 4, 6, ...).
+@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
 @export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
 @export var energy_per_turn: int = 0 ## Energy each commander turn adds, up to the maximum (4b.4.4).
 @export var energy_per_knowledge: int = 0 ## Points of KN for 1 more max energy and 1 more at the start of a battle.
@@ -174,7 +173,7 @@ func validate() -> PackedStringArray:
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "energy_per_knowledge", "energy_per_turn", "ability_sp_cap", "champion_card_slots",
-			"commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step", "split_min_count"]:
+			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count", "loot_cards_min", "food_per_stack_per_day",

@@ -502,7 +502,7 @@ killed, and has far more HP than any other unit.
 | Player | Party of up to 6 heroes | One commander hero on the grid (killable, much more HP than any unit), plus an army of up to **7 stacks** [PROPOSAL] |
 | Heroes | The 6 party heroes | The 6 heroes become **champions**: strong single units, deployable like a stack, each with its own equipped cards that the commander cannot use (4b.4.13) |
 | Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
-| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. A new hand every commander turn, one card played per turn, hand of 2 that grows with levels (see 4b.4.4). Energy from the commander's Knowledge |
+| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. A new hand every commander turn, one card played per turn, hand of 5 (see 4b.4.4). Energy from the commander's Knowledge |
 | Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
 | Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
 | Battle start | Everyone fights | Deployment: choose which stacks and champions fight (up to 5 on the overworld, 3 in dungeons; a champion takes one slot) and place them [PROPOSAL]. The commander always fights |
@@ -611,8 +611,7 @@ could be played in a turn.
 - **Every commander turn starts with a new hand, and one card of it may be played** (camilo, 2026-12-24). What is left is
   discarded when the turn ends. The card costs one of the commander's 2 actions (4b.4.3), so it may also move, and a melee
   attack is free. So more commander turns (Haste) mean more spells.
-- **Hand size: 2 at level 1** (camilo, 2026-12-24), and 1 more on levels 2, 4, 6, ... [PLACEHOLDER]:
-  `2 + floor(level / 2)`.
+- **Hand size: 5** at every level (camilo, 2026-12-24, 4f).
 - Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
 - A draw card makes the commander's **next** hand bigger by its number [PLACEHOLDER]: with one card a turn, cards drawn
   into the current hand could not be played.
@@ -698,7 +697,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 
 - XP from a victory = total power of the enemy creatures killed / 10 (no separate XP numbers to maintain).
 - XP to reach the next level from level L = `100 * L * (L + 1) / 2` (100, 300, 600, 1000, ...).
-- Each level: +10 commander HP, +1 SP on odd levels, +1 KN and +1 card in hand (4b.4.4) on even levels, and **pick 1 of 3 cards** offered.
+- Each level: +10 commander HP, +1 SP on odd levels, +1 KN on even levels, and **pick 1 of 3 cards** offered.
 - Offer: 3 different cards from the pool with `tier <= 1 + floor(level / 3)`, weighted common 60 / uncommon 30 /
   rare 10, rolled with the game Rng. The pending choice is saved, so quitting cannot reroll it.
 
@@ -714,7 +713,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Knight, Archer, Mage, Cleric, Rogue and Shaman are **champions**: one unit each (count is always 1, never merged
   or recruited), SIZE 1, much stronger than one creature but weaker than the commander. They keep their current
   abilities (Shield Wall, Volley, Prayer, Call Lightning) as innate abilities.
-- **The game starts with one: the Cleric**, carrying Iron Hide in one of its slots (camilo, 2026-12-24: one hero besides the
+- **The game starts with one: the Cleric**, with empty slots (4f) (camilo, 2026-12-24: one hero besides the
   player). The other five stay in the data for later encounters to give out. Champions are kept apart from the 7 army stacks; deploying one uses one of
   the deployment slots (5 overworld, 3 dungeon).
 - **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
@@ -756,14 +755,12 @@ Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, siz
 `split`: the first time a stack is hit and survives it becomes two, each with 66% of its creatures (camilo). Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
-Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the Cleric with Iron Hide (4b.4.13). Starter deck: Mend x2, Battle Cry x2, Sunder x2, Iron Hide, Weaken, Greater Mend,
-War Fury [PLACEHOLDER].
+Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the Cleric (4b.4.13). The starting spells are in 4f.
 
 #### Card pool
 
-**First stage of the game** (camilo, 2026-12-24): only heals and spells that raise or lower attack and defense, by a
-percentage of the unit's stat. These 15 are the only cards the game gives out (starter deck, level-ups, loot, pedestals,
-bosses, champion slots) [PLACEHOLDER numbers]:
+A new game starts with the four basic spells of 4f. All 28 cards below are found by random chance (camilo, 2026-12-24).
+Heals and spells that raise or lower attack and defense, by a percentage of the unit's stat [PLACEHOLDER numbers]:
 
 | Effect | Weak (tier 1, common) | Strong (tier 2, uncommon) | Whole side (tier 3, rare) |
 |---|---|---|---|
@@ -776,8 +773,8 @@ bosses, champion slots) [PLACEHOLDER numbers]:
 One-unit spells last 3 turns of the unit, whole-side ones 2. Costs come from an estimate of the HP each spell saves or takes
 against typical groups, about 25 HP per energy.
 
-The other 13 cards stay in the data and the code, switched off with `is_obtainable = false` in their file; set it to true
-to bring one back (`Content.obtainable_cards()` lists what is in play):
+The other 13 cards (`is_obtainable = false` in a card's file keeps it from being found; `Content.obtainable_cards()` lists
+what can be):
 
 | Card | Tier | Cost | Effect |
 |---|---|---|---|
@@ -1721,7 +1718,7 @@ Every victory still gives gold and XP. The 1 to 2 random cards per win are repla
   of Stars, Dragon Lance). Nothing left in a tier: the next lower one, then the higher ones.
 - Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
 - **Cards** are rolled by rarity (the level-up weights) from the cards that are in play at this stage of the game. Only
-  `Content.obtainable_cards()` count, so a switched-off spell never drops.
+  `Content.obtainable_cards()` count, so a basic spell (4f) never drops.
 - All rolls use the game's saved `Rng`. The castle gives no roll: it ends the game.
 
 ### 4d.6 Permanent passives [PROPOSAL]
@@ -1927,6 +1924,44 @@ the starting spells with one champion.
   - Model: **Opus 5.6 / high**. Deps: M22-T2 to M22-T8.
 
 9 tasks: 5 Opus, 4 Sonnet.
+
+---
+
+## 4f. The spell pool and the spells of the heroes (M24)
+
+> Asked for by camilo on 2026-12-24: a new game starts with 5 basic buff spells (the same spell repeated), 5 damage spells, 5
+> heals for one unit and 5 hexes; the hand is always 5 cards; heroes can equip spells, on a screen that shows the pool the
+> player draws from and the spells assigned to the heroes; every spell of before is found by random chance.
+> Names and numbers are `[PLACEHOLDER]`. This replaces the starting cards of 4b.4.13 and 4b.5 and the hand size of 4b.4.4.
+
+- **The pool** is every card the player owns that no hero holds. A new game has 20 cards: five copies each of four basic
+  spells. The heroes start with empty slots.
+
+| Basic spell | Cost | Effect |
+|---|---|---|
+| Embolden | 1 | An ally's ATK +25% for 3 of its turns |
+| Spark | 1 | 6 + 3 x SP fire damage to an enemy |
+| Soothe | 1 | Heal an ally 10 + 4 x SP |
+| Jinx | 1 | An enemy's ATK -25% for 3 of its turns |
+
+- **Hand:** 5 cards on every commander turn, at every level. Still one card played per turn (4b.4.4). Only a draw card or a found
+  passive adds to it.
+- **Found by chance:** all 28 spells of 4b.5, damage spells included, from level-ups, fights, pedestals and bosses. The four
+  basic spells are never found (`is_obtainable = false`).
+- **Heroes:** a spell equipped on a hero leaves the pool, so the player no longer draws it. The hero casts it on its own turn,
+  without energy (4b.4.13).
+- **Spells screen** (Spells button or C): the pool on the left, every hero with its 2 slots on the right. Spells move with a
+  button or by dragging.
+
+#### M24: Spell pool
+
+- **M24-T1: Starting pool, hand of 5 and the Spells screen**
+  - Files: `data/cards/`, `data/visuals/spells/`, `data/rules/default_rules.tres`, `src/core/commander_state.gd`,
+    `src/core/rules_config.gd`, `src/core/content.gd`, `src/scenes/ui/cards_screen.*`, `src/scenes/ui/overworld_hud.*`
+  - Acceptance: a new game has exactly the pool above; the hand is 5 at every level; rewards and level-ups give any of the 28
+    spells of 4b.5 and never a basic one; a spell equipped on a hero on the Spells screen leaves the pool, and taking it back
+    returns it; older saves still load with the cards they had. One screenshot of the screen.
+  - Model: **Opus 5.6 / high**. Deps: M23-T1.
 
 ---
 
