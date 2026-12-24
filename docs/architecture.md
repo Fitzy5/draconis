@@ -463,7 +463,7 @@ with none found. The save stays version 2 until M22-T9.
 | `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. M22-T3 reads `get_bonus` where each number is used. |
 
 - `GearData` has a fifth kind of slot, `army_item` (4d.7): `is_army_item()`, `fits_unit(type)`. `Ids.GEAR_SLOTS` stays the
-  commander's four. `GearState.get_bag()` and `equip` leave army items out, so the Gear screen never offers them;
+  commander's four. `GearState.get_bag()` and `equip` leave army items out, so the Inventory screen never offers them;
   `get_army_items()` lists them. Putting one on a unit is M22-T3.
 - `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
 - `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.

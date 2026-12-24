@@ -4,7 +4,7 @@ extends RefCounted
 ## champion wears (4d.7). Owned by CommanderState
 ## (`commander.gear`), so whoever is handed the commander (battle setup, power rating, HUD) also has the gear.
 ## Saved as commander.gear. An item exists once per game: found again, it is not added twice.
-## The bag shown on the gear screen is get_bag(): what the commander could wear. Army items are in get_army_items().
+## The bag shown on the inventory screen is get_bag(): what the commander could wear. Army items are in get_army_items().
 ## Change what is worn through CommanderState.equip_gear / unequip_gear, which also keep the commander's HP legal.
 ## Only outside battle: a battle takes its numbers from the gear when it is set up, except SP and KN, which it reads live.
 
