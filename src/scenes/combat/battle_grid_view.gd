@@ -39,6 +39,7 @@ const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
 const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
 const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
+const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
@@ -55,6 +56,11 @@ var state: BattleState
 var tile_nodes: Dictionary[Vector2i, MeshInstance3D] = {}
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: moves snap at once. Floating numbers still appear.
+var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
+var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
+	set(value):
+		named = value
+		_show_names()
 
 var _tiles_root: Node3D
 var _units_root: Node3D
@@ -120,6 +126,7 @@ func build(new_state: BattleState) -> void:
 	_effects_root = _add_root("Effects")
 	_build_tiles()
 	_build_units()
+	_show_names()
 	sync_units()
 
 
@@ -144,6 +151,75 @@ func sync_units() -> void:
 
 static func shots_text(stack: StackState) -> String:
 	return "%d shots" % stack.shots_left if stack.shots_left > 0 else "no shots"
+
+
+func _show_names() -> void:
+	for unit_id: int in unit_nodes:
+		var shown := not compact_labels or named.has(unit_id)
+		(unit_nodes[unit_id].get_node("Visual/NameLabel") as Label3D).visible = shown
+		var shots := unit_nodes[unit_id].get_node_or_null("Visual/Shots") as Label3D
+		if shots != null:
+			shots.visible = shown
+
+
+## Lifts HP lines (and the names over them) so that none covers another label on screen. Units in front keep
+## their place; the badges with the counts never move. Call after the camera or the units have moved.
+func declutter_labels(camera: Camera3D) -> void:
+	if not compact_labels:
+		return
+	var screen_height := camera.get_viewport().get_visible_rect().size.y
+	var focal := screen_height * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
+	var taken: Array[Rect2] = []
+	var entries: Array = []
+	for unit_id: int in unit_nodes:
+		var node := unit_nodes[unit_id]
+		if not node.visible:
+			continue
+		var badge := node.get_node_or_null("Visual/Badge") as Label3D
+		if badge != null:
+			taken.append(_label_rect(camera, badge, focal, 0.0))
+		var hp := node.get_node("Visual/HP") as Label3D
+		entries.append([unit_id, hp, _label_rect(camera, hp, focal, 0.0)])
+	# Named units first, then the ones nearest the bottom of the screen.
+	entries.sort_custom(func(a: Array, b: Array) -> bool:
+		if named.has(a[0]) != named.has(b[0]):
+			return named.has(a[0])
+		return (a[2] as Rect2).end.y > (b[2] as Rect2).end.y)
+	for entry: Array in entries:
+		var hp: Label3D = entry[1]
+		var rect: Rect2 = entry[2]
+		var name_label := hp.get_parent().get_node("NameLabel") as Label3D
+		if named.has(entry[0]):
+			var name_rect := _label_rect(camera, name_label, focal, NAME_LIFT)
+			rect = rect.merge(Rect2(name_rect.position, Vector2(name_rect.size.x, 1.0)))
+		var start := rect.position.y
+		var moved := true
+		while moved:
+			moved = false
+			for other in taken:
+				if rect.intersects(other):
+					rect.position.y = other.position.y - rect.size.y - LABEL_GAP
+					moved = true
+		taken.append(rect)
+		var scale_at := _label_scale(camera, hp, focal)
+		var lift := (start - rect.position.y) / scale_at if scale_at > 0.0 else 0.0
+		hp.offset = Vector2(0.0, lift)
+		name_label.offset = Vector2(0.0, lift + NAME_LIFT)
+
+
+## Screen pixels per label pixel.
+func _label_scale(camera: Camera3D, label: Label3D, focal: float) -> float:
+	var depth := -(camera.global_transform.affine_inverse() * label.global_position).z
+	return label.pixel_size * focal / depth if depth > 0.0 else 0.0
+
+
+## The screen rectangle of a billboard label drawn `lift` label pixels above its position.
+func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float) -> Rect2:
+	var scale_at := _label_scale(camera, label, focal)
+	var text_size := ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		label.font_size) * scale_at
+	var centre := camera.unproject_position(label.global_position) - Vector2(0.0, lift * scale_at)
+	return Rect2(centre - text_size * 0.5, text_size)
 
 
 ## Overlays while a card or ability is aimed: the units that may be picked, the square of an area (`centre`,

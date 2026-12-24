@@ -12,6 +12,7 @@ extends Node
 ## Alt + right click on any unit opens its stat sheet, at any time, also while aiming.
 
 signal message(text: String) ## Short feedback line for the hint bar.
+signal unit_pointed(unit_id: int) ## The unit under the mouse changed (NO_UNIT = none), picking or not.
 
 signal unit_hovered(unit_id: int) ## While picking: the unit under the mouse, or BattleGridView.NO_UNIT.
 signal unit_picked(unit_id: int)
@@ -35,11 +36,17 @@ var picking_tile := false: ## An area card or ability is waiting for its centre.
 var _tile_hover := BattleCards.NO_TILE
 var _picked_hover := BattleGridView.NO_UNIT
 var _hovered := NO_SPOT ## Hovered move destination (an anchor).
+var _pointed := BattleGridView.NO_UNIT
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if view == null or view.state == null or view.auto_panel.visible:
 		return
+	if event is InputEventMouseMotion:
+		var pointed := pointed_unit(event.position)
+		if pointed != _pointed:
+			_pointed = pointed
+			unit_pointed.emit(pointed)
 	if _is_sheet_click(event):
 		var unit_id := pointed_unit(event.position)
 		if unit_id != BattleGridView.NO_UNIT:

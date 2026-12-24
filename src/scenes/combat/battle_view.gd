@@ -8,14 +8,18 @@ extends Node3D
 ## When the battle is won or lost the losses are shown, and Continue emits battle_closed.
 ## Opened on its own (F6 on battle.tscn) it starts a [PLACEHOLDER] preview battle with every footprint
 ## size, on the arena chosen in the Inspector, where the mouse plays both sides.
-## Across the top is the turn order bar (M11-T3); along the bottom the commander panel, the card hand and the
-## active unit's abilities (M11-T4). The Auto button (M11-T5) shows the odds and settles the rest of the battle.
+## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
+## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
+## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
 ## Alt + right click on a unit opens its stat sheet.
 
 signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
 signal battle_closed(battle: BattleState) ## Played to the end and the result read.
 
-const HUD_LIFT := 0.075 ## Share of the window height the grid moves up, clear of the hand.
+## The part of the window the HUD leaves to the grid: pixels kept free above, below and at each side of it.
+const FIELD_TOP := 144.0
+const FIELD_BOTTOM := 108.0
+const FIELD_SIDE := 252.0
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
 const DEMO_PLAYER := [[&"swordsman", 24], [&"bowman", 18], [&"cave_bear", 4], [&"knight", 1]]
@@ -42,25 +46,31 @@ var _start_hp: Dictionary[int, int] = {} ## Unit id -> total HP when first shown
 var _start_count: Dictionary[int, int] = {}
 var _result_shown := false
 var _played_out := false ## The result on screen is of a battle played to the end, not an auto one.
+var _field_hover := BattleGridView.NO_UNIT ## Unit under the mouse on the field.
+var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn order bar.
 
 @onready var grid_view: BattleGridView = $GridView
 @onready var camera_rig: CombatCamera = $CombatCamera
 @onready var camera: Camera3D = $CombatCamera/Pitch/Camera3D
 @onready var battle_input: BattleInput = $BattleInput
-@onready var turn_label: Label = $Hud/Turn
 @onready var hint_label: Label = $Hud/Hint
 @onready var timeline_bar: TimelineBar = $Hud/TimelineBar
 @onready var battle_hand: BattleHand = $Hud/BattleHand
-@onready var commander_panel: CommanderPanel = $Hud/CommanderPanel
-@onready var abilities: BattleAbilities = $Hud/Abilities
+@onready var unit_panel: UnitPanel = $Hud/Corner/UnitPanel
+@onready var energy_panel: EnergyPanel = $Hud/Corner/EnergyPanel
+@onready var turn_label: Label = unit_panel.turn_label
+@onready var wait_button: Button = $Hud/Orders/Wait
+@onready var defend_button: Button = $Hud/Orders/Defend
+@onready var abilities: BattleAbilities = $Hud/Actions/Abilities
 @onready var shot_label: Label = $Hud/Shot
-@onready var auto_button: Button = $Hud/Auto
+@onready var auto_button: Button = $Hud/Orders/Auto
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 @onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
 
 
 func _ready() -> void:
 	grid_view.animate = animate
+	grid_view.compact_labels = true
 	timeline_bar.animate = animate
 	battle_input.view = self
 	battle_hand.setup(self, timeline_bar)
@@ -69,6 +79,14 @@ func _ready() -> void:
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	grid_view.animations_finished.connect(battle_input.refresh)
 	auto_button.pressed.connect(open_auto)
+	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
+	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
+	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
+		_field_hover = unit_id
+		_show_unit())
+	timeline_bar.unit_hovered.connect(func(unit_id: int) -> void:
+		_bar_hover = unit_id
+		_show_unit())
 	auto_panel.confirmed.connect(resolve_auto)
 	auto_panel.continued.connect(_on_result_read)
 	if state == null:
@@ -104,11 +122,46 @@ func show_state(new_state: BattleState) -> void:
 	_refresh_hud()
 
 
-## Shifts the camera so the grid sits between the turn order bar and the card hand.
+## Zooms and shifts the camera so the grid fills the part of the window the HUD leaves free.
 func _clear_the_hud() -> void:
 	var window := get_viewport().get_visible_rect().size
-	var units_per_pixel := 2.0 * camera_rig.distance * tan(deg_to_rad(camera.fov) * 0.5) / window.y
-	camera.v_offset = -HUD_LIFT * window.y * units_per_pixel
+	var free := Rect2(FIELD_SIDE, FIELD_TOP, window.x - FIELD_SIDE * 2.0, window.y - FIELD_TOP - FIELD_BOTTOM)
+	if free.size.x <= 0.0 or free.size.y <= 0.0:
+		return # no room to fit into (a tiny test window): keep the framed view
+	var width := state.grid.width * BattleGridView.TILE
+	var depth := state.grid.height * BattleGridView.TILE
+	var corners: Array[Vector3] = [Vector3.ZERO, Vector3(width, 0.0, 0.0), Vector3(0.0, 0.0, depth),
+		Vector3(width, 0.0, depth)]
+	camera.v_offset = 0.0
+	for attempt in 4:
+		var shown := _screen_rect(corners)
+		if shown.size.x <= 0.0 or shown.size.y <= 0.0:
+			return
+		camera_rig.set_home_distance(camera_rig.distance
+			* maxf(shown.size.x / free.size.x, shown.size.y / free.size.y))
+		shown = _screen_rect(corners)
+		var units_per_pixel := 2.0 * camera_rig.distance * tan(deg_to_rad(camera.fov) * 0.5) / window.y
+		camera.v_offset += (free.get_center().y - shown.get_center().y) * units_per_pixel
+
+
+func _screen_rect(points: Array[Vector3]) -> Rect2:
+	var rect := Rect2(camera.unproject_position(points[0]), Vector2.ZERO)
+	for point in points:
+		rect = rect.expand(camera.unproject_position(point))
+	return rect
+
+
+## The unit panel and the name over units: the hovered one, else the active one.
+func _show_unit() -> void:
+	if state == null:
+		return
+	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
+	unit_panel.show_unit(state, hovered)
+	var named: Array[int] = []
+	for unit_id in [state.active_unit_id, unit_panel.unit_id]:
+		if unit_id != -1:
+			named.append(unit_id)
+	grid_view.named = named
 
 
 ## The stats, buffs and debuffs of a unit, in a floating panel.
@@ -192,7 +245,13 @@ func get_losses() -> AutoCombat.Result:
 
 
 func _process(delta: float) -> void:
-	if state == null or grid_view.is_animating() or auto_panel.visible:
+	if state == null:
+		return
+	grid_view.declutter_labels(camera)
+	var ready := battle_input.ready_unit() != null
+	wait_button.disabled = not ready
+	defend_button.disabled = not ready
+	if grid_view.is_animating() or auto_panel.visible:
 		return
 	if state.is_battle_over:
 		_show_result()
@@ -307,22 +366,12 @@ static func make_demo_state(arena: StringName, demo_seed: int, content: Content,
 
 
 func _show_turn() -> void:
-	var unit := state.get_active_stack()
 	auto_button.visible = not state.is_battle_over
+	wait_button.visible = auto_button.visible
+	defend_button.visible = auto_button.visible
 	shot_label.hide()
-	if state.is_battle_over:
-		turn_label.text = "Victory!" if state.outcome == Ids.SIDE_HERO else "Defeat..."
-		hint_label.text = ""
-		return
-	if unit == null:
-		turn_label.text = ""
-		return
-	var side := "Your" if unit.side == Ids.SIDE_HERO else "Enemy"
-	var count := "%d " % unit.count if unit.type.kind == Ids.UNIT_KIND_CREATURE else ""
-	var shots := "  ·  %d shots" % unit.shots_left if unit.type.is_ranged() else ""
-	turn_label.text = "%s turn: %s%s (%d HP)%s" % [side, count, unit.type.display_name, unit.get_total_hp(), shots]
-	hint_label.text = "The enemy is moving." if is_ai_turn() \
-		else "Click a blue tile to move, a red enemy to attack. Space waits, F defends. Alt + right click: stats."
+	hint_label.text = ""
+	_show_unit()
 
 
 ## The bar and the cards read the state once the whole call that changed it is done, not halfway through.
@@ -338,7 +387,8 @@ func _refresh_hud() -> void:
 	timeline_bar.show_state(state)
 	battle_hand.refresh()
 	abilities.refresh()
-	commander_panel.show_state(state)
+	energy_panel.show_state(state)
+	_show_unit()
 	stat_sheet.refresh()
 
 

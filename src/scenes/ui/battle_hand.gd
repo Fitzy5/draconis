@@ -1,6 +1,7 @@
 class_name BattleHand
-extends PanelContainer
-## The commander's hand in a battle (M11-T4): energy, then every card in hand with its cost, name and text.
+extends Control
+## The commander's hand in a battle (M11-T4): a slim fan of cards showing cost and name (M20-T4). The card under
+## the mouse, or the one being aimed, lifts and grows to show its text. EnergyPanel shows the energy.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
@@ -9,7 +10,13 @@ extends PanelContainer
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
 ## It only calls BattleState's queries and play_card().
 
-const CARD_SIZE := Vector2(128, 124)
+const CARD_SIZE := Vector2(128, 84)
+const LIFTED_HEIGHT := 200.0 ## A lifted card grows upwards to fit its text.
+const FAN_WIDTH := 720.0 ## More cards overlap to stay within this.
+const CARD_GAP := 4.0
+const FAN_DEGREES := 3.0 ## Tilt between neighbours.
+const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
+const LIFT := 8.0
 const COST_COLOR := Color(1.0, 0.85, 0.3)
 const CARD_COLOR := Color(0.16, 0.15, 0.2, 0.96)
 const BORDER_COLOR := Color(0.5, 0.5, 0.55)
@@ -24,11 +31,11 @@ var selected := -1 ## Instance id of the card waiting for its target, -1 = none.
 var deal_pending := false ## A new hand was drawn: the next refresh deals it in.
 var deals := 0 ## Deal animations started (for tests).
 var _hovered_unit := TimelineBar.NO_UNIT
+var _lifted := -1 ## Instance id of the card under the mouse.
 var _shown: Array = [] ## What the buttons show, to rebuild only when it changes.
 var _deal_tweens: Array[Tween] = []
 
-@onready var energy_label: Label = %Energy
-@onready var cards: HBoxContainer = %Cards
+@onready var cards: Control = %Cards
 
 
 ## True for a card that can move turns on the timeline.
@@ -62,8 +69,6 @@ func refresh() -> void:
 	if selected != -1 and (not visible or not state.deck.hand.has(selected)
 			or not unplayable_reason(selected).is_empty()):
 		cancel()
-	if state.deck != null:
-		energy_label.text = "Energy %d / %d" % [state.deck.energy, state.commander.get_max_energy(state.rules)]
 	if not visible:
 		return
 	var shown: Array = []
@@ -115,6 +120,8 @@ func unplayable_reason(instance_id: int) -> String:
 
 ## The mouse is on a card's button.
 func hover_card(instance_id: int) -> void:
+	_lifted = instance_id
+	_layout()
 	if selected != -1 or not unplayable_reason(instance_id).is_empty():
 		return
 	var card := view.state.deck.get_card(instance_id)
@@ -128,6 +135,8 @@ func hover_card(instance_id: int) -> void:
 
 
 func leave_card() -> void:
+	_lifted = -1
+	_layout()
 	if selected == -1:
 		bar.clear_preview()
 
@@ -245,6 +254,30 @@ func _rebuild() -> void:
 		child.queue_free()
 	for instance_id in view.state.deck.hand:
 		cards.add_child(_make_card(instance_id))
+	_layout()
+
+
+## Places the cards in their fan, along the bottom of the hand.
+func _layout() -> void:
+	var shown: Array = cards.get_children().filter(func(node: Node) -> bool: return not node.is_queued_for_deletion())
+	var count := shown.size()
+	var step := CARD_SIZE.x + CARD_GAP
+	if count > 1:
+		step = minf(step, (FAN_WIDTH - CARD_SIZE.x) / (count - 1))
+	var width := CARD_SIZE.x + step * maxi(count - 1, 0)
+	for i in count:
+		var card: Button = shown[i]
+		var instance_id: int = card.get_meta("instance_id")
+		var lifted := instance_id == _lifted or instance_id == selected
+		var from_middle := i - (count - 1) * 0.5
+		var height := LIFTED_HEIGHT if lifted else CARD_SIZE.y
+		card.size = Vector2(CARD_SIZE.x, height)
+		card.position = Vector2((size.x - width) * 0.5 + i * step,
+			size.y - height - (LIFT if lifted else maxf(0.0, LIFT - from_middle * from_middle * FAN_DROP)))
+		card.pivot_offset = Vector2(CARD_SIZE.x * 0.5, height)
+		card.rotation_degrees = 0.0 if lifted else from_middle * FAN_DEGREES
+		card.z_index = 1 if lifted else 0
+		(card.get_node("Rows/Text") as Label).visible = lifted
 
 
 func _deal() -> void:
@@ -253,7 +286,6 @@ func _deal() -> void:
 	deals += 1
 	var index := 0
 	for card: Control in cards.get_children():
-		card.pivot_offset = CARD_SIZE * 0.5
 		card.scale = Vector2(0.05, 1.0)
 		card.modulate.a = 0.0
 		var tween := card.create_tween().set_parallel(true)
@@ -270,7 +302,7 @@ func _make_card(instance_id: int) -> Button:
 	var button := Button.new()
 	button.name = "Card_%d" % instance_id
 	button.set_meta("instance_id", instance_id)
-	button.custom_minimum_size = CARD_SIZE
+	button.size = CARD_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not reason.is_empty()
 	button.tooltip_text = card.description if reason.is_empty() else "%s\n(%s)" % [card.description, reason]
@@ -291,8 +323,10 @@ func _make_card(instance_id: int) -> Button:
 	button.add_child(rows)
 	rows.add_theme_constant_override("separation", 0)
 	rows.add_child(_label("Cost", str(card.cost), 18, COST_COLOR))
-	rows.add_child(_label("Name", card.display_name, 15, Color.WHITE))
-	var text := _label("Text", card.description, 11, Color(0.85, 0.85, 0.85))
+	var name_label := _label("Name", card.display_name, 16, Color.WHITE)
+	name_label.clip_text = true
+	rows.add_child(name_label)
+	var text := _label("Text", card.description, 16, Color(0.85, 0.85, 0.85))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.clip_text = true

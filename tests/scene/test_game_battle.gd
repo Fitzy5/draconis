@@ -1,6 +1,6 @@
 extends GutTest
 ## Scene tests for M11-T4: the card hand (a new one every commander turn, one card played, area cards showing their square), the
-## commander panel, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
+## HUD, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
 ## the enemy AI on battle.tscn, the arena restrictions and the overworld threat flags.
 
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -97,7 +97,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	var button := hand.get_card_button(_card(&"fire_bolt"))
 	assert_eq((button.get_node("Rows/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
-	assert_string_contains(hand.energy_label.text, "Energy %d / " % _state.deck.energy)
+	assert_string_contains(_view.energy_panel.energy_label.text, "Energy %d / " % _state.deck.energy)
 	await wait_seconds(1.0)
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
@@ -119,7 +119,7 @@ func test_one_card_a_turn_from_a_hand_of_two() -> void:
 		false, _content.rules.commander_start_hand_size)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
-	var panel := _view.commander_panel
+	var panel := _view.energy_panel
 	for i in 20:
 		if _state.deck.hand.any(func(id: int) -> bool: return _state.deck.get_card(id).id == &"quick_draw"):
 			break
@@ -188,19 +188,21 @@ func test_overworld_only_cards_are_greyed_out_in_a_dungeon_and_refused() -> void
 	assert_false(_view.battle_hand.get_card_button(_card(&"fire_bolt")).disabled)
 
 
-func test_the_commander_panel_shows_hp_sp_kn_and_energy() -> void:
+func test_the_hud_shows_the_commander_and_its_energy() -> void:
 	_open()
 	await _pass_to_commander()
-	var panel := _view.commander_panel
+	var panel := _view.unit_panel
+	var energy := _view.energy_panel
 	var stack := _state.stacks[COMMANDER]
 	assert_eq(panel.hp_label.text, "HP %d / %d" % [stack.get_total_hp(), stack.type.hp])
-	assert_eq(panel.skills_label.text, "SP %d    KN %d" % [_state.commander.spell_power, _state.commander.knowledge])
+	assert_eq(panel.stats_label.text.get_slice("\n", 2),
+		"SP %d   KN %d" % [_state.commander.spell_power, _state.commander.knowledge])
 	var max_energy := _state.commander.get_max_energy(_content.rules)
-	assert_eq(panel.energy_label.text, "Energy %d / %d" % [max_energy, max_energy])
+	assert_eq(energy.energy_label.text, "Energy %d / %d" % [max_energy, max_energy])
 	_view.battle_hand.press_card(_card(&"fire_bolt"))
 	_view.battle_input.unit_picked.emit(_find(&"hydra").unit_id)
 	await wait_process_frames(2)
-	assert_eq(panel.energy_label.text, "Energy %d / %d" % [max_energy - 2, max_energy])
+	assert_eq(energy.energy_label.text, "Energy %d / %d" % [max_energy - 2, max_energy])
 
 
 func test_ability_buttons_show_uses_and_use_the_ability() -> void:
@@ -223,7 +225,7 @@ func test_a_shot_fires_a_projectile_and_shots_left_are_shown() -> void:
 	var bowmen := await _pass_to(&"bowman")
 	var tag := _view.grid_view.unit_nodes[bowmen.unit_id].get_node("Visual/Shots") as Label3D
 	assert_eq(tag.text, "%d shots" % bowmen.shots_left)
-	assert_string_contains(_view.turn_label.text, "%d shots" % bowmen.shots_left)
+	assert_string_contains(_view.unit_panel.stats_label.text, "%d shots" % bowmen.shots_left)
 	var shots := bowmen.shots_left
 	assert_true(_view.battle_input.click_unit(_find(&"goblin").unit_id))
 	assert_eq(tag.text, "%d shots" % (shots - 1))

@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/battle_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/battle_grid_view.gd" id="2_grid"]
@@ -7,7 +7,8 @@
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/timeline_bar.tscn" id="5_bar"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/battle_hand.tscn" id="6_cards"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/commander_panel.tscn" id="10_commander"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/unit_panel.tscn" id="10_unit"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/energy_panel.tscn" id="13_energy"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/battle_abilities.tscn" id="11_abilities"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="7_layer"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/auto_panel.tscn" id="8_auto"]
@@ -54,18 +55,6 @@ script = ExtResource("4_input")
 
 [node name="Hud" type="CanvasLayer" parent="."]
 
-[node name="Turn" type="Label" parent="Hud"]
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 116.0
-offset_bottom = 146.0
-grow_horizontal = 2
-mouse_filter = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 22
-horizontal_alignment = 1
-
 [node name="TimelineBar" parent="Hud" instance=ExtResource("5_bar")]
 anchors_preset = 5
 anchor_left = 0.5
@@ -80,41 +69,58 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_top = -8.0
-offset_bottom = -8.0
+offset_left = -360.0
+offset_top = -96.0
+offset_right = 360.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="CommanderPanel" parent="Hud" instance=ExtResource("10_commander")]
+[node name="Corner" type="VBoxContainer" parent="Hud"]
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
 offset_top = -8.0
+offset_right = 240.0
 offset_bottom = -8.0
 grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 2
 
-[node name="Abilities" parent="Hud" instance=ExtResource("11_abilities")]
-visible = false
+[node name="UnitPanel" parent="Hud/Corner" instance=ExtResource("10_unit")]
+layout_mode = 2
+
+[node name="EnergyPanel" parent="Hud/Corner" instance=ExtResource("13_energy")]
+layout_mode = 2
+
+[node name="Actions" type="VBoxContainer" parent="Hud"]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = -16.0
-offset_top = -104.0
+offset_top = -64.0
 offset_right = -16.0
-offset_bottom = -104.0
+offset_bottom = -64.0
 grow_horizontal = 0
 grow_vertical = 0
+mouse_filter = 2
+alignment = 2
+
+[node name="Abilities" parent="Hud/Actions" instance=ExtResource("11_abilities")]
+visible = false
+layout_mode = 2
 
 [node name="Hint" type="Label" parent="Hud"]
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 16.0
-offset_top = 148.0
+offset_top = 116.0
 offset_right = -16.0
-offset_bottom = 176.0
+offset_bottom = 142.0
 grow_horizontal = 2
 mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -129,23 +135,45 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 18
 
-[node name="Auto" type="Button" parent="Hud"]
-theme = ExtResource("9_theme")
+[node name="Orders" type="HBoxContainer" parent="Hud"]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -136.0
-offset_top = -56.0
+offset_left = -16.0
+offset_top = -16.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
 grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 2
+
+[node name="Auto" type="Button" parent="Hud/Orders"]
+theme = ExtResource("9_theme")
+layout_mode = 2
 tooltip_text = "Auto combat: see the odds and settle the rest of the battle"
 focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "» Auto"
+
+[node name="Wait" type="Button" parent="Hud/Orders"]
+theme = ExtResource("9_theme")
+layout_mode = 2
+tooltip_text = "Wait: act later this round (Space)"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "… Wait"
+
+[node name="Defend" type="Button" parent="Hud/Orders"]
+theme = ExtResource("9_theme")
+layout_mode = 2
+tooltip_text = "Defend: end the turn with more DEF (F)"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "◆ Defend"
 
 [node name="Panels" type="Control" parent="Hud"]
 layout_mode = 3
