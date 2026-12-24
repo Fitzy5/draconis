@@ -14,6 +14,7 @@ const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 const NO_TILE := BattleCards.NO_TILE
 const RANGED := {"attack_range": 4, "shots": 5}
+const RANGED_HERO := {"attack_range": 4, "shots": 5, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## Has 2 actions.
 
 var _content: Content
 var _rules: RulesConfig ## The real rules without crits.
@@ -151,8 +152,8 @@ func test_a_melee_stack_next_to_its_target_does_not_move():
 
 func test_after_its_move_only_the_action_is_left():
 	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10]], 3)
-	assert_true(battle.apply_action(CombatAction.move(3, Vector2i(8, 5))).ok)
-	assert_eq(_choice(battle), "defend", "still 3 tiles away")
+	battle.active_uses = {CombatAction.MOVE: 1}
+	assert_eq(_choice(battle), "end_turn", "still 3 tiles away and no action left")
 	battle.stacks[3].anchor = Vector2i(5, 6)
 	assert_eq(_choice(battle), "attack 2")
 
@@ -164,21 +165,21 @@ func test_too_far_to_attack_it_gets_as_close_as_it_can_around_a_wall():
 		if y != 8:
 			walls.append(Vector2i(8, y))
 	var battle := _battle([[Vector2i(4, 4), 10]], [[Vector2i(9, 4), 10]], 3, walls)
-	assert_eq(_choice(battle), "move (9, 8), defend")
+	assert_eq(_choice(battle), "move (9, 8)")
 	battle.stacks[3].anchor = Vector2i(9, 7)
-	assert_eq(_choice(battle), "move (7, 7), defend",
+	assert_eq(_choice(battle), "move (7, 7)",
 		"through the gap to 5 steps from (5, 4); (6, 8) is as good, the lower row wins")
 
 
 func test_it_queues_behind_allies_and_gets_close_when_walled_off():
 	# The target sits in a corner; allies hold both tiles next to it.
 	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(1, 0), 10], [Vector2i(0, 1), 10], [Vector2i(6, 0), 10]], 5)
-	assert_eq(_choice(battle), "move (2, 0), defend")
+	assert_eq(_choice(battle), "move (2, 0)")
 	var wall: Array[Vector2i] = []
 	for y in 13:
 		wall.append(Vector2i(4, y))
 	battle = _battle([[Vector2i(0, 5), 10]], [[Vector2i(8, 5), 10]], 3, wall)
-	assert_eq(_choice(battle), "move (5, 5), defend", "right up to the wall")
+	assert_eq(_choice(battle), "move (5, 5)", "right up to the wall")
 	battle.stacks[3].anchor = Vector2i(5, 5)
 	assert_eq(_choice(battle), "defend", "and then no wandering about")
 
@@ -215,9 +216,9 @@ func test_a_big_stack_only_goes_where_its_whole_footprint_fits():
 			walls.append(Vector2i(7, y))
 	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(8, 5), 10]], 3, walls)), "move (6, 5), attack 2")
 	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(8, 5), 10, {"size": 2}]], 3, walls)
-	assert_eq(_choice(battle), "move (8, 9), defend")
+	assert_eq(_choice(battle), "move (8, 9)")
 	battle.stacks[3].anchor = Vector2i(8, 9)
-	assert_eq(_choice(battle), "move (5, 8), defend")
+	assert_eq(_choice(battle), "move (5, 8)")
 	battle.stacks[3].anchor = Vector2i(5, 8)
 	assert_eq(_choice(battle), "move (5, 6), attack 2", "its top left tile is right below the target")
 
@@ -234,18 +235,18 @@ func test_a_flyer_crosses_walls_and_units_but_lands_on_free_tiles():
 	assert_eq(_choice(battle), "move (5, 5), attack 2")
 	# Too far to attack: it may not stop on the wall, so it stays on this side of it, as near as it can.
 	battle = _battle([[Vector2i(0, 5), 10]], [[Vector2i(10, 5), 10, flying.merged({"mov": 3})]], 3, walls)
-	assert_eq(_choice(battle), "move (8, 5), defend")
+	assert_eq(_choice(battle), "move (8, 5)")
 
 
 func test_multi_strike_stands_where_it_hits_most():
 	var sweeping := {"traits": [Ids.TRAIT_MULTI_STRIKE, Ids.TRAIT_NO_RETALIATION] as Array[StringName]}
 	var player := [[Vector2i(4, 4), 10], [Vector2i(5, 5), 10], [Vector2i(9, 4), 10]]
-	# (8, 4) is the closest place to attack from, but at (5, 4) it hits both others.
+	# (6, 4) is one step away and touches unit 3 at a corner, but at (5, 4) it hits both others.
 	var battle := _battle(player, [[Vector2i(7, 4), 10, sweeping]], 5)
 	assert_eq(_choice(battle), "move (5, 4), attack 2")
 	_take_turn(battle)
 	assert_eq([battle.stacks[2].count, battle.stacks[3].count, battle.stacks[4].count], [7, 7, 10])
-	assert_eq(_choice(_battle(player, [[Vector2i(7, 4), 10]], 5)), "move (8, 4), attack 4", "a normal unit takes the shortest way")
+	assert_eq(_choice(_battle(player, [[Vector2i(7, 4), 10]], 5)), "move (6, 4), attack 3", "a normal unit takes the shortest way")
 
 
 # --- Ranged ---------------------------------------------------------------------------------
@@ -255,7 +256,8 @@ func test_a_shooter_in_range_shoots_without_moving():
 
 
 func test_a_shooter_steps_just_into_range_for_full_damage():
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 10, RANGED]], 3)), "move (9, 5), attack 2")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 1, RANGED_HERO]], 3)), "move (9, 5), attack 2")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 10, RANGED]], 3)), "attack 2", "one action: no step")
 
 
 func test_a_shooter_too_far_for_full_damage_shoots_from_where_it_stands():
@@ -264,7 +266,7 @@ func test_a_shooter_too_far_for_full_damage_shoots_from_where_it_stands():
 
 
 func test_a_shooter_steps_away_from_an_adjacent_enemy():
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 10, RANGED]], 3)), "move (6, 4), attack 2")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 1, RANGED_HERO]], 3)), "move (7, 5), attack 2")
 
 
 func test_a_boxed_in_shooter_shoots_anyway():
@@ -280,28 +282,35 @@ func test_without_shots_it_fights_hand_to_hand():
 
 # --- Abilities ------------------------------------------------------------------------------
 
-func test_an_ability_replaces_a_weaker_attack():
-	# Ember by 10 = 20 damage. Attacks of 10: damage 3 each = 30 (better), damage 1 each = 10 (worse).
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 10, _knows(&"ember", {"traits":
-		[Ids.TRAIT_NO_RETALIATION] as Array[StringName]})]], 3)), "attack 2")
-	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"dmg_min": 1, "dmg_max": 1})]], 3)
+func test_an_ability_comes_with_a_free_attack_or_replaces_a_weaker_one():
+	# Next to its target it has the action for Ember and still its free melee attack.
+	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 10, _knows(&"ember")]], 3)
+	assert_eq(_choice(battle), "ember 2")
+	_take_turn(battle)
+	assert_eq([battle.active_unit_id, _choice(battle)], [3, "attack 2"])
+	# Ember by 10 = 20 damage. When it has to walk: damage 3 each = 30 (better), damage 1 each = 10 (worse).
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"traits":
+		[Ids.TRAIT_NO_RETALIATION] as Array[StringName]})]], 3)), "move (6, 5), attack 2")
+	battle = _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"dmg_min": 1, "dmg_max": 1})]], 3)
 	assert_eq(_choice(battle), "ember 2")
 	battle.stacks[3].ability_uses[&"ember"] = 0
 	assert_eq(_choice(battle), "move (6, 5), attack 2", "no uses left")
 
 
 func test_an_ability_is_used_on_the_way_to_a_far_target():
-	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 10, _knows(&"ember")]], 3)),
-		"move (10, 5), ember 2")
+	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 10, _knows(&"ember")]], 3)), "ember 2",
+		"one action: the ability first")
+	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 1, _knows(&"ember",
+		{"kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0})]], 3)), "move (10, 5), ember 2")
 
 
 func test_a_heal_waits_until_all_of_it_is_needed():
 	# Prayer by 10 = 20 HP.
 	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(15, 0), 10, _knows(&"prayer_lesser")], [Vector2i(14, 5), 10]], 3)
 	battle.deal_damage(battle.stacks[4], 19)
-	assert_eq(_choice(battle), "move (11, 0), defend")
+	assert_eq(_choice(battle), "move (11, 0)")
 	battle.deal_damage(battle.stacks[4], 1)
-	assert_eq(_choice(battle), "move (11, 0), prayer_lesser 4")
+	assert_eq(_choice(battle), "prayer_lesser 4")
 	_take_turn(battle)
 	assert_eq(battle.stacks[4].count, 10)
 
@@ -310,21 +319,21 @@ func test_shield_wall_goes_to_the_ally_in_danger():
 	# Unit 3 cannot attack this turn. Unit 4 is next to the enemy; unit 5 is far away.
 	var battle := _battle([[Vector2i(4, 5), 20]], [[Vector2i(14, 5), 10, _knows(&"shield_wall_lesser")],
 		[Vector2i(5, 5), 10], [Vector2i(14, 9), 10]], 3)
-	assert_eq(_choice(battle), "move (11, 4), shield_wall_lesser 4")
+	assert_eq(_choice(battle), "shield_wall_lesser 4")
 	battle.stacks[4].statuses.apply(battle.stacks[4], &"def_up", Ids.STAT_DEF, 4, 1.0, 2)
-	assert_eq(_choice(battle), "move (11, 4), defend", "it already has one")
+	assert_eq(_choice(battle), "move (11, 4)", "it already has one")
 
 
 func test_static_slows_the_enemy_that_hits_hardest():
 	assert_eq(_choice(_battle([[Vector2i(0, 0), 10], [Vector2i(0, 2), 10, {"dmg_min": 6, "dmg_max": 6}]],
-		[[Vector2i(14, 5), 10, _knows(&"static")]], 4)), "move (13, 2), static 3")
+		[[Vector2i(14, 5), 10, _knows(&"static")]], 4)), "static 3")
 
 
 func test_fire_breath_covers_enemies_and_spares_friends_and_itself():
 	# Fire Breath by 1 = 15 to everything in a 3x3 square. The user attacks for only 3.
 	var dragon := _knows(&"fire_breath", {"hp": 100})
 	var battle := _battle([[Vector2i(5, 5), 10], [Vector2i(7, 5), 10]], [[Vector2i(15, 0), 1, dragon], [Vector2i(5, 7), 10]], 4)
-	assert_eq(_choice(battle), "move (11, 0), fire_breath (6, 4)", "touches (5, 5) and (7, 5), not the friend at (5, 7)")
+	assert_eq(_choice(battle), "fire_breath (6, 4)", "touches (5, 5) and (7, 5), not the friend at (5, 7)")
 	# Standing between them it would burn too: with 15 HP left that would be its end.
 	battle = _battle([[Vector2i(5, 5), 10], [Vector2i(7, 5), 10]], [[Vector2i(6, 5), 1, dragon]], 4)
 	battle.deal_damage(battle.stacks[4], 85)
@@ -459,7 +468,8 @@ func test_50_random_battles_without_an_illegal_action():
 	# Unlike test_battle_sim_v2.gd, these are messy on purpose: units of made-up types (any size, speed, range,
 	# traits and abilities) anywhere on a grid with many walls, some already hurt, out of shots or under effects,
 	# and between turns some are moved about. Only the first 25 turns are played.
-	var checked := {CombatAction.MOVE: 0, CombatAction.ATTACK: 0, CombatAction.ABILITY: 0, CombatAction.DEFEND: 0, &"card": 0}
+	var checked := {CombatAction.MOVE: 0, CombatAction.ATTACK: 0, CombatAction.ABILITY: 0, CombatAction.DEFEND: 0,
+		CombatAction.END_TURN: 1000, &"card": 0}
 	for seed_value in range(1, 51):
 		var rng := _rng(5000 + seed_value)
 		var battle := _random_battle(rng)
@@ -478,7 +488,7 @@ func test_50_random_battles_without_an_illegal_action():
 			if battle.is_battle_over or battle.active_unit_id != active:
 				continue
 			var actions := BattleAI.choose_actions(battle, active)
-			if actions.is_empty() or actions.size() > 2 or not actions[-1].ends_turn() \
+			if actions.is_empty() or actions.size() > 2 \
 					or (actions.size() == 2 and actions[0].type != CombatAction.MOVE):
 				fail_test("%s: not a turn: %s" % [label, actions.map(func(a: CombatAction) -> Dictionary: return a.to_dict())])
 				return

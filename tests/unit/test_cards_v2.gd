@@ -18,7 +18,7 @@ const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits, with a hand of 5 and 9 cards a turn.
+var _rules: RulesConfig ## The real rules without crits, with a hand of 5, 9 cards and 12 actions a turn.
 var _real_rules: RulesConfig ## The real rules without crits.
 
 
@@ -29,6 +29,7 @@ func before_all():
 	_rules = _real_rules.duplicate()
 	_rules.commander_start_hand_size = 5
 	_rules.commander_cards_per_turn = 9
+	_rules.actions_per_turn = {Ids.UNIT_KIND_COMMANDER: 12, Ids.UNIT_KIND_CHAMPION: 2, Ids.UNIT_KIND_CREATURE: 1}
 
 
 # --- Helpers --------------------------------------------------------------------------------

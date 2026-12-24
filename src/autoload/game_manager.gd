@@ -333,7 +333,7 @@ func load_newest_save() -> SaveSystem.LoadResult:
 
 
 ## The party is on a gear chest or a card pedestal (M17-T4): takes what it holds and shows it. A chest opens the
-## gear screen with the item found, a card goes into the collection.
+## inventory screen with the item found, a card goes into the collection.
 func take_find(view: OverworldView, object_id: int) -> void:
 	if game == null or is_fighting():
 		return
@@ -345,8 +345,8 @@ func take_find(view: OverworldView, object_id: int) -> void:
 			return
 		Audio.play(&"chest_open")
 		Audio.play(&"gear_found")
-		view.hud.show_message("Found the %s (%s)" % [item.display_name, GearScreen.describe_bonuses(item)])
-		view.hud.open_gear(item)
+		view.hud.show_message("Found the %s (%s)" % [item.display_name, InventoryScreen.describe_bonuses(item)])
+		view.hud.open_inventory(item)
 	elif type == Ids.OBJECT_CARD_PICKUP:
 		var card := game.collect_card(object_id, data)
 		if card == null:

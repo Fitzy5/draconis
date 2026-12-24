@@ -13,6 +13,7 @@ const CLICKS: Dictionary[StringName, StringName] = {
 	&"BackButton": &"back", &"FightButton": &"confirm", &"OkButton": &"confirm", &"NewGameButton": &"confirm",
 	&"ContinueButton": &"confirm",
 	&"CloseButton": &"", &"EndDayButton": &"", &"Buy": &"", &"Equip": &"", &"Remove": &"",
+	&"Give": &"", &"Take": &"",
 }
 
 

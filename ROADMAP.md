@@ -540,7 +540,7 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 | ATK / DEF | Attack and defense skill (compared against each other) |
 | DMG_MIN / DMG_MAX | Damage of one creature's attack |
 | INI | Initiative: how often it acts on the timeline |
-| MOV | Tiles per turn |
+| MOV | Tiles per move (one action, 4b.4.3) |
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
 | SHOTS | Ranged attacks per battle |
 | SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
@@ -580,6 +580,18 @@ first turn at = random in [0, interval]        (the opening roll is kept as a ra
 after a turn  : next_at += interval
 wait          : next_at += interval / 2        (act again later, not skip)
 ```
+
+**Actions of a turn** (camilo, 2026-12-24; counts and details [PLACEHOLDER], `actions_per_turn` in the rules file):
+
+- A creature stack has **1 action**; hero units (champions and the commander) have **2**, on either side.
+- Moving, shooting, an ability and a card cost 1 action each. **A melee attack on an enemy in reach is free.** So melee
+  units can walk and strike, or strike and walk; a stack of shooters moves or shoots.
+- Any order. Move, attack, ability and card at most once a turn each, so nobody walks or strikes twice.
+- Defend costs an action and ends the turn. Wait needs an action left and puts the rest of the turn off: what was already
+  done still counts. A player can also end the turn early. It ends by itself when nothing is left to do.
+- **Melee reaches the 8 tiles around a unit**, corners too, also for bigger units, retaliation, sweeps and "an enemy is
+  adjacent to the shooter". Walking still goes in 4 directions, and shooting range is counted as before.
+
 - The unit with the lowest `next_at` acts. Ties: higher INI, then the player's side, then lower id.
 - Changing INI mid-battle rescales the time still to wait: `remaining = remaining * old_INI / new_INI`.
   So a Haste card visibly moves a unit forward on the bar at once.
@@ -597,8 +609,8 @@ could be played in a turn.
 - The commander is just another unit on the timeline (camilo, 2026-12-18): commander cards are played **only on the
   commander's own turn**, which comes from its INI like any unit's.
 - **Every commander turn starts with a new hand, and one card of it may be played** (camilo, 2026-12-24). What is left is
-  discarded when the turn ends. On that turn the commander may also move, and then attack, defend or wait (playing a card
-  does not end the turn). So more commander turns (Haste) mean more spells.
+  discarded when the turn ends. The card costs one of the commander's 2 actions (4b.4.3), so it may also move, and a melee
+  attack is free. So more commander turns (Haste) mean more spells.
 - **Hand size: 2 at level 1** (camilo, 2026-12-24), and 1 more on levels 2, 4, 6, ... [PLACEHOLDER]:
   `2 + floor(level / 2)`.
 - Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
@@ -612,7 +624,7 @@ could be played in a turn.
 
 #### 4b.4.5 The commander on the grid
 
-- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play one card (4b.4.4), then a weak attack, defend or wait.
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: 2 actions (4b.4.3) to move, play one card (4b.4.4) or defend, and a weak free melee attack.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
 - The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
@@ -634,7 +646,7 @@ could be played in a turn.
 
 #### 4b.4.7 Unit abilities (lesser versions of hero spells)
 
-- An ability is the stack's action for its turn, as now, with **uses per battle** (usually 1 or 2).
+- An ability costs one action (4b.4.3), with **uses per battle** (usually 1 or 2).
 - Strength scales with the stack: `amount = per_creature * count`, capped at the matching card's value with SP 5.
   Example: 10 Battle Mages cast Ember for `2 * 10 = 20` fire damage.
 - Enemy AI uses abilities too.
@@ -703,7 +715,7 @@ The odds are shown before the player confirms. Available at the deployment scree
   the deployment slots (5 overworld, 3 dungeon).
 - **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
   the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
-  its cards as its action instead of attacking (no energy). Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
+  its cards for one of its 2 actions (no energy), one card a turn. Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
   The champion's own MAG replaces SP in the card formula.
 - A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
   battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.

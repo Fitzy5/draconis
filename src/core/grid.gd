@@ -152,6 +152,15 @@ func footprint_distance(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, siz
 	return gap_x + gap_y
 
 
+## Distance for attacks: footprint_distance(), but footprints that touch only at a corner are 1 apart too, so melee
+## reaches diagonally (camilo, 2026-12-24).
+func attack_distance(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, size_b: int) -> int:
+	var steps := footprint_distance(anchor_a, size_a, anchor_b, size_b)
+	if steps == 2 and Rect2i(anchor_a, Vector2i.ONE * size_a).grow(1).intersects(Rect2i(anchor_b, Vector2i.ONE * size_b)):
+		return 1
+	return steps
+
+
 ## is_in_range() between footprints: true when footprint_distance() is between 1 and `max_distance`.
 ## Range 1 = melee (the footprints share an edge). Overlapping footprints are never in range.
 func is_footprint_in_range(anchor_a: Vector2i, size_a: int, anchor_b: Vector2i, size_b: int, max_distance: int) -> bool:
