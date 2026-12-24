@@ -176,9 +176,9 @@ Deployment screen (Deployment):
   [Auto] → AutoCombat.preview(battle) shows odds → AutoCombat.resolve(battle)
   [Fight] → battle.start()
 Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput; events are shown by BattlePlayback, 7.4):
-  active unit is the player's commander → move, one play_card(...), then one action
-  active unit is a player stack/champion → move, then attack / ability / champion card / defend / wait
-  active unit is an enemy → for a in BattleAI.choose_actions(battle, id): battle.apply_action(a)
+  active unit is the player's commander → 2 actions: move, one play_card(...), defend / wait; melee is free
+  active unit is a player stack/champion → its actions (`get_actions_left`): move, shot, ability, champion card, defend / wait; melee is free
+  active unit is an enemy → while it has the turn: for a in BattleAI.choose_actions(battle, id): battle.apply_action(a)
   timeline bar = battle.preview_turns(12); hovering a card = BattleCards.preview_timeline(...)
 Back in GameManager (finish_battle):
   loot := state.apply_battle_result(battle.get_result(), content)      # counts, HP, gold, loot, XP
@@ -188,7 +188,9 @@ Back in GameManager (finish_battle):
 ```
 
 Inside `BattleState` a turn is: `Timeline.next_unit` → `StatusEffects.on_owner_turn_start` (Defend and buffs count
-down) → at most one `move` → one of `attack` / `ability` / champion card / `defend` / `wait`, which ends the turn. The
+down) → the unit spends its actions (`RulesConfig.actions_per_turn`) in any order: `move`, a shot, `ability` and a card cost
+one, a melee `attack` none, each at most once. `defend`, `wait` and `end_turn` end the turn, and so does having nothing left to
+do. `check_use_left(kind)` says why something cannot be done any more. Melee reach is `Grid.attack_distance` (corners count). The
 commander gets a new hand and full energy at the start of each of its turns. A champion card cycle ends once every
 player stack has acted (or after `cycle_cap_time`); each champion card can be played once per cycle.
 
