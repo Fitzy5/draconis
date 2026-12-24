@@ -136,7 +136,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `delay` | `enemy` | the unit waits one full interval longer; no `amount`. Refused for a unit already delayed until it has taken a turn [PLACEHOLDER] |
 | `damage` | `enemy`, `all_enemies`, `area` | round((X + `per_sp` x SP) x resistance), at least `min_damage`; no roll and no DEF |
 | `heal` | `ally`, `all_allies` | X + `per_sp` x SP HP, brings back creatures lost in this battle |
-| `draw` | `none` | X cards |
+| `draw` | `none` | the commander's next hand has X more cards |
 
 `ally` and `enemy` mean one living unit chosen by the player. `area` hits every stack, friends too, whose footprint
 touches the square centred on the chosen tile. A status is of kind `<stat>_up` or `<stat>_down`: playing the same buff
@@ -169,7 +169,7 @@ allowed_arenas = Array[StringName]([&"overworld"])
 
 Any card can go in a champion's slot (`champion_card_slots`, 2 each); it is then not in the commander's deck. The champion
 plays it as its action, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability), once per cycle.
-A draw card draws for the commander's hand, so it is refused once the commander is down [PLACEHOLDER].
+A draw card makes the commander's next hand bigger, so it is refused once the commander is down [PLACEHOLDER].
 
 ## Abilities: `AbilityData` (`data/abilities/*.tres`)
 
@@ -223,7 +223,7 @@ that added them:
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250), `hand_size` (5) |
+| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2), `hand_size_level_step` (2: one more card on levels 2, 4, 6, ...) (4b.4.4) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |

@@ -1,8 +1,9 @@
 class_name BattleHand
 extends PanelContainer
 ## The commander's hand in a battle (M11-T4): energy, then every card in hand with its cost, name and text.
-## It deals itself in again after every reroll. Cards are greyed out when they cannot be played now (the
-## tooltip says why) and the hand is hidden without a deck or once the commander has fallen.
+## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
+## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
+## without a deck or once the commander has fallen.
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
 ## one unit or a square is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
@@ -97,7 +98,10 @@ func is_dealing() -> bool:
 ## Why the card cannot be picked at all now (empty = it can).
 func unplayable_reason(instance_id: int) -> String:
 	var state := view.state
-	if state.check_card_turn() != ActionResult.ERR_NONE or view.is_ai_turn():
+	var locked := state.check_card_turn()
+	if locked == ActionResult.ERR_CARD_LIMIT:
+		return "already cast a spell this turn"
+	if locked != ActionResult.ERR_NONE or view.is_ai_turn():
 		return "only on the commander's turn"
 	if not state.deck.can_afford(instance_id):
 		return "not enough energy"

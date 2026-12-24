@@ -3,7 +3,7 @@ extends RefCounted
 ## The combat deck for one battle: draw pile, hand, discard pile and energy. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each cycle (ROADMAP 4b.4.4): start_cycle() discards the hand, draws RulesConfig.hand_size and refills the energy.
+## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand, draws a new one and refills the energy.
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
 ## Deck only moves cards and spends energy. What a card does is BattleCards' job. Owned by BattleState.
@@ -14,6 +14,7 @@ var draw_pile: Array[int] = []
 var hand: Array[int] = []
 var discard_pile: Array[int] = []
 var energy: int = 0
+var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (draw cards).
 var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 
 
@@ -27,6 +28,7 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 	discard_pile.clear()
 	_card_data.clear()
 	energy = 0
+	next_hand_bonus = 0
 	if collection == null or cards == null or rng == null:
 		push_error("Deck.build: collection, cards and rng are all required (got %s %s %s)" % [collection, cards, rng])
 		return
@@ -41,18 +43,19 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 	rng.shuffle(draw_pile)
 
 
-## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
-## here, so it carries between the commander's turns inside one cycle).
-func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
-	if rules == null or rng == null:
-		push_error("Deck.start_cycle: rules and rng are required (got %s %s)" % [rules, rng])
+## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
+## up), energy = `max_energy` (unspent energy is lost).
+func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
+	if hand_size < 0 or rng == null:
+		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
 		return
 	discard_hand()
-	draw(rules.hand_size, rng)
+	draw(hand_size + next_hand_bonus, rng)
+	next_hand_bonus = 0
 	energy = maxi(max_energy, 0)
 
 
-## Moves every card in hand to the discard pile (unplayed cards at a reroll).
+## Moves every card in hand to the discard pile (unplayed cards at the end of a turn).
 func discard_hand() -> void:
 	discard_pile.append_array(hand)
 	hand.clear()

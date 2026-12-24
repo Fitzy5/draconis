@@ -360,6 +360,8 @@ func _on_event_added(event: Dictionary) -> void:
 			grid_view.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 		BattleState.EVENT_HAND_DRAWN:
 			battle_hand.deal_pending = true
+		BattleState.EVENT_NEXT_HAND_RAISED:
+			grid_view.show_floating_text(state.commander_unit_id, "+%d cards" % event["count"], BattleGridView.HEAL_COLOR)
 		BattleState.EVENT_DAMAGED:
 			grid_view.sync_units()
 			grid_view.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)

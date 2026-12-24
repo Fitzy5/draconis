@@ -18,14 +18,13 @@ extends Resource
 @export var deploy_slots_dungeon: int = 0
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
-## Safety cap (4b.4.4, M10-T4): a card cycle ends after this many timeline units even if a stack has not acted.
+## Safety cap (4b.4.4, M10-T4): a champion card cycle ends after this many timeline units even if a stack has not acted.
 @export var cycle_cap_time: float = 0.0
 ## The most a unit ability can do is what its matching card does at this SP (4b.4.7, M10-T5).
 @export var ability_sp_cap: int = 0
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
-@export var hand_size: int = 0 ## Cards drawn at the start of each card cycle.
 @export var starter_card_count: int = 0 ## Cards in a new game's collection.
 @export var loot_cards_min: int = 0 ## Fewest cards a battle victory drops.
 @export var loot_cards_max: int = 0 ## Most cards a battle victory drops.
@@ -63,6 +62,9 @@ extends Resource
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
+@export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
+@export var commander_start_hand_size: int = 0 ## Cards a level-1 commander draws each turn (4b.4.4).
+@export var hand_size_level_step: int = 0 ## One more card in hand every this many levels (2 = levels 2, 4, 6, ...).
 @export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
 @export var energy_per_knowledge: int = 0 ## Points of KN for one more energy.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
@@ -155,9 +157,9 @@ func validate() -> PackedStringArray:
 			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
-	for field in ["min_damage", "hand_size",
-			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots"]:
+	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
+			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots",
+			"commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count", "loot_cards_min", "food_per_stack_per_day",

@@ -3,7 +3,7 @@ extends RefCounted
 ## Cards and abilities in a battle (ROADMAP 4b.4.4, 4b.4.6, 4b.4.7, 4b.4.13). Stateless.
 ## Changes go to the units,
 ## timeline and deck of a BattleState. Returns events and never writes event_log: BattleState logs them.
-## Nothing here rolls dice (only a draw that reshuffles uses the Rng), so previews are exact.
+## Nothing here rolls dice, so previews are exact.
 ##
 ## Effects (X = EffectData.amount, N = duration_turns, power = the commander's SP or a champion's MAG;
 ## an ability goes through ability_for() first and then has power 0):
@@ -17,7 +17,8 @@ extends RefCounted
 ##   ATK, DEF or % damage. With chain_count it then hits that many other enemies, nearest to the first one
 ##   first (ties: lower unit id), for chain_percent of the damage.
 ## - heal: X + per_sp * power HP; brings back creatures lost in this battle (StackState.heal).
-## - draw: X cards from the commander's deck.
+## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
+##   hand it has now would be wasted) [PLACEHOLDER].
 ## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
 ## first (new values, longer duration) instead of adding up [PLACEHOLDER].
 ## Targets: ally / enemy = one living stack; all_allies / all_enemies = every living stack of that side; none;
@@ -29,7 +30,7 @@ const NO_TILE := Vector2i(-1, -1) ## Tile to pass when the definition is not aim
 
 
 ## Why a commander card cannot be played now (&"" = it can): not the commander's turn, commander down,
-## not in hand, wrong arena, bad target, not enough energy (the order is in BattleState.check_card).
+## no card left to play this turn, not in hand, wrong arena, bad target, not enough energy (the order is in BattleState.check_card).
 static func check_card(battle: BattleState, instance_id: int, target_id: int, target_tile: Vector2i) -> StringName:
 	var locked := battle.check_card_turn()
 	if locked != ActionResult.ERR_NONE:
@@ -103,10 +104,9 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 				events.append({"type": BattleState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
 					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
 		Ids.EFFECT_DRAW:
-			var hand_before := battle.deck.hand.size()
-			var drawn := battle.deck.draw(definition.amount, battle.rng)
-			events.append({"type": BattleState.EVENT_CARDS_DRAWN, "count": drawn,
-				"instance_ids": battle.deck.hand.slice(hand_before)})
+			battle.deck.next_hand_bonus += definition.amount
+			events.append({"type": BattleState.EVENT_NEXT_HAND_RAISED, "count": definition.amount,
+				"next_hand": battle.get_next_hand_size()})
 	return events
 
 

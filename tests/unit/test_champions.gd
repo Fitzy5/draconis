@@ -245,10 +245,10 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 				assert_eq(battle.check_card(instance_id, 4), ActionResult.ERR_NOT_IN_HAND)
 				assert_false(battle.play_card(instance_id, 4).ok, "the commander can never play it")
 				_refused(battle, ActionResult.ERR_NOT_SLOTTED, COMMANDER, instance_id, 4)
-			# Drawing more cards does not reach it either.
+			# A bigger next hand does not reach it either.
 			for instance_id: int in battle.deck.hand.duplicate():
 				if battle.deck.get_card(instance_id).effect == Ids.EFFECT_DRAW:
-					battle.play_card(instance_id)
+					assert_true(battle.play_card(instance_id).ok)
 			for instance_id in battle.deck.hand:
 				in_hand[instance_id] = true
 		_defend(battle)
@@ -450,15 +450,17 @@ func test_champion_cards_go_on_after_the_commander_falls():
 		_play(battle, 2, 1, 3)
 
 
-func test_a_draw_card_draws_for_the_commander():
+func test_a_draw_card_makes_the_commanders_next_hand_bigger():
 	var collection := _collection([&"quick_draw", &"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"mend"])
 	collection.slot_card(1, &"rogue", 2)
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
-	assert_eq([battle.cycle, battle.deck.hand.size()], [1, 5])
-	var drawn := _of_type(_play(battle, 2, 1), BattleState.EVENT_CARDS_DRAWN)
-	assert_eq(battle.deck.hand.size(), 5 + drawn[0]["count"])
-	assert_eq(drawn[0]["count"], (_content.cards.get_by_id(&"quick_draw") as CardData).amount)
+	var raised := _of_type(_play(battle, 2, 1), BattleState.EVENT_NEXT_HAND_RAISED)
+	assert_eq(raised, [{"type": &"next_hand_raised", "count": 2, "next_hand": 4}] as Array[Dictionary])
+	for expected in [4, 2]:
+		_run_to(battle, COMMANDER)
+		assert_eq(battle.deck.hand.size(), expected)
+		_defend(battle)
 
 
 func test_a_champion_can_win_the_battle_or_fall_in_its_own_fire():

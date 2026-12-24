@@ -5,7 +5,7 @@ extends GutTest
 ## changes nothing. On the overworld the same cards and abilities work.
 ##
 ## The battle scene goes into a 1280 x 720 SubViewport so clicks land where a player would click. The commander has
-## exactly 5 cards, so the hand holds all of them.
+## exactly 5 cards and these tests deal hands of 5, so its hand holds all of them.
 
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const SCREEN_SIZE := Vector2i(1280, 720)
@@ -39,7 +39,8 @@ func before_each() -> void:
 func _open(arena: StringName, third: StringName = &"knight") -> void:
 	var config := BattleState.Setup.new()
 	config.arena = arena
-	config.rules = _content.rules
+	config.rules = _content.rules.duplicate()
+	config.rules.commander_start_hand_size = DECK.size()
 	config.rng = Rng.new()
 	config.rng.set_seed(88)
 	config.commander = CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)
@@ -65,7 +66,6 @@ func _open(arena: StringName, third: StringName = &"knight") -> void:
 	_host.add_child(_view)
 	await _settle()
 	assert_eq(_state.arena, arena)
-	assert_eq(_state.deck.hand.size(), DECK.size(), "the whole test deck is in hand")
 
 
 func _settle() -> void:
@@ -164,6 +164,7 @@ func test_the_data_makes_at_least_2_cards_and_1_ability_overworld_only() -> void
 func test_overworld_only_cards_are_greyed_out_and_cannot_be_played_in_a_dungeon_battle() -> void:
 	await _open(Ids.ARENA_DUNGEON)
 	await _turn_of(&"commander")
+	assert_eq(_state.deck.hand.size(), DECK.size(), "the whole test deck is in hand")
 	assert_gte(_state.deck.energy, 3, "full energy, so cost is not the reason")
 	for card_id in OVERWORLD_ONLY_CARDS:
 		for instance_id in _cards_in_hand(card_id):
@@ -258,6 +259,7 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	await _open(Ids.ARENA_OVERWORLD)
 	await _turn_of(&"commander")
+	assert_eq(_state.deck.hand.size(), DECK.size(), "the whole test deck is in hand")
 	var archer := _state.get_stacks_on_side(Ids.SIDE_HERO).filter(
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
 	var rally := _cards_in_hand(&"rally")[0]
@@ -265,6 +267,9 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var mov := archer.get_stat(Ids.STAT_MOV)
 	await _click(_view.battle_hand.get_card_button(rally))
 	assert_eq(archer.get_stat(Ids.STAT_MOV), mov + 1, "a real click played Rally")
+	# One card a turn, so Battle Cry waits for the commander's next one.
+	assert_true(_state.apply_action(CombatAction.defend(COMMANDER)).ok)
+	await _turn_of(&"commander")
 	var battle_cry := _cards_in_hand(&"battle_cry")[0]
 	assert_false(_view.battle_hand.get_card_button(battle_cry).disabled, "Battle Cry is not greyed out")
 	var atk := archer.get_stat(Ids.STAT_ATK)
