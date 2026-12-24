@@ -154,7 +154,7 @@ func offer_level_up() -> void:
 	if scene != null and is_instance_valid(scene) and not scene.is_node_ready():
 		SceneRouter.scene_changed.connect(func(_scene: Node) -> void: offer_level_up(), CONNECT_ONE_SHOT)
 		return
-	if game == null or is_fighting() or game.is_party_wiped():
+	if game == null or is_fighting() or game.is_defeated():
 		return
 	LevelUpMenu.open(game, get_content())
 
