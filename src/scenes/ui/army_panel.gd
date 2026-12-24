@@ -62,7 +62,7 @@ func refresh() -> void:
 		elif deployed:
 			status.text = "Deployed"
 		elif unit.type.kind == Ids.UNIT_KIND_CHAMPION:
-			status.text = "Champion"
+			status.text = "Hero"
 		else:
 			status.text = "× %d" % unit.count
 		card.tooltip_text = "%s\n%d HP" % [
