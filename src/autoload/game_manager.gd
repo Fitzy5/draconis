@@ -3,6 +3,7 @@ extends Node
 ## and runs the moves between scenes through SceneRouter:
 ##   overworld enemy group reached -> start_overworld_battle() -> deployment screen -> battle (arena overworld);
 ##   battle result Continue -> finish_battle() -> overworld (victory) or game over (commander down).
+##   red castle reached -> start_castle_battle() -> the final battle; winning it -> victory screen.
 ##   overworld dungeon entrance reached -> enter_dungeon() -> dungeon scene;
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
 ##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> deployment -> battle (arena dungeon);
@@ -95,6 +96,17 @@ func start_overworld_battle(object_id: int) -> DeploymentView:
 	return _open_deployment(object_id, enemy_ids)
 
 
+## Called by the overworld view when the party stops on the red castle (M17-T5): the final battle when the castle
+## is ready (GameState.is_castle_ready), else only a line on the HUD. Returns the deployment screen or null.
+func start_castle_battle(view: OverworldView, object_id: int) -> DeploymentView:
+	if game == null or is_fighting():
+		return null
+	if not game.is_castle_ready(object_id):
+		view.hud.show_message("The red castle has fallen" if game.progress.won else "The gates are shut")
+		return null
+	return start_overworld_battle(object_id)
+
+
 ## Called by the dungeon view when the player walked into an encounter and the transition finished (M6-T2):
 ## opens the deployment screen against the encounter's army (arena dungeon). Returns the screen, or null
 ## (nothing changes) when there is no game or dungeon, a battle is running, or the encounter is unknown or
@@ -161,7 +173,8 @@ func offer_level_up() -> void:
 
 ## Writes the finished battle into the game, then goes back to where it was fought: the overworld (the
 ## party stands where it was, the group is gone) or the dungeon (the player stands exactly where the enemies
-## were touched, and they are gone). After a defeat it goes to the game over screen instead.
+## were touched, and they are gone). After a defeat it goes to the game over screen instead, and after the final
+## battle to the victory screen.
 ## Returns the loot (null when no battle is over).
 func finish_battle() -> GameState.Loot:
 	if battle == null or not battle.is_battle_over:
@@ -169,6 +182,7 @@ func finish_battle() -> GameState.Loot:
 		return null
 	var ended := battle
 	var result := ended.get_result()
+	var was_won := game.progress.won
 	var loot := game.apply_battle_result(result, get_content())
 	_drop_battle()
 	if loot == null:
@@ -176,6 +190,8 @@ func finish_battle() -> GameState.Loot:
 	battle_finished.emit(ended, loot)
 	if game.is_defeated():
 		SceneRouter.go_to_game_over()
+	elif game.progress.won and not was_won:
+		SceneRouter.go_to_victory()
 	elif game.location == GameState.Location.DUNGEON:
 		var view := _open_dungeon()
 		view.show_message(describe_loot(loot) if result.outcome == Ids.SIDE_HERO else "")
@@ -294,6 +310,8 @@ func describe_save(slot: int) -> String:
 	var text := "Slot %d · Day %d" % [slot, result.state.overworld.day]
 	if result.state.location == GameState.Location.DUNGEON:
 		text += " (dungeon)"
+	if result.state.progress.won:
+		text += " · " + SaveLoadMenu.WON_TEXT
 	if result.saved_at > 0:
 		text += " · " + SaveLoadMenu.format_timestamp(result.saved_at)
 	return text
@@ -342,6 +360,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
+	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.find_reached.connect(func(object_id: int) -> void: take_find(view, object_id))
 	view.hud.recruit_screen.recruited.connect(view.refresh_objects) # threat flags follow the army
 	view.hud.army_screen.slots_changed.connect(view.refresh_objects) # and the champions' cards
