@@ -7,6 +7,7 @@ extends CanvasLayer
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
+## The Gear button (or G) does the same for the gear screen, which also opens on a chest (M17-T4).
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
 
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
@@ -37,6 +38,8 @@ var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
 @onready var army_button: Button = %ArmyButton
 @onready var army_screen: ArmyScreen = %ArmyScreen
 @onready var recruit_screen: RecruitScreen = %RecruitScreen
+@onready var gear_button: Button = %GearButton
+@onready var gear_screen: GearScreen = %GearScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
 @onready var commander_portrait: TextureRect = %CommanderPortrait
 @onready var commander_level_label: Label = %CommanderLevelLabel
@@ -50,6 +53,8 @@ func _ready() -> void:
 	recruit_screen.recruited.connect(_on_recruited)
 	army_button.pressed.connect(toggle_army)
 	army_screen.slots_changed.connect(_on_slots_changed)
+	gear_button.pressed.connect(toggle_gear)
+	gear_screen.gear_changed.connect(_on_gear_changed)
 
 
 ## Opens the cards screen on the running game's collection (nothing when there is no game).
@@ -80,6 +85,28 @@ func toggle_army() -> void:
 		army_screen.close()
 	else:
 		open_army()
+
+
+## Opens the gear screen on the running game (nothing when there is no game or in a battle). `found` is the item a
+## chest just gave.
+func open_gear(found: GearData = null) -> void:
+	if GameManager.game == null or GameManager.is_fighting():
+		show_message("No gear: no game is running")
+		return
+	gear_screen.open(GameManager.game, GameManager.get_content(), found)
+
+
+func toggle_gear() -> void:
+	if gear_screen.visible:
+		gear_screen.close()
+	else:
+		open_gear()
+
+
+## Gear changed the commander and the army's power: the HUD and the threat flags follow.
+func _on_gear_changed() -> void:
+	view.refresh_objects()
+	view.state_changed.emit()
 
 
 ## A card moved in or out of a champion's slot: an open Cards panel and everything showing the state follow.
@@ -213,6 +240,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_C:
 			toggle_cards()
 			get_viewport().set_input_as_handled()
+		KEY_G:
+			toggle_gear()
+			get_viewport().set_input_as_handled()
 		KEY_T:
 			toggle_army()
 			get_viewport().set_input_as_handled()
@@ -242,6 +272,8 @@ func refresh() -> void:
 	_refresh_recruit()
 	if army_screen.visible:
 		army_screen.refresh()
+	if gear_screen.visible:
+		gear_screen.refresh()
 
 
 ## Without a running game there is no commander: only the stamina line shows.

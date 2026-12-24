@@ -126,7 +126,7 @@ There is no `ChampionState`: a champion's HP lives in its `StackState` inside `A
 | `OverworldNav` | `overworld_nav.gd` | Free movement (4b.4.10): terrain cost field from `RulesConfig.move_costs`, paths by 8-direction A* (Godot `AStarGrid2D`, 2 cells per unit) then string pulling that only takes a straight shortcut when it is clear and not dearer, around object circles, `path_cost` / `segment_cost` (length × terrain, split at tile edges), `cut_path` (last affordable point), `stop_at_zone` (enemy zones), `daily_stamina(army)` (from `Army.get_slowest_mov`). |
 | `OverworldState` | `overworld_state.gd` | The map in play: terrain, `nav`, objects and their float positions, `party_pos`, stamina, day, Gold/Food/Wood. `setup_map` (every tile needs a known terrain), `place_party` / `place_party_at`, `get_party_tile`, `add_object` (checks type fields), `restore_object` (same checks, keeps a saved id), `get_object_pos`, `object_near`, `preview_path_to(point)` and `move_party_to(point)` (paths go around objects, stop at enemy zones and are cut at the last affordable point; walking onto a pile collects it), `end_day(army, rules)` (each creature stack eats `food_per_stack_per_day` while food lasts, running out costs nothing [PROPOSAL 4c.5.3]; day + 1; stamina = `OverworldNav.daily_stamina`), `pick_up`, `get_object_at`, `remove_object`, `get_resource`/`add_resource` (never below 0). `map_id` says which file the map came from. |
 | `OverworldMapData` | `overworld_map_data.gd` | Reads `data/maps/<id>.json`: terrain rows, party start, objects (`tile` plus an optional float `pos` inside it). `apply_to(state, rules)`. A bad file fills `errors`. |
-| `DungeonState` | `dungeon_state.gd` | Dungeon id, entrance, player position/yaw, defeated encounters. `enter`, `set_player_pose` (written every physics frame by the dungeon scene), `mark_encounter_defeated`, `is_encounter_defeated`. [PLACEHOLDER] dropped on leaving, so a dungeon entered again starts fresh. |
+| `DungeonState` | `dungeon_state.gd` | Dungeon id, entrance, player position/yaw, defeated encounters. `enter`, `set_player_pose` (written every physics frame by the dungeon scene), `mark_encounter_defeated`, `is_encounter_defeated`. `boss` comes from the layout. [PLACEHOLDER] dropped on leaving, so a dungeon entered again starts fresh unless it was cleared. |
 | `DungeonData` | `dungeon_data.gd` | Read-only layout from `data/dungeons/<id>.json` (never saved): walls, start, exits, rooms, encounters (id, cell, enemies, zone radius). `load_file`/`parse` (bad files fill `errors`, never crash), `is_wall` (outside = wall), `is_exit`, `cell_to_world`/`world_to_cell`, `start_position`, `room_at`, `reachable_cells`, `get_encounter`, `encounter_position`. |
 | `GameState` | `game_state.gd` | Everything saved (table in section 2). `new_game(content, starter_card_ids, seed, map_data)`, `begin_battle(source_id, enemy_ids, placements, content)` → `BattleState.Setup` (overworld group or dungeon encounter), `apply_battle_result` → `Loot`, `cancel_encounter`, `is_battle_pending`, `is_defeated` (the commander is down), `get_enemy_army`, `choose_offer`, `visit_base`, `get_base_at_party`, `get_dungeon_entrance`, `enter_dungeon`, `leave_dungeon`. |
 | `SaveSystem` | `save_system.gd` | Stateless; the only code that knows the save format (documented at the top of the file). `to_dict`/`to_json`, `from_dict`/`from_json` → `LoadResult` (`ok`, `error`, `is_old_save`, `state`, `saved_at`), `can_save` (no battle pending), `save_to_slot` (written to a `.tmp` file, then moved over the slot), `load_from_slot` (`user://saves/slot_N.json`; both take an optional folder for tests). |
@@ -289,7 +289,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
 | `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`, `apply_banner`. An item exists once per game. |
-| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`. Stubs: `is_castle_open`, `get_goal`. |
+| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
 Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red_castle`, for the arena's look),
@@ -302,15 +302,17 @@ Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red
 how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on a chest or the castle does
 nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
 
-**M17-T1 (castle, dungeon rewards, winning):** `RoadProgress.is_castle_open` and `get_goal`, `DungeonData._read_boss`, and in
-`GameState`:
+**M17-T1 (castle, dungeon rewards, winning), done:**
 
-- `get_enemy_army` and `_check_battle_source` also accept the castle object, but only while `is_castle_open`.
+- `GameState.is_castle_ready(object_id)`: the object is the red castle, the last stretch is beaten and the game is not won
+  yet. Only then does `get_enemy_army` return the garrison and `begin_battle` accept the castle, like an enemy group.
 - `apply_battle_result` on a victory adds 1 to `battles_won`. For the castle it sets `won` and leaves the castle on the
-  map. For a boss it calls `mark_dungeon_cleared` and, when that returns true, adds the boss's gear (`commander.gear.add_item`)
-  and card, and lists them in `Loot` (new field `gear_ids`).
+  map; it cannot be fought again.
+- `DungeonState.boss` is the layout's boss encounter, set on entering and on loading (not saved). When it falls,
+  `mark_dungeon_cleared` returns true once, and the item and card go to the player and into `Loot` (`gear_ids`, `card_ids`).
 - `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
   beaten still starts fresh.
+- `DungeonData` checks the shape of `boss` but not its ids: the test of the dungeon files must (M17-T2).
 
 **M17-T3 (gear), done.** Where the bonuses go in:
 
@@ -326,7 +328,7 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
   Neither knows about a battle, so the gear screen (M17-T4) must not open during one.
 - `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
 
-**M17-T5 (victory screen):** `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
+**M17-T5 (victory screen):** stopping on the castle must call `start_overworld_battle` when `is_castle_ready`. `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
 true. The load list reads `LoadResult.state.progress.won`.
 
 ### 7.4 Looks and battle animations

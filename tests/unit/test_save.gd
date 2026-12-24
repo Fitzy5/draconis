@@ -106,11 +106,11 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	# Two level-up offers not picked yet (M12-T1).
 	game.commander.pending_offers = [[&"mend", &"haste", &"sunder"] as Array[StringName],
 		[&"dread", &"mend", &"slow"] as Array[StringName]]
-	# Gear and progress on the road (M15-T1): three items found, one worn; a dungeon cleared, the game won.
+	# Gear and progress on the road (M15-T1): three items found, one worn; the other dungeon cleared, the game won.
 	for item_id: StringName in [&"old_tome", &"iron_sword", &"banner_of_war"]:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
 	game.commander.gear.equipped[Ids.GEAR_WEAPON] = game.commander.gear.find_item(&"iron_sword")
-	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_01"))
+	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
 	game.progress.battles_won = 9
 	game.progress.won = true
 	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
@@ -440,6 +440,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"has_split", "split_from", "whole_start_count", # trait split: battle only
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
+		"DungeonState": ["boss"], # read from the layout again
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],

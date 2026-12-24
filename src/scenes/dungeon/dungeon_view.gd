@@ -10,6 +10,7 @@ extends Node3D
 ## mark defeated. Walking into one freezes the player, records the exact pose in the state, plays the
 ## battle transition (src/scenes/ui/transition.tscn) and then emits encounter_started; GameManager opens the
 ## battle and, after a victory, opens this scene again at that pose without the beaten enemies.
+## G opens the gear screen (M17-T4): the player stands still with a free mouse until it closes.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game's dungeon (a game
 ## on the overworld is first walked into the first dungeon entrance on its map).
 
@@ -33,6 +34,7 @@ var _on_exit := false
 var _left := false
 var _message := ""
 var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
+var gear_screen: GearScreen
 
 @onready var player: FpController = $Player
 @onready var hud_title: Label = %TitleLabel
@@ -43,10 +45,42 @@ var _fighting := false ## An encounter was touched: the player is frozen and the
 
 func _ready() -> void:
 	show_message(_message)
+	_add_gear_screen()
 	if state == null:
 		GameManager.attach_dungeon(self)
 	elif layout != null:
 		show_dungeon(layout, state)
+
+
+func toggle_gear() -> void:
+	if gear_screen.visible:
+		gear_screen.close()
+	elif GameManager.game != null and not GameManager.is_fighting() and not _fighting and not _left:
+		player.frozen = true
+		player.velocity = Vector3.ZERO
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		gear_screen.open(GameManager.game, GameManager.get_content())
+
+
+func _add_gear_screen() -> void:
+	var panels := PanelLayer.new()
+	panels.name = "Panels"
+	$Hud.add_child(panels)
+	gear_screen = (load("res://src/scenes/ui/gear_screen.tscn") as PackedScene).instantiate()
+	panels.add_child(gear_screen)
+	gear_screen.closed.connect(_on_gear_closed)
+
+
+func _on_gear_closed() -> void:
+	player.frozen = _fighting
+	if player.capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_G:
+		toggle_gear()
+		get_viewport().set_input_as_handled()
 
 
 ## Builds the dungeon and puts the player where the state says.
