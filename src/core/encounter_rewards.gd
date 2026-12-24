@@ -3,10 +3,11 @@ extends RefCounted
 ## What a won fight gives besides gold and XP (ROADMAP 4d.5). Stateless: every roll uses the game's Rng, every weight is
 ## in RulesConfig (reward_*), and what is found goes into the game and into the Loot at once.
 ##   A fight of a tier gives one thing: a card, a piece of equipment or a common passive, by reward_kind_weights.
-##   A tough fight (tough_reward_tier) also gives a passive on top: give_tough_passive. A dungeon boss gives that too.
+##   A tough fight (tough_reward_tier) also gives a passive on top: give_tough_passive.
+##   A dungeon fight gives a card and has no tier: give_card.
 ##   Nothing left of the kind rolled: equipment instead of a passive, a card instead of equipment.
 
-const DEFAULT_TIER := 1 ## Of a guard or dungeon fight whose data names no `reward_tier`.
+const DEFAULT_TIER := 1 ## Of a guard whose data names no `reward_tier`.
 const MAX_TIER := EncounterData.MAX_STARS ## An encounter's stars are its tier.
 
 
@@ -24,7 +25,7 @@ static func give(tier: int, game: GameState, content: Content, loot: GameState.L
 		return
 	match _pick_weighted(content.rules.reward_kind_weights[tier], game.rng):
 		Ids.REWARD_CARD:
-			_give_card(game, content, loot)
+			give_card(game, content, loot)
 		Ids.REWARD_GEAR:
 			_give_gear(tier, game, content, loot)
 		Ids.REWARD_PASSIVE:
@@ -33,7 +34,7 @@ static func give(tier: int, game: GameState, content: Content, loot: GameState.L
 		give_tough_passive(game, content, loot)
 
 
-## The passive every tough fight and dungeon boss gives: first_tough_passive the first time, then a rare one while any is
+## The passive every tough fight gives: first_tough_passive the first time, then a rare one while any is
 ## left, then a common one.
 static func give_tough_passive(game: GameState, content: Content, loot: GameState.Loot) -> void:
 	var pool := _passives_left(Ids.RARITY_RARE, game, content)
@@ -56,8 +57,8 @@ static func _give_passive(pool: Array[PassiveData], tier: int, game: GameState, 
 	loot.passive_ids.append(passive.id)
 
 
-## An item the player does not own yet, of a tier rolled by reward_gear_tier_weights. When that tier has none left: the
-## lower tiers, nearest first, then the higher ones.
+## An item for the commander that the player does not own yet, of a tier rolled by reward_gear_tier_weights. When that
+## tier has none left: the lower tiers, nearest first, then the higher ones.
 static func _give_gear(tier: int, game: GameState, content: Content, loot: GameState.Loot) -> void:
 	var rolled: int = _pick_weighted(content.rules.reward_gear_tier_weights[tier], game.rng)
 	for gear_tier: int in range(rolled, 0, -1) + range(rolled + 1, GearData.MAX_TIER + 1):
@@ -67,11 +68,11 @@ static func _give_gear(tier: int, game: GameState, content: Content, loot: GameS
 			game.commander.gear.add_item(item)
 			loot.gear_ids.append(item.id)
 			return
-	_give_card(game, content, loot)
+	give_card(game, content, loot)
 
 
 ## A card in play at this stage of the game: a rarity by the level-up weights, then any card of it.
-static func _give_card(game: GameState, content: Content, loot: GameState.Loot) -> void:
+static func give_card(game: GameState, content: Content, loot: GameState.Loot) -> void:
 	var pools: Dictionary[StringName, Array] = {}
 	for card in content.obtainable_cards():
 		if not pools.has(card.rarity):
@@ -99,7 +100,7 @@ static func _passives_left(rarity: StringName, game: GameState, content: Content
 static func _gear_left(tier: int, game: GameState, content: Content) -> Array[GearData]:
 	var left: Array[GearData] = []
 	for item: GearData in content.gear.get_all():
-		if item.tier == tier and not content.rules.boss_only_gear.has(item.id) and not game.commander.gear.has_item(item.id):
+		if item.tier == tier and not item.is_army_item() and not game.commander.gear.has_item(item.id):
 			left.append(item)
 	return left
 

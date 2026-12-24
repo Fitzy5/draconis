@@ -51,10 +51,6 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not gear_dir.is_empty():
 		content.gear.load_dir(gear_dir, GearData)
 		content.errors.append_array(content.gear.errors)
-		if content.rules != null:
-			for item_id in content.rules.boss_only_gear:
-				if not content.gear.has_id(item_id):
-					content.errors.append("%s: boss_only_gear: unknown gear '%s'" % [rules_path, item_id])
 	if not encounters_dir.is_empty():
 		content.encounters.load_dir(encounters_dir, EncounterData)
 		content.errors.append_array(content.encounters.errors)

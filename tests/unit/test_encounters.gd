@@ -93,8 +93,9 @@ func test_rolls_follow_the_weights_of_each_tier() -> void:
 			kinds[Ids.REWARD_GEAR] += loot.gear_ids.size()
 			kinds[Ids.REWARD_PASSIVE] += loot.passive_ids.size()
 			for gear_id in loot.gear_ids:
-				assert_false(_content.rules.boss_only_gear.has(gear_id), "%s is the boss's" % gear_id)
-				gear_tiers[(_content.gear.get_by_id(gear_id) as GearData).tier] += 1
+				var item := _content.gear.get_by_id(gear_id) as GearData
+				assert_false(item.is_army_item(), "%s is not found (made at the base)" % gear_id)
+				gear_tiers[item.tier] += 1
 			for passive_id in loot.passive_ids:
 				assert_eq((_content.passives.get_by_id(passive_id) as PassiveData).rarity, Ids.RARITY_COMMON)
 		for kind in kinds:
@@ -119,13 +120,13 @@ func test_empty_pools_fall_back() -> void:
 
 	# No passive left: equipment, one of each, a tier 1 fight taking tier 3 only when tiers 1 and 2 are empty.
 	var tiers: Array[int] = []
-	for i in 22:
+	for i in 12:
 		var loot := GameState.Loot.new()
 		EncounterRewards._give_passive([], 1, game, _content, loot)
 		assert_eq([loot.passive_ids.size(), loot.gear_ids.size(), loot.card_ids.size()], [0, 1, 0])
 		tiers.append((_content.gear.get_by_id(loot.gear_ids[0]) as GearData).tier)
-	assert_eq(game.commander.gear.owned.size(), 22, "24 items without the two of the bosses")
-	assert_eq([tiers.count(3), tiers.find(3)], [5, 17], "the higher tier comes last")
+	assert_eq(game.commander.gear.owned.size(), 12, "all of the commander's items")
+	assert_eq([tiers.count(3), tiers.find(3)], [4, 8], "the higher tier comes last")
 
 	# No equipment left either: a card.
 	var last := GameState.Loot.new()
