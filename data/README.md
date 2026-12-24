@@ -269,7 +269,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 
 | Path | One file per | Class | Filled in by |
 |---|---|---|---|
-| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips), M18-T1 (walk speed), M18-T6 (the Attack group) |
+| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 (arrow), M18-T3 (magic) |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |

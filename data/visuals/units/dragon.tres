@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dragon"
+model = "res://art/models/creatures/Dragon.fbx"
+scale = 0.36
+clips = Dictionary[StringName, StringName]({&"idle": &"DragonArmature|Dragon_Flying", &"walk": &"DragonArmature|Dragon_Flying", &"attack": &"DragonArmature|Dragon_Attack", &"hit": &"DragonArmature|Dragon_Hit", &"death": &"DragonArmature|Dragon_Death"})

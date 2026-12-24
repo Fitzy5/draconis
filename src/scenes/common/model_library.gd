@@ -1,0 +1,328 @@
+class_name ModelLibrary
+extends RefCounted
+## The one lookup for the 3D model of a unit or a map object (M15-T2). The looks come from `data/visuals`; a look or a
+## file that is missing falls back to the M13-T3 figure in PrimitiveModels. Display only: nothing here knows any rules.
+##
+## Unit models are sized for a 1x1 footprint on a tile of 1 world unit, stand on y = 0 and face +z. A screen that
+## draws bigger tiles or footprints scales the returned node.
+
+const RIG_PLAYER := "Clips" ## Name of the AnimationPlayer the library builds for a model.
+## Bones a rider keeps in the sitting pose whatever clip it plays.
+const SEATED_BONES: Array[String] = ["hips", "upperleg.l", "upperleg.r", "lowerleg.l", "lowerleg.r", "foot.l",
+	"foot.r", "toes.l", "toes.r"]
+const LOOPED: Array[StringName] = [UnitLook.CLIP_IDLE, UnitLook.CLIP_WALK]
+
+static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
+
+
+## The model of a unit type id. Its meta "unit_id" is the id.
+static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
+	if visuals == null:
+		visuals = Visuals.shared()
+	var look := visuals.units.get_by_id(unit_id) as UnitLook
+	var model := UnitModel.new()
+	model.name = "Unit"
+	model.set_meta("unit_id", unit_id)
+	var pose := Node3D.new()
+	pose.name = "Pose"
+	model.add_child(pose)
+	model.pose = pose
+	var body := _instance(look.model) if look != null else null
+	if body == null:
+		pose.add_child(_fallback_unit(unit_id, look))
+		return model
+	body.name = "Body"
+	body.scale = Vector3.ONE * look.scale
+	body.rotation.y = deg_to_rad(look.turn_degrees)
+	_recolour(body, look.tint, look.texture)
+	_hold(body, look.held)
+	if look.gold_trim:
+		_add_gold_trim(body)
+	pose.add_child(body)
+	var mount := _instance(look.mount)
+	if mount != null:
+		mount.name = "Mount"
+		mount.scale = Vector3.ONE * look.mount_scale
+		pose.add_child(mount)
+		body.position = look.seat
+		model.add_player(_make_player(mount, [], look.mount_clips, false), look.mount_clips)
+	model.add_player(_make_player(body, look.clip_sources, look.clips, mount != null), look.clips)
+	return model
+
+
+## The model of an entry of OverworldState.objects. Enemy groups are shown by the screen with unit().
+static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
+	if visuals == null:
+		visuals = Visuals.shared()
+	var look := visuals.get_object_look(entry)
+	var body := _instance(look.model) if look != null else null
+	if body == null:
+		return _fallback_object(entry)
+	var model := Node3D.new()
+	model.name = String(entry["type"]).to_pascal_case()
+	body.name = "Body"
+	body.scale = Vector3.ONE * look.scale
+	body.rotation.y = deg_to_rad(look.turn_degrees)
+	_recolour(body, look.tint, "")
+	model.add_child(body)
+	return model
+
+
+static func _fallback_object(entry: Dictionary) -> Node3D:
+	match entry["type"]:
+		Ids.OBJECT_RESOURCE_PILE:
+			return PrimitiveModels.pile(entry["resource"])
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			return PrimitiveModels.cave()
+		Ids.OBJECT_CARD_PICKUP:
+			return PrimitiveModels.card_pedestal()
+		Ids.OBJECT_GEAR_CHEST:
+			return PrimitiveModels.chest()
+		Ids.OBJECT_ENEMY_GROUP:
+			var group := PrimitiveModels.unit(&"")
+			group.name = "EnemyGroup"
+			return group
+		_:
+			return PrimitiveModels.keep()
+
+
+## Bear, griffin and hydra have no CC0 model, so they are built here (4c.3) unless their look names a file.
+static func _fallback_unit(unit_id: StringName, look: UnitLook) -> Node3D:
+	var built: Node3D = null
+	if look != null and look.model == "":
+		match unit_id:
+			&"cave_bear":
+				built = BuiltBeasts.bear()
+			&"griffin":
+				built = BuiltBeasts.griffin()
+			&"hydra":
+				built = BuiltBeasts.hydra()
+	if built == null:
+		return PrimitiveModels.unit(unit_id)
+	built.name = "Body"
+	built.scale = Vector3.ONE * look.scale
+	return built
+
+
+static func _instance(path: String) -> Node3D:
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	var scene := load(path) as PackedScene
+	return scene.instantiate() as Node3D if scene != null else null
+
+
+## Gives the model its own materials with the tint multiplied in and the texture replaced.
+static func _recolour(body: Node3D, tint: Color, texture: String) -> void:
+	var replacement: Texture2D = load(texture) if texture != "" and ResourceLoader.exists(texture) else null
+	if tint == Color.WHITE and replacement == null:
+		return
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.get_active_material(surface) as BaseMaterial3D
+			if material == null:
+				continue
+			material = material.duplicate() as BaseMaterial3D
+			material.albedo_color *= tint
+			if replacement != null:
+				material.albedo_texture = replacement
+			mesh.set_surface_override_material(surface, material)
+
+
+static func _skeleton(body: Node3D) -> Skeleton3D:
+	var found := body.find_children("*", "Skeleton3D", true, false)
+	return found[0] as Skeleton3D if not found.is_empty() else null
+
+
+static func _attach(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:
+	if skeleton == null or skeleton.find_bone(bone) < 0:
+		return null
+	var attachment := BoneAttachment3D.new()
+	attachment.name = "At_" + bone.replace(".", "_")
+	attachment.bone_name = bone
+	skeleton.add_child(attachment)
+	return attachment
+
+
+static func _hold(body: Node3D, held: Dictionary[StringName, String]) -> void:
+	var skeleton := _skeleton(body)
+	for bone: StringName in held:
+		var item := _instance(held[bone])
+		if item == null:
+			continue
+		var attachment := _attach(skeleton, String(bone))
+		if attachment == null:
+			item.free()
+			continue
+		item.name = "Held"
+		attachment.add_child(item)
+
+
+static func _add_gold_trim(body: Node3D) -> void:
+	var skeleton := _skeleton(body)
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = PrimitiveModels.GOLD
+	gold.metallic = 0.6
+	gold.roughness = 0.35
+	for bone: String in ["upperarm.l", "upperarm.r"]:
+		var shoulder := _attach(skeleton, bone)
+		if shoulder != null:
+			var ball := SphereMesh.new()
+			ball.radius = 0.2
+			ball.height = 0.3
+			_add_trim(shoulder, "Trim", ball, gold)
+	var waist := _attach(skeleton, "spine")
+	if waist != null:
+		var belt := CylinderMesh.new()
+		belt.top_radius = 0.43
+		belt.bottom_radius = 0.43
+		belt.height = 0.14
+		_add_trim(waist, "Trim", belt, gold)
+
+
+static func _add_trim(parent: Node3D, node_name: String, mesh: PrimitiveMesh, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	node.name = node_name
+	mesh.material = material
+	node.mesh = mesh
+	parent.add_child(node)
+
+
+## An AnimationPlayer for `body` holding the clips the look names, taken from the model itself and from `sources`.
+## Null when there is nothing to play.
+static func _make_player(body: Node3D, sources: Array[String], clips: Dictionary[StringName, StringName],
+		seated: bool) -> AnimationPlayer:
+	var found := {}
+	var root := NodePath("..")
+	var own := body.find_children("*", "AnimationPlayer", true, false)
+	var holder: Node = body
+	if not own.is_empty():
+		var player := own[0] as AnimationPlayer
+		root = player.root_node
+		holder = player.get_parent()
+		for animation in player.get_animation_list():
+			found[StringName(animation)] = player.get_animation(animation)
+	for source in sources:
+		found.merge(_clips_of(source))
+	var library := AnimationLibrary.new()
+	var sit: Animation = found.get(clips.get(UnitLook.CLIP_IDLE, &""))
+	for clip: StringName in clips:
+		var animation_name := clips[clip]
+		if not found.has(animation_name) or library.has_animation(animation_name):
+			continue
+		var animation := (found[animation_name] as Animation).duplicate() as Animation
+		var looped: bool = clips.get(UnitLook.CLIP_IDLE) == animation_name or clips.get(UnitLook.CLIP_WALK) == animation_name
+		animation.loop_mode = Animation.LOOP_LINEAR if looped else Animation.LOOP_NONE
+		if seated and sit != null and clip != UnitLook.CLIP_DEATH and not LOOPED.has(clip):
+			_keep_seated(animation, sit)
+		library.add_animation(animation_name, animation)
+	if library.get_animation_list().is_empty():
+		return null
+	var result := AnimationPlayer.new()
+	result.name = RIG_PLAYER
+	holder.add_child(result)
+	result.root_node = root
+	result.add_animation_library(&"", library)
+	return result
+
+
+## Replaces the legs' and hips' tracks of `animation` with those of the sitting clip.
+static func _keep_seated(animation: Animation, sit: Animation) -> void:
+	for track in range(animation.get_track_count() - 1, -1, -1):
+		if SEATED_BONES.has(String(animation.track_get_path(track).get_concatenated_subnames())):
+			animation.remove_track(track)
+	for track in sit.get_track_count():
+		if SEATED_BONES.has(String(sit.track_get_path(track).get_concatenated_subnames())):
+			sit.copy_track(track, animation)
+
+
+static func _clips_of(path: String) -> Dictionary:
+	if not _clip_cache.has(path):
+		var found := {}
+		var scene := _instance(path)
+		if scene != null:
+			for node in scene.find_children("*", "AnimationPlayer", true, false):
+				var player := node as AnimationPlayer
+				for animation in player.get_animation_list():
+					found[StringName(animation)] = player.get_animation(animation)
+			scene.free()
+		_clip_cache[path] = found
+	return _clip_cache[path]
+
+
+## A unit's model. play() runs the pack's clip when the model has one and otherwise moves the whole figure by code,
+## so every model idles, walks, attacks, is hit and dies.
+class UnitModel:
+	extends Node3D
+
+	var pose: Node3D ## Moved by the code animations; the node itself is the screen's to place and scale.
+	var current: StringName = UnitLook.CLIP_IDLE
+	var _players: Array[AnimationPlayer] = []
+	var _names: Array[Dictionary] = [] # per player: CLIP_ id -> animation name
+	var _tween: Tween
+
+	func add_player(player: AnimationPlayer, names: Dictionary[StringName, StringName]) -> void:
+		if player == null:
+			return
+		_players.append(player)
+		_names.append(names)
+		player.animation_finished.connect(_on_finished.bind(player))
+
+	## True when a pack clip, not code, plays this CLIP_ id.
+	func has_clip(clip: StringName) -> bool:
+		for i in _players.size():
+			if _players[i].has_animation(_names[i].get(clip, &"")):
+				return true
+		return false
+
+	func play(clip: StringName) -> void:
+		current = clip
+		if not is_inside_tree():
+			return # _ready() starts it
+		if _tween != null:
+			_tween.kill()
+			_tween = null
+		pose.transform = Transform3D.IDENTITY
+		var played := false
+		for i in _players.size():
+			var animation: StringName = _names[i].get(clip, &"")
+			if _players[i].has_animation(animation):
+				_players[i].stop()
+				_players[i].play(animation)
+				played = true
+		if not played:
+			_move_by_code(clip)
+
+	func _ready() -> void:
+		play(current)
+
+	func _on_finished(_animation: StringName, player: AnimationPlayer) -> void:
+		if current != UnitLook.CLIP_DEATH and player == _players[0]:
+			play(UnitLook.CLIP_IDLE)
+
+	func _move_by_code(clip: StringName) -> void:
+		_tween = create_tween()
+		match clip:
+			UnitLook.CLIP_IDLE:
+				_tween.set_loops()
+				_tween.tween_property(pose, "scale", Vector3(1.02, 0.97, 1.02), 0.9).set_trans(Tween.TRANS_SINE)
+				_tween.tween_property(pose, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_SINE)
+			UnitLook.CLIP_WALK:
+				_tween.set_loops()
+				for side: float in [1.0, -1.0]:
+					_tween.tween_property(pose, "position:y", 0.08, 0.16)
+					_tween.parallel().tween_property(pose, "rotation:z", 0.09 * side, 0.16)
+					_tween.tween_property(pose, "position:y", 0.0, 0.16)
+			UnitLook.CLIP_HIT:
+				_tween.tween_property(pose, "rotation:x", -0.3, 0.1)
+				_tween.tween_property(pose, "rotation:x", 0.0, 0.25)
+				_tween.tween_callback(play.bind(UnitLook.CLIP_IDLE))
+			UnitLook.CLIP_DEATH:
+				_tween.tween_property(pose, "rotation:z", PI * 0.5, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			_: # attack and everything else: lean back, then lunge
+				_tween.tween_property(pose, "rotation:x", -0.2, 0.18)
+				_tween.tween_property(pose, "position:z", 0.3, 0.12)
+				_tween.parallel().tween_property(pose, "rotation:x", 0.35, 0.12)
+				_tween.tween_property(pose, "position:z", 0.0, 0.25)
+				_tween.parallel().tween_property(pose, "rotation:x", 0.0, 0.25)
+				_tween.tween_callback(play.bind(UnitLook.CLIP_IDLE))
