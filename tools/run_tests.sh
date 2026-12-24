@@ -5,6 +5,8 @@
 #   tools/run_tests.sh tests/unit/test_save.gd [...]    only these files
 # The files are split over JOBS Godot processes (default: one per CPU core), each with its own user:// folder.
 # --fixed-fps makes game time run as fast as the CPU allows, so tests that walk or animate do not wait for real.
+# -gpaint_after makes GUT give the engine a frame after every test. By default it does so only after 0.1 s of real
+# time, which with --fixed-fps came down to luck, and a click right after an animated test was sometimes lost.
 # GUT skips a test file that fails to parse (it logs "Ignoring script ...") and still exits 0,
 # so its exit code alone can hide a whole file of tests. This script also fails when:
 #   - a log has a SCRIPT ERROR, Parse Error, "Failed to load script" or "Ignoring script" line;
@@ -33,7 +35,8 @@ for ((job = 0; job < jobs; job++)); do
   mkdir -p "$work/user$job"
   # An empty -gconfig keeps .gutconfig.json from adding every test folder to each process.
   XDG_DATA_HOME="$work/user$job" APPDATA="$work/user$job" \
-    godot --headless --fixed-fps 60 --path . -s addons/gut/gut_cmdln.gd -gconfig= -gtest="$list" -gexit \
+    godot --headless --fixed-fps 60 --path . -s addons/gut/gut_cmdln.gd -gconfig= -gpaint_after=0.0005 \
+    -gtest="$list" -gexit \
     > "$work/$job.log" 2>&1 &
   pids+=($!)
 done
