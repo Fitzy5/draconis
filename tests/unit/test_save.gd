@@ -466,7 +466,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"has_split", "split_from", "whole_start_count", "unraised_type", # trait split and raised stats: battle only
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss", "reward_tiers"], # read from the layout again
+		"DungeonState": ["boss"], # read from the layout again
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],

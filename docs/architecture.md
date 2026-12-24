@@ -315,7 +315,7 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
 - `apply_battle_result` on a victory adds 1 to `battles_won`. For the castle it sets `won` and leaves the castle on the
   map; it cannot be fought again.
 - `DungeonState.boss` is the layout's boss encounter, set on entering and on loading (not saved). When it falls,
-  `mark_dungeon_cleared` returns true once, and the item and card go to the player and into `Loot` (`gear_ids`, `card_ids`).
+  `mark_dungeon_cleared` returns true once, and its card goes to the player and into `Loot.card_ids`.
 - `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
   beaten still starts fresh.
 - `DungeonData` checks the shape of `boss` but not its ids: the test of the dungeon files must (M17-T2).
@@ -457,12 +457,13 @@ with none found. The save stays version 2 until M22-T9.
 
 - `GameState.get_encounter(object_id, content)` is the definition behind a map object, and `get_enemy_army(object_id, content)`
   its army. `begin_battle` accepts an encounter only while the party stands on its tile: it has no zone.
-- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard or dungeon fight (default 1; the
-  guards get theirs on the map in M22-T9). The castle and a boss have none: a boss gives its own item and card, and a passive.
+- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1; the
+  guards get theirs on the map in M22-T9). The castle gives nothing. Dungeons give
+  spells only: `EncounterRewards.give_card` for a fight, the card in the layout for the boss.
+- Only the commander's items are found. Army items stay in the data and the rules, but nothing gives them.
 - `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
   `gear_ids`, `passive_ids`. After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
   is `EncounterData.get_closing_text(loot.champion_id)`.
-- `DungeonState.reward_tiers`, like `boss`, is read from the layout on entering and on loading, and not saved.
 
 ### 8.2 Classes
 
