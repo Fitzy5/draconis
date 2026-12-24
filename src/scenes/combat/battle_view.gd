@@ -89,6 +89,7 @@ func resolve_auto() -> void:
 	if result == null:
 		auto_panel.close()
 		return
+	battle_input.refresh() # no orders are left to show on the field
 	auto_panel.show_result(state, result)
 
 
@@ -165,6 +166,7 @@ func _queue_hud_refresh() -> void:
 
 func _refresh_hud() -> void:
 	_hud_stale = false
+	timeline_bar.visible = not state.is_battle_over
 	timeline_bar.show_state(state)
 	turn_cards.refresh()
 

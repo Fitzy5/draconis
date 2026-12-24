@@ -27,6 +27,7 @@ func _click(control: Control) -> void:
 		event.position = at
 		event.global_position = at
 		_viewport.push_input(event)
+	await wait_physics_frames(2) # a panel that just opened or changed is laid out before the next click
 
 
 func _key(keycode: Key) -> void:
@@ -89,10 +90,10 @@ func test_deployment_auto_needs_a_deployed_unit_and_cancel_changes_nothing() -> 
 	view.place(game.army.find_stack(&"swordsman"), Vector2i(2, 4))
 	assert_false(view.army_panel.auto_button.disabled)
 	var dice := game.rng.get_state()
-	_click(view.army_panel.auto_button)
+	await _click(view.army_panel.auto_button)
 	assert_true(view.auto_panel.visible)
 	assert_string_starts_with(view.auto_panel.headline_label.text, "Chance to win: ")
-	_click(view.auto_panel.cancel_button)
+	await _click(view.auto_panel.cancel_button)
 	assert_false(view.auto_panel.visible)
 	assert_false(game.is_battle_pending())
 	assert_eq(game.rng.get_state(), dice, "looking at the odds rolls nothing")
@@ -103,10 +104,10 @@ func test_deployment_auto_shows_the_odds_then_the_losses() -> void:
 	var view: DeploymentView = await _open_deployment(game)
 	view.place(game.army.find_stack(&"swordsman"), Vector2i(2, 4))
 	view.place(game.army.find_stack(&"bowman"), Vector2i(0, 3))
-	_click(view.army_panel.auto_button)
+	await _click(view.army_panel.auto_button)
 	var odds := view.auto_panel.headline_label.text.trim_prefix("Chance to win: ")
 	watch_signals(view)
-	_click(view.auto_panel.ok_button)
+	await _click(view.auto_panel.ok_button)
 	assert_signal_not_emitted(view, "battle_ready")
 	assert_true(game.is_battle_pending(), "the result is for the game to apply")
 	assert_true(view.auto_panel.visible)
@@ -114,13 +115,13 @@ func test_deployment_auto_shows_the_odds_then_the_losses() -> void:
 	assert_string_contains(view.auto_panel.note_label.text, odds)
 	_key(KEY_ESCAPE)
 	assert_true(view.auto_panel.visible, "the result cannot be skipped")
-	_click(view.auto_panel.ok_button)
+	await _click(view.auto_panel.ok_button)
 	assert_signal_emitted(view, "auto_finished")
 	var battle: BattleState = get_signal_parameters(view, "auto_finished")[0]
 	assert_true(battle.is_battle_over)
 	var before := {}
 	for placement in view.deployment.get_placements():
-		for unit in battle.get_stacks_on_side(Ids.SIDE_HERO, false):
+		for unit in battle.get_stacks_on_side(Ids.SIDE_HERO, true):
 			if unit.type.id == placement.source.type.id:
 				before[unit.unit_id] = placement.source.count
 	assert_eq(before.size(), 2)
@@ -134,27 +135,28 @@ func test_battle_auto_settles_the_rest_of_the_battle() -> void:
 	view.battle_input.end_turn_with(CombatAction.DEFEND)
 	var before := _counts(state)
 	var p_win := AutoCombat.preview(state)
-	_click(view.auto_button)
+	await _click(view.auto_button)
 	assert_eq(view.auto_panel.headline_label.text, "Chance to win: %s" % AutoPanel.odds_text(p_win))
 	var active := state.active_unit_id
 	_key(KEY_SPACE)
 	_key(KEY_F)
 	assert_eq(state.active_unit_id, active, "keys give no orders behind the panel")
 	watch_signals(view)
-	_click(view.auto_panel.ok_button)
+	await _click(view.auto_panel.ok_button)
 	assert_true(state.is_battle_over)
 	assert_eq(view.auto_panel.headline_label.text,
 		AutoPanel.WIN_TEXT if state.outcome == Ids.SIDE_HERO else AutoPanel.DEFEAT_TEXT)
 	_assert_losses_shown(view.auto_panel, state, before)
-	_click(view.auto_panel.ok_button)
+	await _click(view.auto_panel.ok_button)
 	assert_signal_emitted(view, "auto_finished")
 	assert_false(view.auto_panel.visible)
 	assert_false(view.auto_button.visible, "nothing left to settle")
+	assert_false(view.timeline_bar.visible, "no turns are left")
 
 
 func test_escape_cancels_the_odds_in_battle() -> void:
 	var view: BattleView = await _open_battle()
-	_click(view.auto_button)
+	await _click(view.auto_button)
 	_key(KEY_ESCAPE)
 	assert_false(view.auto_panel.visible)
 	assert_false(view.state.is_battle_over)
