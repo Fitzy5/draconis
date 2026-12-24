@@ -1211,7 +1211,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: a scene test gives one melee order and finds the steps in this order: walk, strike, hit with its damage
     number, retaliation, death. Stack counts and HP on the field change at the hit, not before. Player input and the
     next enemy order wait for the queue. Every step has a time limit, so a missing animation never stops a battle
-    (tested). With `animate` off everything still snaps, and a seeded battle ends in the same state with it on or off.
+    (tested). A unit that joins mid-battle (the wolf split) stays hidden until its step plays. With `animate` off everything still snaps, and a seeded battle ends in the same state with it on or off.
     Auto combat, leaving the battle and closing the scene in the middle of a step leave no nodes and no errors. All
     times are in `data/visuals/`. Works with the capsules, before the models are in.
   - Model: **Opus 5.6 / high**. Deps: M14-T1.
@@ -1221,7 +1221,8 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: in the running game, every unit idles, walks or flies, gets hit and dies as in 4c.9. A walking unit
     follows its path tile by tile, turns into each bend, and its steps match its speed (no sliding). Flying units lift
     off, cross over obstacles and land. Units face their target, then turn back to the enemy side. The stack count
-    stays readable during a move; name labels show only on hover. A test plays every id in `data/units/`, and one unit
+    stays readable during a move; name labels show only on hover. The wolf split plays as in 4c.9 and leaves two
+    units that can each be clicked (scene test, also with no animation). A test plays every id in `data/units/`, and one unit
     with its animations missing.
   - Model: Sonnet 5.6 / medium. Deps: M18-T5, M15-T2, M15-T3.
 - **M18-T6: Physical attacks and projectiles**
@@ -1385,6 +1386,11 @@ T7, T8.
 | Wolf | Its own walk clip |
 | Cave Bear, Hydra | Heavy steps by code: a sway and a small bounce |
 | Griffin, Dragon | Lift off, fly in an arc over obstacles, land; the dragon hovers with its flying clip |
+
+**Wolf split** (one stack becomes two): after the hit lands, the stack flashes and shakes, a puff of dust covers it, and
+the second wolf leaps out of the first onto its own tile. Both counts appear when it lands, each popping once. The new
+unit keeps its side's base colour and any buff or debuff the rules give it. The rules decide when a stack splits, how many
+wolves each half has and where the new one stands; the animation only shows it.
 
 **Attacks**
 
