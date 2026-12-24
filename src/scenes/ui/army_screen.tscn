@@ -1,0 +1,60 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/army_screen.gd" id="2_army"]
+
+[node name="ArmyScreen" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(860, 560)
+script = ExtResource("2_army")
+title = "Army"
+panel_id = &"army"
+
+[node name="Columns" type="HBoxContainer" parent="VBox/Body" index="0"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Champions" type="VBoxContainer" parent="VBox/Body/Columns" index="0"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="VBox/Body/Columns/Champions" index="0"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Champions: drag a card into a slot"
+
+[node name="Rows" type="VBoxContainer" parent="VBox/Body/Columns/Champions" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Cards" type="VBoxContainer" parent="VBox/Body/Columns" index="1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="VBox/Body/Columns/Cards" index="0"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Your cards"
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/Columns/Cards" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="VBoxContainer" parent="VBox/Body/Columns/Cards/Scroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="ArmyLabel" type="Label" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+
+[node name="Army" type="HBoxContainer" parent="VBox/Body" index="2"]
+unique_name_in_owner = true
+layout_mode = 2

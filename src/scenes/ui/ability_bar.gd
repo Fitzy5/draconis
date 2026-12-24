@@ -6,9 +6,11 @@ extends PanelContainer
 ## arena (an overworld-only ability in a dungeon battle), or no valid target. Its tooltip says why.
 ## The selected ability (waiting for its target) has a thick purple outline.
 ## Hidden when no hero can act or the hero has no abilities.
-## Display only: pressing a button emits `ability_pressed`.
+## In a v2 battle a champion's slotted cards are listed under its abilities (M11-T6, add_card_button).
+## Display only: pressing a button emits `ability_pressed` or `card_pressed`.
 
 signal ability_pressed(ability_id: StringName)
+signal card_pressed(instance_id: int)
 
 const BUTTON_SIZE := Vector2(230, 0)
 const GREYED_MODULATE := Color(0.45, 0.45, 0.45, 0.85)
@@ -39,23 +41,57 @@ func get_ability_button(ability_id: StringName) -> Button:
 	return node if node != null and not node.is_queued_for_deletion() else null
 
 
+## Adds a button for a slotted card under the abilities and shows the bar.
+func add_card_button(instance_id: int, card: CardData, can_use: bool, reason: String, selected: bool) -> Button:
+	visible = true
+	var button := _make_action_button("Card_%d" % instance_id, "Card: %s" % card.display_name, card.description,
+		can_use, reason, selected)
+	button.set_meta("instance_id", instance_id)
+	button.pressed.connect(func() -> void: card_pressed.emit(instance_id))
+	buttons.add_child(button)
+	return button
+
+
+## The button of a slotted card on screen, or null.
+func get_card_button(instance_id: int) -> Button:
+	var node := buttons.get_node_or_null("Card_%d" % instance_id)
+	return node if node != null and not node.is_queued_for_deletion() else null
+
+
+## Instance ids of the slotted cards on screen, top to bottom.
+func get_shown_card_ids() -> Array[int]:
+	var ids: Array[int] = []
+	for child in buttons.get_children():
+		if not child.is_queued_for_deletion() and child.has_meta("instance_id"):
+			ids.append(child.get_meta("instance_id"))
+	return ids
+
+
 ## Ability ids on screen, top to bottom.
 func get_shown_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for child in buttons.get_children():
-		if not child.is_queued_for_deletion():
+		if not child.is_queued_for_deletion() and child.has_meta("ability_id"):
 			ids.append(child.get_meta("ability_id"))
 	return ids
 
 
 func _make_button(ability: AbilityData, can_use: bool, reason: String, selected: bool) -> Button:
-	var button := Button.new()
-	button.name = "Ability_%s" % ability.id
+	var button := _make_action_button("Ability_%s" % ability.id, ability.display_name, ability.description,
+		can_use, reason, selected)
 	button.set_meta("ability_id", ability.id)
+	button.pressed.connect(func() -> void: ability_pressed.emit(ability.id))
+	return button
+
+
+func _make_action_button(node_name: String, title: String, description: String, can_use: bool, reason: String,
+		selected: bool) -> Button:
+	var button := Button.new()
+	button.name = node_name
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not can_use
-	button.tooltip_text = ability.description if can_use else "%s\n(%s)" % [ability.description, reason]
+	button.tooltip_text = description if can_use else "%s\n(%s)" % [description, reason]
 	var style := StyleBoxFlat.new()
 	style.bg_color = BUTTON_COLOR
 	style.set_corner_radius_all(5)
@@ -72,14 +108,13 @@ func _make_button(ability: AbilityData, can_use: bool, reason: String, selected:
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
 	button.add_child(rows)
-	rows.add_child(_label("Name", ability.display_name, 15, Color.WHITE))
-	var text := _label("Text", ability.description if can_use else reason, 11, Color(0.85, 0.85, 0.85))
+	rows.add_child(_label("Name", title, 15, Color.WHITE))
+	var text := _label("Text", description if can_use else reason, 11, Color(0.85, 0.85, 0.85))
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.custom_minimum_size = Vector2(BUTTON_SIZE.x - 12, 0)
 	rows.add_child(text)
 	# Buttons do not grow with child containers, so size it to its rows.
 	button.custom_minimum_size.y = 74
-	button.pressed.connect(func() -> void: ability_pressed.emit(ability.id))
 	return button
 
 

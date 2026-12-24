@@ -1,11 +1,12 @@
 class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display (M20-T3, layout in ROADMAP 4c.8), small pieces in the corners: the commander's
-## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Cards and Menu buttons
+## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Cards, Army and Menu buttons
 ## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
+## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
 
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
@@ -33,6 +34,8 @@ var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
 @onready var end_day_button: Button = %EndDayButton
 @onready var cards_button: Button = %CardsButton
 @onready var cards_screen: CardsScreen = %CardsScreen
+@onready var army_button: Button = %ArmyButton
+@onready var army_screen: ArmyScreen = %ArmyScreen
 @onready var recruit_screen: RecruitScreen = %RecruitScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
 @onready var commander_portrait: TextureRect = %CommanderPortrait
@@ -45,6 +48,8 @@ func _ready() -> void:
 	cards_button.pressed.connect(toggle_cards)
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	recruit_screen.recruited.connect(_on_recruited)
+	army_button.pressed.connect(toggle_army)
+	army_screen.slots_changed.connect(_on_slots_changed)
 
 
 ## Opens the cards screen on the running game's collection (nothing when there is no game).
@@ -60,6 +65,28 @@ func toggle_cards() -> void:
 		cards_screen.close()
 	else:
 		open_cards()
+
+
+## Opens the army panel on the running game (nothing when there is no game).
+func open_army() -> void:
+	if GameManager.game == null:
+		show_message("No army: no game is running")
+		return
+	army_screen.open(GameManager.game, GameManager.get_content())
+
+
+func toggle_army() -> void:
+	if army_screen.visible:
+		army_screen.close()
+	else:
+		open_army()
+
+
+## A card moved in or out of a champion's slot: an open Cards panel and everything showing the state follow.
+func _on_slots_changed() -> void:
+	if cards_screen.visible:
+		cards_screen.refresh()
+	view.state_changed.emit()
 
 
 ## Opens the Recruit panel on the running game (GameManager.visit_base, M12-T4).
@@ -172,9 +199,13 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if (event as InputEventKey).keycode == KEY_C:
-		toggle_cards()
-		get_viewport().set_input_as_handled()
+	match (event as InputEventKey).keycode:
+		KEY_C:
+			toggle_cards()
+			get_viewport().set_input_as_handled()
+		KEY_T:
+			toggle_army()
+			get_viewport().set_input_as_handled()
 
 
 ## Connects to a view: refreshes when its state changes and shows the input's feedback lines.
@@ -199,6 +230,8 @@ func refresh() -> void:
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
 	_refresh_commander()
 	_refresh_recruit()
+	if army_screen.visible:
+		army_screen.refresh()
 
 
 ## Without a running game there is no commander: only the stamina line shows.

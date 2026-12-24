@@ -291,6 +291,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.hud.recruit_screen.recruited.connect(view.refresh_objects) # threat flags follow the army
+	view.hud.army_screen.slots_changed.connect(view.refresh_objects) # and the champions' cards
 	view.day_started.connect(func(day: int) -> void:
 		game.recruiting.on_new_day(day, get_content().units, get_content().rules))
 	view.show_state(game.overworld)
