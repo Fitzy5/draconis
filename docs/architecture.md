@@ -329,7 +329,7 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
 - `PowerRating.stack_power`, `stacks_power` and `champion_power` take the player's gear as a last, optional argument to
   count the banner. Leave it out for enemies.
 - Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP.
-  Neither knows about a battle, so the gear screen (M17-T4) must not open during one.
+  Neither knows about a battle, so the inventory screen (`InventoryScreen`, was `GearScreen`) must not open during one.
 - `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
 
 **M17-T5 (victory screen):** stopping on the castle must call `start_overworld_battle` when `is_castle_ready`. `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
