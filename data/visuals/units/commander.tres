@@ -14,3 +14,4 @@ mount = "res://art/models/creatures/Horse.gltf"
 mount_scale = 0.21
 mount_clips = Dictionary[StringName, StringName]({&"idle": &"Idle", &"walk": &"Walk", &"attack": &"Attack_Headbutt", &"hit": &"Idle_HitReact1", &"death": &"Death"})
 seat = Vector3(0, 0.53, -0.02)
+walk_metres_per_second = 0.56

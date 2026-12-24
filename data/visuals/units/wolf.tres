@@ -8,3 +8,4 @@ id = &"wolf"
 model = "res://art/models/creatures/Wolf.gltf"
 scale = 0.24
 clips = Dictionary[StringName, StringName]({&"idle": &"Idle", &"walk": &"Walk", &"attack": &"Attack", &"hit": &"Idle_HitReact1", &"death": &"Death"})
+walk_metres_per_second = 0.78

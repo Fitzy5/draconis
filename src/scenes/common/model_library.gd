@@ -11,6 +11,7 @@ const RIG_PLAYER := "Clips" ## Name of the AnimationPlayer the library builds fo
 const SEATED_BONES: Array[String] = ["hips", "upperleg.l", "upperleg.r", "lowerleg.l", "lowerleg.r", "foot.l",
 	"foot.r", "toes.l", "toes.r"]
 const LOOPED: Array[StringName] = [UnitLook.CLIP_IDLE, UnitLook.CLIP_WALK]
+const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5} ## See _move_by_code.
 
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
 
@@ -260,6 +261,7 @@ class UnitModel:
 	var _players: Array[AnimationPlayer] = []
 	var _names: Array[Dictionary] = [] # per player: CLIP_ id -> animation name
 	var _tween: Tween
+	var _speed := 1.0
 
 	func add_player(player: AnimationPlayer, names: Dictionary[StringName, StringName]) -> void:
 		if player == null:
@@ -275,8 +277,18 @@ class UnitModel:
 				return true
 		return false
 
-	func play(clip: StringName) -> void:
+	## Seconds a CLIP_ id takes at speed 1: the pack clip's length, else that of the move by code.
+	func clip_length(clip: StringName) -> float:
+		for i in _players.size():
+			var animation: StringName = _names[i].get(clip, &"")
+			if _players[i].has_animation(animation):
+				return _players[i].get_animation(animation).length
+		return CODE_SECONDS.get(clip, 0.5)
+
+	## `speed` hurries the clip, except one that is also the idle (a rider sitting, a dragon flying).
+	func play(clip: StringName, speed := 1.0) -> void:
 		current = clip
+		_speed = speed
 		if not is_inside_tree():
 			return # _ready() starts it
 		if _tween != null:
@@ -288,13 +300,15 @@ class UnitModel:
 			var animation: StringName = _names[i].get(clip, &"")
 			if _players[i].has_animation(animation):
 				_players[i].stop()
-				_players[i].play(animation)
+				_players[i].play(animation, -1.0,
+					1.0 if clip == UnitLook.CLIP_WALK and animation == _names[i].get(UnitLook.CLIP_IDLE, &"") else speed)
 				played = true
 		if not played:
 			_move_by_code(clip)
+			_tween.set_speed_scale(speed)
 
 	func _ready() -> void:
-		play(current)
+		play(current, _speed)
 
 	func _on_finished(_animation: StringName, player: AnimationPlayer) -> void:
 		if current != UnitLook.CLIP_DEATH and player == _players[0]:
