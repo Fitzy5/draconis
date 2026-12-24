@@ -2,7 +2,7 @@ class_name OverworldView
 extends Node3D
 ## Draws an OverworldState in 3D: one coloured tile per terrain with trees, rocks and water on it
 ## (TerrainDressing), a placeholder model per map object and the commander on a horse for the party
-## (PrimitiveModels, M13-T3). It only displays state; all rules stay in OverworldState.
+## (ModelLibrary, M15-T2). It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
 ## The party and the objects stand at their float positions (free movement, M13-T2).
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
@@ -54,8 +54,8 @@ const THREAT_COLORS: Dictionary[StringName, Color] = {
 	PowerRating.THREAT_WEAK: Color(0.25, 0.8, 0.3), PowerRating.THREAT_EVEN: Color(0.98, 0.85, 0.2),
 	PowerRating.THREAT_STRONG: Color(0.98, 0.5, 0.1), PowerRating.THREAT_DEADLY: Color(0.85, 0.1, 0.1),
 }
-const CASTLE_SCALE := 1.8 ## The red castle is the base's keep, larger, until it has its own model (M16-T3).
 const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads from the map camera.
+const BIG_UNIT_GROWTH := 0.25 ## Extra size per footprint tile, so a dragon reads bigger than a goblin.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
@@ -122,7 +122,8 @@ func show_state(new_state: OverworldState) -> void:
 	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
-	_rider = PrimitiveModels.rider()
+	_rider = ModelLibrary.unit(&"commander")
+	_rider.scale = Vector3.ONE * GROUP_UNIT_SCALE
 	_party_marker.add_child(_rider)
 	_party_marker.add_child(PrimitiveModels.base_ring(PrimitiveModels.PLAYER_BLUE, 0.48))
 	_party_marker.position = _stand_at(state.party_pos)
@@ -150,28 +151,18 @@ func refresh_objects() -> void:
 ## The model of one map object.
 func _make_object(entry: Dictionary) -> Node3D:
 	match entry["type"]:
-		Ids.OBJECT_RESOURCE_PILE:
-			return PrimitiveModels.pile(entry["resource"])
 		Ids.OBJECT_ENEMY_GROUP:
 			return _make_enemy_group(EnemyArmy.ids_from(entry))
-		Ids.OBJECT_DUNGEON_ENTRANCE:
-			return PrimitiveModels.cave()
-		Ids.OBJECT_CARD_PICKUP:
-			return PrimitiveModels.card_pedestal()
-		Ids.OBJECT_GEAR_CHEST:
-			return PrimitiveModels.chest()
 		Ids.OBJECT_RED_CASTLE:
-			return _make_castle()
+			return _make_castle(entry)
 		_:
-			return PrimitiveModels.keep()
+			return ModelLibrary.object(entry)
 
 
-func _make_castle() -> Node3D:
+func _make_castle(entry: Dictionary) -> Node3D:
 	var castle := Node3D.new()
 	castle.name = "RedCastle"
-	var keep := PrimitiveModels.keep()
-	keep.scale *= CASTLE_SCALE
-	castle.add_child(keep)
+	castle.add_child(ModelLibrary.object(entry))
 	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.2))
 	return castle
 
@@ -191,8 +182,9 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 	var color: Color = PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat]
 	var group := Node3D.new()
 	group.name = "EnemyGroup"
-	var figure := PrimitiveModels.unit(strongest)
-	figure.scale *= GROUP_UNIT_SCALE
+	var figure := ModelLibrary.unit(strongest)
+	var footprint: int = (content.units.get_by_id(strongest) as UnitTypeData).size
+	figure.scale *= GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1))
 	group.add_child(figure)
 	group.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
 	var flag := PrimitiveModels.flag(color)
@@ -216,7 +208,12 @@ static func threat_of(enemy_ids: Array, content: Content, game: GameState) -> St
 func _process(delta: float) -> void:
 	if _rider == null or not is_instance_valid(_rider):
 		return
-	if _move_tween != null and _move_tween.is_running():
+	var walking := _move_tween != null and _move_tween.is_running()
+	var clip := UnitLook.CLIP_WALK if walking else UnitLook.CLIP_IDLE
+	var commander := _rider as ModelLibrary.UnitModel
+	if commander.current != clip:
+		commander.play(clip)
+	if walking:
 		_walk_time += delta
 		_rider.position.y = absf(sin(_walk_time * BOB_SPEED)) * BOB_HEIGHT
 		var step := _party_marker.position - _last_marker_pos
