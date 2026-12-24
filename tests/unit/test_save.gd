@@ -89,6 +89,9 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.spell_power = 4
 	game.commander.knowledge = 3
 	game.commander.current_hp = 271
+	# Two level-up offers not picked yet (M12-T1).
+	game.commander.pending_offers = [[&"mend", &"haste", &"sunder"] as Array[StringName],
+		[&"dread", &"mend", &"slow"] as Array[StringName]]
 	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
 	world.add_resource(Ids.RESOURCE_GOLD, 180)
 	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
@@ -153,6 +156,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
 		original.commander.knowledge, original.commander.current_hp], "commander")
+	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
 	# Recruiting (M12-T3).
 	assert_eq(loaded.recruiting.available, original.recruiting.available, "creatures for sale")
 	assert_eq(loaded.recruiting.last_growth_day, original.recruiting.last_growth_day, "last growth day")

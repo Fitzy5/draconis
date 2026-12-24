@@ -118,6 +118,17 @@ extends Resource
 @export var auto_loss_min: float = 0.0
 @export var auto_loss_max: float = 0.0 ## Below 1, so the winner always has somebody left.
 
+@export_group("Levels (phase 2)")
+## Commander XP and level-up offers (ROADMAP 4b.4.11, HeroProgression, M12-T1). HP per level is commander_hp_per_level.
+@export var xp_power_divisor: float = 0.0 ## XP for a victory = power of the enemy creatures killed / this.
+@export var xp_level_base: int = 0 ## XP from level L to L + 1 = this * L * (L + 1) / 2.
+@export var spell_power_per_odd_level: int = 0 ## SP gained on reaching level 3, 5, 7, ...
+@export var knowledge_per_even_level: int = 0 ## KN gained on reaching level 2, 4, 6, ...
+@export var offer_card_count: int = 0 ## Different cards in one level-up offer.
+@export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
+## Rarity -> weight in an offer (common 60, uncommon 30, rare 10). Every one of Ids.RARITIES needs one.
+@export var offer_rarity_weights: Dictionary[StringName, int] = {}
+
 @export_group("Recruiting (phase 2)")
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
@@ -259,6 +270,20 @@ func validate() -> PackedStringArray:
 	if auto_loss_min < 0.0 or auto_loss_min > auto_loss_max or auto_loss_max <= 0.0 or auto_loss_max >= 1.0:
 		problems.append("auto losses need 0 <= auto_loss_min <= auto_loss_max, and auto_loss_max between 0 and 1 (got %s, %s)"
 			% [auto_loss_min, auto_loss_max])
+	if xp_power_divisor <= 0.0:
+		problems.append("xp_power_divisor must be above 0 (got %s)" % xp_power_divisor)
+	for field in ["xp_level_base", "offer_card_count", "offer_tier_step"]:
+		if int(get(field)) < 1:
+			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
+	for field in ["spell_power_per_odd_level", "knowledge_per_even_level"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	for rarity: StringName in Ids.RARITIES:
+		if offer_rarity_weights.get(rarity, 0) < 1:
+			problems.append("offer_rarity_weights: %s needs a weight of at least 1" % rarity)
+	for rarity: StringName in offer_rarity_weights:
+		if not Ids.RARITIES.has(rarity):
+			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	if terrain_costs.is_empty():

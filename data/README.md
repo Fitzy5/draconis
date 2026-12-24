@@ -325,7 +325,7 @@ them, the v1 battle ignores them; each defaults to 0 = not used.
 | `duration_turns` | duration in the affected stack's own turns. 0 = `duration_rounds` | `modify_stat` needs one of the two; `modify_initiative` and `damage_pct` need `duration_turns` | M10-T4 (done) |
 | `area_size` | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` | M10-T4 (done) |
 | `chain_count`, `chain_percent` | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither | M10-T4 (done) |
-| `rarity` (cards) | `common`, `uncommon`, `rare` (offer weights) | | M12-T1 (format) / M10-T8 (values) |
+| `rarity` (cards) | how often level-up offers show the card: `common`, `uncommon` or `rare` (weights in `offer_rarity_weights`); values are [PLACEHOLDER] | `Ids.RARITIES`, default `common` | M12-T1 (done) |
 | `uses_per_battle` (abilities) | times one stack can use it in one battle | at least 1, default 1 | M10-T5 (done) |
 | `per_creature` (abilities) | X per living creature; 0 = a champion's ability | 0 or more; needs an `amount` | M10-T5 (done) |
 
@@ -399,7 +399,7 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T5 (done) | `ability_sp_cap` (5) |
 | M10-T7 (done) | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 (done) | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
-| M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
+| M12-T1 (done) | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 (done) | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 (done) | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2); v1 `terrain_costs` gains `road` = 1 so v1 tile movement still loads the map. `food_per_stack_per_day` moves to M14-T1 (4b.4.10) |
 
