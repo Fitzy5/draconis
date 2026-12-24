@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=13 format=3]
+[gd_resource type="Theme" load_steps=14 format=3]
 
 [ext_resource type="FontFile" path="res://art/fonts/aileron-regular.woff" id="regular"]
 [ext_resource type="FontFile" path="res://art/fonts/aileron-bold.woff" id="bold"]
@@ -25,6 +25,19 @@ content_margin_top = 6.0
 content_margin_right = 10.0
 content_margin_bottom = 6.0
 bg_color = Color(1, 1, 1, 0.06)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="card"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+bg_color = Color(0.16, 0.15, 0.2, 0.96)
+border_width_left = 3
+border_color = Color(0.83, 0.69, 0.36, 0.8)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -170,6 +183,11 @@ Button/styles/hover = SubResource("hover")
 Button/styles/normal = SubResource("normal")
 Button/styles/pressed = SubResource("pressed")
 Label/colors/font_color = Color(0.93, 0.92, 0.89, 1)
+CardCost/base_type = &"Label"
+CardCost/colors/font_color = Color(0.83, 0.69, 0.36, 1)
+CardCost/fonts/font = ExtResource("bold")
+CardFace/base_type = &"PanelContainer"
+CardFace/styles/panel = SubResource("card")
 MutedLabel/base_type = &"Label"
 MutedLabel/colors/font_color = Color(0.68, 0.69, 0.74, 1)
 PanelContainer/styles/panel = SubResource("panel")
