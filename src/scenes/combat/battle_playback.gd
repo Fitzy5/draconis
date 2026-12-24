@@ -72,6 +72,7 @@ var _current: Step
 var _elapsed := 0.0
 var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the card or ability being added.
 var _sharing := false
+var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
 
 
 func setup(grid_view: BattleGridView) -> void:
@@ -89,6 +90,7 @@ func reset(new_state: BattleState) -> void:
 	_current = null
 	_shared.clear()
 	_sharing = false
+	_blows.clear()
 
 
 ## Queues an event of the state. It plays now when nothing else does.
@@ -217,6 +219,9 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 			field.place_unit(event["unit_id"], event["path"].back())
 		BattleTiming.SHOT:
 			field.spend_shot(event["unit_id"])
+			_blows[event["target_id"]] = event
+		BattleTiming.STRIKE, BattleTiming.RETALIATION:
+			_blows[event["target_id"]] = event
 		BattleTiming.HIT, BattleTiming.HEAL:
 			field.show_total_hp(event["unit_id"], event["hp"])
 		BattleTiming.SPLIT:
@@ -225,12 +230,30 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 
 func _show_number(kind: StringName, event: Dictionary) -> void:
 	match kind:
+		BattleTiming.RETALIATION:
+			field.show_floating_text(event["unit_id"], "Counter!", BattleGridView.COUNTER_COLOR,
+				BattleGridView.FLOAT_FONT_SIZE, 0.6)
 		BattleTiming.HIT:
-			field.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)
+			_show_damage(event)
 		BattleTiming.HEAL:
 			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 		BattleTiming.SPLIT:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
+
+
+## A critical hit's number is bigger, gold and shouted; a retaliation's is orange.
+func _show_damage(event: Dictionary) -> void:
+	var unit_id: int = event["unit_id"]
+	var blow: Dictionary = _blows.get(unit_id, {})
+	_blows.erase(unit_id)
+	if blow.get("crit", false):
+		field.show_floating_text(unit_id, "%d!" % event["amount"], BattleGridView.CRIT_COLOR,
+			BattleGridView.CRIT_FONT_SIZE)
+		return
+	var color := BattleGridView.DAMAGE_COLOR
+	if blow.get("type") == BattleState.EVENT_RETALIATED:
+		color = BattleGridView.COUNTER_COLOR
+	field.show_floating_text(unit_id, str(event["amount"]), color)
 
 
 ## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.
@@ -240,9 +263,9 @@ func _animate(kind: StringName, event: Dictionary) -> Tween:
 		BattleTiming.WALK:
 			return field.play_walk(unit_id, event["path"])
 		BattleTiming.STRIKE, BattleTiming.RETALIATION:
-			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind))
+			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
 		BattleTiming.SHOT:
-			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind))
+			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
 		BattleTiming.CAST:
 			return field.play_cast(unit_id, timing.get_length(kind))
 		BattleTiming.HIT:

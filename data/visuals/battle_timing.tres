@@ -30,6 +30,9 @@ limits = Dictionary[StringName, float]({
 })
 walk_clip_rate = 3.5
 walk_max_per_tile = 0.55
+contact_max = 0.45
+draw_max = 0.4
+flight_max = 0.6
 recover = 0.15
 float_text = 1.1
 enemy_delay = 0.45

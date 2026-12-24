@@ -8,3 +8,5 @@ id = &"dragon"
 model = "res://art/models/creatures/Dragon.fbx"
 scale = 0.36
 clips = Dictionary[StringName, StringName]({&"idle": &"DragonArmature|Dragon_Flying", &"walk": &"DragonArmature|Dragon_Flying", &"attack": &"DragonArmature|Dragon_Attack", &"hit": &"DragonArmature|Dragon_Hit", &"death": &"DragonArmature|Dragon_Death"})
+strike_at = 0.5
+hit_effect = "res://src/scenes/combat/effects/hit_fire.tscn"

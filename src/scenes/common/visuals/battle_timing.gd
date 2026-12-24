@@ -23,6 +23,10 @@ const KINDS: Array[StringName] = [WALK, STRIKE, SHOT, RETALIATION, CAST, HIT, HE
 @export var walk_clip_rate: float = 3.5
 ## ... nor more than this. The clip then plays at whatever speed keeps its feet on the ground.
 @export var walk_max_per_tile: float = 0.55
+## An attack clip is sped up so that its blow or shot comes at most this long after it starts ...
+@export var contact_max: float = 0.45
+@export var draw_max: float = 0.4 ## ... a bow is drawn at most this long ...
+@export var flight_max: float = 0.6 ## ... and a shot flies at most this long.
 @export var recover: float = 0.15 ## A striker going back to its place, while the hit plays.
 @export var float_text: float = 1.1 ## A number rising and fading over a unit. Nothing waits for it.
 @export var enemy_delay: float = 0.45 ## Pause before each enemy order, so it can be followed.

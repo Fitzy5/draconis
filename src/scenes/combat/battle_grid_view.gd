@@ -41,7 +41,15 @@ const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
-const PROJECTILE_COLOR := Color(1.0, 0.92, 0.55)
+const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
+const CRIT_COLOR := Color(1.0, 0.82, 0.15) ## The number of a critical hit.
+const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## Retaliation: the word and the number.
+const FLOAT_FONT_SIZE := 128
+const CRIT_FONT_SIZE := 190
+const CRIT_EFFECT_SCALE := 1.5
+const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
+const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
+const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
 const FLOAT_RISE := 1.5
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
@@ -439,50 +447,96 @@ func _ground_speed(unit_id: int) -> float:
 	return look.walk_metres_per_second * model_scale(type.size) if look != null else 0.0
 
 
-## Leans towards the target. The tween ends when the blow lands; going back does not hold anything up.
-func play_strike(unit_id: int, target_id: int, seconds: float) -> Tween:
+## The attack clip and a lean towards the target (M18-T6). The tween ends when the blow lands, and what it looks like
+## appears there; the rest of the swing and the way back hold nothing up.
+func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) -> Tween:
 	if not unit_nodes.has(unit_id) or not unit_nodes.has(target_id):
 		return null
-	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	var attack := UnitVisual.of(state.stacks[unit_id].type)
+	var model := get_model(unit_id)
+	var clip := attack.melee_clip(model)
+	var length := model.clip_length(clip)
+	var rate := maxf(1.0, attack.strike_at(clip) * length / timing.contact_max)
+	var contact := maxf(attack.strike_at(clip) * length / rate, seconds)
 	var tween := _new_pose(unit_id)
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
 	var rest := body.position
 	var direction := unit_nodes[unit_id].position.direction_to(unit_nodes[target_id].position)
+	var lunge := LUNGE * (CLIP_LUNGE if model.has_clip(clip) and attack.type.id != &"commander" else 1.0)
 	_turn(unit_id, _yaw_towards(unit_nodes[unit_id].position, unit_nodes[target_id].position))
-	tween.tween_property(body, "position", rest + direction * LUNGE, seconds) \
+	model.play(clip, rate)
+	tween.tween_property(body, "position", rest + direction * lunge, contact) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.finished.connect(func() -> void:
+		_land(attack, unit_id, target_id, crit)
 		var back := body.create_tween()
 		back.tween_property(body, "position", rest, timing.recover)
 		_poses[unit_id] = back
-		_turn(unit_id, home_yaw(unit_id), timing.recover))
+		_turn(unit_id, home_yaw(unit_id), maxf(length / rate - contact, timing.recover)))
 	return tween
 
 
-## A shot flying from one unit to another. The tween ends when it lands.
-func play_shot(from_id: int, to_id: int, seconds: float) -> Tween:
+## What a melee blow looks like where it lands.
+func _land(attack: UnitVisual, unit_id: int, target_id: int, crit: bool) -> void:
+	var at := _chest(target_id)
+	var size := CRIT_EFFECT_SCALE if crit else 1.0
+	for i in attack.strikes():
+		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1)
+	if attack.type.has_trait(Ids.TRAIT_MULTI_STRIKE):
+		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0))
+	if crit:
+		_spawn_effect(UnitVisual.CRIT_EFFECT, at)
+
+
+## Draws, lets go and flies (M18-T6): an arrow on its curve, a fire ball or a bolt. The tween ends when it lands.
+func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween:
 	if not unit_nodes.has(from_id) or not unit_nodes.has(to_id):
 		return null
-	var node := MeshInstance3D.new()
+	var attack := UnitVisual.of(state.stacks[from_id].type)
+	var model := get_model(from_id)
+	var look := attack.projectile()
+	var node := PROJECTILE_SCENE.instantiate() as Projectile
 	node.name = "Projectile_%d_%d" % [from_id, _effects_root.get_child_count()]
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.22
-	mesh.height = 0.44
-	node.mesh = mesh
-	node.material_override = _flat_material(PROJECTILE_COLOR)
+	node.setup(look, _chest(from_id), _chest(to_id))
 	_effects_root.add_child(node)
 	_projectiles.append(node)
-	var from := _chest(from_id)
-	var to := _chest(to_id)
-	_turn(from_id, _yaw_towards(from, to))
-	node.position = from
-	var rise := 0.18 * from.distance_to(to)
-	var tween := node.create_tween()
-	tween.tween_method(func(t: float) -> void:
-		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * rise, 0.0), 0.0, 1.0, seconds)
+	_turn(from_id, _yaw_towards(node.from, node.to))
+	var tween := _new_pose(from_id)
+	if model.has_clip(UnitLook.CLIP_ATTACK_DRAW):
+		var draw_length := model.clip_length(UnitLook.CLIP_ATTACK_DRAW)
+		var draw := minf(draw_length, timing.draw_max)
+		model.play(UnitLook.CLIP_ATTACK_DRAW, draw_length / draw)
+		tween.tween_interval(draw)
+	var release := attack.strike_at(UnitLook.CLIP_ATTACK) * model.clip_length(UnitLook.CLIP_ATTACK)
+	var rate := maxf(1.0, release / timing.contact_max)
+	tween.tween_callback(model.play.bind(UnitLook.CLIP_ATTACK, rate))
+	tween.tween_interval(release / rate)
+	tween.tween_callback(node.launch)
+	tween.tween_method(node.place, 0.0, 1.0, node.flight_seconds(seconds * 0.5, timing.flight_max))
 	tween.finished.connect(func() -> void:
-		clear_projectiles()
+		if look != null:
+			_spawn_effect(look.burst, node.to, CRIT_EFFECT_SCALE if crit else 1.0)
+		if crit:
+			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to)
+		_projectiles.erase(node)
+		node.queue_free()
 		_turn(from_id, home_yaw(from_id), timing.recover))
 	return tween
+
+
+func _spawn_effect(path: String, at: Vector3, size := 1.0, delay := 0.0, mirrored := false) -> void:
+	if path == "":
+		return
+	if delay > 0.0:
+		var wait := _effects_root.create_tween()
+		wait.tween_interval(delay)
+		wait.tween_callback(_spawn_effect.bind(path, at, size, 0.0, mirrored))
+		return
+	var effect := (load(path) as PackedScene).instantiate() as HitEffect
+	effect.mirrored = mirrored
+	effect.position = at
+	effect.scale = Vector3.ONE * size
+	_effects_root.add_child(effect)
 
 
 func play_hit(unit_id: int) -> Tween:
@@ -691,11 +745,12 @@ func clear_highlights() -> void:
 
 
 ## Shows a number rising and fading above a unit, then frees it.
-func show_floating_text(unit_id: int, text: String, color: Color) -> Label3D:
+func show_floating_text(unit_id: int, text: String, color: Color, font_size := FLOAT_FONT_SIZE,
+		lift := 0.0) -> Label3D:
 	var stack: StackState = state.stacks[unit_id]
-	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, 128, color)
+	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, font_size, color)
 	_effects_root.add_child(label)
-	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + 1.2
+	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + 1.2 + lift
 	var start := unit_nodes[unit_id].position + Vector3(0.0, height, 0.0)
 	label.position = start
 	var tween := label.create_tween().set_parallel(true)
@@ -851,7 +906,7 @@ func _add_unit_node(unit_id: int) -> void:
 		visual.add_child(badge)
 
 	if stack.type.is_ranged():
-		var shots := _label("Shots", shots_text(stack.shots_left), 56, PROJECTILE_COLOR)
+		var shots := _label("Shots", shots_text(stack.shots_left), 56, SHOTS_COLOR)
 		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
 		visual.add_child(shots)
 

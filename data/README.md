@@ -271,7 +271,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 |---|---|---|---|
 | `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2 |
-| `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 (arrow), M18-T3 (magic) |
+| `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
