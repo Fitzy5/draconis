@@ -203,9 +203,11 @@ func stop_at_zone(path: PackedVector2Array, zone_centres: PackedVector2Array, ru
 
 ## Stamina for a new day: base + horse + per_mov * clamp(slowest MOV - pivot, -clamp, clamp)
 ## (20 + 10 + 2 * clamp(MOV - 4, -2, 2)). The slowest MOV is the lowest base MOV among the army's creature
-## stacks (champions do not count); with no creature stacks the MOV term is 0.
-static func daily_stamina(army: Army, rules: RulesConfig) -> int:
-	return stamina_for_slowest_mov(army.get_slowest_mov() if army != null else -1, rules)
+## stacks (champions and army items do not count); with no creature stacks the MOV term is 0. The commander's passives
+## (Long March) come on top.
+static func daily_stamina(army: Army, rules: RulesConfig, commander: CommanderState = null) -> int:
+	return stamina_for_slowest_mov(army.get_slowest_mov() if army != null else -1, rules) \
+		+ (commander.get_passive_bonus(Ids.PASSIVE_STAMINA) if commander != null else 0)
 
 
 ## The daily stamina formula for a known slowest MOV (-1 = no creature stacks, MOV term 0).

@@ -34,6 +34,28 @@ static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderSta
 	return commander
 
 
+## What the permanent passives add to one effect (Ids.PASSIVE_EFFECTS). Every rule reads passives through this.
+func get_passive_bonus(effect: StringName) -> int:
+	return passives.get_bonus(effect)
+
+
+## `amount` raised by a percentage passive (Ids.PASSIVE_XP_PCT and the like), not rounded.
+func raise_by_passive(amount: float, effect: StringName) -> float:
+	return amount * (1.0 + get_passive_bonus(effect) / 100.0)
+
+
+## Creature stacks that can be deployed in an arena: the rules' slots, plus passives (Wide Front).
+func get_stack_places(arena: StringName, rules: RulesConfig) -> int:
+	return rules.get_deploy_slots(arena) + get_passive_bonus(Ids.PASSIVE_STACK_PLACES)
+
+
+## Champions that can be deployed in an arena ("hero size", 4d.6): hero_places_start, plus passives (War Band), at
+## most hero_places_max, and at most hero_places_dungeon_max in a dungeon. The commander takes no place.
+func get_hero_places(arena: StringName, rules: RulesConfig) -> int:
+	var places := mini(rules.hero_places_start + get_passive_bonus(Ids.PASSIVE_HERO_PLACES), rules.hero_places_max)
+	return mini(places, rules.hero_places_dungeon_max) if arena == Ids.ARENA_DUNGEON else places
+
+
 ## The card ids to pick from now (the oldest pending offer), or empty when none is pending.
 func get_offer() -> Array[StringName]:
 	var offer: Array[StringName] = []
@@ -48,19 +70,21 @@ func get_max_hp(rules: RulesConfig) -> int:
 
 
 ## Cards in the hand of each of the commander's turns (4b.4.4): commander_start_hand_size, and one more on every
-## `hand_size_level_step`-th level (levels 2, 4, 6, ... [PLACEHOLDER]).
+## `hand_size_level_step`-th level (levels 2, 4, 6, ... [PLACEHOLDER]), plus passives (Quick Mind).
 func get_hand_size(rules: RulesConfig) -> int:
-	return rules.commander_start_hand_size + floori(float(level) / rules.hand_size_level_step)
+	return rules.commander_start_hand_size + floori(float(level) / rules.hand_size_level_step) \
+		+ get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
 
 
 ## The most energy the commander can save up in a battle (4b.4.4): energy_base + floor(KN / energy_per_knowledge).
 func get_max_energy(rules: RulesConfig) -> int:
-	return rules.energy_base + get_start_energy(rules)
+	return rules.energy_base + _knowledge_energy(rules)
 
 
-## Energy a battle starts with, before the first commander turn adds energy_per_turn: floor(KN / energy_per_knowledge).
+## Energy a battle starts with, before the first commander turn adds energy_per_turn: floor(KN / energy_per_knowledge), plus
+## passives (Deep Focus), at most get_max_energy().
 func get_start_energy(rules: RulesConfig) -> int:
-	return floori(float(get_knowledge()) / rules.energy_per_knowledge)
+	return mini(_knowledge_energy(rules) + get_passive_bonus(Ids.PASSIVE_START_ENERGY), get_max_energy(rules))
 
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
@@ -91,18 +115,23 @@ func unequip_gear(slot: StringName, rules: RulesConfig) -> bool:
 
 
 ## The commander as a battle unit: count 1, top_hp = current_hp, side hero. StackState works from its type, so with
-## gear or above level 1 the stack gets its own copy of the stat block: hp = the commander's maximum, and the ATK, DEF
-## and INI of the worn items added. Returns null (and reports an error) for a commander at 0 HP.
+## gear, passives or above level 1 the stack gets its own copy of the stat block: BaseStats.raise, with hp = the
+## commander's maximum. Returns null (and reports an error) for a commander at 0 HP.
 func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
 	if current_hp < 1:
 		push_error("CommanderState.make_battle_stack: the commander is down")
 		return null
-	var definition := gear.raise_commander_type(type)
+	var definition := BaseStats.raise(type, self)
 	var max_hp := get_max_hp(rules)
 	if max_hp != definition.hp:
 		if definition == type:
 			definition = type.duplicate() as UnitTypeData
 		definition.hp = max_hp
 	var stack := StackState.from_type(unit_id, definition, Ids.SIDE_HERO, 1)
+	stack.unraised_type = type
 	stack.top_hp = mini(current_hp, max_hp)
 	return stack
+
+
+func _knowledge_energy(rules: RulesConfig) -> int:
+	return floori(float(get_knowledge()) / rules.energy_per_knowledge)

@@ -368,8 +368,8 @@ class _Reader:
 			for entry: Dictionary in _unit_entries(data, "champions", Ids.UNIT_KIND_CHAMPION):
 				var definition: UnitTypeData = entry["type"]
 				army.add_champion(definition)
-				army.get_champion(definition.id).top_hp = mini(
-					_int(entry["raw"], "hp", definition.hp, 1, entry["where"]), definition.hp)
+				# Capped once the gear is read: an army item can raise the maximum.
+				army.get_champion(definition.id).top_hp = _int(entry["raw"], "hp", definition.hp, 1, entry["where"])
 		else:
 			army.champions = state.army.champions
 		state.army = army
@@ -389,6 +389,8 @@ class _Reader:
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"), state.army)
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
+		for champion in state.army.champions:
+			champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
 		if data.has("pending_offers"):
@@ -412,9 +414,7 @@ class _Reader:
 		var worn := _block(data, "army", "commander.gear")
 		for key: Variant in worn:
 			var type_id := StringName(str(key))
-			var unit := army.find_stack(type_id)
-			if unit == null:
-				unit = army.get_champion(type_id)
+			var unit := army.find_unit(type_id)
 			var item := gear.find_item(StringName(str(worn[key])))
 			if unit == null:
 				errors.append("commander.gear.army: '%s' is not a unit of the army" % key)
@@ -599,7 +599,7 @@ class _Reader:
 				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
 			else:
 				world.party_pos = pos
-		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules), 0.0, "overworld")
+		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules, state.commander), 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")
 		for key: Variant in resources:

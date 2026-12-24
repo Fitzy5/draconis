@@ -50,7 +50,8 @@ func show_army(new_deployment: Deployment) -> void:
 
 ## Updates the cards, the count and the Fight button to the layout.
 func refresh() -> void:
-	summary_label.text = "Deployed %d / %d" % [deployment.get_deployed_count(), deployment.get_slots()]
+	summary_label.text = "Stacks %d / %d    Heroes %d / %d" % [deployment.get_deployed_stacks(),
+		deployment.get_stack_places(), deployment.get_deployed_heroes(), deployment.get_hero_places()]
 	for unit in deployment.get_units():
 		var card := cards[unit.type.id]
 		var reason := deployment.unavailable_reason(unit)
@@ -64,7 +65,8 @@ func refresh() -> void:
 			status.text = "Champion"
 		else:
 			status.text = "× %d" % unit.count
-		card.tooltip_text = "%s\n%d HP" % [unit.type.display_name, unit.get_total_hp()]
+		card.tooltip_text = "%s\n%d HP" % [
+			unit.type.display_name, BaseStats.make_unit(unit, deployment.commander).get_total_hp()]
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0

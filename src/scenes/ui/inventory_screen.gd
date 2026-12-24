@@ -158,7 +158,7 @@ func _commander_value(stat: StringName) -> int:
 		Ids.STAT_KNOWLEDGE:
 			return commander.get_knowledge()
 		_:
-			return int(commander.gear.raise_commander_type(commander.type).get(stat))
+			return int(BaseStats.raise(commander.type, commander).get(stat))
 
 
 func _finish(done: bool, sound: StringName) -> bool:
@@ -200,7 +200,7 @@ func _refresh_equipment() -> void:
 			slot_box.add_child(_make_gear_slot(slot))
 		equipment_note.text = "A banner helps the whole army."
 	else:
-		var type := game.commander.gear.raise_army_type(hero.type)
+		var type := BaseStats.raise(hero.type, game.commander)
 		stats.append("HP %d / %d" % [hero.get_total_hp(), type.hp])
 		for stat in Ids.GEAR_ARMY_STATS:
 			stats.append("%s %d" % [STAT_NAMES[stat], type.get(stat)])

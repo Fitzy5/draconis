@@ -367,6 +367,7 @@ func attach_overworld(view: OverworldView) -> void:
 		return
 	view.rules = get_content().rules
 	view.army = game.army
+	view.commander = game.commander
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))

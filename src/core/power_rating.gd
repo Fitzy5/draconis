@@ -10,7 +10,8 @@ extends RefCounted
 ##   commander      = creature_power of its stat block * current_hp / type.hp     (ATK, DEF, INI and HP gear included)
 ##   hero_bonus     = sp_kn_w * (SP + KN) + level_w * level + tier_w * (average card tier - 1)
 ##   army_power     = (sum stack_power + sum champion_power) * (1 + hero_bonus) + commander unit power
-## The banner (4c.5.4) counts in the ATK, DEF and INI of every stack and champion of the player: pass the commander's gear.
+## Items, banner and passives count: army_power rates the player's units with their raised stats (BaseStats), and in a
+## battle they already have them. Of the champions only the strongest that fit the hero places count (4d.6).
 
 const THREAT_WEAK := &"weak"
 const THREAT_EVEN := &"even"
@@ -35,40 +36,40 @@ static func creature_power(definition: UnitTypeData, rules: RulesConfig) -> int:
 	return roundi(rules.power_scale * sqrt(offense * defense) * ability_f)
 
 
-## Power of a stack, scaled by its total HP (so a wounded stack counts less). 0 when dead. `gear` is the player's, for
-## the banner; null for enemies.
-static func stack_power(stack: StackState, rules: RulesConfig, gear: GearState = null) -> float:
+## Power of a stack as it is, scaled by its total HP (so a wounded stack counts less). 0 when dead.
+static func stack_power(stack: StackState, rules: RulesConfig) -> float:
 	if stack == null or stack.type == null:
 		push_error("PowerRating.stack_power: needs a stack with a unit type")
 		return 0.0
 	if stack.is_dead():
 		return 0.0
-	var definition := stack.type if gear == null else gear.raise_army_type(stack.type)
-	return creature_power(definition, rules) * float(stack.get_total_hp()) / float(stack.type.hp)
+	return creature_power(stack.type, rules) * float(stack.get_total_hp()) / float(stack.type.hp)
 
 
 ## Power of a champion with `slotted_cards` cards in its slots (a wounded champion counts less).
-static func champion_power(champion: StackState, slotted_cards: int, rules: RulesConfig,
-		gear: GearState = null) -> float:
+static func champion_power(champion: StackState, slotted_cards: int, rules: RulesConfig) -> float:
 	if slotted_cards < 0:
 		push_error("PowerRating.champion_power: slotted_cards must not be negative (got %d)" % slotted_cards)
 		return 0.0
 	if champion == null or rules == null:
 		push_error("PowerRating.champion_power: needs a champion and rules")
 		return 0.0
-	return stack_power(champion, rules, gear) * (1.0 + rules.power_champion_slot_weight * slotted_cards)
+	return stack_power(champion, rules) * (1.0 + rules.power_champion_slot_weight * slotted_cards)
 
 
 ## The commander's own unit power: creature formula on its stat block, scaled by current_hp / type.hp
 ## (so levels and gear that raise max HP add power once healed, and a hurt commander counts less). 0 at 0 HP.
-static func commander_power(commander: CommanderState, rules: RulesConfig) -> float:
+## `hp` replaces current_hp during a battle, where the commander's HP is in its stack.
+static func commander_power(commander: CommanderState, rules: RulesConfig, hp: int = -1) -> float:
 	if commander == null or commander.type == null:
 		push_error("PowerRating.commander_power: needs a commander with a stat block")
 		return 0.0
-	if commander.current_hp <= 0:
+	if hp < 0:
+		hp = commander.current_hp
+	if hp <= 0:
 		return 0.0
-	return creature_power(commander.gear.raise_commander_type(commander.type), rules) \
-		* float(commander.current_hp) / float(commander.type.hp)
+	return creature_power(BaseStats.raise(commander.type, commander), rules) \
+		* float(hp) / float(commander.type.hp)
 
 
 ## The multiplier bonus the commander's skills and deck give the army. A tier below 1 (an empty deck)
@@ -82,23 +83,33 @@ static func hero_bonus(commander: CommanderState, average_card_tier: float, rule
 		+ rules.hero_bonus_tier_weight * maxf(0.0, average_card_tier - 1.0)
 
 
-## Whole player army. `slotted_by_champion`: champion type id -> number of slotted cards (missing = 0).
+## Whole player army, for a battle in `arena`: every stack, and the strongest champions that fit the hero places there.
+## `slotted_by_champion`: champion type id -> number of slotted cards (missing = 0).
 static func army_power(army: Army, commander: CommanderState, average_card_tier: float,
-		slotted_by_champion: Dictionary[StringName, int], rules: RulesConfig) -> float:
+		slotted_by_champion: Dictionary[StringName, int], rules: RulesConfig,
+		arena: StringName = Ids.ARENA_OVERWORLD) -> float:
 	if army == null or commander == null or rules == null:
 		push_error("PowerRating.army_power: needs an army, a commander and rules")
 		return 0.0
-	var units := stacks_power(army.stacks, rules, commander.gear)
+	var units := 0.0
+	for stack in army.stacks:
+		units += stack_power(BaseStats.make_unit(stack, commander), rules)
+	var heroes: Array[float] = []
 	for champion in army.champions:
-		units += champion_power(champion, int(slotted_by_champion.get(champion.type.id, 0)), rules, commander.gear)
+		heroes.append(champion_power(BaseStats.make_unit(champion, commander),
+			int(slotted_by_champion.get(champion.type.id, 0)), rules))
+	heroes.sort()
+	heroes.reverse()
+	for power: float in heroes.slice(0, commander.get_hero_places(arena, rules)):
+		units += power
 	return units * (1.0 + hero_bonus(commander, average_card_tier, rules)) + commander_power(commander, rules)
 
 
 ## Sum of stack_power for a list of stacks (an enemy group has no commander).
-static func stacks_power(stacks: Array[StackState], rules: RulesConfig, gear: GearState = null) -> float:
+static func stacks_power(stacks: Array[StackState], rules: RulesConfig) -> float:
 	var total := 0.0
 	for stack in stacks:
-		total += stack_power(stack, rules, gear)
+		total += stack_power(stack, rules)
 	return total
 
 

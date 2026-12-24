@@ -279,7 +279,7 @@ class View:
 	var foes: Array[StackState] = []
 	var _attack_values: Dictionary[Vector3i, float] = {}
 	var _threats: Dictionary[int, float] = {}
-	var _power_per_hp: Dictionary[StringName, float] = {}
+	var _power_per_hp: Dictionary[UnitTypeData, float] = {} ## By stat block: the player's may be raised.
 
 	func _init(new_battle: BattleState, new_user: StackState) -> void:
 		battle = new_battle
@@ -305,9 +305,9 @@ class View:
 
 	## Power of `amount` HP taken off (or given back to) a stack.
 	func hp_value(stack: StackState, amount: float) -> float:
-		if not _power_per_hp.has(stack.type.id):
-			_power_per_hp[stack.type.id] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
-		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type.id]
+		if not _power_per_hp.has(stack.type):
+			_power_per_hp[stack.type] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
+		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type]
 
 	## One attack of the user on `foe` from `distance`, retaliation included.
 	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool) -> float:
@@ -396,7 +396,7 @@ class View:
 		var total := 0.0
 		for stack: StackState in _targets(definition, target_id):
 			if definition.effect == Ids.EFFECT_HEAL:
-				var amount := BattleCards.scaled_amount(definition, power)
+				var amount := BattleCards.heal_amount(battle, definition, power, stack.side)
 				var missing := stack.start_count * stack.type.hp - stack.get_total_hp()
 				if missing >= amount or not no_waste:
 					total += mini(missing, amount) * hp_value(stack, 1.0)

@@ -10,12 +10,13 @@ extends RefCounted
 ## quitting cannot reroll it. Two levels at once store two offers, picked one after the other.
 
 
-## XP for a victory in which creatures worth `killed_power` died (rounded).
-static func xp_for_victory(killed_power: float, rules: RulesConfig) -> int:
+## XP for a victory in which creatures worth `killed_power` died (rounded), with the commander's passives (Quick Learner).
+static func xp_for_victory(killed_power: float, rules: RulesConfig, commander: CommanderState = null) -> int:
 	if rules == null or rules.xp_power_divisor <= 0.0 or killed_power < 0.0:
 		push_error("HeroProgression.xp_for_victory: needs a power of 0 or more and rules with xp_power_divisor above 0")
 		return 0
-	return roundi(killed_power / rules.xp_power_divisor)
+	var amount := killed_power / rules.xp_power_divisor
+	return roundi(amount if commander == null else commander.raise_by_passive(amount, Ids.PASSIVE_XP_PCT))
 
 
 ## Total XP needed to reach `level` (level 1 needs 0): the steps from every level before it added up,
