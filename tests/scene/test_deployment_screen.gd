@@ -77,7 +77,7 @@ func test_dragging_three_stacks_in_and_fighting_starts_that_battle() -> void:
 	_drag(_card_point(&"bowman"), _screen(Vector2i(0, 3)))
 	_drag(_card_point(&"acolyte"), _screen(Vector2i(1, 9)))
 	assert_eq(_view.deployment.get_deployed_count(), 3)
-	assert_eq(_view.army_panel.summary_label.text, "Deployed 3 / 5")
+	assert_eq(_view.army_panel.summary_label.text, "Stacks 3 / 5    Heroes 0 / 1")
 	watch_signals(_view)
 	_view.army_panel.fight_button.pressed.emit()
 	assert_signal_emitted(_view, "battle_ready")
@@ -107,13 +107,13 @@ func test_illegal_drops_are_refused_and_explained() -> void:
 	assert_eq(_view.deployment.get_anchor(swords), Vector2i(2, 4), "a refused move leaves it in place")
 
 
-func test_only_as_many_units_as_there_are_slots() -> void:
-	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"knight", &"archer"]
+func test_only_as_many_heroes_as_there_are_places() -> void:
+	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"knight"]
 	for i in ids.size():
 		assert_true(_view.place(_unit(ids[i]), Vector2i(2, i)))
 	assert_false(_view.place(_unit(&"mage"), Vector2i(2, 8)))
-	assert_string_contains(_view.army_panel.message_label.text, "Only 5 units")
-	assert_true(_view.place(_unit(&"archer"), Vector2i(2, 9)), "a deployed unit can still move")
+	assert_string_contains(_view.army_panel.message_label.text, "Only 1 hero can")
+	assert_true(_view.place(_unit(&"knight"), Vector2i(2, 9)), "a deployed unit can still move")
 
 
 func test_units_move_and_come_back_off_the_field() -> void:
@@ -164,5 +164,5 @@ func test_scene_opened_alone_shows_the_first_fight_in_both_arenas() -> void:
 		view.demo_arena = arena
 		add_child_autofree(view)
 		assert_eq(view.deployment.arena, arena)
-		assert_eq(view.deployment.get_slots(), _content.rules.get_deploy_slots(arena))
+		assert_eq(view.deployment.get_stack_places(), _content.rules.get_deploy_slots(arena))
 		assert_gt(view.deployment.enemies.size(), 0)

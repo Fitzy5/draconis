@@ -5,8 +5,8 @@ extends RefCounted
 ## failed request changes nothing; results are ActionResults with events; `event_log` keeps them all and
 ## `event_added` emits them as they happen.
 ##
-## Setup: the commander always fights. The player deploys up to RulesConfig.get_deploy_slots(arena) stacks
-## and champions, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
+## Setup: the commander always fights. The player deploys up to CommanderState.get_stack_places(arena)
+## stacks and get_hero_places(arena) champions, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
 ## cannot fight in a dungeon, on either side. Unit ids: commander 1, then the placements in order, then the
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
@@ -96,6 +96,9 @@ const EVENT_STACK_SPLIT := &"stack_split"
 const AUTO_ANCHOR := Vector2i(-1, -1)
 ## The commander's unit id in every battle.
 const COMMANDER_UNIT_ID := 1
+## In the reason check_setup() gives for too many of one kind.
+const TOO_MANY_STACKS := "stacks deployed"
+const TOO_MANY_HEROES := "heroes deployed"
 ## What a champion's card counts as in a turn, next to CombatAction.MOVE, ATTACK and ABILITY.
 const CARD_USE := &"card"
 
@@ -115,7 +118,7 @@ class Setup:
 	## Top-left tile of the commander inside the deployment zone. AUTO_ANCHOR = the free place closest to the
 	## left edge, then to the middle row, that the placements leave.
 	var commander_anchor := AUTO_ANCHOR
-	var placements: Array[Placement] = [] ## Deployed stacks and champions; at most the arena's slots.
+	var placements: Array[Placement] = [] ## Deployed stacks and champions, each kind within its own places.
 	var enemies: Array[StackState] = [] ## Enemy stacks (copied); placed on the right by BattleState.
 	var blocked_tiles: Array[Vector2i] = []
 	var rng: Rng ## The game's Rng (shared).
@@ -187,7 +190,7 @@ static func check_setup(config: Setup) -> String:
 ## Checks the setup and builds the battle. Refuses (false, push_error, nothing changed) too many placements,
 ## anchors outside the deployment zone (left `deploy_columns` columns), blocked tiles, overlaps, a unit too
 ## big for a dungeon, the same unit twice, dead units, a commander at 0 HP, no enemies, no room, or a second call.
-## Army stacks, champions and enemies are copied; the deployed ones get the commander's banner bonus. Enemies fill the grid from the right edge, each as close to
+## Army stacks, champions and enemies are copied; the deployed ones get their raised stats (BaseStats). Enemies fill the grid from the right edge, each as close to
 ## the right and then to the middle row as it fits, biggest first, never inside the player's zone [PLACEHOLDER].
 ## With a collection, the deck is built last (its shuffle is the only Rng use in setup()).
 func setup(config: Setup) -> bool:
@@ -207,8 +210,7 @@ func setup(config: Setup) -> bool:
 	commander_unit_id = COMMANDER_UNIT_ID
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
-		var unit := placement.source.copy_for_battle()
-		commander.gear.apply_banner(unit)
+		var unit := BaseStats.make_unit(placement.source, commander)
 		commander.skills.apply_to_troop(unit)
 		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
@@ -979,9 +981,8 @@ static func _check_inputs(config: Setup) -> String:
 		if not grid_rect.has_point(tile):
 			return "blocked tile %s is outside the %d x %d grid" % [tile, grid_rect.size.x, grid_rect.size.y]
 
-	var slots := config.rules.get_deploy_slots(config.arena)
-	if config.placements.size() > slots:
-		return "%d units deployed, but only %d fit in a battle here" % [config.placements.size(), slots]
+	var stack_count := 0
+	var hero_count := 0
 	var seen: Dictionary[StringName, bool] = {}
 	for placement: Placement in config.placements:
 		var problem := "a placement has no unit" if placement == null \
@@ -994,6 +995,16 @@ static func _check_inputs(config: Setup) -> String:
 		if seen.has(unit.id):
 			return "%s is deployed twice" % unit.id
 		seen[unit.id] = true
+		if unit.kind == Ids.UNIT_KIND_CHAMPION:
+			hero_count += 1
+		else:
+			stack_count += 1
+	var stack_places := config.commander.get_stack_places(config.arena, config.rules)
+	if stack_count > stack_places:
+		return "%d %s, but only %d fit in a battle here" % [stack_count, TOO_MANY_STACKS, stack_places]
+	var hero_places := config.commander.get_hero_places(config.arena, config.rules)
+	if hero_count > hero_places:
+		return "%d %s, but only %d fit in a battle here" % [hero_count, TOO_MANY_HEROES, hero_places]
 	if config.enemies.is_empty():
 		return "no enemies"
 	for enemy: StackState in config.enemies:

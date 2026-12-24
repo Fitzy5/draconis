@@ -313,7 +313,7 @@ func refresh() -> void:
 	if view == null or view.state == null:
 		return
 	var state := view.state
-	var per_day: int = OverworldNav.daily_stamina(view.army, view.rules) if view.rules != null else int(state.stamina)
+	var per_day: int = OverworldNav.daily_stamina(view.army, view.rules, view.commander) if view.rules != null else int(state.stamina)
 	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
 	end_day_button.text = "Day %d: End Day" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)

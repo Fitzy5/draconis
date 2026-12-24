@@ -17,7 +17,7 @@ extends RefCounted
 ## - damage: round((X + per_sp * power) * resistance), at least min_damage, off the total HP. No roll, crit,
 ##   ATK, DEF or % damage. With chain_count it then hits that many other enemies, nearest to the first one
 ##   first (ties: lower unit id), for chain_percent of the damage.
-## - heal: X + per_sp * power HP; brings back creatures lost in this battle (StackState.heal).
+## - heal: X + per_sp * power HP, more for the player with passives (heal_amount); brings back creatures lost in this battle (StackState.heal).
 ## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
 ##   hand it has now would be wasted) [PLACEHOLDER].
 ## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
@@ -101,7 +101,7 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 		Ids.EFFECT_HEAL:
 			for stack: StackState in _targets(battle, definition, side, target_id):
 				var before := stack.count
-				var restored := stack.heal(scaled_amount(definition, power))
+				var restored := stack.heal(heal_amount(battle, definition, power, side))
 				events.append({"type": BattleState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
 					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
 		Ids.EFFECT_DRAW:
@@ -114,6 +114,15 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 ## X + per_sp * power: HP healed, or damage before resistance.
 static func scaled_amount(definition: EffectData, power: int) -> int:
 	return definition.amount + definition.per_sp * power
+
+
+## HP a heal used by `side` restores on each target: scaled_amount(), raised by the commander's passives (Healing Hands)
+## on the player's side.
+static func heal_amount(battle: BattleState, definition: EffectData, power: int, side: StringName) -> int:
+	var amount := scaled_amount(definition, power)
+	if side != Ids.SIDE_HERO or battle.commander == null:
+		return amount
+	return roundi(battle.commander.raise_by_passive(amount, Ids.PASSIVE_HEALING_PCT))
 
 
 ## Damage each unit would take (unit id -> amount before capping at its HP), in the order it lands. Exact, so

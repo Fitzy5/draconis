@@ -47,6 +47,8 @@ class Loot:
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
 	var gear_ids: Array[StringName] = [] ## Items a dungeon boss gave, already in commander.gear.
+	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
+	var recovered: Dictionary[StringName, int] = {}
 
 
 ## A fresh game: the starter army, champions and commander from the rules (starter_army, starter_champions,
@@ -76,7 +78,7 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		game.overworld.add_resource(resource, map_data.start_resources[resource])
 	if not game._add_starter_army(content):
 		return null
-	game.overworld.stamina = OverworldNav.daily_stamina(game.army, content.rules)
+	game.overworld.stamina = OverworldNav.daily_stamina(game.army, content.rules, game.commander)
 	game.recruiting.setup(content.units)
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
@@ -166,7 +168,7 @@ func visit_base(content: Content) -> bool:
 	if not pending_encounter.is_empty() or get_base_at_party() == -1:
 		return false
 	for champion in army.champions:
-		champion.top_hp = champion.type.hp
+		champion.top_hp = BaseStats.max_hp(champion.type, commander)
 	commander.current_hp = commander.get_max_hp(content.rules)
 	return true
 
@@ -221,6 +223,30 @@ func collect_card(object_id: int, content: Content) -> CardData:
 	collection.add_card(card.id)
 	overworld.remove_object(object_id)
 	return card
+
+
+## Puts an owned army item on a stack or champion of the army (GearState.equip_army): the item it wore goes to the bag,
+## and one that another unit wears moves over. HP on a champion raises only the maximum; losing it caps the current HP
+## at the new one. False (nothing changes) during a battle, for a unit not in the army or an item it cannot wear.
+func equip_army_item(item_id: StringName, type_id: StringName) -> bool:
+	var unit := army.find_unit(type_id)
+	if is_battle_pending() or unit == null or not commander.gear.equip_army(item_id, unit.type):
+		return false
+	_cap_champion_hp()
+	return true
+
+
+## Takes the army item off a unit, with the same HP rule. False during a battle or when it wears none.
+func unequip_army_item(type_id: StringName) -> bool:
+	if is_battle_pending() or not commander.gear.unequip_army(type_id):
+		return false
+	_cap_champion_hp()
+	return true
+
+
+func _cap_champion_hp() -> void:
+	for champion in army.champions:
+		champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
@@ -297,7 +323,8 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 
 
 ## Writes a finished battle back and clears pending_encounter. Every deployed stack gets the count it has
-## left (top creature healed; 0 = the stack is gone from the army) and every deployed champion its HP, at least
+## left, after a win plus those that passives bring back (Field Medic) (top creature healed; 0 = the stack is gone
+## from the army and its item back in the bag) and every deployed champion its HP, at least
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
 ## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
 ## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group or marks the dungeon encounter; then the commander's XP for the
@@ -312,33 +339,47 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		push_error("GameState.apply_battle_result: needs a result and the content")
 		return null
 	var victory := result.outcome == Ids.SIDE_HERO
+	var loot := Loot.new()
 	for type_id: StringName in result.counts_left:
-		if not army.set_creature_count(type_id, result.counts_left[type_id]):
+		var stack := army.find_stack(type_id)
+		if stack == null:
 			push_error("GameState.apply_battle_result: no stack of '%s' in the army" % type_id)
+			continue
+		var left := result.counts_left[type_id]
+		if victory:
+			@warning_ignore("integer_division") # rounded down
+			var recovered := (stack.count - left) * commander.get_passive_bonus(Ids.PASSIVE_RECOVER_PCT) / 100
+			if recovered > 0:
+				loot.recovered[type_id] = recovered
+				left += recovered
+		army.set_creature_count(type_id, left)
+		if left == 0:
+			commander.gear.unequip_army(type_id)
 	for type_id: StringName in result.champion_hp:
 		var champion := army.get_champion(type_id)
 		if champion == null:
 			push_error("GameState.apply_battle_result: no champion '%s' in the army" % type_id)
 			continue
-		champion.top_hp = clampi(result.champion_hp[type_id], 1, champion.type.hp)
+		champion.top_hp = clampi(result.champion_hp[type_id], 1, BaseStats.max_hp(champion.type, commander))
 	commander.current_hp = clampi(result.commander_hp, 1 if victory else 0, commander.get_max_hp(content.rules))
-	var loot := Loot.new()
 	if victory:
-		loot.gold = victory_gold(result, content.rules)
+		loot.gold = victory_gold(result, content.rules, commander)
 		_collect_victory(loot, content)
-		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules)
+		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules, commander)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
 			content.skills)
 	pending_encounter.clear()
 	return loot
 
 
-## Gold a victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded.
-static func victory_gold(result: BattleState.Result, rules: RulesConfig) -> int:
+## Gold a victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded, with the
+## commander's passives (Spoils of War).
+static func victory_gold(result: BattleState.Result, rules: RulesConfig, commander_state: CommanderState = null) -> int:
 	var beaten_cost := 0
 	for enemy: StackState in result.defeated_enemies:
 		beaten_cost += enemy.type.gold_cost * enemy.start_count
-	return roundi(rules.battle_gold_fraction * beaten_cost)
+	var amount := rules.battle_gold_fraction * beaten_cost
+	return roundi(amount if commander_state == null else commander_state.raise_by_passive(amount, Ids.PASSIVE_GOLD_PCT))
 
 
 ## The army of an enemy group or of the red castle (EnemyArmy): one id per creature. Empty when object_id is

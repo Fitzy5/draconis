@@ -15,7 +15,8 @@ class EffectLine:
 	var is_buff: bool
 
 
-## One "name: value" line. `base` is the unmodified value, empty when nothing changes the stat.
+## One "name: value" line. `base` is the unit type's own value, before items, passives and effects; empty when
+## nothing changes the stat.
 class Row:
 	extends RefCounted
 	var label: String
@@ -149,7 +150,7 @@ static func _row(label: String, value: String) -> Row:
 
 static func _stat_row(label: String, stack: StackState, stat: StringName) -> Row:
 	var value := stack.get_stat(stat)
-	var base := stack.get_base_stat(stat)
+	var base := stack.get_unraised_stat(stat)
 	var row := _row(label, str(value))
 	if value != base:
 		row.base = str(base)

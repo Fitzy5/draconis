@@ -101,7 +101,7 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 		var stat := stat_of[banner_id]
 		for stack: StackState in battle.stacks.values():
 			var raised := stack.side == Ids.SIDE_HERO and stack.unit_id != battle.commander_unit_id
-			assert_eq(stack.get_stat(stat) - stack.get_base_stat(stat), item.get_bonus(stat) if raised else 0,
+			assert_eq(stack.get_stat(stat) - stack.get_unraised_stat(stat), item.get_bonus(stat) if raised else 0,
 				"%s on %s, %s" % [banner_id, stack.type.id, stack.side])
 			assert_eq(battle.timeline.get_ini(stack.unit_id), stack.get_stat(Ids.STAT_INI))
 	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 5, "the definitions are untouched")
