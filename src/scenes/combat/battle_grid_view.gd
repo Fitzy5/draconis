@@ -123,6 +123,15 @@ func build(new_state: BattleState) -> void:
 	sync_units()
 
 
+## Adds the node of a unit that joined the battle after build() (a stack that split).
+func add_unit(unit_id: int) -> void:
+	if unit_nodes.has(unit_id):
+		push_error("BattleGridView.add_unit: unit %d is already on the grid" % unit_id)
+		return
+	_add_unit_node(unit_id)
+	sync_units()
+
+
 ## Puts every unit node on its footprint, refreshes the count badges and hides the dead.
 func sync_units() -> void:
 	for unit_id: int in unit_nodes:
@@ -348,65 +357,69 @@ func _build_units() -> void:
 	var ids := state.stacks.keys()
 	ids.sort()
 	for unit_id: int in ids:
-		var stack: StackState = state.stacks[unit_id]
-		var size := stack.type.size
-		var diameter := capsule_diameter(size)
-		var height := diameter * CAPSULE_ASPECT
-		var node := Node3D.new()
-		node.name = "Unit_%d" % unit_id
-		var visual := Node3D.new()
-		visual.name = "Visual"
-		node.add_child(visual)
-		var color := _unit_color(stack)
+		_add_unit_node(unit_id)
 
-		var plate := MeshInstance3D.new()
-		plate.name = "Base"
-		var plate_mesh := BoxMesh.new()
-		plate_mesh.size = Vector3(BASE_FILL * size * TILE, 0.02, BASE_FILL * size * TILE)
-		plate.mesh = plate_mesh
-		plate.material_override = _flat_material(Color(color, 0.4))
-		plate.position = Vector3(0.0, 0.011, 0.0)
-		visual.add_child(plate)
 
-		var body := MeshInstance3D.new()
-		body.name = "Body"
-		var capsule := CapsuleMesh.new()
-		capsule.radius = diameter * 0.5
-		capsule.height = height
-		body.mesh = capsule
-		body.material_override = _material(color)
-		body.position = Vector3(0.0, height * 0.5, 0.0)
-		visual.add_child(body)
+func _add_unit_node(unit_id: int) -> void:
+	var stack: StackState = state.stacks[unit_id]
+	var size := stack.type.size
+	var diameter := capsule_diameter(size)
+	var height := diameter * CAPSULE_ASPECT
+	var node := Node3D.new()
+	node.name = "Unit_%d" % unit_id
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	node.add_child(visual)
+	var color := _unit_color(stack)
 
-		# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
-		# would squash until the two lines overlap.
-		var name_label := _label("NameLabel", stack.type.display_name, 72, Color.WHITE)
-		name_label.position = Vector3(0.0, height + 0.35, 0.0)
-		name_label.offset = Vector2(0.0, NAME_LIFT)
-		visual.add_child(name_label)
+	var plate := MeshInstance3D.new()
+	plate.name = "Base"
+	var plate_mesh := BoxMesh.new()
+	plate_mesh.size = Vector3(BASE_FILL * size * TILE, 0.02, BASE_FILL * size * TILE)
+	plate.mesh = plate_mesh
+	plate.material_override = _flat_material(Color(color, 0.4))
+	plate.position = Vector3(0.0, 0.011, 0.0)
+	visual.add_child(plate)
 
-		var hp := _label("HP", UnitSheet.hp_line(stack), 72, HP_COLOR)
-		hp.position = name_label.position
-		visual.add_child(hp)
+	var body := MeshInstance3D.new()
+	body.name = "Body"
+	var capsule := CapsuleMesh.new()
+	capsule.radius = diameter * 0.5
+	capsule.height = height
+	body.mesh = capsule
+	body.material_override = _material(color)
+	body.position = Vector3(0.0, height * 0.5, 0.0)
+	visual.add_child(body)
 
-		if stack.type.kind == Ids.UNIT_KIND_CREATURE:
-			# Front corner of the footprint on the side facing the other army, so it is not lost behind units.
-			var badge := _label("Badge", str(stack.count), 112, BADGE_COLOR)
-			badge.outline_size = 40
-			badge.outline_modulate = color.darkened(0.65)
-			badge.render_priority = 2
-			badge.outline_render_priority = 1
-			var corner := size * TILE * 0.5 - 0.35
-			badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55, corner)
-			visual.add_child(badge)
+	# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
+	# would squash until the two lines overlap.
+	var name_label := _label("NameLabel", stack.type.display_name, 72, Color.WHITE)
+	name_label.position = Vector3(0.0, height + 0.35, 0.0)
+	name_label.offset = Vector2(0.0, NAME_LIFT)
+	visual.add_child(name_label)
 
-		if stack.type.is_ranged():
-			var shots := _label("Shots", shots_text(stack), 56, PROJECTILE_COLOR)
-			shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
-			visual.add_child(shots)
+	var hp := _label("HP", UnitSheet.hp_line(stack), 72, HP_COLOR)
+	hp.position = name_label.position
+	visual.add_child(hp)
 
-		_units_root.add_child(node)
-		unit_nodes[unit_id] = node
+	if stack.type.kind == Ids.UNIT_KIND_CREATURE:
+		# Front corner of the footprint on the side facing the other army, so it is not lost behind units.
+		var badge := _label("Badge", str(stack.count), 112, BADGE_COLOR)
+		badge.outline_size = 40
+		badge.outline_modulate = color.darkened(0.65)
+		badge.render_priority = 2
+		badge.outline_render_priority = 1
+		var corner := size * TILE * 0.5 - 0.35
+		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55, corner)
+		visual.add_child(badge)
+
+	if stack.type.is_ranged():
+		var shots := _label("Shots", shots_text(stack), 56, PROJECTILE_COLOR)
+		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
+		visual.add_child(shots)
+
+	_units_root.add_child(node)
+	unit_nodes[unit_id] = node
 
 
 func _unit_color(stack: StackState) -> Color:
