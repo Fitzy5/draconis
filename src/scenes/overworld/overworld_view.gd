@@ -1,6 +1,6 @@
 class_name OverworldView
 extends Node3D
-## Draws an OverworldState in 3D: one coloured tile per terrain with trees, rocks and water on it
+## Draws an OverworldState in 3D: a smooth ground with road and water (TerrainView) and its scenery
 ## (TerrainDressing), a placeholder model per map object and the commander on a horse for the party
 ## (ModelLibrary, M15-T2). It only displays state; all rules stay in OverworldState.
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
@@ -36,15 +36,6 @@ const STEP_SECONDS := 0.18 ## How long the party marker takes for one world unit
 const WALK_SAMPLE := 0.25 ## The walk and the path line follow the ground in pieces at most this long.
 const PATH_WIDTH := 0.16
 
-## Terrain look [PLACEHOLDER]: colour and block height.
-const TERRAIN_LOOK: Dictionary[StringName, Dictionary] = {
-	Ids.TERRAIN_GRASS: {"color": Color(0.36, 0.62, 0.28), "height": 0.1},
-	Ids.TERRAIN_FOREST: {"color": Color(0.13, 0.38, 0.18), "height": 0.3},
-	Ids.TERRAIN_SWAMP: {"color": Color(0.38, 0.42, 0.25), "height": 0.05},
-	Ids.TERRAIN_WATER: {"color": Color(0.2, 0.4, 0.8), "height": 0.02},
-	Ids.TERRAIN_MOUNTAIN: {"color": Color(0.5, 0.48, 0.46), "height": 1.0},
-	Ids.TERRAIN_ROAD: {"color": Color(0.62, 0.52, 0.36), "height": 0.08},
-}
 ## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
 const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_RESOURCE_PILE: Vector3(0.6, 0.5, 0.6),
@@ -71,8 +62,8 @@ var state: OverworldState
 var rules: RulesConfig
 var army := Army.new() ## Eats at End Day and sets the daily stamina. The game's army when attached to GameManager.
 
-var _terrain_root: Node3D
-var _scenery_root: Node3D ## Trees, rocks and the water surface (TerrainDressing).
+var _terrain_root: TerrainView
+var _scenery_root: Node3D ## Trees, rocks and plants (TerrainDressing).
 var _objects_root: Node3D
 var _object_nodes: Dictionary[int, Node3D] = {}
 var _party_marker: Node3D
@@ -113,7 +104,8 @@ func show_state(new_state: OverworldState) -> void:
 			child.queue_free()
 	mouse_input.clear_preview()
 	_arriving = false
-	_build_terrain()
+	_terrain_root = TerrainView.build(state)
+	add_child(_terrain_root)
 	_objects_root = Node3D.new()
 	_objects_root.name = "Objects"
 	add_child(_objects_root)
@@ -123,8 +115,7 @@ func show_state(new_state: OverworldState) -> void:
 	_scenery_root = Node3D.new()
 	_scenery_root.name = "Scenery"
 	add_child(_scenery_root)
-	TerrainDressing.build(_scenery_root, state, TERRAIN_LOOK[Ids.TERRAIN_FOREST]["height"],
-		TERRAIN_LOOK[Ids.TERRAIN_MOUNTAIN]["height"], TERRAIN_LOOK[Ids.TERRAIN_WATER]["height"], keep_clear)
+	TerrainDressing.build(_scenery_root, _terrain_root, keep_clear)
 	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
@@ -362,7 +353,7 @@ func tile_at_screen(screen_position: Vector2) -> Vector2i:
 
 
 ## Ground point (world units) under a screen position: the position of a map object when its box is under
-## the cursor, else where the ray meets the top of the terrain. NO_POINT when it misses the map.
+## the cursor, else where the ray meets the ground. NO_POINT when it misses the map.
 func point_at_screen(screen_position: Vector2) -> Vector2:
 	if state == null:
 		return NO_POINT
@@ -374,12 +365,8 @@ func point_at_screen(screen_position: Vector2) -> Vector2:
 	var clicked := object_at_screen(screen_position)
 	if clicked != -1:
 		return state.get_object_pos(clicked)
-	# Meet the grass height first, then the real height of the tile found there.
-	var point := _ray_at_height(origin, direction, TERRAIN_LOOK[Ids.TERRAIN_GRASS]["height"])
-	if not state.grid.in_bounds(OverworldState.tile_of(point)):
-		return NO_POINT
-	var refined := _ray_at_height(origin, direction, _tile_height(OverworldState.tile_of(point)))
-	return refined if state.grid.in_bounds(OverworldState.tile_of(refined)) else point
+	var point := _terrain_root.raycast(origin, direction, NO_POINT)
+	return point if point != NO_POINT and state.grid.in_bounds(OverworldState.tile_of(point)) else NO_POINT
 
 
 ## Id of the nearest map object whose box is under a screen position, or -1.
@@ -399,11 +386,6 @@ func object_at_screen(screen_position: Vector2) -> int:
 			nearest = origin.distance_to(hit)
 			found = object_id
 	return found
-
-
-func _ray_at_height(origin: Vector3, direction: Vector3, height: float) -> Vector2:
-	var hit := origin + direction * ((height - origin.y) / direction.y)
-	return Vector2(hit.x, hit.z)
 
 
 ## The path with extra points so no piece is longer than WALK_SAMPLE.
@@ -451,43 +433,9 @@ func _preview_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-func _build_terrain() -> void:
-	_terrain_root = Node3D.new()
-	_terrain_root.name = "Terrain"
-	add_child(_terrain_root)
-	var by_terrain: Dictionary[StringName, Array] = {}
-	for tile: Vector2i in state.terrain:
-		var kind := state.terrain[tile]
-		if not by_terrain.has(kind):
-			by_terrain[kind] = []
-		by_terrain[kind].append(tile)
-	for kind: StringName in by_terrain:
-		var tiles: Array = by_terrain[kind]
-		var height: float = TERRAIN_LOOK[kind]["height"]
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.98, height, 0.98) # a thin gap shows the tile grid
-		mesh.material = _material(TERRAIN_LOOK[kind]["color"])
-		var multi := MultiMesh.new()
-		multi.transform_format = MultiMesh.TRANSFORM_3D
-		multi.mesh = mesh
-		multi.instance_count = tiles.size()
-		for i in tiles.size():
-			multi.set_instance_transform(i, Transform3D(Basis.IDENTITY,
-				tile_to_world(tiles[i]) + Vector3(0.0, height * 0.5, 0.0))) # block sits on y = 0
-		var holder := MultiMeshInstance3D.new()
-		holder.name = String(kind).capitalize()
-		holder.multimesh = multi
-		_terrain_root.add_child(holder)
-
-
-## A point on top of the terrain.
+## A point on top of the ground.
 func _stand_at(point: Vector2) -> Vector3:
-	return Vector3(point.x, _tile_height(OverworldState.tile_of(point)), point.y)
-
-
-## Top of the terrain block on a tile (objects stand on it).
-func _tile_height(tile: Vector2i) -> float:
-	return TERRAIN_LOOK[state.terrain[tile]]["height"]
+	return Vector3(point.x, _terrain_root.height_at(point), point.y)
 
 
 func _material(color: Color) -> StandardMaterial3D:
