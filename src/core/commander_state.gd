@@ -4,7 +4,7 @@ extends RefCounted
 ## cards on its own timeline turns. Owned by GameState (M10-T3) and saved; replaces the party as
 ## "who the player is". Its stat block is a UnitTypeData of kind commander (data/units/commander.tres).
 ## In battle it is a StackState of count 1 made by make_battle_stack(); HP comes back through
-## BattleState.Result. Level, XP and the pending card offer change only through HeroProgression (M12-T1).
+## BattleState.Result. Level, XP and the pending card offers change only through HeroProgression (M12-T1).
 
 var type: UnitTypeData ## Base stat block (kind commander). hp is the level-1 maximum.
 var level: int = 1
@@ -12,7 +12,9 @@ var xp: int = 0 ## Total XP earned; HeroProgression compares it with the level t
 var spell_power: int = 0 ## SP: scales commander card damage and healing.
 var knowledge: int = 0 ## KN: max energy = energy_base + floor(KN / energy_per_knowledge).
 var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after a defeat.
-var pending_offer: Array[StringName] = [] ## Card ids offered at a level up, not yet picked (M12-T1, which also saves it).
+## Level-up card offers not picked yet, oldest first, each an Array[StringName] of card ids (M12-T1). One per level,
+## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
+var pending_offers: Array[Array] = []
 
 
 ## A level-1 commander at full HP, with SP and KN from the rules.
@@ -28,6 +30,14 @@ static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderSta
 	commander.knowledge = rules.commander_start_knowledge
 	commander.current_hp = commander.get_max_hp(rules)
 	return commander
+
+
+## The card ids to pick from now (the oldest pending offer), or empty when none is pending.
+func get_offer() -> Array[StringName]:
+	var offer: Array[StringName] = []
+	if not pending_offers.is_empty():
+		offer.assign(pending_offers[0])
+	return offer
 
 
 ## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig).

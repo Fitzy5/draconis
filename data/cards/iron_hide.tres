@@ -9,6 +9,7 @@ display_name = "Iron Hide"
 description = "+4 DEF to an ally for 3 of its turns."
 cost = 1
 tier = 1
+rarity = &"common"
 effect = &"modify_stat"
 target = &"ally"
 amount = 4

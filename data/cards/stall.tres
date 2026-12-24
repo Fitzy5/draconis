@@ -9,5 +9,6 @@ display_name = "Stall"
 description = "Push an enemy back one full turn."
 cost = 2
 tier = 3
+rarity = &"uncommon"
 effect = &"delay"
 target = &"enemy"

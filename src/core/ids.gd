@@ -112,6 +112,12 @@ const BATTLE_CARD_TARGETS: Array[StringName] = [
 	TARGET_ALLY, TARGET_ENEMY, TARGET_ALL_ALLIES, TARGET_ALL_ENEMIES, TARGET_NONE, TARGET_AREA,
 ]
 
+# Card rarities (4b.4.11, M12-T1): the weight of each in level-up offers is in RulesConfig.offer_rarity_weights.
+const RARITY_COMMON := &"common"
+const RARITY_UNCOMMON := &"uncommon"
+const RARITY_RARE := &"rare"
+const RARITIES: Array[StringName] = [RARITY_COMMON, RARITY_UNCOMMON, RARITY_RARE]
+
 # What a UnitTypeData describes.
 const UNIT_KIND_CREATURE := &"creature" # recruitable, lives in stacks
 const UNIT_KIND_CHAMPION := &"champion" # one of the 6 heroes: always count 1, never merged (4b.4.13)
