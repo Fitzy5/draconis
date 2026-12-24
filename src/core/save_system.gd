@@ -12,7 +12,8 @@ extends RefCounted
 ##    "party": [{"unit_id": int >= 1, "hero": hero id, "hp": int >= 0}, ...],
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},                     (M10-T3)
-##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0}, (M10-T3)
+##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0, (M10-T3)
+##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first}, (M12-T1)
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},   (M12-T3)
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
@@ -120,6 +121,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"sp": state.commander.spell_power,
 			"kn": state.commander.knowledge,
 			"hp": state.commander.current_hp,
+			"pending_offers": _to_json_value(state.commander.pending_offers),
 		},
 		"recruiting": {
 			"available": _to_json_value(state.recruiting.available),
@@ -379,6 +381,26 @@ class _Reader:
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
+		if data.has("pending_offers"):
+			commander.pending_offers = _read_offers(_list(data, "pending_offers", "commander"))
+
+	## Level-up offers: each a list of different known card ids, at least one.
+	func _read_offers(entries: Array) -> Array[Array]:
+		var offers: Array[Array] = []
+		for i in entries.size():
+			var where := "commander.pending_offers[%d]" % i
+			if typeof(entries[i]) != TYPE_ARRAY or (entries[i] as Array).is_empty():
+				errors.append("%s must be a list of card ids" % where)
+				continue
+			var offer: Array[StringName] = []
+			for value: Variant in entries[i]:
+				var card_id := StringName(str(value))
+				if not _content.cards.has_id(card_id) or offer.has(card_id):
+					errors.append("%s: '%s' is not a known card listed once" % [where, value])
+				else:
+					offer.append(card_id)
+			offers.append(offer)
+		return offers
 
 	## Read after the overworld: last_growth_day is capped at the saved day.
 	func _read_recruiting(data: Dictionary, state: GameState) -> void:

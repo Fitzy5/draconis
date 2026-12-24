@@ -9,5 +9,6 @@ display_name = "Ambush Orders"
 description = "An ally acts next."
 cost = 1
 tier = 2
+rarity = &"rare"
 effect = &"act_now"
 target = &"ally"

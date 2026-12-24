@@ -9,6 +9,7 @@ display_name = "Forced March"
 description = "+3 INI to all allies for 2 of their turns."
 cost = 2
 tier = 2
+rarity = &"common"
 effect = &"modify_initiative"
 target = &"all_allies"
 amount = 3

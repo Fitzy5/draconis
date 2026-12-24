@@ -8,6 +8,7 @@ id = &"sunder"
 display_name = "Sunder"
 description = "-3 DEF to an enemy for 2 rounds (this round and the next)."
 cost = 1
+rarity = &"common"
 effect = &"modify_stat"
 target = &"enemy"
 amount = -3

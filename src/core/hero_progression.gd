@@ -1,47 +1,113 @@
 class_name HeroProgression
 extends RefCounted
 ## Commander XP, levels and level-up card offers (ROADMAP 4b.4.11). Stateless: the state is in
-## CommanderState (level, xp, SP, KN, pending_offer), which GameState saves.
-##   XP from a victory    = power of the enemy creatures killed / xp_power_divisor
+## CommanderState (level, xp, SP, KN, pending_offers), which GameState saves.
+##   XP from a victory      = power of the enemy creatures killed / xp_power_divisor
 ##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (100, 300, 600, 1000, ...)
-##   each level: + HP, +1 SP on odd levels, +1 KN on even levels, and an offer of 3 different cards
+##   each level reached: more max HP, SP on odd levels, KN on even levels, and an offer of 3 different cards
 ##   with tier <= 1 + floor(level / offer_tier_step), weighted by rarity, rolled with the game Rng.
-## The offer is stored in CommanderState.pending_offer before it is shown, so quitting cannot reroll it.
+## Every offer is rolled and stored in CommanderState.pending_offers at the moment the level is reached, so
+## quitting cannot reroll it. Two levels at once store two offers, picked one after the other.
 ## New: v1 showed XP but never used it.
 
 
-## XP for a victory in which creatures worth `killed_power` died.
+## XP for a victory in which creatures worth `killed_power` died (rounded).
 static func xp_for_victory(killed_power: float, rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M12-T1
-	push_error("STUB M9-T1: HeroProgression.xp_for_victory (done in M12-T1) %f %s" % [killed_power, rules])
-	return 0
+	if rules == null or rules.xp_power_divisor <= 0.0 or killed_power < 0.0:
+		push_error("HeroProgression.xp_for_victory: needs a power of 0 or more and rules with xp_power_divisor above 0")
+		return 0
+	return roundi(killed_power / rules.xp_power_divisor)
 
 
-## Total XP needed to reach `level` (level 1 needs 0).
+## Total XP needed to reach `level` (level 1 needs 0): the steps from every level before it added up,
+## which is xp_level_base * (level - 1) * level * (level + 1) / 6   (0, 100, 400, 1000, 2000, ...).
 static func xp_for_level(level: int, rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M12-T1
-	push_error("STUB M9-T1: HeroProgression.xp_for_level (done in M12-T1) %d %s" % [level, rules])
-	return 0
+	if level < 1 or rules == null:
+		push_error("HeroProgression.xp_for_level: needs rules and a level of at least 1 (got %d)" % level)
+		return 0
+	@warning_ignore("integer_division") # three whole numbers in a row always divide by 6
+	return rules.xp_level_base * ((level - 1) * level * (level + 1) / 6)
 
 
-## Adds XP and applies every level gained (stats, and an offer for the first level with none pending).
-## Returns the number of levels gained.
+## The highest card tier offered at `level`: 1 + floor(level / offer_tier_step), at most CardData.MAX_TIER.
+static func max_offer_tier(level: int, rules: RulesConfig) -> int:
+	@warning_ignore("integer_division")
+	return mini(1 + level / rules.offer_tier_step, CardData.MAX_TIER)
+
+
+## Adds XP and applies every level it reaches: the stats, the HP gained (current HP goes up with the maximum)
+## and one card offer per level, added to commander.pending_offers. Returns the number of levels gained.
 static func add_xp(commander: CommanderState, amount: int, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> int:
-	# STUB M9-T1 -> M12-T1
-	push_error("STUB M9-T1: HeroProgression.add_xp (done in M12-T1) %s %d %s %s %s" % [commander, amount, cards, rng, rules])
-	return 0
+	if commander == null or cards == null or rng == null or rules == null or amount < 0 or rules.xp_level_base < 1:
+		push_error("HeroProgression.add_xp: needs a commander, cards, an Rng, valid rules and an amount of 0 or more (got %d)"
+			% amount)
+		return 0
+	commander.xp += amount
+	var gained := 0
+	while commander.xp >= xp_for_level(commander.level + 1, rules):
+		_level_up(commander, cards, rng, rules)
+		gained += 1
+	return gained
 
 
-## 3 different card ids for a commander at `level`, tier-capped and weighted by rarity.
+## Different card ids (offer_card_count of them) for a commander at `level`, in the order rolled. Each one: roll
+## a rarity by offer_rarity_weights among the rarities that still have a card of an allowed tier, then any of
+## those cards with equal chance. Fewer ids only when the pool has fewer cards.
 static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> Array[StringName]:
-	# STUB M9-T1 -> M12-T1
-	push_error("STUB M9-T1: HeroProgression.roll_offer (done in M12-T1) %d %s %s %s" % [level, cards, rng, rules])
-	return []
+	var offer: Array[StringName] = []
+	if level < 1 or cards == null or rng == null or rules == null:
+		push_error("HeroProgression.roll_offer: needs a level of at least 1, cards, an Rng and rules (got level %d)" % level)
+		return offer
+	var pools: Dictionary[StringName, Array] = {}
+	var top_tier := max_offer_tier(level, rules)
+	for card: CardData in cards.get_all():
+		if card.tier <= top_tier:
+			if not pools.has(card.rarity):
+				pools[card.rarity] = []
+			pools[card.rarity].append(card.id)
+	while offer.size() < rules.offer_card_count and not pools.is_empty():
+		var rarity := _roll_rarity(pools, rng, rules)
+		var pool := pools[rarity]
+		offer.append(pool.pop_at(rng.roll(0, pool.size() - 1)))
+		if pool.is_empty():
+			pools.erase(rarity)
+	return offer
 
 
-## Picks one card of the pending offer: adds it to the collection, clears the offer.
-## False (nothing changes) when the card is not in the offer.
+## Picks one card of the oldest pending offer: adds it to the collection and drops that offer.
+## False (nothing changes) when no offer is pending or the card is not in it.
 static func choose_offer(commander: CommanderState, card_id: StringName, collection: CardCollection) -> bool:
-	# STUB M9-T1 -> M12-T1
-	push_error("STUB M9-T1: HeroProgression.choose_offer (done in M12-T1) %s %s %s" % [commander, card_id, collection])
-	return false
+	if commander == null or collection == null:
+		push_error("HeroProgression.choose_offer: needs a commander and a collection")
+		return false
+	if not commander.get_offer().has(card_id):
+		return false
+	collection.add_card(card_id)
+	commander.pending_offers.pop_front()
+	return true
+
+
+static func _level_up(commander: CommanderState, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> void:
+	commander.level += 1
+	commander.current_hp += rules.commander_hp_per_level
+	if commander.level % 2 == 1:
+		commander.spell_power += rules.spell_power_per_odd_level
+	else:
+		commander.knowledge += rules.knowledge_per_even_level
+	var offer := roll_offer(commander.level, cards, rng, rules)
+	if not offer.is_empty():
+		commander.pending_offers.append(offer)
+
+
+## One of the rarities in `pools`, by weight.
+static func _roll_rarity(pools: Dictionary[StringName, Array], rng: Rng, rules: RulesConfig) -> StringName:
+	var listed := Ids.RARITIES.filter(func(rarity: StringName) -> bool: return pools.has(rarity))
+	var total := 0
+	for rarity: StringName in listed:
+		total += rules.offer_rarity_weights[rarity]
+	var left := rng.roll(1, total)
+	for rarity: StringName in listed:
+		left -= rules.offer_rarity_weights[rarity]
+		if left <= 0:
+			return rarity
+	return listed.back()
