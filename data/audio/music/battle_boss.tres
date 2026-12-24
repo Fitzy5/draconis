@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SoundLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/sound_look.gd" id="1_sound"]
+
+[resource]
+script = ExtResource("1_sound")
+id = &"battle_boss"
+takes = Array[String](["res://audio/music/battle_boss.ogg"])
+bus = &"Music"
+volume_db = -8.0
+loops = true

@@ -2,7 +2,7 @@
 
 This is the map of the game's code. It says what each core class does, who owns which state, and
 how scenes talk to the core. Later tasks keep it current when they change a public method or move state.
-Section 7 is the plan for phase 3 (M15 to M20): who owns the new state and which task fills in which part.
+Section 7 is the plan for phase 3 (M15 to M21): who owns the new state and which task fills in which part.
 Sections 1 to 5 describe the game as it runs today. Section 6 records how phase 2 replaced the first battle
 system and what was removed (M14-T1).
 
@@ -18,7 +18,8 @@ data/ (.tres, .json files)   read-only definitions, maps and rule numbers
 src/core/ (RefCounted)       all game rules and all game state; tested headless with GUT
    ▲  actions in │ events and queries out
    │             ▼
-src/autoload/ (Nodes)        GameManager holds the one GameState and the Content; SceneRouter swaps scenes
+src/autoload/ (Nodes)        GameManager holds the one GameState and the Content; SceneRouter swaps scenes;
+                             Audio plays every sound by id
 src/scenes/ (Nodes)          draw state, play animations, turn input into actions
 ```
 
@@ -213,6 +214,7 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
 - **Errors in requests** (illegal move, not enough energy) are `ActionResult.failure(ERR_...)`, never `push_error`.
   `push_error` is for programmer errors (unknown stat id, calling a stub). GUT fails any test that triggers one.
 - **Randomness**: only `Rng`. Never `randi()`, `randf()`, `Array.shuffle()` or `pick_random()` in `src/`.
+  `Audio` has an `Rng` of its own for its takes, so a sound never moves the game's dice.
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Square grid** is a placeholder: only `Grid.neighbors` and `Grid.distance` may assume it.
@@ -255,7 +257,7 @@ battle system now.
   `commander_hp_per_level`, set to **20** (4b.4.5) until camilo picks.
 - `enemies` in map and dungeon files lists the figures shown, one unit id each; `army` is the real size of the group.
 
-## 7. Phase 3: the road to the red castle (M15 to M20)
+## 7. Phase 3: the road to the red castle (M15 to M21)
 
 Set up by M15-T1 for ROADMAP 4c. The shared files (`game_state.gd`, `save_system.gd`, `content.gd`, `ids.gd`) already
 have their phase 3 fields, save blocks and ids, so the tasks that run side by side mostly work in files of their own.
@@ -380,7 +382,32 @@ battle; `arena_*.tscn` only set its values, one per place. `BattleGridView.place
 `GameState.get_battle_place` by the deployment and battle views before `build`) picks it. Nothing south of the grid is
 taller than `SOUTH_HEIGHT`, so the default camera sees every unit.
 
-### 7.5 Which files belong to which task
+### 7.5 Sound (M21)
+
+The `Audio` autoload (`src/autoload/audio.gd`) plays everything; scenes only name an id. An id is a `SoundLook` file in
+`data/audio/`, with its files, volume and bus (format in `data/README.md`, "Audio"). Nothing else loads a sound file, and
+no path or volume is in code.
+
+| Call | What it does |
+|---|---|
+| `Audio.play(id)` | A sound once: a random take, never the same twice in a row, at a slightly random pitch. Left out when the same one plays 3 times already or 24 sounds play (`data/audio/mix.tres`). |
+| `Audio.play_music(id)` | Crossfades. Safe to call again with the same id: nothing restarts. `&""` fades out. |
+| `Audio.play_ambience(id, quieter = false)` | The same for background noise; `quieter` for battles, and it can change while the noise goes on. |
+| `Audio.set_music_ducked(reason, ducked)` | Quieter music until the same `reason` is set to false. The pause menu does this; jingles need no call. |
+| `Audio.attach_loop(id, node_3d)` | A loop heard near a node (`torch_loop`). It goes away with the node. |
+| `Audio.get_music_id()`, `get_ambience_id()` | What plays now, or `&""`. |
+
+- **Tracks** (`TrackPlayer`, one for music and one for background noise) live in the autoload, so they go on when the scene
+  changes or the game is paused. A look with `resumes` (regions, dungeons, base) goes on from where it stopped; the others
+  start over with their next take. The normal battle music is one id, `battle`, whose two takes play in turns. A file that
+  does not loop by itself crossfades into its next take or its own start. So M21-T3 only has to name the right id.
+- **Buses** (`default_bus_layout.tres`): Music (also the jingles), Effects, Interface (menus and cards) and Background, all
+  under Master. The volume settings (M21-T2) set the bus volumes; `Audio` never touches them, only its players.
+- **An unknown id or a missing file** is silent with one warning. For a track, what was playing fades out.
+- **Battle sounds** start in the `play_*` looks of `BattleGridView` and the steps of `BattlePlayback` (7.4), never from
+  `BattleState.event_added`. With `animate` off or during `flush()` no step plays a look, so none sounds.
+
+### 7.6 Which files belong to which task
 
 After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time:
 

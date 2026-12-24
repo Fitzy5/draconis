@@ -63,6 +63,7 @@ func open() -> void:
 		return
 	root.show()
 	_show_buttons()
+	Audio.set_music_ducked(&"pause", true)
 	if pause_tree:
 		get_tree().paused = true
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -76,6 +77,7 @@ func close() -> void:
 	buttons_panel.hide() # panels first: hiding Root with one showing would reorder its children mid-update
 	slots.hide()
 	root.hide()
+	Audio.set_music_ducked(&"pause", false)
 	if pause_tree:
 		get_tree().paused = LevelUpMenu.is_open() # a loaded save may have a choice waiting
 	if SceneRouter.capture_mouse and _game_scene() is DungeonView and not LevelUpMenu.is_open():
