@@ -49,6 +49,7 @@ func test_the_preview_matches_the_layout_and_leaves_the_army_alone() -> void:
 
 
 func test_a_dungeon_has_three_stack_places_and_one_for_a_hero() -> void:
+	BigArmy.add_to(_game, _content)
 	_game.army.add_creatures(_content.units.get_by_id(&"wolf") as UnitTypeData, 5, _content.rules)
 	var layout := _deployment(Ids.ARENA_DUNGEON)
 	var units := layout.get_units()
