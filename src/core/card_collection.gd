@@ -153,6 +153,23 @@ func slot_card(instance_id: int, champion_id: StringName, max_slots: int) -> boo
 	return true
 
 
+## True when place_in_slot() with the same arguments would move the card.
+func can_place_in_slot(instance_id: int, champion_id: StringName, max_slots: int, replacing: int = -1) -> bool:
+	if not _cards.has(instance_id) or String(champion_id).is_empty() or get_slot_owner(instance_id) == champion_id:
+		return false
+	return get_slotted(champion_id).size() < max_slots or get_slot_owner(replacing) == champion_id
+
+
+## slot_card(), but with the champion's slots full the card `replacing` is taken out to make room. False when it
+## changes nothing.
+func place_in_slot(instance_id: int, champion_id: StringName, max_slots: int, replacing: int = -1) -> bool:
+	if not can_place_in_slot(instance_id, champion_id, max_slots, replacing):
+		return false
+	if get_slotted(champion_id).size() >= max_slots:
+		unslot_card(replacing)
+	return slot_card(instance_id, champion_id, max_slots)
+
+
 ## Takes a card out of its champion slot (back to the commander's collection). False when it is not in one.
 func unslot_card(instance_id: int) -> bool:
 	return _slots.erase(instance_id)
