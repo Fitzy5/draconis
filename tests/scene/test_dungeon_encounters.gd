@@ -5,6 +5,7 @@ extends GutTest
 ## (tests/fixtures/force_battle_v2.gd) and Continue is pressed on the result.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 88
 const PILLAR := &"pillar_skeletons"
 const VAULT := &"vault_cultists"
@@ -67,6 +68,7 @@ func _fight() -> BattleView:
 func _continue_after_result(view: BattleView) -> void:
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
 	view.auto_panel.ok_button.pressed.emit()
+	PickLevelUp.pick_all()
 
 
 func test_touching_enemies_plays_the_transition_then_opens_a_dungeon_battle() -> void:
