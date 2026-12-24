@@ -174,7 +174,7 @@ Deployment screen (Deployment):
   battle := BattleState.new(); battle.setup(setup)
   [Auto] → AutoCombat.preview(battle) shows odds → AutoCombat.resolve(battle)
   [Fight] → battle.start()
-Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput):
+Battle scene loop (battle.tscn: BattleView, BattleGridView, BattleInput; events are shown by BattlePlayback, 7.4):
   active unit is the player's commander → move, one play_card(...), then one action
   active unit is a player stack/champion → move, then attack / ability / champion card / defend / wait
   active unit is an enemy → for a in BattleAI.choose_actions(battle, id): battle.apply_action(a)
@@ -331,8 +331,8 @@ true. The load list reads `LoadResult.state.progress.won`.
 ### 7.4 Looks and battle animations
 
 Each kind of look has its own folder under `data/visuals/`, and each task its own part of it; the table and all fields
-are in `data/README.md` ("Visuals"). M18-T5's queue needs no new rules code. It plays `BattleState` events, which
-already come in this order:
+are in `data/README.md` ("Visuals"). The queue (`BattlePlayback`, M18-T5) plays `BattleState` events, which come in this
+order:
 
 ```
 moved → attacked → damaged, creatures_killed, went_down (target)
@@ -347,6 +347,20 @@ card_played or ability_used → status_added / healed / damaged ... (every targe
   kind again replaces it. The new half of a split stack starts with a copy of the first half's looks.
 - Stall is no status: its marker starts at `card_played` on the target and goes at that unit's next `turn_started`.
 - A multi-strike attack is one `attacked` per target, one after the other.
+
+How the queue works, for the tasks that add looks:
+
+- `BattleView` sends every event to `BattlePlayback.add`. Each becomes a `Step` (walk, strike, shot, retaliation, cast,
+  hit, heal, status, split, death), or a note that takes no time (turns, timeline). What a card or ability does to several
+  units is one step per kind; a chain (`chain_count`) keeps one step per unit.
+- When a step starts, its result goes on the field (`BattleGridView.place_unit`, `show_total_hp`, `split_unit`, ...) and
+  `_animate()` plays its look (`play_*`). Add a look there and hold the step with `step.wait_for(tween)`, or with
+  `step.wait()`, which returns a Callable to call when it is over. The step ends when all of them are, or at its limit in
+  `data/visuals/battle_timing.tres`. `settle()` must undo a look that is cut short.
+- `status` steps play nothing yet and take no time (M18-T7).
+- Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
+  `BattleState.event_added`, which is ahead of the field.
+- With `animate` off each step is over at once. `flush()` jumps to the end (auto combat).
 
 ### 7.5 Which files belong to which task
 

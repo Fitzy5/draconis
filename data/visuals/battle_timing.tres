@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BattleTiming" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/battle_timing.gd" id="1_timing"]
+
+[resource]
+script = ExtResource("1_timing")
+lengths = Dictionary[StringName, float]({
+&"walk": 0.14,
+&"strike": 0.2,
+&"shot": 0.35,
+&"retaliation": 0.2,
+&"cast": 0.25,
+&"hit": 0.3,
+&"heal": 0.35,
+&"status": 0.0,
+&"split": 0.35,
+&"death": 0.4
+})
+limits = Dictionary[StringName, float]({
+&"walk": 0.6,
+&"strike": 1.5,
+&"shot": 2.0,
+&"retaliation": 1.5,
+&"cast": 2.0,
+&"hit": 1.0,
+&"heal": 1.5,
+&"status": 1.5,
+&"split": 1.5,
+&"death": 2.0
+})
+recover = 0.15
+float_text = 1.1
+enemy_delay = 0.45

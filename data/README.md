@@ -279,6 +279,8 @@ documented in the class files in `src/scenes/common/visuals/`.
 - `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an
   animation name. KayKit characters have no clips of their own: list the animation files in `clip_sources`. Weapons go in
   `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
+- `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
+  code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
   before `dungeon_entrance`. An enemy group shows its strongest unit.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` stays on

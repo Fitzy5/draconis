@@ -1,0 +1,254 @@
+class_name BattlePlayback
+extends Node
+## Plays the events of a battle one after another (M18-T5). The rules finish an order at once; this queue turns
+## its events into steps (walk, strike, hit, retaliation, death, ...) and shows each on the BattleGridView
+## when the one before it is over (ROADMAP 4c.9). It only shows: the state is already final.
+##
+## A step ends when everything it waits for is done (Step.wait), or at its time limit (BattleTiming), so an
+## animation that is missing or never ends cannot stop the battle. To add a look to a step, play it in
+## _animate() and wait for its tween or signal.
+## Everything a card or ability does to several units is one step (all hits together, then all deaths), except
+## for a chain, which jumps from one unit to the next.
+## With BattleGridView.animate off every step is over at once.
+
+signal step_started(step: Step) ## Its results are on the field and its animations run.
+signal event_played(event: Dictionary) ## The turn of this event has come, in the order of BattleState.event_log.
+signal finished ## The queue ran empty: the field shows the state again. Not sent for steps that took no time.
+
+const NOTE := &"note" ## The kind of a step with an event that shows nothing on the field and takes no time.
+## Events of these kinds do not give away what a later step will show.
+const HARMLESS: Array[StringName] = [
+	BattleState.EVENT_TIMELINE_CHANGED, BattleState.EVENT_STATUS_ADDED, BattleState.EVENT_STATUS_REMOVED,
+	BattleState.EVENT_NEXT_HAND_RAISED,
+]
+const KIND_OF_EVENT: Dictionary[StringName, StringName] = {
+	BattleState.EVENT_MOVED: BattleTiming.WALK,
+	BattleState.EVENT_ATTACKED: BattleTiming.STRIKE, # SHOT when it was one
+	BattleState.EVENT_RETALIATED: BattleTiming.RETALIATION,
+	BattleState.EVENT_CARD_PLAYED: BattleTiming.CAST,
+	BattleState.EVENT_ABILITY_USED: BattleTiming.CAST,
+	BattleState.EVENT_DAMAGED: BattleTiming.HIT,
+	BattleState.EVENT_HEALED: BattleTiming.HEAL,
+	BattleState.EVENT_STATUS_ADDED: BattleTiming.STATUS,
+	BattleState.EVENT_STACK_SPLIT: BattleTiming.SPLIT,
+	BattleState.EVENT_WENT_DOWN: BattleTiming.DEATH,
+}
+## Steps that take in the same events of other units while they wait in the queue, after a card or ability.
+const SHARED: Array[StringName] = [
+	BattleTiming.HIT, BattleTiming.HEAL, BattleTiming.STATUS, BattleTiming.SPLIT, BattleTiming.DEATH,
+]
+
+
+## One thing that happens on the field.
+class Step:
+	extends RefCounted
+	var kind: StringName ## A BattleTiming kind, or NOTE.
+	var events: Array[Dictionary] = [] ## One, or one per unit for a card on several units.
+	var limit := 0.0 ## Seconds.
+	var _open: Array[RefCounted] = []
+
+	## Keeps the step going until the returned Callable is called (or its limit is reached).
+	func wait() -> Callable:
+		var open := _open
+		var token := RefCounted.new()
+		open.append(token)
+		return func() -> void: open.erase(token)
+
+	## Keeps the step going until the tween ends. Null = nothing to wait for.
+	func wait_for(tween: Tween) -> void:
+		if tween != null:
+			tween.finished.connect(wait())
+
+	func is_done() -> bool:
+		return _open.is_empty()
+
+
+var field: BattleGridView
+var state: BattleState
+var timing: BattleTiming
+var quiet := false ## Events only leave their result on the field: no animations and no numbers (auto combat).
+var _queue: Array[Step] = []
+var _current: Step
+var _elapsed := 0.0
+var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the card or ability being added.
+var _sharing := false
+
+
+func setup(grid_view: BattleGridView) -> void:
+	field = grid_view
+	timing = grid_view.timing
+	var problems := timing.validate()
+	if not problems.is_empty():
+		push_error("battle_timing.tres: %s" % "; ".join(problems))
+
+
+## Forgets everything still waiting, for a new state that is about to be drawn.
+func reset(new_state: BattleState) -> void:
+	state = new_state
+	_queue.clear()
+	_current = null
+	_shared.clear()
+	_sharing = false
+
+
+## Queues an event of the state. It plays now when nothing else does.
+func add(event: Dictionary) -> void:
+	var step := _step_for(event)
+	if step == null:
+		return
+	_queue.append(step)
+	if _current == null:
+		_run_queue()
+
+
+func is_playing() -> bool:
+	return _current != null
+
+
+## True while the state holds results or turns that the field does not show yet.
+func is_behind() -> bool:
+	return _queue.any(func(step: Step) -> bool: return not HARMLESS.has(step.events[0]["type"]))
+
+
+## Ends the current step and shows the result of everything that waits, at once.
+func flush() -> void:
+	if _current == null:
+		return
+	var was_quiet := quiet
+	quiet = true
+	_end_step()
+	_run_queue()
+	quiet = was_quiet
+	finished.emit()
+
+
+func _process(delta: float) -> void:
+	if _current == null:
+		return
+	_elapsed += delta
+	if not _current.is_done() and _elapsed < _current.limit:
+		return
+	_end_step()
+	_run_queue()
+	if _current == null:
+		finished.emit()
+
+
+## The new step for an event, or null when it joined one that is waiting.
+func _step_for(event: Dictionary) -> Step:
+	var type: StringName = event["type"]
+	var kind: StringName = KIND_OF_EVENT.get(type, NOTE)
+	if type == BattleState.EVENT_ATTACKED and event.get("shot", false):
+		kind = BattleTiming.SHOT
+	if kind == BattleTiming.CAST:
+		_shared.clear()
+		_sharing = not _is_chain(event)
+	elif kind != NOTE and not SHARED.has(kind) or type == BattleState.EVENT_TURN_ENDED:
+		_shared.clear()
+		_sharing = false
+	if _sharing and SHARED.has(kind):
+		var waiting: Step = _shared.get(kind)
+		if waiting != null and _queue.has(waiting):
+			waiting.events.append(event)
+			return null
+	var step := Step.new()
+	step.kind = kind
+	step.events.append(event)
+	step.limit = timing.get_limit(kind)
+	if kind == BattleTiming.WALK:
+		step.limit *= maxi(1, (event["path"] as Array).size() - 1)
+	if _sharing and SHARED.has(kind):
+		_shared[kind] = step
+	return step
+
+
+func _is_chain(event: Dictionary) -> bool:
+	var effect: EffectData
+	if event["type"] == BattleState.EVENT_ABILITY_USED:
+		effect = state.stacks[event["unit_id"]].type.get_ability(event["ability_id"])
+	else:
+		effect = state.get_champion_card(event["instance_id"])
+		if effect == null and state.deck != null:
+			effect = state.deck.get_card(event["instance_id"])
+	return effect != null and effect.chain_count > 0
+
+
+## Starts waiting steps until one takes time or none is left.
+func _run_queue() -> void:
+	while _current == null and not _queue.is_empty():
+		_start_step(_queue.pop_front())
+		if _current.is_done():
+			_end_step()
+
+
+func _start_step(step: Step) -> void:
+	_current = step
+	_elapsed = 0.0
+	for event in step.events:
+		_show_result(step.kind, event)
+		if not quiet:
+			_show_number(step.kind, event)
+			if field.animate:
+				step.wait_for(_animate(step.kind, event))
+	if not quiet:
+		step_started.emit(step)
+	for event in step.events:
+		event_played.emit(event)
+
+
+func _end_step() -> void:
+	var step := _current
+	_current = null
+	var cut := not step.is_done()
+	for event in step.events:
+		if cut:
+			field.settle(event.get("unit_id", BattleGridView.NO_UNIT))
+			field.settle(event.get("new_unit_id", BattleGridView.NO_UNIT))
+		if step.kind == BattleTiming.DEATH:
+			field.remove_fallen(event["unit_id"])
+	if cut:
+		field.clear_projectiles()
+
+
+## Puts the numbers and places an event leaves behind on the field.
+func _show_result(kind: StringName, event: Dictionary) -> void:
+	match kind:
+		BattleTiming.WALK:
+			field.place_unit(event["unit_id"], event["path"].back())
+		BattleTiming.SHOT:
+			field.spend_shot(event["unit_id"])
+		BattleTiming.HIT, BattleTiming.HEAL:
+			field.show_total_hp(event["unit_id"], event["hp"])
+		BattleTiming.SPLIT:
+			field.split_unit(event["unit_id"], event["new_unit_id"], event["anchor"], event["count"], event["new_count"])
+
+
+func _show_number(kind: StringName, event: Dictionary) -> void:
+	match kind:
+		BattleTiming.HIT:
+			field.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)
+		BattleTiming.HEAL:
+			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
+		BattleTiming.SPLIT:
+			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
+
+
+## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.
+func _animate(kind: StringName, event: Dictionary) -> Tween:
+	var unit_id: int = event.get("unit_id", BattleGridView.NO_UNIT)
+	match kind:
+		BattleTiming.WALK:
+			return field.play_walk(unit_id, event["path"], timing.get_length(kind))
+		BattleTiming.STRIKE, BattleTiming.RETALIATION:
+			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind))
+		BattleTiming.SHOT:
+			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind))
+		BattleTiming.CAST:
+			return field.play_cast(unit_id, timing.get_length(kind))
+		BattleTiming.HIT, BattleTiming.HEAL:
+			return field.play_hit(unit_id, timing.get_length(kind))
+		BattleTiming.SPLIT:
+			return field.play_split(unit_id, event["new_unit_id"], timing.get_length(kind))
+		BattleTiming.DEATH:
+			return field.play_death(unit_id, timing.get_length(kind))
+	return null
