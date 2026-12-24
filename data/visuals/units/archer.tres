@@ -12,3 +12,5 @@ clip_sources = Array[String](["res://art/models/animations/Rig_Medium_General.gl
 clips = Dictionary[StringName, StringName]({&"idle": &"Idle_A", &"walk": &"Walking_A", &"hit": &"Hit_A", &"death": &"Death_A", &"defend": &"Melee_Blocking", &"cast": &"Ranged_Magic_Spellcasting", &"attack": &"Ranged_Bow_Release", &"attack_draw": &"Ranged_Bow_Draw", &"attack_melee": &"Melee_1H_Attack_Chop"})
 gold_trim = true
 walk_metres_per_second = 0.39
+strike_at = 0.15
+projectile = &"arrow"

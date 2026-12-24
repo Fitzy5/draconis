@@ -122,6 +122,7 @@ func show_state(new_state: BattleState) -> void:
 		_start_hp[unit_id] = state.stacks[unit_id].get_total_hp()
 		_start_count[unit_id] = state.stacks[unit_id].count
 	battle_hand.deal_pending = true
+	grid_view.place = _battle_place()
 	grid_view.build(state)
 	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
 		ceili(state.grid.height * BattleGridView.TILE))
@@ -129,6 +130,14 @@ func show_state(new_state: BattleState) -> void:
 	_show_turn()
 	battle_input.refresh()
 	_refresh_hud()
+
+
+## Where the running game's battle is, for the look of the arena (M18-T2). &"" without one (the preview).
+func _battle_place() -> StringName:
+	var game := GameManager.game
+	if game == null or game.pending_encounter.is_empty():
+		return &""
+	return game.get_battle_place(game.pending_encounter["id"])
 
 
 ## Zooms and shifts the camera so the grid fills the part of the window the HUD leaves free.
