@@ -1099,7 +1099,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
 
 #### 4c.5.1 Dungeons, final battle and winning
 
-- The last fight of each dungeon is a **boss**. Beating it gives a tier 3 gear item and a rare card, and marks the
+- The last fight of each dungeon is a **boss**. Beating it gives a rare card (no gear since 2026-12-24, see 4d.5), and marks the
   dungeon cleared for good (today a second visit starts it fresh; a cleared one stays empty).
 - Dungeons are optional: their loot makes the end easier, but the castle needs no key.
 - Once the last guard (L4) is beaten, visiting the castle starts the final battle.
@@ -1711,17 +1711,18 @@ Every victory still gives gold and XP. The 1 to 2 random cards per win are repla
 
 | Tier | Card | Equipment | Passive | Equipment tier 1 / 2 / 3 | Fights |
 |---|---|---|---|---|---|
-| 1 | 45% | 45% | 10% | 80 / 20 / 0 | One-star encounters, guard G1, rooms of the Old Crypt |
-| 2 | 35% | 45% | 20% | 25 / 60 / 15 | Two-star encounters, guards G2, G3, L1 to L4, rooms of the Ember Mine |
+| 1 | 45% | 45% | 10% | 80 / 20 / 0 | One-star encounters, guard G1 |
+| 2 | 35% | 45% | 20% | 25 / 60 / 15 | Two-star encounters, guards G2, G3, L1 to L4 |
 | 3, tough | 50% | 50% | always one, on top | 0 / 40 / 60 | Three-star encounters |
 
-- **Dungeon bosses** keep their fixed item and card and also give one passive, as tough fights.
+- **Dungeons give spells (camilo, 2026-12-24)** and nothing else, so they have no tier: one rolled card per fight, and the boss its
+  fixed card. camilo will design the dungeons later, as bigger challenges with puzzles.
 - **Passives** from a tough fight come from the rare ones first, while any are left; the very first one is always War Band. By chance, only common ones are found.
-- **Equipment** is rolled from both lists in 4d.7 together, without what the player owns and without the two boss items (Crown
-  of Stars, Dragon Lance). Nothing left in a tier: the next lower one, then the higher ones.
+- **Equipment** is one of the commander's 12 items, without what the player owns. Army items are not found: soldiers'
+  equipment is paid for at the base (camilo, 2026-12-24). Crown of Stars and Dragon Lance are now normal finds [PROPOSAL]. Nothing left in a tier: the next lower one, then the higher ones.
 - Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
 - **Cards** are rolled by rarity (the level-up weights) from the cards that are in play at this stage of the game. Only
-  `Content.obtainable_cards()` count, so a basic spell (4f) never drops.
+  `Content.obtainable_cards()` count, so a switched-off spell never drops.
 - All rolls use the game's saved `Rng`. The castle gives no roll: it ends the game.
 
 ### 4d.6 Permanent passives [PROPOSAL]
