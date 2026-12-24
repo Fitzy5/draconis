@@ -424,6 +424,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var not_saved := {
 		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
 		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
+			"has_split", "split_from", "whole_start_count", # trait split: battle only
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules"], # rebuilt from the map file and the rules
 	}

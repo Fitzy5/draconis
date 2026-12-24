@@ -178,7 +178,7 @@ func get_losses() -> AutoCombat.Result:
 	var result := AutoCombat.Result.new()
 	result.player_won = state.outcome == Ids.SIDE_HERO
 	for unit_id: int in _start_hp:
-		var stack: StackState = state.stacks[unit_id]
+		var stack := state.get_whole_stack(unit_id)
 		if _start_hp[unit_id] <= 0:
 			continue
 		var lost_hp := maxi(0, _start_hp[unit_id] - stack.get_total_hp())
@@ -365,6 +365,11 @@ func _on_event_added(event: Dictionary) -> void:
 		BattleState.EVENT_DAMAGED:
 			grid_view.sync_units()
 			grid_view.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)
+		BattleState.EVENT_STACK_SPLIT:
+			var old_anchor: Vector2i = state.stacks[event["unit_id"]].anchor
+			grid_view.add_unit(event["new_unit_id"])
+			grid_view.animate_move(event["new_unit_id"], [old_anchor, event["anchor"]])
+			grid_view.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 		BattleState.EVENT_WENT_DOWN:
 			grid_view.sync_units()
 		BattleState.EVENT_TURN_STARTED, BattleState.EVENT_BATTLE_ENDED:

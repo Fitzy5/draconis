@@ -67,6 +67,27 @@ func add_unit(unit_id: int, side: StringName, ini: int, rng: Rng, rules: RulesCo
 	_entries[unit_id] = entry
 
 
+## Puts a new unit next to one already on the timeline, without a roll: same side, INI and next turn as `source_id`,
+## so it acts right after it. If the source's turn is in progress, the new unit waits a full interval first.
+func add_twin(unit_id: int, source_id: int, rules: RulesConfig) -> void:
+	if _entries.has(unit_id):
+		push_error("Timeline.add_twin: unit %d is already on the timeline" % unit_id)
+		return
+	var source := _get_entry(source_id, "add_twin")
+	if source == null or not _check_rules(rules, "add_twin"):
+		return
+	var entry := Entry.new()
+	entry.unit_id = unit_id
+	entry.side = source.side
+	entry.ini = source.ini
+	entry.next_at = source.next_at
+	entry.is_delayed = source.is_delayed
+	if source_id == _active_id:
+		entry.next_at += interval_for(entry.ini, rules)
+		entry.is_delayed = false
+	_entries[unit_id] = entry
+
+
 ## Takes a dead unit off. Its future turns disappear. If it was the active unit, its turn ends.
 func remove_unit(unit_id: int) -> void:
 	if not _entries.has(unit_id):

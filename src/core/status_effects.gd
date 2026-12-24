@@ -153,6 +153,14 @@ func get_effects() -> Array[Effect]:
 	return copies
 
 
+## The same effects with the same time left, for another unit. Its modifiers must be copied too
+## (StackState.split_off does both).
+func duplicate_effects() -> StatusEffects:
+	var copy := StatusEffects.new()
+	copy._effects = get_effects()
+	return copy
+
+
 func is_empty() -> bool:
 	return _effects.is_empty()
 

@@ -544,7 +544,7 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
 | SHOTS | Ranged attacks per battle |
 | SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
-| Traits | `flying`, `multi_strike` (hits every adjacent enemy), `no_retaliation`, ... |
+| Traits | `flying`, `multi_strike` (hits every adjacent enemy), `no_retaliation`, `split` (Wolf, 4b.5), ... |
 | Tier, gold cost, weekly growth | For recruiting and level-up offers |
 | Resistances, abilities | As now |
 
@@ -649,7 +649,7 @@ stack_power     = creature_power * total_HP / HP          (wounded stacks count 
 hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
 army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
 ```
-`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike. Worked examples with the roster below:
+`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. Worked examples with the roster below:
 Swordsman about 70, Bowman about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
 So roughly 32 Swordsmen = 1 Dragon.
 
@@ -735,7 +735,8 @@ The odds are shown before the player confirms. Available at the deployment scree
 | Hydra | 4 | 3 | 140 | 15 | 14 | 18-26 | 6 | 3 | melee | multi_strike, no_retaliation | 1200 |
 | Dragon | 5 | 3 | 220 | 20 | 18 | 30-45 fire | 11 | 8 | melee | flying, Fire Breath (lesser Firestorm) | 2500 |
 
-Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, size 1); Bears, Hydras and Dragons can
+Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, size 1). The Wolf has the passive trait
+`split`: the first time a stack is hit and survives it becomes two, each with 66% of its creatures (camilo). Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
 Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the 6 champions. Starter deck: the 10 current starter cards, adapted.

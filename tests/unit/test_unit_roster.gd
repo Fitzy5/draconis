@@ -43,7 +43,7 @@ const ROSTER := {
 	# 4b.5 converted enemies: tier 1, size 1 [PLACEHOLDER numbers]; never sold at the base (growth 0).
 	&"goblin": [C, 1, 1, 8, 5, 3, 1, 3, 10, 4, 1, 0, PHY, [], 30, 0, 0, [], &"melee"],
 	&"skeleton": [C, 1, 1, 11, 5, 6, 2, 3, 7, 3, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
-	&"wolf": [C, 1, 1, 9, 6, 3, 2, 4, 12, 5, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
+	&"wolf": [C, 1, 1, 9, 7, 3, 3, 5, 12, 5, 1, 0, PHY, [&"split"], 40, 0, 0, [], &"melee"],
 	&"cultist": [C, 1, 1, 8, 4, 3, 2, 3, 8, 3, 4, 8, FIRE, [], 45, 0, 0, [], &"ranged"],
 	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, ATK 4, DEF 4, DMG 4-8, INI 9, MOV 5.
 	&"commander": [K, 1, 2, 250, 4, 4, 4, 8, 9, 5, 1, 0, PHY, [], 0, 0, 0, [], &""],

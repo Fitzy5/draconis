@@ -35,6 +35,13 @@ extends RefCounted
 ## Attack: Damage.resolve_stack_attack (shots, retaliation). A multi_strike unit's melee attack hits every
 ## adjacent enemy, the chosen one first, then by unit id; each may strike back, and the attack stops if the
 ## attacker falls. A stack that falls leaves the grid and the timeline at once.
+##
+## Trait split [PLACEHOLDER]: the first time such a stack loses HP to an attack, a retaliation, a card or an ability
+## and survives, it becomes two stacks, each with `split_share` of the creatures it has left (_try_split; the trigger
+## is only there). The new half gets the next free unit id, a free tile beside the old one and the same place on the
+## timeline. Neither half splits again. A stack below `split_min_count`, or with no free tile around it, stays whole
+## and may still split on a later hit. Splitting only lasts for the battle: get_whole_stack() puts the halves back
+## together, never above the creatures the stack started with, and that is what the result counts.
 
 signal event_added(event: Dictionary)
 
@@ -70,6 +77,10 @@ const EVENT_NEXT_HAND_RAISED := &"next_hand_raised" # count (extra cards), next_
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
 const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, crit, amount
 const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or next_at changed)
+## unit_id (the stack that split), new_unit_id, anchor (tile of the new half), count and new_count (creatures in each).
+## Comes after the damage events of the hit, and after the retaliation if there was one. The new half has the same
+## statuses, without status_added events.
+const EVENT_STACK_SPLIT := &"stack_split"
 
 ## Setup.commander_anchor value that lets setup() pick the commander's place.
 const AUTO_ANCHOR := Vector2i(-1, -1)
@@ -474,6 +485,23 @@ func preview_turns(count: int) -> Array[int]:
 	return none if is_battle_over or not _is_started else timeline.preview_turns(count, rules)
 
 
+## A stack as the army sees it: one that split has the creatures of both halves, at most the start_count from before
+## the split (a copy: changing it changes nothing in the battle). Any other stack, and a half that split off, is
+## returned as it is; skip units with a `split_from` when listing armies. Null for an unknown unit.
+func get_whole_stack(unit_id: int) -> StackState:
+	var stack: StackState = stacks.get(unit_id)
+	if stack == null or not stack.has_split or stack.split_from != -1:
+		return stack
+	var whole := stack.copy_for_battle()
+	whole.start_count = stack.whole_start_count
+	for half: StackState in stacks.values():
+		if half.split_from == unit_id:
+			whole.count = mini(stack.count + half.count, whole.start_count)
+			if stack.is_dead():
+				whole.top_hp = half.top_hp
+	return whole
+
+
 ## True once the commander has fallen (and in a battle that was not set up: there is no commander).
 func is_commander_down() -> bool:
 	var stack: StackState = stacks.get(commander_unit_id)
@@ -489,7 +517,9 @@ func get_result() -> Result:
 	var result := Result.new()
 	result.outcome = outcome
 	for id in _unit_ids():
-		var stack := stacks[id]
+		if stacks[id].split_from != -1:
+			continue # counted with the stack it split from
+		var stack := get_whole_stack(id)
 		if stack.side == Ids.SIDE_ENEMY:
 			result.killed_enemy_power += PowerRating.creature_power(stack.type, rules) * (stack.start_count - stack.count)
 			if stack.is_dead():
@@ -597,12 +627,14 @@ func sync_initiative(stack: StackState) -> bool:
 	return true
 
 
-## Takes `amount` off a stack's total HP. Returns the events (damaged, creatures_killed, went_down); a stack
-## that falls leaves the timeline.
+## Takes `amount` off a stack's total HP. Returns the events (damaged, creatures_killed, went_down, stack_split); a
+## stack that falls leaves the timeline.
 func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
 	var before := stack.get_total_hp()
 	var killed := stack.take_damage(amount)
-	return _damage_events(stack, before - stack.get_total_hp(), killed)
+	var events := _damage_events(stack, before - stack.get_total_hp(), killed)
+	events.append_array(_try_split(stack))
+	return events
 
 
 # --- Attacks --------------------------------------------------------------------------------
@@ -632,6 +664,12 @@ func _strike(attacker: StackState, target: StackState) -> void:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
 		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
+	# Only now: the attack and the retaliation were fought by the whole stacks.
+	for event: Dictionary in _try_split(target):
+		_emit(event)
+	if hit.retaliated:
+		for event: Dictionary in _try_split(attacker):
+			_emit(event)
 
 
 func _report_damage(stack: StackState, lost: int, killed: int) -> void:
@@ -650,6 +688,51 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 		timeline.remove_unit(stack.unit_id)
 		events.append({"type": EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 	return events
+
+
+# --- Splitting ------------------------------------------------------------------------------
+
+## Splits a stack that was just hit if it has the trait and can (see the top of this file). Returns the event, or
+## nothing when it stays whole.
+func _try_split(stack: StackState) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if not stack.type.has_trait(Ids.TRAIT_SPLIT) or stack.has_split or stack.count < rules.split_min_count:
+		return events # a dead stack has count 0
+	var anchor := _find_split_anchor(stack)
+	if anchor == AUTO_ANCHOR:
+		return events
+	var half := stack.split_off(rules.split_share)
+	_add_stack(half, _unit_ids().back() + 1, anchor)
+	timeline.add_twin(half.unit_id, stack.unit_id, rules)
+	# The card cycle must not wait for the new half when the old one has had its turn, or is having it.
+	if _had_turn.has(stack.unit_id) or stack.unit_id == active_unit_id:
+		_had_turn[half.unit_id] = true
+	events.append({"type": EVENT_STACK_SPLIT, "unit_id": stack.unit_id, "new_unit_id": half.unit_id, "anchor": anchor,
+		"count": stack.count, "new_count": half.count})
+	return events
+
+
+## Free place for the new half, touching the old one: beside it first, corner to corner if need be, and among
+## equals the one closest to its own army's edge, then the lowest row. AUTO_ANCHOR when there is none.
+func _find_split_anchor(stack: StackState) -> Vector2i:
+	var size := stack.type.size
+	var taken := _tiles_of_others(stack, true)
+	taken.merge(_tiles_of_others(stack, false))
+	var own_edge := 1 if stack.side == Ids.SIDE_HERO else -1
+	var best := AUTO_ANCHOR
+	var best_key: Array = []
+	for y in range(-size, size + 1):
+		for x in range(-size, size + 1):
+			if maxi(absi(x), absi(y)) != size: # it would overlap the old one
+				continue
+			var anchor := stack.anchor + Vector2i(x, y)
+			if not grid.footprint_fits(anchor, size) or _overlaps(grid, anchor, size, taken):
+				continue
+			var key: Array = [absi(x) + absi(y), x * own_edge, anchor.y]
+			if best_key.is_empty() or key < best_key:
+				best = anchor
+				best_key = key
+	return best
 
 
 # --- Cards ----------------------------------------------------------------------------------
