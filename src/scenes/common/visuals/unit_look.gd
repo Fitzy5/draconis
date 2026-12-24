@@ -37,7 +37,8 @@ const CLIPS: Array[StringName] = [
 @export_group("Animation")
 @export var clip_sources: Array[String] = [] ## Scenes the clips are taken from when the model has none of its own.
 @export var clips: Dictionary[StringName, StringName] = {} ## CLIP_ id -> animation name.
-@export var walk_metres_per_second: float = 0.0 ## Ground the walk clip covers at speed 1, so feet do not slide. 0 = not set.
+## Ground the walk clip covers at speed 1 by a 1x1 unit on a tile of 1 world unit, so feet do not slide. 0 = not set.
+@export var walk_metres_per_second: float = 0.0
 
 @export_group("Attack")
 @export var strike_at: float = 0.5 ## Share of the attack clip (0..1) at which the weapon lands or the shot leaves.

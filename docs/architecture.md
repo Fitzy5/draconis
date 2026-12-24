@@ -363,6 +363,10 @@ How the queue works, for the tasks that add looks:
 - `status` steps play nothing yet and take no time (M18-T7).
 - Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
   `BattleState.event_added`, which is ahead of the field.
+- Units are `ModelLibrary` models (M18-T1): `Visual` moves along the ground, `Visual/Body` carries lunges, shakes and
+  flight height, and `get_model(unit_id)` is turned and plays the clips. `settle()` puts all of them back to rest. A walk
+  takes as long per tile as its clip needs (`walk_metres_per_second` in the look, `walk_clip_rate` and
+  `walk_max_per_tile` in the timing).
 - With `animate` off each step is over at once. `flush()` jumps to the end (auto combat).
 
 ### 7.5 Which files belong to which task

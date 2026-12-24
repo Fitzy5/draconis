@@ -238,17 +238,19 @@ func _animate(kind: StringName, event: Dictionary) -> Tween:
 	var unit_id: int = event.get("unit_id", BattleGridView.NO_UNIT)
 	match kind:
 		BattleTiming.WALK:
-			return field.play_walk(unit_id, event["path"], timing.get_length(kind))
+			return field.play_walk(unit_id, event["path"])
 		BattleTiming.STRIKE, BattleTiming.RETALIATION:
 			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind))
 		BattleTiming.SHOT:
 			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind))
 		BattleTiming.CAST:
 			return field.play_cast(unit_id, timing.get_length(kind))
-		BattleTiming.HIT, BattleTiming.HEAL:
-			return field.play_hit(unit_id, timing.get_length(kind))
+		BattleTiming.HIT:
+			return field.play_hit(unit_id)
+		BattleTiming.HEAL:
+			return field.play_heal(unit_id, timing.get_length(kind))
 		BattleTiming.SPLIT:
 			return field.play_split(unit_id, event["new_unit_id"], timing.get_length(kind))
 		BattleTiming.DEATH:
-			return field.play_death(unit_id, timing.get_length(kind))
+			return field.play_death(unit_id)
 	return null

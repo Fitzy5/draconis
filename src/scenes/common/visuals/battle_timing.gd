@@ -19,6 +19,10 @@ const KINDS: Array[StringName] = [WALK, STRIKE, SHOT, RETALIATION, CAST, HIT, HE
 @export var lengths: Dictionary[StringName, float] = {}
 ## Kind -> seconds after which the step is cut short, whatever its animations are doing.
 @export var limits: Dictionary[StringName, float] = {}
+## A walker takes as long per tile as its walk clip needs at this speed, never less than lengths["walk"] ...
+@export var walk_clip_rate: float = 3.5
+## ... nor more than this. The clip then plays at whatever speed keeps its feet on the ground.
+@export var walk_max_per_tile: float = 0.55
 @export var recover: float = 0.15 ## A striker going back to its place, while the hit plays.
 @export var float_text: float = 1.1 ## A number rising and fading over a unit. Nothing waits for it.
 @export var enemy_delay: float = 0.45 ## Pause before each enemy order, so it can be followed.

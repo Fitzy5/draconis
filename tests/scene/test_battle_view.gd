@@ -56,8 +56,9 @@ func test_every_unit_node_matches_its_footprint() -> void:
 		var node := _node(stack)
 		assert_eq(node.position, Vector3((stack.anchor.x + size * 0.5) * TILE, 0.0, (stack.anchor.y + size * 0.5) * TILE),
 			"%s stands on the centre of its footprint" % stack.type.id)
-		var capsule := (node.get_node("Visual/Body") as MeshInstance3D).mesh as CapsuleMesh
-		assert_almost_eq(capsule.radius * 2.0, 0.6 * size * TILE, 0.0001, "%s is 60%% of its footprint" % stack.type.id)
+		var model := node.get_node("Visual/Body/Unit") as ModelLibrary.UnitModel
+		assert_eq(model.get_meta("unit_id"), stack.type.id)
+		assert_almost_eq(model.scale.x, BattleGridView.model_scale(size), 0.0001, "%s is scaled to its footprint" % stack.type.id)
 		var plate := (node.get_node("Visual/Base") as MeshInstance3D).mesh as BoxMesh
 		assert_between(plate.size.x, 0.85 * size * TILE, size * TILE)
 	assert_eq(sizes.size(), 3, "the preview battle shows 1x1, 2x2 and 3x3 units")

@@ -10,9 +10,10 @@ extends Node3D
 ## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
 ## One node per tile ("Tile_x_y" under "Tiles") and one per unit ("Unit_<id>" under "Units"), standing on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
-## holding "Base" (a plate over the footprint in the side's colour), "Body" (a capsule UNIT_FILL of the
-## footprint wide), "NameLabel", "HP" (the top creature's HP) and, for creature stacks, "Badge" (the creature count). A dead unit keeps
-## its node but is hidden.
+## holding "Base" (a plate over the footprint in the side's colour), "Body" (the unit's model from ModelLibrary,
+## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (the top creature's HP) and, for creature stacks,
+## "Badge" (the creature count). A dead unit keeps its node but is hidden.
+## For picking and label heights a unit counts as a capsule UNIT_FILL of its footprint wide.
 
 const TILE := 2.0 ## World units per grid tile.
 const TILE_SIZE := 0.96 * TILE ## Slightly under a tile so a thin gap shows the grid lines.
@@ -49,9 +50,21 @@ const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const PROJECTILE_COLOR := Color(1.0, 0.92, 0.55)
 const FLOAT_RISE := 1.5
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
-const HIT_SCALE := Vector3(1.2, 0.8, 1.2) ## Squashed by a hit.
+const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
 const HIGHLIGHT_HEIGHT := 0.02
+## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
+const MODEL_BOOST: Dictionary[int, float] = {1: 1.35, 2: 1.1}
+const LABEL_RISE: Dictionary[int, float] = {1: 1.8, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
+const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
+const FLY_HEIGHT := 1.6 ## How high a flyer rises on its way.
+const LEAP_HEIGHT := 1.2 ## The new half of a split stack.
+const FLY_BASE_SECONDS := 0.35 ## A flight: lift off and land, plus FLY_TILE_SECONDS per tile covered.
+const FLY_TILE_SECONDS := 0.08
+const CLIP_SHARE_OF_LIMIT := 0.6 ## A hit or death clip longer than this share of its step's limit is sped up.
+const FLASH_COLOR := Color(1.0, 1.0, 1.0, 0.7) ## A stack about to split.
+const DUST_COLOR := Color(0.72, 0.64, 0.5, 0.85)
+const POP_PIXEL_SIZE := 0.017 ## A count popping after a split (labels rest at 0.01).
 
 signal animations_finished ## The last running walk ended.
 
@@ -83,7 +96,8 @@ var _highlights_root: Node3D
 var _effects_root: Node3D
 var _shown: Dictionary[int, Shown] = {}
 var _moves: Dictionary[int, Tween] = {} ## Unit id -> its running walk (moves "Visual").
-var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, hit, cast or fall (moves "Body").
+var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or shake (moves "Body").
+var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
@@ -100,6 +114,11 @@ static func world_to_tile(point: Vector3) -> Vector2i:
 ## Ground position of the centre of a size x size footprint whose top-left tile is `anchor`.
 static func footprint_center(anchor: Vector2i, size: int) -> Vector3:
 	return Vector3((anchor.x + size * 0.5) * TILE, 0.0, (anchor.y + size * 0.5) * TILE)
+
+
+## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a size x size footprint.
+static func model_scale(size: int) -> float:
+	return size * TILE * MODEL_BOOST.get(size, 1.0)
 
 
 static func capsule_diameter(size: int) -> float:
@@ -140,6 +159,7 @@ func build(new_state: BattleState) -> void:
 	unit_nodes.clear()
 	_shown.clear()
 	_poses.clear()
+	_turns.clear()
 	_projectiles.clear()
 	_tiles_root = _add_root("Tiles")
 	_units_root = _add_root("Units")
@@ -186,6 +206,9 @@ func _draw_unit(unit_id: int) -> void:
 	var node := unit_nodes[unit_id]
 	node.visible = not shown.is_down
 	node.position = footprint_center(shown.anchor, type.size)
+	var model := get_model(unit_id)
+	if not shown.is_down and model.current == UnitLook.CLIP_DEATH:
+		model.play(UnitLook.CLIP_IDLE)
 	var badge := node.get_node_or_null("Visual/Badge") as Label3D
 	if badge != null:
 		badge.text = str(shown.count)
@@ -245,7 +268,7 @@ static func shots_text(shots_left: int) -> String:
 
 func _show_names() -> void:
 	for unit_id: int in unit_nodes:
-		var shown := not compact_labels or named.has(unit_id)
+		var shown := (not compact_labels or named.has(unit_id)) and not _moves.has(unit_id)
 		(unit_nodes[unit_id].get_node("Visual/NameLabel") as Label3D).visible = shown
 		var shots := unit_nodes[unit_id].get_node_or_null("Visual/Shots") as Label3D
 		if shots != null:
@@ -343,23 +366,84 @@ func is_animating() -> bool:
 	return not _moves.is_empty()
 
 
-## Walks a unit's look along a path of anchors (start first, as in the moved event). The node is already on
-## the last anchor (place_unit); its Visual starts at the first and steps to the node.
-func play_walk(unit_id: int, path: Array, seconds_per_tile: float) -> Tween:
+## The model of a unit on the field.
+func get_model(unit_id: int) -> ModelLibrary.UnitModel:
+	return unit_nodes[unit_id].get_node("Visual/Body/Unit") as ModelLibrary.UnitModel
+
+
+## The way a model faces at rest: towards the other army.
+func home_yaw(unit_id: int) -> float:
+	return PI * 0.5 if state.stacks[unit_id].side == Ids.SIDE_HERO else -PI * 0.5
+
+
+## Takes a unit's look along a path of anchors (start first, as in the moved event). The node is already on the last
+## anchor (place_unit); its Visual starts at the first. Walkers go tile by tile and turn into each bend, their
+## steps as fast as the ground passes; flyers lift off, fly straight over whatever is in the way and land.
+func play_walk(unit_id: int, path: Array) -> Tween:
 	var node: Node3D = unit_nodes.get(unit_id)
 	if node == null or path.size() < 2:
 		return null
 	_stop_walk(unit_id)
 	var visual := node.get_node("Visual") as Node3D
-	var size: int = state.stacks[unit_id].type.size
-	var goal := footprint_center(path[path.size() - 1], size)
-	visual.position = footprint_center(path[0], size) - goal
+	var type := state.stacks[unit_id].type
+	var goal := footprint_center(path[path.size() - 1], type.size)
+	visual.position = footprint_center(path[0], type.size) - goal
 	var tween := visual.create_tween()
-	for i in range(1, path.size()):
-		tween.tween_property(visual, "position", footprint_center(path[i], size) - goal, seconds_per_tile)
 	_moves[unit_id] = tween
+	if type.has_trait(Ids.TRAIT_FLYING):
+		_fly(unit_id, tween, path)
+	else:
+		var seconds := _seconds_per_tile(unit_id)
+		var yaw := get_model(unit_id).rotation.y
+		for i in range(1, path.size()):
+			var from := footprint_center(path[i - 1], type.size)
+			var to := footprint_center(path[i], type.size)
+			var next := _yaw_towards(from, to)
+			tween.tween_property(visual, "position", to - goal, seconds)
+			tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, next), 0.0, 1.0, minf(TURN_SECONDS, seconds))
+			yaw = next
+		get_model(unit_id).play(UnitLook.CLIP_WALK, _walk_rate(unit_id, seconds))
+	_show_names()
 	tween.finished.connect(_on_walk_finished.bind(unit_id, tween))
 	return tween
+
+
+func _fly(unit_id: int, tween: Tween, path: Array) -> void:
+	var visual := unit_nodes[unit_id].get_node("Visual") as Node3D
+	var body := visual.get_node("Body") as Node3D
+	var size := state.stacks[unit_id].type.size
+	var from := footprint_center(path[0], size)
+	var to := footprint_center(path[path.size() - 1], size)
+	var start := visual.position
+	var ground := _body_height(unit_id)
+	var tiles := from.distance_to(to) / TILE
+	var yaw := get_model(unit_id).rotation.y
+	var seconds := FLY_BASE_SECONDS + FLY_TILE_SECONDS * tiles
+	get_model(unit_id).play(UnitLook.CLIP_WALK)
+	tween.tween_method(func(t: float) -> void:
+		visual.position = start.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, t))
+		body.position.y = ground + sin(t * PI) * FLY_HEIGHT, 0.0, 1.0, seconds)
+	tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, _yaw_towards(from, to)), 0.0, 1.0, TURN_SECONDS)
+
+
+## How long a walker takes per tile: what its walk clip needs at `walk_clip_rate`, kept within the walk's limits.
+func _seconds_per_tile(unit_id: int) -> float:
+	var pace := _ground_speed(unit_id) * timing.walk_clip_rate
+	var wanted := TILE / pace if pace > 0.0 else timing.walk_max_per_tile
+	return clampf(wanted, timing.get_length(BattleTiming.WALK), timing.walk_max_per_tile)
+
+
+## The playback speed at which the walk clip's feet keep up with the ground.
+func _walk_rate(unit_id: int, seconds_per_tile: float) -> float:
+	var speed := _ground_speed(unit_id)
+	return TILE / seconds_per_tile / speed if speed > 0.0 else 1.0
+
+
+## World units per second the unit's walk clip covers at speed 1; 0 when its look does not say.
+func _ground_speed(unit_id: int) -> float:
+	var type := state.stacks[unit_id].type
+	var look := Visuals.shared().units.get_by_id(type.id) as UnitLook
+	return look.walk_metres_per_second * model_scale(type.size) if look != null else 0.0
 
 
 ## Leans towards the target. The tween ends when the blow lands; going back does not hold anything up.
@@ -370,12 +454,14 @@ func play_strike(unit_id: int, target_id: int, seconds: float) -> Tween:
 	var tween := _new_pose(unit_id)
 	var rest := body.position
 	var direction := unit_nodes[unit_id].position.direction_to(unit_nodes[target_id].position)
+	_turn(unit_id, _yaw_towards(unit_nodes[unit_id].position, unit_nodes[target_id].position))
 	tween.tween_property(body, "position", rest + direction * LUNGE, seconds) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.finished.connect(func() -> void:
 		var back := body.create_tween()
 		back.tween_property(body, "position", rest, timing.recover)
-		_poses[unit_id] = back)
+		_poses[unit_id] = back
+		_turn(unit_id, home_yaw(unit_id), timing.recover))
 	return tween
 
 
@@ -394,43 +480,72 @@ func play_shot(from_id: int, to_id: int, seconds: float) -> Tween:
 	_projectiles.append(node)
 	var from := _chest(from_id)
 	var to := _chest(to_id)
+	_turn(from_id, _yaw_towards(from, to))
 	node.position = from
 	var rise := 0.18 * from.distance_to(to)
 	var tween := node.create_tween()
 	tween.tween_method(func(t: float) -> void:
 		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * rise, 0.0), 0.0, 1.0, seconds)
-	tween.finished.connect(clear_projectiles)
+	tween.finished.connect(func() -> void:
+		clear_projectiles()
+		_turn(from_id, home_yaw(from_id), timing.recover))
 	return tween
 
 
-func play_hit(unit_id: int, seconds: float) -> Tween:
-	return _play_scale(unit_id, HIT_SCALE, seconds)
+func play_hit(unit_id: int) -> Tween:
+	return _play_clip(unit_id, UnitLook.CLIP_HIT, BattleTiming.HIT)
+
+
+func play_heal(unit_id: int, seconds: float) -> Tween:
+	return _play_scale(unit_id, HEAL_SCALE, seconds)
 
 
 func play_cast(unit_id: int, seconds: float) -> Tween:
 	return _play_scale(unit_id, CAST_SCALE, seconds)
 
 
-## The new half leaps out of the old one onto its own place.
+## The old stack flashes and shakes in a puff of dust, and the new half leaps out of it onto its own place.
+## Their counts appear when it lands, each popping once.
 func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
 	if not _shown.has(unit_id) or not _shown.has(new_id):
 		return null
-	return play_walk(new_id, [_shown[unit_id].anchor, _shown[new_id].anchor], seconds)
+	_stop_walk(new_id)
+	var size := state.stacks[new_id].type.size
+	var visual := unit_nodes[new_id].get_node("Visual") as Node3D
+	var body := visual.get_node("Body") as Node3D
+	var start := footprint_center(_shown[unit_id].anchor, size) - footprint_center(_shown[new_id].anchor, size)
+	var ground := _body_height(new_id)
+	for half in [unit_id, new_id]:
+		_show_badge(half, false)
+	_flash(unit_id, true)
+	_puff(unit_nodes[unit_id].position, seconds)
+	var old_body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	var shake := _new_pose(unit_id)
+	for side: float in [1.0, -1.0, 1.0, -1.0]:
+		shake.tween_property(old_body, "position:x", 0.12 * side, seconds * 0.1)
+	shake.tween_property(old_body, "position:x", 0.0, seconds * 0.1)
+	shake.tween_callback(_flash.bind(unit_id, false))
+	visual.position = start
+	var leap := visual.create_tween()
+	_moves[new_id] = leap
+	leap.tween_method(func(t: float) -> void:
+		visual.position = start.lerp(Vector3.ZERO, t)
+		body.position.y = ground + sin(t * PI) * LEAP_HEIGHT, 0.0, 1.0, seconds)
+	_show_names()
+	leap.finished.connect(func() -> void:
+		_on_walk_finished(new_id, leap)
+		for half: int in [unit_id, new_id]:
+			_pop_badge(half))
+	return leap
 
 
-## Falls over, away from the other army. The unit is still in sight afterwards: see remove_fallen().
-func play_death(unit_id: int, seconds: float) -> Tween:
-	if not unit_nodes.has(unit_id):
-		return null
-	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
-	var stack: StackState = state.stacks[unit_id]
-	var tween := _new_pose(unit_id).set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_property(body, "rotation:z", PI * 0.5 if stack.side == Ids.SIDE_HERO else -PI * 0.5, seconds)
-	tween.tween_property(body, "position:y", capsule_diameter(stack.type.size) * 0.5, seconds)
-	return tween
+## Falls over (the clip of its look, or a move by code). The unit is still in sight afterwards: see remove_fallen().
+func play_death(unit_id: int) -> Tween:
+	return _play_clip(unit_id, UnitLook.CLIP_DEATH, BattleTiming.DEATH)
 
 
-## Stops whatever a unit is playing and stands it upright on its place. Does nothing for an unknown unit.
+## Stops whatever a unit is playing and stands it on its place, facing the other army. Does nothing for an
+## unknown unit.
 func settle(unit_id: int) -> void:
 	if not unit_nodes.has(unit_id):
 		return
@@ -438,12 +553,88 @@ func settle(unit_id: int) -> void:
 	(unit_nodes[unit_id].get_node("Visual") as Node3D).position = Vector3.ZERO
 	_new_pose(unit_id).kill()
 	_poses.erase(unit_id)
+	if _turns.has(unit_id):
+		_turns[unit_id].kill()
+		_turns.erase(unit_id)
+	get_model(unit_id).rotation.y = home_yaw(unit_id)
+	get_model(unit_id).play(UnitLook.CLIP_IDLE)
+	_flash(unit_id, false)
+	_show_badge(unit_id, true)
 
 
 func clear_projectiles() -> void:
 	for node in _projectiles:
 		node.queue_free()
 	_projectiles.clear()
+
+
+## Plays a clip of the model once, fitted into its step. The tween ends when the clip does.
+func _play_clip(unit_id: int, clip: StringName, kind: StringName) -> Tween:
+	if not unit_nodes.has(unit_id):
+		return null
+	var model := get_model(unit_id)
+	var length := model.clip_length(clip)
+	var seconds := minf(length, timing.get_limit(kind) * CLIP_SHARE_OF_LIMIT)
+	model.play(clip, length / seconds if seconds > 0.0 else 1.0)
+	var tween := model.create_tween()
+	tween.tween_interval(seconds)
+	return tween
+
+
+static func _yaw_towards(from: Vector3, to: Vector3) -> float:
+	return atan2(to.x - from.x, to.z - from.z) # models face +z
+
+
+func _set_yaw(weight: float, unit_id: int, from: float, to: float) -> void:
+	get_model(unit_id).rotation.y = lerp_angle(from, to, weight)
+
+
+func _turn(unit_id: int, yaw: float, delay := 0.0) -> void:
+	if _turns.has(unit_id):
+		_turns[unit_id].kill()
+	var model := get_model(unit_id)
+	_turns[unit_id] = model.create_tween()
+	_turns[unit_id].tween_method(_set_yaw.bind(unit_id, model.rotation.y, yaw), 0.0, 1.0, TURN_SECONDS) \
+		.set_delay(delay)
+
+
+func _flash(unit_id: int, on: bool) -> void:
+	var material: StandardMaterial3D = _flat_material(FLASH_COLOR) if on else null
+	for mesh in get_model(unit_id).find_children("*", "MeshInstance3D", true, false):
+		(mesh as MeshInstance3D).material_overlay = material
+
+
+func _puff(at: Vector3, seconds: float) -> void:
+	for i in 8:
+		var puff := MeshInstance3D.new()
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.32
+		mesh.height = 0.64
+		puff.mesh = mesh
+		puff.material_override = _flat_material(DUST_COLOR)
+		_effects_root.add_child(puff)
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)
+		puff.position = at + direction * 0.4 + Vector3(0.0, 0.4, 0.0)
+		var tween := puff.create_tween().set_parallel(true)
+		tween.tween_property(puff, "position", puff.position + direction * 0.8 + Vector3(0.0, 0.5, 0.0), seconds)
+		tween.tween_property(puff, "scale", Vector3.ONE * 1.6, seconds)
+		tween.tween_property(puff.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tween.chain().tween_callback(puff.queue_free)
+
+
+func _show_badge(unit_id: int, shown: bool) -> void:
+	var badge := unit_nodes[unit_id].get_node_or_null("Visual/Badge") as Label3D
+	if badge != null:
+		badge.visible = shown
+		badge.pixel_size = 0.01
+
+
+func _pop_badge(unit_id: int) -> void:
+	_show_badge(unit_id, true)
+	var badge := unit_nodes[unit_id].get_node_or_null("Visual/Badge") as Label3D
+	if badge != null:
+		badge.pixel_size = POP_PIXEL_SIZE
+		badge.create_tween().tween_property(badge, "pixel_size", 0.01, 0.25)
 
 
 ## Changes the body's shape and back.
@@ -462,10 +653,14 @@ func _new_pose(unit_id: int) -> Tween:
 	if _poses.has(unit_id):
 		_poses[unit_id].kill()
 	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
-	body.transform = Transform3D(Basis.IDENTITY,
-		Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.5, 0.0))
+	body.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, _body_height(unit_id), 0.0))
 	_poses[unit_id] = body.create_tween()
 	return _poses[unit_id]
+
+
+## Where "Body" rests above the ground: the middle of the unit.
+func _body_height(unit_id: int) -> float:
+	return capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.5
 
 
 func _chest(unit_id: int) -> Vector3:
@@ -572,6 +767,12 @@ func _stop_walk(unit_id: int) -> void:
 		return
 	_moves[unit_id].kill()
 	_moves.erase(unit_id)
+	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
+	body.position.y = _body_height(unit_id)
+	get_model(unit_id).play(UnitLook.CLIP_IDLE)
+	_turn(unit_id, home_yaw(unit_id))
+	_show_badge(unit_id, true)
+	_show_names()
 	if _moves.is_empty():
 		animations_finished.emit()
 
@@ -627,20 +828,20 @@ func _add_unit_node(unit_id: int) -> void:
 	plate.position = Vector3(0.0, 0.011, 0.0)
 	visual.add_child(plate)
 
-	var body := MeshInstance3D.new()
+	var body := Node3D.new()
 	body.name = "Body"
-	var capsule := CapsuleMesh.new()
-	capsule.radius = diameter * 0.5
-	capsule.height = height
-	body.mesh = capsule
-	body.material_override = _material(color)
 	body.position = Vector3(0.0, height * 0.5, 0.0)
 	visual.add_child(body)
+	var model := ModelLibrary.unit(stack.type.id)
+	model.scale = Vector3.ONE * model_scale(size)
+	model.position = Vector3(0.0, -height * 0.5, 0.0)
+	model.rotation.y = PI * 0.5 if stack.side == Ids.SIDE_HERO else -PI * 0.5
+	body.add_child(model)
 
 	# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
 	# would squash until the two lines overlap.
 	var name_label := _label("NameLabel", stack.type.display_name, 72, Color.WHITE)
-	name_label.position = Vector3(0.0, height + 0.35, 0.0)
+	name_label.position = Vector3(0.0, height * LABEL_RISE.get(size, 1.0) + 0.35, 0.0)
 	name_label.offset = Vector2(0.0, NAME_LIFT)
 	visual.add_child(name_label)
 
