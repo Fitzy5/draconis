@@ -1,13 +1,14 @@
 class_name ArmyPanel
 extends FloatingPanel
 ## The army on the deployment screen (M11-T2): one card per stack and champion, to be dragged onto the
-## battlefield, with Fight and Clear. It only shows a Deployment and reports presses; DeploymentView does
+## battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
 ## the dragging. It cannot be closed (the battle has to be fought) and does not dim the field behind it,
 ## because units are dragged onto it.
 
 signal unit_pressed(unit: StackState, screen_position: Vector2) ## Left button down on a card.
 signal clear_pressed
 signal fight_pressed
+signal auto_pressed
 
 const CARD_SIZE := Vector2(190, 56)
 const PORTRAIT_SIZE := Vector2(40, 40)
@@ -22,12 +23,14 @@ var cards: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its ca
 @onready var card_grid: GridContainer = %Cards
 @onready var clear_button: Button = %Clear
 @onready var fight_button: Button = %Fight
+@onready var auto_button: Button = %Auto
 
 
 func _ready() -> void:
 	super._ready()
 	clear_button.pressed.connect(clear_pressed.emit)
 	fight_button.pressed.connect(fight_pressed.emit)
+	auto_button.pressed.connect(auto_pressed.emit)
 
 
 ## Builds the cards for a layout's army and opens the panel.
@@ -66,6 +69,7 @@ func refresh() -> void:
 		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0
 	fight_button.disabled = not deployment.can_fight()
+	auto_button.disabled = fight_button.disabled
 
 
 func set_message(text: String) -> void:

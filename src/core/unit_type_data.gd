@@ -33,7 +33,7 @@ extends Resource
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
-@export var ai_profile: StringName = &"" ## Enemy AI override, one of Ids.AI_PROFILES; empty = from RNG.
+@export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
 @export_group("Recruiting")
 @export var tier: int = 1 ## 1..5. Level-up offers and recruiting use it.
