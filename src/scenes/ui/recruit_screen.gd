@@ -8,10 +8,6 @@ extends FloatingPanel
 ## A purchase went through: gold, stock and army changed.
 signal recruited
 
-const PORTRAIT_SIZE := Vector2(40, 40)
-const ARMY_PORTRAIT_SIZE := Vector2(32, 32)
-const ARMY_CHIP_WIDTH := 138.0
-
 var game: GameState
 var content: Content
 var rows: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its row.
@@ -20,7 +16,7 @@ var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount cho
 @onready var summary_label: Label = %Summary
 @onready var row_box: VBoxContainer = %Rows
 @onready var army_label: Label = %ArmyLabel
-@onready var army_grid: GridContainer = %Army
+@onready var army_grid: HFlowContainer = %Army
 @onready var message_label: Label = %Message
 
 
@@ -137,7 +133,7 @@ func _refresh_army() -> void:
 		chip.free()
 	army_label.text = "Your army (%d / %d stacks)" % [game.army.stacks.size(), content.rules.army_max_stacks]
 	for stack in game.army.stacks:
-		army_grid.add_child(_make_chip(stack))
+		army_grid.add_child(UnitFace.chip(stack))
 
 
 func _make_row(definition: UnitTypeData) -> PanelContainer:
@@ -148,15 +144,7 @@ func _make_row(definition: UnitTypeData) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
-	row.add_child(_portrait(definition, PORTRAIT_SIZE))
-	var lines := VBoxContainer.new()
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.add_theme_constant_override("separation", 0)
-	row.add_child(lines)
-	lines.add_child(_label("Name", definition.display_name))
-	var status := _label("Status", "")
-	status.theme_type_variation = &"MutedLabel"
-	lines.add_child(status)
+	row.add_child(UnitFace.create(definition, "", "Status"))
 	row.add_child(_button("Less", "−", func() -> void: set_amount(type_id, get_amount(type_id) - 1)))
 	var amount := _label("Amount", "1")
 	amount.custom_minimum_size = Vector2(36, 0)
@@ -169,32 +157,6 @@ func _make_row(definition: UnitTypeData) -> PanelContainer:
 	buy_button.icon = preload("res://art/ui/icons/plus.svg")
 	row.add_child(buy_button)
 	return panel
-
-
-func _make_chip(stack: StackState) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.name = "Stack_%s" % stack.type.id
-	chip.theme_type_variation = &"PanelRow"
-	chip.custom_minimum_size = Vector2(ARMY_CHIP_WIDTH, 0)
-	chip.tooltip_text = stack.type.display_name
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_child(row)
-	row.add_child(_portrait(stack.type, ARMY_PORTRAIT_SIZE))
-	var count := _label("Count", "× %d" % stack.count)
-	row.add_child(count)
-	return chip
-
-
-func _portrait(definition: UnitTypeData, portrait_size: Vector2) -> TextureRect:
-	var portrait := TextureRect.new()
-	portrait.name = "Portrait"
-	portrait.texture = Portraits.load_for(definition.portrait)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = portrait_size
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return portrait
 
 
 func _label(node_name: String, text: String) -> Label:
