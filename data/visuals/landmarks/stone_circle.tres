@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(0, 0.045, -0.78)
+scale = Vector3(0.38, 0.9, 0.38)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.5515, 0.045, -0.5515)
+turn = Vector3(0, 50, 0)
+scale = Vector3(0.38, 0.9, 0.38)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(0.78, 0.045, -4.776e-17)
+turn = Vector3(0, 100, 0)
+scale = Vector3(0.38, 0.9, 0.38)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.5515, 0.03, 0.5515)
+turn = Vector3(0, 150, 0)
+scale = Vector3(0.38, 0.6, 0.38)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(9.552e-17, 0.03, 0.78)
+turn = Vector3(0, 200, 0)
+scale = Vector3(0.38, 0.6, 0.38)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.5515, 0.03, 0.5515)
+turn = Vector3(0, 250, 0)
+scale = Vector3(0.38, 0.6, 0.38)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(-0.78, 0.045, 1.433e-16)
+turn = Vector3(0, 300, 0)
+scale = Vector3(0.38, 0.9, 0.38)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.5515, 0.045, -0.5515)
+turn = Vector3(0, 350, 0)
+scale = Vector3(0.38, 0.9, 0.38)
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0, 0.0175, 0)
+scale = Vector3(0.6, 0.35, 0.5)
+
+[resource]
+script = ExtResource("1")
+id = &"stone_circle"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9")])
+ground_size = Vector2(2.1, 2)
+ground_color = Color(0.24, 0.34, 0.18, 1)

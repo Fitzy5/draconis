@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+albedo_color = Color(0.36, 0.25, 0.14, 1)
+
+[sub_resource type="TorusMesh" id="g1"]
+material = SubResource("m1")
+inner_radius = 0.47
+outer_radius = 0.495
+rings = 20
+ring_segments = 5
+
+[sub_resource type="TorusMesh" id="g2"]
+material = SubResource("m1")
+inner_radius = 0.47
+outer_radius = 0.495
+rings = 20
+ring_segments = 5
+
+[sub_resource type="TorusMesh" id="g3"]
+material = SubResource("m1")
+inner_radius = 0.449221
+outer_radius = 0.474221
+rings = 20
+ring_segments = 5
+
+[sub_resource type="TorusMesh" id="g4"]
+material = SubResource("m1")
+inner_radius = 0.313
+outer_radius = 0.338
+rings = 20
+ring_segments = 5
+
+[node name="Net" type="Node3D"]
+
+[node name="Rope1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0)
+rotation = Vector3(1.5708, 0.349066, 0)
+mesh = SubResource("g1")
+
+[node name="Rope2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0, 0)
+rotation = Vector3(1.5708, 1.91986, 0)
+mesh = SubResource("g2")
+
+[node name="Ring1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.15, 0)
+mesh = SubResource("g3")
+
+[node name="Ring2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.36, 0)
+mesh = SubResource("g4")
