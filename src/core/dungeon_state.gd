@@ -6,23 +6,27 @@ extends RefCounted
 ## data/dungeons/<dungeon_id>.json) and is never saved.
 ## The dungeon scene writes player_position / player_yaw as the player walks, so a battle (M6-T2) or a
 ## load (M7) puts the player back where they were.
-## [PLACEHOLDER] Leaving a dungeon drops this state, so a dungeon entered again starts fresh at its start
-## with every encounter back.
+## Leaving a dungeon drops this state. Entered again, a dungeon starts fresh with every encounter back [PLACEHOLDER],
+## unless its boss was beaten: RoadProgress remembers that, and GameState.enter_dungeon then leaves it empty.
 
 var dungeon_id: StringName = &""
 var entrance_tile := Vector2i.ZERO ## Overworld tile to return to on exit.
 var player_position := Vector3.ZERO ## First-person position (feet), restored after a battle and on load.
 var player_yaw: float = 0.0 ## Facing, in radians (Godot rotation.y; 0 looks north).
 var defeated_encounters: Array[StringName] = []
+## The layout's boss encounter (DungeonData.get_boss()), empty when it has none. Not saved: read from the layout again.
+var boss: Dictionary = {}
 
 
 ## Enters a dungeon at its start point: sets every field and clears the defeated encounters.
-func enter(new_dungeon_id: StringName, from_tile: Vector2i, start_position: Vector3, start_yaw: float) -> void:
+func enter(new_dungeon_id: StringName, from_tile: Vector2i, start_position: Vector3, start_yaw: float,
+		boss_encounter: Dictionary = {}) -> void:
 	dungeon_id = new_dungeon_id
 	entrance_tile = from_tile
 	player_position = start_position
 	player_yaw = start_yaw
 	defeated_encounters.clear()
+	boss = boss_encounter
 
 
 ## Records where the player stands and looks.
