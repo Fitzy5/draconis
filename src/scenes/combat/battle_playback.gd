@@ -15,6 +15,7 @@ signal step_started(step: Step) ## Its results are on the field and its animatio
 signal event_played(event: Dictionary) ## The turn of this event has come, in the order of BattleState.event_log.
 signal finished ## The queue ran empty: the field shows the state again. Not sent for steps that took no time.
 
+const STALL := &"stall" ## The marker of a delayed unit, and its look.
 const NOTE := &"note" ## The kind of a step with an event that shows nothing on the field and takes no time.
 ## Events of these kinds do not give away what a later step will show.
 const HARMLESS: Array[StringName] = [
@@ -75,6 +76,7 @@ var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the ca
 var _sharing := false
 var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
+var _look_id: StringName = &"" ## The last card, ability or Defend: what the next status_added looks like.
 
 
 func setup(grid_view: BattleGridView) -> void:
@@ -94,6 +96,7 @@ func reset(new_state: BattleState) -> void:
 	_sharing = false
 	_cast = null
 	_blows.clear()
+	_look_id = &""
 
 
 ## Queues an event of the state. It plays now when nothing else does.
@@ -232,12 +235,37 @@ func _end_step() -> void:
 			field.settle(event.get("new_unit_id", BattleGridView.NO_UNIT))
 		if step.kind == BattleTiming.DEATH:
 			field.remove_fallen(event["unit_id"])
+		if step.kind == BattleTiming.CAST:
+			_mark_delayed(event)
 	if cut:
 		field.clear_projectiles()
 
 
+## Stall is no status: its marker lands with the spell and goes at the target's next turn.
+func _mark_delayed(event: Dictionary) -> void:
+	var effect := _effect_of(event)
+	if effect != null and effect.effect == Ids.EFFECT_DELAY and event.has("target_id"):
+		field.add_status(event["target_id"], STALL, STALL)
+
+
 ## Puts the numbers and places an event leaves behind on the field.
 func _show_result(kind: StringName, event: Dictionary) -> void:
+	match event["type"]:
+		BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_ABILITY_USED:
+			_look_id = event.get("card_id", event.get("ability_id", &""))
+		BattleState.EVENT_DEFENDED:
+			_look_id = StatusEffects.DEFEND
+			if not quiet and field.animate:
+				field.play_defend(event["unit_id"])
+		BattleState.EVENT_STATUS_ADDED:
+			field.add_status(event["unit_id"], event["kind"], _look_id)
+		BattleState.EVENT_STATUS_REMOVED:
+			field.remove_status(event["unit_id"], event["kind"])
+		BattleState.EVENT_TURN_STARTED:
+			field.remove_status(event["unit_id"], STALL)
+		BattleState.EVENT_BATTLE_ENDED:
+			for unit_id: int in field.unit_nodes:
+				field.clear_statuses(unit_id)
 	match kind:
 		BattleTiming.WALK:
 			field.place_unit(event["unit_id"], event["path"].back())
