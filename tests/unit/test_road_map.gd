@@ -116,7 +116,9 @@ func test_every_tile_belongs_to_a_region_and_bad_regions_are_refused() -> void:
 
 
 func test_every_object_is_real_and_can_be_reached() -> void:
-	for object_type in Ids.MAP_OBJECT_TYPES:
+	# By name: encounters and landmarks are legal but stand on the map only from M22-T9.
+	for object_type: StringName in [Ids.OBJECT_RESOURCE_PILE, Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_DUNGEON_ENTRANCE,
+			Ids.OBJECT_CARD_PICKUP, Ids.OBJECT_TOWN, Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_RED_CASTLE]:
 		assert_gt(_ids_of(object_type).size(), 0, "the map has a %s" % object_type)
 	var reach := _reach([])
 	var gear: Dictionary[StringName, bool] = {}

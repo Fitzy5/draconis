@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://src/core/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"swift_heroes"
+display_name = "Swift Heroes"
+description = "Heroes: +1 MOV and +1 INI"
+rarity = &"rare"
+max_times = 1
+effects = Dictionary[StringName, int]({
+&"hero_mov": 1,
+&"hero_ini": 1
+})

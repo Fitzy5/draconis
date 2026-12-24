@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_old_oath"
+title = "The old oath"
+text = "The oath of the first Company is cut into the wall: \"Where it is dark, go.\" Below it, in newer letters, somebody has scratched a list of prices. Leo reads both. Odell asks if they should clean the wall. \"Leave it,\" says Leo."
+order = 2
+trigger = &"dungeon_cleared"
+trigger_id = &"dungeon_01"

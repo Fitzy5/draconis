@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"night_of_red_banners"
+title = "The night of red banners"
+text = "A rider comes from Veyra with half a cloak and no saddle. House Corvane took the city in one night. Lord and Lady Draconis are dead, and so are most of those who sat at their table. Leo's uncle was seen riding north into the forest. His sister took a boat south into the marsh. Everyone waits for Leo to speak. After a while he asks which road is shorter."
+order = 3
+trigger = &"guard_beaten"
+trigger_id = &"g1"

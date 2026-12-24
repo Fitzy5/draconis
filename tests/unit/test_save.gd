@@ -111,6 +111,16 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
 	game.commander.gear.equipped[Ids.GEAR_WEAPON] = game.commander.gear.find_item(&"iron_sword")
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
+	# Act 1 (M22-T1): army items on a stack and a champion, passives, a friendly faction, story moments shown.
+	for item_id: StringName in [&"long_bows", &"padded_coats", &"war_drum"]:
+		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
+	game.commander.gear.army[&"mage"] = game.commander.gear.find_item(&"long_bows")
+	game.commander.gear.army[&"swordsman"] = game.commander.gear.find_item(&"padded_coats")
+	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
+		assert_true(game.commander.passives.add(_content.passives.get_by_id(passive_id) as PassiveData))
+	assert_true(game.progress.add_faction(Ids.FACTION_MINERS))
+	for beat_id: StringName in [&"the_company", &"night_of_red_banners"]:
+		assert_true(game.progress.mark_beat_seen(beat_id))
 	game.progress.battles_won = 9
 	game.progress.won = true
 	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
@@ -166,6 +176,11 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
 	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
 	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
+	assert_eq(loaded.commander.gear.army, original.commander.gear.army, "army items worn")
+	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
+		"passives and times found")
+	assert_eq(loaded.progress.factions, original.progress.factions, "friendly factions")
+	assert_eq(loaded.progress.seen_beats, original.progress.seen_beats, "story moments shown")
 	assert_eq([loaded.progress.cleared_dungeons, loaded.progress.battles_won, loaded.progress.won],
 		[original.progress.cleared_dungeons, original.progress.battles_won, original.progress.won], "road progress")
 	# Recruiting (M12-T3).
@@ -425,9 +440,11 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng"],
 		"Army": ["stacks", "champions"],
 		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
-		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear"],
-		"GearState": ["owned", "equipped"],
-		"RoadProgress": ["cleared_dungeons", "battles_won", "won"],
+		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
+			"passives"],
+		"GearState": ["owned", "equipped", "army"],
+		"PassiveState": ["found"],
+		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "factions", "seen_beats"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources"],
@@ -444,7 +461,8 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
-		"CommanderState": game.commander, "GearState": game.commander.gear, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
+		"CommanderState": game.commander, "GearState": game.commander.gear,
+		"PassiveState": game.commander.passives, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
 	for name_: String in objects:
 		var fields: Array[String] = []
@@ -794,6 +812,19 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "is not an owned item for slot 'relic'"],
 			["commander", {"gear": {"owned": ["old_tome"], "equipped": {"weapon": "old_tome"}}}, "for slot 'weapon'"],
 			["progress", {"cleared_dungeons": ["atlantis"]}, "'atlantis' is not a known dungeon listed once"],
+			["commander", {"gear": {"owned": ["war_drum"], "equipped": {"army_item": "war_drum"}}}, "for slot 'army_item'"],
+			["commander", {"gear": {"army": {"mage": "war_drum"}}}, "'war_drum' is not an owned item that 'mage' can wear"],
+			["commander", {"gear": {"owned": ["long_bows"], "army": {"knight": "long_bows"}}}, "that 'knight' can wear"],
+			["commander", {"gear": {"owned": ["war_drum"], "army": {"dragon": "war_drum"}}}, "'dragon' is not a unit of the army"],
+			["commander", {"gear": {"owned": ["war_drum"], "army": {"knight": "war_drum", "mage": "war_drum"}}}, "worn once"],
+			["commander", {"passives": {"luck": 1}}, "'luck' is not a known passive"],
+			["commander", {"passives": {"war_band": 3}}, "'war_band' can be found 2 times at most"],
+			["progress", {"factions": ["moon_people"]}, "'moon_people' is not a known faction listed once"],
+			["progress", {"seen_beats": ["the_gate", "the_gate"]}, "'the_gate' is not a known story moment listed once"],
+			["overworld", {"objects": [{"id": 1, "type": "encounter", "tile": [6, 36], "encounter_id": "party"}]},
+				"unknown encounter 'party'"],
+			["overworld", {"objects": [{"id": 1, "type": "landmark", "tile": [6, 36], "landmark_id": "mill", "name": "Mill"}]},
+				"needs a 'text'"],
 			["progress", {"battles_won": -1}, "progress.battles_won"],
 			["progress", {"won": 1}, "progress.won must be true or false"],
 			["overworld", {"objects": [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "excalibur"}]},
@@ -805,6 +836,33 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 		var data := full.duplicate(true)
 		data[case[0]] = case[1]
 		_expect_error(data, case[2])
+
+
+func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
+	var game := _new_game()
+	var tile := game.overworld.get_party_tile() + Vector2i(0, -1)
+	var pos := OverworldState.tile_centre(tile) + Vector2(0.25, 0.0)
+	var id := game.overworld.add_object(Ids.OBJECT_ENCOUNTER, tile, {"encounter_id": "goblin_toll", "pos": pos})
+	assert_ne(id, -1)
+	assert_ne(game.overworld.add_object(Ids.OBJECT_LANDMARK, tile + Vector2i(0, -1),
+		{"landmark_id": "mill", "name": "Old mill", "text": "The wheel still turns."}), -1)
+	var loaded := _round_trip(game)
+	_assert_same_game(loaded, game)
+	assert_eq(loaded.overworld.objects[id]["encounter_id"], "goblin_toll")
+
+
+## A save from before M22-T1 has none of the new fields.
+func test_a_save_without_the_act_1_fields_still_loads() -> void:
+	var data := SaveSystem.to_dict(_played_game())
+	(data["commander"] as Dictionary).erase("passives")
+	(data["commander"]["gear"] as Dictionary).erase("army")
+	(data["progress"] as Dictionary).erase("factions")
+	(data["progress"] as Dictionary).erase("seen_beats")
+	var result := SaveSystem.from_dict(data, _content)
+	assert_true(result.ok, result.error)
+	assert_true(result.state.commander.passives.found.is_empty() and result.state.commander.gear.army.is_empty())
+	assert_true(result.state.progress.factions.is_empty() and result.state.progress.seen_beats.is_empty())
+	assert_eq(result.state.commander.gear.owned.size(), 6, "the items found are still there")
 
 
 func test_corrupt_army_or_commander_is_an_error() -> void:
