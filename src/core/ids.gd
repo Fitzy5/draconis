@@ -188,3 +188,23 @@ const TRAIT_MULTI_STRIKE := &"multi_strike" # a melee attack hits every adjacent
 const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
 const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit and survives
 const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]
+
+# What the special trait of a unit does (TraitData.effect, ROADMAP 4g). `amount` is a percentage unless it says otherwise.
+const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of `stat`
+const SPECIAL_MULTIPLY := &"multiply" # new creatures, a share of the stack, every few turns
+const SPECIAL_REGENERATE := &"regenerate" # heals a share of its full HP at the start of its turn
+const SPECIAL_TEND := &"tend" # heals the most hurt friend in reach by `amount` HP at the start of its turn
+const SPECIAL_HIT_STATUS := &"hit_status" # its attacks change `stat` of the target by `amount` points
+const SPECIAL_CHARGE := &"charge" # more damage for every tile walked this turn
+const SPECIAL_GANG_UP := &"gang_up" # more damage for every friend next to the target
+const SPECIAL_RAGE := &"rage" # more damage the more HP it lost: all of `amount` with nothing left
+const SPECIAL_SPLASH := &"splash" # its attacks also hit the enemies next to the target for a share of the damage
+const SPECIAL_DRAIN := &"drain" # its attacks heal it by a share of the HP they take
+const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage they do to it
+const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
+const SPECIAL_LONG_SHOT := &"long_shot" # full damage at any distance
+const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
+const SPECIAL_EFFECTS: Array[StringName] = [
+	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,
+	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_ALWAYS_RETALIATES,
+]

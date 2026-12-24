@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"ever_watchful"
+display_name = "Ever Watchful"
+description = "Strikes back every time it is hit in melee, not just once a turn."
+effect = &"always_retaliates"

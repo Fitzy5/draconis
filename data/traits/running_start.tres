@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"running_start"
+display_name = "Running Start"
+description = "+{amount}% damage for every tile it walked this turn."
+effect = &"charge"
+amount = 5

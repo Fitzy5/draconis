@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/fire_breath.tres" id="3_fire_breath"]
+[ext_resource type="Resource" path="res://data/traits/dragon_fear.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -21,6 +22,7 @@ shots = 0
 size = 3
 damage_type = &"fire"
 mag = 0
+special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5

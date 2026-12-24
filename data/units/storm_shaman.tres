@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/static.tres" id="3_static"]
+[ext_resource type="Resource" path="res://data/traits/storm_skin.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -21,6 +22,7 @@ shots = 8
 size = 1
 damage_type = &"lightning"
 mag = 0
+special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
 &"lightning": 0.5,
 &"fire": 1.5

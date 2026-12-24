@@ -61,6 +61,13 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="Special" type="Label" parent="VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(208, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
 [node name="Effects" type="VBoxContainer" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2

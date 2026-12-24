@@ -64,7 +64,7 @@ func refresh() -> void:
 			status.text = "Champion"
 		else:
 			status.text = "× %d" % unit.count
-		card.tooltip_text = "%s\n%d HP" % [unit.type.display_name, unit.get_total_hp()]
+		card.tooltip_text = UnitSheet.tooltip(unit.type, "%s\n%d HP" % [unit.type.display_name, unit.get_total_hp()])
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0

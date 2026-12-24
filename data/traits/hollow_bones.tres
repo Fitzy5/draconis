@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"hollow_bones"
+display_name = "Hollow Bones"
+description = "Shots do {amount}% less damage to it."
+effect = &"armor"
+amount = 20
+against_shots = true

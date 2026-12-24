@@ -53,6 +53,15 @@ extends RefCounted
 ## and may still split on a later hit. Splitting only lasts for the battle: get_whole_stack() puts the halves back
 ## together, never above the creatures the stack started with, and that is what the result counts.
 
+##
+## Special traits (4g, TraitData): every unit type has one, for both sides. TraitRules has the numbers.
+## - Auras are modifiers on the units in reach. They are worked out again whenever a unit moves, falls, splits or
+##   joins, without events: read StackState.auras.
+## - At the start of its turn, after its effects ran out, a unit multiplies, regenerates or tends a friend.
+##   Newborn creatures (StackState.born) only last for the battle: they count for no result, XP or gold.
+## - After an attack and its retaliation, before any split: the attacker's hit_status, splash or drain, then the
+##   target's thorns. A retaliation sets none of these off, but damage bonuses and armor count for it too.
+
 signal event_added(event: Dictionary)
 
 ## Event types. Every event is {"type": <one of these>, ...the fields listed next to it}.
@@ -65,7 +74,7 @@ const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
 const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), crit, amount (rolled damage), shot
 const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left)
-const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count
+const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
 const EVENT_WENT_DOWN := &"went_down" # unit_id
 const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
@@ -91,6 +100,9 @@ const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or nex
 ## Comes after the damage events of the hit, and after the retaliation if there was one. The new half has the same
 ## statuses, without status_added events.
 const EVENT_STACK_SPLIT := &"stack_split"
+## unit_id, trait_id (TraitData.id). Just before the events of what a special trait does: healed (for newborn creatures
+## too), status_added, damaged, ... Bonuses to a hit, armor and auras send none.
+const EVENT_TRAIT_USED := &"trait_used"
 
 ## Setup.commander_anchor value that lets setup() pick the commander's place.
 const AUTO_ANCHOR := Vector2i(-1, -1)
@@ -160,6 +172,7 @@ var rules: RulesConfig
 
 var _is_set_up: bool = false
 var _is_started: bool = false
+var _walked: int = 0 ## Tiles the active unit moved this turn.
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
 var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
 var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, energy and cards played.
@@ -213,6 +226,7 @@ func setup(config: Setup) -> bool:
 		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
 		_add_stack(config.enemies[i].copy_for_battle(), stacks.size() + 1, plan.enemy_anchors[i])
+	_refresh_auras()
 	if config.collection != null:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng, commander.skills)
@@ -233,6 +247,7 @@ func start() -> ActionResult:
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	_is_started = true
 	_pending = []
+	_refresh_auras()
 	var ids := _unit_ids()
 	_emit({"type": EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
 	for id in ids:
@@ -257,6 +272,8 @@ func apply_action(action: CombatAction) -> ActionResult:
 		CombatAction.MOVE:
 			var path := get_move_path(stack.unit_id, action.tile)
 			stack.anchor = action.tile
+			_walked = path.size() - 1
+			_refresh_auras()
 			_emit({"type": EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
 		CombatAction.ATTACK:
 			_do_attack(stack, stacks[action.target_id])
@@ -418,6 +435,11 @@ func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	return BattleCards.check_card(self, instance_id, target_id, target_tile)
 
 
+## Tiles the active unit has moved this turn.
+func get_tiles_walked() -> int:
+	return _walked
+
+
 ## The active champion plays a card from its slots as one of its actions, one a turn: no energy, its MAG as the
 ## power. The card is back after as many cycles as it costs, at least 1 (get_champion_card_wait). Targets as in
 ## play_card(). Rejected with
@@ -562,13 +584,18 @@ func preview_turns(count: int) -> Array[int]:
 
 
 ## A stack as the army sees it: one that split has the creatures of both halves, at most the start_count from before
-## the split (a copy: changing it changes nothing in the battle). Any other stack, and a half that split off, is
+## the split (a copy: changing it changes nothing in the battle). One that multiplied is a copy without the newborn, who
+## are the first to be missing. Any other stack, and a half that split off, is
 ## returned as it is; skip units with a `split_from` when listing armies. Null for an unknown unit.
 func get_whole_stack(unit_id: int) -> StackState:
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or not stack.has_split or stack.split_from != -1:
+	if stack == null or stack.split_from != -1 or (not stack.has_split and stack.born == 0):
 		return stack
 	var whole := stack.copy_for_battle()
+	if not stack.has_split:
+		whole.start_count = stack.start_count - stack.born
+		whole.count = mini(stack.count, whole.start_count)
+		return whole
 	whole.start_count = stack.whole_start_count
 	for half: StackState in stacks.values():
 		if half.split_from == unit_id:
@@ -616,7 +643,9 @@ func get_result() -> Result:
 func _next_turn() -> void:
 	active_unit_id = timeline.next_unit()
 	active_uses.clear()
+	var goes_on := _put_off.has(active_unit_id) # after waiting
 	active_uses.merge(_put_off.get(active_unit_id, {}))
+	_walked = 0
 	_put_off.erase(active_unit_id)
 	if timeline.now - cycle_started_at >= rules.cycle_cap_time - Timeline.TIE_EPSILON:
 		_end_cycle()
@@ -631,6 +660,9 @@ func _next_turn() -> void:
 		_emit({"type": EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
 	if sync_initiative(stack):
 		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
+	if not goes_on:
+		stack.turns_taken += 1
+		_start_turn_trait(stack)
 
 
 ## Notes what the active unit just did. Its turn ends when it fell, a side has nobody left, or it can do nothing more.
@@ -740,22 +772,26 @@ func _do_attack(attacker: StackState, target: StackState) -> void:
 	for id in targets:
 		if attacker.is_dead():
 			return
-		_strike(attacker, stacks[id])
+		if not stacks[id].is_dead():
+			_strike(attacker, stacks[id])
 
 
 ## One attack on one target, with its retaliation.
 func _strike(attacker: StackState, target: StackState) -> void:
 	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
-	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target),
-		has_adjacent_enemy(attacker), attacker.get_damage_multiplier(), target.get_damage_multiplier(), rng, rules)
+	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
+		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked),
+		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0), rng, rules)
+	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
-	_report_damage(target, target_hp - target.get_total_hp(), hit.killed)
+	_report_damage(target, lost, hit.killed)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
 		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
+	_do_hit_traits(attacker, target, hit, lost)
 	# Only now: the attack and the retaliation were fought by the whole stacks.
 	for event: Dictionary in _try_split(target):
 		_emit(event)
@@ -779,7 +815,96 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 	if stack.is_dead():
 		timeline.remove_unit(stack.unit_id)
 		events.append({"type": EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+		_refresh_auras()
 	return events
+
+
+# --- Special traits -------------------------------------------------------------------------
+
+## Gives every living unit the auras that reach it now.
+func _refresh_auras() -> void:
+	for stack: StackState in stacks.values():
+		if not stack.is_dead():
+			stack.set_auras(TraitRules.auras_on(self, stack))
+
+
+## What the trait of the unit whose turn starts does.
+func _start_turn_trait(stack: StackState) -> void:
+	var special := stack.type.special
+	if special == null:
+		return
+	match special.effect:
+		Ids.SPECIAL_MULTIPLY:
+			var newborn := TraitRules.newborn_count(stack)
+			if newborn > 0:
+				stack.add_newborn(newborn)
+				_emit_trait(stack)
+				var event := _healed_event(stack, newborn * stack.type.hp, newborn)
+				event["newborn"] = true
+				_emit(event)
+		Ids.SPECIAL_REGENERATE:
+			_heal_by_trait(stack, stack, roundi(special.amount / 100.0 * stack.start_count * stack.type.hp))
+		Ids.SPECIAL_TEND:
+			_heal_by_trait(stack, TraitRules.tend_target(self, stack), TraitRules.tend_amount(stack))
+
+
+## What the traits of both units add to an attack that took `lost` HP.
+func _do_hit_traits(attacker: StackState, target: StackState, hit: Damage.StackAttackOutcome, lost: int) -> void:
+	var special := attacker.type.special
+	if special != null and not attacker.is_dead():
+		match special.effect:
+			Ids.SPECIAL_HIT_STATUS:
+				if not target.is_dead():
+					_emit_trait(attacker)
+					_add_trait_status(target, special)
+			Ids.SPECIAL_SPLASH:
+				var others := TraitRules.splash_targets(self, target)
+				if not others.is_empty():
+					_emit_trait(attacker)
+				for other in others:
+					for event: Dictionary in deal_damage(other, _share_of(hit.attack.amount, special.amount)):
+						_emit(event)
+			Ids.SPECIAL_DRAIN:
+				_heal_by_trait(attacker, attacker, _share_of(lost, special.amount))
+	if TraitRules.has(target, Ids.SPECIAL_THORNS) and not hit.was_shot and not target.is_dead() and not attacker.is_dead():
+		_emit_trait(target)
+		for event: Dictionary in deal_damage(attacker, _share_of(hit.attack.amount, target.type.special.amount)):
+			_emit(event)
+
+
+## `percent` of a number of HP, never below the smallest hit.
+func _share_of(amount: int, percent: int) -> int:
+	return maxi(rules.min_damage, roundi(amount * percent / 100.0))
+
+
+## Heals `target` (null = nobody) through the trait of `source`. Says nothing when there was nothing to heal.
+func _heal_by_trait(source: StackState, target: StackState, amount: int) -> void:
+	if target == null:
+		return
+	var before := target.count
+	var restored := target.heal(amount)
+	if restored > 0:
+		_emit_trait(source)
+		_emit(_healed_event(target, restored, target.count - before))
+
+
+## The status has its own kind, so it neither replaces nor is replaced by a card's.
+func _add_trait_status(target: StackState, special: TraitData) -> void:
+	var kind := StringName("trait_%s" % special.id)
+	target.statuses.apply(target, kind, special.stat, special.amount, 1.0, special.turns)
+	_emit({"type": EVENT_STATUS_ADDED, "unit_id": target.unit_id, "kind": kind, "stat": special.stat,
+		"add": special.amount, "mult": 1.0, "turns": target.statuses.get_turns_left(kind)})
+	if sync_initiative(target):
+		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [target.unit_id] as Array[int]})
+
+
+func _emit_trait(stack: StackState) -> void:
+	_emit({"type": EVENT_TRAIT_USED, "unit_id": stack.unit_id, "trait_id": stack.type.special.id})
+
+
+func _healed_event(stack: StackState, amount: int, more: int) -> Dictionary:
+	return {"type": EVENT_HEALED, "unit_id": stack.unit_id, "amount": amount, "hp": stack.get_total_hp(),
+		"revived": more, "count": stack.count}
 
 
 # --- Splitting ------------------------------------------------------------------------------
@@ -796,6 +921,7 @@ func _try_split(stack: StackState) -> Array[Dictionary]:
 	var half := stack.split_off(rules.split_share)
 	_add_stack(half, _unit_ids().back() + 1, anchor)
 	timeline.add_twin(half.unit_id, stack.unit_id, rules)
+	_refresh_auras()
 	# The card cycle must not wait for the new half when the old one has had its turn, or is having it.
 	if _had_turn.has(stack.unit_id) or stack.unit_id == active_unit_id:
 		_had_turn[half.unit_id] = true

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"growing_pack"
+display_name = "Growing Pack"
+description = "Every {every} of its turns the pack grows by {amount}%, up to +{limit}% in one battle."
+effect = &"multiply"
+amount = 20
+every = 3
+limit = 60

@@ -18,6 +18,7 @@ var _fill := StyleBoxFlat.new()
 @onready var hp_bar: ProgressBar = %HpBar
 @onready var hp_label: Label = %Hp
 @onready var stats_label: Label = %Stats
+@onready var special_label: Label = %Special
 @onready var effects_box: VBoxContainer = %Effects
 
 
@@ -61,6 +62,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	if commander:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	stats_label.text = "\n".join(lines)
+	special_label.text = UnitSheet.special_line(type)
+	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):
 		_add_line("▼ Stalled: turn pushed back", StatSheet.DEBUFF_COLOR)
