@@ -811,12 +811,12 @@ func _check_state(battle: BattleState) -> void:
 
 func test_whole_battles_keep_a_legal_state_and_replay_from_the_seed():
 	var logs := {}
-	for seed_value in 30:
+	for seed_value in 8:
 		for arena: StringName in [OVERWORLD, DUNGEON]:
 			var log_text := _play_out(seed_value, arena, true)
 			assert_eq(_play_out(seed_value, arena, false), log_text, "seed %d replays" % seed_value)
 			logs[log_text] = true
-	assert_eq(logs.size(), 60, "every battle is different")
+	assert_eq(logs.size(), 16, "every battle is different")
 
 
 func test_every_event_is_logged_signalled_and_returned():

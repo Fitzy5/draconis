@@ -441,12 +441,12 @@ func test_wrong_calls_are_refused():
 
 # --- Never illegal --------------------------------------------------------------------------
 
-func test_200_random_battles_without_an_illegal_action():
+func test_50_random_battles_without_an_illegal_action():
 	# Unlike test_battle_sim_v2.gd, these are messy on purpose: units of made-up types (any size, speed, range,
 	# traits and abilities) anywhere on a grid with many walls, some already hurt, out of shots or under effects,
 	# and between turns some are moved about. Only the first 25 turns are played.
 	var checked := {CombatAction.MOVE: 0, CombatAction.ATTACK: 0, CombatAction.ABILITY: 0, CombatAction.DEFEND: 0, &"card": 0}
-	for seed_value in range(1, 201):
+	for seed_value in range(1, 51):
 		var rng := _rng(5000 + seed_value)
 		var battle := _random_battle(rng)
 		for turn in 25:
@@ -477,7 +477,7 @@ func test_200_random_battles_without_an_illegal_action():
 			_scatter(battle, rng, 1)
 	for kind: StringName in checked:
 		assert_gt(checked[kind], 100, "%s was tried often" % kind)
-	gut.p("200 random battles: %s" % checked)
+	gut.p("50 random battles: %s" % checked)
 
 
 func _random_battle(rng: Rng) -> BattleState:

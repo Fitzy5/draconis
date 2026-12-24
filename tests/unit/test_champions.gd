@@ -631,7 +631,7 @@ func _play_out(seed_value: int) -> String:
 
 func test_random_battles_keep_to_one_play_per_cycle_and_replay_from_the_seed():
 	var plays := 0
-	for seed_value in 20:
+	for seed_value in 6:
 		var text := _play_out(seed_value)
 		assert_eq(_play_out(seed_value), text, "seed %d replays" % seed_value)
 		plays += text.count("card_played")

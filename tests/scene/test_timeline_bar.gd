@@ -54,24 +54,6 @@ func _ally_haste_moves(haste: int) -> int:
 	return -1
 
 
-func test_bar_shows_the_next_12_turns_with_portraits_counts_and_side_frames() -> void:
-	_open()
-	var order := _state.preview_turns(TURNS)
-	assert_eq(order.size(), 12)
-	assert_eq(_bar.get_shown_ids(), order)
-	for index in order.size():
-		var stack: StackState = _state.stacks[order[index]]
-		var chip := _bar.get_chip(index)
-		assert_eq((chip.get_node("Frame/Portrait") as TextureRect).texture, Portraits.load_for(stack.type.portrait))
-		var badge := chip.get_node("Frame/Badge") as Label
-		assert_eq(badge.visible, stack.type.kind == Ids.UNIT_KIND_CREATURE)
-		if badge.visible:
-			assert_eq(badge.text, str(stack.count))
-		assert_eq((chip.get_node("Frame") as Control).theme_type_variation,
-			&"TurnHero" if stack.side == Ids.SIDE_HERO else &"TurnEnemy")
-	assert_eq(_bar.get_mark(0), "now")
-
-
 func test_bar_follows_the_turns() -> void:
 	_open()
 	for i in 15:

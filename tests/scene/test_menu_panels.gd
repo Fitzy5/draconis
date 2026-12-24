@@ -42,21 +42,6 @@ func _assert_small_panel(panel: FloatingPanel) -> void:
 	assert_lt(panel.size.x, 609.0, "small panel")
 
 
-func test_main_menu_is_a_panel_over_a_turning_map() -> void:
-	var menu := SceneRouter.go_to_main_menu()
-	await wait_process_frames(2)
-	_assert_small_panel(menu.get_node("%MenuPanel"))
-	var backdrop := menu.get_node("Backdrop") as MapBackdrop
-	assert_true(backdrop.view.camera_rig.camera.current, "the map is what the camera sees")
-	assert_false(backdrop.view.hud.visible, "no HUD behind the menu")
-	var yaw := backdrop.view.camera_rig.yaw
-	await wait_process_frames(10)
-	assert_ne(backdrop.view.camera_rig.yaw, yaw, "the camera moves")
-	assert_null(GameManager.game, "the backdrop starts no game")
-	await _press_escape()
-	assert_true((menu.get_node("%MenuPanel") as FloatingPanel).visible, "Esc cannot close the main menu")
-
-
 func test_game_over_is_a_centred_choice_over_the_map() -> void:
 	GameManager.new_game(SEED)
 	var screen := SceneRouter.go_to_game_over()

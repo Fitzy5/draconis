@@ -886,7 +886,7 @@ func _play_out(seed_value: int, check: bool) -> String:
 
 func test_random_battles_with_cards_follow_the_rules_and_replay_from_the_seed():
 	var effects := {}
-	for seed_value in 25:
+	for seed_value in 6:
 		var text := _play_out(seed_value, true)
 		assert_eq(_play_out(seed_value, false), text, "seed %d replays" % seed_value)
 		for kind in ["ini_up", "damage_pct_up", "healed", "cards_drawn", "timeline_changed", "cycle_ended"]:

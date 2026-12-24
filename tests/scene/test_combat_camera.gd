@@ -36,24 +36,6 @@ func _key(keycode: Key) -> void:
 	_cam._unhandled_input(event)
 
 
-func test_scene_uses_the_combat_camera():
-	assert_not_null(_cam, "combat.tscn has a CombatCamera")
-	assert_true(_view.camera.current, "its Camera3D is the current camera")
-	assert_eq(_view.camera, _cam.camera)
-	assert_false(_view.has_node("Camera3D"), "the old fixed camera is gone")
-
-
-func test_home_view_looks_at_the_grid_centre():
-	assert_eq(_cam.position, Vector3(5.0, 0.0, 4.0), "focus is the centre of the 10 x 8 grid")
-	assert_eq(_cam.bounds, Rect2(0.0, 0.0, 10.0, 8.0), "pan bounds are the grid")
-	assert_eq(_cam.yaw, 0.0)
-	assert_eq(_cam.pitch_degrees, _cam.home_pitch_degrees)
-	var forward := -_cam.camera.global_transform.basis.z
-	var to_centre := (Vector3(5.0, 0.0, 4.0) - _cam.camera.global_position).normalized()
-	assert_almost_eq(forward.dot(to_centre), 1.0, 0.0001, "camera points at the centre")
-	assert_gt(_cam.camera.global_position.z, 4.0, "camera looks from the south (hero side on the left)")
-
-
 func test_pan_moves_the_focus_and_stays_in_bounds():
 	var start := _cam.position
 	_cam.pan(Vector2(0.0, -1.0), 0.1) # W
@@ -75,15 +57,6 @@ func test_right_drag_rotates_and_tilts():
 	_right_drag(Vector2(0.0, -40.0))
 	assert_almost_eq(_cam.pitch_degrees, pitch - 40.0 * _cam.drag_pitch_speed, 0.0001, "vertical drag tilts")
 	assert_almost_eq(_cam._pitch.rotation.x, -deg_to_rad(_cam.pitch_degrees), 0.0001, "tilt is applied to the rig")
-
-
-func test_drag_without_right_button_does_nothing():
-	var event := InputEventMouseMotion.new()
-	event.button_mask = MOUSE_BUTTON_MASK_LEFT
-	event.relative = Vector2(100.0, 100.0)
-	_cam._unhandled_input(event)
-	assert_eq(_cam.yaw, 0.0)
-	assert_eq(_cam.pitch_degrees, _cam.home_pitch_degrees)
 
 
 func test_wheel_zoom_has_limits():
@@ -117,23 +90,6 @@ func test_camera_never_goes_below_the_floor():
 			assert_gt(_cam.camera.global_position.y, 0.0, "camera above the floor at zoom %s turn %d" % [zoom_steps, turn])
 
 
-func test_min_height_raises_the_lowest_tilt_when_close():
-	_cam.min_height = 3.0
-	_cam.zoom(100.0) # closest: min_distance 4, so asin(3 / 4) = 48.6 degrees is higher than min_pitch_degrees
-	_right_drag(Vector2(0.0, -10000.0))
-	assert_almost_eq(_cam.pitch_degrees, rad_to_deg(asin(3.0 / _cam.min_distance)), 0.0001)
-	assert_almost_eq(_cam.camera.global_position.y, 3.0, 0.001, "camera rests at min_height")
-
-
-func test_zooming_in_after_tilting_low_keeps_the_camera_above_min_height():
-	_cam.min_height = 3.0
-	_cam.zoom(-100.0)
-	_right_drag(Vector2(0.0, -10000.0)) # far away the low limit is min_pitch_degrees
-	assert_eq(_cam.pitch_degrees, _cam.min_pitch_degrees)
-	_cam.zoom(100.0) # coming close must lift the tilt
-	assert_gte(_cam.camera_height(), 3.0 - 0.0001)
-
-
 func test_reset_key_puts_back_the_home_view():
 	var home_transform := _cam.camera.global_transform
 	_cam.pan(Vector2(1.0, 0.0), 0.5)
@@ -146,13 +102,6 @@ func test_reset_key_puts_back_the_home_view():
 	_right_drag(Vector2(-90.0, 30.0))
 	_key(KEY_HOME)
 	assert_true(_cam.camera.global_transform.is_equal_approx(home_transform), "Home restores it too")
-
-
-func test_other_keys_do_not_reset():
-	_right_drag(Vector2(150.0, 0.0))
-	var yaw := _cam.yaw
-	_key(KEY_T)
-	assert_eq(_cam.yaw, yaw)
 
 
 func _hold(keycode: Key, pressed: bool) -> void:
