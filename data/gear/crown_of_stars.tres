@@ -9,6 +9,5 @@ display_name = "Crown of Stars"
 slot = &"relic"
 tier = 3
 bonuses = Dictionary[StringName, int]({
-&"spell_power": 2,
-&"knowledge": 2
+&"spell_power": 4
 })

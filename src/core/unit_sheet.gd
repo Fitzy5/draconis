@@ -59,8 +59,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Magic", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_COMMANDER and battle.commander != null:
 		result.append(_row("Level", str(battle.commander.level)))
-		result.append(_row("Spell power", str(battle.commander.spell_power)))
-		result.append(_row("Knowledge", str(battle.commander.knowledge)))
+		result.append(_row("Spell power", str(battle.commander.get_spell_power())))
+		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "%dx%d" % [type.size, type.size]))
 	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	if not type.traits.is_empty():
