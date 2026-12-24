@@ -89,9 +89,39 @@ const OBJECT_ENEMY_GROUP := &"enemy_group"
 const OBJECT_DUNGEON_ENTRANCE := &"dungeon_entrance"
 const OBJECT_CARD_PICKUP := &"card_pickup"
 const OBJECT_TOWN := &"town"
+const OBJECT_GEAR_CHEST := &"gear_chest" # holds one gear item (4c.5.4)
+const OBJECT_RED_CASTLE := &"red_castle" # the red castle: the final battle (4c.5.1)
 const MAP_OBJECT_TYPES: Array[StringName] = [
 	OBJECT_RESOURCE_PILE, OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_CARD_PICKUP, OBJECT_TOWN,
+	OBJECT_GEAR_CHEST, OBJECT_RED_CASTLE,
 ]
+
+# Regions of the road map (4c.4). Every tile of a map with regions belongs to one.
+const REGION_GREEN_FIELDS := &"green_fields"
+const REGION_OLD_FOREST := &"old_forest"
+const REGION_RIVER_MARSH := &"river_marsh"
+const REGION_ASH_MOUNTAINS := &"ash_mountains"
+const REGION_RED_LANDS := &"red_lands"
+const REGIONS: Array[StringName] = [
+	REGION_GREEN_FIELDS, REGION_OLD_FOREST, REGION_RIVER_MARSH, REGION_ASH_MOUNTAINS, REGION_RED_LANDS,
+]
+## Where a battle is fought when it is neither in a region nor in a dungeon (GameState.get_battle_place).
+const PLACE_RED_CASTLE := &"red_castle"
+
+# Gear (4c.5.4).
+const GEAR_WEAPON := &"weapon"
+const GEAR_ARMOR := &"armor"
+const GEAR_BANNER := &"banner" # for the army; the other slots are for the commander
+const GEAR_RELIC := &"relic"
+const GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
+# Commander stats that are not stack stats.
+const STAT_HP := &"hp" # maximum HP
+const STAT_SPELL_POWER := &"spell_power" # SP
+const STAT_KNOWLEDGE := &"knowledge" # KN
+const GEAR_COMMANDER_STATS: Array[StringName] = [
+	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_SPELL_POWER, STAT_KNOWLEDGE,
+]
+const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
 
 # Card rarities (4b.4.11, M12-T1): the weight of each in level-up offers is in RulesConfig.offer_rarity_weights.
 const RARITY_COMMON := &"common"

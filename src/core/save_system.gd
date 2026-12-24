@@ -12,7 +12,8 @@ extends RefCounted
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
-##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first},
+##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first,
+##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}}},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int,
@@ -21,6 +22,7 @@ extends RefCounted
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
 ##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
 ##                               ...fields as in a map file}]},
+##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool},
 ##    "dungeon": null or {"id": dungeon id (data/dungeons/<id>.json), "entrance_tile": [x, y],
 ##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids]},
 ##    "rng": {"seed": int as a string, "state": int as a string}}
@@ -31,7 +33,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, no gear, no progress on the road, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion;
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
@@ -125,6 +127,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"kn": state.commander.knowledge,
 			"hp": state.commander.current_hp,
 			"pending_offers": _to_json_value(state.commander.pending_offers),
+			"gear": _gear_to_dict(state.commander.gear),
 		},
 		"recruiting": {
 			"available": _to_json_value(state.recruiting.available),
@@ -144,6 +147,11 @@ static func to_dict(state: GameState) -> Dictionary:
 			"resources": resources,
 			"objects": objects,
 		},
+		"progress": {
+			"cleared_dungeons": _to_json_value(state.progress.cleared_dungeons),
+			"battles_won": state.progress.battles_won,
+			"won": state.progress.won,
+		},
 		"dungeon": null,
 		"rng": {"seed": str(state.rng.get_seed()), "state": str(state.rng.get_state())},
 	}
@@ -156,6 +164,13 @@ static func to_dict(state: GameState) -> Dictionary:
 			"defeated": _to_json_value(state.dungeon.defeated_encounters),
 		}
 	return data
+
+
+static func _gear_to_dict(gear: GearState) -> Dictionary:
+	var equipped: Dictionary = {}
+	for slot: StringName in gear.equipped:
+		equipped[String(slot)] = String(gear.equipped[slot].id)
+	return {"owned": gear.owned.map(func(item: GearData) -> String: return String(item.id)), "equipped": equipped}
 
 
 ## The save file text for a state (tab-indented JSON, floats at full precision).
@@ -315,6 +330,7 @@ class _Reader:
 		_read_collection(_block(data, "collection", ""), state)
 		_read_overworld(world_data, state)
 		_read_recruiting(_block(data, "recruiting", ""), state)
+		_read_progress(_block(data, "progress", ""), state)
 		_read_location(data, state)
 		_read_rng(_block(data, "rng", ""), state)
 		return state if errors.is_empty() else null
@@ -352,10 +368,39 @@ class _Reader:
 		commander.xp = _int(data, "xp", commander.xp, 0, "commander")
 		commander.spell_power = _int(data, "sp", commander.spell_power, 0, "commander")
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
+		commander.gear = _read_gear(_block(data, "gear", "commander")) # before the HP, whose maximum it changes
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
 		if data.has("pending_offers"):
 			commander.pending_offers = _read_offers(_list(data, "pending_offers", "commander"))
+
+	func _read_gear(data: Dictionary) -> GearState:
+		var gear := GearState.new()
+		var owned: Array = _list(data, "owned", "commander.gear") if data.has("owned") else []
+		for value: Variant in owned:
+			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
+			if not gear.add_item(item):
+				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
+		var equipped := _block(data, "equipped", "commander.gear")
+		for slot: Variant in equipped:
+			var item := gear.find_item(StringName(str(equipped[slot])))
+			if item == null or item.slot != StringName(str(slot)):
+				errors.append("commander.gear.equipped: '%s' is not an owned item for slot '%s'" % [equipped[slot], slot])
+			else:
+				gear.equipped[item.slot] = item
+		return gear
+
+	func _read_progress(data: Dictionary, state: GameState) -> void:
+		var cleared: Array = _list(data, "cleared_dungeons", "progress") if data.has("cleared_dungeons") else []
+		for value: Variant in cleared:
+			var dungeon_id := StringName(str(value))
+			if not FileAccess.file_exists(DungeonData.path_for(dungeon_id)) or not state.progress.mark_dungeon_cleared(dungeon_id):
+				errors.append("progress.cleared_dungeons: '%s' is not a known dungeon listed once" % [value])
+		state.progress.battles_won = _int(data, "battles_won", 0, 0, "progress")
+		if typeof(data.get("won", false)) != TYPE_BOOL:
+			errors.append("progress.won must be true or false")
+		else:
+			state.progress.won = data.get("won", false)
 
 	## Level-up offers: each a list of different known card ids, at least one.
 	func _read_offers(entries: Array) -> Array[Array]:
@@ -535,7 +580,7 @@ class _Reader:
 			problem = "'pos' must be [x, y] inside tile %s" % tile
 		else:
 			problem = OverworldState.check_object_fields(object_type, fields)
-		if problem == "" and object_type == Ids.OBJECT_ENEMY_GROUP:
+		if problem == "" and object_type in [Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_RED_CASTLE]:
 			for enemy_id: Variant in fields["enemies"]:
 				if not _content.units.has_id(StringName(str(enemy_id))):
 					problem = "unknown enemy '%s'" % enemy_id
@@ -545,6 +590,9 @@ class _Reader:
 		if problem == "" and object_type == Ids.OBJECT_CARD_PICKUP \
 				and not _content.cards.has_id(StringName(str(fields["card_id"]))):
 			problem = "unknown card '%s'" % fields["card_id"]
+		if problem == "" and object_type == Ids.OBJECT_GEAR_CHEST \
+				and not _content.gear.has_id(StringName(str(fields["gear_id"]))):
+			problem = "unknown gear '%s'" % fields["gear_id"]
 		if problem != "":
 			errors.append("%s: %s" % [where, problem])
 			return

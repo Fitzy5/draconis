@@ -1,23 +1,25 @@
 class_name Content
 extends RefCounted
 ## All read-only game data in one object: the rules numbers and the catalogs of cards
-## and unit types. Loaded once at startup (GameManager) or by a test, then passed to the
+## unit types and gear. Loaded once at startup (GameManager) or by a test, then passed to the
 ## core classes that need definitions. Nothing in here changes during play, and none of it is saved.
 
 const DEFAULT_RULES_PATH := "res://data/rules/default_rules.tres"
 const DEFAULT_CARDS_DIR := "res://data/cards"
 const DEFAULT_UNITS_DIR := "res://data/units"
+const DEFAULT_GEAR_DIR := "res://data/gear"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
 var units := DataCatalog.new() ## UnitTypeData by id: creatures, champions and the commander.
+var gear := DataCatalog.new() ## GearData by id (4c.5.4).
 var errors := PackedStringArray() ## Everything that failed to load or validate.
 
 
 ## Loads the rules file and the data folders. Check `errors` (or is_valid()) afterwards.
 ## `units_dir` empty = no unit types (test fixtures); otherwise the rules' starter army and
-## champions are checked against it.
-static func load_from(rules_path: String, cards_dir: String, units_dir: String = "") -> Content:
+## champions are checked against it. `gear_dir` empty = no gear.
+static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -34,12 +36,15 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		if content.rules != null:
 			for problem in content.check_starter_units():
 				content.errors.append("%s: %s" % [rules_path, problem])
+	if not gear_dir.is_empty():
+		content.gear.load_dir(gear_dir, GearData)
+		content.errors.append_array(content.gear.errors)
 	return content
 
 
 ## Loads the game's real data from the default paths under res://data.
 static func load_default() -> Content:
-	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR)
+	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR)
 
 
 func is_valid() -> bool:

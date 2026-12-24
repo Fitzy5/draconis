@@ -43,10 +43,16 @@ var grid: Grid ## Size and impassable tiles, built from terrain. null until setu
 var nav: OverworldNav ## Cost field and paths, built from terrain by setup_map. null until then. Not saved.
 var _nav_rules: RulesConfig ## The rules setup_map was given (enemy zone radius).
 var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAINS.
+## Tile -> region id (Ids.REGIONS), from the map file, set by OverworldMapData.apply_to. Empty when the map has none.
+## Not saved, like the terrain.
+var regions: Dictionary[Vector2i, StringName] = {}
+var region_names: Dictionary[StringName, String] = {} ## Region id -> name shown on entering it. Not saved.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
 ## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of unit type ids: the
 ## figures shown), optional "army" (its real size, EnemyArmy). dungeon_entrance: "dungeon_id".
-## card_pickup: "card_id". town: none.
+## card_pickup: "card_id". town: none. gear_chest: "gear_id". red_castle: "enemies" and "army" as in enemy_group.
+## An enemy_group that guards a pass (4c.4) also has "guard" (its name on the map, "g1") and, on the last stretch,
+## "stretch" (1 for the first guard, going up).
 ## Add objects with add_object so they are checked.
 var objects: Dictionary[int, Dictionary] = {}
 ## Float position of each object in `objects`, inside its tile (the tile centre unless given). Kept apart
@@ -94,6 +100,8 @@ func setup_map(map_width: int, map_height: int, tiles: Dictionary[Vector2i, Stri
 	_nav_rules = rules
 	grid = Grid.new(map_width, map_height)
 	terrain = tiles.duplicate()
+	regions.clear()
+	region_names.clear()
 	for tile: Vector2i in terrain:
 		if not rules.is_passable(terrain[tile]):
 			grid.set_blocked(tile, true)
@@ -104,6 +112,11 @@ func setup_map(map_width: int, map_height: int, tiles: Dictionary[Vector2i, Stri
 ## True for a tile inside the map whose terrain can be walked on.
 func is_passable(tile: Vector2i) -> bool:
 	return grid != null and not grid.is_blocked(tile)
+
+
+## The region a tile belongs to, or &"" (off the map, or a map without regions).
+func region_at(tile: Vector2i) -> StringName:
+	return regions.get(tile, &"")
 
 
 ## Puts the party on the centre of a tile (return from a dungeon). The tile must be passable.
@@ -375,10 +388,16 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 			if typeof(fields.get("amount")) != TYPE_INT or int(fields["amount"]) < 1:
 				return "needs an int 'amount' of at least 1 (got %s)" % [fields.get("amount")]
 		Ids.OBJECT_ENEMY_GROUP:
-			if typeof(fields.get("enemies")) != TYPE_ARRAY or (fields["enemies"] as Array).is_empty():
-				return "needs a non-empty 'enemies' array"
-			if fields.has(EnemyArmy.KEY):
-				return EnemyArmy.check(fields[EnemyArmy.KEY])
+			if fields.has("guard") and (typeof(fields["guard"]) != TYPE_STRING or fields["guard"] == ""):
+				return "'guard' must be a name (got %s)" % [fields["guard"]]
+			if fields.has("stretch") and (typeof(fields["stretch"]) != TYPE_INT or fields["stretch"] < 1):
+				return "'stretch' must be an int of at least 1 (got %s)" % [fields["stretch"]]
+			return _check_enemies(fields)
+		Ids.OBJECT_RED_CASTLE:
+			return _check_enemies(fields)
+		Ids.OBJECT_GEAR_CHEST:
+			if String(fields.get("gear_id", "")) == "":
+				return "needs a 'gear_id'"
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			if String(fields.get("dungeon_id", "")) == "":
 				return "needs a 'dungeon_id'"
@@ -386,3 +405,9 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 			if String(fields.get("card_id", "")) == "":
 				return "needs a 'card_id'"
 	return ""
+
+
+static func _check_enemies(fields: Dictionary) -> String:
+	if typeof(fields.get("enemies")) != TYPE_ARRAY or (fields["enemies"] as Array).is_empty():
+		return "needs a non-empty 'enemies' array"
+	return EnemyArmy.check(fields[EnemyArmy.KEY]) if fields.has(EnemyArmy.KEY) else ""

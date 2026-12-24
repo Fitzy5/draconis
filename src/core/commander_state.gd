@@ -15,6 +15,7 @@ var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after 
 ## Level-up card offers not picked yet, oldest first, each an Array[StringName] of card ids (M12-T1). One per level,
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
 var pending_offers: Array[Array] = []
+var gear := GearState.new() ## Items found and worn (4c.5.4). M17-T3 makes them count in the stats below.
 
 
 ## A level-1 commander at full HP, with SP and KN from the rules.
@@ -54,6 +55,35 @@ func get_hand_size(rules: RulesConfig) -> int:
 ## Energy at the start of each of the commander's turns (4b.4.4): energy_base + floor(knowledge / energy_per_knowledge).
 func get_max_energy(rules: RulesConfig) -> int:
 	return rules.energy_base + floori(float(knowledge) / rules.energy_per_knowledge)
+
+
+## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
+func get_spell_power() -> int:
+	# STUB M15-T1 -> M17-T3
+	push_error("STUB M15-T1: CommanderState.get_spell_power")
+	return 0
+
+
+## KN with gear: what max energy, previews and the HUD use. `knowledge` stays the value earned by levels.
+func get_knowledge() -> int:
+	# STUB M15-T1 -> M17-T3
+	push_error("STUB M15-T1: CommanderState.get_knowledge")
+	return 0
+
+
+## Wears an owned item (GearState.equip). HP gear raises only the maximum, and swapping it out caps current_hp at
+## the new one: taking gear off never brings the commander below 1 HP. False when the item cannot be worn.
+func equip_gear(_item_id: StringName, _rules: RulesConfig) -> bool:
+	# STUB M15-T1 -> M17-T3
+	push_error("STUB M15-T1: CommanderState.equip_gear")
+	return false
+
+
+## Takes off the item in a slot, with the same HP rule. False when the slot is empty.
+func unequip_gear(_slot: StringName, _rules: RulesConfig) -> bool:
+	# STUB M15-T1 -> M17-T3
+	push_error("STUB M15-T1: CommanderState.unequip_gear")
+	return false
 
 
 ## The commander as a battle unit: count 1, top_hp = current_hp, side hero. StackState works from type.hp,

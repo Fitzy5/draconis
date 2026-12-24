@@ -8,6 +8,8 @@ extends RefCounted
 ## Free movement (M13-T1): each object may add "pos": [x, y] (floats in world units, inside its tile: tile (x, y) covers x..x+1, y..y+1)
 ## and the map may add "party_start_pos": [x, y] (inside the party_start tile). A missing "pos" is the
 ## centre of the tile.
+## Regions (4c.4, M16-T1): "regions": [{"letter", "id": one of Ids.REGIONS, "name"}] and "region_rows": height strings
+## of width region letters. Both or neither; with them, every tile has a region.
 ## A save (M7-T1) stores the map by its id and reloads it from path_for(id), so the file name must be
 ## "<id>.json" in data/maps. Saved map objects use the same object format (read_object()).
 ## Nothing in here touches a Node, so it is tested headless.
@@ -22,6 +24,8 @@ var party_start := Vector2i.ZERO
 var party_start_pos := Vector2.ZERO ## Float start point; the centre of party_start when the file has none.
 var start_resources: Dictionary[StringName, int] = {} ## Optional: resources the party starts with.
 var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
+var regions: Dictionary[Vector2i, StringName] = {} ## Tile -> region id. Empty when the file has no regions.
+var region_names: Dictionary[StringName, String] = {} ## Region id -> the name shown on entering it.
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
 
@@ -68,6 +72,8 @@ func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 	if not state.setup_map(width, height, terrain, rules):
 		return false
 	state.map_id = id
+	state.regions = regions.duplicate()
+	state.region_names = region_names.duplicate()
 	if not state.place_party_at(party_start_pos):
 		return false
 	for entry in objects:
@@ -133,6 +139,8 @@ func _read(data: Dictionary) -> void:
 				errors.append("start_resources '%s' must be a whole number of at least 0" % key)
 			else:
 				start_resources[StringName(key)] = int(amount)
+	if data.has("regions") or data.has("region_rows"):
+		_read_regions(data)
 	var raw_objects: Array = data.get("objects", []) if typeof(data.get("objects")) == TYPE_ARRAY else []
 	for i in raw_objects.size():
 		if typeof(raw_objects[i]) != TYPE_DICTIONARY:
@@ -143,6 +151,12 @@ func _read(data: Dictionary) -> void:
 			errors.append("objects[%d] needs a tile [x, y]" % i)
 			continue
 		objects.append(entry)
+
+
+## Fills `regions` and `region_names` from "regions" and "region_rows"; problems go to `errors`.
+func _read_regions(_data: Dictionary) -> void:
+	# STUB M15-T1 -> M16-T1
+	push_error("STUB M15-T1: OverworldMapData._read_regions")
 
 
 ## One map object as written in a map file (or a save) -> the entry OverworldState keeps:

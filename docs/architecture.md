@@ -2,6 +2,7 @@
 
 This is the map of the game's code. It says what each core class does, who owns which state, and
 how scenes talk to the core. Later tasks keep it current when they change a public method or move state.
+Section 7 is the plan for phase 3 (M15 to M20): who owns the new state and which task fills in which part.
 Sections 1 to 5 describe the game as it runs today. Section 6 records how phase 2 replaced the first battle
 system and what was removed (M14-T1).
 
@@ -39,6 +40,9 @@ src/scenes/ (Nodes)          draw state, play animations, turn input into action
 | Owned cards, the equipped list, which champion a card is slotted on | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
 | Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | |
 | Map, party position (float), stamina, day, Gold/Food/Wood, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
+| Gear found and worn | `CommanderState.gear` (`GearState`) | Yes | Section 7. |
+| Dungeons cleared, battles won, game won | `GameState.progress` (`RoadProgress`) | Yes | Section 7. |
+| Region of each tile, region names | `OverworldState.regions`, `region_names` | No | Rebuilt from the map file, like the terrain. |
 | Overworld cost field and paths | `OverworldState.nav` (`OverworldNav`) | No | Rebuilt from the map. |
 | Current dungeon, first-person position, defeated encounters | `GameState.dungeon` (`DungeonState`) | Yes | `null` while on the overworld. |
 | Randomness | `GameState.rng` (`Rng`) | Yes (seed + state) | The only `Rng` in the game. Battles use the same object. |
@@ -74,7 +78,7 @@ Two rules keep this simple:
 | `CardData` | `card_data.gd` | `EffectData` plus the energy `cost`, `tier` and `rarity`. |
 | `AbilityData` | `ability_data.gd` | `EffectData` for a unit ability (no cost; draw not allowed), plus `uses_per_battle` and `per_creature`. Units list theirs in `UnitTypeData.abilities`. |
 | `DataCatalog` | `data_catalog.gd` | Loads every `.tres` in a folder, checks the type and `validate()`, indexes by id, reports bad files in `errors` instead of crashing. |
-| `Content` | `content.gd` | Rules plus the `cards` and `units` catalogs. `Content.load_default()` reads `res://data`; `load_from(rules_path, cards_dir, units_dir)` reads other folders. Never saved. |
+| `Content` | `content.gd` | Rules plus the `cards`, `units` and `gear` catalogs. `Content.load_default()` reads `res://data`; `load_from(rules_path, cards_dir, units_dir, gear_dir)` reads other folders. Never saved. |
 | `Portraits` | `portraits.gd` | Loads a unit's portrait PNG, or the generic one when it is missing. |
 | `ActionResult` | `action_result.gd` | Return value of every state-changing call: `ok`, `error` (an `ERR_` id) and `events`. A failed action changes nothing. |
 | `CombatAction` | `combat_action.gd` | A request for `BattleState.apply_action`: `move`, `attack`, `ability` (id plus a target unit or tile), `defend` or `wait`. |
@@ -212,9 +216,9 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Square grid** is a placeholder: only `Grid.neighbors` and `Grid.distance` may assume it.
-- **Stubs**: only an architecture task (M1-T1, M9-T1) may add them. Each is marked `# STUB M9-T1 -> <task>` and calls
-  `push_error("STUB M9-T1: ...")`, so a test that reaches one fails. The task named after the arrow replaces it with real
-  code and tests. None are left today.
+- **Stubs**: only an architecture task (M1-T1, M9-T1, M15-T1) may add them. Each is marked `# STUB M15-T1 -> <task>` and calls
+  `push_error("STUB M15-T1: ...")`, so a test that reaches one fails. The task named after the arrow replaces it with real
+  code and tests. Those left today are the phase 3 ones listed in 7.3.
 
 ## 6. Phase 2: how the first battle system was replaced (M9 to M14)
 
@@ -250,3 +254,110 @@ battle system now.
 - ROADMAP 4b.4.5 says the commander gains +20 HP per level and 4b.4.11 says +10. The code reads one rules number,
   `commander_hp_per_level`, set to **20** (4b.4.5) until camilo picks.
 - `enemies` in map and dungeon files lists the figures shown, one unit id each; `army` is the real size of the group.
+
+## 7. Phase 3: the road to the red castle (M15 to M20)
+
+Set up by M15-T1 for ROADMAP 4c. The shared files (`game_state.gd`, `save_system.gd`, `content.gd`, `ids.gd`) already
+have their phase 3 fields, save blocks and ids, so the tasks that run side by side mostly work in files of their own.
+
+### 7.1 New state: one owner each
+
+| State | Owner | Save block | Filled in by |
+|---|---|---|---|
+| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules), M17-T4 (screen) |
+| Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
+| Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
+| Game won | `GameState.progress.won` | `progress.won` | M17-T1 (set), M17-T5 (shown) |
+| Guards, last stretch, chests, the castle | `OverworldState.objects` | `overworld.objects` (as before) | M16-T1 (map), M17-T1 (rules) |
+| Regions and their names | `OverworldState.regions`, `region_names` | none: rebuilt from the map file | M16-T1 |
+| Looks: models, clips, effects | `Visuals` (static data, `data/visuals/`) | none: display only | M15-T2, M16-T2, M18 |
+
+What is deliberately **not** stored, because it can be read from the above:
+
+- **How far along the last stretch, and whether the castle is open:** a beaten guard leaves the map objects, so both are
+  read from the enemy groups with a `stretch` that are left (`RoadProgress.is_castle_open`, `get_goal`).
+- **Whether a boss's reward was given:** it is given when `mark_dungeon_cleared` returns true, which happens once.
+- **Base healing:** `GameState.visit_base` already heals the commander and the champions to full. It uses
+  `CommanderState.get_max_hp`, so HP gear counts as soon as M17-T3 adds it there. No new state.
+- **Days and army left** on the victory screen: `overworld.day` and `army`.
+
+The save stays version 2: every new field is optional and a missing one gets its new-game value.
+
+### 7.2 Classes
+
+| Class | File | What it is |
+|---|---|---|
+| `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`. Stubs: `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
+| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`. Stubs: `is_castle_open`, `get_goal`. |
+| `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
+
+Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red_castle`, for the arena's look),
+`OverworldState.region_at(tile)`, `DungeonData.get_boss()`, `Content.gear`, and the map object types `gear_chest` and
+`red_castle` with their field checks. `enemy_group` may have `guard` and `stretch`. Formats are in `data/README.md`.
+
+### 7.3 What each task fills in
+
+**M16-T1 (map, regions, guards):** `OverworldMapData._read_regions`; the map file; `GameState.DEFAULT_MAP_PATH`. Chests can
+use the ids in `data/gear/` right away. `apply_to` already hands regions to `OverworldState`.
+
+**M17-T1 (castle, dungeon rewards, winning):** `RoadProgress.is_castle_open` and `get_goal`, `DungeonData._read_boss`, and in
+`GameState`:
+
+- `get_enemy_army` and `_check_battle_source` also accept the castle object, but only while `is_castle_open`.
+- `apply_battle_result` on a victory adds 1 to `battles_won`. For the castle it sets `won` and leaves the castle on the
+  map. For a boss it calls `mark_dungeon_cleared` and, when that returns true, adds the boss's gear (`commander.gear.add_item`)
+  and card, and lists them in `Loot` (new field `gear_ids`).
+- `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
+  beaten still starts fresh.
+
+**M17-T3 (gear):** the stubs in `GearState` and `CommanderState`, and `GameState.open_chest`. Where bonuses go in:
+
+- `get_max_hp` adds the HP bonus. `get_max_energy` uses `get_knowledge()`.
+- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block (it already makes one for HP), so
+  battle, timeline and AI need nothing else. `PowerRating.commander_power` must rate the same block.
+- Every reader of `commander.spell_power` and `commander.knowledge` outside `HeroProgression` and the save moves to
+  `get_spell_power()` and `get_knowledge()`: `BattleState`, `BattleCards`, `BattleAI`, `UnitSheet`, `PowerRating`,
+  `unit_info_panel.gd`, `battle_hand.gd`. The two fields stay the values earned by levels, and those are what is saved.
+- The banner is a modifier (`StackState.set_modifier`, source `gear`) on every deployed creature stack and champion
+  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline, so INI counts.
+  `StackState.split_off` already copies modifiers. `PowerRating.army_power` must count it for units outside a battle.
+- `AutoCombat.player_power` builds a temporary `CommanderState`: give it the same `gear`.
+- The save reads gear before the commander's HP, so a full HP bar above the bare maximum survives a load.
+
+**M17-T5 (victory screen):** `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
+true. The load list reads `LoadResult.state.progress.won`.
+
+### 7.4 Looks and battle animations
+
+Each kind of look has its own folder under `data/visuals/`, and each task its own part of it; the table and all fields
+are in `data/README.md` ("Visuals"). M18-T5's queue needs no new rules code. It plays `BattleState` events, which
+already come in this order:
+
+```
+moved → attacked → damaged, creatures_killed, went_down (target)
+      → retaliated → damaged, creatures_killed, went_down (attacker) → stack_split
+card_played or ability_used → status_added / healed / damaged ... (every target) → stack_split
+```
+
+- The stacks hold the final values as soon as the call returns, so counts and HP on the field must come from the events
+  (`hp`, `count`), not from the state, until the queue is empty.
+- `status_added` names the kind (`ini_down`), not the card, and Slow and Static share a kind. The look is that of the last
+  `card_played` or `ability_used` before it, or `defend` after a `defended`. The view keeps it per unit and kind; the same
+  kind again replaces it. The new half of a split stack starts with a copy of the first half's looks.
+- Stall is no status: its marker starts at `card_played` on the target and goes at that unit's next `turn_started`.
+- A multi-strike attack is one `attacked` per target, one after the other.
+
+### 7.5 Which files belong to which task
+
+After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time:
+
+| Task | Its files | Shared files it may touch |
+|---|---|---|
+| M15-T2 | `art/models/`, `art/CREDITS.md`, `model_library.gd`, `data/visuals/units/`, `data/visuals/objects/` | none |
+| M15-T3 | `environment_*.tres`, the light and camera nodes in the three scenes | `battle.tscn` (light only) |
+| M16-T1 | `overworld_02.json`, `overworld_map_data.gd`, `overworld_state.gd`, stamina and terrain rules numbers | `game_state.gd` (the default map path only) |
+| M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` (`open_chest` only) |
+| M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |
+
+M17-T1 follows M16-T1 and may overlap with M17-T3: they meet only in `game_state.gd`, in different functions.

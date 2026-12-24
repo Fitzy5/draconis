@@ -48,7 +48,9 @@ func test_map_uses_every_terrain_and_object_type() -> void:
 	var types: Dictionary = {}
 	for object_id in state.objects:
 		types[state.objects[object_id]["type"]] = true
-	for object_type in Ids.MAP_OBJECT_TYPES:
+	# This is the phase 2 map: the gear chest and the castle are only on the road map (M16-T1).
+	for object_type: StringName in [Ids.OBJECT_RESOURCE_PILE, Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_DUNGEON_ENTRANCE,
+			Ids.OBJECT_CARD_PICKUP, Ids.OBJECT_TOWN]:
 		assert_true(types.has(object_type), "object type %s should appear" % object_type)
 
 

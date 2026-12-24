@@ -10,6 +10,8 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `units/` | unit type: creature, champion or the commander | `UnitTypeData` |
 | `cards/` | card type | `CardData` |
 | `abilities/` | unit ability | `AbilityData` |
+| `gear/` | gear item | `GearData` |
+| `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
 | `dungeons/` | dungeon layout (`.json`) | `DungeonData` |
 
@@ -240,6 +242,47 @@ that added them:
 | M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
 | older | `starter_cards`, `starter_card_count`, `loot_cards_min`, `loot_cards_max`, `save_slot_count` |
 
+## Gear: `GearData` (`data/gear/*.tres`)
+
+The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `display_name` | String | shown in the UI | not empty |
+| `slot` | StringName | `weapon`, `armor`, `banner` or `relic` | listed |
+| `tier` | int | dungeon bosses give tier 3 | 1 to 3 |
+| `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
+
+Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
+one of `atk`, `def`, `ini`, `mov` on every stack of the army.
+
+Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
+`banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
+
+## Visuals: `data/visuals/`
+
+What things look like (ROADMAP 4c.3, 4c.9). Read by scenes through `Visuals.shared()`, never by `src/core`, never saved.
+Everything is optional: a missing file, model or clip falls back to the primitive model or a move by code. The fields are
+documented in the class files in `src/scenes/common/visuals/`.
+
+| Path | One file per | Class | Filled in by |
+|---|---|---|---|
+| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips), M18-T1 (walk speed), M18-T6 (the Attack group) |
+| `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2 |
+| `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 (arrow), M18-T3 (magic) |
+| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
+| `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
+| `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
+
+- `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an
+  animation name. KayKit characters have no clips of their own: list the animation files in `clip_sources`. Weapons go in
+  `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
+- `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
+  before `dungeon_entrance`. An enemy group shows its strongest unit.
+- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` stays on
+  the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+
 ## Overworld maps: `data/maps/*.json`
 
 Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
@@ -260,7 +303,23 @@ Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
-group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none).
+group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
+`gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle).
+
+An `enemy_group` that guards a narrow pass may add `guard` (its name, `"g1"`), and on the last stretch `stretch`: 1 for the
+first guard, then 2, 3, 4. The castle opens when no group with a `stretch` is left (ROADMAP 4c.4).
+
+### Regions (M16-T1)
+
+A map may divide its tiles into regions. With `regions` and `region_rows` (both or neither) every tile belongs to one:
+
+```
+"regions": [{"letter": "1", "id": "green_fields", "name": "Green Fields"}, ...],
+"region_rows": ["1111122...", ...]   // same size as "rows"
+```
+
+Region ids are `Ids.REGIONS`: `green_fields`, `old_forest`, `river_marsh`, `ash_mountains`, `red_lands`. Regions change only
+looks and names, never movement: that is the terrain's job. They are not saved.
 
 ## Dungeons: `data/dungeons/*.json`
 
@@ -277,6 +336,9 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
 | `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+
+The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both once and
+clears the dungeon for good. At most one encounter has it; the gear is tier 3 and the card rare (ROADMAP 4c.5.1).
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it
 returns the party to the overworld entrance). The outer border must be all wall, every floor cell must be
