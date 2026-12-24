@@ -402,7 +402,8 @@ no path or volume is in code.
   start over with their next take. The normal battle music is one id, `battle`, whose two takes play in turns. A file that
   does not loop by itself crossfades into its next take or its own start. So M21-T3 only has to name the right id.
 - **Buses** (`default_bus_layout.tres`): Music (also the jingles), Effects, Interface (menus and cards) and Background, all
-  under Master. The volume settings (M21-T2) set the bus volumes; `Audio` never touches them, only its players.
+  under Master. Only the volume settings set the bus volumes and mutes (`Audio.set_volume`, `set_muted`, kept by
+  `SoundSettings` in `user://settings.cfg`, not in the save slots); playing sounds changes only the players.
 - **An unknown id or a missing file** is silent with one warning. For a track, what was playing fades out.
 - **Battle sounds** start in the `play_*` looks of `BattleGridView` and the steps of `BattlePlayback` (7.4), never from
   `BattleState.event_added`. With `animate` off or during `flush()` no step plays a look, so none sounds.
