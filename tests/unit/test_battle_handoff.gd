@@ -112,7 +112,7 @@ func test_victory_writes_counts_hp_gold_loot_and_removes_the_group() -> void:
 	assert_eq(game.commander.current_hp, 213)
 	assert_eq(loot.gold, 21, "0.15 * (2 * 30 + 2 * 40)")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + 21)
-	assert_between(loot.card_ids.size(), _content.rules.loot_cards_min, _content.rules.loot_cards_max)
+	assert_eq(loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size(), 1, "one reward (4d.5)")
 	assert_eq(game.collection.size(), cards + loot.card_ids.size())
 	assert_false(game.overworld.objects.has(group))
 	assert_eq(game.overworld.objects.size(), objects - 1)

@@ -48,6 +48,10 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not gear_dir.is_empty():
 		content.gear.load_dir(gear_dir, GearData)
 		content.errors.append_array(content.gear.errors)
+		if content.rules != null:
+			for item_id in content.rules.boss_only_gear:
+				if not content.gear.has_id(item_id):
+					content.errors.append("%s: boss_only_gear: unknown gear '%s'" % [rules_path, item_id])
 	if not encounters_dir.is_empty():
 		content.encounters.load_dir(encounters_dir, EncounterData)
 		content.errors.append_array(content.encounters.errors)
@@ -59,6 +63,9 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not passives_dir.is_empty():
 		content.passives.load_dir(passives_dir, PassiveData)
 		content.errors.append_array(content.passives.errors)
+		if content.rules != null and not content.passives.has_id(content.rules.first_tough_passive):
+			content.errors.append("%s: first_tough_passive: unknown passive '%s'"
+				% [rules_path, content.rules.first_tough_passive])
 	return content
 
 

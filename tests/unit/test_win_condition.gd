@@ -121,7 +121,7 @@ func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
 	# Left before the boss falls: nothing is cleared and everyone is back.
 	assert_true(game.enter_dungeon(entrance, layout))
 	var loot := _fight(game, first["id"], first["enemies"])
-	assert_eq(loot.gear_ids.size(), 0)
+	assert_eq(loot.gear_ids.has(&"red_aegis"), false, "the boss still has it")
 	assert_true(game.leave_dungeon())
 	assert_true(game.enter_dungeon(entrance, layout))
 	assert_eq(game.dungeon.defeated_encounters.size(), 0)
@@ -131,7 +131,8 @@ func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
 	loot = _fight(game, boss["id"], boss["enemies"])
 	assert_eq(loot.gear_ids, [&"red_aegis"] as Array[StringName])
 	assert_true(game.commander.gear.has_item(&"red_aegis"))
-	assert_eq(loot.card_ids[-1], &"firestorm")
+	assert_eq(loot.card_ids, [&"firestorm"] as Array[StringName], "its card and nothing rolled")
+	assert_eq(loot.passive_ids, [&"war_band"] as Array[StringName], "a passive, as for a tough fight")
 	assert_eq(game.collection.get_card_id(loot.instance_ids[-1]), &"firestorm")
 	assert_eq(game.collection.size(), cards + loot.card_ids.size())
 

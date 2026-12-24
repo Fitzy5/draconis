@@ -392,6 +392,10 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 				return "'guard' must be a name (got %s)" % [fields["guard"]]
 			if fields.has("stretch") and (typeof(fields["stretch"]) != TYPE_INT or fields["stretch"] < 1):
 				return "'stretch' must be an int of at least 1 (got %s)" % [fields["stretch"]]
+			if fields.has("reward_tier"):
+				var problem := EncounterRewards.check_tier(fields["reward_tier"])
+				if not problem.is_empty():
+					return problem
 			return _check_enemies(fields)
 		Ids.OBJECT_RED_CASTLE:
 			return _check_enemies(fields)

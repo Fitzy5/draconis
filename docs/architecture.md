@@ -453,11 +453,23 @@ nothing changes in play. Formats are in `data/README.md`.
 A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
 with none found. The save stays version 2 until M22-T9.
 
+**M22-T2 (encounter fights and rewards), done:**
+
+- `GameState.get_encounter(object_id, content)` is the definition behind a map object, and `get_enemy_army(object_id, content)`
+  its army. `begin_battle` accepts an encounter only while the party stands on its tile: it has no zone.
+- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard or dungeon fight (default 1; the
+  guards get theirs on the map in M22-T9). The castle and a boss have none: a boss gives its own item and card, and a passive.
+- `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
+  `gear_ids`, `passive_ids`. After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
+  is `EncounterData.get_closing_text(loot.champion_id)`.
+- `DungeonState.reward_tiers`, like `boss`, is read from the layout on entering and on loading, and not saved.
+
 ### 8.2 Classes
 
 | Class | File | What it is |
 |---|---|---|
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
+| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `give(tier, game, content, loot)`, `give_tough_passive`, `check_tier`. Weights are `RulesConfig.reward_*`. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. M22-T4 decides when it is due. |
 | `PassiveData` | `passive_data.gd` | Read-only passive (4d.6): `rarity`, `max_times`, `effects` (`Ids.PASSIVE_EFFECTS` → amount). |
 | `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. M22-T3 reads `get_bonus` where each number is used. |

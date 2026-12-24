@@ -250,7 +250,8 @@ that added them:
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
-| older | `starter_cards`, `starter_card_count`, `loot_cards_min`, `loot_cards_max`, `save_slot_count` |
+| older | `starter_cards`, `starter_card_count`, `save_slot_count` |
+| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`), `boss_only_gear` (never rolled). Cards are rolled by `offer_rarity_weights` |
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
@@ -392,7 +393,7 @@ Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
-group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
+group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
 `gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
 `encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at). The last two
 are not on a map yet (M22-T9).
@@ -445,9 +446,9 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. Optional `reward_tier` (1 to 3, default 1): what the win gives (4d.5); a boss gives its own rewards instead | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
 
-The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both once and
+The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both and a passive once and
 clears the dungeon for good. At most one encounter has it; the gear is tier 3 and the card rare (ROADMAP 4c.5.1).
 The Old Crypt's boss gives `crown_of_stars` and `ambush_orders`, the Ember Mine's `dragon_lance` and `firestorm`. The
 red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
