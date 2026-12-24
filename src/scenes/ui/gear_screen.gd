@@ -60,7 +60,9 @@ func refresh() -> void:
 ## Wears an item from the bag.
 func equip(item_id: StringName) -> bool:
 	if not game.commander.equip_gear(item_id, content.rules):
+		Audio.play(&"error")
 		return false
+	Audio.play(&"gear_equip")
 	_changed()
 	return true
 
@@ -68,7 +70,9 @@ func equip(item_id: StringName) -> bool:
 ## Takes off what is in a slot.
 func unequip(slot: StringName) -> bool:
 	if not game.commander.unequip_gear(slot, content.rules):
+		Audio.play(&"error")
 		return false
+	Audio.play(&"gear_equip")
 	_changed()
 	return true
 

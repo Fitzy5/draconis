@@ -58,6 +58,7 @@ func open_panel() -> void:
 		show()
 		reset_size()
 		_place()
+		Audio.play(&"panel_open")
 	move_to_front()
 	opened.emit()
 
@@ -67,6 +68,7 @@ func close() -> void:
 		return
 	_dragging = false
 	hide()
+	Audio.play(&"panel_close")
 	closed.emit()
 
 

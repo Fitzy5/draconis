@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SoundLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/sound_look.gd" id="1_sound"]
+
+[resource]
+script = ExtResource("1_sound")
+id = &"end_day"
+takes = Array[String](["res://audio/overworld/end_day.ogg"])
+volume_db = -3.0

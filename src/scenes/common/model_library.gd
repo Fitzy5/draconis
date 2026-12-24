@@ -11,7 +11,8 @@ const RIG_PLAYER := "Clips" ## Name of the AnimationPlayer the library builds fo
 const SEATED_BONES: Array[String] = ["hips", "upperleg.l", "upperleg.r", "lowerleg.l", "lowerleg.r", "foot.l",
 	"foot.r", "toes.l", "toes.r"]
 const LOOPED: Array[StringName] = [UnitLook.CLIP_IDLE, UnitLook.CLIP_WALK]
-const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5} ## See _move_by_code.
+const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5, UnitLook.CLIP_ATTACK: 0.55,
+	UnitLook.CLIP_ATTACK_MELEE: 0.55} ## See _move_by_code.
 
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
 

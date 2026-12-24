@@ -124,6 +124,7 @@ func show_state(new_state: BattleState) -> void:
 	battle_hand.deal_pending = true
 	grid_view.place = _battle_place()
 	grid_view.build(state)
+	PlaceSound.battle(GameManager.game, grid_view.place)
 	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
 		ceili(state.grid.height * BattleGridView.TILE))
 	_clear_the_hud()
@@ -438,11 +439,20 @@ func _on_playback_finished() -> void:
 	_queue_hud_refresh()
 
 
+## Quick Draw lights up the hand as well as the caster.
+func _flash_hand(color: Color) -> void:
+	battle_hand.modulate = color * 1.8
+	battle_hand.create_tween().tween_property(battle_hand, "modulate", Color.WHITE, 0.6)
+
+
 func _on_event_played(event: Dictionary) -> void:
 	_queue_hud_refresh()
 	match event["type"]:
 		BattleState.EVENT_CARD_PLAYED:
 			_refresh_hand.call_deferred() # the card leaves the hand at once, not after its effects
+			var look := Visuals.shared().spells.get_by_id(event["card_id"]) as SpellLook
+			if animate and look != null and look.delivery == SpellLook.DELIVERY_CASTER:
+				_flash_hand(look.color)
 		BattleState.EVENT_TURN_ENDED:
 			timeline_bar.drop_first_turn()
 		BattleState.EVENT_TIMELINE_CHANGED:
