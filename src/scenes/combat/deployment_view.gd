@@ -319,13 +319,19 @@ func _apply(problem: String, type: UnitTypeData) -> bool:
 
 ## BattleState's reason in the player's words: names instead of ids and no tile numbers.
 func _explain(problem: String, type: UnitTypeData) -> String:
-	if problem.contains("fit in a battle here"):
-		return "Only %d units can fight here. Take one back first." % deployment.get_slots()
+	if problem.contains(BattleState.TOO_MANY_STACKS):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_stack_places(), "stack", "stacks")
+	if problem.contains(BattleState.TOO_MANY_HEROES):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_hero_places(), "hero", "heroes")
 	if problem.contains("outside the deployment zone"):
 		return "%s must stand on the blue tiles." % type.display_name
 	if problem.contains("overlaps"):
 		return "%s does not fit there: another unit is in the way." % type.display_name
 	return "%s cannot stand there: %s." % [type.display_name, problem]
+
+
+static func _count(amount: int, one: String, many: String) -> Array:
+	return [amount, one if amount == 1 else many]
 
 
 func _start() -> void:

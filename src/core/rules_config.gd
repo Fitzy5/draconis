@@ -15,9 +15,13 @@ extends Resource
 @export var timeline_scale: float = 0.0
 ## Actions of a unit's turn by unit kind (4b.4.3). Moving, shooting, an ability and a card cost one; melee is free.
 @export var actions_per_turn: Dictionary[StringName, int] = {}
-## Deployment (4b.2, M10-T3): stacks and champions the player may deploy per arena (the commander is extra).
+## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
+## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander. War Band adds to the start.
+@export var hero_places_start: int = 0
+@export var hero_places_max: int = 0 ## Never more than this, whatever the passives add.
+@export var hero_places_dungeon_max: int = 0 ## The most in a dungeon.
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
 ## Safety cap (4b.4.4, M10-T4): a champion card cycle ends after this many timeline units even if a stack has not acted.
@@ -142,7 +146,7 @@ func get_battle_grid_size(arena: StringName) -> Vector2i:
 	return Vector2i.ZERO
 
 
-## Stacks and champions the player may deploy in an arena (one of Ids.ARENAS).
+## Creature stacks the player may deploy in an arena (one of Ids.ARENAS), before passives.
 func get_deploy_slots(arena: StringName) -> int:
 	match arena:
 		Ids.ARENA_OVERWORLD:
@@ -168,6 +172,7 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
+			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "energy_per_knowledge", "energy_per_turn", "ability_sp_cap", "champion_card_slots",
 			"commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step", "split_min_count"]:
 		if int(get(field)) < 1:
@@ -179,6 +184,9 @@ func validate() -> PackedStringArray:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
+	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
+		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
+			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
 	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:

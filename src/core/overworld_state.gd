@@ -303,8 +303,8 @@ func object_near(point: Vector2, radius: float) -> int:
 
 ## Ends the day: each creature stack of the army eats rules.food_per_stack_per_day, in army order while food lasts
 ## (champions and the commander do not eat). Then the day number goes up and stamina is set to the army's daily
-## amount. Events: food_eaten, day_started.
-func end_day(army: Army, rules: RulesConfig) -> ActionResult:
+## amount, with the commander's passives. Events: food_eaten, day_started.
+func end_day(army: Army, rules: RulesConfig, commander: CommanderState = null) -> ActionResult:
 	if army == null or rules == null:
 		push_error("OverworldState.end_day: needs an army and a RulesConfig")
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
@@ -317,7 +317,7 @@ func end_day(army: Army, rules: RulesConfig) -> ActionResult:
 		else:
 			hungry.append(stack.type.id)
 	day += 1
-	var daily := OverworldNav.daily_stamina(army, rules)
+	var daily := OverworldNav.daily_stamina(army, rules, commander)
 	stamina = daily
 	return ActionResult.success([
 		{"type": EVENT_FOOD_EATEN, "eaten": eaten, "food_left": resources[Ids.RESOURCE_FOOD], "hungry_stacks": hungry},

@@ -85,6 +85,12 @@ func get_champion(type_id: StringName) -> StackState:
 	return null
 
 
+## The stack or champion of that type, or null.
+func find_unit(type_id: StringName) -> StackState:
+	var stack := find_stack(type_id)
+	return stack if stack != null else get_champion(type_id)
+
+
 ## Lowest base MOV among creature stacks (for daily stamina, 4b.4.10). -1 when there are none.
 func get_slowest_mov() -> int:
 	var slowest := -1

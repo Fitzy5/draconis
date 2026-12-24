@@ -11,6 +11,7 @@ extends GutTest
 # A BattleWatcher checks the live battle after every event. Every 10th seed is played twice: the logs must match.
 # The last tests break a battle by hand to show that the watcher notices, so a pass means something.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 const SEEDS := 25
@@ -27,7 +28,7 @@ var _rules: RulesConfig
 
 func before_all():
 	_content = Content.load_default()
-	_rules = _content.rules
+	_rules = AllChampions.with_places(_content.rules)
 	assert_true(_content.is_valid(), "game data loads: %s" % [_content.errors])
 
 
