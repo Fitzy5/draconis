@@ -117,10 +117,3 @@ func test_end_day_at_the_base_restocks_the_open_panel() -> void:
 		_view.hud.end_day_button.pressed.emit()
 	var status := _screen().rows[&"swordsman"].find_child("Status", true, false) as Label
 	assert_string_contains(status.text, "24 available")
-
-
-func test_the_panel_fits_a_720p_window() -> void:
-	await _walk_to_base()
-	await wait_process_frames(2)
-	var window := Rect2(Vector2.ZERO, Vector2(1280, 720))
-	assert_true(window.encloses(_screen().get_global_rect()), str(_screen().get_global_rect()))

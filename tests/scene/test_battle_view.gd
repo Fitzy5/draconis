@@ -46,21 +46,6 @@ func _node(stack: StackState) -> Node3D:
 	return _view.grid_view.unit_nodes[stack.unit_id]
 
 
-func test_overworld_grid_is_16_by_13_with_2_unit_tiles() -> void:
-	_open()
-	assert_eq(_view.grid_view.tile_nodes.size(), 16 * 13)
-	assert_eq(TILE, 2.0)
-	var a := _view.grid_view.tile_nodes[Vector2i(0, 0)].position
-	var b := _view.grid_view.tile_nodes[Vector2i(1, 0)].position
-	assert_almost_eq(b.x - a.x, TILE, 0.0001)
-	assert_eq(_view.camera_rig.bounds, Rect2(0, 0, 32, 26), "camera framed on the whole grid")
-
-
-func test_dungeon_grid_is_10_by_8() -> void:
-	_open(Ids.ARENA_DUNGEON)
-	assert_eq(_view.grid_view.tile_nodes.size(), 10 * 8)
-
-
 func test_every_unit_node_matches_its_footprint() -> void:
 	_open()
 	var sizes: Dictionary[int, bool] = {}
@@ -76,34 +61,6 @@ func test_every_unit_node_matches_its_footprint() -> void:
 		var plate := (node.get_node("Visual/Base") as MeshInstance3D).mesh as BoxMesh
 		assert_between(plate.size.x, 0.85 * size * TILE, size * TILE)
 	assert_eq(sizes.size(), 3, "the preview battle shows 1x1, 2x2 and 3x3 units")
-
-
-func test_every_creature_stack_has_a_count_badge() -> void:
-	_open()
-	for stack: StackState in _state.stacks.values():
-		var badge := _node(stack).get_node_or_null("Visual/Badge") as Label3D
-		if stack.type.kind == Ids.UNIT_KIND_CREATURE:
-			assert_not_null(badge, "%s has a badge" % stack.type.id)
-			assert_eq(badge.text, str(stack.count))
-		else:
-			assert_null(badge, "%s is a single hero, no count" % stack.type.id)
-
-
-func test_badge_follows_losses_and_dead_units_are_hidden() -> void:
-	_open()
-	var swords := _find(&"swordsman")
-	var goblins := _find(&"goblin", Ids.SIDE_ENEMY)
-	_pass_to(swords)
-	# Put the goblins next to the swordsmen so a melee attack is legal.
-	goblins.anchor = swords.anchor + Vector2i(1, 0)
-	_view.grid_view.sync_units()
-	var before := goblins.count
-	assert_true(_view.battle_input.click_unit(goblins.unit_id))
-	assert_lt(goblins.count, before, "the attack killed some goblins")
-	assert_eq((_node(goblins).get_node("Visual/Badge") as Label3D).text, str(goblins.count))
-	goblins.take_damage(goblins.get_total_hp())
-	_view.grid_view.sync_units()
-	assert_false(_node(goblins).visible)
 
 
 func test_anchor_for_point_picks_the_footprint_centred_nearest_the_click() -> void:

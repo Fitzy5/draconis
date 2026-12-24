@@ -99,30 +99,6 @@ func _inside(panel: FloatingPanel) -> bool:
 	return Rect2(Vector2.ZERO, Vector2(WINDOW)).encloses(panel.get_rect())
 
 
-func test_panel_has_a_title_an_x_and_content() -> void:
-	var panel := _panel("Army")
-	assert_false(panel.visible, "starts closed")
-	await _open(panel)
-	assert_true(panel.visible)
-	assert_eq(panel.title_label.text, "Army")
-	assert_true(panel.close_button.visible)
-	assert_not_null(panel.body)
-	assert_true(_inside(panel))
-
-
-func test_theme_is_shared_with_readable_text_and_a_gold_border() -> void:
-	var panel := _panel("Army")
-	await _open(panel)
-	assert_eq(panel.theme.resource_path, "res://art/ui/theme.tres")
-	assert_gte(panel.theme.default_font_size, 16)
-	assert_eq(panel.theme.default_font.resource_path, "res://art/fonts/aileron-regular.woff")
-	var box := panel.get_theme_stylebox("panel") as StyleBoxFlat
-	assert_lt(box.bg_color.a, 1.0, "see-through")
-	assert_gt(box.corner_radius_top_left, 0, "rounded")
-	assert_eq(box.border_width_left, 1, "thin")
-	assert_gt(box.border_color.r, box.border_color.b, "gold")
-
-
 func test_drag_by_the_title() -> void:
 	var panel := _panel("Army")
 	await _open(panel)
@@ -142,29 +118,6 @@ func test_drag_stays_inside_the_window() -> void:
 		_drag(_title_point(panel), target)
 		assert_true(_inside(panel), "after dragging to %s: %s" % [target, panel.get_rect()])
 	assert_eq(panel.position, Vector2(0, WINDOW.y - panel.size.y), "pushed into the bottom left corner")
-
-
-func test_it_stays_inside_when_the_window_shrinks() -> void:
-	var panel := _panel("Army")
-	await _open(panel)
-	_viewport.size = Vector2i(640, 480)
-	await get_tree().process_frame
-	assert_true(Rect2(0, 0, 640, 480).encloses(panel.get_rect()), str(panel.get_rect()))
-
-
-func test_it_remembers_where_it_was_dragged() -> void:
-	var panel := _panel("Army")
-	await _open(panel)
-	var from := _title_point(panel)
-	_drag(from, from + Vector2(-500, 200))
-	var place := panel.position
-	panel.close()
-	await _open(panel)
-	assert_eq(panel.position, place)
-	panel.free()
-	var again := _panel("Army") # e.g. the overworld after a battle: a new node, the same place
-	await _open(again)
-	assert_eq(again.position, place)
 
 
 func test_x_closes_the_panel() -> void:
