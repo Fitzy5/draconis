@@ -138,7 +138,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 		assert_eq(stack.count if stack != null else 0, result.counts_left[type_id], "%s losses kept" % type_id)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold added")
 	assert_gt(gold, 0)
-	assert_between(game.collection.size() - picked, 11, 12, "1 to 2 loot cards")
+	assert_between(game.collection.size() - picked, 12, 13, "1 to 2 loot cards")
 	var message: String = overworld.hud.message_label.text
 	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % gold)
 	assert_string_contains(message, "XP")

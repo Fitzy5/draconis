@@ -27,7 +27,7 @@ food_per_stack_per_day = 1
 starter_card_count = 10
 loot_cards_min = 1
 loot_cards_max = 2
-starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
+starter_cards = Array[StringName]([&"mend", &"mend", &"battle_cry", &"battle_cry", &"iron_hide", &"weaken", &"sunder", &"sunder", &"greater_mend", &"war_fury"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
@@ -72,7 +72,10 @@ starter_army = Dictionary[StringName, int]({
 &"bowman": 20,
 &"acolyte": 10
 })
-starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
+starter_champions = Array[StringName]([&"cleric"])
+starter_champion_cards = Dictionary[StringName, Array]({
+&"cleric": [&"iron_hide"]
+})
 champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2
@@ -81,7 +84,8 @@ commander_hp_per_level = 20
 commander_cards_per_turn = 1
 commander_start_hand_size = 2
 hand_size_level_step = 2
-energy_base = 3
+energy_base = 5
+energy_per_turn = 2
 energy_per_knowledge = 2
 stack_atk_weight = 0.05
 stack_mod_min = 0.3

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"ruin"
+display_name = "Ruin"
+description = "Lower all enemies' defense by 60% for 2 of their turns."
+cost = 3
+tier = 3
+rarity = &"rare"
+effect = &"modify_stat"
+target = &"all_enemies"
+amount = -60
+stat = &"def"
+is_percent = true
+duration_turns = 2

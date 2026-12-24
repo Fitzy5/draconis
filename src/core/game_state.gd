@@ -51,6 +51,7 @@ class Loot:
 
 ## A fresh game: the starter army, champions and commander from the rules (starter_army, starter_champions,
 ## starter_commander), the base's first week of creatures for sale, the starter cards (all equipped),
+## the cards the champions start with in their slots (starter_champion_cards),
 ## the map (`map_data`, or the default map when null) with its start resources, a full day of stamina, and
 ## the Rng seeded with `seed_value`. Returns null (with push_error) on content that did not load, an unknown
 ## card or a map that does not load.
@@ -79,6 +80,9 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 	game.recruiting.setup(content.units)
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
+	for champion_id: StringName in content.rules.starter_champion_cards:
+		for card_id: StringName in content.rules.starter_champion_cards[champion_id]:
+			game.collection.slot_card(game.collection.add_card(card_id), champion_id, content.rules.champion_card_slots)
 	game.rng.set_seed(seed_value)
 	return game
 
@@ -361,17 +365,17 @@ func is_defeated() -> bool:
 	return commander == null or commander.current_hp <= 0
 
 
-## Adds loot.gold, rolls the loot cards (count, then each card from the whole pool, in id order) into `loot`
+## Adds loot.gold, rolls the loot cards (count, then each card from the obtainable ones, in id order) into `loot`
 ## and the collection, and removes the beaten enemy group or marks the dungeon encounter. The red castle stays on
 ## the map and the game is won; a dungeon boss gives its rewards.
 func _collect_victory(loot: Loot, content: Content) -> void:
-	var card_ids := content.cards.get_ids()
+	var cards := content.obtainable_cards()
 	progress.battles_won += 1
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
-	if not card_ids.is_empty():
+	if not cards.is_empty():
 		var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
 		for i in count:
-			_loot_card(loot, card_ids[rng.roll(0, card_ids.size() - 1)])
+			_loot_card(loot, cards[rng.roll(0, cards.size() - 1)].id)
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
 		if overworld.objects[pending_encounter["id"]]["type"] == Ids.OBJECT_RED_CASTLE:
 			progress.won = true

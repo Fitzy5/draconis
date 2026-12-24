@@ -16,3 +16,4 @@ amount = 8
 per_sp = 3
 damage_type = &"fire"
 area_size = 3
+is_obtainable = false

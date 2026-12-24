@@ -114,19 +114,20 @@ func test_new_game_opens_overworld_with_the_starter_army_and_ten_cards() -> void
 	assert_same(view.state, game.overworld, "the overworld shows the new game")
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_eq(game.overworld.day, 1)
-	assert_eq(game.army.champions.size(), 6, "6 champions")
+	assert_eq(game.army.champions.size(), rules.starter_champions.size(), "one champion")
 	for i in game.army.champions.size():
 		assert_eq(game.army.champions[i].type.id, rules.starter_champions[i], "champions in the rules' order")
 		assert_eq(game.army.champions[i].top_hp, game.army.champions[i].type.hp, "full HP")
 	for stack in game.army.stacks:
 		assert_eq(stack.count, rules.starter_army[stack.type.id], "%s count from the rules" % stack.type.id)
-	assert_eq(game.collection.size(), 10, "10 starter cards")
-	assert_eq(game.collection.get_equipped_ids().size(), 10, "all equipped")
+	assert_eq(game.collection.size(), 11, "10 starter cards and the Cleric's")
+	assert_eq(game.collection.get_equipped_ids().size(), 10, "all but the Cleric's in the deck")
 	var owned: Array[StringName] = []
 	for instance_id in game.collection.get_instance_ids():
 		owned.append(game.collection.get_card_id(instance_id))
 	var expected := rules.starter_cards.duplicate()
 	owned.sort()
+	expected.append_array(rules.starter_champion_cards[&"cleric"])
 	expected.sort()
 	assert_eq(owned, expected, "the starter cards from the rules data")
 
@@ -143,8 +144,8 @@ func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	_button(SceneRouter.current, "NewGameButton").pressed.emit()
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
-	assert_eq(GameManager.game.collection.size(), 10)
-	assert_eq(GameManager.game.army.champions.size(), 6)
+	assert_eq(GameManager.game.collection.size(), 11)
+	assert_eq(GameManager.game.army.champions.size(), 1)
 
 
 # --- continue ---------------------------------------------------------------------------------------------
@@ -332,22 +333,23 @@ func test_cards_screen_lists_the_collection() -> void:
 	var entries := CardsScreen.describe_collection(game.collection, GameManager.get_content())
 	var total := 0
 	var kinds := {}
-	for card_id in GameManager.get_content().rules.starter_cards:
+	var slotted: Array = GameManager.get_content().rules.starter_champion_cards[&"cleric"]
+	for card_id: StringName in GameManager.get_content().rules.starter_cards + slotted:
 		kinds[card_id] = int(kinds.get(card_id, 0)) + 1
 	assert_eq(entries.size(), kinds.size(), "one row per kind of card")
 	for entry in entries:
 		total += int(entry["count"])
 		assert_eq(entry["count"], kinds[entry["card_id"]], "%s copies" % entry["card_id"])
-		assert_eq(entry["equipped"], entry["count"], "all equipped")
+		assert_eq(entry["equipped"], entry["count"] - slotted.count(entry["card_id"]), "all but the Cleric's")
 		var data := GameManager.get_content().cards.get_by_id(entry["card_id"]) as CardData
 		assert_eq(entry["name"], data.display_name)
 		assert_eq(entry["cost"], data.cost)
-	assert_eq(total, 10)
+	assert_eq(total, 11)
 	assert_eq(hud.cards_screen.rows.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_label.text, "10 cards, 10 equipped")
-	var fire_bolt := hud.cards_screen.rows.get_node("Row_fire_bolt")
-	assert_eq((fire_bolt.find_child("Count", true, false) as Label).text, "2×")
-	assert_eq((fire_bolt.find_child("Name", true, false) as Label).text, "Fire Bolt")
+	assert_eq(hud.cards_screen.summary_label.text, "11 cards, 10 equipped")
+	var sunder := hud.cards_screen.rows.get_node("Row_sunder")
+	assert_eq((sunder.find_child("Count", true, false) as Label).text, "2×")
+	assert_eq((sunder.find_child("Name", true, false) as Label).text, "Sunder")
 	var battle_cry := hud.cards_screen.rows.get_node("Row_battle_cry")
 	var cry_text := (battle_cry.find_child("Text", true, false) as Label).text
 	assert_string_contains(cry_text, "Overworld only")
@@ -367,7 +369,7 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 			break
 	assert_true(collection.unequip(first_sunder))
 	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_label.text, "11 cards, 10 equipped")
+	assert_eq(view.hud.cards_screen.summary_label.text, "12 cards, 10 equipped")
 	var mend := view.hud.cards_screen.rows.get_node("Row_mend")
 	assert_eq((mend.find_child("Count", true, false) as Label).text, "3×")
 	var sunder := view.hud.cards_screen.rows.get_node("Row_sunder")

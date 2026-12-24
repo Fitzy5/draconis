@@ -15,7 +15,7 @@
     {"id": "gallery_goblins", "cell": [3, 3], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 40, "wolf": 16}, "radius": 1.6},
     {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 7, "cultist": 35}, "radius": 1.6},
     {"id": "smelter_shamans", "cell": [26, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 32, "storm_shaman": 11, "cultist": 22}, "radius": 1.6},
-    {"id": "seam_warden", "cell": [25, 2], "enemies": ["cave_bear", "battle_mage", "skeleton"], "army": {"cave_bear": 9, "battle_mage": 14, "skeleton": 30}, "radius": 1.6, "boss": {"gear": "dragon_lance", "card": "firestorm"}}
+    {"id": "seam_warden", "cell": [25, 2], "enemies": ["cave_bear", "battle_mage", "skeleton"], "army": {"cave_bear": 9, "battle_mage": 14, "skeleton": 30}, "radius": 1.6, "boss": {"gear": "dragon_lance", "card": "healing_rain"}}
   ],
   "rows": [
     "###############################",
