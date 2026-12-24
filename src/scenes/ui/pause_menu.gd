@@ -39,8 +39,9 @@ func is_open() -> bool:
 
 
 ## True when there is a game scene to pause: a running game and an overworld, dungeon or battle on screen.
+## False while a level-up choice is up (M12-T2): it has to be made first.
 func can_open() -> bool:
-	if GameManager.game == null:
+	if GameManager.game == null or LevelUpMenu.is_open():
 		return false
 	var scene := _game_scene()
 	return scene is OverworldView or scene is DungeonView or scene is CombatView \
@@ -76,8 +77,8 @@ func close() -> void:
 	slots.hide()
 	root.hide()
 	if pause_tree:
-		get_tree().paused = false
-	if SceneRouter.capture_mouse and _game_scene() is DungeonView:
+		get_tree().paused = LevelUpMenu.is_open() # a loaded save may have a choice waiting
+	if SceneRouter.capture_mouse and _game_scene() is DungeonView and not LevelUpMenu.is_open():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED # back to mouse look
 	closed.emit()
 

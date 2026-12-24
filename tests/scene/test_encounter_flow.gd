@@ -6,6 +6,7 @@ extends GutTest
 ## an end (tests/fixtures/force_battle_v2.gd), Continue is pressed on the result, and the game is checked.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 99
 const TEST_SAVE_DIR := "user://test_saves_m5_t4_empty" ## Never written: "no save yet" on game over.
 
@@ -79,6 +80,7 @@ func _fight(deployment: DeploymentView) -> BattleView:
 func _continue_after_result(view: BattleView) -> void:
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
 	view.auto_panel.ok_button.pressed.emit()
+	PickLevelUp.pick_all()
 
 
 func test_walking_into_a_group_deploys_against_that_group_then_fights_it() -> void:
@@ -121,6 +123,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	assert_eq(view.auto_panel.headline_label.text, AutoPanel.WIN_TEXT)
 	assert_string_contains(view.auto_panel.note_label.text, "Gold +%d" % gold)
 	view.auto_panel.ok_button.pressed.emit()
+	var picked := PickLevelUp.pick_all()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back to the overworld")
 	var overworld := SceneRouter.current as OverworldView
 	assert_same(overworld.state, game.overworld)
@@ -135,7 +138,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 		assert_eq(stack.count if stack != null else 0, result.counts_left[type_id], "%s losses kept" % type_id)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold added")
 	assert_gt(gold, 0)
-	assert_between(game.collection.size(), 11, 12, "1 to 2 loot cards")
+	assert_between(game.collection.size() - picked, 11, 12, "1 to 2 loot cards")
 	var message: String = overworld.hud.message_label.text
 	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % gold)
 	assert_string_contains(message, "XP")
@@ -152,6 +155,7 @@ func test_auto_on_the_deployment_screen_settles_the_battle_in_the_game() -> void
 	assert_false(GameManager.can_save())
 	var won := deployment.auto_panel.headline_label.text == AutoPanel.WIN_TEXT
 	deployment.auto_panel.ok_button.pressed.emit()
+	PickLevelUp.pick_all()
 	await wait_until(func() -> bool: return not SceneRouter.current is DeploymentView, 3.0, "leaves")
 	assert_false(GameManager.is_fighting())
 	assert_true(GameManager.game.pending_encounter.is_empty())

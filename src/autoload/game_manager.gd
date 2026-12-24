@@ -7,6 +7,7 @@ extends Node
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
 ##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> deployment -> battle (arena dungeon);
 ##   battle result Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
+##   a victory that levels up the commander, or a loaded save with a choice pending -> offer_level_up().
 ##   pause menu Save -> save_game() (refused during deployment and battle); Load -> load_game() -> overworld or
 ##   dungeon.
 ## Rules stay in GameState and BattleState; this only connects them to the scenes.
@@ -49,6 +50,7 @@ func new_game(seed_value: int = 0) -> GameState:
 	if new_game_state == null:
 		return null
 	game = new_game_state
+	LevelUpMenu.dismiss()
 	_drop_battle()
 	dungeon_layout = null
 	_message = ""
@@ -68,6 +70,7 @@ func start_new_game(seed_value: int = 0) -> GameState:
 ## Drops the running game (back to the main menu).
 func end_game() -> void:
 	game = null
+	LevelUpMenu.dismiss()
 	_drop_battle()
 	dungeon_layout = null
 	_message = ""
@@ -146,6 +149,18 @@ func _drop_battle() -> void:
 	deploying = false
 
 
+## Opens the level-up screen (M12-T2) when the commander has a card offer to pick from. It waits for the scene
+## that is being opened, so the screen comes up over it (and the dungeon does not take the mouse back).
+func offer_level_up() -> void:
+	var scene := SceneRouter.current
+	if scene != null and is_instance_valid(scene) and not scene.is_node_ready():
+		SceneRouter.scene_changed.connect(func(_scene: Node) -> void: offer_level_up(), CONNECT_ONE_SHOT)
+		return
+	if game == null or is_fighting() or game.is_party_wiped():
+		return
+	LevelUpMenu.open(game, get_content())
+
+
 ## Writes the finished battle into the game, then goes back to where it was fought: the overworld (the
 ## party stands where it was, the group is gone) or the dungeon (the player stands exactly where the enemies
 ## were touched, and they are gone). After a defeat it goes to the game over screen instead.
@@ -169,6 +184,7 @@ func finish_battle() -> GameState.Loot:
 	else:
 		_message = describe_loot(loot)
 		SceneRouter.go_to_overworld()
+	offer_level_up()
 	return loot
 
 
@@ -229,6 +245,7 @@ func load_game(slot: int) -> SaveSystem.LoadResult:
 		if not layout.is_valid():
 			return SaveSystem.LoadResult.failure("slot %d: %s" % [slot, "; ".join(layout.errors)])
 	game = result.state
+	LevelUpMenu.dismiss()
 	_drop_battle()
 	dungeon_layout = layout
 	if layout != null:
@@ -238,6 +255,7 @@ func load_game(slot: int) -> SaveSystem.LoadResult:
 	else:
 		_message = "Loaded slot %d" % slot
 		SceneRouter.go_to_overworld()
+	offer_level_up()
 	game_loaded.emit(game, slot)
 	return result
 
