@@ -7,12 +7,15 @@ extends Node3D
 ## Opened on its own (F6 on battle.tscn) it starts a [PLACEHOLDER] preview battle with every footprint
 ## size, on the arena chosen in the Inspector. The normal game still runs the v1 combat.tscn: M11-T2
 ## switches it over together with the deployment screen.
+## Across the top is the turn order bar (M11-T3), with the cards that change it at the bottom left.
 
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
 const DEMO_PLAYER := [[&"swordsman", 24], [&"bowman", 18], [&"cave_bear", 4], [&"knight", 1]]
 const DEMO_ENEMIES_OVERWORLD := [[&"goblin", 30], [&"wolf", 12], [&"skeleton", 16], [&"hydra", 2], [&"dragon", 1]]
 const DEMO_ENEMIES_DUNGEON := [[&"goblin", 20], [&"skeleton", 12], [&"cave_bear", 2]]
+## [PLACEHOLDER] preview deck: the cards that change the turn order.
+const DEMO_CARDS: Array[StringName] = [&"haste", &"slow", &"ambush_orders", &"stall", &"forced_march"]
 ## [PLACEHOLDER] preview deployment: anchors in the left columns, in DEMO_PLAYER order.
 const DEMO_ANCHORS_OVERWORLD: Array[Vector2i] = [Vector2i(2, 4), Vector2i(0, 8), Vector2i(1, 9), Vector2i(2, 7)]
 const DEMO_ANCHORS_DUNGEON: Array[Vector2i] = [Vector2i(2, 2), Vector2i(0, 6), Vector2i(1, 4)]
@@ -23,6 +26,7 @@ const DEMO_BLOCKED_DUNGEON: Array[Vector2i] = [Vector2i(4, 2), Vector2i(5, 5)]
 @export var animate := true ## Off: walks snap (tests). Set before adding the scene to the tree.
 
 var state: BattleState
+var _hud_stale := false ## A refresh of the bar and the cards is queued.
 
 @onready var grid_view: BattleGridView = $GridView
 @onready var camera_rig: CombatCamera = $CombatCamera
@@ -30,15 +34,19 @@ var state: BattleState
 @onready var battle_input: BattleInput = $BattleInput
 @onready var turn_label: Label = $Hud/Turn
 @onready var hint_label: Label = $Hud/Hint
+@onready var timeline_bar: TimelineBar = $Hud/TimelineBar
+@onready var turn_cards: TurnCards = $Hud/TurnCards
 
 
 func _ready() -> void:
 	grid_view.animate = animate
+	timeline_bar.animate = animate
+	turn_cards.setup(self, timeline_bar)
 	battle_input.view = self
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	grid_view.animations_finished.connect(battle_input.refresh)
 	if state == null:
-		state = make_demo_state(demo_arena, DEMO_SEED, Content.load_default())
+		state = make_demo_state(demo_arena, DEMO_SEED, Content.load_default(), true)
 		if state != null:
 			state.start()
 	if state != null:
@@ -56,6 +64,7 @@ func show_state(new_state: BattleState) -> void:
 		ceili(state.grid.height * BattleGridView.TILE))
 	_show_turn()
 	battle_input.refresh()
+	_refresh_hud()
 
 
 ## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT.
@@ -75,8 +84,10 @@ func ground_point(screen_position: Vector2) -> Variant:
 
 
 ## The preview battle: the commander, three stacks and (on the overworld) a champion against enemies of
-## every size that fits the arena. Null (with push_error) when it cannot be set up.
-static func make_demo_state(arena: StringName, demo_seed: int, content: Content) -> BattleState:
+## every size that fits the arena; `with_cards` adds the DEMO_CARDS deck. Null (with push_error) when it cannot
+## be set up.
+static func make_demo_state(arena: StringName, demo_seed: int, content: Content,
+		with_cards := false) -> BattleState:
 	var dungeon := arena == Ids.ARENA_DUNGEON
 	var anchors := DEMO_ANCHORS_DUNGEON if dungeon else DEMO_ANCHORS_OVERWORLD
 	var config := BattleState.Setup.new()
@@ -95,6 +106,11 @@ static func make_demo_state(arena: StringName, demo_seed: int, content: Content)
 		config.enemies.append(StackState.from_type(-1, content.units.get_by_id(entry[0]) as UnitTypeData,
 			Ids.SIDE_ENEMY, entry[1]))
 	config.blocked_tiles = DEMO_BLOCKED_DUNGEON if dungeon else DEMO_BLOCKED_OVERWORLD
+	if with_cards:
+		config.collection = CardCollection.new()
+		config.cards = content.cards
+		for card_id in DEMO_CARDS:
+			config.collection.add_card(card_id)
 	var battle := BattleState.new()
 	return battle if battle.setup(config) else null
 
@@ -114,8 +130,26 @@ func _show_turn() -> void:
 	hint_label.text = "Click a blue tile to move, a red enemy to attack. Space waits, F defends."
 
 
+## The bar and the cards read the state once the whole call that changed it is done, not halfway through.
+func _queue_hud_refresh() -> void:
+	if not _hud_stale:
+		_hud_stale = true
+		_refresh_hud.call_deferred()
+
+
+func _refresh_hud() -> void:
+	_hud_stale = false
+	timeline_bar.show_state(state)
+	turn_cards.refresh()
+
+
 func _on_event_added(event: Dictionary) -> void:
+	_queue_hud_refresh()
 	match event["type"]:
+		CombatState.EVENT_TURN_ENDED:
+			timeline_bar.drop_first_turn()
+		BattleState.EVENT_TIMELINE_CHANGED:
+			timeline_bar.flash(event["unit_ids"])
 		CombatState.EVENT_MOVED:
 			grid_view.sync_units()
 			grid_view.animate_move(event["unit_id"], event["path"])
