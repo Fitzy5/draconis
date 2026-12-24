@@ -14,4 +14,3 @@ target = &"enemy"
 amount = 10
 damage_type = &"fire"
 per_sp = 4
-is_obtainable = false

@@ -71,7 +71,7 @@ func test_new_game_has_the_starter_army_champions_and_commander() -> void:
 	assert_eq(game.army.stacks.map(func(stack: StackState) -> Array: return [stack.type.id, stack.count]),
 		[[&"swordsman", 10], [&"bowman", 6]])
 	assert_eq(game.army.champions.map(func(unit: StackState) -> StringName: return unit.type.id), [&"cleric"])
-	assert_eq(game.collection.get_slotted(&"cleric").size(), 1, "the Cleric carries a spell")
+	assert_eq(game.collection.get_slot_counts().size(), 0, "the heroes start with empty slots")
 	assert_eq(game.commander.type.id, &"commander")
 	assert_eq([game.commander.level, game.commander.current_hp], [1, 250])
 

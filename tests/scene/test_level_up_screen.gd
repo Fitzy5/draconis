@@ -21,7 +21,7 @@ func before_each() -> void:
 	GameManager.save_dir = SAVE_DIR
 	get_tree().root.size = Vector2i(1280, 720)
 	GameManager.end_game()
-	GameManager.new_game(1)
+	GameManager.new_game(2) # a seed that does not roll the 1% defeat
 
 
 func after_each() -> void:
@@ -85,7 +85,7 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	assert_true(LevelUpMenu.is_open())
 	assert_true(get_tree().paused, "nothing moves behind the choice")
 	assert_eq(_screen().title, "Level 2!")
-	assert_eq(_screen().gains_label.text, "+20 HP, +1 Knowledge, +1 card in hand. Pick one:")
+	assert_eq(_screen().gains_label.text, "+20 HP, +1 Knowledge. Pick one:")
 	var offer := game.commander.get_offer()
 	assert_eq(_screen().cards.get_child_count(), 3)
 	assert_false(_screen().close_button.visible, "the choice cannot be skipped")
@@ -97,8 +97,8 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	assert_false(get_tree().paused)
 	var cards_screen := (load("res://src/scenes/ui/cards_screen.tscn") as PackedScene).instantiate() as CardsScreen
 	add_child_autofree(cards_screen)
-	cards_screen.open(game.collection, _content)
-	var rows := CardsScreen.describe_collection(game.collection, _content).filter(
+	cards_screen.open(game, _content)
+	var rows := CardsScreen.describe_pool(game.collection, _content).filter(
 		func(entry: Dictionary) -> bool: return entry["card_id"] == offer[1])
 	assert_eq(rows[0]["count"], copies + 1)
 	assert_not_null(cards_screen.rows.get_node_or_null("Row_%s" % offer[1]))

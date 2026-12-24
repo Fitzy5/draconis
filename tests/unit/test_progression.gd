@@ -9,6 +9,7 @@ const RARE := Ids.RARITY_RARE
 
 ## Rarity of every card in the pool [PLACEHOLDER].
 const RARITY_OF := {
+	&"embolden": COMMON, &"spark": COMMON, &"soothe": COMMON, &"jinx": COMMON,
 	&"battle_cry": COMMON, &"iron_hide": COMMON, &"weaken": COMMON, &"sunder": COMMON, &"fire_bolt": COMMON,
 	&"mend": COMMON, &"haste": UNCOMMON, &"slow": UNCOMMON, &"quick_draw": UNCOMMON, &"rally": UNCOMMON,
 	&"forced_march": COMMON, &"rain_of_arrows": COMMON, &"battle_hymn": UNCOMMON, &"dread": UNCOMMON,

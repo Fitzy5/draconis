@@ -27,7 +27,7 @@ split_share = 0.66
 split_min_count = 2
 battle_gold_fraction = 0.15
 food_per_stack_per_day = 1
-starter_card_count = 10
+starter_card_count = 20
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
 &"card": 45,
@@ -65,7 +65,7 @@ reward_gear_tier_weights = Dictionary[int, Dictionary]({
 tough_reward_tier = 3
 first_tough_passive = &"war_band"
 boss_only_gear = Array[StringName]([&"crown_of_stars", &"dragon_lance"])
-starter_cards = Array[StringName]([&"mend", &"mend", &"battle_cry", &"battle_cry", &"iron_hide", &"weaken", &"sunder", &"sunder", &"greater_mend", &"war_fury"])
+starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
@@ -112,17 +112,13 @@ starter_army = Dictionary[StringName, int]({
 &"bowman": 6
 })
 starter_champions = Array[StringName]([&"cleric"])
-starter_champion_cards = Dictionary[StringName, Array]({
-&"cleric": [&"iron_hide"]
-})
 champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2
 commander_start_knowledge = 2
 commander_hp_per_level = 20
 commander_cards_per_turn = 1
-commander_start_hand_size = 2
-hand_size_level_step = 2
+commander_start_hand_size = 5
 energy_base = 5
 energy_per_turn = 2
 energy_per_knowledge = 2
