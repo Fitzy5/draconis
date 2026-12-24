@@ -6,3 +6,5 @@
 script = ExtResource("1")
 id = &"hydra"
 scale = 1
+strike_at = 0.55
+hit_effect = "res://src/scenes/combat/effects/hit_claws.tscn"

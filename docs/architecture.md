@@ -360,6 +360,9 @@ How the queue works, for the tasks that add looks:
   `_animate()` plays its look (`play_*`). Add a look there and hold the step with `step.wait_for(tween)`, or with
   `step.wait()`, which returns a Callable to call when it is over. The step ends when all of them are, or at its limit in
   `data/visuals/battle_timing.tres`. `settle()` must undo a look that is cut short.
+- Attacks (M18-T6): `UnitVisual` reads the clips and effects from the unit's look; `HitEffect` (`effects/hit_*.tscn`)
+  is what appears where a blow lands, and `Projectile` (`effects/projectile.tscn`, set up from a `ProjectileLook`) is
+  everything that flies. M18-T3 adds looks to these.
 - `status` steps play nothing yet and take no time (M18-T7).
 - Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
   `BattleState.event_added`, which is ahead of the field.
