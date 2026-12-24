@@ -282,6 +282,19 @@ func test_cut_path_inside_a_dearer_tile_and_a_later_segment() -> void:
 	assert_almost_eq(cut[2].y, 0.9, EPS)
 
 
+func test_a_path_cut_short_through_the_corner_of_a_mountain_can_still_be_walked() -> void:
+	# Found by tools/simulate_run.gd (M19-T1): the way to this group touches the mountain corner at (44, 33). Cut at the
+	# group's zone it cost -1 after rounding, so the party could not take a step towards it, on any day.
+	var world := OverworldState.new()
+	assert_true(OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02")).apply_to(world, _rules))
+	assert_true(world.place_party_at(Vector2(40.25, 33.75)))
+	world.stamina = 30.0
+	var group := Vector2(47.6, 32.4)
+	assert_gt(world.preview_path_to(group)["cost"], 0.0)
+	assert_true(world.move_party_to(group).ok)
+	assert_almost_eq(world.party_pos.distance_to(group), _rules.enemy_zone_radius, 0.001, "walked up to the zone")
+
+
 # --- Enemy zones --------------------------------------------------------------------------------------------
 
 func test_entering_an_enemy_zone_stops_the_path() -> void:
