@@ -35,6 +35,8 @@ panel set `theme` to the same file.
 |---|---|
 | `PanelTitle` (Label) | Panel titles: gold, bold, 20 px |
 | `MutedLabel` (Label) | Secondary text |
+| `AccentLabel` (Label) | A gold line in a HUD piece (the dungeon's loot line) |
+| `HintLabel` (Label) | A hint written straight on the 3D view: outlined so it reads on any ground |
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
 | `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`) |
 
