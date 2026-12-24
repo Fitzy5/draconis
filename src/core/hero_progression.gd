@@ -55,7 +55,7 @@ static func add_xp(commander: CommanderState, amount: int, cards: DataCatalog, r
 
 ## Different card ids (offer_card_count of them) for a commander at `level`, in the order rolled. Each one: roll
 ## a rarity by offer_rarity_weights among the rarities that still have a card of an allowed tier, then any of
-## those cards with equal chance. Cards that are not obtainable yet are never offered. Fewer ids only when the pool has fewer
+## those cards with equal chance. Cards that are not obtainable are never offered. Fewer ids only when the pool has fewer
 ## cards.
 static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> Array[StringName]:
 	var offer: Array[StringName] = []

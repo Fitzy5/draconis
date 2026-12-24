@@ -8,7 +8,8 @@ extends GutTest
 #
 # Exact numbers use made-up types (_type): HP 10, damage 3, ATK = DEF, INI 10, no crits. Unit ids: 1 = the
 # commander, then the placements, then the enemies. The tests of what cards do play several in a row, so _rules lets the
-# commander draw 5 and play 9 a turn; the tests of the turn rule use the real numbers (_real_rules).
+# commander draw 5 and play 9 a turn; the tests of the turn rule use the real numbers (_real_rules)
+# with a hand of 2, so that a deck of 8 lasts four turns.
 
 const OVERWORLD := Ids.ARENA_OVERWORLD
 const DUNGEON := Ids.ARENA_DUNGEON
@@ -26,6 +27,7 @@ func before_all():
 	_content = Content.load_default()
 	_real_rules = _content.rules.duplicate()
 	_real_rules.crit_chance = 0.0
+	_real_rules.commander_start_hand_size = 2
 	_rules = _real_rules.duplicate()
 	_rules.commander_start_hand_size = 5
 	_rules.commander_cards_per_turn = 9
@@ -289,16 +291,11 @@ func test_a_faster_commander_casts_more_often():
 	assert_between(plays.call(20), 20, 21)
 
 
-func test_the_hand_grows_with_the_level():
-	var commander := CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _real_rules)
-	var sizes: Array[int] = []
+func test_the_hand_is_5_cards_at_every_level():
+	var commander := CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)
 	for level in range(1, 9):
 		commander.level = level
-		sizes.append(commander.get_hand_size(_real_rules))
-	assert_eq(sizes, [2, 3, 3, 4, 4, 5, 5, 6] as Array[int], "2, and 1 more on levels 2, 4, 6, 8")
-	var battle := _real_battle(_bolts(8), 4)
-	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand.size(), battle.get_cards_left()], [4, 1], "more to choose from, still one to play")
+		assert_eq(commander.get_hand_size(_content.rules), 5, "level %d" % level)
 
 
 func test_a_small_deck_deals_what_it_has():
@@ -312,13 +309,12 @@ func test_a_small_deck_deals_what_it_has():
 
 func test_the_turn_numbers_come_from_the_rules():
 	var rules := _content.rules
-	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size, rules.hand_size_level_step], [1, 2, 2])
+	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size], [1, 5])
 	var bad: RulesConfig = rules.duplicate()
 	bad.commander_cards_per_turn = 0
 	bad.commander_start_hand_size = 0
-	bad.hand_size_level_step = 0
 	var text := "\n".join(bad.validate())
-	for field in ["commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step"]:
+	for field in ["commander_cards_per_turn", "commander_start_hand_size"]:
 		assert_string_contains(text, "%s must be at least 1 (got 0)" % field)
 
 

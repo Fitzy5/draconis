@@ -31,7 +31,7 @@ const _TIMED_EFFECTS: Array[StringName] = [Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MO
 @export var path: StringName = PATH_LIGHT ## One of PATHS. Never shown.
 @export var min_level: int = 2 ## The first level whose offer may hold it.
 @export var requires: Array[StringName] = [] ## Learning ANY one of these opens it. Empty = open from the start.
-@export var card_id: StringName = &"" ## Card it gives. May be one that nothing else gives out (CardData.is_obtainable).
+@export var card_id: StringName = &"" ## Card it gives.
 @export var card_copies: int = 0
 @export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
 @export var troop_flat: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> points more for the same units.
