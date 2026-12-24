@@ -364,7 +364,7 @@ func visit_base(view: OverworldView) -> bool:
 	return true
 
 
-## "Victory: +9 gold, new cards: Mend, Fire Bolt".
+## "Victory: +9 gold, new cards: Mend, Fire Bolt, found: Red Aegis".
 func describe_loot(loot: GameState.Loot) -> String:
 	var names: PackedStringArray = []
 	for card_id in loot.card_ids:
@@ -373,6 +373,8 @@ func describe_loot(loot: GameState.Loot) -> String:
 	var text := "Victory: +%d gold" % loot.gold
 	if not names.is_empty():
 		text += ", new cards: " + ", ".join(names)
+	for gear_id in loot.gear_ids:
+		text += ", found: " + (get_content().gear.get_by_id(gear_id) as GearData).display_name
 	if loot.xp > 0:
 		text += ", +%d XP" % loot.xp
 	if loot.levels_gained > 0 and game != null:

@@ -1142,9 +1142,8 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: every id in `data/units/` and every map object type returns a model that loads (test checks all); each
     model has idle, walk, attack, hit and death, from the pack or a simple code tween; a missing file falls back to
     the M13-T3 primitive model; `CREDITS.md` lists every pack; a line-up screenshot of all units is in the PR.
-  - Note: the full list of picks is in the project files, `/mnt/project-files/asset-packs/asset-picks.md`. The Kenney
-    kits, the dragon pack and a fallback wolf are downloaded there. The KayKit packs and the 12-animal pack could not be
-    downloaded from Claude's cloud environment: ask camilo to upload those zip files before starting.
+  - Note: all packs are downloaded and checked (CC0). File locations, clip names and import notes are in "Checked files"
+    in `/mnt/project-files/asset-packs/asset-picks.md`.
   - Model: Sonnet 5.6 / medium. Deps: M15-T1.
 - **M15-T3: Light, sky and mood**
   - Files: `src/scenes/common/environment_*.tres`, the overworld, combat and dungeon scenes

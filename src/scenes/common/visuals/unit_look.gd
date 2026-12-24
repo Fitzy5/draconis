@@ -29,6 +29,10 @@ const CLIPS: Array[StringName] = [
 @export_file var texture: String = "" ## Replaces the model's texture (the white robes of Acolyte and Cleric).
 @export var held: Dictionary[StringName, String] = {} ## Bone name -> scene attached to it (weapon, shield, staff).
 @export_file var mount: String = "" ## Scene the unit rides (the commander's horse).
+@export var mount_scale: float = 1.0
+@export var mount_clips: Dictionary[StringName, StringName] = {} ## CLIP_ id -> animation name of the mount.
+@export var seat: Vector3 = Vector3.ZERO ## Where the rider's feet go, in the unit's space.
+@export var gold_trim: bool = false ## Gold belt and shoulder pieces: the champion of a stack unit.
 
 @export_group("Animation")
 @export var clip_sources: Array[String] = [] ## Scenes the clips are taken from when the model has none of its own.
