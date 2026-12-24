@@ -102,11 +102,14 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 	return events.filter(func(event: Dictionary) -> bool: return event["type"] == type)
 
 
+## The champion plays the card and ends its turn.
 func _play(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
 		tile: Vector2i = NO_TILE) -> Array[Dictionary]:
 	var result := battle.play_champion_card(unit_id, instance_id, target_id, tile)
 	assert_eq(result.error, ActionResult.ERR_NONE)
 	assert_true(result.ok)
+	if battle.active_unit_id == unit_id and not battle.is_battle_over:
+		result.events.append_array(battle.apply_action(CombatAction.end_turn(unit_id)).events)
 	return result.events
 
 
@@ -315,7 +318,7 @@ func test_a_champion_plays_a_card_as_its_action_with_its_own_mag():
 		assert_eq([events[1]["type"], events[1]["unit_id"], events[1]["amount"]], [&"damaged", 4, row[1]], str(row[0]))
 		assert_eq(battle.stacks[4].get_total_hp(), 100 - row[1])
 		var ended := _of_type(events, BattleState.EVENT_TURN_ENDED)
-		assert_eq(ended.size(), 1, "it was the champion's action")
+		assert_eq(ended.size(), 1, "one turn")
 		assert_eq(ended[0]["unit_id"], 2)
 		if battle.cycle == cycle:
 			assert_eq([battle.deck.energy, battle.deck.hand], [energy, hand], "no energy, no card of the commander")
@@ -340,7 +343,8 @@ func test_a_champion_may_move_and_then_play():
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(4, 0))).ok)
-	_play(battle, 2, 1, 3)
+	assert_true(battle.play_champion_card(2, 1, 3).ok)
+	assert_ne(battle.active_unit_id, 2, "both actions are used")
 	assert_eq(battle.stacks[2].anchor, Vector2i(4, 0))
 
 

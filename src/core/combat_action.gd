@@ -2,14 +2,15 @@ class_name CombatAction
 extends RefCounted
 ## One command for BattleState.apply_action(). Sent by the battle scene (player input),
 ## by BattleAI, and by test drivers. It is only a request: BattleState validates it.
-## A turn is: at most one MOVE, then exactly one of ATTACK, ABILITY, DEFEND or WAIT (which ends the turn).
+## What a turn may hold is described at the top of BattleState.
 
 const MOVE := &"move"
 const ATTACK := &"attack"
 const DEFEND := &"defend"
 const WAIT := &"wait"
 const ABILITY := &"ability"
-const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT, ABILITY]
+const END_TURN := &"end_turn" ## Leaves what is left of the turn unused.
+const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT, ABILITY, END_TURN]
 
 var type: StringName = &""
 var unit_id: int = -1 ## Who acts.
@@ -60,9 +61,17 @@ static func wait(actor_id: int) -> CombatAction:
 	return action
 
 
-## True for the actions that end the unit's turn.
+static func end_turn(actor_id: int) -> CombatAction:
+	var action := CombatAction.new()
+	action.type = END_TURN
+	action.unit_id = actor_id
+	return action
+
+
+## True for the actions that end the unit's turn whatever it has left. After any other one BattleState ends it when
+## nothing is left to do.
 func ends_turn() -> bool:
-	return type != MOVE
+	return type in [DEFEND, WAIT, END_TURN]
 
 
 ## Plain dictionary form, for logs and test messages. ability_id is only listed for ABILITY.

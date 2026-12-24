@@ -232,7 +232,8 @@ static func check_ability(battle: BattleState, unit_id: int, ability_id: StringN
 
 ## Why this champion cannot play this card from its slots now (&"" = it can), the first that applies:
 ## ERR_BATTLE_OVER; ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT;
-## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_PLAYED (not back yet); ERR_COMMANDER_DOWN (a draw card:
+## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_ACTED (it played a card
+## this turn); ERR_NO_ACTIONS; ERR_ALREADY_PLAYED (not back yet); ERR_COMMANDER_DOWN (a draw card:
 ## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Energy does not matter.
 static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
 		target_tile: Vector2i = NO_TILE) -> StringName:
@@ -241,6 +242,9 @@ static func check_champion_card(battle: BattleState, unit_id: int, instance_id: 
 		return locked
 	if not battle.get_champion_cards(unit_id).has(instance_id):
 		return ActionResult.ERR_NOT_SLOTTED
+	var spent := battle.check_use_left(BattleState.CARD_USE)
+	if spent != ActionResult.ERR_NONE:
+		return spent
 	if battle.is_champion_card_played(instance_id):
 		return ActionResult.ERR_ALREADY_PLAYED
 	var card := battle.get_champion_card(instance_id)

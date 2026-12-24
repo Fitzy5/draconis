@@ -179,11 +179,14 @@ func _play_setup(config: BattleState.Setup, max_turns: int) -> BattleWatcher:
 			card = BattleAI.choose_card(battle)
 		if watcher.turns != turn or battle.is_battle_over: # a card ended the turn
 			continue
-		for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
-			var result := battle.apply_action(action)
-			if not result.ok:
-				watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
-				return watcher
+		for asked in 5: # what it does next depends on how the last order went
+			if watcher.turns != turn or battle.is_battle_over:
+				break
+			for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
+				var result := battle.apply_action(action)
+				if not result.ok:
+					watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
+					return watcher
 		if watcher.turns == turn and not battle.is_battle_over:
 			watcher.problems.append("turn %d did not end" % turn)
 			return watcher

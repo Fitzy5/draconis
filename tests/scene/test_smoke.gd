@@ -237,9 +237,11 @@ func _play_cards(view: BattleView) -> void:
 
 
 ## On a champion's turn: clicks its first slotted card that can be used and a target for it. True when one was
-## played, which ends the champion's turn.
+## played: one card a turn, the champion's other action is BattleAI's choice.
 func _play_champion_card(view: BattleView) -> bool:
 	var state := view.state
+	if state.check_use_left(BattleState.CARD_USE) != ActionResult.ERR_NONE:
+		return false
 	for instance_id in state.get_champion_cards(state.active_unit_id):
 		var targets := BattleCards.valid_targets(state, state.get_champion_card(instance_id))
 		if state.is_champion_card_played(instance_id) or targets.is_empty():
@@ -273,7 +275,8 @@ func _send(view: BattleView, action: CombatAction) -> bool:
 					input.tile_picked.emit(action.tile)
 				else:
 					input.unit_picked.emit(action.target_id)
-			return view.state.is_battle_over or view.state.active_unit_id != turn
+			return view.state.is_battle_over or view.state.active_unit_id != turn \
+				or view.state.active_uses.has(CombatAction.ABILITY)
 	return input.end_turn_with(action.type)
 
 
@@ -290,7 +293,7 @@ func _win_battle() -> int:
 
 
 ## The same with the Auto button of the deployment screen: odds, Resolve, losses, Continue. This is one real roll
-## (about 90% to win), so a rule change that shifts the dice can lose it: then pick another SEED. Returns -1 then.
+## (about 60% to win), so a rule change that shifts the dice can lose it: then pick another SEED. Returns -1 then.
 func _win_with_auto() -> int:
 	var view := await _deploy()
 	view.army_panel.auto_button.pressed.emit()

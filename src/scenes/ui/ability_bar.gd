@@ -29,7 +29,7 @@ func show_abilities(unit_name: String, abilities: Array[AbilityData], usable: Ar
 		buttons.remove_child(child)
 		child.queue_free()
 	visible = not abilities.is_empty()
-	title_label.text = "%s (ends turn)" % unit_name
+	title_label.text = "%s (1 action)" % unit_name
 	for ability in abilities:
 		buttons.add_child(_make_button(ability, usable.has(ability.id), reasons.get(ability.id, ""),
 			ability.id == selected))

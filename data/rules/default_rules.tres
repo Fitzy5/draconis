@@ -8,6 +8,11 @@ crit_chance = 0.05
 crit_multiplier = 1.5
 min_damage = 1
 defend_multiplier = 1.5
+actions_per_turn = Dictionary[StringName, int]({
+&"champion": 2,
+&"commander": 2,
+&"creature": 1
+})
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3

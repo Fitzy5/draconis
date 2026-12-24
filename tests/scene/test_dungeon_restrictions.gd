@@ -235,7 +235,7 @@ func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 	var def_before := archer.get_stat(Ids.STAT_DEF)
 	await _click(button)
 	assert_gt(archer.get_stat(Ids.STAT_DEF), def_before, "a real click used Shield Wall")
-	assert_ne(_state.get_active_stack(), knight, "using an ability ended the knight's turn")
+	assert_eq(_state.get_actions_left(), 1, "using an ability cost one of the knight's two actions")
 
 
 func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -> void:
@@ -251,7 +251,7 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 	_view.battle_input.unit_picked.emit(archer.unit_id)
 	await _settle()
 	assert_gt(archer.get_total_hp(), hp, "Prayer healed the archer")
-	assert_ne(_state.get_active_stack(), cleric, "the cleric's turn ended")
+	assert_eq(_state.get_actions_left(), 1, "it cost one of the cleric's two actions")
 
 
 # --- Overworld: the same cards and abilities work ------------------------------------------------
@@ -284,4 +284,4 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var hp := skeletons.get_total_hp()
 	await _click(button)
 	assert_lt(skeletons.get_total_hp(), hp, "Volley hit the skeletons")
-	assert_ne(_state.get_active_stack(), archer, "Volley ended the archer's turn")
+	assert_eq(_state.get_actions_left(), 1, "Volley cost one of the archer's two actions")

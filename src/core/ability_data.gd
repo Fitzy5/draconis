@@ -1,8 +1,8 @@
 class_name AbilityData
 extends EffectData
 ## Definition of a unit ability, loaded from data/abilities/*.tres and listed by the units that know
-## it (UnitTypeData.abilities). Using one is a unit's action for the turn (CombatAction.ABILITY), like an
-## attack: it ends the turn. It has no energy cost. The effect fields come from EffectData, and
+## it (UnitTypeData.abilities). Using one costs a unit one action of its turn (CombatAction.ABILITY),
+## once a turn. It has no energy cost. The effect fields come from EffectData, and
 ## "ally"/"enemy" are seen from the user's side, so an enemy can use the same ability against the player.
 ## [PLACEHOLDER] rules: an ability reaches any unit on the grid (no range), costs nothing and has no
 ## cooldown; it cannot draw cards (the deck belongs to the commander, not to a unit).

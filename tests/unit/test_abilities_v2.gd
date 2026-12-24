@@ -248,12 +248,13 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 
 
 func test_a_unit_may_move_first_and_then_use_an_ability():
-	var battle := _battle([_stack(&"battle_mage", 10)], [_stack(&"hydra", 1, ENEMY)])
+	var battle := _battle([_stack(&"archer")], [_stack(&"hydra", 1, ENEMY)])
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(3, 0))).ok)
-	assert_eq(battle.active_unit_id, 2)
-	_use(battle, 2, &"ember", 3)
-	assert_eq(battle.stacks[3].get_total_hp(), 120)
+	assert_eq(battle.active_unit_id, 2, "a champion has two actions")
+	_use(battle, 2, &"volley")
+	assert_lt(battle.stacks[3].get_total_hp(), 140)
+	assert_ne(battle.active_unit_id, 2)
 
 
 func test_prayer_brings_back_creatures_lost_in_this_battle():
@@ -426,7 +427,7 @@ func test_random_battles_keep_to_the_uses_and_the_cap():
 
 func _random_action(battle: BattleState, stack: StackState, dice: Rng) -> CombatAction:
 	for ability: AbilityData in stack.type.abilities:
-		if stack.get_uses_left(ability.id) > 0 and dice.chance(0.5):
+		if battle.check_use_left(CombatAction.ABILITY) == ActionResult.ERR_NONE and stack.get_uses_left(ability.id) > 0 and dice.chance(0.5):
 			var target := NO_TARGET
 			if ability.needs_target_choice():
 				var targets := BattleCards.valid_targets(battle, ability, stack.side)

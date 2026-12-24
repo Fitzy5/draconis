@@ -302,7 +302,7 @@ func test_fire_bolt_in_the_mages_slot_is_played_on_the_mages_turn() -> void:
 
 	assert_eq(goblin.get_total_hp(), hp - expected, "with the Mage's MAG")
 	assert_eq(state.deck.energy, energy, "no energy")
-	assert_ne(state.active_unit_id, mage.unit_id, "it was the Mage's action")
+	assert_eq(state.get_actions_left(), 1, "it cost one of the Mage's two actions")
 	assert_true(state.is_champion_card_played(bolt))
 	assert_eq(view.abilities.selected_card, -1)
 
@@ -317,6 +317,7 @@ func test_a_used_card_is_greyed_until_the_next_cycle() -> void:
 	# A second turn in the same cycle, as a Haste card would give.
 	view.abilities.press_card(ids[1])
 	view.abilities.pick_unit(state.get_stacks_on_side(Ids.SIDE_ENEMY)[0].unit_id)
+	assert_true(view.battle_input.end_turn_with(CombatAction.DEFEND))
 	assert_eq(state.cycle, cycle, "the cycle is still running")
 	state.timeline.act_now(mage.unit_id)
 	assert_true(view.battle_input.end_turn_with(CombatAction.DEFEND))
