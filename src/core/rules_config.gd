@@ -76,6 +76,7 @@ extends Resource
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
+@export var champion_card_slots: int = 0 ## Cards one champion can hold (4b.4.13, M10-T9).
 @export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
@@ -188,7 +189,7 @@ func validate() -> PackedStringArray:
 		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
 	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
 			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap"]:
+			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",

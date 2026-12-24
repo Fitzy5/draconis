@@ -210,12 +210,23 @@ static func check_ability(battle: BattleState, unit_id: int, ability_id: StringN
 	return check_use(battle, ability, stack.side, target_id, target_tile)
 
 
-## Why a champion cannot play its slotted card now (&"" = it can): not its turn, down, not slotted on
-## it, already used this cycle, bad target.
-static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int) -> StringName:
-	# STUB M9-T1 -> M10-T9
-	push_error("STUB M9-T1: BattleCards.check_champion_card (done in M10-T9) %s %d %d %d" % [battle, unit_id, instance_id, target_id])
-	return ActionResult.ERR_INVALID_ACTION
+## Why this champion cannot play this card from its slots now (&"" = it can), the first that applies:
+## ERR_BATTLE_OVER; ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT;
+## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_PLAYED (in this cycle); ERR_COMMANDER_DOWN (a draw card:
+## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Energy does not matter.
+static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
+		target_tile: Vector2i = NO_TILE) -> StringName:
+	var locked := battle.check_unit_turn(unit_id)
+	if locked != ActionResult.ERR_NONE:
+		return locked
+	if not battle.get_champion_cards(unit_id).has(instance_id):
+		return ActionResult.ERR_NOT_SLOTTED
+	if battle.is_champion_card_played(instance_id):
+		return ActionResult.ERR_ALREADY_PLAYED
+	var card := battle.get_champion_card(instance_id)
+	if card.effect == Ids.EFFECT_DRAW and battle.is_commander_down():
+		return ActionResult.ERR_COMMANDER_DOWN
+	return check_use(battle, card, battle.stacks[unit_id].side, target_id, target_tile)
 
 
 # --- Internals ------------------------------------------------------------------------------
