@@ -590,3 +590,59 @@ func test_negative_budget_is_an_error():
 func test_zero_budget_reaches_nothing():
 	var grid := Grid.new(6, 5)
 	assert_eq(Pathfinding.reachable_anchors(grid, Vector2i(1, 1), 2, 0, false), {} as Dictionary[Vector2i, int])
+
+
+# --- costs_to_goals (M10-T6: the AI walking toward a far target) ----------------------------
+
+func test_costs_to_goals_match_a_forward_search_on_random_maps():
+	# From every place the unit can stand, the cheapest forward search to any goal must cost the same.
+	var rng := _rng(61)
+	var compared := 0
+	for i in 60:
+		var map := _random_map(rng)
+		var grid: Grid = map[0]
+		var impassable: Dictionary[Vector2i, bool] = map[1]
+		var occupied: Dictionary[Vector2i, bool] = map[2]
+		var size := rng.roll(1, 3)
+		var flying := rng.chance(0.3)
+		var from := Vector2i(rng.roll(0, grid.width - size), rng.roll(0, grid.height - size))
+		var goals: Array[Vector2i] = []
+		for g in 3:
+			goals.append(Vector2i(rng.roll(0, grid.width - 1), rng.roll(0, grid.height - 1)))
+		var costs := Pathfinding.costs_to_goals(grid, goals, from, size, flying, impassable, occupied)
+		var best := -1
+		if _ref_can_stand(grid, from, size):
+			var forward := Pathfinding.reachable_anchors(grid, from, size, 10000, flying, impassable, occupied)
+			if _ref_can_land(grid, from, size, impassable, occupied, _square(from, size)):
+				forward[from] = 0
+			for goal: Vector2i in goals:
+				if forward.has(goal) and (best == -1 or forward[goal] < best):
+					best = forward[goal]
+			assert_eq(costs.get(from, -1), best, "map %d, size %d, flying %s, %s to %s" % [i, size, flying, from, goals])
+			compared += int(best > 0)
+	assert_gt(compared, 15, "enough maps with a way to a goal")
+
+
+func _ref_can_stand(grid: Grid, anchor: Vector2i, size: int) -> bool:
+	return _on_grid(grid, anchor, size) and not _walls_under(grid, anchor, size)
+
+
+func test_costs_to_goals_by_hand():
+	# The 2x2 unit at (0, 0) needs a gap of two rows: only the bottom one is wide enough.
+	var map := _map([
+		"...#..",
+		"......",
+		"...#..",
+		"......",
+		"......"])
+	var costs := Pathfinding.costs_to_goals(map[0], [Vector2i(4, 0)] as Array[Vector2i], Vector2i.ZERO, 2, false)
+	assert_eq(costs[Vector2i(4, 0)], 0)
+	assert_eq(costs[Vector2i(4, 3)], 3)
+	assert_eq(costs[Vector2i(0, 0)], 10, "3 down, 4 right, 3 up")
+	assert_false(costs.has(Vector2i(2, 0)), "the wall is under this footprint")
+	assert_eq(Pathfinding.costs_to_goals(map[0], [Vector2i(4, 0)] as Array[Vector2i], Vector2i.ZERO, 2, true)[Vector2i.ZERO],
+		4, "flying goes straight")
+	assert_eq(Pathfinding.costs_to_goals(map[0], [Vector2i(3, 0), Vector2i(5, 0)] as Array[Vector2i], Vector2i.ZERO, 2,
+		false).size(), 0, "no goal it could stand on")
+	assert_eq(Pathfinding.costs_to_goals(map[0], [Vector2i(4, 0)] as Array[Vector2i], Vector2i.ZERO, 2, false, {},
+		_tiles([Vector2i(5, 1)])).size(), 0, "an ally stands on the goal")

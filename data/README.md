@@ -286,7 +286,7 @@ One file per creature type, per champion and one for the commander (`commander.t
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation` (`Ids.TRAITS`) | listed, no repeats |
 | `resistances` | Dictionary[StringName, float] | as for heroes | as for heroes |
 | `abilities` | Array[AbilityData] | lesser spells ("Abilities in the v2 battle" below) | as for heroes |
-| `ai_profile` | StringName | enemy AI override; empty = from range | empty or one of the AI profiles |
+| `ai_profile` | StringName | a label only: `BattleAI` (M10-T6) goes by the shots a stack has left | empty or one of the AI profiles |
 | `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
 | `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
 | `weekly_growth` | int | creatures added to the base every 7 days | 0 or more |

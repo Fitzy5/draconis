@@ -3,7 +3,7 @@ extends Node
 ## Mouse and key input for a v2 battle (M11-T1). It only reads BattleState through its queries and sends
 ## CombatAction objects to apply_action(); rules stay in BattleState.
 ##
-## Until the enemy AI for stacks exists (M10-T6), whoever is at the mouse plays both sides: every turn,
+## Until the enemy AI (BattleAI) is connected here (M11-T4), whoever is at the mouse plays both sides: every turn,
 ## blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
 ## the click), left click a red enemy to attack it, Space waits, F defends.
