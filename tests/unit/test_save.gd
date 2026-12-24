@@ -116,7 +116,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	# Act 1 (M22-T1): army items on a stack and a champion, passives, a friendly faction, story moments shown.
 	for item_id: StringName in [&"long_bows", &"padded_coats", &"war_drum"]:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.army[&"mage"] = game.commander.gear.find_item(&"long_bows")
+	game.commander.gear.army[&"cleric"] = game.commander.gear.find_item(&"war_drum")
 	game.commander.gear.army[&"swordsman"] = game.commander.gear.find_item(&"padded_coats")
 	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
 		assert_true(game.commander.passives.add(_content.passives.get_by_id(passive_id) as PassiveData))
