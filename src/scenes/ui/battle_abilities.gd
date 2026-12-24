@@ -226,7 +226,7 @@ func _play_card(instance_id: int, target_id := BattleCards.NO_TARGET, tile := Ba
 func _card_reason(unit: StackState, instance_id: int) -> String:
 	var state := view.state
 	if state.is_champion_card_played(instance_id):
-		return "Used this cycle"
+		return "Used this cycle: back once your whole army has had a turn"
 	var card := state.get_champion_card(instance_id)
 	if not card.is_allowed_in(state.arena):
 		return "Not allowed here"

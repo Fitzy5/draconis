@@ -13,6 +13,8 @@ var _cards: BattleHand
 
 func before_all() -> void:
 	_content = Content.load_default()
+	_content.rules = _content.rules.duplicate()
+	_content.rules.commander_start_hand_size = 5 # the demo's first 5 cards, Haste and Forced March among them
 
 
 func _open(animate := false) -> void:
@@ -121,10 +123,15 @@ func test_hovering_a_card_for_a_whole_side_previews_it() -> void:
 
 func test_cards_are_disabled_outside_the_commanders_turn() -> void:
 	_open()
-	while _state.active_unit_id == COMMANDER:
-		_view.battle_input.end_turn_with(CombatAction.DEFEND)
+	await _pass_to_commander()
+	assert_false(_cards.get_card_button(_card(&"haste")).disabled)
+	# Waiting keeps the hand, but it is somebody else's turn.
+	assert_true(_view.battle_input.end_turn_with(CombatAction.WAIT))
 	await wait_process_frames(2)
+	assert_ne(_state.active_unit_id, COMMANDER)
+	assert_true(_cards.visible)
 	assert_true(_cards.get_card_button(_card(&"haste")).disabled)
+	assert_string_contains(_cards.get_card_button(_card(&"haste")).tooltip_text, "only on the commander's turn")
 
 
 func test_real_mouse_aims_and_plays_a_card_on_the_field() -> void:

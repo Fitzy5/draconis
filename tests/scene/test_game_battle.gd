@@ -1,5 +1,5 @@
 extends GutTest
-## Scene tests for M11-T4: the card hand (dealt again every cycle, area cards showing their square), the
+## Scene tests for M11-T4: the card hand (a new one every commander turn, one card played, area cards showing their square), the
 ## commander panel, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
 ## the enemy AI on battle.tscn, the arena restrictions and the overworld threat flags.
 
@@ -15,13 +15,15 @@ func before_all() -> void:
 	_content = Content.load_default()
 
 
-## The preview armies with exactly these cards, so the first hand holds all of them.
-func _open(arena: StringName = Ids.ARENA_OVERWORLD, cards: Array[StringName] = CARDS, animate := false) -> void:
+## The preview armies with exactly these cards, and a hand of 5 unless told otherwise, so it holds all of them.
+func _open(arena: StringName = Ids.ARENA_OVERWORLD, cards: Array[StringName] = CARDS, animate := false,
+		hand_size := 5) -> void:
 	var setup_state := BattleView.make_demo_state(arena, BattleView.DEMO_SEED, _content)
 	assert_not_null(setup_state)
 	var config := BattleState.Setup.new()
 	config.arena = arena
-	config.rules = _content.rules
+	config.rules = _content.rules.duplicate()
+	config.rules.commander_start_hand_size = hand_size
 	config.rng = Rng.new()
 	config.rng.set_seed(BattleView.DEMO_SEED)
 	config.commander = setup_state.commander
@@ -85,9 +87,11 @@ func _highlights(prefix: String) -> int:
 		func(node: Node) -> bool: return String(node.name).begins_with(prefix)).size()
 
 
-func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_cycle() -> void:
+func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_turn() -> void:
 	_open(Ids.ARENA_OVERWORLD, CARDS, true)
-	await wait_process_frames(1)
+	while _state.active_unit_id != COMMANDER:
+		assert_true(_state.apply_action(CombatAction.defend(_state.active_unit_id)).ok)
+	await wait_process_frames(2)
 	var hand := _view.battle_hand
 	assert_eq(hand.get_shown_ids(), _state.deck.hand)
 	var button := hand.get_card_button(_card(&"fire_bolt"))
@@ -97,8 +101,10 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_c
 	await wait_seconds(1.0)
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
-	var cycle := _state.cycle
-	while _state.cycle == cycle:
+	assert_true(_state.apply_action(CombatAction.defend(COMMANDER)).ok)
+	await wait_process_frames(2)
+	assert_false(hand.visible, "no hand between the commander's turns")
+	while _state.active_unit_id != COMMANDER:
 		assert_true(_state.apply_action(CombatAction.defend(_state.active_unit_id)).ok)
 	await wait_process_frames(2)
 	assert_eq(hand.deals, deals + 1, "the new hand is dealt in")
@@ -106,6 +112,32 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_c
 	assert_lt((hand.cards.get_child(4) as Control).modulate.a, 1.0, "the last card is still arriving")
 	await wait_seconds(1.0)
 	assert_eq((hand.cards.get_child(4) as Control).modulate.a, 1.0)
+
+
+func test_one_card_a_turn_from_a_hand_of_two() -> void:
+	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
+		false, _content.rules.commander_start_hand_size)
+	await _pass_to_commander()
+	var hand := _view.battle_hand
+	var panel := _view.commander_panel
+	for i in 20:
+		if _state.deck.hand.any(func(id: int) -> bool: return _state.deck.get_card(id).id == &"quick_draw"):
+			break
+		assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
+		await _pass_to_commander()
+	assert_eq(hand.get_shown_ids().size(), 2)
+	assert_eq(panel.spell_label.text, "Can cast 1 spell")
+	hand.press_card(_card(&"quick_draw"))
+	await wait_process_frames(2)
+	assert_eq(hand.get_shown_ids().size(), 1, "the other card stays in sight")
+	var left := hand.get_card_button(hand.get_shown_ids()[0])
+	assert_true(left.disabled)
+	assert_string_contains(left.tooltip_text, "already cast a spell this turn")
+	assert_eq(panel.spell_label.text, "Next hand: 4 cards", "2, and 2 from Quick Draw")
+	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
+	await _pass_to_commander()
+	assert_eq(hand.get_shown_ids().size(), 4)
+	assert_eq(panel.spell_label.text, "Can cast 1 spell")
 
 
 func test_an_area_card_shows_its_3x3_square_and_plays_on_the_clicked_tile() -> void:

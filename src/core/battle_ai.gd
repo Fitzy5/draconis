@@ -68,9 +68,10 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 
 ## The next card the commander should play now: {"instance_id": int, "target_id": int, "target_tile": Vector2i}, the
 ## arguments of BattleState.play_card(). {} when no card is worth playing or none can be played (not the
-## commander's turn, commander down, battle over). One card at a time, because each one changes the battle (and a
-## draw the hand): play it and ask again. It takes the card with the most value per energy (ties: lower instance
-## id). Drawing comes last and only when it leaves energy for what is drawn.
+## commander's turn, no card left to play this turn, commander down, battle over). One card at a time, because each
+## one changes the battle: play it and ask again. It takes the card with the most value, whatever it costs: the
+## number of cards is what is short, not the energy (ties: cheaper, then lower instance id). Drawing comes last,
+## and only while the deck has cards the next hand would not hold anyway.
 static func choose_card(battle: BattleState) -> Dictionary:
 	if battle == null:
 		push_error("BattleAI.choose_card: battle is null")
@@ -80,6 +81,7 @@ static func choose_card(battle: BattleState) -> Dictionary:
 	var view := View.new(battle, battle.get_active_stack())
 	var best: Use = null
 	var best_id := -1
+	var best_cost := 0
 	var draw_id := -1
 	var hand := battle.deck.hand.duplicate()
 	hand.sort()
@@ -88,15 +90,15 @@ static func choose_card(battle: BattleState) -> Dictionary:
 			continue
 		var card := battle.deck.get_card(instance_id)
 		if card.effect == Ids.EFFECT_DRAW:
-			if draw_id == -1 and _is_draw_useful(battle, card):
+			if draw_id == -1 and battle.get_next_hand_size() < battle.deck.size():
 				draw_id = instance_id
 			continue
 		var use := _best_use(view, card, battle.commander.spell_power)
 		if use == null:
 			continue
-		use.value /= maxi(card.cost, 1)
-		if best == null or use.value > best.value:
+		if best == null or use.value > best.value or (use.value == best.value and card.cost < best_cost):
 			best = use
+			best_cost = card.cost
 			best_id = instance_id
 	if best != null:
 		return {"instance_id": best_id, "target_id": best.target_id, "target_tile": best.tile}
@@ -222,14 +224,6 @@ static func _best_use(view: View, definition: EffectData, power: int, no_waste: 
 			best.tile) != ActionResult.ERR_NONE:
 		return null # Not in this arena, or a stat stacks do not have: no other target would help.
 	return best
-
-
-## A draw needs energy left to play what it brings. A free one that would reshuffle is refused: it could come
-## back from the discard pile again and again.
-static func _is_draw_useful(battle: BattleState, card: CardData) -> bool:
-	if battle.deck.energy <= card.cost or battle.deck.draw_pile.size() + battle.deck.discard_pile.size() < 1:
-		return false
-	return card.cost > 0 or battle.deck.draw_pile.size() >= card.get_battle_amount()
 
 
 ## An attack from a place.
