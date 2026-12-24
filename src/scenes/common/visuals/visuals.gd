@@ -48,6 +48,13 @@ func get_object_look(entry: Dictionary) -> ObjectLook:
 	return look if look != null else objects.get_by_id(entry["type"]) as ObjectLook
 
 
+## What the screens call a kind of place, from its look: Visuals.place_name(Ids.OBJECT_TOWN). The type itself when the
+## look has no name.
+static func place_name(object_type: StringName) -> String:
+	var look := shared().objects.get_by_id(object_type) as ObjectLook
+	return look.display_name if look != null and look.display_name != "" else String(object_type).capitalize()
+
+
 func _load(catalog: DataCatalog, dir: String, type: Script) -> void:
 	if not DirAccess.dir_exists_absolute(dir):
 		return

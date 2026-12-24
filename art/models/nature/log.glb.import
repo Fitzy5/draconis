@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cbmharvlo7vtg"
-path="res://.godot/imported/building_castle_blue.gltf-585b27b8f2a0cbb9b452d26fa0f6ee29.scn"
+uid="uid://cs3adur1mjegl"
+path="res://.godot/imported/log.glb-80ba759ff58509c6e71b2bbc0c27bbc2.scn"
 
 [deps]
 
-source_file="res://art/models/buildings/building_castle_blue.gltf"
-dest_files=["res://.godot/imported/building_castle_blue.gltf-585b27b8f2a0cbb9b452d26fa0f6ee29.scn"]
+source_file="res://art/models/nature/log.glb"
+dest_files=["res://.godot/imported/log.glb-80ba759ff58509c6e71b2bbc0c27bbc2.scn"]
 
 [params]
 

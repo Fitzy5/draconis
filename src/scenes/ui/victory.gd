@@ -1,9 +1,10 @@
 extends Control
-## Victory (M17-T5): shown once the red castle falls, over the map. Days, battles won and the army that is left.
+## Victory (M17-T5): shown once the city is taken, over the map. Days, battles won and the army that is left.
 ## Save Game opens the slot list, so the won game can be kept (its slot is marked as won); Main Menu ends the game.
 ## It only shows GameManager's game; saving goes through SaveLoadMenu.
 
 @onready var victory_panel: FloatingPanel = %VictoryPanel
+@onready var text_label: Label = %Text
 @onready var days_label: Label = %Days
 @onready var battles_label: Label = %Battles
 @onready var army_box: GridContainer = %Army
@@ -28,6 +29,7 @@ func refresh() -> void:
 	var game := GameManager.game
 	if game == null:
 		return
+	text_label.text = "%s is taken." % Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 	days_label.text = "Days: %d" % game.overworld.day
 	battles_label.text = "Battles won: %d" % game.progress.battles_won
 	for chip in army_box.get_children():

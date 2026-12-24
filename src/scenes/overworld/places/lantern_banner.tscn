@@ -1,0 +1,106 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="wood"]
+albedo_color = Color(0.45, 0.29, 0.15, 1)
+
+[sub_resource type="StandardMaterial3D" id="cloth"]
+albedo_color = Color(0.16, 0.36, 0.8, 1)
+
+[sub_resource type="StandardMaterial3D" id="gold"]
+albedo_color = Color(0.98, 0.79, 0.22, 1)
+metallic = 0.3
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="glow"]
+albedo_color = Color(1, 0.85, 0.45, 1)
+emission_enabled = true
+emission = Color(1, 0.7, 0.25, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="CylinderMesh" id="pole"]
+material = SubResource("wood")
+top_radius = 0.03
+bottom_radius = 0.035
+height = 1.6
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="arm"]
+material = SubResource("wood")
+size = Vector3(0.86, 0.045, 0.045)
+
+[sub_resource type="BoxMesh" id="sheet"]
+material = SubResource("cloth")
+size = Vector3(0.5, 0.72, 0.025)
+
+[sub_resource type="BoxMesh" id="hem"]
+material = SubResource("gold")
+size = Vector3(0.5, 0.05, 0.03)
+
+[sub_resource type="CylinderMesh" id="glass"]
+material = SubResource("glow")
+top_radius = 0.075
+bottom_radius = 0.075
+height = 0.15
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="cap"]
+material = SubResource("gold")
+top_radius = 0.015
+bottom_radius = 0.1
+height = 0.07
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="foot"]
+material = SubResource("gold")
+top_radius = 0.095
+bottom_radius = 0.095
+height = 0.03
+radial_segments = 6
+
+[node name="LanternBanner" type="Node3D"]
+
+[node name="Pole" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+mesh = SubResource("pole")
+
+[node name="Arm" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 1.52, 0)
+mesh = SubResource("arm")
+
+[node name="Cloth" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.14, 0)
+mesh = SubResource("sheet")
+
+[node name="Hem" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.79, 0)
+mesh = SubResource("hem")
+
+[node name="EmblemGlass" type="MeshInstance3D" parent="."]
+transform = Transform3D(1.4, 0, 0, 0, 1.5, 0, 0, 0, 0.3, 0.3, 1.14, 0.015)
+mesh = SubResource("glass")
+
+[node name="EmblemCap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1.4, 0, 0, 0, 1.2, 0, 0, 0, 0.3, 0.3, 1.29, 0.015)
+mesh = SubResource("cap")
+
+[node name="EmblemFoot" type="MeshInstance3D" parent="."]
+transform = Transform3D(1.4, 0, 0, 0, 1.2, 0, 0, 0, 0.3, 0.3, 1.01, 0.015)
+mesh = SubResource("foot")
+
+[node name="Glass" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 1.32, 0)
+mesh = SubResource("glass")
+
+[node name="Cap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 1.43, 0)
+mesh = SubResource("cap")
+
+[node name="Foot" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 1.235, 0)
+mesh = SubResource("foot")
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.26, 1.32, 0.1)
+light_color = Color(1, 0.75, 0.4, 1)
+light_energy = 0.5
+omni_range = 1.6

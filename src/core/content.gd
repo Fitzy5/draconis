@@ -95,30 +95,6 @@ func check_starter_units() -> PackedStringArray:
 	return problems
 
 
-## Problems with the units the encounters name (empty = fine): their armies are creatures, their champions champions.
-func check_encounter_units() -> PackedStringArray:
-	var problems := PackedStringArray()
-	for encounter: EncounterData in encounters.get_all():
-		for type_id: StringName in encounter.army:
-			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CREATURE):
-				problems.append("encounter '%s': army: '%s' is not a creature in the units catalog" % [encounter.id, type_id])
-		for type_id in encounter.champions:
-			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CHAMPION):
-				problems.append("encounter '%s': '%s' is not a champion in the units catalog" % [encounter.id, type_id])
-	return problems
-
-
-## Problems with the order of the story moments (empty = fine): no two may have the same place.
-func check_story_order() -> PackedStringArray:
-	var problems := PackedStringArray()
-	var by_order: Dictionary[int, StringName] = {}
-	for beat: StoryBeatData in story.get_all():
-		if by_order.has(beat.order):
-			problems.append("story '%s': order %d is already used by '%s'" % [beat.id, beat.order, by_order[beat.order]])
-		by_order[beat.order] = beat.id
-	return problems
-
-
 ## Problems with the cards a new game starts with (empty = fine): each must exist and be obtainable.
 func check_starter_cards() -> PackedStringArray:
 	var problems := PackedStringArray()
@@ -160,6 +136,30 @@ func obtainable_cards() -> Array[CardData]:
 func is_card_obtainable(card_id: StringName) -> bool:
 	var card := cards.get_by_id(card_id) as CardData
 	return card != null and card.is_obtainable
+
+
+## Problems with the units the encounters name (empty = fine): their armies are creatures, their champions champions.
+func check_encounter_units() -> PackedStringArray:
+	var problems := PackedStringArray()
+	for encounter: EncounterData in encounters.get_all():
+		for type_id: StringName in encounter.army:
+			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CREATURE):
+				problems.append("encounter '%s': army: '%s' is not a creature in the units catalog" % [encounter.id, type_id])
+		for type_id in encounter.champions:
+			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CHAMPION):
+				problems.append("encounter '%s': '%s' is not a champion in the units catalog" % [encounter.id, type_id])
+	return problems
+
+
+## Problems with the order of the story moments (empty = fine): no two may have the same place.
+func check_story_order() -> PackedStringArray:
+	var problems := PackedStringArray()
+	var by_order: Dictionary[int, StringName] = {}
+	for beat: StoryBeatData in story.get_all():
+		if by_order.has(beat.order):
+			problems.append("story '%s': order %d is already used by '%s'" % [beat.id, beat.order, by_order[beat.order]])
+		by_order[beat.order] = beat.id
+	return problems
 
 
 func _unit_is_kind(type_id: StringName, kind: StringName) -> bool:
