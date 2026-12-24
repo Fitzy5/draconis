@@ -10,6 +10,7 @@ title = "Army"
 panel_id = &"army"
 
 [node name="Heading" type="Label" parent="VBox/Body" index="0"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 text = "Champions: drag a card into a slot"
