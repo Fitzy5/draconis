@@ -406,7 +406,8 @@ no path or volume is in code.
   A new dungeon needs a line in `PlaceSound.DUNGEON_TRACKS`. `OverworldView` only sounds for the running game, so the map
   behind the menus is silent.
 - **Buses** (`default_bus_layout.tres`): Music (also the jingles), Effects, Interface (menus and cards) and Background, all
-  under Master. The volume settings (M21-T2) set the bus volumes; `Audio` never touches them, only its players.
+  under Master. Only the volume settings set the bus volumes and mutes (`Audio.set_volume`, `set_muted`, kept by
+  `SoundSettings` in `user://settings.cfg`, not in the save slots); playing sounds changes only the players.
 - **An unknown id or a missing file** is silent with one warning. For a track, what was playing fades out.
 - **Menu, card, overworld and dungeon sounds** (M21-T6): the `UiSounds` autoload gives every button and slider its
   sounds (a button's own sound is its metadata, or its name in `UiSounds.CLICKS`) and `FloatingPanel` sounds opening and

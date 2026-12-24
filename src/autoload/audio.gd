@@ -9,6 +9,7 @@ extends Node
 ##   Audio.play_ambience(&"old_forest", true)  the same for background noise; true = quieter, for battles
 ##   Audio.set_music_ducked(&"pause", true)    quieter music until the same reason is set to false
 ##   Audio.attach_loop(&"torch_loop", node)    a loop heard near a Node3D
+##   Audio.set_volume(&"music", 0.5)           the player's volume settings (SoundSettings), kept between runs
 
 const DATA_DIR := "res://data/audio"
 const MIX_PATH := "res://data/audio/mix.tres"
@@ -19,6 +20,8 @@ var mix: AudioMix
 var sounds := DataCatalog.new() ## SoundLook by id, from every folder but the two of the tracks.
 var music := DataCatalog.new()
 var ambience := DataCatalog.new()
+var settings := SoundSettings.new()
+var settings_path := SoundSettings.PATH ## Tests point this elsewhere.
 
 var _music_player := TrackPlayer.new()
 var _ambience_player := TrackPlayer.new()
@@ -33,6 +36,7 @@ var _rng := Rng.new() ## Its own, never the game's: a sound must not change a re
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.set_seed(Time.get_ticks_usec())
+	load_settings()
 	mix = load(MIX_PATH) as AudioMix
 	for folder in ResourceLoader.list_directory(DATA_DIR):
 		if folder.ends_with("/"):
@@ -55,6 +59,24 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	var ducked := not _duck_reasons.is_empty() or _is_jingle_playing()
 	_music_player.gain = db_to_linear(mix.duck_db) if ducked else 1.0
+
+
+## Reads the volume settings and sets the buses from them.
+func load_settings() -> void:
+	settings = SoundSettings.new()
+	settings.load_file(settings_path)
+	_apply_settings()
+
+
+## `id` is a key of SoundSettings.BUSES. Heard at once and saved.
+func set_volume(id: StringName, volume: float) -> void:
+	settings.volumes[id] = clampf(volume, 0.0, 1.0)
+	_keep_settings()
+
+
+func set_muted(muted: bool) -> void:
+	settings.muted = muted
+	_keep_settings()
 
 
 ## Plays one of the sound's takes at a slightly random pitch. Left out when too many are playing already.
@@ -117,6 +139,22 @@ func attach_loop(id: StringName, parent: Node3D) -> void:
 	player.max_distance = look.hearing_distance
 	player.autoplay = true
 	parent.add_child(player)
+
+
+func _keep_settings() -> void:
+	_apply_settings()
+	var error := settings.save_file(settings_path)
+	if error != OK:
+		push_warning("Audio: could not save %s (%s)" % [settings_path, error_string(error)])
+
+
+func _apply_settings() -> void:
+	for id in SoundSettings.BUSES:
+		for bus_name: StringName in SoundSettings.BUSES[id]:
+			var bus := AudioServer.get_bus_index(bus_name)
+			var volume := settings.volumes[id]
+			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
+			AudioServer.set_bus_mute(bus, volume <= 0.0 or (settings.muted and bus_name == &"Master"))
 
 
 func _catalog_of(group: String) -> DataCatalog:
