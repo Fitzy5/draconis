@@ -11,6 +11,5 @@ cost = 1
 rarity = &"common"
 effect = &"heal"
 target = &"ally"
-amount = 10
-battle_amount = 15
+amount = 15
 per_sp = 5

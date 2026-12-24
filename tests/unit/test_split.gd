@@ -120,7 +120,7 @@ func test_a_stack_that_is_hit_becomes_two_with_66_percent_each() -> void:
 		"anchor": Vector2i(9, 6), "count": 7, "new_count": 7}] as Array[Dictionary])
 	assert_ne(battle.rng.get_state(), rng_calls, "the attack rolled")
 	var types := _types(result.events)
-	assert_gt(types.find(BattleState.EVENT_STACK_SPLIT), types.rfind(CombatState.EVENT_DAMAGED), "after all the damage")
+	assert_gt(types.find(BattleState.EVENT_STACK_SPLIT), types.rfind(BattleState.EVENT_DAMAGED), "after all the damage")
 
 
 func test_the_halves_never_split_again() -> void:

@@ -1,12 +1,12 @@
 class_name BattleAbilities
 extends AbilityBar
-## The active unit's abilities in a v2 battle (M11-T4), with the uses left and the size of the effect now.
+## The active unit's abilities in a battle (M11-T4), with the uses left and the size of the effect now.
 ## Using one is the unit's action. An ability for a whole side is used on click; one aimed at a unit or a
 ## square is picked, then pointed like a card (BattleHand). On a champion's turn its slotted cards are listed
 ## under the abilities (M11-T6): playing one is the champion's action too, with its MAG, and one already played
 ## in this cycle is greyed out. It only calls BattleState.
 
-const BUTTON_HEIGHT := 92.0 ## Room for the longer texts of the v2 battle.
+const BUTTON_HEIGHT := 92.0 ## Room for the ability texts.
 
 var view: BattleView
 var selected := &"" ## Ability waiting for its target.
@@ -47,14 +47,14 @@ func refresh() -> void:
 			var uses := unit.get_uses_left(ability.id)
 			filled.display_name = "%s  (%d left)" % [ability.display_name, uses]
 			if ability.amount != 0:
-				filled.description = "Now %d. %s" % [absi(filled.get_battle_amount()), ability.description]
+				filled.description = "Now %d. %s" % [absi(filled.amount), ability.description]
 			abilities.append(filled)
 			var reason := _reason(unit, ability)
 			if reason.is_empty():
 				usable.append(ability.id)
 			else:
 				reasons[ability.id] = reason
-			shown.append([ability.id, uses, filled.get_battle_amount(), reason])
+			shown.append([ability.id, uses, filled.amount, reason])
 	var card_ids: Array[int] = []
 	if unit != null:
 		card_ids = state.get_champion_cards(unit.unit_id)

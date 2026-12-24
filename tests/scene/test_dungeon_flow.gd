@@ -55,7 +55,7 @@ func _walk_into_dungeon() -> Array:
 	overworld.show_state(world)
 	overworld.mouse_input.click_tile(tile) # preview
 	overworld.mouse_input.click_tile(tile) # move
-	assert_eq(world.party_tile, tile, "party walked onto the entrance")
+	assert_eq(world.get_party_tile(), tile, "party walked onto the entrance")
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens")
 	var view := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)
@@ -189,7 +189,7 @@ func test_exit_tile_returns_to_the_overworld_at_the_entrance() -> void:
 	assert_false(is_instance_valid(view) and view.is_inside_tree(), "dungeon left the tree")
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_null(game.dungeon)
-	assert_eq(game.overworld.party_tile, entrance_tile, "party is back on the entrance")
+	assert_eq(game.overworld.get_party_tile(), entrance_tile, "party is back on the entrance")
 	assert_eq(game.overworld.stamina, stamina, "no stamina spent")
 	assert_same(overworld.state, game.overworld)
 	assert_eq(OverworldView.world_to_tile(overworld.get_node("Party").position), entrance_tile, "marker on the entrance")
@@ -212,7 +212,7 @@ func test_enter_and_leave_twice() -> void:
 			break
 	overworld.mouse_input.click_tile(off)
 	overworld.mouse_input.click_tile(off)
-	assert_eq(world.party_tile, off)
+	assert_eq(world.get_party_tile(), off)
 	await wait_seconds(0.4)
 	overworld.mouse_input.click_tile(tile)
 	overworld.mouse_input.click_tile(tile)

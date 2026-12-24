@@ -1,6 +1,6 @@
 class_name BattleInput
 extends Node
-## Mouse and key input for a v2 battle (M11-T1). It only reads BattleState through its queries and sends
+## Mouse and key input for a battle (M11-T1). It only reads BattleState through its queries and sends
 ## CombatAction objects to apply_action(); rules stay in BattleState.
 ##
 ## Orders go to the active unit, except while BattleView plays it with BattleAI (the enemies in the game). In

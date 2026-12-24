@@ -43,7 +43,7 @@ func can_open() -> bool:
 	if GameManager.game == null:
 		return false
 	var scene := _game_scene()
-	return scene is OverworldView or scene is DungeonView or scene is CombatView \
+	return scene is OverworldView or scene is DungeonView \
 		or scene is DeploymentView or scene is BattleView
 
 

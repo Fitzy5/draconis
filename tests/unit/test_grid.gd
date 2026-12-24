@@ -1,33 +1,19 @@
 extends GutTest
 # M2-T1: combat grid and pathfinding (ROADMAP section 1 and 2).
-#   Combat is turn-based on a square grid [PLACEHOLDER for hex], the same system everywhere:
-#   overworld battles use a 10x8 grid, dungeon battles a smaller 6x5 grid (sizes from data/rules).
+#   Combat is turn-based on a square grid [PLACEHOLDER for hex], the same system everywhere. These tests use two
+#   small grids, 10x8 and 6x5, so tiles can be counted by hand; the battle grid sizes (data/rules) and units with
+#   bigger footprints are in test_footprints.gd.
 #   A unit moves up to MOV tiles. Allies can be passed through but not ended on; enemies block
 #   [PLACEHOLDER]. Attack range RNG counts steps ignoring obstacles (1 = melee, adjacent only).
 # Tiles are Vector2i(x, y). Hand counts and hand-drawn maps are written next to each test.
 # Map legend in comments: S start, G goal, # wall, A ally (no_stop), E enemy (impassable), 3 = cost-3 tile.
 
-var _content: Content
-var _rules: RulesConfig
-
-
-func before_all():
-	_content = Content.load_default()
-	_rules = _content.rules
-
-
 func _overworld_grid() -> Grid:
-	var size := _rules.get_combat_grid_size(Ids.ARENA_OVERWORLD)
-	return Grid.new(size.x, size.y)
+	return Grid.new(10, 8)
 
 
 func _dungeon_grid() -> Grid:
-	var size := _rules.get_combat_grid_size(Ids.ARENA_DUNGEON)
-	return Grid.new(size.x, size.y)
-
-
-func _hero(unit_id: int, id: StringName) -> UnitState:
-	return UnitState.from_data(unit_id, _content.heroes.get_by_id(id), Ids.SIDE_HERO)
+	return Grid.new(6, 5)
 
 
 func _tiles(tiles: Array[Vector2i]) -> Dictionary[Vector2i, bool]:
@@ -97,12 +83,7 @@ func _random_tile(rng: Rng, grid: Grid) -> Vector2i:
 	return Vector2i(rng.roll(0, grid.width - 1), rng.roll(0, grid.height - 1))
 
 
-# --- Grid size (one system, two arenas) ---------------------------------------------------------------------
-
-func test_rules_data_gives_10x8_overworld_and_6x5_dungeon_battle_grids():
-	assert_eq(_rules.get_combat_grid_size(Ids.ARENA_OVERWORLD), Vector2i(10, 8))
-	assert_eq(_rules.get_combat_grid_size(Ids.ARENA_DUNGEON), Vector2i(6, 5))
-
+# --- Grid size (any size works) ---------------------------------------------------------------------
 
 func test_overworld_battle_grid_bounds():
 	var grid := _overworld_grid()
@@ -199,13 +180,11 @@ func test_distance_ignores_walls():
 
 
 func test_range_1_melee_hits_only_the_four_sides():
-	# Knight RNG 1 at (4,3):    . X .
+	# RNG 1 at (4,3):    . X .
 	#                           X K X
 	#                           . X .
 	var grid := _overworld_grid()
-	var knight := _hero(1, &"knight")
-	var reach := knight.get_stat(Ids.STAT_ATTACK_RANGE)
-	assert_eq(reach, 1)
+	var reach := 1
 	var at := Vector2i(4, 3)
 	for target: Vector2i in [Vector2i(5, 3), Vector2i(3, 3), Vector2i(4, 4), Vector2i(4, 2)]:
 		assert_true(grid.is_in_range(at, target, reach), "%s is adjacent" % target)
@@ -218,9 +197,7 @@ func test_range_1_melee_hits_only_the_four_sides():
 
 func test_range_4_ranged_reaches_exactly_four_steps():
 	var grid := _overworld_grid()
-	var archer := _hero(2, &"archer")
-	var reach := archer.get_stat(Ids.STAT_ATTACK_RANGE)
-	assert_eq(reach, 4)
+	var reach := 4
 	var at := Vector2i(1, 1)
 	assert_true(grid.is_in_range(at, Vector2i(5, 1), reach), "4 steps right")
 	assert_true(grid.is_in_range(at, Vector2i(3, 3), reach), "2 right + 2 down = 4")
@@ -419,11 +396,9 @@ func test_path_cost_rejects_a_step_into_a_wall():
 # --- Reachable tiles (MOV) --------------------------------------------------------------------------------
 
 func test_reachable_tiles_on_an_open_grid_with_mov_3():
-	# Knight MOV 3 at (4,3) on 10x8: a diamond of radius 3 = 2*3*4 = 24 tiles, all on the grid.
+	# MOV 3 at (4,3) on 10x8: a diamond of radius 3 = 2*3*4 = 24 tiles, all on the grid.
 	var grid := _overworld_grid()
-	var knight := _hero(1, &"knight")
-	var mov := knight.get_stat(Ids.STAT_MOV)
-	assert_eq(mov, 3)
+	var mov := 3
 	var reach := Pathfinding.reachable_tiles(grid, Vector2i(4, 3), mov)
 	assert_eq(reach.size(), 24)
 	assert_false(reach.has(Vector2i(4, 3)), "own tile excluded")
@@ -433,15 +408,12 @@ func test_reachable_tiles_on_an_open_grid_with_mov_3():
 
 
 func test_same_unit_reaches_less_on_the_smaller_dungeon_grid():
-	# Rogue MOV 5 from the corner (0,0): tiles with x+y = 1..5.
+	# MOV 5 from the corner (0,0): tiles with x+y = 1..5.
 	#   10x8: 2 + 3 + 4 + 5 + 6 = 20.   6x5: same but (0,5) is off the grid = 19.
-	# Knight MOV 3 on 6x5: 2 + 3 + 4 = 9.
-	var rogue := _hero(5, &"rogue")
-	var knight := _hero(1, &"knight")
-	assert_eq(rogue.get_stat(Ids.STAT_MOV), 5)
-	assert_eq(Pathfinding.reachable_tiles(_overworld_grid(), Vector2i.ZERO, rogue.get_stat(Ids.STAT_MOV)).size(), 20)
-	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, rogue.get_stat(Ids.STAT_MOV)).size(), 19)
-	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, knight.get_stat(Ids.STAT_MOV)).size(), 9)
+	# MOV 3 on 6x5: 2 + 3 + 4 = 9.
+	assert_eq(Pathfinding.reachable_tiles(_overworld_grid(), Vector2i.ZERO, 5).size(), 20)
+	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 5).size(), 19)
+	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 3).size(), 9)
 
 
 func test_reachable_tiles_respect_walls():
@@ -507,8 +479,7 @@ func test_every_reachable_tile_has_a_path_within_mov():
 	var from := Vector2i(4, 3)
 	var allies := _tiles([Vector2i(3, 3)])
 	var enemies := _tiles([Vector2i(4, 1)])
-	var rogue := _hero(5, &"rogue")
-	var mov := rogue.get_stat(Ids.STAT_MOV)
+	var mov := 5
 	var reach := Pathfinding.reachable_tiles(grid, from, mov, enemies, allies)
 	assert_gt(reach.size(), 10)
 	for tile: Vector2i in reach:

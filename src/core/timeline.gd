@@ -1,6 +1,6 @@
 class_name Timeline
 extends RefCounted
-## The initiative timeline (ROADMAP 4b.4.3). Replaces Initiative (d20 + SPD rounds) for v2 battles.
+## The initiative timeline (ROADMAP 4b.4.3).
 ## Every unit has a `next_at` time; the lowest acts next. Times are floats in timeline units:
 ##   interval      = timeline_scale / INI            (1000 / INI [PLACEHOLDER])
 ##   first turn at = now + random in [0, interval]   (one Rng roll per add_unit call)

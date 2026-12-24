@@ -60,7 +60,7 @@ const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond toda
 
 var state: OverworldState
 var rules: RulesConfig
-var party: Array[UnitState] = [] ## Heroes, for End Day food and the HUD. The game's party when attached to GameManager.
+var army := Army.new() ## Eats at End Day and sets the daily stamina. The game's army when attached to GameManager.
 
 var _terrain_root: Node3D
 var _scenery_root: Node3D ## Trees, rocks and the water surface (TerrainDressing).
@@ -268,7 +268,7 @@ func is_arriving() -> bool:
 
 ## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
 func end_day() -> ActionResult:
-	var result := state.end_day(party, rules)
+	var result := state.end_day(army, rules)
 	if result.ok:
 		mouse_input.clear_preview()
 		day_started.emit(state.day)

@@ -95,7 +95,7 @@ func test_free_movement_numbers_come_from_the_rules_file() -> void:
 	assert_almost_eq(_rules.enemy_zone_radius, 1.5, EPS)
 	assert_eq([_rules.stamina_base, _rules.stamina_horse, _rules.stamina_per_mov, _rules.stamina_mov_pivot,
 		_rules.stamina_mov_clamp], [20, 10, 2, 4, 2])
-	assert_true(_rules.is_passable(Ids.TERRAIN_ROAD), "v1 tiles can hold a road too (cost 1 there)")
+	assert_true(_rules.is_passable(Ids.TERRAIN_ROAD))
 
 
 func test_rules_reject_missing_or_bad_free_movement_numbers() -> void:
@@ -367,7 +367,7 @@ func test_daily_stamina_numbers_come_from_the_rules() -> void:
 func test_party_position_follows_tiles_and_points() -> void:
 	var world := _world(_grass(6, 6), Vector2(2.25, 3.75))
 	assert_eq(world.party_pos, Vector2(2.25, 3.75))
-	assert_eq(world.party_tile, Vector2i(2, 3), "the tile under the point")
+	assert_eq(world.get_party_tile(), Vector2i(2, 3), "the tile under the point")
 	assert_true(world.place_party(Vector2i(4, 1)))
 	assert_eq(world.party_pos, Vector2(4.5, 1.5), "a tile puts the party on its centre")
 	var walled := _world(["gw"], Vector2(0.5, 0.5))
@@ -386,7 +386,7 @@ func test_move_in_a_straight_diagonal_spends_its_length() -> void:
 	var result := world.move_party_to(target)
 	assert_true(result.ok)
 	assert_eq(world.party_pos, target)
-	assert_eq(world.party_tile, Vector2i(5, 4))
+	assert_eq(world.get_party_tile(), Vector2i(5, 4))
 	assert_almost_eq(world.stamina, 25.0, EPS)
 	var moved := _events_of(result, OverworldState.EVENT_PARTY_MOVED)
 	assert_eq(moved.size(), 1)
@@ -544,8 +544,7 @@ func test_map_refuses_positions_outside_their_tile() -> void:
 # --- Saves keep float positions -----------------------------------------------------------------------------
 
 func _new_game() -> GameState:
-	var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), 1313)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 1313)
 	assert_not_null(game)
 	return game
 
@@ -559,7 +558,7 @@ func test_save_round_trip_keeps_party_point_object_points_and_fractional_stamina
 	assert_true(loaded.ok, loaded.error)
 	var w2 := loaded.state.overworld
 	assert_eq(w2.party_pos, world.party_pos, "exact float position")
-	assert_eq(w2.party_tile, world.party_tile)
+	assert_eq(w2.get_party_tile(), world.get_party_tile())
 	assert_eq(w2.stamina, 7.25)
 	assert_eq(w2.object_positions, world.object_positions, "every object's float position")
 	var data := SaveSystem.to_dict(game)
@@ -568,16 +567,15 @@ func test_save_round_trip_keeps_party_point_object_points_and_fractional_stamina
 	assert_eq(typeof(SaveSystem.to_dict(game)["overworld"]["stamina"]), TYPE_INT, "whole stamina stays an int")
 
 
-func test_save_without_party_pos_uses_the_tile_centre() -> void:
+func test_save_without_positions_uses_the_map_start_and_tile_centres() -> void:
 	var game := _new_game()
 	var data := SaveSystem.to_dict(game)
 	data["overworld"].erase("party_pos")
-	data["overworld"]["party_tile"] = [6, 34]
 	for entry: Dictionary in data["overworld"]["objects"]:
 		entry.erase("pos")
 	var loaded := SaveSystem.from_json(JSON.stringify(data), _content)
 	assert_true(loaded.ok, loaded.error)
-	assert_eq(loaded.state.overworld.party_pos, Vector2(6.5, 34.5))
+	assert_eq(loaded.state.overworld.party_pos, _new_game().overworld.party_pos, "the map's party start")
 	var town := loaded.state.overworld.get_object_at(Vector2i(7, 33))
 	assert_eq(loaded.state.overworld.get_object_pos(town), Vector2(7.5, 33.5), "an object without pos: tile centre")
 
@@ -585,7 +583,6 @@ func test_save_without_party_pos_uses_the_tile_centre() -> void:
 func test_save_with_bad_positions_is_an_error_not_a_crash() -> void:
 	var cases := [
 		[["overworld", "party_pos"], [1], "overworld.party_pos must be [x, y]"],
-		[["overworld", "party_pos"], [5.9, 33.2], "is not inside party_tile"],
 		[["overworld", "party_pos"], [0.5, 0.5], "is not on passable terrain"],
 		[["overworld", "stamina"], "lots", "overworld.stamina must be a number"],
 		[["overworld", "stamina"], -0.5, "overworld.stamina must be a number of at least 0"],

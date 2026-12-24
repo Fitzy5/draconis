@@ -9,7 +9,7 @@ extends RefCounted
 ##   commander loses the same share of HP (at least 1 HP left after a win). The loser loses everything.
 ## Works on a BattleState, fresh (right after setup) or in progress, and ends it: the result then goes
 ## through BattleState.get_result() and GameState.apply_battle_result() like a played battle, so there
-## is one write-back path. New: there is no v1 equivalent.
+## is one write-back path.
 ##
 ## Powers are PowerRating's, on the living units as they stand (wounded stacks count less, battle effects
 ## are ignored). The hero bonus is what the commander's skills and cards add, so a fallen commander, whose
@@ -222,13 +222,13 @@ static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> 
 	if amount <= 0:
 		return
 	var killed := stack.take_damage(amount)
-	_emit(battle, {"type": CombatState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": amount, "hp": stack.get_total_hp()})
+	_emit(battle, {"type": BattleState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": amount, "hp": stack.get_total_hp()})
 	if killed > 0:
 		_emit(battle, {"type": BattleState.EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed, "count": stack.count})
 	if stack.is_dead():
 		if battle.timeline.has_unit(stack.unit_id):
 			battle.timeline.remove_unit(stack.unit_id)
-		_emit(battle, {"type": CombatState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+		_emit(battle, {"type": BattleState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 
 
 ## Leaves the battle as BattleState does after its last turn: nobody active, no effects, outcome set.
@@ -237,7 +237,7 @@ static func _end_battle(battle: BattleState, winner: StringName) -> void:
 	battle.active_unit_id = -1
 	battle.active_has_moved = false
 	if active != -1:
-		_emit(battle, {"type": CombatState.EVENT_TURN_ENDED, "unit_id": active})
+		_emit(battle, {"type": BattleState.EVENT_TURN_ENDED, "unit_id": active})
 	battle.is_battle_over = true
 	battle.outcome = winner
 	var unit_ids := battle.stacks.keys()
@@ -245,8 +245,8 @@ static func _end_battle(battle: BattleState, winner: StringName) -> void:
 	for unit_id: int in unit_ids:
 		var stack := battle.stacks[unit_id]
 		for kind: StringName in stack.statuses.clear(stack):
-			_emit(battle, {"type": CombatState.EVENT_STATUS_REMOVED, "unit_id": unit_id, "kind": kind})
-	_emit(battle, {"type": CombatState.EVENT_BATTLE_ENDED, "outcome": winner})
+			_emit(battle, {"type": BattleState.EVENT_STATUS_REMOVED, "unit_id": unit_id, "kind": kind})
+	_emit(battle, {"type": BattleState.EVENT_BATTLE_ENDED, "outcome": winner})
 
 
 static func _emit(battle: BattleState, event: Dictionary) -> void:
@@ -280,13 +280,11 @@ static func _other_side(side: StringName) -> StringName:
 
 
 ## Average tier of the cards in the commander's deck, whatever pile they are in; 0 without cards.
-## A card without a tier (the v1 format) counts as tier 1.
 static func _average_card_tier(deck: Deck) -> float:
 	if deck == null or deck.size() == 0:
 		return 0.0
 	var total := 0.0
 	for pile: Array[int] in [deck.draw_pile, deck.hand, deck.discard_pile]:
 		for instance_id in pile:
-			var tier: Variant = deck.get_card(instance_id).get(&"tier")
-			total += 1.0 if tier == null else float(tier)
+			total += deck.get_card(instance_id).tier
 	return total / deck.size()

@@ -1,9 +1,8 @@
 class_name EnemyArmy
 extends RefCounted
-## How big an enemy group or dungeon encounter is in the v2 battle (M11-T2). Map objects and dungeon
-## encounters keep "enemies" (one creature per id) for the v1 battle and may add "army"
-## ({unit id: creature count}), which only v2 reads. Without "army" (a save from before it existed) the
-## v2 group is the "enemies" list.
+## How big an enemy group or dungeon encounter is (M11-T2). Map objects and dungeon encounters list "enemies",
+## one unit id per figure shown, and "army" ({unit id: creature count}), the creatures that really fight. Without
+## "army" the group is one creature per figure.
 
 const KEY := "army"
 

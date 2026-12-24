@@ -67,9 +67,9 @@ func test_every_object_on_the_map_has_its_model() -> void:
 
 
 func test_enemy_group_shows_its_strongest_unit_and_a_threat_flag() -> void:
-	var weak := _view.state.add_object(Ids.OBJECT_ENEMY_GROUP, _view.state.party_tile + Vector2i(1, 0),
+	var weak := _view.state.add_object(Ids.OBJECT_ENEMY_GROUP, _view.state.get_party_tile() + Vector2i(1, 0),
 		{"enemies": [&"goblin"]})
-	var deadly := _view.state.add_object(Ids.OBJECT_ENEMY_GROUP, _view.state.party_tile + Vector2i(2, 0),
+	var deadly := _view.state.add_object(Ids.OBJECT_ENEMY_GROUP, _view.state.get_party_tile() + Vector2i(2, 0),
 		{"enemies": [&"goblin", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon",
 			&"dragon", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon", &"dragon"]})
 	assert_ne(weak, -1)
@@ -123,4 +123,4 @@ func test_hud_shows_the_commander() -> void:
 	assert_eq(hud.commander_level_label.text, "Level 1")
 	assert_eq(hud.commander_hp_label.text, "HP %d / %d" % [max_hp, max_hp])
 	assert_eq(hud.stamina_label.text, "Stamina %s / %d" % [OverworldHud.format_stamina(_view.state.stamina),
-		GameManager.get_content().rules.stamina_per_day])
+		OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)])

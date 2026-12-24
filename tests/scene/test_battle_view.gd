@@ -46,11 +46,10 @@ func _node(stack: StackState) -> Node3D:
 	return _view.grid_view.unit_nodes[stack.unit_id]
 
 
-func test_overworld_grid_is_16_by_13_with_double_size_tiles() -> void:
+func test_overworld_grid_is_16_by_13_with_2_unit_tiles() -> void:
 	_open()
 	assert_eq(_view.grid_view.tile_nodes.size(), 16 * 13)
-	assert_eq(TILE, 2.0, "twice the v1 tile")
-	assert_almost_eq(BattleGridView.TILE_SIZE, GridView.TILE_SIZE * 2.0, 0.0001)
+	assert_eq(TILE, 2.0)
 	var a := _view.grid_view.tile_nodes[Vector2i(0, 0)].position
 	var b := _view.grid_view.tile_nodes[Vector2i(1, 0)].position
 	assert_almost_eq(b.x - a.x, TILE, 0.0001)

@@ -2,7 +2,7 @@ class_name StackState
 extends RefCounted
 ## One stack: a unit type and a count (ROADMAP 4b.4.1), e.g. "24 Swordsmen". Champions and the
 ## commander are stacks too, with count 1, so the battle, the timeline, damage and the AI handle
-## one kind of thing. Replaces UnitState on the v2 battle grid (UnitState stays for v1 until M14-T1).
+## one kind of thing.
 ##
 ## HP: `total = (count - 1) * hp + top_hp`. Damage comes off the total; then
 ## `count = ceil(total / hp)` and `top_hp = total - (count - 1) * hp`. Count 0 = dead.
@@ -24,7 +24,7 @@ var has_split: bool = false ## Trait split: this stack is one of the two halves,
 var split_from: int = -1 ## Unit id of the stack this one split off, -1 for any other stack.
 var whole_start_count: int = 0 ## Set on the stack that split: its start_count before that.
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
-## Stat modifiers by source id, same shape as UnitState: {"stat": StringName, "add": int, "mult": float}.
+## Stat modifiers by source id, {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
 
 
@@ -164,7 +164,7 @@ func get_base_stat(stat: StringName) -> int:
 	return 0
 
 
-## Stat with modifiers, same rule as UnitState.get_stat: (base + adds) * mults, rounded, min 0.
+## Stat with modifiers: (base + adds) * mults, rounded, min 0.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
 	return _total(stat, &"", 0)
@@ -186,7 +186,8 @@ func get_damage_multiplier() -> float:
 	return product
 
 
-## Same contract as UnitState.set_modifier: one modifier per source and stat, never stacks.
+## Adds or replaces the modifier of one source on one stat: `add` is added to the stat, `mult` multiplies it. One
+## modifier per source and stat, so re-applying a buff never stacks.
 ## `stat` is one of Ids.STACK_MODIFIERS.
 func set_modifier(source: StringName, stat: StringName, add: int, mult: float = 1.0) -> void:
 	if not Ids.STACK_MODIFIERS.has(stat):

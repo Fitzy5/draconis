@@ -87,6 +87,10 @@ When an answer arrives, update this table and any task it affects.
 
 ## 2. Placeholder rules `[PLACEHOLDER]`
 
+> **Replaced for battles, saves and overworld movement (M14-T1).** These are the rules of the first skeleton (M1 to M8).
+> The six-hero battle, its d20 rounds and hit chances, tile movement, food per hero, starvation and save format 1 were
+> deleted in M14-T1. The rules in force are 4b.4 and 4c; the code map is `docs/architecture.md`.
+
 All numbers live in data files (`data/*.tres` or `data/*.json`), never hard-coded in logic.
 
 ### Stats
@@ -512,9 +516,9 @@ killed, and has far more HP than any other unit.
 
 ### 4b.3 Rule added for this phase
 
-**Superseded rules.** (M9-T1: see docs/architecture.md 6.1. v2 is built beside v1, scene tasks switch over, and
-M14-T1 deletes the v1 code with its tests, so logic tasks leave old tests untouched. The rest of this paragraph
-applies to M14-T1 and to any rule that has to change in place.) Several tasks replace an M1 to M8 rule on purpose (stacks replace single units, the timeline
+**Superseded rules.** (v2 was built beside v1, scene tasks switched over, and M14-T1 deleted the v1 code with its
+tests: see docs/architecture.md section 6. The rest of this paragraph applies to any rule that has to change in place.)
+Several tasks replace an M1 to M8 rule on purpose (stacks replace single units, the timeline
 replaces round rolls, and so on). Such a task rewrites the old rule's tests to the new rule in the same PR, lists every
 changed or removed test in the PR description with the reason, and updates section 2. This is not
 "weakening a test": the rule itself changed. Tests of rules that did not change stay untouched.
@@ -673,7 +677,7 @@ The odds are shown before the player confirms. Available at the deployment scree
   are circles (radius 0.6) the path goes around, except the one clicked.
 - Enemy groups have a 1.5 unit zone: a path that enters it stops there and starts the battle.
 - `daily stamina = 20 base + 10 horse + 2 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
-- End Day, food and starvation work as now (food: 1 per stack per day [PROPOSAL], since there are no heroes to feed).
+- End Day: each creature stack eats 1 food per day [PROPOSAL]; running out costs nothing (4c.5.3).
 
 #### 4b.4.11 Levels
 

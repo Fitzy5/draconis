@@ -253,7 +253,7 @@ func test_get_stat_reads_the_type_and_applies_modifiers():
 
 func test_set_modifier_refuses_unknown_stats_and_negative_mults():
 	var s := _stack(5)
-	s.set_modifier(&"x", Ids.STAT_MAG, 3)
+	s.set_modifier(&"x", &"mag", 3)
 	assert_push_error("unknown stack stat")
 	s.set_modifier(&"x", Ids.STAT_ATK, 0, -1.0)
 	assert_push_error("must not be negative")
@@ -273,7 +273,7 @@ func test_type_helpers():
 	assert_true(t.has_trait(Ids.TRAIT_NO_RETALIATION))
 	assert_false(t.has_trait(Ids.TRAIT_FLYING))
 	assert_eq(t.get_resistance(Ids.DAMAGE_FIRE), 0.5)
-	assert_eq(t.get_resistance(Ids.DAMAGE_ICE), UnitData.NEUTRAL_RESISTANCE)
+	assert_eq(t.get_resistance(Ids.DAMAGE_ICE), UnitTypeData.NEUTRAL_RESISTANCE)
 
 
 func test_valid_types_have_no_problems():

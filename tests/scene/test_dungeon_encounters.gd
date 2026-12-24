@@ -163,7 +163,7 @@ func test_defeat_in_the_dungeon_goes_to_game_over() -> void:
 	await _continue_after_result(battle_view)
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
-	assert_true(GameManager.game.is_party_wiped())
+	assert_true(GameManager.game.is_defeated())
 	assert_false(GameManager.game.dungeon.is_encounter_defeated(PILLAR))
 
 
@@ -199,7 +199,7 @@ func test_leaving_and_coming_back_brings_the_enemies_back() -> void:
 	for object_id: int in game.overworld.objects:
 		if game.get_dungeon_entrance(object_id) != &"":
 			entrance = object_id
-	assert_eq(game.overworld.party_tile, entrance_tile)
+	assert_eq(game.overworld.get_party_tile(), entrance_tile)
 	assert_true(GameManager.enter_dungeon(entrance))
 	var again := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)

@@ -2,13 +2,12 @@ class_name OverworldMapData
 extends RefCounted
 ## Reads an overworld map file (data/maps/*.json) and fills an OverworldState from it.
 ## Format (JSON): {"id", "width", "height", "legend": {letter: terrain id}, "party_start": [x, y],
-## optional "start_resources": {resource id: amount >= 0} (used for a try-out game until new_game exists),
+## optional "start_resources": {resource id: amount >= 0} (what a new game starts with),
 ## "rows": [height strings of width letters; row y, column x = tile (x, y)],
 ## "objects": [{"type": object type, "tile": [x, y], ...the fields OverworldState.add_object wants}]}.
-## Format v2 (M13-T1, free movement): the same file, terrain still in "rows" (letters may name "road"). Each
-## object may add "pos": [x, y] (floats in world units, inside its tile: tile (x, y) covers x..x+1, y..y+1)
+## Free movement (M13-T1): each object may add "pos": [x, y] (floats in world units, inside its tile: tile (x, y) covers x..x+1, y..y+1)
 ## and the map may add "party_start_pos": [x, y] (inside the party_start tile). A missing "pos" is the
-## centre of the tile, so v1 files still load.
+## centre of the tile.
 ## A save (M7-T1) stores the map by its id and reloads it from path_for(id), so the file name must be
 ## "<id>.json" in data/maps. Saved map objects use the same object format (read_object()).
 ## Nothing in here touches a Node, so it is tested headless.
@@ -20,7 +19,7 @@ var width: int = 0
 var height: int = 0
 var terrain: Dictionary[Vector2i, StringName] = {}
 var party_start := Vector2i.ZERO
-var party_start_pos := Vector2.ZERO ## v2: float start point; the centre of party_start when the file has none.
+var party_start_pos := Vector2.ZERO ## Float start point; the centre of party_start when the file has none.
 var start_resources: Dictionary[StringName, int] = {} ## Optional: resources the party starts with.
 var objects: Array[Dictionary] = [] ## Each: {"type": StringName, "tile": Vector2i, ...fields}
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
@@ -60,7 +59,7 @@ func is_valid() -> bool:
 	return errors.is_empty()
 
 
-## Builds the map and objects in `state`, records the map id in it and puts the party on party_start.
+## Builds the map and objects in `state`, records the map id in it and puts the party on party_start_pos.
 ## Returns false (and changes nothing it can avoid) when the file was invalid or the state refuses it.
 func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 	if not is_valid():
@@ -69,7 +68,7 @@ func apply_to(state: OverworldState, rules: RulesConfig) -> bool:
 	if not state.setup_map(width, height, terrain, rules):
 		return false
 	state.map_id = id
-	if not state.place_party(party_start) or not state.place_party_at(party_start_pos):
+	if not state.place_party_at(party_start_pos):
 		return false
 	for entry in objects:
 		var fields := entry.duplicate()
