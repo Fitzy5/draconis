@@ -14,6 +14,7 @@ var _fill := StyleBoxFlat.new()
 @onready var portrait: TextureRect = %Portrait
 @onready var name_label: Label = %Name
 @onready var turn_label: Label = %Turn
+@onready var actions_label: Label = %Actions
 @onready var hp_bar: ProgressBar = %HpBar
 @onready var hp_label: Label = %Hp
 @onready var stats_label: Label = %Stats
@@ -45,6 +46,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		turn_label.text = "Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn"
 	else:
 		turn_label.text = UnitSheet.subtitle(stack)
+	actions_label.visible = stack.unit_id == state.active_unit_id
+	actions_label.text = UnitSheet.actions_line(state)
 	_fill.bg_color = HERO_HP_COLOR if stack.side == Ids.SIDE_HERO else ENEMY_HP_COLOR
 	hp_bar.max_value = type.hp
 	hp_bar.value = stack.top_hp

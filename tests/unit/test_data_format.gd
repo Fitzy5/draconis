@@ -259,7 +259,8 @@ func test_combat_action_constructors():
 	assert_false(move.ends_turn(), "moving leaves the action still to take")
 	var attack := CombatAction.attack(3, 7)
 	assert_eq(attack.target_id, 7)
-	assert_true(attack.ends_turn())
+	assert_false(attack.ends_turn(), "BattleState ends it when nothing is left to do")
+	assert_true(CombatAction.end_turn(3).ends_turn())
 	assert_true(CombatAction.defend(3).ends_turn())
 	assert_true(CombatAction.wait(3).ends_turn())
 

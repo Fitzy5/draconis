@@ -1,9 +1,9 @@
 class_name BattleAbilities
 extends AbilityBar
 ## The active unit's abilities in a battle (M11-T4), with the uses left and the size of the effect now.
-## Using one is the unit's action. An ability for a whole side is used on click; one aimed at a unit or a
+## Using one costs one of the unit's actions. An ability for a whole side is used on click; one aimed at a unit or a
 ## square is picked, then pointed like a card (BattleHand). On a champion's turn its slotted cards are listed
-## under the abilities (M11-T6): playing one is the champion's action too, with its MAG, and one already played
+## under the abilities (M11-T6): playing one costs an action too, with its MAG, and one already played
 ## in this cycle is greyed out. It only calls BattleState.
 
 var view: BattleView
@@ -67,7 +67,7 @@ func refresh() -> void:
 		add_card_button(instance_id, state.get_champion_card(instance_id), reason.is_empty(), reason,
 			instance_id == selected_card)
 	if not card_ids.is_empty():
-		title_label.text = "%s (ends turn)" % unit.type.display_name
+		title_label.text = "%s (1 action)" % unit.type.display_name
 
 
 func press(ability_id: StringName) -> void:
@@ -221,6 +221,9 @@ func _play_card(instance_id: int, target_id := BattleCards.NO_TARGET, tile := Ba
 
 func _card_reason(unit: StackState, instance_id: int) -> String:
 	var state := view.state
+	var spent := UnitSheet.use_reason(state, BattleState.CARD_USE)
+	if not spent.is_empty():
+		return spent
 	if state.is_champion_card_played(instance_id):
 		return "Used this cycle: back once your whole army has had a turn"
 	var card := state.get_champion_card(instance_id)
@@ -238,6 +241,9 @@ func _filled(unit: StackState, ability: AbilityData) -> AbilityData:
 
 
 func _reason(unit: StackState, ability: AbilityData) -> String:
+	var spent := UnitSheet.use_reason(view.state, CombatAction.ABILITY)
+	if not spent.is_empty():
+		return spent
 	if unit.get_uses_left(ability.id) < 1:
 		return "No uses left"
 	if not ability.is_allowed_in(view.state.arena):

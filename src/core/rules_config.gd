@@ -13,6 +13,8 @@ extends Resource
 @export_group("Battle")
 ## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
 @export var timeline_scale: float = 0.0
+## Actions of a unit's turn by unit kind (4b.4.3). Moving, shooting, an ability and a card cost one; melee is free.
+@export var actions_per_turn: Dictionary[StringName, int] = {}
 ## Deployment (4b.2, M10-T3): stacks and champions the player may deploy per arena (the commander is extra).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
@@ -191,6 +193,9 @@ func validate() -> PackedStringArray:
 		if deploy_columns >= (get(field) as Vector2i).x:
 			problems.append("deploy_columns (%d) must leave room for the enemy on %s (%s)"
 				% [deploy_columns, field, get(field)])
+	for kind: StringName in Ids.UNIT_KINDS:
+		if actions_per_turn.get(kind, 0) < 1:
+			problems.append("actions_per_turn: %s needs at least 1" % kind)
 	if split_share <= 0.0 or split_share > 1.0:
 		problems.append("split_share must be above 0 and at most 1 (got %s)" % split_share)
 	if battle_gold_fraction < 0.0:

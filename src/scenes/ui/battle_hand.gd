@@ -106,6 +106,8 @@ func unplayable_reason(instance_id: int) -> String:
 	var locked := state.check_card_turn()
 	if locked == ActionResult.ERR_CARD_LIMIT:
 		return "already cast a spell this turn"
+	if locked == ActionResult.ERR_NO_ACTIONS:
+		return "no actions left"
 	if locked != ActionResult.ERR_NONE or view.is_ai_turn():
 		return "only on the commander's turn"
 	if not state.deck.can_afford(instance_id):
