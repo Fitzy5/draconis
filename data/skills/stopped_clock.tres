@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"stopped_clock"
+display_name = "Stall"
+description = "Push an enemy back a full turn."
+path = &"dark"
+min_level = 4
+requires = Array[StringName]([&"bad_dreams"])
+card_id = &"stall"
+card_copies = 2

@@ -14,6 +14,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `encounters/` | encounter on the road | `EncounterData` |
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
+| `skills/` | ability of the commander's hidden skill tree | `SkillData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
@@ -235,7 +236,7 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `hero_bonus_skill_weight` (0.03, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
@@ -317,6 +318,22 @@ every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stami
 `gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
 that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
 
+## Skill tree: `SkillData` (`data/skills/*.tres`)
+
+The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` checks what one file cannot show.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, also among the cards. Saves refer to it |
+| `display_name`, `description` | What the level-up shows. Never name the path, the tree, or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
+| `path` | `light` or `dark`. Never shown |
+| `min_level` | First level whose offer may hold it, at least 2 |
+| `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
+| `card_id`, `card_copies` | A card it gives, and how many. May be a card with `is_obtainable` false |
+| `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
+| `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
+| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |
+
 ## Visuals: `data/visuals/`
 
 What things look like (ROADMAP 4c.3, 4c.9). Read by scenes through `Visuals.shared()`, never by `src/core`, never saved.
@@ -327,8 +344,9 @@ documented in the class files in `src/scenes/common/visuals/`.
 |---|---|---|---|
 | `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
+| `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
-| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
+| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 
@@ -341,6 +359,11 @@ documented in the class files in `src/scenes/common/visuals/`.
   before `dungeon_entrance`. An enemy group shows its strongest unit.
   `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
   nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
+- `encounters`, `landmarks`: who and what stands in the small scene, at most about 2 units wide, +z towards the camera. A piece is a
+  unit, a person (a KayKit character with an `animation`) or a prop. An encounter's enemy is not a piece: the map adds the strongest
+  unit of its army, with ring and flag, at `enemy_position`; without a look only that is shown. Landmark ids: `village`, `chapel`,
+  `farm`, `great_oak`, `watch_platform`, `jetty`, `stilt_houses`, `stone_circle`, `mining_village`, `refugees`, `burnt_farm`,
+  `red_banners`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
   scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
 
@@ -351,7 +374,8 @@ One `SoundLook` file per id, in the same groups as the sound files in `audio/`. 
 folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
 
 A battle's sounds are named by the looks in `data/visuals/`: `step_sound`, `attack_sound`, `attack_voice`, `hurt_sound` and
-`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile. A melee blow sounds like the `sound`
+`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile;
+`launch_sound` and `land_sound` of a spell (empty = its projectile's, or `buff_generic` / `debuff_generic` for one that lasts). A melee blow sounds like the `sound`
 of its hit effect (`src/scenes/combat/effects/hit_*.tscn`).
 
 **To swap a sound:** replace the file in `audio/` under the same name, or add a file and change `takes`. Add its source to

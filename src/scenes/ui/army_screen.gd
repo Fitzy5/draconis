@@ -203,7 +203,8 @@ func _refresh_army() -> void:
 
 
 func _card_of(instance_id: int) -> CardData:
-	return content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData
+	return game.commander.skills.improve_card(
+		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData)
 
 
 func _card_text(instance_id: int) -> String:

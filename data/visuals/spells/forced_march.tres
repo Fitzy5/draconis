@@ -8,4 +8,5 @@ id = &"forced_march"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
 color = Color(1, 0.9, 0.3, 1)
+land_sound = &"haste"
 lasting_effect = "res://src/scenes/combat/effects/status_wind.tscn"

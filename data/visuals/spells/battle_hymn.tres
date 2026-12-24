@@ -8,4 +8,5 @@ id = &"battle_hymn"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
 color = Color(1, 0.8, 0.25, 1)
+land_sound = &"battle_hymn"
 lasting_effect = "res://src/scenes/combat/effects/status_ring_up.tscn"
