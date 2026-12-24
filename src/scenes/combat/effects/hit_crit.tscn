@@ -7,3 +7,4 @@ script = ExtResource("1")
 style = 6
 color = Color(1, 0.82, 0.15, 1)
 seconds = 0.55
+sound = &"hit_crit"

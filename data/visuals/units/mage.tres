@@ -14,3 +14,7 @@ gold_trim = true
 walk_metres_per_second = 0.39
 strike_at = 0.4
 projectile = &"fireball"
+step_sound = &"walk"
+attack_sound = &"swing_light"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"

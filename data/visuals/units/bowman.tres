@@ -13,3 +13,7 @@ clips = Dictionary[StringName, StringName]({&"idle": &"Idle_A", &"walk": &"Walki
 walk_metres_per_second = 0.34
 strike_at = 0.15
 projectile = &"arrow"
+step_sound = &"walk"
+attack_sound = &"swing_light"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"

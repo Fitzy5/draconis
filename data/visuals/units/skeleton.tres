@@ -13,3 +13,7 @@ clips = Dictionary[StringName, StringName]({&"idle": &"Skeletons_Idle", &"walk":
 walk_metres_per_second = 0.3
 strike_at = 0.45
 hit_effect = "res://src/scenes/combat/effects/hit_slash.tscn"
+step_sound = &"walk"
+attack_sound = &"swing_sword"
+hurt_sound = &"hurt_skeleton"
+death_sound = &"death_skeleton"

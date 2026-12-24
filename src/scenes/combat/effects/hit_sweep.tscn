@@ -7,3 +7,4 @@ script = ExtResource("1")
 style = 7
 color = Color(1, 0.35, 0.2, 0.9)
 seconds = 0.45
+sound = &"hit_sweep"

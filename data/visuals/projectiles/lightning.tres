@@ -8,3 +8,5 @@ id = &"lightning"
 color = Color(0.7, 0.88, 1, 1)
 metres_per_second = 0.0
 burst = "res://src/scenes/combat/effects/hit_sparks.tscn"
+launch_sound = &"lightning_launch"
+land_sound = &"hit_sparks"
