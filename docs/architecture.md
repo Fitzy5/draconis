@@ -318,7 +318,7 @@ use the ids in `data/gear/` right away. `apply_to` already hands regions to `Ove
   battle, timeline and AI need nothing else. `PowerRating.commander_power` must rate the same block.
 - Every reader of `commander.spell_power` and `commander.knowledge` outside `HeroProgression` and the save moves to
   `get_spell_power()` and `get_knowledge()`: `BattleState`, `BattleCards`, `BattleAI`, `UnitSheet`, `PowerRating`,
-  `commander_panel.gd`, `battle_hand.gd`. The two fields stay the values earned by levels, and those are what is saved.
+  `unit_info_panel.gd`, `battle_hand.gd`. The two fields stay the values earned by levels, and those are what is saved.
 - The banner is a modifier (`StackState.set_modifier`, source `gear`) on every deployed creature stack and champion
   [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline, so INI counts.
   `StackState.split_off` already copies modifiers. `PowerRating.army_power` must count it for units outside a battle.
