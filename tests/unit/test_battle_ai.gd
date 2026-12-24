@@ -354,15 +354,31 @@ func test_the_commander_keeps_back_while_its_army_lives():
 	assert_eq(_choice(battle), "move (5, 11), defend", "alone, it has to fight")
 
 
-func test_a_card_is_chosen_with_its_best_target_and_played_until_nothing_is_left():
-	# 4 energy: Fire Bolt (2 energy, 18 damage) goes where 18 HP are worth most; the stack with 1 creature has only 10.
+func test_a_card_is_chosen_with_its_best_target_one_a_turn():
+	# Fire Bolt (18 damage) goes where 18 HP are worth most; the stack with 1 creature has only 10.
 	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(12, 5), 1], [Vector2i(12, 7), 10]], COMMANDER, [],
 		[&"fire_bolt", &"mend"])
+	battle.deal_damage(battle.stacks[2], 7)
 	assert_eq(BattleAI.choose_card(battle), {"instance_id": 1, "target_id": 4, "target_tile": NO_TILE})
 	assert_true(battle.play_card(1, 4).ok)
+	assert_eq(BattleAI.choose_card(battle), {}, "one card a turn, although the Mend would help")
+	battle = _battle([[Vector2i(0, 0), 10]], [[Vector2i(12, 5), 10]], COMMANDER, [], [&"mend"])
 	assert_eq(BattleAI.choose_card(battle), {}, "nobody needs the Mend")
 	battle.deal_damage(battle.stacks[2], 7)
-	assert_eq(BattleAI.choose_card(battle), {"instance_id": 2, "target_id": 2, "target_tile": NO_TILE})
+	assert_eq(BattleAI.choose_card(battle), {"instance_id": 1, "target_id": 2, "target_tile": NO_TILE})
+
+
+func test_the_strongest_card_is_chosen_whatever_it_costs():
+	# Chain Lightning (3 energy, 20 damage and half to the other) gives more, Fire Bolt (2 energy, 18) gives more per energy.
+	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(12, 5), 10], [Vector2i(12, 7), 1]], COMMANDER, [],
+		[&"fire_bolt", &"chain_lightning"])
+	assert_eq(BattleAI.choose_card(battle)["instance_id"], 2)
+	# The same damage for less energy.
+	var dear: CardData = _content.cards.get_by_id(&"fire_bolt").duplicate()
+	dear.id = &"dear_bolt"
+	dear.cost = 3
+	battle = _battle([[Vector2i(0, 0), 10]], [[Vector2i(12, 5), 10]], COMMANDER, [], [dear, &"fire_bolt"])
+	assert_eq(BattleAI.choose_card(battle)["instance_id"], 2)
 
 
 func test_cards_that_do_nothing_are_kept():
@@ -393,19 +409,17 @@ func test_firestorm_never_fells_the_commander():
 	assert_false(BattleCards.area_targets(battle, choice["target_tile"], 3).has(COMMANDER), "14 damage, 10 HP left")
 
 
-func test_free_draw_cards_do_not_go_round_forever():
-	var draw := CardData.new()
-	draw.id = &"free_draw"
-	draw.display_name = "Free draw"
-	draw.effect = Ids.EFFECT_DRAW
-	draw.target = Ids.TARGET_NONE
-	draw.amount = 1
-	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(15, 5), 10]], COMMANDER, [], [draw, draw, draw, draw, draw, draw, draw])
-	var played := 0
-	while not BattleAI.choose_card(battle).is_empty() and played < 50:
-		battle.play_card(BattleAI.choose_card(battle)["instance_id"])
-		played += 1
-	assert_eq(played, 2, "5 in hand, 2 left to draw")
+func test_a_draw_card_is_played_when_nothing_else_helps_and_the_deck_has_more():
+	# Unhurt and far apart: Mend does nothing. 5 cards, so a hand of 2 can grow.
+	var hands := {}
+	for size: int in [2, 5]:
+		var cards: Array = [&"quick_draw", &"mend", &"mend", &"mend", &"mend"].slice(0, size)
+		var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(15, 5), 10]], COMMANDER, [], cards)
+		while not battle.deck.hand.has(1):
+			battle.apply_action(CombatAction.defend(battle.active_unit_id))
+		hands[size] = BattleAI.choose_card(battle)
+	assert_eq(hands[2], {}, "the whole deck is in hand every turn")
+	assert_eq(hands[5], {"instance_id": 1, "target_id": NO_TARGET, "target_tile": NO_TILE})
 
 
 # --- Contract -------------------------------------------------------------------------------
