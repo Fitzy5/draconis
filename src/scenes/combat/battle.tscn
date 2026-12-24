@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/battle_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/battle_grid_view.gd" id="2_grid"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="7_layer"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/auto_panel.tscn" id="8_auto"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="9_theme"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/stat_sheet.tscn" id="12_sheet"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -153,6 +154,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("7_layer")
+
+[node name="StatSheet" parent="Hud/Panels" instance=ExtResource("12_sheet")]
+visible = false
+layout_mode = 0
 
 [node name="AutoPanel" parent="Hud/Panels" instance=ExtResource("8_auto")]
 visible = false
