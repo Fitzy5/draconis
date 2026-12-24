@@ -143,3 +143,35 @@ func test_scene_opened_alone_shows_a_preview_battle() -> void:
 	assert_not_null(view.state)
 	assert_not_null(view.state.get_active_stack())
 	assert_string_contains((view.get_node("Hud/Turn") as Label).text, "turn:")
+
+
+func test_a_wolf_stack_that_splits_shows_a_second_unit() -> void:
+	_open()
+	var wolves := _find(&"wolf", Ids.SIDE_ENEMY)
+	var bow := _find(&"bowman")
+	_pass_to(bow)
+	var before := _view.grid_view.unit_nodes.size()
+	assert_true(_view.battle_input.click_unit(wolves.unit_id))
+	assert_eq(_view.grid_view.unit_nodes.size(), before + 1)
+	var half := _state.stacks[_state.stacks.size()]
+	assert_eq([half.type.id, half.split_from], [&"wolf", wolves.unit_id])
+	assert_eq(_node(half).position, BattleGridView.tile_to_world(half.anchor))
+	assert_eq((_node(half).get_node("Visual/Badge") as Label3D).text, str(half.count))
+	assert_eq((_node(wolves).get_node("Visual/Badge") as Label3D).text, str(wolves.count))
+	assert_eq(_view.grid_view.unit_at_ray(_node(half).position + Vector3(0, 20, 0), Vector3.DOWN), half.unit_id,
+		"it can be clicked")
+	_view.grid_view.add_unit(half.unit_id)
+	assert_push_error("already on the grid")
+
+
+func test_losses_count_a_split_stack_once() -> void:
+	_open()
+	var swords := _find(&"swordsman")
+	swords.type = swords.type.duplicate()
+	swords.type.traits = [Ids.TRAIT_SPLIT] as Array[StringName]
+	_state.deal_damage(swords, swords.type.hp * 4)
+	_state.deal_damage(swords, swords.type.hp * 6)
+	var losses := _view.get_losses().losses
+	assert_eq([swords.count, _state.stacks[_state.stacks.size()].count], [7, 13], "24 - 4 = 20 -> 13 and 13")
+	assert_eq(losses[swords.unit_id], 4, "20 of the 24 are left")
+	assert_false(losses.has(_state.stacks.size()))

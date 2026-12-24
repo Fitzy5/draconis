@@ -48,7 +48,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `size` | int | footprint 1x1, 2x2 or 3x3 | 1, 2 or 3 |
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
 | `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
-| `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation` (`Ids.TRAITS`) | listed, no repeats |
+| `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
 | `ai_profile` | StringName | a label only: `BattleAI` goes by the shots a stack has left | empty or one of the AI profiles |
@@ -90,6 +90,12 @@ Portraits are 256x256 PNGs in `art/portraits/`, named after the id, and always r
 `Portraits.load_for(definition.portrait)`, which falls back to `generic.png`. The placeholders come from
 `python3 tools/make_portraits.py` (needs Pillow). It never overwrites a file that exists, so real art can
 replace any PNG; `--force` redraws them all. A new unit file needs a `portrait` line and a run of the script.
+
+`split` (the Wolf) is a passive: the first time the stack loses HP and survives, it becomes two stacks with
+`split_share` (0.66) of its creatures each, rounded, so 10 become 7 and 7. It needs `split_min_count` (2) creatures and
+a free tile touching it, otherwise it can still split on a later hit; neither half splits again. The new stack has the
+same buffs, debuffs and place in the turn order. After the battle the halves count as one stack again, at most the
+number it started with: extra creatures are never kept and give no extra gold or XP. All [PLACEHOLDER].
 
 Champions have count 1 and are never recruited (`gold_cost` 0, `weekly_growth` 0). The commander file holds the
 level-1 stat block (4b.4.5); its per-level gains are rules numbers.
@@ -218,7 +224,7 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
@@ -227,6 +233,7 @@ that added them:
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
+| Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |

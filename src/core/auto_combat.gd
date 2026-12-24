@@ -35,6 +35,7 @@ class Result:
 	var p_win: float = 0.0 ## The odds shown before the player confirmed.
 	var player_won: bool = false
 	## Battle unit id -> creatures lost, for every stack and champion (both sides) alive before, 0 included.
+	## A stack that split earlier in the battle is listed once, under its first id (BattleState.get_whole_stack).
 	var losses: Dictionary[int, int] = {}
 	var champion_hp_lost: Dictionary[int, int] = {} ## Battle unit id -> HP lost, for the same champions.
 	var commander_hp_lost: int = 0
@@ -120,17 +121,24 @@ static func resolve(battle: BattleState) -> Result:
 		var commander_hp := battle.stacks[battle.commander_unit_id].get_total_hp()
 		hp_lost[battle.commander_unit_id] = mini(roundi(fraction * commander_hp), commander_hp - 1)
 
+	var counts_before: Dictionary[int, int] = {}
+	for unit_id: int in battle.stacks:
+		var whole := battle.get_whole_stack(unit_id)
+		if unit_id != battle.commander_unit_id and whole.split_from == -1 and not whole.is_dead():
+			counts_before[unit_id] = whole.count
+
 	var unit_ids := hp_lost.keys()
 	unit_ids.sort()
 	for unit_id: int in unit_ids:
 		var stack := battle.stacks[unit_id]
-		var killed := _apply_loss(battle, stack, hp_lost[unit_id])
+		_apply_loss(battle, stack, hp_lost[unit_id])
 		if unit_id == battle.commander_unit_id:
 			result.commander_hp_lost = hp_lost[unit_id]
 			continue
-		result.losses[unit_id] = killed
 		if stack.type.kind == Ids.UNIT_KIND_CHAMPION:
 			result.champion_hp_lost[unit_id] = hp_lost[unit_id]
+	for unit_id: int in counts_before:
+		result.losses[unit_id] = counts_before[unit_id] - battle.get_whole_stack(unit_id).count
 	_end_battle(battle, winner)
 	return result
 
@@ -209,10 +217,10 @@ static func _next_creature_hp(stack: StackState, already_lost: int) -> int:
 
 # --- Ending the battle ----------------------------------------------------------------------
 
-## Takes the HP off the stack and reports it. Returns the creatures killed.
-static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> int:
+## Takes the HP off the stack and reports it.
+static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> void:
 	if amount <= 0:
-		return 0
+		return
 	var killed := stack.take_damage(amount)
 	_emit(battle, {"type": BattleState.EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": amount, "hp": stack.get_total_hp()})
 	if killed > 0:
@@ -221,7 +229,6 @@ static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> 
 		if battle.timeline.has_unit(stack.unit_id):
 			battle.timeline.remove_unit(stack.unit_id)
 		_emit(battle, {"type": BattleState.EVENT_WENT_DOWN, "unit_id": stack.unit_id})
-	return killed
 
 
 ## Leaves the battle as BattleState does after its last turn: nobody active, no effects, outcome set.

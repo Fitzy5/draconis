@@ -77,3 +77,12 @@ func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:
 	assert_eq([lines[1].text, lines[1].duration, lines[1].is_buff], ["Damage -20%", "1 more turn", false])
 	assert_eq([lines[2].text, lines[2].duration, lines[2].is_buff],
 		["Defend: DEF x%s" % String.num(_state.rules.defend_multiplier, 2), "until its next turn", true])
+
+
+func test_split_says_what_it_does_until_it_is_used() -> void:
+	var wolves := _find(&"wolf")
+	assert_eq(_value(wolves, "Traits").value, "Split")
+	assert_eq(_value(wolves, "Split").value, "when hit, 2 stacks of 66%")
+	_state.deal_damage(wolves, 1)
+	assert_eq(_value(wolves, "Split").value, "done")
+	assert_null(_value(_find(&"goblin"), "Split"))
