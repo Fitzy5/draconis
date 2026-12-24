@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"dragonscale_coats"
+display_name = "Dragonscale Coats"
+slot = &"army_item"
+tier = 3
+bonuses = Dictionary[StringName, int]({
+&"def": 5,
+&"hp_pct": 25
+})

@@ -1,20 +1,35 @@
 class_name GearData
 extends Resource
-## Definition of one gear item for the commander (ROADMAP 4c.5.4). One file per item in `data/gear/<id>.tres`.
+## Definition of one gear item (ROADMAP 4c.5.4, army items 4d.7). One file per item in `data/gear/<id>.tres`.
 ## Read-only at runtime; which items the player has and wears is GearState (owned by CommanderState).
-## Weapon, armor and relic change the commander; a banner changes one stat of every stack in the army.
+## Weapon, armor and relic change the commander; a banner changes one stat of every stack in the army; an army item is
+## worn by one stack or champion and raises the base stats of that one.
 
 @export var id: StringName ## Unique across data/gear, e.g. &"iron_sword". Saves, maps and dungeons refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
-@export var slot: StringName ## One of Ids.GEAR_SLOTS.
+@export var slot: StringName ## One of Ids.GEAR_SLOTS, or Ids.GEAR_ARMY_ITEM.
 @export var tier: int = 1 ## 1 to 3. Dungeon bosses give tier 3.
-## Stat -> flat bonus, above 0. Stats: Ids.GEAR_COMMANDER_STATS, or exactly one of Ids.GEAR_ARMY_STATS for a banner.
+## Stat -> flat bonus, above 0. Stats: Ids.GEAR_COMMANDER_STATS, exactly one of Ids.GEAR_ARMY_STATS for a banner,
+## or Ids.GEAR_ITEM_STATS for an army item.
 @export var bonuses: Dictionary[StringName, int] = {}
 
 
-## True when the bonus goes to the army's stacks and not to the commander.
+## True for a banner: the commander wears it and the bonus goes to every stack of the army.
 func is_for_army() -> bool:
 	return slot == Ids.GEAR_BANNER
+
+
+## True for an item worn by one stack or champion.
+func is_army_item() -> bool:
+	return slot == Ids.GEAR_ARMY_ITEM
+
+
+## True when this army item can be worn by units of this type: any creature or champion, but more range or shots
+## only help one that shoots.
+func fits_unit(type: UnitTypeData) -> bool:
+	if not is_army_item() or type == null or type.kind == Ids.UNIT_KIND_COMMANDER:
+		return false
+	return type.is_ranged() or (get_bonus(Ids.STAT_ATTACK_RANGE) == 0 and get_bonus(Ids.STAT_SHOTS) == 0)
 
 
 ## The bonus to one stat, 0 when the item does not change it.
@@ -29,15 +44,19 @@ func validate() -> PackedStringArray:
 		problems.append("id is empty")
 	if display_name.strip_edges().is_empty():
 		problems.append("display_name is empty")
-	if not Ids.GEAR_SLOTS.has(slot):
-		problems.append("slot '%s' is not one of %s" % [slot, Ids.GEAR_SLOTS])
+	if not Ids.GEAR_SLOTS.has(slot) and not is_army_item():
+		problems.append("slot '%s' is not one of %s" % [slot, Ids.GEAR_SLOTS + [Ids.GEAR_ARMY_ITEM]])
 	if tier < 1 or tier > 3:
 		problems.append("tier must be 1 to 3 (got %d)" % tier)
 	if bonuses.is_empty():
 		problems.append("bonuses is empty")
 	if is_for_army() and bonuses.size() > 1:
 		problems.append("a banner changes exactly one stat (got %d)" % bonuses.size())
-	var legal := Ids.GEAR_ARMY_STATS if is_for_army() else Ids.GEAR_COMMANDER_STATS
+	var legal := Ids.GEAR_COMMANDER_STATS
+	if is_for_army():
+		legal = Ids.GEAR_ARMY_STATS
+	elif is_army_item():
+		legal = Ids.GEAR_ITEM_STATS
 	for stat: StringName in bonuses:
 		if not legal.has(stat):
 			problems.append("bonuses: '%s' is not one of %s" % [stat, legal])

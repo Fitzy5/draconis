@@ -1,9 +1,10 @@
 class_name GearState
 extends RefCounted
-## The gear the player has found and which of it the commander wears (ROADMAP 4c.5.4). Owned by CommanderState
+## The gear the player has found, what the commander wears of it (ROADMAP 4c.5.4) and which army item each stack and
+## champion wears (4d.7). Owned by CommanderState
 ## (`commander.gear`), so whoever is handed the commander (battle setup, power rating, HUD) also has the gear.
 ## Saved as commander.gear. An item exists once per game: found again, it is not added twice.
-## The bag shown on the gear screen is get_bag(): owned and not worn.
+## The bag shown on the gear screen is get_bag(): what the commander could wear. Army items are in get_army_items().
 ## Change what is worn through CommanderState.equip_gear / unequip_gear, which also keep the commander's HP legal.
 ## Only outside battle: a battle takes its numbers from the gear when it is set up, except SP and KN, which it reads live.
 
@@ -11,6 +12,7 @@ const MODIFIER_SOURCE := &"gear" ## Source of the banner's modifiers on a StackS
 
 var owned: Array[GearData] = [] ## Every item found, worn ones included, in the order they were found.
 var equipped: Dictionary[StringName, GearData] = {} ## Slot (Ids.GEAR_SLOTS) -> the item worn there. An empty slot has no key.
+var army: Dictionary[StringName, GearData] = {} ## Unit type id -> the army item it wears. A unit without one has no key.
 
 
 func has_item(item_id: StringName) -> bool:
@@ -38,16 +40,21 @@ func get_equipped(slot: StringName) -> GearData:
 	return equipped.get(slot)
 
 
-## Owned items that are not worn, in the order they were found.
+## Owned items for the commander that are not worn, in the order they were found.
 func get_bag() -> Array[GearData]:
-	return owned.filter(func(item: GearData) -> bool: return get_equipped(item.slot) != item)
+	return owned.filter(func(item: GearData) -> bool: return not item.is_army_item() and get_equipped(item.slot) != item)
+
+
+## Owned army items, worn ones included, in the order they were found.
+func get_army_items() -> Array[GearData]:
+	return owned.filter(func(item: GearData) -> bool: return item.is_army_item())
 
 
 ## Wears an owned item in its slot; the item worn there before goes back to the bag. False (nothing changes) for
-## an item that is not owned or is already worn.
+## an item that is not owned, is already worn or is for the army.
 func equip(item_id: StringName) -> bool:
 	var item := find_item(item_id)
-	if item == null or get_equipped(item.slot) == item:
+	if item == null or item.is_army_item() or get_equipped(item.slot) == item:
 		return false
 	equipped[item.slot] = item
 	return true

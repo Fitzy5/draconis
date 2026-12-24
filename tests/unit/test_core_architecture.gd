@@ -27,7 +27,8 @@ const EXPECTED_CLASSES_V2: Array[String] = [
 ]
 
 ## Phase 3 classes (ROADMAP 4c, docs/architecture.md section 7), added in M15-T1.
-const EXPECTED_CLASSES_V3: Array[String] = ["GearData", "GearState", "RoadProgress"]
+const EXPECTED_CLASSES_V3: Array[String] = ["GearData", "GearState", "RoadProgress",
+	"EncounterData", "StoryBeatData", "PassiveData", "PassiveState"] # the last four: 4d, added in M22-T1
 
 
 ## Version 1 classes deleted in M14-T1 (docs/architecture.md 6.4): the six-hero battle and its data.

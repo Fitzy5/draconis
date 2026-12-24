@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"great_oak"
+title = "Fire under the great oak"
+text = "Cultists have piled dry wood around the oldest tree in the forest. An archer sits in its crown with three arrows left, and counts them aloud."
+closing_text = "\"We owe House Draconis nothing,\" says Wren of the Oakwardens. \"We will come for you, not for the name.\" Leo asks Wren not to say that in front of the others."
+stars = 2
+army = Dictionary[StringName, int]({
+&"cultist": 34,
+&"skeleton": 16
+})
+champions = Array[StringName]([&"archer"])
+faction = &"forest_people"

@@ -404,6 +404,17 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 		Ids.OBJECT_CARD_PICKUP:
 			if String(fields.get("card_id", "")) == "":
 				return "needs a 'card_id'"
+		Ids.OBJECT_ENCOUNTER:
+			return _check_texts(fields, ["encounter_id"])
+		Ids.OBJECT_LANDMARK:
+			return _check_texts(fields, ["landmark_id", "name", "text"])
+	return ""
+
+
+static func _check_texts(fields: Dictionary, keys: Array[String]) -> String:
+	for key in keys:
+		if typeof(fields.get(key)) not in [TYPE_STRING, TYPE_STRING_NAME] or String(fields[key]).strip_edges() == "":
+			return "needs a '%s'" % key
 	return ""
 
 

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"long_bows"
+display_name = "Long Bows"
+slot = &"army_item"
+tier = 2
+bonuses = Dictionary[StringName, int]({
+&"attack_range": 2,
+&"shots": 4
+})

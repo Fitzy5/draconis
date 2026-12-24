@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://src/core/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"wide_front"
+display_name = "Wide Front"
+description = "One more stack can be deployed"
+rarity = &"rare"
+max_times = 1
+effects = Dictionary[StringName, int]({
+&"stack_places": 1
+})

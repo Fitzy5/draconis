@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_company_chooses"
+title = "The Company chooses"
+text = "Captain Harl is gone, and so is the pay chest. In its place lies a coin with a red seal. Around the fire somebody says Leo's name, and then everybody does. \"I only want to bring my family home,\" says Leo. It is the right thing to say."
+order = 6
+trigger = &"region_entered"
+trigger_id = &"ash_mountains"

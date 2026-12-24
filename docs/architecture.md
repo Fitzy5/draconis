@@ -3,6 +3,7 @@
 This is the map of the game's code. It says what each core class does, who owns which state, and
 how scenes talk to the core. Later tasks keep it current when they change a public method or move state.
 Section 7 is the plan for phase 3 (M15 to M21): who owns the new state and which task fills in which part.
+Section 8 is the same for phase 4 (M22): the story of act 1, encounters, passives and army items.
 Sections 1 to 5 describe the game as it runs today. Section 6 records how phase 2 replaced the first battle
 system and what was removed (M14-T1).
 
@@ -41,8 +42,9 @@ src/scenes/ (Nodes)          draw state, play animations, turn input into action
 | Owned cards, the equipped list, which champion a card is slotted on | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
 | Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | |
 | Map, party position (float), stamina, day, Gold/Food/Wood, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
-| Gear found and worn | `CommanderState.gear` (`GearState`) | Yes | Section 7. |
-| Dungeons cleared, battles won, game won | `GameState.progress` (`RoadProgress`) | Yes | Section 7. |
+| Gear found, what the commander and each army unit wear | `CommanderState.gear` (`GearState`) | Yes | Sections 7 and 8. |
+| Permanent passives found | `CommanderState.passives` (`PassiveState`) | Yes | Section 8. |
+| Dungeons cleared, battles won, game won, friendly factions, story moments shown | `GameState.progress` (`RoadProgress`) | Yes | Sections 7 and 8. |
 | Region of each tile, region names | `OverworldState.regions`, `region_names` | No | Rebuilt from the map file, like the terrain. |
 | Overworld cost field and paths | `OverworldState.nav` (`OverworldNav`) | No | Rebuilt from the map. |
 | Current dungeon, first-person position, defeated encounters | `GameState.dungeon` (`DungeonState`) | Yes | `null` while on the overworld. |
@@ -79,7 +81,7 @@ Two rules keep this simple:
 | `CardData` | `card_data.gd` | `EffectData` plus the energy `cost`, `tier` and `rarity`. |
 | `AbilityData` | `ability_data.gd` | `EffectData` for a unit ability (no cost; draw not allowed), plus `uses_per_battle` and `per_creature`. Units list theirs in `UnitTypeData.abilities`. |
 | `DataCatalog` | `data_catalog.gd` | Loads every `.tres` in a folder, checks the type and `validate()`, indexes by id, reports bad files in `errors` instead of crashing. |
-| `Content` | `content.gd` | Rules plus the `cards`, `units` and `gear` catalogs. `Content.load_default()` reads `res://data`; `load_from(rules_path, cards_dir, units_dir, gear_dir)` reads other folders. Never saved. |
+| `Content` | `content.gd` | Rules plus the `cards`, `units`, `gear`, `encounters`, `story` and `passives` catalogs. `Content.load_default()` reads `res://data`; `load_from(rules_path, cards_dir, ...)` reads other folders. Never saved. |
 | `Portraits` | `portraits.gd` | Loads a unit's portrait PNG, or the generic one when it is missing. |
 | `ActionResult` | `action_result.gd` | Return value of every state-changing call: `ok`, `error` (an `ERR_` id) and `events`. A failed action changes nothing. |
 | `CombatAction` | `combat_action.gd` | A request for `BattleState.apply_action`: `move`, `attack`, `ability` (id plus a target unit or tile), `defend` or `wait`. |
@@ -430,3 +432,41 @@ After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time
 | M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |
 
 M17-T1 follows M16-T1 and may overlap with M17-T3: they meet only in `game_state.gd`, in different functions.
+
+## 8. Phase 4: the story of act 1 (M22)
+
+Set up by M22-T1 for ROADMAP 4d: the data formats, the files and the saved fields. Until the tasks below fill the parts in,
+nothing changes in play. Formats are in `data/README.md`.
+
+### 8.1 New state: one owner each
+
+| State | Owner | Save block | Used by |
+|---|---|---|---|
+| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules), M22-T8 (screen) |
+| Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
+| Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
+| Story moments shown | `GameState.progress.seen_beats` | `progress.seen_beats` | M22-T4 (when), M22-T7 (panel) |
+| Encounters and landmarks on the map | `OverworldState.objects` | `overworld.objects` (as before) | M22-T2 (fight), M22-T5 (models), M22-T9 (map) |
+
+A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
+with none found. The save stays version 2 until M22-T9.
+
+### 8.2 Classes
+
+| Class | File | What it is |
+|---|---|---|
+| `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
+| `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. M22-T4 decides when it is due. |
+| `PassiveData` | `passive_data.gd` | Read-only passive (4d.6): `rarity`, `max_times`, `effects` (`Ids.PASSIVE_EFFECTS` → amount). |
+| `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. M22-T3 reads `get_bonus` where each number is used. |
+
+- `GearData` has a fifth kind of slot, `army_item` (4d.7): `is_army_item()`, `fits_unit(type)`. `Ids.GEAR_SLOTS` stays the
+  commander's four. `GearState.get_bag()` and `equip` leave army items out, so the Gear screen never offers them;
+  `get_army_items()` lists them. Putting one on a unit is M22-T3.
+- `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
+- `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.
+- `OverworldView`, `ModelLibrary` and the HUD tooltip do not know the object types `encounter` and `landmark` yet (M22-T5, M22-T7),
+  so none may be put on a map before that.
+- Ids of factions say who they are, not what they are called: names may still change.
+- `war_band` (effect `hero_places`) is the "hero size" passive. The three limits it works within (places at the start, at
+  most, and at most in a dungeon) are rules numbers that M22-T3 adds with the rule.

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"war_drum"
+display_name = "War Drum"
+slot = &"army_item"
+tier = 2
+bonuses = Dictionary[StringName, int]({
+&"ini": 2
+})

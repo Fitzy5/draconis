@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"uncles_stand"
+title = "The oak and the red banners"
+text = "Soldiers with red banners have caught an old knight against a fallen oak. He uses the ground exactly as he once taught Leo to use it."
+closing_text = "\"You left your left side open,\" says Bastian Draconis, and embraces his nephew. Leo lets him."
+stars = 2
+army = Dictionary[StringName, int]({
+&"swordsman": 22,
+&"bowman": 24
+})
+champions = Array[StringName]([&"knight"])

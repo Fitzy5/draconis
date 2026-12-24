@@ -11,6 +11,9 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `cards/` | card type | `CardData` |
 | `abilities/` | unit ability | `AbilityData` |
 | `gear/` | gear item | `GearData` |
+| `encounters/` | encounter on the road | `EncounterData` |
+| `story/` | story moment | `StoryBeatData` |
+| `passives/` | permanent passive | `PassiveData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
@@ -245,13 +248,13 @@ that added them:
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
-The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
+The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier, and the army's 12 items (4d.7). All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `slot` | StringName | `weapon`, `armor`, `banner` or `relic` | listed |
+| `slot` | StringName | `weapon`, `armor`, `banner`, `relic` or `army_item` | listed |
 | `tier` | int | dungeon bosses give tier 3 | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
@@ -261,6 +264,52 @@ which limits nothing with one spell per turn.
 
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
+
+An `army_item` is worn by one creature stack or champion and may change several of `hp_pct` (percent of one creature's HP), `atk`,
+`def`, `ini`, `mov`, `attack_range` and `shots`. One with `attack_range` or `shots` fits only units that shoot. Tier 1:
+`sharpened_blades`, `oak_shields`, `padded_coats`, `light_boots`; tier 2: `forged_weapons`, `steel_shields`, `field_kits`,
+`war_drum`, `long_bows`; tier 3: `dragonscale_coats`, `runed_weapons`, `wind_cloaks`.
+
+## Encounters: `EncounterData` (`data/encounters/*.tres`)
+
+The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `title`, `text`, `closing_text` | String | the panel before the fight, and the text after the win | not empty |
+| `stars` | int | how tough it is, and the tier of its reward | 1 to 3 |
+| `army` | Dictionary[StringName, int] | creature id -> count | not empty, creatures, each at least 1 |
+| `champions` | Array[StringName] | the first one not in the army joins after the win | champions, no repeats |
+| `champion_closing_texts` | Dictionary[StringName, String] | closing text when that champion joins, instead of `closing_text` | only its `champions` |
+| `faction` | StringName | becomes a friend after the win | empty, `forest_people`, `marsh_people` or `miners` |
+
+Region and place are not in the file: a map object of type `encounter` says where it stands.
+
+## Story moments: `StoryBeatData` (`data/story/*.tres`)
+
+The 9 moments of ROADMAP 4d.3: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
+
+| `trigger` | `trigger_id` |
+|---|---|
+| `new_game`, `castle_taken` | empty |
+| `dungeon_cleared` | dungeon id |
+| `guard_beaten` | the `guard` name of an enemy group |
+| `region_entered` (first time) | region id |
+
+**Texts** (encounters, story moments, landmarks) are plain text without markup; an empty line starts a new paragraph. They
+tell what people do and say. Names of people and places are written out in them and are not final: to change one, replace
+it in `data/encounters/` and `data/story/`. No id depends on it.
+
+## Passives: `PassiveData` (`data/passives/*.tres`)
+
+The permanent passives of ROADMAP 4d.6: `id`, `display_name`, `description` (what the player reads; keep it in step with
+`effects`), `rarity` (`common` or `rare`), `max_times` (how often it can be found) and `effects` (effect -> amount, above 0).
+
+Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "Hero" is the commander and the champions, "army"
+every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stamina` (a day), `xp_pct`,
+`gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
+that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
 
 ## Visuals: `data/visuals/`
 
@@ -336,7 +385,9 @@ Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
 group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
-`gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle).
+`gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
+`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at). The last two
+are not on a map yet (M22-T9).
 
 An `enemy_group` that guards a narrow pass may add `guard` (its name, `"g1"`), and on the last stretch `stretch`: 1 for the
 first guard, then 2, 3, 4. The castle opens when no group with a `stretch` is left (ROADMAP 4c.4).

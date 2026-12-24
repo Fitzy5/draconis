@@ -1,7 +1,7 @@
 class_name RoadProgress
 extends RefCounted
 ## What the player has achieved on the road to the red castle (ROADMAP 4c.5.1) that the map does not show by
-## itself: dungeons cleared for good, battles won and the game won. Owned by GameState (`progress`), saved as
+## itself: dungeons cleared for good, battles won, the game won, friendly factions and story moments shown (4d.3). Owned by GameState (`progress`), saved as
 ## "progress". Only GameState changes it (apply_battle_result).
 ##
 ## Beaten guards are not kept here: a beaten group leaves OverworldState.objects, which is saved. So "how far along
@@ -17,6 +17,8 @@ const GOAL_WON := &"won"
 var cleared_dungeons: Array[StringName] = [] ## Dungeon ids whose boss is beaten, in the order it happened.
 var battles_won: int = 0 ## Played or auto-resolved, the final battle included. For the victory screen.
 var won: bool = false ## The red castle has fallen. Never goes back to false.
+var factions: Array[StringName] = [] ## Friendly factions (Ids.FACTIONS), in the order they were won over.
+var seen_beats: Array[StringName] = [] ## Ids of the story moments already shown, in that order.
 
 
 func is_dungeon_cleared(dungeon_id: StringName) -> bool:
@@ -28,6 +30,22 @@ func mark_dungeon_cleared(dungeon_id: StringName) -> bool:
 	if dungeon_id == &"" or is_dungeon_cleared(dungeon_id):
 		return false
 	cleared_dungeons.append(dungeon_id)
+	return true
+
+
+## Records a new friendly faction. False (nothing changes) when it is unknown or already a friend.
+func add_faction(faction_id: StringName) -> bool:
+	if not Ids.FACTIONS.has(faction_id) or factions.has(faction_id):
+		return false
+	factions.append(faction_id)
+	return true
+
+
+## Records a story moment as shown. True only the first time.
+func mark_beat_seen(beat_id: StringName) -> bool:
+	if beat_id == &"" or seen_beats.has(beat_id):
+		return false
+	seen_beats.append(beat_id)
 	return true
 
 
