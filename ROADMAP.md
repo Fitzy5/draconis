@@ -1203,24 +1203,69 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 
 #### M18: Battle and dungeon graphics
 
-- **M18-T1: Animated units in battle**
-  - Files: `src/scenes/combat/grid_view.gd`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_unit_animation.gd`
-  - Acceptance: in the running game, units idle, walk, attack, get hit and die with their model's animations; they
-    face their target; the stack count stays readable; name labels show only on hover. A battle never waits forever on
-    an animation (test plays one with animations missing).
-  - Model: Sonnet 5.6 / medium. Deps: M15-T2, M15-T3.
+- **M18-T5: Battle playback queue**
+  - Goal: The rules finish an order at once, so today the walk, the shot, the damage number and the death all start
+    together. Add a queue that plays the battle's events one after another, following 4c.9.
+  - Files: `src/scenes/combat/battle_playback.gd`, `src/scenes/combat/battle_view.gd`,
+    `src/scenes/combat/battle_grid_view.gd`, `data/visuals/battle_timing.tres`, `tests/scene/test_battle_playback.gd`
+  - Acceptance: a scene test gives one melee order and finds the steps in this order: walk, strike, hit with its damage
+    number, retaliation, death. Stack counts and HP on the field change at the hit, not before. Player input and the
+    next enemy order wait for the queue. Every step has a time limit, so a missing animation never stops a battle
+    (tested). With `animate` off everything still snaps, and a seeded battle ends in the same state with it on or off.
+    Auto combat, leaving the battle and closing the scene in the middle of a step leave no nodes and no errors. All
+    times are in `data/visuals/`. Works with the capsules, before the models are in.
+  - Model: **Opus 5.6 / high**. Deps: M14-T1.
+- **M18-T1: Animated units and army movement**
+  - Files: `src/scenes/combat/battle_grid_view.gd`, `src/scenes/combat/unit_visual.gd`, `data/visuals/*.tres`,
+    `tests/scene/test_unit_animation.gd`
+  - Acceptance: in the running game, every unit idles, walks or flies, gets hit and dies as in 4c.9. A walking unit
+    follows its path tile by tile, turns into each bend, and its steps match its speed (no sliding). Flying units lift
+    off, cross over obstacles and land. Units face their target, then turn back to the enemy side. The stack count
+    stays readable during a move; name labels show only on hover. A test plays every id in `data/units/`, and one unit
+    with its animations missing.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T5, M15-T2, M15-T3.
+- **M18-T6: Physical attacks and projectiles**
+  - Files: `src/scenes/combat/effects/projectile.*`, `src/scenes/combat/effects/hit_*.tscn`,
+    `src/scenes/combat/unit_visual.gd`, `data/visuals/*.tres`, `tests/scene/test_physical_attacks.gd`
+  - Acceptance: every unit in `data/units/` attacks as in the 4c.9 table; the damage number appears when the weapon or
+    projectile lands, not when the swing starts. The yellow ball of M11-T4 is gone: Bowman and Archer shoot an arrow
+    that points along its curve. A shooter with an enemy next to it, or out of shots, uses the same rules as now and
+    shows the matching attack. Retaliation, a critical hit and a Hydra hitting several units each look different from a
+    normal hit. The projectile is one reusable scene set up from data, so M18-T3 only adds looks.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T1.
 - **M18-T2: Battlefields that match the place**
   - Files: `src/scenes/combat/arena_*.tscn`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_arenas.gd`
   - Acceptance: 5 region looks, 2 dungeon looks and the red castle's courtyard, chosen by where the battle starts;
     scenery stays off the grid and never hides a unit at the default camera; the grid is a thin overlay, not coloured
     blocks.
   - Model: Sonnet 5.6 / medium. Deps: M18-T1, M16-T2.
-- **M18-T3: Spell and hit effects**
-  - Files: `src/scenes/combat/effects/`, `src/scenes/combat/combat_view.gd`, `tests/scene/test_battle_effects.gd`
-  - Acceptance: every card and ability shows an effect by type (fire, lightning, heal, buff, debuff, arrows); damage
-    and creatures lost float over the target; every effect cleans itself up (test plays all cards and finds no
-    leftover nodes).
-  - Model: Sonnet 5.6 / medium. Deps: M18-T1.
+- **M18-T3: Magic projectiles and spell effects**
+  - Files: `src/scenes/combat/effects/`, `src/scenes/combat/battle_view.gd`, `data/visuals/*.tres`,
+    `tests/scene/test_battle_effects.gd`
+  - Acceptance: every card and ability has its look from the 4c.9 table, linked by id in `data/visuals/`; a test fails
+    if a card or ability in `data/` has none. The caster (commander, champion or stack) plays a cast animation and the
+    spell leaves from it. The magic shots of Battle Mage, Mage, Cultist, Storm Shaman and Shaman use fire or lightning
+    projectiles, by the unit's damage type. Damage, healing and creatures lost or brought back float over the target.
+    Every effect cleans itself up (test plays all cards and abilities and finds no leftover nodes).
+  - Model: Sonnet 5.6 / medium. Deps: M18-T6.
+- **M18-T7: Buffs and debuffs you can see**
+  - Files: `src/scenes/combat/effects/status_*.tscn`, `src/scenes/combat/unit_visual.gd`, `data/visuals/*.tres`,
+    `tests/scene/test_status_visuals.gd`
+  - Acceptance: a buff or debuff plays once when it lands and then stays visible on the unit, as in 4c.9, until the
+    rules remove it. Scene tests: each status appears on `status_added` and goes on `status_removed`, on death and at the
+    end of the battle; playing the same card again does not double it; Stall's marker goes when the unit takes its turn.
+    Hovering a unit lists its effects with the turns left. A unit with four effects still shows its count clearly. Buffs
+    and debuffs differ by shape and direction, not only by colour.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T3.
+- **M18-T8: Battle pace and full animation check**
+  - Files: `src/scenes/combat/battle_playback.gd`, `src/scenes/ui/combat_hud.gd`, `data/visuals/battle_timing.tres`,
+    `tests/scene/test_battle_pace.gd`
+  - Acceptance: a 1x / 2x button in the battle HUD speeds up all animations, and a click on the field skips the rest of
+    the current one [PROPOSAL]. At 1x a melee order without the walk takes at most 1.5 s, a spell at most 2 s and an
+    enemy turn at most 4 s. A test plays a whole seeded battle at 1x, 2x and skipped, with the same final state. In the
+    running game, the biggest battle meets the 4c.7 frame and draw call goal with every effect active. The PR has a
+    short clip or screenshots of each unit's attack, each card and each status.
+  - Model: Sonnet 5.6 / medium. Deps: M18-T7, M20-T4.
 - **M18-T4: Dungeons that look like dungeons**
   - Files: `src/scenes/dungeon/dungeon_view.gd`, `src/scenes/dungeon/encounter_trigger.gd`,
     `tests/scene/test_dungeon_look.gd`
@@ -1243,7 +1288,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its boss → forest route:
     chest and gear → walk home and recruit → dungeon 2 and its boss → last stretch → save and load → final battle →
     victory screen → main menu. The PR has a screenshot of each step.
-  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T3, M18-T4, M20-T6.
+  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T4, M18-T8, M20-T6.
 
 #### M20: UI overhaul (floating menus)
 
@@ -1287,7 +1332,7 @@ built once, in the new style. The rest of M20 restyles what already exists and e
     screenshot of every screen is in the PR.
   - Model: Sonnet 5.6 / medium. Deps: M20-T2, M20-T3, M20-T4, M20-T5, M17-T4, M17-T5.
 
-23 tasks: 6 Opus, 17 Sonnet. After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+27 tasks: 7 Opus, 20 Sonnet (M18-T5 to T8 were added on 2026-12-24). After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
 
 ### 4c.8 UI rules: simple floating menus
 
@@ -1316,6 +1361,79 @@ camilo asked for a simple UI with floating menus (2026-12-23). The details are C
  | [Menu]                 [Day 3: End Day] |    |                                         |
  +-----------------------------------------+    +-----------------------------------------+
 ```
+
+### 4c.9 Battle animation rules
+
+camilo asked for an overhaul on 2026-12-24: animations and projectiles for physical and magic attacks, visible debuff
+effects, and army movement. The looks below are Claude's choice `[PLACEHOLDER]`. Built in this order: M18-T5, T1, T6, T3,
+T7, T8.
+
+- **Only a show:** the rules decide everything first; animations never change a result.
+- **One thing at a time:** walk, then attack, then hit and number, then retaliation, then death. A spell on several
+  units hits them all together; Chain Lightning jumps from one to the next.
+- **One model per stack**, as now; the badge shows how many creatures it stands for.
+- **Clips** come from the free KayKit pack (names below) and the animals and dragon packs. Bear, griffin and hydra have
+  no clips, so they move by code: lean, hop, lunge, fall over. Projectiles and effects are simple shapes and Godot
+  particles, so no new asset packs are needed.
+
+**Movement**
+
+| Units | How they move |
+|---|---|
+| People and skeletons | `Walking_A`; `Running_A` for Rogue and Skirmisher; `Skeletons_Walking` for Skeleton |
+| Commander | On the horse, with the horse's walk clip |
+| Wolf | Its own walk clip |
+| Cave Bear, Hydra | Heavy steps by code: a sway and a small bounce |
+| Griffin, Dragon | Lift off, fly in an arc over obstacles, land; the dragon hovers with its flying clip |
+
+**Attacks**
+
+| Units | Animation | What reaches the target |
+|---|---|---|
+| Swordsman, Knight | `Melee_1H_Attack_Slice_Diagonal` | Sword slash arc, sparks |
+| Skirmisher, Rogue | `Melee_Dualwield_Attack_Stab` | Two quick slashes |
+| Goblin, Skeleton, Acolyte, Cleric | `Melee_1H_Attack_Chop` | Slash or thud, small dust |
+| Commander | The horse lunges, the rider swings | Sword slash arc |
+| Bowman, Archer | `Ranged_Bow_Draw`, then `Ranged_Bow_Release` | Arrow on a curve |
+| Battle Mage, Mage, Cultist | `Ranged_Magic_Shoot` | Fire ball with a trail, small burst |
+| Storm Shaman, Shaman | `Ranged_Magic_Shoot` | Lightning bolt, sparks |
+| Wolf, Dragon | Their own attack clip | Bite marks; a fire burst for the dragon |
+| Cave Bear, Griffin, Hydra | A lunge by code | Claw marks; the hydra strikes every adjacent enemy |
+| A shooter in melee | `Melee_1H_Attack_Chop` | Small thud |
+
+Everyone with KayKit clips: hit `Hit_A`, death `Death_A` (`Skeletons_Death` for Skeleton), Defend `Melee_Blocking`,
+casting `Ranged_Magic_Spellcasting`.
+
+**Cards and abilities**
+
+| Card or ability | Look |
+|---|---|
+| Fire Bolt, Ember | Fire ball from the caster, burst on the target |
+| Firestorm | Fire rain over the 3x3 square |
+| Fire Breath | Cone of fire from the dragon to the 3x3 square |
+| Chain Lightning | Bolt from the caster that jumps to the next targets |
+| Call Lightning | Bolt from the sky |
+| Rain of Arrows, Volley | Arrows falling on every enemy |
+| Mend, Prayer (both sizes) | Green light rising; creatures brought back pop into the count |
+| Quick Draw | A flash on the caster and the hand |
+| Ambush Orders | Gold streak around the unit |
+
+**Buffs and debuffs**: buffs rise and are warm or bright; debuffs sink and are dark or cold.
+
+| Effect | Stays on the unit while active |
+|---|---|
+| Battle Cry (ATK up) | Red-gold glow on the weapon side, rising sparks |
+| Iron Hide, Shield Wall (both sizes), Defend | Shield shapes circling; one shield in front for Defend |
+| Haste, Forced March (INI up) | Yellow wind lines, a faster idle |
+| Rally (MOV up) | Green wind at the feet |
+| Battle Hymn (damage up) | Gold ring on the ground |
+| Weaken (ATK down) | Purple smoke sinking, drooping blade icon |
+| Sunder (DEF down) | Cracked shield icon, falling chips |
+| Slow (INI down) | Blue frost at the feet, a slower idle |
+| Static (INI down) | Small sparks crawling over the unit |
+| Dread (damage down) | Dark ring on the ground |
+| Stall (pushed back a turn) | Hourglass over the unit until its next turn |
+
 
 ---
 
