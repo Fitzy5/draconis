@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.8")
 GameManager="*res://src/autoload/game_manager.gd"
 SceneRouter="*res://src/autoload/scene_router.gd"
 PauseMenu="*res://src/scenes/ui/pause_menu.tscn"
+LevelUpMenu="*res://src/scenes/ui/level_up_menu.tscn"
 
 [display]
 
