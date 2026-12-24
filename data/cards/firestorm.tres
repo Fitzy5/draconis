@@ -9,6 +9,7 @@ display_name = "Firestorm"
 description = "Deal 8 fire damage, plus 3 per Spell Power, to everyone in a 3x3 square. Friends too."
 cost = 3
 tier = 3
+rarity = &"rare"
 effect = &"damage"
 target = &"area"
 amount = 8

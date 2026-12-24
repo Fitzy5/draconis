@@ -24,6 +24,8 @@ extends RefCounted
 ## v2 battle handoff (M10-T3, used by the scenes from M11-T2): begin_battle() -> BattleState.Setup from the army,
 ## the champions and the commander; apply_battle_result() writes a BattleState.Result back. Same pending_encounter,
 ## loot cards and removal of the enemy group as v1. `army` and `commander` are saved; `party` stays for v1.
+## A victory also gives the commander XP; each level reached leaves a card offer in commander.pending_offers (saved)
+## until choose_offer() picks from it (M12-T1).
 ## `recruiting` (M12-T3) is the stock of creatures at the base, saved too.
 
 enum Location { OVERWORLD, DUNGEON }
@@ -51,6 +53,8 @@ const DEFAULT_MAP_PATH := "res://data/maps/overworld_01.json"
 class Loot:
 	extends RefCounted
 	var gold: int = 0
+	var xp: int = 0 ## v2 battles only (M12-T1).
+	var levels_gained: int = 0 ## Levels that XP gave the commander; each one left an offer to pick from.
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
 
@@ -360,7 +364,8 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 ## left (top creature healed; 0 = the stack is gone from the army) and every deployed champion its HP, at least
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
 ## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
-## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group, as in v1.
+## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group, as in v1; then the commander's XP for the
+## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1).
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -387,8 +392,16 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 			beaten_cost += enemy.type.gold_cost * enemy.start_count
 		loot.gold = roundi(content.rules.battle_gold_fraction * beaten_cost)
 		_collect_victory(loot, content, content.cards.get_ids())
+		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules)
+		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules)
 	pending_encounter.clear()
 	return loot
+
+
+## Picks one card of the commander's oldest level-up offer (commander.get_offer()): it joins the collection,
+## equipped, and that offer is gone. False (nothing changes) when the card is not in the offer.
+func choose_offer(card_id: StringName) -> bool:
+	return HeroProgression.choose_offer(commander, card_id, collection)
 
 
 ## True while a battle has been begun and not yet applied or cancelled (saving is refused then).
