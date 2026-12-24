@@ -177,6 +177,8 @@ func _announce_region() -> void:
 	var region := view.get_marker_region_name()
 	if region == _region_name:
 		return
+	if region != "" and _region_name != "":
+		Audio.play(&"region_enter")
 	_region_name = region
 	if _banner_tween != null:
 		_banner_tween.kill()
@@ -352,7 +354,9 @@ func _on_end_day_pressed() -> void:
 	var result := view.end_day()
 	if not result.ok:
 		show_message("Cannot end the day")
+		Audio.play(&"error")
 		return
+	Audio.play(&"end_day")
 	show_message(describe_day_events(result.events))
 
 

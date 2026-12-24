@@ -33,6 +33,9 @@ signal day_started(day: int)
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const NO_POINT := Vector2(-1.0, -1.0) ## Returned by point_at_screen when the map is not hit.
 const STEP_SECONDS := 0.18 ## How long the party marker takes for one world unit.
+const STEP_SOUND_EVERY := 1.2 ## World units walked from one step sound to the next.
+## Ground with a step sound of its own; every other ground sounds like grass.
+const STEP_SOUNDS: Dictionary[StringName, StringName] = {&"road": &"step_road", &"swamp": &"step_mud"}
 const WALK_SAMPLE := 0.25 ## The walk and the path line follow the ground in pieces at most this long.
 const PATH_WIDTH := 0.16
 
@@ -70,6 +73,7 @@ var _object_nodes: Dictionary[int, Node3D] = {}
 var _party_marker: Node3D
 var _rider: Node3D ## Child of the marker: bobs and turns while walking; the marker only moves.
 var _walk_time := 0.0
+var _since_step := 0.0 ## World units walked since the last step sound.
 var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
@@ -271,9 +275,20 @@ func _process(delta: float) -> void:
 		var step := _party_marker.position - _last_marker_pos
 		if Vector2(step.x, step.z).length_squared() > 0.000001:
 			_rider.rotation.y = atan2(step.x, step.z)
+		_sound_step(Vector2(step.x, step.z).length())
 	else:
 		_rider.position.y = 0.0
 	_last_marker_pos = _party_marker.position
+
+
+## A step on the ground under the party, each time it has walked far enough.
+func _sound_step(walked: float) -> void:
+	_since_step += walked
+	if _since_step < STEP_SOUND_EVERY:
+		return
+	_since_step = 0.0
+	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
+	Audio.play(STEP_SOUNDS.get(state.terrain.get(tile, &""), &"step_grass"))
 
 
 ## Walks the party marker along the path of a move's party_moved event and makes the camera follow it.
@@ -288,10 +303,15 @@ func play_events(events: Array[Dictionary]) -> void:
 	var reached_base := -1
 	var reached_find := -1
 	var reached_castle := -1
+	var arrival_sounds: Array[StringName] = [] ## Heard when the walk ends.
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_PARTY_MOVED:
 				path = event["path"]
+			OverworldState.EVENT_RESOURCE_COLLECTED:
+				arrival_sounds.append(StringName("pickup_%s" % event["resource"]))
+			OverworldState.EVENT_MOVE_STOPPED:
+				arrival_sounds.append(&"out_of_stamina")
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 				reached_group = event["object_id"]
 			OverworldState.EVENT_OBJECT_REACHED:
@@ -314,6 +334,8 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i]),
 				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
+		for id in arrival_sounds:
+			_move_tween.finished.connect(Audio.play.bind(id))
 		if reached_group != -1:
 			_arriving = true
 			_move_tween.finished.connect(func() -> void:

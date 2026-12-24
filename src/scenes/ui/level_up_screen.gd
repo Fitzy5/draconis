@@ -24,6 +24,7 @@ func open(new_game: GameState, new_content: Content) -> void:
 		return
 	_show_offer()
 	open_panel()
+	Audio.play(&"level_up")
 
 
 ## The button of a card in the shown offer, or null.
@@ -70,6 +71,8 @@ func _make_card(card_id: StringName) -> Button:
 	var button := Button.new()
 	button.name = "Card_%s" % card_id
 	button.custom_minimum_size = CARD_SIZE
+	button.set_meta(UiSounds.HOVER_META, &"card_hover")
+	button.set_meta(UiSounds.CLICK_META, &"card_gained")
 	button.focus_mode = Control.FOCUS_NONE # a key held over from the battle must not pick a card
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# The same card look as the Cards and army panels (M20-T5), filling the button.
