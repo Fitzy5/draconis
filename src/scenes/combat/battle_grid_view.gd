@@ -47,6 +47,14 @@ const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## Retaliation: the word and the nu
 const FLOAT_FONT_SIZE := 128
 const CRIT_FONT_SIZE := 190
 const CRIT_EFFECT_SCALE := 1.5
+const CREATURES_FONT_SIZE := 96
+const CREATURES_LIFT := 0.9 ## The count of creatures lost or brought back floats this far above the HP number.
+const CAST_WINDUP := 0.35 ## Seconds of the cast animation before the spell leaves.
+const CAST_CLIP_SECONDS := 0.9 ## A longer cast clip is sped up.
+const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
+const FALL_SECONDS := 0.4 ## Fire or arrows coming down.
+const SKY := Vector3(1.6, 7.0, 0.5) ## Where they come from, above and beside what they hit.
+const ARROWS_PER_UNIT := 4
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
@@ -547,8 +555,131 @@ func play_heal(unit_id: int, seconds: float) -> Tween:
 	return _play_scale(unit_id, HEAL_SCALE, seconds)
 
 
-func play_cast(unit_id: int, seconds: float) -> Tween:
-	return _play_scale(unit_id, CAST_SCALE, seconds)
+## A creature count lost (negative) or brought back, over the unit; one brought back also pops its badge.
+func show_creatures(unit_id: int, change: int) -> void:
+	show_floating_text(unit_id, "+%d back" % change if change > 0 else "%d lost" % -change,
+		HEAL_COLOR if change > 0 else BADGE_COLOR, CREATURES_FONT_SIZE, CREATURES_LIFT)
+	if change > 0:
+		_pop_badge(unit_id)
+
+
+# --- Spells ---------------------------------------------------------------------------------
+
+## A card or ability (M18-T3): the caster plays its cast animation, then the spell leaves as `look` says. `targets`
+## may still be empty now; it is read when the spell leaves. The tween ends when the spell has arrived.
+func play_spell(caster_id: int, look: SpellLook, targets: Array[int], target_id: int, target_tile: Vector2i,
+		area_size: int, seconds: float) -> Tween:
+	if not unit_nodes.has(caster_id):
+		return null
+	if look == null:
+		return _play_scale(caster_id, CAST_SCALE, seconds)
+	var tween := _new_pose(caster_id)
+	var model := get_model(caster_id)
+	var clip := UnitLook.CLIP_CAST if model.has_clip(UnitLook.CLIP_CAST) else UnitLook.CLIP_ATTACK
+	if model.has_clip(clip):
+		model.play(clip, maxf(1.0, model.clip_length(clip) / CAST_CLIP_SECONDS))
+	else:
+		var body := unit_nodes[caster_id].get_node("Visual/Body") as Node3D
+		tween.tween_property(body, "scale", CAST_SCALE, CAST_WINDUP * 0.6)
+		tween.tween_property(body, "scale", Vector3.ONE, CAST_WINDUP * 0.4)
+	var aim := Vector3.INF
+	if target_tile != BattleCards.NO_TILE:
+		aim = tile_to_world(target_tile)
+	elif target_id != NO_UNIT and target_id != caster_id and unit_nodes.has(target_id):
+		aim = unit_nodes[target_id].position
+	if aim != Vector3.INF:
+		_turn(caster_id, _yaw_towards(unit_nodes[caster_id].position, aim))
+	_spawn_spell_effect("res://src/scenes/combat/effects/spell_flash.tscn", _chest(caster_id), look.color, 0.6)
+	var wait := timing.flight_max
+	if look.delivery == SpellLook.DELIVERY_TARGET or look.delivery == SpellLook.DELIVERY_CASTER:
+		wait = 0.25
+	if tween.is_valid() and model.has_clip(clip):
+		tween.tween_interval(CAST_WINDUP)
+	else:
+		tween.tween_interval(0.0)
+	tween.tween_callback(_deliver.bind(caster_id, look, targets, target_id, target_tile, area_size))
+	tween.tween_interval(wait + CHAIN_GAP * 2.0)
+	tween.finished.connect(func() -> void: _turn(caster_id, home_yaw(caster_id)))
+	return tween
+
+
+## Sends the spell on its way. Everything it spawns frees itself.
+func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: int, target_tile: Vector2i,
+		area_size: int) -> void:
+	var hit: Array[int] = targets.duplicate()
+	if hit.is_empty() and unit_nodes.has(target_id):
+		hit = [target_id]
+	var shot := Visuals.shared().projectiles.get_by_id(look.projectile) as ProjectileLook
+	var from := _chest(caster_id)
+	match look.delivery:
+		SpellLook.DELIVERY_CASTER:
+			_spawn_spell_effect(look.effect, from, look.color, CRIT_EFFECT_SCALE)
+		SpellLook.DELIVERY_TARGET:
+			for id in hit:
+				_spawn_spell_effect(look.effect, _chest(id), look.color)
+		SpellLook.DELIVERY_PROJECTILE:
+			for id in hit:
+				_spell_shot(shot, look, from, _chest(id))
+		SpellLook.DELIVERY_CHAIN:
+			var last := from
+			for i in hit.size():
+				_spell_shot(shot, look, last, _chest(hit[i]), CHAIN_GAP * i)
+				last = _chest(hit[i])
+		SpellLook.DELIVERY_SKY:
+			for id in hit:
+				var count := 1 if shot != null and shot.metres_per_second == 0.0 else ARROWS_PER_UNIT
+				for i in count:
+					var spread := Vector3.ZERO if count == 1 \
+						else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count) * 0.45
+					_spell_shot(shot, look, _chest(id) + spread + SKY, _chest(id) + spread, 0.05 * i, FALL_SECONDS)
+		SpellLook.DELIVERY_AREA, SpellLook.DELIVERY_CONE:
+			@warning_ignore("integer_division")
+			var corner := target_tile - Vector2i.ONE * (area_size / 2)
+			for i in area_size * area_size:
+				@warning_ignore("integer_division")
+				var tile := corner + Vector2i(i % area_size, i / area_size)
+				if not state.grid.in_bounds(tile):
+					continue
+				var at := tile_to_world(tile) + Vector3(0.0, 0.4, 0.0)
+				if look.delivery == SpellLook.DELIVERY_CONE:
+					_spell_shot(shot, look, from, at, 0.015 * i)
+				else:
+					_spell_shot(shot, look, at + SKY, at, 0.04 * ((i * 4) % (area_size * area_size)), FALL_SECONDS)
+
+
+## One thing of a spell on its way: what the projectile bursts into (else the spell's effect) appears where it lands.
+func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vector3, delay := 0.0,
+		seconds := 0.0) -> void:
+	var node := PROJECTILE_SCENE.instantiate() as Projectile
+	node.name = "Projectile_spell_%d" % _effects_root.get_child_count()
+	node.setup(shot, from, to)
+	_effects_root.add_child(node)
+	_projectiles.append(node)
+	var time := node.flight_seconds(0.2, timing.flight_max)
+	if seconds > 0.0 and (shot == null or shot.metres_per_second > 0.0):
+		time = seconds
+	var tween := node.create_tween()
+	tween.tween_interval(delay)
+	tween.tween_callback(node.launch)
+	tween.tween_method(node.place, 0.0, 1.0, time)
+	tween.finished.connect(func() -> void:
+		if shot != null and shot.burst != "":
+			_spawn_effect(shot.burst, to)
+		else:
+			_spawn_spell_effect(look.effect, to, look.color)
+		_projectiles.erase(node)
+		node.queue_free())
+
+
+func _spawn_spell_effect(path: String, at: Vector3, color: Color, size := 1.0) -> void:
+	if path == "":
+		return
+	var effect := (load(path) as PackedScene).instantiate() as HitEffect
+	if effect.style >= HitEffect.Style.RISE:
+		effect.color = color
+	effect.position = at
+	effect.scale = Vector3.ONE * size
+	_effects_root.add_child(effect)
 
 
 ## The old stack flashes and shakes in a puff of dust, and the new half leaps out of it onto its own place.
