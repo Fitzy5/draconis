@@ -973,6 +973,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 > Asked for by camilo on 2026-12-23: a graphics overhaul, the missing gameplay, and an overworld that is a path from
 > the start to a final red castle, with encounters and a couple of dungeons on the way. Keep it simple.
 > This phase starts after M14, except M20-T1 and M20-T2 (UI), which can start now. Where it differs from sections 1 to 4b, **this section wins** from M15 onward.
+> Section 4d (M22) gives the road a story and replaces the chests, piles, food and the fights beside the road.
 > Graphics choices are Claude's to make (camilo). camilo answered the main gameplay questions (4c.6);
 > details marked **[PROPOSAL]** are defaults that camilo can change. All names and numbers are `[PLACEHOLDER]` and live in `data/`.
 
@@ -1289,19 +1290,22 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 
 #### M19: Finish
 
+M19 comes after M22 (4d), which changes the map, the rewards and the starting army.
+
 - **M19-T1: Balance the whole road**
   - Files: `tools/simulate_run.gd`, `data/maps/overworld_02.json`, `data/rules/default_rules.tres`, `docs/balance.md`
   - Acceptance: a headless simulated player walks the road, takes a random route, walks home to recruit when its army
-    is weak, levels up, equips gear and fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18
+    is weak, levels up, takes encounters,
+    equips the commander and the army, and fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18
     days and wins the final battle in 40% to 70% of runs; neither route wins more than 15 points more often than the
     other, and runs that skip both dungeons still win sometimes, but less often. Results go in `docs/balance.md`; only
     numbers in `data/` change.
-  - Model: **Opus 5.6 / high**. Deps: M17-T4, M17-T5.
+  - Model: **Opus 5.6 / high**. Deps: M17-T4, M17-T5, M22-T9.
 - **M19-T2: Full playthrough test**
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its boss → forest route:
-    chest and gear → walk home and recruit → dungeon 2 and its boss → last stretch → save and load → final battle →
-    victory screen → main menu. The PR has a screenshot of each step.
-  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T4, M18-T8, M20-T6.
+    an encounter that brings a champion, an army item equipped → walk home and recruit →
+    dungeon 2 and its boss → last stretch → save and load → the battle for Veyra with a friendly faction → victory screen → main menu. The PR has a screenshot of each step.
+  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T4, M18-T8, M20-T6, M22-T9.
 
 #### M20: UI overhaul (floating menus)
 
@@ -1549,6 +1553,333 @@ camilo can swap any of them.
 | Cards and menus | `cards/`, `ui/` |
 | Overworld and dungeons | `overworld/`, `dungeon/` |
 | Short jingles | `jingles/`: battle won, battle lost, level up, gear found, dungeon cleared |
+
+---
+
+## 4d. Phase 4: The story of act 1, encounters, passives and army equipment (M22)
+
+> Asked for by camilo on 2026-12-24. Where it differs from sections 1 to 4c, **this section wins**. M22 comes **before
+> M19** (balance and full playthrough). camilo left the details to Claude: details marked **[PROPOSAL]** are defaults
+> camilo can change, and all names, stories and numbers are `[PLACEHOLDER]` and live in `data/`.
+> **The story and all its game texts are in `/mnt/project-files/story/act-1.md`** (from camilo's draft in the same folder).
+> Planned elsewhere, not here: actions per turn with diagonal attacks, and the starting spells, their costs and multipliers.
+
+### 4d.1 What changes, in one paragraph
+
+The road gets a story. Leo Draconis serves in a private army, the Lantern Company, when a rival house takes his family's
+city, Veyra. He looks for his uncle and his sister, comes to lead the Company, wins three factions as friends and
+retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
+chests, no card pedestals. In their place stand **encounters**, small scenes with a few lines of story, such as wolves
+harassing a peasant. Winning one gives a random card, piece of equipment or permanent passive, and some bring a champion or
+a faction. Equipment can also be worn by the army's units and raises their base stats.
+
+**The rule for every text (camilo):** Leo's real thoughts and goals stay hidden and ambiguous. Texts say what he does and says,
+never what he thinks or wants. Section 2 of the story file has the details. Its "for writers only" note never goes into the
+game, its data files or their comments.
+
+### 4d.2 Decisions this phase adds or changes
+
+| Topic | Before | Now |
+|---|---|---|
+| Story | none | Act 1, told in 9 short story moments and 15 encounters |
+| Player | "Commander" | Leo Draconis; his army is the Lantern Company (camilo's draft, names are Claude's) |
+| Final battle | The red castle | The city of Veyra. Still a normal battle, but the friendly factions fight on the player's side (4d.3) |
+| Finds on the map | 20 resource piles, 7 gear chests, 2 card pedestals | None (camilo). 15 encounters instead |
+| Fights beside the road | 8 groups with no story | Replaced by the encounters. The 7 guards and 2 dungeons stay, as part of the story |
+| Rewards | Chests hold a fixed item; every win gives 1 to 2 random cards | Random: a card, equipment or a passive (camilo), by the tier of the fight (4d.5) |
+| Champions | All 6 from the start | 1 from the start (camilo): the Cleric, Odell. The other 5 are met in encounters [PROPOSAL] |
+| Permanent passives | none | 12, found by chance or by beating tough fights (camilo), see 4d.6 |
+| Equipment | 4 slots on the commander | The same, plus 1 slot on every stack and champion [PROPOSAL], see 4d.7 |
+| Gold | Piles and wins | Wins only [asked, see 4d.8]: `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
+| Food and wood | Piles; food is eaten, wood does nothing | Both removed from the game [PROPOSAL]: nothing gives them any more, and running out never cost anything |
+| Older saves | Version 2 | Version 3. Older saves show the "old save" message [PROPOSAL], as in 4b.7 #14 |
+
+**Gold check:** on one route the old map paid about 12,700 to 13,100 gold, 3,200 to 4,500 of it from piles. With the armies
+below and 0.20, the new one pays about 13,300 to 13,700, the starting gold included. M19-T1 has the last word.
+
+### 4d.3 The map, region by region
+
+The 120x40 ground of M16-T1 stays: one road, a fork in the middle, passes that cannot be walked around. It already has the
+shape of the story, and its walking times and passes are tested. What changes is everything that stands on it.
+
+```
+ 1 GREEN FIELDS            2 OLD FOREST: the uncle, the Oakwardens        4 ASH MOUNTAINS          5 RED LANDS
+ [Company camp]          +-------------- G2 ---------------------+        the Company chooses       the way home
+   |                     |                                       |        Leo; the Deep Guild
+   +--- G1 --- Old Crypt + (the road splits: uncle or sister?)   +--- Ember Mine ------------ L1 - L2 - L3 - L4 [VEYRA]
+        ^                |                                       |                                          gate
+        the news from    +-------------- G3 ---------------------+
+        Veyra            3 RIVER MARSH: the sister, the Reed Clans
+```
+
+| Region | What the story does there | Guards (power) | New to look at |
+|---|---|---|---|
+| Green Fields | The Company's small jobs; people remember a better Company. After G1 comes the news that Veyra has fallen | G1: 34 Skeletons, 22 Goblins, 10 Wolves (3,860) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
+| Old Forest | The search for Bastian, the uncle | G2, red banner patrol: 20 Swordsmen, 14 Bowmen, 5 Cave Bears (3,704) | The great oak, watch platforms of the Oakwardens |
+| River Marsh | The search for Iria, the sister | G3, red banner patrol: 22 Swordsmen, 10 Storm Shamans, 18 Cultists (3,802) | Jetties, canoes, houses on stilts, the stone circle |
+| Ash Mountains | Captain Harl sells the Company, and Leo becomes its leader | none | A mining village, refugees from Veyra on the road |
+| Red Lands | Occupied land: four battles up to the city gate | L1 outpost: 26 Swordsmen, 26 Bowmen (3,588). L2 griffin riders: 6 Griffins, 14 Skirmishers, 10 Storm Shamans (3,912). L3 the beasts of House Corvane: 2 Hydras, 20 Swordsmen, 10 Battle Mages (4,320). L4 the gate: 4 Griffins, 26 Swordsmen, 14 Battle Mages (4,712) | Burnt farms, red banners along the road |
+| Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 16 Swordsmen, 14 Battle Mages (7,595) | Walls, gate, houses and the castle, seen from region 4 |
+
+- **Uncle or sister:** the fork is a story choice. Whoever was not found is in the prison wagon in the Red Lands, so nobody is lost
+  for good and a run on one route still ends with 5 of the 6 champions.
+- **Guards** are about 25% weaker than before, because a game starts with one champion instead of six. M19-T1 tunes them.
+- **Landmarks** (village, jetties, burnt farms and so on) are map objects without a function: paths go around them, and
+  hovering shows their name and one line of text.
+- **Friendly factions [PROPOSAL]:** each faction helped on the road sends one stack to the battle for Veyra: Oakwardens 30 Bowmen,
+  Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen. The player places and leads them. They take no deployment slot, count
+  in the odds, and go home afterwards. Without any friend the battle can still be fought with the Company alone.
+- **HUD goal:** "Follow the road east" until G1 falls, then "Take back Veyra", then "The road to Veyra 2 / 4".
+- **Story moments** are shown once each: new game, Old Crypt cleared, G1 beaten, first time in the Old Forest, the River Marsh,
+  the Ash Mountains and the Red Lands, L4 beaten, and Veyra taken (on the victory screen).
+
+### 4d.4 Encounters
+
+How one plays:
+
+1. The scene is visible on the map: who needs help, the strongest enemy, and the threat-coloured flag of enemy groups.
+2. An encounter has no zone. Nothing happens until the player walks onto it, so it never blocks the road.
+3. A panel shows the title, the story, the enemies with their threat, and 1 to 3 stars for the reward. Buttons: **Step in** and
+   **Walk on**. "Walk on" leaves the encounter where it is, for later.
+4. Step in opens the normal deployment screen. Auto combat works too. Losing is game over, as in any fight.
+5. After the win a panel shows the closing text and the reward, with an **Equip** button for equipment. The scene leaves
+   the map.
+
+Places are fixed and reuse spots of today's piles, chests and groups, all already reachable; only the rewards are random
+[PROPOSAL]. The texts are in section 6 of the story file. Power uses the 4b.4.8 formula of 2026-12-24; for scale, a new
+game with one champion has about 6,000.
+
+| Id | Region, place | Stars | Enemies (power) | What it is | Brings |
+|---|---|---|---|---|---|
+| `wolves_at_the_farm` | Green Fields 14.6, 24.4 | 1 | 16 Wolves (1,440) | Wolves harass a peasant (camilo's example) | |
+| `goblin_toll` | Green Fields 19.4, 33.5 | 1 | 38 Goblins (1,824) | A toll on the lane, with a permit from the Company | |
+| `chapel_bell` | Green Fields 8.4, 11.6 | 2 | 40 Skeletons (2,240) | A thief in a bell tower, surrounded by the dead | Rogue (Pim) |
+| `meadow_bear` | Green Fields 14.5, 9.6 | 3 | 9 Cave Bears, 12 Wolves (3,438) | Bears the Company was paid to drive out | |
+| `uncles_stand` | Old Forest 41.4, 9.4 | 2 | 22 Swordsmen, 24 Bowmen (3,158) | Red banners have caught the uncle | Knight (Bastian) |
+| `great_oak` | Old Forest 50.4, 17.0 | 2 | 34 Cultists, 16 Skeletons (2,800) | Cultists want to burn the oldest tree | Archer (Wren), Oakwardens |
+| `griffin_nest` | Old Forest 44.6, 3.4 | 3 | 30 Skirmishers, 36 Bowmen (4,416) | Poachers at a griffin's nest | |
+| `sisters_ferry` | River Marsh 51.6, 22.5 | 2 | 26 Skirmishers, 22 Cultists (3,156) | Hired blades have caught the sister's ferry | Mage (Iria) |
+| `stone_circle` | River Marsh 55.5, 25.5 | 2 | 38 Cultists, 20 Skeletons (3,248) | A shaman alone between old stones | Shaman (Oru), Reed Clans |
+| `thing_in_the_reeds` | River Marsh 42.4, 36.4 | 3 | 3 Hydras, 40 Goblins (4,455) | Goblins feed a hydra family | |
+| `buried_miners` | Ash Mountains 74.5, 6.5 | 2 | 50 Goblins, 12 Storm Shamans (3,720) | Miners behind a rockslide | Deep Guild |
+| `old_captain` | Ash Mountains 84.6, 5.6 | 2 | 28 Swordsmen, 16 Battle Mages (3,900) | Captain Harl and the men who took red gold | |
+| `dragons_doorstep` | Ash Mountains 86.5, 34.4 | 3 | 2 Dragons, 15 Goblins (5,196) | Refugees camp before the wrong cave | |
+| `prison_wagon` | Red Lands 97.5, 21.5 | 2 | 30 Swordsmen, 30 Bowmen (4,140) | Prisoners on the way to Veyra | Knight or Mage, whoever is missing |
+| `deserters` | Red Lands 103.5, 18.5 | 3 | 2 Hydras, 40 Skeletons, 14 Battle Mages (5,456) | City guards who would not kneel | |
+
+- 15 encounters: 2 with one star, 8 with two, 5 with three (the **tough** ones). A run on one route meets 12.
+- A champion joins at full HP, on top of the random reward. An encounter lists its champions in order and the first one not
+  in the army joins; when all are there already, it gives only the reward and its own closing text.
+
+### 4d.5 Rewards [PROPOSAL]
+
+Every victory still gives gold and XP. The 1 to 2 random cards per win are replaced by one roll on this table, by the
+**reward tier** of the fight:
+
+| Tier | Card | Equipment | Passive | Equipment tier 1 / 2 / 3 | Fights |
+|---|---|---|---|---|---|
+| 1 | 45% | 45% | 10% | 80 / 20 / 0 | One-star encounters, guard G1, rooms of the Old Crypt |
+| 2 | 35% | 45% | 20% | 25 / 60 / 15 | Two-star encounters, guards G2, G3, L1 to L4, rooms of the Ember Mine |
+| 3, tough | 50% | 50% | always one, on top | 0 / 40 / 60 | Three-star encounters |
+
+- **Dungeon bosses** keep their fixed item and card and also give one passive, as tough fights.
+- **Passives** from a tough fight come from the rare ones first, while any are left. By chance, only common ones are found.
+- **Equipment** is rolled from both lists in 4d.7 together, without what the player owns and without the two boss items (Crown
+  of Stars, Dragon Lance). Nothing left in a tier: the next lower one, then the higher ones.
+- Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
+- **Cards** are rolled by rarity (the level-up weights) from the cards that are in play at this stage of the game. Only
+  `Content.obtainable_cards()` count, so a switched-off spell never drops.
+- All rolls use the game's saved `Rng`. The castle gives no roll: it ends the game.
+
+### 4d.6 Permanent passives [PROPOSAL]
+
+A passive counts from the moment it is found, for the whole game. It cannot be taken off and needs no slot. "Heroes" are
+the commander and the champions; "army" is every stack and champion.
+
+| Passive | Kind | Effect |
+|---|---|---|
+| Giant's Blood (found up to 3 times) | common | Heroes: +10% max HP and +1 ATK each time, and they look 8% bigger. They still take the same tiles |
+| Veteran Drill | common | Army +1 ATK |
+| Thick Skin | common | Army +1 DEF |
+| Long March | common | +3 stamina a day |
+| Quick Learner | common | +15% XP |
+| Spoils of War | common | +15% gold from victories |
+| Field Medic | common | After a win each stack gets back 10% of the creatures it lost there, rounded down |
+| Healing Hands | common | Healing spells and abilities heal 20% more |
+| Wide Front | rare | One more unit can be deployed, on the overworld and in dungeons |
+| Quick Mind | rare | +1 card in the commander's hand |
+| Deep Focus | rare | +1 energy at the start of a battle |
+| Swift Heroes | rare | Heroes +1 MOV and +1 INI |
+
+"Hero size" is read as heroes that grow bigger and stronger: Giant's Blood. If camilo meant more heroes or a bigger hand,
+Wide Front and Quick Mind cover those.
+
+### 4d.7 Equipment for the army, and how it fits the commander's gear [PROPOSAL]
+
+- **One collection, one bag.** Army items are the same kind of data as the commander's 12 items (`GearData`) with a new
+  slot, `army_item`. Items are found once per game, and nothing is sold.
+- **Who wears what.** The commander keeps weapon, armor, banner and relic. Every creature stack and every champion has
+  **one** army item slot. Neither can wear the other's items.
+- **The banner still helps the whole army a little; an army item helps one unit a lot.** They add up.
+- **They raise base stats.** Spells then multiply the raised value:
+  `base = unit type + army item + banner + passives`, `final = (base + flat effects) * spell multipliers`.
+  HP items are a percentage of one creature's HP, so they are worth the same on a Skirmisher and on a Dragon.
+- Items are changed outside battle only. A stack that is wiped out returns its item to the bag. HP on a champion follows
+  the commander's rule: putting it on raises only the maximum, and taking it off never brings the champion below 1.
+- **Screens.** The Gear screen stays the commander's. The Army screen gets the item slot on each unit, plus a list of the
+  passives found.
+
+| Army item | Tier | Bonus |
+|---|---|---|
+| Sharpened Blades | 1 | +2 ATK |
+| Oak Shields | 1 | +2 DEF |
+| Padded Coats | 1 | +15% HP |
+| Light Boots | 1 | +1 MOV |
+| Forged Weapons | 2 | +4 ATK |
+| Steel Shields | 2 | +4 DEF |
+| Field Kits | 2 | +30% HP |
+| War Drum | 2 | +2 INI |
+| Long Bows | 2 | +2 range, +4 shots (ranged units only) |
+| Dragonscale Coats | 3 | +5 DEF, +25% HP |
+| Runed Weapons | 3 | +6 ATK, +1 INI |
+| Wind Cloaks | 3 | +3 INI, +2 MOV |
+
+### 4d.8 Open questions only camilo can answer
+
+| # | Question | What the plan assumes meanwhile |
+|---|---|---|
+| 1 | With no resources on the map, does gold for recruiting come from winning fights? | Yes, a bit more per win than now, and 400 gold at the start |
+| 2 | What does "hero size" mean: bigger, stronger heroes, more heroes, or a bigger hand? | Bigger, stronger heroes (Giant's Blood) |
+| 3 | Do the names and invented parts of the story fit? (list in section 7 of the story file) | Yes; every name is in data, so changing one is quick |
+
+### 4d.9 Milestone and tasks
+
+Same rules and test budget as before. "The combat notes" are the two changes being built on 2026-12-24: actions per turn, and
+the starting spells with one champion.
+
+| When | Tasks |
+|---|---|
+| **Right away** | M22-T1 and M22-T6, side by side |
+| After T1 | M22-T5. Also M22-T2 (needs the starting spells merged) and M22-T3 (needs both combat notes merged) |
+| After T2 | M22-T4 and M22-T7 |
+| After T3 | M22-T8 |
+| Last | M22-T9, which changes the map. Until then the game stays playable as it is |
+
+#### M22: Story, encounters, passives and army equipment
+
+- **M22-T1: Data and saved state for the story, encounters, passives and army items**
+  - Goal: The formats, the data files and the saved fields, so that the other tasks can run in parallel. Nothing changes in
+    play yet.
+  - Files: `src/core/encounter_data.gd`, `src/core/story_beat_data.gd`, `src/core/passive_data.gd`,
+    `src/core/passive_state.gd`, `src/core/gear_data.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`,
+    `src/core/road_progress.gd`, `src/core/content.gd`, `src/core/ids.gd`, `src/core/overworld_state.gd` (field check only),
+    `src/core/save_system.gd`, `data/encounters/*.tres`, `data/story/*.tres`, `data/passives/*.tres`, `data/gear/*.tres`,
+    `tests/unit/test_encounter_data.gd`, `tests/unit/test_save.gd`, `docs/architecture.md`, `data/README.md`
+  - Acceptance: `Content` loads the 15 encounters, 9 story moments, 12 passives and 12 army items with the values of 4d.4,
+    4d.6 and 4d.7 and the texts of the story file, and refuses unknown units, champions, factions, stats and tiers. An encounter
+    has a closing text per champion where the story file gives one. The map object types `encounter` (`encounter_id`) and
+    `landmark` (`landmark_id`, name, text) are legal. New saved fields: `commander.passives` (passive id -> times found),
+    `commander.gear.army` (unit type id -> owned item id), `progress.factions` and `progress.seen_beats`. All are optional in the
+    file, so today's saves still load. The gear screen does not offer army items to the commander. `test_road_map.gd` lists the
+    object types it expects by name, because the new ones are not on the map yet. The architecture document names the task that
+    fills in each part. Tests (at most 5): the real data loads, bad data is refused, the new fields survive a save round trip.
+  - Model: **Opus 5.6 / high**. Deps: M17-T3. Merge main often: the combat notes also touch `save_system.gd` and `ids.gd`.
+- **M22-T2: Encounter fights and rewards (logic)**
+  - Files: `src/core/encounter_rewards.gd`, `src/core/game_state.gd` (battle start and victory), `src/core/rules_config.gd`,
+    `data/rules/default_rules.tres`, `data/dungeons/*.json` and `src/core/dungeon_data.gd` (reward tier per fight),
+    `tests/unit/test_encounters.gd`
+  - Acceptance: standing on an encounter, its fight can be begun and applied like an enemy group's, by hand or by auto combat;
+    a win removes it from the map, a refusal changes nothing. Every victory gives exactly what 4d.5 says for its tier, with all
+    weights in the rules data, and `Loot` names each thing found, the champion and the faction included. The champion rule of
+    4d.4 holds, also for the prison wagon with one, both or neither relative in the army. Guards have a `reward_tier` with a
+    default of 1. The 1 to 2 random cards are gone, and the loot tests of that old rule are rewritten to the new one (4b.3).
+    Tests (at most 5): one seeded win per tier, empty pools fall back as written, the prison wagon, and a save made before a
+    fight gives the same reward after loading.
+  - Model: **Opus 5.6 / high**. Deps: M22-T1, and the starting spells change merged (`Content.obtainable_cards()`, the Cleric
+    as the only starting champion).
+- **M22-T3: Army items and passives in the rules (logic)**
+  - Files: `src/core/base_stats.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`, `src/core/battle_state.gd`
+    (setup only), `src/core/power_rating.gd`, `src/core/deployment.gd`, `src/core/hero_progression.gd`,
+    `src/core/overworld_nav.gd` (daily stamina), `src/core/game_state.gd` (champion HP, base healing, gold, Field Medic),
+    `tests/unit/test_army_items.gd`
+  - Acceptance: one place, `BaseStats`, turns a unit type into its raised base (item, banner, passives), and battle, auto
+    combat, power rating, threat labels and stat sheets all read it. Spells multiply the raised base. Every line of 4d.6 and
+    4d.7 has its effect, exactly. Equipping, swapping and removing never leave a bonus behind; the item of a wiped-out stack is
+    back in the bag; Long Bows are refused on a melee unit; a champion's current HP follows the commander's rule. Enemies get
+    nothing. Tests (at most 5): an item on a stack through a real battle, items plus banner plus passive plus a spell
+    multiplier, champion HP, the item of a lost stack, and the passives that change counts (deployment, hand, stamina).
+  - Model: **Opus 5.6 / high**. Deps: M22-T1, and both combat notes merged (they change `battle_state.gd`, stats and energy).
+- **M22-T4: Friendly factions at Veyra, and when story moments show (logic)**
+  - Files: `src/core/faction_allies.gd`, `src/core/story_beats.gd`, `src/core/deployment.gd`, `src/core/battle_state.gd` (setup and
+    result only), `src/core/game_state.gd`, `src/core/road_progress.gd`, `data/rules/default_rules.tres`,
+    `src/scenes/combat/deployment_view.gd`, `tests/unit/test_story.gd`
+  - Acceptance: in the battle for Veyra, and only there, each friendly faction's stack can be placed without using a slot, is led
+    by the player, counts in the odds and the threat label, and never changes the army afterwards, also when the player has a
+    stack of the same type. Each story moment of 4d.3 becomes due once, at its trigger, and stays seen after saving and
+    loading; two due at once come in order. `get_goal` gives the new HUD goals. Tests (at most 5): the battle with none, one
+    and all three factions, same-type stacks, and the story moments over a save.
+  - Model: **Opus 5.6 / high**. Deps: M22-T2, and the actions per turn change merged.
+- **M22-T5: Encounter scenes and landmarks (3D)**
+  - Files: `src/scenes/common/visuals/encounter_look.gd`, `data/visuals/encounters/*.tres`, `data/visuals/landmarks/*.tres`,
+    `src/scenes/common/model_library.gd`, `src/scenes/overworld/overworld_view.gd`, `art/models/`, `art/CREDITS.md`
+  - Acceptance: each of the 15 encounters has its own small scene, set up from data: who needs help (a KayKit character or the
+    champion's model), one or two props that tell the story, and the strongest enemy with the red ring and threat flag. A scene
+    is at most 2 units wide and easy to tell from a guard. The landmarks of the 4d.3 table have models too. Props come from the
+    packs already in `/mnt/project-files/`: Kenney Nature Kit (campfire, canoe, logs, fences, bridges), KayKit Medieval
+    Hexagon (tent, wheelbarrow, sacks, crates, homes, church, mine, `building_destroyed`, lily pads) and KayKit Dungeon. A
+    missing look falls back to the enemy and its flag. No tests; one picture with all scenes in the PR. The map does not change
+    yet.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T1.
+- **M22-T6: The city of Veyra and the Company's camp (3D)**
+  - Files: `src/scenes/overworld/overworld_view.gd` (castle and base only), `src/scenes/overworld/terrain_view.gd` (hill only),
+    `data/visuals/objects/town.tres`, `data/visuals/objects/red_castle.tres`, `src/scenes/combat/arena_red_castle.tscn`,
+    `src/scenes/ui/overworld_hud.gd` (names only), `art/models/`, `art/CREDITS.md`
+  - Acceptance: the red castle is a small walled city on its hill, with gate, houses, towers and red banners, still seen from
+    region 4; the base is a camp with tents, a fire and blue banners with a lantern. The tooltips say "Veyra" and "Lantern Company
+    camp". The final battlefield looks like a city square. The ids `red_castle` and `town` and all rules stay. No tests; one
+    screenshot of each.
+  - Model: Sonnet 5.6 / medium. Deps: M16-T3, M18-T2.
+- **M22-T7: Story and reward panels**
+  - Files: `src/scenes/ui/encounter_panel.*`, `src/scenes/ui/story_panel.*`, `src/scenes/ui/reward_panel.*`,
+    `src/autoload/game_manager.gd`, `src/scenes/overworld/overworld_view.gd` (arrival only), `src/scenes/ui/overworld_hud.gd`,
+    `src/scenes/ui/victory.*`
+  - Acceptance: 4d.4 steps 3 to 5 work with an encounter placed for the check: story, enemies, threat, stars, Step in and Walk on;
+    then the closing text with each reward shown as itself (card face, item with its bonus and an Equip button, passive with
+    its effect, champion portrait, faction with what it will send). Guards and dungeon fights show their reward in the same
+    panel. The story panel shows a due story moment; the victory screen shows the last one. After one fight the order is
+    reward, level-up choice, story moment. The tooltip shows title, threat and stars. The panels follow 4c.8 and use the
+    existing sounds (`encounter_start`, `gear_found`, `card_gained`, `chest_open`). No tests; one quick look and one screenshot.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T2. The story panel also needs M22-T4: until it is merged, open it with one moment by
+    hand to check it, and connect it afterwards in the same PR.
+- **M22-T8: Army screen with item slots, and the passives list**
+  - Files: `src/scenes/ui/army_screen.*`, `src/scenes/ui/gear_screen.gd`, `src/scenes/ui/stat_sheet.gd`,
+    `src/scenes/combat/battle_grid_view.gd` (hero size only)
+  - Acceptance: each stack and champion on the Army screen has its item slot; clicking it lists the fitting items of the bag
+    with the stat change before choosing, as the Gear screen does. An item worn by another unit is shown as taken, and choosing
+    it moves it. The passives found are listed with their effects. The stat sheet shows raised stats. Equip in the reward panel
+    opens the right screen for the item. Heroes with Giant's Blood look bigger in battle and on the map without covering a
+    neighbour's tile. The screen cannot be used during a battle. No tests; one quick look and one screenshot.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T3. The Equip button also needs M22-T7: whichever of T7 and T8 merges second
+    connects it.
+- **M22-T9: Put the story on the map and remove the piles and chests**
+  - Files: `data/maps/overworld_02.json`, `data/dungeons/*.json`, `data/rules/default_rules.tres`, `data/units/` (names only),
+    `src/core/overworld_state.gd`, `src/core/overworld_map_data.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`,
+    `src/core/ids.gd`, `src/scenes/ui/overworld_hud.*`, `src/autoload/game_manager.gd`, `data/visuals/objects/`,
+    `data/README.md`, `docs/architecture.md`, the tests named below
+  - Acceptance: the map holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the landmarks of 4d.3, and nothing else.
+    Guards have the armies of 4d.3 and the reward tiers of 4d.5; dungeon armies are cut to about 75%. Champions and the commander
+    show their story names. Gold: 400 at the start and `battle_gold_fraction` 0.20. Food and wood are gone from rules, HUD and
+    End Day. The object types `resource_pile`, `gear_chest` and `card_pickup`, `overworld_01`, and their code and looks are
+    deleted. `SAVE_VERSION` is 3 and a version 2 file gives the "old save" message. The route checks of `test_road_map.gd`
+    (guards, 4 to 5 days, everything reachable, last stretch stronger each time) pass unchanged. Tests of the removed rules are
+    deleted or moved to encounters, each listed in the PR with its reason (4b.3): `test_overworld.gd`,
+    `test_overworld_map.gd`, `test_overworld_nav.gd`, `test_road_map.gd` (object types), `test_save.gd`, `test_recruiting.gd`,
+    `test_gear.gd`, `test_game_state.gd` and the scene tests that fetch a pile, the smoke test among them, which now plays one
+    encounter. No text in the game says what Leo thinks or wants (read them all once). In the running game: one encounter from
+    walking up to the reward, with one screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M22-T2 to M22-T8.
+
+9 tasks: 5 Opus, 4 Sonnet.
 
 ---
 
