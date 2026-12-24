@@ -4,7 +4,7 @@ extends RefCounted
 ## so BattleState's own check ends the battle. Defeat: the same with the sides swapped.
 
 
-## Deploys every unit of the army that finds room and presses Fight. Returns the started battle.
+## Deploys every unit of the army that finds a place and room and presses Fight. Returns the started battle.
 static func fight(view: DeploymentView) -> BattleState:
 	deploy(view)
 	return view.confirm()
@@ -13,8 +13,6 @@ static func fight(view: DeploymentView) -> BattleState:
 static func deploy(view: DeploymentView) -> void:
 	var deployment := view.deployment
 	for unit in deployment.get_units():
-		if deployment.get_deployed_count() >= deployment.get_slots():
-			return
 		if not deployment.unavailable_reason(unit).is_empty():
 			continue
 		var placed := false

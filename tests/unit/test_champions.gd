@@ -23,7 +23,7 @@ var _rules: RulesConfig ## The real rules without crits.
 
 func before_all():
 	_content = Content.load_default()
-	_rules = _content.rules.duplicate()
+	_rules = AllChampions.with_places(_content.rules)
 	_rules.crit_chance = 0.0
 
 

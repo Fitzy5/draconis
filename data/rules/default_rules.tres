@@ -16,6 +16,9 @@ actions_per_turn = Dictionary[StringName, int]({
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3
+hero_places_start = 1
+hero_places_max = 3
+hero_places_dungeon_max = 2
 deploy_columns = 3
 max_dungeon_unit_size = 2
 cycle_cap_time = 250.0
@@ -70,9 +73,8 @@ army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)
 starter_army = Dictionary[StringName, int]({
-&"swordsman": 30,
-&"bowman": 20,
-&"acolyte": 10
+&"swordsman": 10,
+&"bowman": 6
 })
 starter_champions = Array[StringName]([&"cleric"])
 starter_champion_cards = Dictionary[StringName, Array]({

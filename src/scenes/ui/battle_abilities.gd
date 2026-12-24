@@ -45,7 +45,7 @@ func refresh() -> void:
 			var uses := unit.get_uses_left(ability.id)
 			filled.display_name = "%s  (%d left)" % [ability.display_name, uses]
 			if ability.amount != 0:
-				filled.description = "Now %d%s. %s" % [absi(filled.amount), "%" if ability.is_percent else "",
+				filled.description = "Now %d%s. %s" % [_shown_amount(unit, filled), "%" if ability.is_percent else "",
 					ability.description]
 			abilities.append(filled)
 			var reason := _reason(unit, ability)
@@ -240,6 +240,13 @@ func _card_reason(unit: StackState, instance_id: int) -> String:
 
 func _filled(unit: StackState, ability: AbilityData) -> AbilityData:
 	return BattleCards.ability_for(ability, unit, view.state.rules)
+
+
+## X as the player reads it: without a sign, and for a heal with what passives add.
+func _shown_amount(unit: StackState, filled: AbilityData) -> int:
+	if filled.effect == Ids.EFFECT_HEAL:
+		return BattleCards.heal_amount(view.state, filled, 0, unit.side)
+	return absi(filled.amount)
 
 
 func _reason(unit: StackState, ability: AbilityData) -> String:

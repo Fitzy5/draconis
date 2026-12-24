@@ -67,6 +67,7 @@ const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond toda
 var state: OverworldState
 var rules: RulesConfig
 var army := Army.new() ## Eats at End Day and sets the daily stamina. The game's army when attached to GameManager.
+var commander: CommanderState ## Their passives add daily stamina. The game's commander when attached, else null.
 
 var _terrain_root: TerrainView
 var _scenery_root: Node3D ## Trees, rocks and plants (TerrainDressing).
@@ -321,9 +322,9 @@ func _process(delta: float) -> void:
 		return
 	var walking := _move_tween != null and _move_tween.is_running()
 	var clip := UnitLook.CLIP_WALK if walking else UnitLook.CLIP_IDLE
-	var commander := _rider as ModelLibrary.UnitModel
-	if commander.current != clip:
-		commander.play(clip)
+	var rider_model := _rider as ModelLibrary.UnitModel
+	if rider_model.current != clip:
+		rider_model.play(clip)
 	if walking:
 		_walk_time += delta
 		_rider.position.y = absf(sin(_walk_time * BOB_SPEED)) * BOB_HEIGHT
@@ -427,7 +428,7 @@ func is_arriving() -> bool:
 
 ## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
 func end_day() -> ActionResult:
-	var result := state.end_day(army, rules)
+	var result := state.end_day(army, rules, commander)
 	if result.ok:
 		mouse_input.clear_preview()
 		day_started.emit(state.day)

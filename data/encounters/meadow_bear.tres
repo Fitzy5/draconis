@@ -10,6 +10,6 @@ text = "A hunter sits in a tree above a torn camp. The village paid the Company 
 closing_text = "\"You are late,\" says the hunter, and then shows Leo how to live through a winter up here."
 stars = 3
 army = Dictionary[StringName, int]({
-&"cave_bear": 9,
-&"wolf": 12
+&"cave_bear": 4,
+&"wolf": 6
 })

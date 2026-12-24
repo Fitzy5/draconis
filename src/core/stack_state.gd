@@ -11,7 +11,8 @@ extends RefCounted
 ## Between battles (inside Army) a stack has full top_hp and start_count == count.
 
 var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outside a battle.
-var type: UnitTypeData ## Read-only definition.
+var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
+var unraised_type: UnitTypeData ## The definition before items and passives raised it, null when nothing could.
 var side: StringName = Ids.SIDE_HERO ## Ids.SIDE_HERO is the player's side.
 var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
@@ -67,6 +68,7 @@ func copy_for_battle() -> StackState:
 	var copy := StackState.new()
 	copy.unit_id = unit_id
 	copy.type = type
+	copy.unraised_type = unraised_type
 	copy.side = side
 	copy.count = count
 	copy.top_hp = top_hp
@@ -173,19 +175,28 @@ func clear_retaliation() -> void:
 	has_retaliated = false
 
 
+## Value of a stack stat in the unit's own definition, before items and passives, for the stat sheet.
+func get_unraised_stat(stat: StringName) -> int:
+	return _stat_of(unraised_type if unraised_type != null else type, stat)
+
+
 ## Base value of a stack stat from the type, without modifiers. `stat` is one of Ids.STACK_STATS.
 func get_base_stat(stat: StringName) -> int:
+	return _stat_of(type, stat)
+
+
+func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 	match stat:
 		Ids.STAT_ATK:
-			return type.atk
+			return definition.atk
 		Ids.STAT_DEF:
-			return type.def
+			return definition.def
 		Ids.STAT_INI:
-			return type.ini
+			return definition.ini
 		Ids.STAT_MOV:
-			return type.mov
+			return definition.mov
 		Ids.STAT_ATTACK_RANGE:
-			return type.attack_range
+			return definition.attack_range
 	push_error("StackState.get_base_stat: unknown stack stat '%s'" % stat)
 	return 0
 

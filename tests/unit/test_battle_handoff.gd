@@ -3,6 +3,7 @@ extends GutTest
 ## the commander; the battle is ended with known losses and apply_battle_result() writes it back.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const SEED := 4242
 
 var _content: Content
@@ -11,6 +12,7 @@ var _layout: DungeonData
 
 func before_all() -> void:
 	_content = Content.load_default()
+	_content.rules = AllChampions.with_places(_content.rules)
 	_layout = DungeonData.load_file(DungeonData.path_for(&"dungeon_01"))
 
 
@@ -18,6 +20,7 @@ func _new_game() -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game, "new game builds")
 	AllChampions.add_to(game, _content)
+	BigArmy.add_to(game, _content)
 	return game
 
 
@@ -66,7 +69,7 @@ func _finish(setup: BattleState.Setup, winner: StringName, damage: Dictionary = 
 func test_new_game_has_the_starter_army_champions_and_commander() -> void:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_eq(game.army.stacks.map(func(stack: StackState) -> Array: return [stack.type.id, stack.count]),
-		[[&"swordsman", 30], [&"bowman", 20], [&"acolyte", 10]])
+		[[&"swordsman", 10], [&"bowman", 6]])
 	assert_eq(game.army.champions.map(func(unit: StackState) -> StringName: return unit.type.id), [&"cleric"])
 	assert_eq(game.collection.get_slotted(&"cleric").size(), 1, "the Cleric carries a spell")
 	assert_eq(game.commander.type.id, &"commander")
@@ -154,8 +157,12 @@ func test_dungeon_battle_uses_the_dungeon_arena_and_marks_the_encounter() -> voi
 			assert_true(game.enter_dungeon(object_id, _layout))
 			break
 	var encounter: Dictionary = _layout.encounters[0]
-	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], _deployment(game), _content))
-	assert_push_error("4 units deployed, but only 3 fit")
+	var four: Array[BattleState.Placement] = []
+	for id: StringName in [&"swordsman", &"bowman", &"acolyte", &"wolf"]:
+		game.army.add_creatures(_content.units.get_by_id(id) as UnitTypeData, 1, _content.rules)
+		four.append(_at(game.army.find_stack(id), Vector2i(2, four.size())))
+	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], four, _content))
+	assert_push_error("4 stacks deployed, but only 3 fit")
 	assert_false(game.is_battle_pending(), "a refused deployment records nothing")
 	var three := _deployment(game).slice(0, 3)
 	var setup := game.begin_battle(encounter["id"], encounter["enemies"], three, _content)
