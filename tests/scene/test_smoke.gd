@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261221
+const SEED := 20261222
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
@@ -378,7 +378,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
-	assert_gt(game.collection.size(), 11, "cards looted")
+	assert_gt(game.collection.size() - 11 + game.commander.gear.owned.size() + game.commander.passives.found.size(), 0,
+		"a reward found")
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.level, 1, "the first victory is worth a level")
 	assert_gt(_cards_played, 0, "the commander cast spells")

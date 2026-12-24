@@ -100,11 +100,9 @@ func test_switched_off_cards_are_never_given_out():
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 1)
 	for i in 100:
 		var loot := GameState.Loot.new()
-		game.pending_encounter = {"source": GameState.SOURCE_DUNGEON, "id": &"none"}
-		game._collect_victory(loot, _content)
+		EncounterRewards.give(1, game, _content, loot)
 		for id: StringName in loot.card_ids:
 			assert_true(OBTAINABLE.has(id), "loot: %s" % id)
-	game.pending_encounter = {}
 	# Pedestals and dungeon bosses.
 	for entry: Dictionary in OverworldMapData.load_file(GameState.DEFAULT_MAP_PATH).objects:
 		if entry["type"] == Ids.OBJECT_CARD_PICKUP:

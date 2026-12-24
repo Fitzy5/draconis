@@ -88,9 +88,14 @@ func start_overworld_battle(object_id: int) -> DeploymentView:
 	if game == null or is_fighting():
 		push_error("GameManager.start_overworld_battle: no game, or a battle is already running")
 		return null
-	var enemy_ids := game.get_enemy_army(object_id)
+	var enemy_ids := game.get_enemy_army(object_id, get_content())
 	var reach := get_content().rules.enemy_zone_radius + 0.001
-	if enemy_ids.is_empty() or game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) > reach:
+	var in_reach := not enemy_ids.is_empty()
+	if in_reach and game.get_encounter(object_id, get_content()) != null:
+		in_reach = game.overworld.get_object_at(game.overworld.get_party_tile()) == object_id # it has no zone (4d.4)
+	elif in_reach:
+		in_reach = game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) <= reach
+	if not in_reach:
 		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d (or in its zone)" % object_id)
 		return null
 	return _open_deployment(object_id, enemy_ids)
@@ -405,6 +410,8 @@ func describe_loot(loot: GameState.Loot) -> String:
 		text += ", new cards: " + ", ".join(names)
 	for gear_id in loot.gear_ids:
 		text += ", found: " + (get_content().gear.get_by_id(gear_id) as GearData).display_name
+	for passive_id in loot.passive_ids:
+		text += ", new passive: " + (get_content().passives.get_by_id(passive_id) as PassiveData).display_name
 	if loot.xp > 0:
 		text += ", +%d XP" % loot.xp
 	if loot.levels_gained > 0 and game != null:

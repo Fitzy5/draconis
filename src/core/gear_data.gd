@@ -5,10 +5,12 @@ extends Resource
 ## Weapon, armor and relic change the commander; a banner changes one stat of every stack in the army; an army item is
 ## worn by one stack or champion and raises the base stats of that one.
 
+const MAX_TIER := 3
+
 @export var id: StringName ## Unique across data/gear, e.g. &"iron_sword". Saves, maps and dungeons refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
 @export var slot: StringName ## One of Ids.GEAR_SLOTS, or Ids.GEAR_ARMY_ITEM.
-@export var tier: int = 1 ## 1 to 3. Dungeon bosses give tier 3.
+@export var tier: int = 1 ## 1 to MAX_TIER. Dungeon bosses give tier 3.
 ## Stat -> flat bonus, above 0. Stats: Ids.GEAR_COMMANDER_STATS, exactly one of Ids.GEAR_ARMY_STATS for a banner,
 ## or Ids.GEAR_ITEM_STATS for an army item.
 @export var bonuses: Dictionary[StringName, int] = {}
@@ -46,8 +48,8 @@ func validate() -> PackedStringArray:
 		problems.append("display_name is empty")
 	if not Ids.GEAR_SLOTS.has(slot) and not is_army_item():
 		problems.append("slot '%s' is not one of %s" % [slot, Ids.GEAR_SLOTS + [Ids.GEAR_ARMY_ITEM]])
-	if tier < 1 or tier > 3:
-		problems.append("tier must be 1 to 3 (got %d)" % tier)
+	if tier < 1 or tier > MAX_TIER:
+		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if bonuses.is_empty():
 		problems.append("bonuses is empty")
 	if is_for_army() and bonuses.size() > 1:

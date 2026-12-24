@@ -260,7 +260,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			var threat := OverworldView.threat_of(enemy_ids, content, game)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
-			info["gives"] = "Victory gives gold and cards"
+			info["gives"] = "Victory gives gold and a reward"
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
 			info["name"] = layout.display_name
