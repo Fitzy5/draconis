@@ -42,7 +42,7 @@ func click_point(point: Vector2) -> void:
 	# The party already stands on the base and it is clicked: visit again, there is nowhere to walk.
 	var clicked := state.object_near(point, state.nav.object_radius)
 	if clicked != -1 and state.objects[clicked]["type"] == Ids.OBJECT_TOWN \
-			and state.objects[clicked]["tile"] == state.party_tile:
+			and state.objects[clicked]["tile"] == state.get_party_tile():
 		clear_preview()
 		message.emit("")
 		view.base_reached.emit(clicked)

@@ -1,6 +1,6 @@
 extends GutTest
 # M10-T8: the card pool of ROADMAP 4b.5. Every card is checked against the table: tier, energy cost and what it
-# does in the v2 battle. The v1 numbers of the 6 older cards are checked by test_deck.gd.
+# does in battle.
 
 const ALLY := Ids.TARGET_ALLY
 const ENEMY := Ids.TARGET_ENEMY
@@ -30,8 +30,6 @@ const POOL := {
 }
 const OVERWORLD_ONLY: Array[StringName] = [&"battle_cry", &"rally"]
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
-
 var _content: Content
 
 
@@ -58,7 +56,7 @@ func test_every_card_has_the_tier_cost_and_effect_of_the_table():
 		if card == null:
 			continue
 		var kind: StringName = card.damage_type if card.effect == Ids.EFFECT_DAMAGE else card.stat
-		assert_eq([card.tier, card.cost, card.effect, card.target, card.get_battle_amount(), card.get_battle_turns(),
+		assert_eq([card.tier, card.cost, card.effect, card.target, card.amount, card.duration_turns,
 			kind, card.per_sp], POOL[id], String(id))
 		assert_eq(" | ".join(card.validate()), "", String(id))
 		assert_false(card.description.is_empty(), "%s has a description" % id)
@@ -78,24 +76,3 @@ func test_only_battle_cry_and_rally_are_overworld_only():
 		if not OVERWORLD_ONLY.has(card.id):
 			arenas.append(Ids.ARENA_DUNGEON)
 		assert_eq(card.allowed_arenas, arenas, String(card.id))
-
-
-# The old battle (New Game until M11-T4) must never drop a card it cannot play.
-func test_v1_victories_never_loot_a_card_the_v1_battle_refuses():
-	var seen := {}
-	for seed_value in 60:
-		var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-			GameState.default_starter_cards(_content), seed_value)
-		var group := -1
-		for object_id: int in game.overworld.objects:
-			if game.overworld.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:
-				group = object_id
-				break
-		var combat := CombatState.new()
-		assert_true(combat.setup(game.begin_encounter(group, game.get_enemy_group(group), _content)))
-		combat.start()
-		ForceBattle.win(combat)
-		for card_id in game.apply_combat_result(combat.get_result(), _content).card_ids:
-			assert_true(_card(card_id).works_in_v1(), "seed %d dropped %s" % [seed_value, card_id])
-			seen[card_id] = true
-	assert_true(seen.size() > 1, "victories dropped cards")

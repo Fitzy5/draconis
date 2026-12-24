@@ -1,7 +1,7 @@
 class_name BattleView
 extends Node3D
-## The 3D arena of a v2 battle (M11-T1): shows a BattleState through BattleGridView and frames it with
-## CombatCamera (same controls as the v1 battle). Input goes through BattleInput. Set `state` before
+## The 3D arena of a battle (M11-T1): shows a BattleState through BattleGridView and frames it with
+## CombatCamera. Input goes through BattleInput. Set `state` before
 ## adding the scene to the tree, or call show_state() later.
 ##
 ## GameManager opens it after deployment (M11-T4) with `play_enemies` on, so BattleAI takes the enemy turns.
@@ -345,27 +345,27 @@ func _refresh_hud() -> void:
 func _on_event_added(event: Dictionary) -> void:
 	_queue_hud_refresh()
 	match event["type"]:
-		CombatState.EVENT_TURN_ENDED:
+		BattleState.EVENT_TURN_ENDED:
 			timeline_bar.drop_first_turn()
 		BattleState.EVENT_TIMELINE_CHANGED:
 			timeline_bar.flash(event["unit_ids"])
-		CombatState.EVENT_MOVED:
+		BattleState.EVENT_MOVED:
 			grid_view.sync_units()
 			grid_view.animate_move(event["unit_id"], event["path"])
-		CombatState.EVENT_ATTACKED:
+		BattleState.EVENT_ATTACKED:
 			if event.get("shot", false):
 				grid_view.fire_projectile(event["unit_id"], event["target_id"])
-		CombatState.EVENT_HEALED:
+		BattleState.EVENT_HEALED:
 			grid_view.sync_units()
 			grid_view.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
-		CombatState.EVENT_HAND_DRAWN:
+		BattleState.EVENT_HAND_DRAWN:
 			battle_hand.deal_pending = true
 		BattleState.EVENT_NEXT_HAND_RAISED:
 			grid_view.show_floating_text(state.commander_unit_id, "+%d cards" % event["count"], BattleGridView.HEAL_COLOR)
-		CombatState.EVENT_DAMAGED:
+		BattleState.EVENT_DAMAGED:
 			grid_view.sync_units()
 			grid_view.show_floating_text(event["unit_id"], str(event["amount"]), BattleGridView.DAMAGE_COLOR)
-		CombatState.EVENT_WENT_DOWN:
+		BattleState.EVENT_WENT_DOWN:
 			grid_view.sync_units()
-		CombatState.EVENT_TURN_STARTED, CombatState.EVENT_BATTLE_ENDED:
+		BattleState.EVENT_TURN_STARTED, BattleState.EVENT_BATTLE_ENDED:
 			_show_turn()

@@ -8,7 +8,6 @@ extends RefCounted
 ##   with tier <= 1 + floor(level / offer_tier_step), weighted by rarity, rolled with the game Rng.
 ## Every offer is rolled and stored in CommanderState.pending_offers at the moment the level is reached, so
 ## quitting cannot reroll it. Two levels at once store two offers, picked one after the other.
-## New: v1 showed XP but never used it.
 
 
 ## XP for a victory in which creatures worth `killed_power` died (rounded).

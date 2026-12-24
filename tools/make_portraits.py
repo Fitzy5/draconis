@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Makes the placeholder portraits in art/portraits/ (M11-T7). Needs Pillow 10.1 or newer.
 
-One square PNG per file in data/units, data/heroes and data/enemies (files that share an id share a
-portrait), plus generic.png, the fallback for a unit without one. Each shows a side colour background
-(blue = the player's side, red = enemy), a silhouette for the unit and its initials.
+One square PNG per file in data/units, plus generic.png, the fallback for a unit without one. Each
+shows a side colour background (blue = the player's side, red = enemy), a silhouette for the unit and its initials.
 
 An existing PNG is left alone, so real art can replace any file. Use --force to redraw everything.
 Usage: python3 tools/make_portraits.py [--force]
@@ -16,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "art" / "portraits"
-UNIT_DIRS = ["data/units", "data/heroes", "data/enemies"]
+UNIT_DIR = ROOT / "data" / "units"
 
 SIZE = 256
 SCALE = 4  # drawn large, then shrunk, for smooth edges
@@ -241,18 +240,17 @@ ALIASES = {"skirmisher": "rogue", "acolyte": "healer", "storm_shaman": "shaman"}
 
 
 def read_units():
-    """id -> {name, champion} for every unit file; data/units wins over the v1 folders."""
+    """id -> {name, champion} for every unit file."""
     units = {}
-    for folder in UNIT_DIRS:
-        for path in sorted((ROOT / folder).glob("*.tres")):
-            text = path.read_text(encoding="utf-8")
-            unit_id = re.search(r'^id = &"(\w+)"', text, re.M)
-            name = re.search(r'^display_name = "([^"]*)"', text, re.M)
-            if unit_id is None or name is None:
-                raise SystemExit(f"{path}: no id or display_name")
-            units.setdefault(unit_id[1], {
-                "name": name[1],
-                "champion": re.search(r'^kind = &"champion"', text, re.M) is not None})
+    for path in sorted(UNIT_DIR.glob("*.tres")):
+        text = path.read_text(encoding="utf-8")
+        unit_id = re.search(r'^id = &"(\w+)"', text, re.M)
+        name = re.search(r'^display_name = "([^"]*)"', text, re.M)
+        if unit_id is None or name is None:
+            raise SystemExit(f"{path}: no id or display_name")
+        units[unit_id[1]] = {
+            "name": name[1],
+            "champion": re.search(r'^kind = &"champion"', text, re.M) is not None}
     return units
 
 

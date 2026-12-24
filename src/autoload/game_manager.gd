@@ -38,15 +38,13 @@ func get_content() -> Content:
 	return content
 
 
-## Starts a new game with the starter party and starter cards from the rules data (`starter_party`,
-## `starter_cards` [PLACEHOLDER]). A seed of 0 picks one from the clock. Returns the game, or null when it
+## Starts a new game with the starter army, champions and cards from the rules data (`starter_*` [PLACEHOLDER]). A seed of 0 picks one from the clock. Returns the game, or null when it
 ## could not be built. Does not change scenes (start_new_game() does).
 func new_game(seed_value: int = 0) -> GameState:
 	var data := get_content()
 	if seed_value == 0:
 		seed_value = int(Time.get_unix_time_from_system() * 1000.0) % 2147483647 + 1
-	var new_game_state := GameState.new_game(data, GameState.default_hero_ids(data),
-		GameState.default_starter_cards(data), seed_value)
+	var new_game_state := GameState.new_game(data, GameState.default_starter_cards(data), seed_value)
 	if new_game_state == null:
 		return null
 	game = new_game_state
@@ -113,7 +111,7 @@ func start_dungeon_battle(encounter_id: StringName) -> DeploymentView:
 
 
 func _open_deployment(source_id: Variant, enemy_ids: Array[StringName]) -> DeploymentView:
-	if game.is_party_wiped() or enemy_ids.is_empty():
+	if game.is_defeated() or enemy_ids.is_empty():
 		push_error("GameManager: no battle can be fought here")
 		return null
 	var arena := Ids.ARENA_DUNGEON if game.location == GameState.Location.DUNGEON else Ids.ARENA_OVERWORLD
@@ -176,7 +174,7 @@ func finish_battle() -> GameState.Loot:
 	if loot == null:
 		return null
 	battle_finished.emit(ended, loot)
-	if game.is_party_wiped():
+	if game.is_defeated():
 		SceneRouter.go_to_game_over()
 	elif game.location == GameState.Location.DUNGEON:
 		var view := _open_dungeon()
@@ -261,7 +259,7 @@ func load_game(slot: int) -> SaveSystem.LoadResult:
 
 
 ## The slot with the newest good save (latest `saved_at`; on a tie the lower slot), or 0 when no slot has
-## one. Empty and damaged slots are skipped. Used by Continue (main menu) and Load Last Save (game over).
+## one. Empty, damaged and old-version slots are skipped. Used by Continue (main menu) and Load Last Save (game over).
 func newest_save_slot() -> int:
 	var best_slot := 0
 	var best_time := -1
@@ -273,6 +271,15 @@ func newest_save_slot() -> int:
 			best_slot = slot
 			best_time = result.saved_at
 	return best_slot
+
+
+## True when a slot holds a save from an older version of the game (it cannot be loaded any more). The menus say so
+## when there is nothing else to load.
+func has_old_save() -> bool:
+	for slot in range(1, get_save_slot_count() + 1):
+		if slot_exists(slot) and read_slot(slot).is_old_save:
+			return true
+	return false
 
 
 ## One line about a slot's save for Continue and Load Last Save: "Slot 2 · Day 3 · 2026-12-18 14:05", with
@@ -299,12 +306,12 @@ func load_newest_save() -> SaveSystem.LoadResult:
 
 
 ## Connects an overworld view that was opened without a state to the running game (starting one when
-## there is none): it shows the game's map, party and rules, and walking into an enemy group starts a battle.
+## there is none): it shows the game's map, army and rules, and walking into an enemy group starts a battle.
 func attach_overworld(view: OverworldView) -> void:
 	if game == null and new_game() == null:
 		return
 	view.rules = get_content().rules
-	view.party = game.party
+	view.army = game.army
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))

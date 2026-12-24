@@ -1,15 +1,15 @@
 extends GutTest
-## Scene test for M4-T2: the free combat camera in combat.tscn (opened alone, so it shows the demo
-## battle on the 10 x 8 overworld arena). Input is sent as real InputEvents to the camera's
+## Scene test for M4-T2: the free combat camera, in battle.tscn since M14-T1 (opened alone, so it shows the demo
+## battle on the 16 x 13 overworld arena, 32 x 26 world units). Input is sent as real InputEvents to the camera's
 ## _unhandled_input where the camera reads events. Held keys (WASD, Q/E) are polled by _process, which is
 ## switched off in most tests so they control every move; the last test turns it on and holds real keys.
 
-var _view: CombatView
+var _view: BattleView
 var _cam: CombatCamera
 
 
 func before_each() -> void:
-	_view = (load("res://src/scenes/combat/combat.tscn") as PackedScene).instantiate()
+	_view = (load("res://src/scenes/combat/battle.tscn") as PackedScene).instantiate()
 	add_child_autofree(_view)
 	_cam = _view.camera_rig
 	_cam.set_process(false) # held keys are polled every frame; keep the test in control of movement
@@ -37,21 +37,21 @@ func _key(keycode: Key) -> void:
 
 
 func test_scene_uses_the_combat_camera():
-	assert_not_null(_cam, "combat.tscn has a CombatCamera")
+	assert_not_null(_cam, "battle.tscn has a CombatCamera")
 	assert_true(_view.camera.current, "its Camera3D is the current camera")
 	assert_eq(_view.camera, _cam.camera)
 	assert_false(_view.has_node("Camera3D"), "the old fixed camera is gone")
 
 
 func test_home_view_looks_at_the_grid_centre():
-	assert_eq(_cam.position, Vector3(5.0, 0.0, 4.0), "focus is the centre of the 10 x 8 grid")
-	assert_eq(_cam.bounds, Rect2(0.0, 0.0, 10.0, 8.0), "pan bounds are the grid")
+	assert_eq(_cam.position, Vector3(16.0, 0.0, 13.0), "focus is the centre of the 16 x 13 grid")
+	assert_eq(_cam.bounds, Rect2(0.0, 0.0, 32.0, 26.0), "pan bounds are the grid")
 	assert_eq(_cam.yaw, 0.0)
 	assert_eq(_cam.pitch_degrees, _cam.home_pitch_degrees)
 	var forward := -_cam.camera.global_transform.basis.z
-	var to_centre := (Vector3(5.0, 0.0, 4.0) - _cam.camera.global_position).normalized()
+	var to_centre := (Vector3(16.0, 0.0, 13.0) - _cam.camera.global_position).normalized()
 	assert_almost_eq(forward.dot(to_centre), 1.0, 0.0001, "camera points at the centre")
-	assert_gt(_cam.camera.global_position.z, 4.0, "camera looks from the south (hero side on the left)")
+	assert_gt(_cam.camera.global_position.z, 13.0, "camera looks from the south (hero side on the left)")
 
 
 func test_pan_moves_the_focus_and_stays_in_bounds():
@@ -63,7 +63,7 @@ func test_pan_moves_the_focus_and_stays_in_bounds():
 	assert_gt(_cam.position.x, start.x, "D moves the view east")
 	for i in 100:
 		_cam.pan(Vector2(1.0, 1.0).normalized(), 0.1)
-	assert_eq(_cam.position, Vector3(10.0, 0.0, 8.0), "focus stops at the grid edge")
+	assert_eq(_cam.position, Vector3(32.0, 0.0, 26.0), "focus stops at the grid edge")
 
 
 func test_right_drag_rotates_and_tilts():
@@ -118,11 +118,11 @@ func test_camera_never_goes_below_the_floor():
 
 
 func test_min_height_raises_the_lowest_tilt_when_close():
-	_cam.min_height = 3.0
-	_cam.zoom(100.0) # closest: min_distance 4, so asin(3 / 4) = 48.6 degrees is higher than min_pitch_degrees
+	_cam.min_height = 6.0
+	_cam.zoom(100.0) # closest: min_distance 8, so asin(6 / 8) = 48.6 degrees is higher than min_pitch_degrees
 	_right_drag(Vector2(0.0, -10000.0))
-	assert_almost_eq(_cam.pitch_degrees, rad_to_deg(asin(3.0 / _cam.min_distance)), 0.0001)
-	assert_almost_eq(_cam.camera.global_position.y, 3.0, 0.001, "camera rests at min_height")
+	assert_almost_eq(_cam.pitch_degrees, rad_to_deg(asin(6.0 / _cam.min_distance)), 0.0001)
+	assert_almost_eq(_cam.camera.global_position.y, 6.0, 0.001, "camera rests at min_height")
 
 
 func test_zooming_in_after_tilting_low_keeps_the_camera_above_min_height():

@@ -1,9 +1,8 @@
 class_name BattleAI
 extends RefCounted
-## Decisions for a unit the computer plays in a v2 battle: the enemy army, or either side in a simulation.
-## Stateless, read-only, no dice: the same battle always gets the same answer. Replaces EnemyAI for BattleState;
-## EnemyAI keeps driving the v1 CombatState until M14-T1. It never returns an illegal action: moves come from
-## BattleState.get_reachable_anchors(), attacks and abilities follow the rules check_action() applies, measured
+## Decisions for a unit the computer plays in a battle: the enemy army, or either side in a simulation.
+## Stateless, read-only, no dice: the same battle always gets the same answer. It never returns an
+## illegal action: moves come from BattleState.get_reachable_anchors(), attacks and abilities follow the rules check_action() applies, measured
 ## from the place the unit moves to.
 ##
 ## Everything is compared in one unit, power (PowerRating.creature_power per HP), using average damage:
@@ -410,8 +409,8 @@ class View:
 		if stack.has_modifier(kind):
 			return 0.0
 		var stat := BattleCards.changed_stat(definition)
-		var add := definition.get_battle_amount()
-		var turns := definition.get_battle_turns()
+		var add := definition.amount
+		var turns := definition.duration_turns
 		if stat == Ids.STAT_DAMAGE_PCT:
 			return turns * threat(stack) * add / 100.0 if _is_engaged(stack) else 0.0
 		if not Ids.STACK_STATS.has(stat):

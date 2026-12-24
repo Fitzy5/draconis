@@ -87,23 +87,23 @@ func _travel_to(target: Vector2i) -> bool:
 	for day in MAX_DAYS:
 		view.mouse_input.click_tile(target) # preview
 		view.mouse_input.click_tile(target) # move as far as today's stamina pays for
-		if world.party_tile == target or view.is_arriving():
+		if world.get_party_tile() == target or view.is_arriving():
 			return true
 		view.hud.end_day_button.pressed.emit() # out of stamina for today
 		await _settle()
-	return world.party_tile == target
+	return world.get_party_tile() == target
 
 
 ## The enemy group with the cheapest path from the party.
 func _nearest_group() -> int:
 	var world := GameManager.game.overworld
 	var best := -1
-	var best_cost := 1 << 30
+	var best_cost := INF
 	for object_id: int in world.objects:
 		if world.objects[object_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
 			continue
-		var preview := world.preview_path(world.objects[object_id]["tile"])
-		if not preview["path"].is_empty() and preview["cost"] < best_cost:
+		var preview := world.preview_path_to(world.get_object_pos(object_id))
+		if preview["zone_object_id"] == object_id and preview["cost"] < best_cost: # no other group on the way
 			best = object_id
 			best_cost = preview["cost"]
 	return best
@@ -221,10 +221,11 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")
 	var game := GameManager.game
-	assert_eq(game.party.size(), 6)
+	assert_eq([game.army.stacks.size(), game.army.champions.size()], [3, 6])
+	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
 	assert_eq(game.collection.size(), 10)
 	assert_eq(game.rng.get_seed(), SEED)
-	var start_tile := game.overworld.party_tile
+	var start_tile := game.overworld.get_party_tile()
 
 	# Move the party one step (two clicks).
 	var step := start_tile
@@ -237,8 +238,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	overworld.mouse_input.click_tile(step)
 	assert_false(overworld.mouse_input.preview.is_empty(), "first click previews")
 	overworld.mouse_input.click_tile(step)
-	assert_eq(game.overworld.party_tile, step, "second click moves")
-	assert_lt(game.overworld.stamina, GameManager.get_content().rules.stamina_per_day, "stamina spent")
+	assert_eq(game.overworld.get_party_tile(), step, "second click moves")
+	assert_lt(game.overworld.stamina, float(full_day), "stamina spent")
 
 	# Overworld battle.
 	var group := _nearest_group()
@@ -256,7 +257,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
 	assert_gt(game.collection.size(), 10, "cards looted")
-	assert_false(game.is_party_wiped())
+	assert_false(game.is_defeated())
 
 	# Into the dungeon.
 	var entrance := _dungeon_entrance()
@@ -294,7 +295,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 15.0, "exit reached")
 	overworld = SceneRouter.current as OverworldView
 	assert_eq(game.location, GameState.Location.OVERWORLD)
-	assert_eq(game.overworld.party_tile, entrance_tile, "out on the entrance tile")
+	assert_eq(game.overworld.get_party_tile(), entrance_tile, "out on the entrance tile")
 
 	# Save to slot 1 through the pause menu.
 	await _press_escape()
@@ -332,10 +333,11 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	for key: String in saved:
 		assert_eq(JSON.stringify(loaded_dict[key]), JSON.stringify(saved[key]), "'%s' matches the save" % key)
 	assert_eq(loaded_dict.keys().size(), saved.keys().size())
-	assert_eq(loaded.overworld.party_tile, entrance_tile)
-	for i in loaded.party.size():
-		assert_eq(loaded.party[i].data.id, game.party[i].data.id)
-		assert_eq(loaded.party[i].current_hp, int(saved["party"][i]["hp"]), "%s HP as saved" % loaded.party[i].data.id)
+	assert_eq(loaded.overworld.get_party_tile(), entrance_tile)
+	for i in loaded.army.champions.size():
+		var champion := loaded.army.champions[i]
+		assert_eq(champion.type.id, game.army.champions[i].type.id)
+		assert_eq(champion.top_hp, int(saved["army"]["champions"][i]["hp"]), "%s HP as saved" % champion.type.id)
 	assert_eq(loaded.rng.get_state(), int(saved["rng"]["state"]), "dice continue where the save left them")
 	assert_eq(loaded.collection.size(), game.collection.size())
 	var view := SceneRouter.current as OverworldView

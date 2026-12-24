@@ -35,9 +35,9 @@ func before_all():
 class BattleWatcher:
 	extends RefCounted
 
-	const ACTOR_EVENTS: Array[StringName] = [CombatState.EVENT_TURN_STARTED, CombatState.EVENT_MOVED,
-		CombatState.EVENT_ATTACKED, CombatState.EVENT_ABILITY_USED, CombatState.EVENT_CARD_PLAYED,
-		CombatState.EVENT_DEFENDED, CombatState.EVENT_WAITED]
+	const ACTOR_EVENTS: Array[StringName] = [BattleState.EVENT_TURN_STARTED, BattleState.EVENT_MOVED,
+		BattleState.EVENT_ATTACKED, BattleState.EVENT_ABILITY_USED, BattleState.EVENT_CARD_PLAYED,
+		BattleState.EVENT_DEFENDED, BattleState.EVENT_WAITED]
 
 	var battle: BattleState
 	var problems := PackedStringArray()
@@ -59,11 +59,11 @@ class BattleWatcher:
 		if ACTOR_EVENTS.has(type) and fallen.has(int(event["unit_id"])):
 			problems.append(where + ": a fallen unit acts")
 		match type:
-			CombatState.EVENT_TURN_STARTED:
+			BattleState.EVENT_TURN_STARTED:
 				turns += 1
-			CombatState.EVENT_WENT_DOWN:
+			BattleState.EVENT_WENT_DOWN:
 				fallen[int(event["unit_id"])] = true
-			CombatState.EVENT_BATTLE_ENDED:
+			BattleState.EVENT_BATTLE_ENDED:
 				ended = true
 				var loser := ENEMY if event["outcome"] == HERO else HERO
 				if not battle.get_stacks_on_side(loser).is_empty() or battle.get_stacks_on_side(event["outcome"]).is_empty():
@@ -209,8 +209,8 @@ func _run_seeds(arena: StringName, seeds: Array) -> void:
 		for type: StringName in run.seen:
 			totals[type] = totals.get(type, 0) + run.seen[type]
 	# Proof that these were real fights and that both sides had a chance.
-	for type: StringName in [CombatState.EVENT_MOVED, CombatState.EVENT_ATTACKED, CombatState.EVENT_ABILITY_USED,
-			CombatState.EVENT_CARD_PLAYED, CombatState.EVENT_HEALED, BattleState.EVENT_RETALIATED]:
+	for type: StringName in [BattleState.EVENT_MOVED, BattleState.EVENT_ATTACKED, BattleState.EVENT_ABILITY_USED,
+			BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_HEALED, BattleState.EVENT_RETALIATED]:
 		assert_gt(totals.get(type, 0), 10, "%s happens" % type)
 	assert_between(wins, 1, seeds.size() - 1)
 	gut.p("%s, %d battles: %d won, turns avg %.1f max %d, %s" % [arena, seeds.size(), wins,
@@ -253,10 +253,10 @@ func test_slow_and_stall_do_not_freeze_an_enemy():
 	var stalls_since_turn := 0
 	var hydra_turns := 0
 	for event: Dictionary in run.battle.event_log:
-		if event["type"] == CombatState.EVENT_CARD_PLAYED and event["card_id"] == &"stall":
+		if event["type"] == BattleState.EVENT_CARD_PLAYED and event["card_id"] == &"stall":
 			stalls_since_turn += 1
 			assert_eq(stalls_since_turn, 1, "one Stall between two turns of the Hydras")
-		elif event["type"] == CombatState.EVENT_TURN_STARTED and event["unit_id"] == 4:
+		elif event["type"] == BattleState.EVENT_TURN_STARTED and event["unit_id"] == 4:
 			stalls_since_turn = 0
 			hydra_turns += 1
 	assert_gt(hydra_turns, 1)
@@ -279,14 +279,14 @@ func test_the_watcher_notices_a_broken_stack():
 			["shots_left", -1, "more shots"], ["anchor", Vector2i(0, 0), "share"], ["anchor", Vector2i(-1, 5), "off the grid"]]:
 		var watcher := _watched_battle()
 		watcher.battle.stacks[2].set(broken[0], broken[1])
-		watcher.check_event({"type": CombatState.EVENT_TURN_ENDED, "unit_id": 2})
+		watcher.check_event({"type": BattleState.EVENT_TURN_ENDED, "unit_id": 2})
 		assert_string_contains("\n".join(watcher.problems), broken[2])
 
 
 func test_the_watcher_notices_a_fallen_unit_acting_and_a_wrong_ending():
 	var watcher := _watched_battle()
-	watcher.check_event({"type": CombatState.EVENT_WENT_DOWN, "unit_id": 2})
-	watcher.check_event({"type": CombatState.EVENT_MOVED, "unit_id": 2})
-	watcher.check_event({"type": CombatState.EVENT_BATTLE_ENDED, "outcome": HERO})
-	watcher.check_event({"type": CombatState.EVENT_TURN_STARTED, "unit_id": 1})
+	watcher.check_event({"type": BattleState.EVENT_WENT_DOWN, "unit_id": 2})
+	watcher.check_event({"type": BattleState.EVENT_MOVED, "unit_id": 2})
+	watcher.check_event({"type": BattleState.EVENT_BATTLE_ENDED, "outcome": HERO})
+	watcher.check_event({"type": BattleState.EVENT_TURN_STARTED, "unit_id": 1})
 	assert_eq(watcher.problems.size(), 3, "\n".join(watcher.problems))

@@ -124,8 +124,8 @@ func test_the_stack_abilities_hold_the_numbers_of_the_plan():
 		assert_eq(ability.validate(), PackedStringArray())
 		assert_eq([ability.effect, ability.target, BattleCards.scaled_amount(ability, _rules.ability_sp_cap),
 			ability.per_creature, ability.uses_per_battle], expected, String(id))
-	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").get_battle_turns()], [&"def", 2])
-	assert_eq(_ability(&"static").get_battle_turns(), 2)
+	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").duration_turns], [&"def", 2])
+	assert_eq(_ability(&"static").duration_turns, 2)
 	assert_eq([_ability(&"ember").damage_type, _ability(&"fire_breath").damage_type], [&"fire", &"fire"])
 	assert_eq(_ability(&"fire_breath").area_size, 3)
 
@@ -200,7 +200,7 @@ func test_filling_in_the_numbers_leaves_the_data_alone():
 	var ability := _ability(&"ember")
 	var filled := BattleCards.ability_for(ability, _stack(&"battle_mage", 10), _rules)
 	assert_eq([filled.id, BattleCards.scaled_amount(filled, 0), BattleCards.scaled_amount(filled, 5)], [&"ember", 20, 20])
-	assert_eq([ability.battle_amount, ability.amount, ability.per_sp], [0, 10, 4])
+	assert_eq([ability.amount, ability.per_sp], [10, 4])
 
 
 # --- Uses -----------------------------------------------------------------------------------
@@ -208,9 +208,9 @@ func test_filling_in_the_numbers_leaves_the_data_alone():
 func test_uses_per_battle_run_out():
 	# Mages on both sides: each stack has its own 2 uses.
 	var battle := _battle([_stack(&"battle_mage", 5)], [_stack(&"hydra", 3, ENEMY), _stack(&"battle_mage", 5, ENEMY)])
-	assert_eq(_of_type(_use(battle, 2, &"ember", 3), CombatState.EVENT_ABILITY_USED)[0]["uses_left"], 1)
+	assert_eq(_of_type(_use(battle, 2, &"ember", 3), BattleState.EVENT_ABILITY_USED)[0]["uses_left"], 1)
 	assert_eq([battle.stacks[2].get_uses_left(&"ember"), battle.stacks[4].get_uses_left(&"ember")], [1, 2])
-	assert_eq(_of_type(_use(battle, 2, &"ember", 3), CombatState.EVENT_ABILITY_USED)[0]["uses_left"], 0)
+	assert_eq(_of_type(_use(battle, 2, &"ember", 3), BattleState.EVENT_ABILITY_USED)[0]["uses_left"], 0)
 	_run_to(battle, 2)
 	_refused(battle, CombatAction.ability(2, &"ember", 3), ActionResult.ERR_NO_USES_LEFT)
 	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "it can still attack")
@@ -242,7 +242,7 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 	assert_eq(events[1], {"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 210})
 	assert_eq([events[2]["type"], events[2]["killed"]], [BattleState.EVENT_CREATURES_KILLED, 3])
 	assert_eq(events[3], {"type": &"turn_ended", "unit_id": 2})
-	assert_eq(_of_type(events, CombatState.EVENT_TURN_STARTED).size(), 1)
+	assert_eq(_of_type(events, BattleState.EVENT_TURN_STARTED).size(), 1)
 	assert_eq(_of_type(events, BattleState.EVENT_RETALIATED).size(), 0)
 	assert_eq(battle.stacks[2].shots_left, shots, "not a shot")
 
@@ -260,7 +260,7 @@ func test_prayer_brings_back_creatures_lost_in_this_battle():
 	var battle := _battle([_stack(&"acolyte", 10), _stack(&"swordsman", 5)], [_stack(&"goblin", 5, ENEMY)])
 	battle.deal_damage(battle.stacks[3], 30)
 	assert_eq([battle.stacks[3].count, battle.stacks[3].top_hp], [3, 6])
-	var healed := _of_type(_use(battle, 2, &"prayer_lesser", 3), CombatState.EVENT_HEALED)[0]
+	var healed := _of_type(_use(battle, 2, &"prayer_lesser", 3), BattleState.EVENT_HEALED)[0]
 	assert_eq(healed, {"type": &"healed", "unit_id": 3, "amount": 20, "hp": 50, "revived": 2, "count": 5})
 	_use(battle, 2, &"prayer_lesser", 3)
 	assert_eq(battle.stacks[3].get_total_hp(), 60, "never above the start of the battle")
@@ -268,7 +268,7 @@ func test_prayer_brings_back_creatures_lost_in_this_battle():
 
 func test_shield_wall_covers_two_turns_of_the_ally():
 	var battle := _battle([_stack(&"swordsman", 30), _stack(&"bowman", 5)], [_stack(&"goblin", 5, ENEMY)])
-	var added := _of_type(_use(battle, 2, &"shield_wall_lesser", 3), CombatState.EVENT_STATUS_ADDED)[0]
+	var added := _of_type(_use(battle, 2, &"shield_wall_lesser", 3), BattleState.EVENT_STATUS_ADDED)[0]
 	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]], [3, &"def_up", 4, 2])
 	var turns := 0
 	while battle.stacks[3].statuses.has_effect(&"def_up") and turns < 10:
@@ -304,7 +304,7 @@ func test_fire_breath_hits_every_stack_in_the_square_friends_too():
 	battle.stacks[2].anchor = Vector2i(0, 0)
 	var events := _use(battle, 2, &"fire_breath", NO_TARGET, Vector2i(9, 7))
 	assert_eq([events[0]["target_id"], events[0]["target_tile"], events[0]["amount"]], [NO_TARGET, Vector2i(9, 7), 15])
-	assert_eq(_of_type(events, CombatState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
+	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
 		[[3, 15], [4, 23], [6, 15]], "goblins: round(15 * 1.5)")
 
 
@@ -312,7 +312,7 @@ func test_a_champion_ability_without_a_target_hits_every_enemy():
 	var battle := _battle([_stack(&"archer")], [_stack(&"goblin", 5, ENEMY), _stack(&"wolf", 5, ENEMY)])
 	var events := _use(battle, 2, &"volley", 3) # the target is ignored
 	assert_eq(events[0]["target_id"], NO_TARGET)
-	assert_eq(_of_type(events, CombatState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
+	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
 		[[3, 7], [4, 7]])
 
 
@@ -336,7 +336,7 @@ func test_an_ability_can_win_the_battle():
 	var events := _use(battle, 2, &"ember", 3)
 	assert_true(battle.is_battle_over)
 	assert_eq(battle.outcome, HERO)
-	assert_eq(events[-1]["type"], CombatState.EVENT_BATTLE_ENDED)
+	assert_eq(events[-1]["type"], BattleState.EVENT_BATTLE_ENDED)
 	_refused(battle, CombatAction.ability(2, &"ember", 3), ActionResult.ERR_BATTLE_OVER)
 
 
@@ -354,7 +354,7 @@ func test_a_dragon_that_falls_in_its_own_fire_leaves_the_battle():
 	battle.deal_damage(battle.stacks[2], 215)
 	_run_to(battle, 2)
 	var events := _use(battle, 2, &"fire_breath", NO_TARGET, battle.stacks[2].anchor)
-	assert_eq(_of_type(events, CombatState.EVENT_WENT_DOWN)[0]["unit_id"], 2, "round(15 * 0.5) = 8 of its 5 HP")
+	assert_eq(_of_type(events, BattleState.EVENT_WENT_DOWN)[0]["unit_id"], 2, "round(15 * 0.5) = 8 of its 5 HP")
 	assert_false(battle.timeline.has_unit(2))
 	assert_false(battle.is_battle_over)
 	assert_ne(battle.active_unit_id, 2)
@@ -411,7 +411,7 @@ func test_random_battles_keep_to_the_uses_and_the_cap():
 				problems.append("seed %d: %s refused (%s)" % [seed_value, action.to_dict(), result.error])
 				break
 		var uses := {}
-		for event: Dictionary in _of_type(battle.event_log, CombatState.EVENT_ABILITY_USED):
+		for event: Dictionary in _of_type(battle.event_log, BattleState.EVENT_ABILITY_USED):
 			var ability := battle.stacks[event["unit_id"]].type.get_ability(event["ability_id"])
 			var key := "%d %s" % [event["unit_id"], ability.id]
 			uses[key] = int(uses.get(key, 0)) + 1

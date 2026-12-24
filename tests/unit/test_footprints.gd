@@ -5,7 +5,7 @@ extends GutTest
 #   - 2x2 and 3x3 units path only where the whole footprint fits.
 #   - Adjacency and range are measured between footprints (1 = sharing an edge).
 #   - Flying units ignore walls and units on the way but must land on free tiles.
-#   - Allies can be passed but not ended on, enemies block [PLACEHOLDER, as in v1].
+#   - Allies can be passed but not ended on, enemies block [PLACEHOLDER].
 # Map legend in comments and in _map(): . floor, # wall, 2/3 = tile costing 2/3, E enemy tile (impassable),
 # A ally tile (occupied). Hand counts are written next to each test.
 
@@ -171,7 +171,7 @@ func _random_map(rng: Rng) -> Array:
 
 # --- Grid sizes from rules ----------------------------------------------------------------------------------
 
-func test_rules_give_16x13_overworld_and_10x8_dungeon_v2_battle_grids():
+func test_rules_give_16x13_overworld_and_10x8_dungeon_battle_grids():
 	assert_eq(_rules.get_battle_grid_size(Ids.ARENA_OVERWORLD), Vector2i(16, 13), "4b.2: overworld 16x13")
 	assert_eq(_rules.get_battle_grid_size(Ids.ARENA_DUNGEON), Vector2i(10, 8), "4b.2: dungeon 10x8")
 	# About 2.5x the old area: 208 / 80 = 2.6 and 80 / 30 = 2.67.
@@ -179,12 +179,7 @@ func test_rules_give_16x13_overworld_and_10x8_dungeon_v2_battle_grids():
 	assert_eq(10 * 8, 80)
 
 
-func test_v1_grid_sizes_are_unchanged():
-	assert_eq(_rules.get_combat_grid_size(Ids.ARENA_OVERWORLD), Vector2i(10, 8))
-	assert_eq(_rules.get_combat_grid_size(Ids.ARENA_DUNGEON), Vector2i(6, 5))
-
-
-func test_missing_v2_grid_size_fails_validation():
+func test_missing_grid_size_fails_validation():
 	assert_eq(_rules.validate(), PackedStringArray(), "default rules are valid")
 	var rules: RulesConfig = _rules.duplicate()
 	rules.battle_grid_dungeon = Vector2i(10, 0)

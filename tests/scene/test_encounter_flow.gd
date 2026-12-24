@@ -43,7 +43,7 @@ func _stand_next_to_a_group(view: OverworldView) -> int:
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var next_to := tile + step
 			if world.is_passable(next_to) and world.get_object_at(next_to) == -1 \
-					and world.get_tile_cost(tile) <= world.stamina:
+					and world.nav.cost_at(OverworldState.tile_centre(tile)) <= world.stamina:
 				assert_true(world.place_party(next_to))
 				view.show_state(world)
 				return object_id
@@ -61,7 +61,7 @@ func _walk_into_a_group() -> Array:
 	var group_tile: Vector2i = GameManager.game.overworld.objects[group]["tile"]
 	overworld.mouse_input.click_tile(group_tile) # preview
 	overworld.mouse_input.click_tile(group_tile) # move
-	assert_eq(GameManager.game.overworld.party_tile, group_tile, "party walked onto the group")
+	assert_eq(GameManager.game.overworld.get_party_tile(), group_tile, "party walked onto the group")
 	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 3.0, "deployment opens")
 	return [group, group_tile, SceneRouter.current]
 
@@ -90,7 +90,7 @@ func test_walking_into_a_group_deploys_against_that_group_then_fights_it() -> vo
 	var game := GameManager.game
 	var expected := game.get_enemy_army(group)
 	assert_eq(deployment.enemy_ids, expected, "the group's army")
-	assert_gt(expected.size(), game.get_enemy_group(group).size(), "the v2 army, not the v1 list")
+	assert_gt(expected.size(), (game.overworld.objects[group]["enemies"] as Array).size(), "the real army, not the figures")
 	assert_true(GameManager.is_fighting())
 	assert_null(GameManager.battle, "nothing begun yet")
 	assert_true(game.pending_encounter.is_empty())
@@ -129,7 +129,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	assert_same(overworld.state, game.overworld)
 	assert_false(GameManager.is_fighting(), "battle over")
 	assert_true(game.pending_encounter.is_empty())
-	assert_eq(game.overworld.party_tile, group_tile, "same spot")
+	assert_eq(game.overworld.get_party_tile(), group_tile, "same spot")
 	assert_false(game.overworld.objects.has(group), "group gone")
 	assert_eq(game.overworld.objects.size(), objects_before - 1)
 	assert_eq(overworld.get_node("Objects").get_child_count(), game.overworld.objects.size(), "no box drawn for it")
@@ -171,7 +171,7 @@ func test_forced_defeat_goes_to_game_over_then_main_menu() -> void:
 	await _continue_after_result(view)
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
-	assert_true(game.is_party_wiped())
+	assert_true(game.is_defeated())
 	assert_true(game.overworld.objects.has(group), "group still on the map")
 	var screen := SceneRouter.current
 	var load_button := screen.get_node("%LoadButton") as Button
@@ -187,7 +187,7 @@ func test_overworld_opened_alone_starts_a_game() -> void:
 	var overworld := SceneRouter.go_to_overworld()
 	assert_not_null(GameManager.game, "a game was started")
 	assert_same(overworld.state, GameManager.game.overworld)
-	assert_same(overworld.party, GameManager.game.party)
+	assert_same(overworld.army, GameManager.game.army)
 
 
 func test_battle_needs_the_party_on_the_group() -> void:

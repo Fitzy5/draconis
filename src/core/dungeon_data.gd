@@ -20,7 +20,7 @@ extends RefCounted
 ## the map, at least one floor cell, no two rooms overlapping; the start and every exit inside a room.
 ## Encounters (M6-T2): enemies standing on a floor cell. Walking within `radius` metres of the cell centre
 ## starts the battle. Each id is unique and not empty; the cell is floor, not the start or an exit; there is at
-## least one enemy id (checked against the enemy catalog by GameState.begin_encounter and the data tests);
+## least one enemy id (checked against the units catalog by the data tests);
 ## radius is above 0 and below 1.5 cells; the zone may not reach the start (so entering never starts a fight).
 
 const WALL := "#"
