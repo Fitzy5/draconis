@@ -224,7 +224,7 @@ func _preview(instance_id: int, target_id: int, target_tile := BattleCards.NO_TI
 	var card := state.deck.get_card(instance_id)
 	if card.effect == Ids.EFFECT_DAMAGE:
 		view.show_damage_preview(card.display_name, BattleCards.damage_by_unit(state, card,
-			state.commander.spell_power, Ids.SIDE_HERO, target_id, target_tile))
+			state.commander.get_spell_power(), Ids.SIDE_HERO, target_id, target_tile))
 	if not changes_turn_order(card):
 		return
 	var targets: Array[int] = []

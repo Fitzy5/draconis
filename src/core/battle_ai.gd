@@ -92,7 +92,7 @@ static func choose_card(battle: BattleState) -> Dictionary:
 			if draw_id == -1 and battle.get_next_hand_size() < battle.deck.size():
 				draw_id = instance_id
 			continue
-		var use := _best_use(view, card, battle.commander.spell_power)
+		var use := _best_use(view, card, battle.commander.get_spell_power())
 		if use == null:
 			continue
 		if best == null or use.value > best.value or (use.value == best.value and card.cost < best_cost):

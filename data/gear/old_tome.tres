@@ -9,5 +9,5 @@ display_name = "Old Tome"
 slot = &"relic"
 tier = 1
 bonuses = Dictionary[StringName, int]({
-&"knowledge": 1
+&"spell_power": 1
 })

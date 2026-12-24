@@ -255,7 +255,8 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names 
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
 Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
-one of `atk`, `def`, `ini`, `mov` on every stack of the army.
+one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` is legal but no item uses it: it only raises energy,
+which limits nothing with one spell per turn.
 
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.

@@ -264,7 +264,7 @@ have their phase 3 fields, save blocks and ids, so the tasks that run side by si
 
 | State | Owner | Save block | Filled in by |
 |---|---|---|---|
-| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules), M17-T4 (screen) |
+| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules, done), M17-T4 (screen) |
 | Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
 | Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
 | Game won | `GameState.progress.won` | `progress.won` | M17-T1 (set), M17-T5 (shown) |
@@ -278,7 +278,7 @@ What is deliberately **not** stored, because it can be read from the above:
   read from the enemy groups with a `stretch` that are left (`RoadProgress.is_castle_open`, `get_goal`).
 - **Whether a boss's reward was given:** it is given when `mark_dungeon_cleared` returns true, which happens once.
 - **Base healing:** `GameState.visit_base` already heals the commander and the champions to full. It uses
-  `CommanderState.get_max_hp`, so HP gear counts as soon as M17-T3 adds it there. No new state.
+  `CommanderState.get_max_hp`, so HP gear counts. No new state.
 - **Days and army left** on the victory screen: `overworld.day` and `army`.
 
 The save stays version 2: every new field is optional and a missing one gets its new-game value.
@@ -288,7 +288,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 | Class | File | What it is |
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`. Stubs: `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`, `apply_banner`. An item exists once per game. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`. Stubs: `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
@@ -311,19 +311,19 @@ use the ids in `data/gear/` right away. `apply_to` already hands regions to `Ove
 - `enter_dungeon` marks every encounter of a cleared dungeon defeated, so it stays empty. One left before its boss is
   beaten still starts fresh.
 
-**M17-T3 (gear):** the stubs in `GearState` and `CommanderState`, and `GameState.open_chest`. Where bonuses go in:
+**M17-T3 (gear), done.** Where the bonuses go in:
 
-- `get_max_hp` adds the HP bonus. `get_max_energy` uses `get_knowledge()`.
-- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block (it already makes one for HP), so
-  battle, timeline and AI need nothing else. `PowerRating.commander_power` must rate the same block.
-- Every reader of `commander.spell_power` and `commander.knowledge` outside `HeroProgression` and the save moves to
-  `get_spell_power()` and `get_knowledge()`: `BattleState`, `BattleCards`, `BattleAI`, `UnitSheet`, `PowerRating`,
-  `unit_info_panel.gd`, `battle_hand.gd`. The two fields stay the values earned by levels, and those are what is saved.
-- The banner is a modifier (`StackState.set_modifier`, source `gear`) on every deployed creature stack and champion
-  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline, so INI counts.
-  `StackState.split_off` already copies modifiers. `PowerRating.army_power` must count it for units outside a battle.
-- `AutoCombat.player_power` builds a temporary `CommanderState`: give it the same `gear`.
-- The save reads gear before the commander's HP, so a full HP bar above the bare maximum survives a load.
+- `CommanderState.get_max_hp`, `get_spell_power` and `get_knowledge` add the worn items. Read SP and KN through these getters:
+  the fields `spell_power` and `knowledge` are the values earned by levels, and those are what is saved.
+- `make_battle_stack` puts HP, ATK, DEF and INI into its copy of the stat block, so battle, timeline and AI need nothing
+  else. `PowerRating.commander_power` rates the same ATK, DEF and INI, with HP counted through `current_hp`.
+- The banner is a modifier (source `GearState.MODIFIER_SOURCE`) on every deployed creature stack and champion
+  [PLACEHOLDER: not on the commander], set in `BattleState.setup` before the unit joins the timeline.
+- `PowerRating.stack_power`, `stacks_power` and `champion_power` take the player's gear as a last, optional argument to
+  count the banner. Leave it out for enemies.
+- Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP.
+  Neither knows about a battle, so the gear screen (M17-T4) must not open during one.
+- `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
 
 **M17-T5 (victory screen):** `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
 true. The load list reads `LoadResult.state.progress.won`.
