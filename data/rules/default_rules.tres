@@ -70,6 +70,7 @@ starter_army = Dictionary[StringName, int]({
 &"acolyte": 10
 })
 starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
+champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2
 commander_start_knowledge = 2

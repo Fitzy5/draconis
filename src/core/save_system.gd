@@ -15,7 +15,8 @@ extends RefCounted
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0}, (M10-T3)
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},   (M12-T3)
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
-##                   "equipped": [instance ids, in equip order], "next_instance": int},
+##                   "equipped": [instance ids, in equip order], "next_instance": int,
+##                   "slots": [{"instance": owned instance id, "champion": id of a champion in the army}, ...]}, (M10-T9)
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y],
 ##                  "party_pos": [x, y] floats inside party_tile (M13-T1), "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
@@ -34,7 +35,7 @@ extends RefCounted
 ## default army, champions and commander come from the rules (starter_army, starter_champions, starter_commander),
 ## and the base has a new game's stock for sale (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a hero, champion or commander without "hp" has full HP (a
-## stack without a "count" is an error); "equipped" missing = every card equipped; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
+## stack without a "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
 ## stands at the layout's start; "entrance_tile" missing = the party tile; "party_pos" missing = the centre
 ## of the party tile (and "party_tile" missing with a "party_pos" = the tile under it); an object without
 ## "pos" stands on its tile centre; an Rng without "state" starts
@@ -88,6 +89,10 @@ static func to_dict(state: GameState) -> Dictionary:
 	var cards: Array = []
 	for instance_id in state.collection.get_instance_ids():
 		cards.append({"instance": instance_id, "card": String(state.collection.get_card_id(instance_id))})
+	var slots: Array = []
+	for instance_id in state.collection.get_instance_ids():
+		if state.collection.get_slot_owner(instance_id) != &"":
+			slots.append({"instance": instance_id, "champion": String(state.collection.get_slot_owner(instance_id))})
 	var stacks: Array = []
 	for stack: StackState in state.army.stacks:
 		stacks.append({"type": String(stack.type.id), "count": stack.count})
@@ -129,6 +134,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"cards": cards,
 			"equipped": Array(state.collection.equipped),
 			"next_instance": state.collection.get_next_instance_id(),
+			"slots": slots,
 		},
 		"overworld": {
 			"map": String(world.map_id),
@@ -415,6 +421,7 @@ class _Reader:
 				result.append({"type": definition, "raw": entries[i], "where": where})
 		return result
 
+	## Read after the army: a card can only be slotted on a champion the army has.
 	func _read_collection(data: Dictionary, state: GameState) -> void:
 		var collection := state.collection
 		var cards: Dictionary[int, StringName] = {}
@@ -458,8 +465,32 @@ class _Reader:
 		var next_instance := _int(data, "next_instance", highest + 1, 1, "collection")
 		if next_instance <= highest:
 			errors.append("collection.next_instance %d must be above every instance id (%d)" % [next_instance, highest])
+		var slots := _read_slots(data, cards, state.army)
 		if errors.is_empty():
-			collection.restore(cards, equipped, next_instance)
+			collection.restore(cards, equipped, next_instance, slots)
+
+	## collection.slots as instance id -> champion id. None when the save has no "slots".
+	func _read_slots(data: Dictionary, cards: Dictionary[int, StringName], army: Army) -> Dictionary[int, StringName]:
+		var slots: Dictionary[int, StringName] = {}
+		if not data.has("slots"):
+			return slots
+		var entries: Array = _list(data, "slots", "collection")
+		for i in entries.size():
+			var where := "collection.slots[%d]" % i
+			if typeof(entries[i]) != TYPE_DICTIONARY:
+				errors.append("%s must be an object" % where)
+				continue
+			var instance_id := _int(entries[i], "instance", -1, 1, where)
+			var champion_id := _id(entries[i], "champion", &"", where)
+			if not cards.has(instance_id) or slots.has(instance_id):
+				errors.append("%s: instance %d is not an owned card listed once" % [where, instance_id])
+			elif army.get_champion(champion_id) == null:
+				errors.append("%s: '%s' is not a champion of the army" % [where, champion_id])
+			elif slots.values().count(champion_id) >= _content.rules.champion_card_slots:
+				errors.append("%s: '%s' has more than %d cards" % [where, champion_id, _content.rules.champion_card_slots])
+			else:
+				slots[instance_id] = champion_id
+		return slots
 
 	func _read_overworld(data: Dictionary, state: GameState) -> void:
 		var world := state.overworld

@@ -374,6 +374,12 @@ Numbers below are [PLACEHOLDER]; `tests/unit/test_abilities_v2.gd` checks them.
 The champion files are shared with the v1 heroes, whose battle still uses `amount` alone; the `description` texts of
 those four are the v1 ones until M14-T1.
 
+#### Champion cards (M10-T9, ROADMAP 4b.4.13)
+
+Any card can go in a champion's slot (`champion_card_slots`, 2 each); it is then not in the commander's deck. The champion
+plays it as its action, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability), once per cycle.
+A draw card draws for the commander's hand, so it is refused once the commander is down [PLACEHOLDER].
+
 ### Rules: new `RulesConfig` groups
 
 Every phase 2 number is a new field in `RulesConfig`, defaulting to 0 so a missing number fails `validate()`.
@@ -392,7 +398,7 @@ has its own field). Planned fields, by the task that adds them:
 | M10-T4 (done) | `cycle_cap_time` (250); hand size reuses `hand_size` |
 | M10-T5 (done) | `ability_sp_cap` (5) |
 | M10-T7 (done) | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
-| M10-T9 | `champion_card_slots` (2) |
+| M10-T9 (done) | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
 | M12-T1 | XP divisor, level XP base, offer tier step, rarity weights, SP/KN gains (4b.4.11) |
 | M12-T3 (done) | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 (done) | `move_costs` (terrain -> float per unit: road 0.5, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2); v1 `terrain_costs` gains `road` = 1 so v1 tile movement still loads the map. `food_per_stack_per_day` moves to M14-T1 (4b.4.10) |
