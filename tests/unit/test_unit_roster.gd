@@ -45,6 +45,8 @@ const ROSTER := {
 	&"skeleton": [C, 1, 1, 11, 5, 6, 2, 3, 7, 3, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
 	&"wolf": [C, 1, 1, 9, 7, 3, 3, 5, 12, 5, 1, 0, PHY, [&"split"], 40, 0, 0, [], &"melee"],
 	&"cultist": [C, 1, 1, 8, 4, 3, 2, 3, 8, 3, 4, 8, FIRE, [], 45, 0, 0, [], &"ranged"],
+	# M17-T2: the castle's boss (4c.5.1), size 2; never sold [PLACEHOLDER numbers].
+	&"castle_lord": [C, 5, 2, 240, 20, 18, 30, 45, 9, 4, 1, 0, PHY, [], 2000, 0, 0, [], &"melee"],
 	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, ATK 4, DEF 4, DMG 4-8, INI 9, MOV 5.
 	&"commander": [K, 1, 2, 250, 4, 4, 4, 8, 9, 5, 1, 0, PHY, [], 0, 0, 0, [], &""],
 }
@@ -66,6 +68,7 @@ const RESISTANCES := {
 	&"goblin": {&"fire": 1.5},
 	&"skeleton": {&"fire": 1.5, &"ice": 0.5},
 	&"wolf": {&"ice": 0.5, &"fire": 1.5},
+	&"castle_lord": {&"fire": 0.5},
 	&"cultist": {&"fire": 0.5, &"lightning": 1.5},
 }
 
@@ -74,7 +77,7 @@ const DISPLAY_NAMES := {
 	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
 	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Knight", &"archer": "Archer",
 	&"mage": "Mage", &"cleric": "Cleric", &"rogue": "Rogue", &"shaman": "Shaman", &"goblin": "Goblin",
-	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Commander",
+	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Commander", &"castle_lord": "Castle Lord",
 }
 
 
@@ -95,7 +98,7 @@ func _ids_of_kind(catalog: DataCatalog, kind: StringName) -> Array[StringName]:
 func test_every_unit_file_loads_with_no_errors():
 	var catalog := _catalog()
 	assert_eq(catalog.errors.size(), 0, "load errors: %s" % "; ".join(catalog.errors))
-	assert_eq(catalog.size(), ROSTER.size(), "data/units should hold exactly the 21 roster files")
+	assert_eq(catalog.size(), ROSTER.size(), "data/units should hold exactly the 22 roster files")
 	for id: StringName in ROSTER:
 		assert_true(catalog.has_id(id), "data/units/%s.tres is missing" % id)
 
@@ -103,7 +106,7 @@ func test_every_unit_file_loads_with_no_errors():
 func test_roster_counts_by_kind():
 	var catalog := _catalog()
 	var creatures := _ids_of_kind(catalog, C)
-	assert_eq(creatures.size(), 14, "10 roster types + 4 converted enemies")
+	assert_eq(creatures.size(), 15, "10 roster types + 4 converted enemies + the castle lord")
 	assert_eq(_ids_of_kind(catalog, H),
 		[&"archer", &"cleric", &"knight", &"mage", &"rogue", &"shaman"] as Array[StringName])
 	assert_eq(_ids_of_kind(catalog, K), [&"commander"] as Array[StringName])

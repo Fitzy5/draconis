@@ -23,7 +23,7 @@ SCALE = 4  # drawn large, then shrunk, for smooth edges
 PLAYER = ((70, 130, 225), (28, 55, 110))  # top, bottom
 ENEMY = ((210, 70, 55), (100, 28, 28))
 NEUTRAL = ((125, 130, 140), (55, 58, 66))
-ENEMY_IDS = {"goblin", "skeleton", "wolf", "cultist"}
+ENEMY_IDS = {"goblin", "skeleton", "wolf", "cultist", "castle_lord"}
 
 INK = (18, 20, 28)
 LIGHT = (240, 240, 232)
@@ -130,6 +130,11 @@ def shaman(p):
     p.poly([(206, 70), (178, 140), (200, 140), (184, 204), (232, 122), (208, 122), (226, 70)], GOLD)
 
 
+def castle_lord(p):
+    swordsman(p)
+    p.poly([(96, 62), (96, 28), (112, 46), (128, 20), (144, 46), (160, 28), (160, 62)], GOLD)
+
+
 def cave_bear(p):
     p.oval(58, 40, 108, 90)
     p.oval(148, 40, 198, 90)
@@ -234,7 +239,7 @@ def generic(p):
 
 SILHOUETTES = {f.__name__: f for f in [
     swordsman, knight, bowman, archer, rogue, healer, cleric, mage, battle_mage, shaman,
-    cave_bear, griffin, hydra, dragon, goblin, skeleton, wolf, cultist, commander, generic]}
+    cave_bear, griffin, hydra, dragon, goblin, skeleton, wolf, cultist, commander, castle_lord, generic]}
 # Recruitable versions of a champion share a shape with other units of their kind.
 ALIASES = {"skirmisher": "rogue", "acolyte": "healer", "storm_shaman": "shaman"}
 

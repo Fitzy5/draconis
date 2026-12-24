@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"castle_lord"
+display_name = "Castle Lord"
+kind = &"creature"
+hp = 240
+atk = 20
+def = 18
+dmg_min = 30
+dmg_max = 45
+ini = 9
+mov = 4
+attack_range = 1
+shots = 0
+size = 2
+damage_type = &"physical"
+mag = 0
+resistances = Dictionary[StringName, float]({
+&"fire": 0.5
+})
+ai_profile = &"melee"
+tier = 5
+gold_cost = 2000
+weekly_growth = 0
+portrait = "res://art/portraits/castle_lord.png"

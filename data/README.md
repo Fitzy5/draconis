@@ -361,6 +361,8 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 
 The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both once and
 clears the dungeon for good. At most one encounter has it; the gear is tier 3 and the card rare (ROADMAP 4c.5.1).
+The Old Crypt's boss gives `crown_of_stars` and `ambush_orders`, the Ember Mine's `dragon_lance` and `firestorm`. The
+red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it
 returns the party to the overworld entrance). The outer border must be all wall, every floor cell must be

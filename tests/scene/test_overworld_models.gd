@@ -32,4 +32,4 @@ func test_every_unit_type_has_a_model() -> void:
 		assert_gt(_mesh_count(model), 5, "%s has a model of its own" % type.id)
 		assert_eq(model.get_meta("unit_id"), type.id)
 		checked += 1
-	assert_eq(checked, 21)
+	assert_eq(checked, 22)
