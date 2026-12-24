@@ -6,6 +6,7 @@ extends RefCounted
 ##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (100, 300, 600, 1000, ...)
 ##   each level reached: more max HP, SP on odd levels, KN on even levels, and an offer of 3 different cards
 ##   with tier <= 1 + floor(level / offer_tier_step), weighted by rarity, rolled with the game Rng.
+## Abilities of the hidden skill tree (4e) take the place of some of the cards: roll_level_offer.
 ## Every offer is rolled and stored in CommanderState.pending_offers at the moment the level is reached, so
 ## quitting cannot reroll it. Two levels at once store two offers, picked one after the other.
 
@@ -35,8 +36,10 @@ static func max_offer_tier(level: int, rules: RulesConfig) -> int:
 
 
 ## Adds XP and applies every level it reaches: the stats, the HP gained (current HP goes up with the maximum)
-## and one card offer per level, added to commander.pending_offers. Returns the number of levels gained.
-static func add_xp(commander: CommanderState, amount: int, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> int:
+## and one offer per level, added to commander.pending_offers. Without `skills` offers hold only cards. Returns the
+## number of levels gained.
+static func add_xp(commander: CommanderState, amount: int, cards: DataCatalog, rng: Rng, rules: RulesConfig,
+		skills: DataCatalog = null) -> int:
 	if commander == null or cards == null or rng == null or rules == null or amount < 0 or rules.xp_level_base < 1:
 		push_error("HeroProgression.add_xp: needs a commander, cards, an Rng, valid rules and an amount of 0 or more (got %d)"
 			% amount)
@@ -44,7 +47,7 @@ static func add_xp(commander: CommanderState, amount: int, cards: DataCatalog, r
 	commander.xp += amount
 	var gained := 0
 	while commander.xp >= xp_for_level(commander.level + 1, rules):
-		_level_up(commander, cards, rng, rules)
+		_level_up(commander, cards, rng, rules, skills)
 		gained += 1
 	return gained
 
@@ -74,27 +77,60 @@ static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesCon
 	return offer
 
 
-## Picks one card of the oldest pending offer: adds it to the collection and drops that offer.
-## False (nothing changes) when no offer is pending or the card is not in it.
-static func choose_offer(commander: CommanderState, card_id: StringName, collection: CardCollection) -> bool:
+## The offer for the level the commander has just reached: for each path of the skill tree offer_skills_per_path of its
+## open abilities (SkillState.is_open, equal chance), and cards (roll_offer) for the places left. Shuffled, so that the
+## order gives no path away. An ability in an offer still waiting is not offered again. A path with nothing open leaves its
+## place to a card. Without `skills`, only cards.
+static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skills: DataCatalog, rng: Rng,
+		rules: RulesConfig) -> Array[StringName]:
+	var offer: Array[StringName] = []
+	if skills != null:
+		for path in SkillData.PATHS:
+			var open: Array[StringName] = []
+			for skill: SkillData in skills.get_all():
+				if skill.path == path and commander.skills.is_open(skill, commander.level) \
+						and not commander.pending_offers.any(func(waiting: Array) -> bool: return waiting.has(skill.id)):
+					open.append(skill.id)
+			for i in mini(rules.offer_skills_per_path, open.size()):
+				if offer.size() < rules.offer_card_count:
+					offer.append(open.pop_at(rng.roll(0, open.size() - 1)))
+	var card_ids := roll_offer(commander.level, cards, rng, rules)
+	if offer.is_empty():
+		return card_ids
+	offer.append_array(card_ids.slice(0, rules.offer_card_count - offer.size()))
+	rng.shuffle(offer)
+	return offer
+
+
+## Picks one entry of the oldest pending offer and drops that offer: a card joins the collection; an ability of
+## `skills` is learned and the cards it gives join the collection.
+## False (nothing changes) when no offer is pending or the id is not in it.
+static func choose_offer(commander: CommanderState, offer_id: StringName, collection: CardCollection,
+		skills: DataCatalog) -> bool:
 	if commander == null or collection == null:
 		push_error("HeroProgression.choose_offer: needs a commander and a collection")
 		return false
-	if not commander.get_offer().has(card_id):
+	if not commander.get_offer().has(offer_id):
 		return false
-	collection.add_card(card_id)
+	var skill := skills.get_by_id(offer_id) as SkillData if skills != null else null
+	if skill == null:
+		collection.add_card(offer_id)
+	elif commander.skills.learn(skill):
+		for i in skill.card_copies:
+			collection.add_card(skill.card_id)
 	commander.pending_offers.pop_front()
 	return true
 
 
-static func _level_up(commander: CommanderState, cards: DataCatalog, rng: Rng, rules: RulesConfig) -> void:
+static func _level_up(commander: CommanderState, cards: DataCatalog, rng: Rng, rules: RulesConfig,
+		skills: DataCatalog) -> void:
 	commander.level += 1
 	commander.current_hp += rules.commander_hp_per_level
 	if commander.level % 2 == 1:
 		commander.spell_power += rules.spell_power_per_odd_level
 	else:
 		commander.knowledge += rules.knowledge_per_even_level
-	var offer := roll_offer(commander.level, cards, rng, rules)
+	var offer := roll_level_offer(commander, cards, skills, rng, rules)
 	if not offer.is_empty():
 		commander.pending_offers.append(offer)
 

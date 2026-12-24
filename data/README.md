@@ -14,6 +14,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `encounters/` | encounter on the road | `EncounterData` |
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
+| `skills/` | ability of the commander's hidden skill tree | `SkillData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
@@ -235,7 +236,7 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `hero_bonus_skill_weight` (0.03, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
@@ -316,6 +317,22 @@ Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "H
 every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stamina` (a day), `xp_pct`,
 `gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
 that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
+
+## Skill tree: `SkillData` (`data/skills/*.tres`)
+
+The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` checks what one file cannot show.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, also among the cards. Saves refer to it |
+| `display_name`, `description` | What the level-up shows. Never name the path, the tree, or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
+| `path` | `light` or `dark`. Never shown |
+| `min_level` | First level whose offer may hold it, at least 2 |
+| `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
+| `card_id`, `card_copies` | A card it gives, and how many. May be a card with `is_obtainable` false |
+| `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
+| `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
+| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |
 
 ## Visuals: `data/visuals/`
 

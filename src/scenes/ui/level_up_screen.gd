@@ -1,13 +1,13 @@
 class_name LevelUpScreen
 extends FloatingPanel
-## The level-up choice (M12-T2): a modal panel with the level reached, what it gave and the 3 cards of the oldest
-## pending offer. A click on a card takes it (GameState.choose_offer). With more offers waiting (several levels at
+## The level-up choice (M12-T2): a modal panel with the level reached, what it gave and the 3 choices of the oldest
+## pending offer: cards, and abilities of the hidden skill tree (4e). A click on one takes it (GameState.choose_offer). With more offers waiting (several levels at
 ## once) the next one is shown; after the last the panel closes. It cannot be closed without picking.
 ## LevelUpMenu puts it on screen.
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(190, 170)
+const CARD_SIZE := Vector2(220, 215)
 
 var game: GameState
 var content: Content
@@ -46,7 +46,7 @@ func _show_offer() -> void:
 	# One offer per level, oldest first, so this is the level the oldest one belongs to.
 	var level := game.commander.level - game.commander.pending_offers.size() + 1
 	title = "Level %d!" % level
-	gains_label.text = "%s. Pick a card:" % describe_gains(level, content.rules)
+	gains_label.text = "%s. Pick one:" % describe_gains(level, content.rules)
 	for child in cards.get_children():
 		cards.remove_child(child)
 		child.queue_free() # the pressed button is still sending its signal
@@ -57,7 +57,7 @@ func _show_offer() -> void:
 
 
 func _choose(card_id: StringName) -> void:
-	if not game.choose_offer(card_id):
+	if not game.choose_offer(card_id, content):
 		return
 	if game.commander.get_offer().is_empty():
 		close()
@@ -67,7 +67,9 @@ func _choose(card_id: StringName) -> void:
 
 
 func _make_card(card_id: StringName) -> Button:
-	var card := content.cards.get_by_id(card_id) as CardData
+	var skill := content.skills.get_by_id(card_id) as SkillData
+	var card := content.cards.get_by_id(card_id if skill == null else skill.card_id) as CardData
+	card = game.commander.skills.improve_card(card)
 	var button := Button.new()
 	button.name = "Card_%s" % card_id
 	button.custom_minimum_size = CARD_SIZE
@@ -76,17 +78,21 @@ func _make_card(card_id: StringName) -> Button:
 	button.focus_mode = Control.FOCUS_NONE # a key held over from the battle must not pick a card
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# The same card look as the Cards and army panels (M20-T5), filling the button.
-	var face := CardFace.create(card, card.display_name)
+	var face := CardFace.create(card, card.display_name if skill == null else skill.display_name)
 	face.name = "Face"
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(face)
-	face.add_text(String(card.rarity).capitalize()).name = "Rarity"
-	var text := card.description
-	var arenas := CardsScreen.describe_arenas(card.allowed_arenas)
+	face.add_text(String(card.rarity).capitalize() if skill == null else _describe_kind(skill)).name = "Rarity"
+	var text := card.description if card != null else skill.description
+	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
 	face.add_text(text)
 	button.pressed.connect(_choose.bind(card_id))
 	return button
 
+
+## The line under an ability's name. It says nothing about the tree it comes from.
+static func _describe_kind(skill: SkillData) -> String:
+	return "New spell, %d copies" % skill.card_copies if skill.card_id != &"" else "Permanent ability"

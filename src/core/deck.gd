@@ -23,7 +23,8 @@ var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 ## earlier build is cleared first and energy goes to 0. Equipped cards whose card id is not in
 ## `cards` are left out with an error (a broken save or a deleted card file must not crash a battle).
 ## Cards are taken in ascending instance id order before the shuffle, so a seed fixes the order.
-func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
+## `skills` are the commander's abilities, which may improve cards (SkillState.improve_card); null = none.
+func build(collection: CardCollection, cards: DataCatalog, rng: Rng, skills: SkillState = null) -> void:
 	draw_pile.clear()
 	hand.clear()
 	discard_pile.clear()
@@ -39,7 +40,7 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 		if card == null:
 			push_error("Deck.build: card '%s' (instance %d) is not in the card catalog" % [card_id, instance_id])
 			continue
-		_card_data[instance_id] = card
+		_card_data[instance_id] = card if skills == null else skills.improve_card(card)
 		draw_pile.append(instance_id)
 	rng.shuffle(draw_pile)
 
