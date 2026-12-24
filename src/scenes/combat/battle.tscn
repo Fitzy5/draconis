@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/battle_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/battle_grid_view.gd" id="2_grid"]
@@ -7,6 +7,9 @@
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/timeline_bar.tscn" id="5_bar"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/turn_cards.tscn" id="6_cards"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="7_layer"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/auto_panel.tscn" id="8_auto"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="9_theme"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -93,3 +96,33 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
+
+[node name="Auto" type="Button" parent="Hud"]
+theme = ExtResource("9_theme")
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -136.0
+offset_top = -92.0
+offset_right = -16.0
+offset_bottom = -52.0
+grow_horizontal = 0
+grow_vertical = 0
+tooltip_text = "Auto combat: see the odds and settle the rest of the battle"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "» Auto"
+
+[node name="Panels" type="Control" parent="Hud"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("7_layer")
+
+[node name="AutoPanel" parent="Hud/Panels" instance=ExtResource("8_auto")]
+visible = false
+layout_mode = 0

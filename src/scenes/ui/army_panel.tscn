@@ -40,7 +40,15 @@ focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "× Clear"
 
-[node name="Fight" type="Button" parent="VBox/Body/Buttons" index="1"]
+[node name="Auto" type="Button" parent="VBox/Body/Buttons" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Auto combat: see the odds and settle the battle without playing it"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "» Auto"
+
+[node name="Fight" type="Button" parent="VBox/Body/Buttons" index="2"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2

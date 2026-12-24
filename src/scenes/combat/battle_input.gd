@@ -28,7 +28,7 @@ var _hovered := NO_SPOT ## Hovered move destination (an anchor).
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if view == null or view.state == null:
+	if view == null or view.state == null or view.auto_panel.visible:
 		return
 	if picking and event is InputEventMouse:
 		_pick_input(event)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/combat/deployment_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/combat/battle_grid_view.gd" id="2_grid"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="4_layer"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/army_panel.tscn" id="5_army"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="6_theme"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/auto_panel.tscn" id="7_auto"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_1"]
 
@@ -67,6 +68,10 @@ mouse_filter = 2
 script = ExtResource("4_layer")
 
 [node name="ArmyPanel" parent="Hud/Panels" instance=ExtResource("5_army")]
+visible = false
+layout_mode = 0
+
+[node name="AutoPanel" parent="Hud/Panels" instance=ExtResource("7_auto")]
 visible = false
 layout_mode = 0
 
