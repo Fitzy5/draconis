@@ -7,7 +7,7 @@ extends FloatingPanel
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(180, 250)
+const CARD_SIZE := Vector2(190, 170)
 
 var game: GameState
 var content: Content
@@ -69,28 +69,18 @@ func _make_card(card_id: StringName) -> Button:
 	button.custom_minimum_size = CARD_SIZE
 	button.focus_mode = Control.FOCUS_NONE # a key held over from the battle must not pick a card
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var rows := VBoxContainer.new()
-	rows.name = "Rows"
-	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
-	button.add_child(rows)
-	rows.add_child(_label("Name", card.display_name, &"PanelTitle"))
-	rows.add_child(_label("Kind", "%s · Cost %d" % [String(card.rarity).capitalize(), card.cost], &"MutedLabel"))
+	# The same card look as the Cards and army panels (M20-T5), filling the button.
+	var face := CardFace.create(card, card.display_name)
+	face.name = "Face"
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(face)
+	face.add_text(String(card.rarity).capitalize()).name = "Rarity"
 	var text := card.description
 	var arenas := CardsScreen.describe_arenas(card.allowed_arenas)
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
-	rows.add_child(_label("Text", text, &""))
+	face.add_text(text)
 	button.pressed.connect(_choose.bind(card_id))
 	return button
 
-
-func _label(node_name: String, text: String, variation: StringName) -> Label:
-	var label := Label.new()
-	label.name = node_name
-	label.text = text
-	label.theme_type_variation = variation
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return label
