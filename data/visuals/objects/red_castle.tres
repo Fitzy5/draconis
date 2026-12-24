@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 id = &"red_castle"
-model = "res://art/models/buildings/building_castle_red.gltf"
-scale = 1.3
+model = "res://src/scenes/overworld/places/city.tscn"
+display_name = "Veyra"

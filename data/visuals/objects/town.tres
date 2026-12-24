@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1")
 id = &"town"
-model = "res://art/models/buildings/building_castle_blue.gltf"
-scale = 0.6
+model = "res://src/scenes/overworld/places/camp.tscn"
+display_name = "Lantern Company camp"

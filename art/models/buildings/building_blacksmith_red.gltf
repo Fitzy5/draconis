@@ -15,7 +15,7 @@
     "nodes" : [
         {
             "mesh" : 0,
-            "name" : "building_castle_blue"
+            "name" : "building_blacksmith_red"
         }
     ],
     "materials" : [
@@ -32,7 +32,7 @@
     ],
     "meshes" : [
         {
-            "name" : "building_castle_blue",
+            "name" : "building_blacksmith_red",
             "primitives" : [
                 {
                     "attributes" : {
@@ -63,61 +63,61 @@
         {
             "bufferView" : 0,
             "componentType" : 5126,
-            "count" : 8868,
+            "count" : 3393,
             "max" : [
-                0.9877066016197205,
-                3.97920560836792,
-                1.128127098083496
+                0.6575961709022522,
+                0.9800021648406982,
+                0.6851505041122437
             ],
             "min" : [
-                -0.9877066612243652,
-                0,
-                -1.128127098083496
+                -0.6300048232078552,
+                -0.005102336406707764,
+                -0.5599995255470276
             ],
             "type" : "VEC3"
         },
         {
             "bufferView" : 1,
             "componentType" : 5126,
-            "count" : 8868,
+            "count" : 3393,
             "type" : "VEC2"
         },
         {
             "bufferView" : 2,
             "componentType" : 5126,
-            "count" : 8868,
+            "count" : 3393,
             "type" : "VEC3"
         },
         {
             "bufferView" : 3,
             "componentType" : 5123,
-            "count" : 16977,
+            "count" : 7230,
             "type" : "SCALAR"
         }
     ],
     "bufferViews" : [
         {
             "buffer" : 0,
-            "byteLength" : 106416,
+            "byteLength" : 40716,
             "byteOffset" : 0,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 70944,
-            "byteOffset" : 106416,
+            "byteLength" : 27144,
+            "byteOffset" : 40716,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 106416,
-            "byteOffset" : 177360,
+            "byteLength" : 40716,
+            "byteOffset" : 67860,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 33954,
-            "byteOffset" : 283776,
+            "byteLength" : 14460,
+            "byteOffset" : 108576,
             "target" : 34963
         }
     ],
@@ -129,8 +129,8 @@
     ],
     "buffers" : [
         {
-            "byteLength" : 317732,
-            "uri" : "building_castle_blue.bin"
+            "byteLength" : 123036,
+            "uri" : "building_blacksmith_red.bin"
         }
     ]
 }
