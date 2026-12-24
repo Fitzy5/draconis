@@ -1,9 +1,10 @@
 extends Control
 ## Main menu (M8-T1, a floating panel since M20-T2) over a slowly turning view of the map (MapBackdrop):
 ## New Game, Continue, Quit.
-##   New Game starts the starter party and starter cards from the rules data on the overworld.
-##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none,
-##   and the line under it says which slot, day and save time it will load.
+##   New Game starts with the starter army and starter cards from the rules data on the overworld.
+##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none.
+##   The line under it says which slot, day and save time it will load, or that the only saves are from an older
+##   version of the game.
 ##   Quit closes the game.
 ## All game logic goes through GameManager; this only shows buttons and sends clicks.
 
@@ -33,8 +34,12 @@ func _ready() -> void:
 func refresh() -> void:
 	var slot := GameManager.newest_save_slot()
 	continue_button.visible = slot != 0
-	continue_info.visible = slot != 0
-	continue_info.text = GameManager.describe_save(slot) if slot != 0 else ""
+	continue_info.text = ""
+	if slot != 0:
+		continue_info.text = GameManager.describe_save(slot)
+	elif GameManager.has_old_save():
+		continue_info.text = "Your saves are from an older version and can no longer be loaded."
+	continue_info.visible = continue_info.text != ""
 	status_label.visible = status_label.text != ""
 	menu_panel.reset_size()
 

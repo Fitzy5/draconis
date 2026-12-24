@@ -56,7 +56,8 @@ func test_every_object_can_be_reached_from_party_start() -> void:
 	var state := _state_from_file()
 	for object_id in state.objects:
 		var tile: Vector2i = state.objects[object_id]["tile"]
-		assert_false(state.preview_path(tile)["path"].is_empty(), "object %d at %s unreachable" % [object_id, tile])
+		assert_false((state.preview_path_to(state.get_object_pos(object_id))["path"] as PackedVector2Array).is_empty(),
+			"object %d at %s unreachable" % [object_id, tile])
 
 
 func test_map_objects_name_real_enemies_and_cards() -> void:
@@ -65,15 +66,17 @@ func test_map_objects_name_real_enemies_and_cards() -> void:
 		var entry: Dictionary = state.objects[object_id]
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
 			for enemy_id in entry["enemies"]:
-				assert_true(_content.enemies.has_id(enemy_id), "unknown enemy %s" % enemy_id)
+				assert_true(_content.units.has_id(enemy_id), "unknown enemy %s" % enemy_id)
+			for enemy_id in EnemyArmy.ids_from(entry):
+				assert_true(_content.units.has_id(enemy_id), "unknown enemy %s in the army" % enemy_id)
 		elif entry["type"] == Ids.OBJECT_CARD_PICKUP:
 			assert_true(_content.cards.has_id(StringName(entry["card_id"])), "unknown card %s" % entry["card_id"])
 
 
 func test_party_starts_on_passable_tile_with_known_position() -> void:
 	var state := _state_from_file()
-	assert_eq(state.party_tile, Vector2i(5, 34))
-	assert_true(state.is_passable(state.party_tile))
+	assert_eq(state.get_party_tile(), Vector2i(5, 34))
+	assert_true(state.is_passable(state.get_party_tile()))
 
 
 func test_parse_rejects_bad_files_without_crashing() -> void:
@@ -109,7 +112,7 @@ func test_small_map_round_trip() -> void:
 	assert_true(OverworldMapData.parse(text).apply_to(state, _content.rules))
 	assert_eq(state.terrain[Vector2i(1, 0)], Ids.TERRAIN_FOREST)
 	state.stamina = 20
-	assert_true(state.move_party(Vector2i(2, 0)).ok)
+	assert_true(state.move_party_to(Vector2(2.5, 0.5)).ok)
 	assert_eq(state.get_resource(Ids.RESOURCE_GOLD), 50)
 
 
@@ -198,12 +201,12 @@ func test_scene_draws_one_tile_per_map_tile_and_one_box_per_object() -> void:
 		tiles += (holder as MultiMeshInstance3D).multimesh.instance_count
 	assert_eq(tiles, 1600)
 	assert_eq(view.get_node("Objects").get_child_count(), view.state.objects.size())
-	assert_eq(view.state.stamina, _content.rules.stamina_per_day)
+	assert_eq(view.state.stamina, float(OverworldNav.daily_stamina(GameManager.game.army, _content.rules)))
 
 
 func test_camera_starts_on_the_party() -> void:
 	var view := _scene()
-	var party := OverworldView.tile_to_world(view.state.party_tile)
+	var party := OverworldView.tile_to_world(view.state.get_party_tile())
 	assert_almost_eq(view.camera_rig.position.x, party.x, 0.01)
 	assert_almost_eq(view.camera_rig.position.z, party.z, 0.01)
 
@@ -211,13 +214,13 @@ func test_camera_starts_on_the_party() -> void:
 func test_camera_follows_party_when_it_moves() -> void:
 	var view := _scene()
 	view.camera_rig.edge_scroll_enabled = false
-	var start := view.state.party_tile
+	var start := view.state.get_party_tile()
 	var target := start + Vector2i(6, 0)
 	assert_true(view.state.is_passable(target) and view.state.get_object_at(target) == -1)
 	view.mouse_input.click_tile(target) # first click previews
 	view.mouse_input.click_tile(target) # second click moves
 	assert_eq(view.camera_rig.follow_target, view.get_node("Party"))
-	var moved_to := view.state.party_tile
+	var moved_to := view.state.get_party_tile()
 	assert_ne(moved_to, start, "party moved in state")
 	await wait_seconds(view.STEP_SECONDS * (moved_to.x - start.x) + 1.5)
 	var goal := OverworldView.tile_to_world(moved_to)
@@ -228,7 +231,7 @@ func test_camera_follows_party_when_it_moves() -> void:
 
 func test_tile_at_screen_matches_projection() -> void:
 	var view := _scene()
-	var tile := view.state.party_tile + Vector2i(2, -1)
+	var tile := view.state.get_party_tile() + Vector2i(2, -1)
 	var screen := view.camera_rig.camera.unproject_position(OverworldView.tile_to_world(tile))
 	assert_eq(view.tile_at_screen(screen), tile)
 

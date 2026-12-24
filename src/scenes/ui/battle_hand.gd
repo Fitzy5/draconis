@@ -1,6 +1,6 @@
 class_name BattleHand
 extends PanelContainer
-## The commander's hand in a v2 battle (M11-T4): energy, then every card in hand with its cost, name and text.
+## The commander's hand in a battle (M11-T4): energy, then every card in hand with its cost, name and text.
 ## It deals itself in again after every reroll. Cards are greyed out when they cannot be played now (the
 ## tooltip says why) and the hand is hidden without a deck or once the commander has fallen.
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at

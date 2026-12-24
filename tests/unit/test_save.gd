@@ -1,12 +1,14 @@
 extends GutTest
-## M7-T1: the save format. A played game (moved, battles won on the overworld and in a dungeon, a resource
+## M7-T1, version 2 in M14-T1: the save format. A played game (moved, battles won on the overworld and in a dungeon, a resource
 ## pile collected, cards looted, removed and unequipped, a day ended, dice rolled) is saved and loaded, and
 ## every field is compared one by one. Then: missing fields load with the new-game defaults, and corrupt
 ## files return an error (never a crash, never a push_error). Files go to a test folder under user://,
 ## except one test that checks the real user://saves/slot_N.json path and removes its file afterwards.
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const TEST_DIR := "user://test_saves_m7"
+## A real save written by the last version 1 build (new game, one day ended, a hurt hero).
+const V1_SAVE := "res://tests/fixtures/saves/old_save_v1.json"
 const SEED := 7007
 ## A seed above 2^53, so a JSON number (a double) could not hold it exactly.
 const BIG_SEED := 9007199254740993
@@ -33,8 +35,7 @@ func _remove_dir(dir: String) -> void:
 
 
 func _new_game(seed_value: int = SEED) -> GameState:
-	var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), seed_value)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
 	assert_not_null(game, "new game builds")
 	return game
 
@@ -48,17 +49,29 @@ func _object_of_type(game: GameState, object_type: StringName) -> int:
 	return -1
 
 
-## Wins the battle against an overworld enemy group, with some damage on two heroes and one hero downed.
+## Plays the battle against `source_id` through GameState with the first units that fit, and wins it with
+## `damage` HP lost by the first deployed stack.
+func _win_battle(game: GameState, source_id: Variant, enemy_ids: Array[StringName], damage: int) -> void:
+	var placements: Array[BattleState.Placement] = []
+	for unit: StackState in [game.army.stacks[0], game.army.get_champion(&"rogue")]:
+		var placement := BattleState.Placement.new()
+		placement.source = unit
+		placement.anchor = Vector2i(1, placements.size())
+		placements.append(placement)
+	var setup := game.begin_battle(source_id, enemy_ids, placements, _content)
+	assert_not_null(setup)
+	var battle := BattleState.new()
+	assert_true(battle.setup(setup))
+	battle.start()
+	battle.stacks[2].take_damage(damage)
+	ForceBattle.win(battle)
+	assert_not_null(game.apply_battle_result(battle.get_result(), _content))
+
+
 func _win_overworld_battle(game: GameState) -> void:
 	var group := _object_of_type(game, Ids.OBJECT_ENEMY_GROUP)
 	game.overworld.place_party(game.overworld.objects[group]["tile"])
-	var setup := game.begin_encounter(group, game.get_enemy_group(group), _content)
-	assert_not_null(setup)
-	var combat := CombatState.new()
-	assert_true(combat.setup(setup))
-	combat.start()
-	ForceBattle.win(combat, {1: 7, 2: 3, 6: 999})
-	assert_not_null(game.apply_combat_result(combat.get_result(), _content))
+	_win_battle(game, group, [&"goblin", &"wolf"] as Array[StringName], 200)
 
 
 ## A game with as many fields away from their defaults as the rules allow, ending on the overworld.
@@ -70,16 +83,17 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	world.place_party(world.objects[pile]["tile"] + Vector2i(1, 0) if world.is_passable(
 		world.objects[pile]["tile"] + Vector2i(1, 0)) else world.objects[pile]["tile"] + Vector2i(-1, 0))
 	world.stamina = 50
-	assert_true(world.move_party(world.objects[pile]["tile"]).ok, "walked onto the pile")
+	assert_true(world.move_party_to(world.get_object_pos(pile)).ok, "walked onto the pile")
 	assert_false(world.objects.has(pile), "pile collected")
 	_win_overworld_battle(game)
-	assert_true(game.party[5].is_down, "a hero is down")
+	assert_lt(game.army.find_stack(&"swordsman").count, 30, "the battle cost creatures")
 	# Cards: remove one (its id is never reused) and unequip another.
 	game.collection.remove_card(3)
 	game.collection.unequip(5)
 	game.collection.equip(5) # equip order now differs from instance order
 	game.collection.unequip(1)
-	# v2 army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
+	assert_eq(game.collection.slot_card(4, &"mage", _content.rules.champion_card_slots), true, "a card slotted on a champion")
+	# Army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
 	game.army.set_creature_count(&"swordsman", 17)
 	game.army.remove_stack(&"bowman")
 	game.army.add_creatures(_content.units.get_by_id(&"griffin") as UnitTypeData, 3, _content.rules)
@@ -96,9 +110,10 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	world.add_resource(Ids.RESOURCE_GOLD, 180)
 	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
 	# A day passes (food eaten), then some stamina is spent and dice are rolled.
-	assert_true(world.end_day(game.party, _content.rules).ok)
-	world.stamina = 13
+	assert_true(world.end_day(game.army, _content.rules).ok)
 	world.add_resource(Ids.RESOURCE_WOOD, 9)
+	assert_true(world.move_party_to(world.party_pos + Vector2(0.37, 0.21)).ok, "off the tile centre")
+	world.stamina = 13.25
 	for i in 17:
 		game.rng.d20()
 	return game
@@ -111,12 +126,7 @@ func _played_game_in_dungeon(seed_value: int = SEED) -> GameState:
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(game.enter_dungeon(entrance, _layout), "entered the dungeon")
 	var encounter_id: StringName = _layout.encounters[0]["id"]
-	var setup := game.begin_dungeon_encounter(encounter_id, _layout, _content)
-	var combat := CombatState.new()
-	assert_true(combat.setup(setup))
-	combat.start()
-	ForceBattle.win(combat, {3: 5})
-	assert_not_null(game.apply_combat_result(combat.get_result(), _content))
+	_win_battle(game, encounter_id, _layout.encounters[0]["enemies"], 5)
 	game.dungeon.set_player_pose(_layout.encounter_position(encounter_id) + Vector3(0.123456789, 0.0, -0.3333333),
 		1.2345678901234)
 	return game
@@ -134,16 +144,6 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	if loaded == null:
 		return
 	assert_ne(loaded, original, "a new object")
-	# Party.
-	assert_eq(loaded.party.size(), original.party.size(), "party size")
-	for i in original.party.size():
-		var a := loaded.party[i]
-		var b := original.party[i]
-		assert_eq(a.unit_id, b.unit_id, "hero %d unit id" % i)
-		assert_eq(a.data, b.data, "hero %d is the same hero definition" % i)
-		assert_eq(a.side, Ids.SIDE_HERO)
-		assert_eq(a.current_hp, b.current_hp, "hero %d HP" % i)
-		assert_eq(a.is_down, b.is_down, "hero %d down" % i)
 	# Army and commander (M10-T3).
 	for pair: Array in [[loaded.army.stacks, original.army.stacks], [loaded.army.champions, original.army.champions]]:
 		assert_eq(pair[0].size(), pair[1].size(), "army size")
@@ -166,6 +166,9 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		assert_eq(loaded.collection.get_card_id(instance_id), original.collection.get_card_id(instance_id),
 			"card of instance %d" % instance_id)
 	assert_eq(loaded.collection.equipped, original.collection.equipped, "equipped list, in equip order")
+	for instance_id in original.collection.get_instance_ids():
+		assert_eq(loaded.collection.get_slot_owner(instance_id), original.collection.get_slot_owner(instance_id),
+			"champion slot of instance %d" % instance_id)
 	assert_eq(loaded.collection.get_next_instance_id(), original.collection.get_next_instance_id(), "next id")
 	# Overworld.
 	var w1 := loaded.overworld
@@ -174,7 +177,8 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(w1.terrain, w2.terrain, "terrain rebuilt from the map")
 	assert_eq(w1.grid.width, w2.grid.width)
 	assert_eq(w1.grid.height, w2.grid.height)
-	assert_eq(w1.party_tile, w2.party_tile, "party tile")
+	assert_eq(w1.party_pos, w2.party_pos, "exact float position")
+	assert_eq(w1.object_positions, w2.object_positions, "object positions")
 	assert_eq(w1.stamina, w2.stamina, "stamina")
 	assert_eq(w1.day, w2.day, "day")
 	assert_eq(w1.resources, w2.resources, "resources")
@@ -223,11 +227,13 @@ func test_dict_has_version_and_every_section() -> void:
 	var game := _played_game_in_dungeon()
 	var data := SaveSystem.to_dict(game)
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
-	for key in ["location", "party", "army", "commander", "recruiting", "collection", "overworld", "dungeon", "rng"]:
+	for key in ["location", "army", "commander", "recruiting", "collection", "overworld", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
 	assert_eq(data["overworld"]["map"], "overworld_01", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
-	assert_eq(data["party"][0]["hero"], String(game.party[0].data.id), "heroes are saved by id")
+	assert_eq(data["army"]["stacks"][0]["type"], String(game.army.stacks[0].type.id), "units are saved by id")
+	assert_false(data.has("party"), "the version 1 party is gone")
+	assert_false(data["overworld"].has("party_tile"), "one party position, not two")
 	assert_eq(typeof(data["rng"]["seed"]), TYPE_STRING, "64-bit numbers are strings")
 	assert_eq(typeof(data["rng"]["state"]), TYPE_STRING)
 	assert_eq(data["dungeon"]["id"], "dungeon_01")
@@ -284,15 +290,15 @@ func test_loaded_game_is_independent_and_playable() -> void:
 	var game := _played_game()
 	var loaded := _round_trip(game)
 	loaded.overworld.add_resource(Ids.RESOURCE_GOLD, 1000)
-	loaded.party[0].take_damage(1)
+	loaded.army.get_champion(&"knight").take_damage(1)
 	loaded.collection.add_card(&"mend")
 	assert_ne(game.overworld.get_resource(Ids.RESOURCE_GOLD), loaded.overworld.get_resource(Ids.RESOURCE_GOLD))
-	assert_ne(game.party[0].current_hp, loaded.party[0].current_hp)
+	assert_ne(game.army.get_champion(&"knight").top_hp, loaded.army.get_champion(&"knight").top_hp)
 	assert_ne(game.collection.size(), loaded.collection.size())
 	# The loaded game can fight its next enemy group.
 	var group := _object_of_type(loaded, Ids.OBJECT_ENEMY_GROUP)
 	loaded.overworld.place_party(loaded.overworld.objects[group]["tile"])
-	assert_not_null(loaded.begin_encounter(group, loaded.get_enemy_group(group), _content), "battle builds")
+	assert_not_null(loaded.begin_battle(group, loaded.get_enemy_army(group), [], _content), "battle builds")
 
 
 func test_new_card_after_load_gets_a_new_id() -> void:
@@ -329,13 +335,121 @@ func test_saves_to_the_real_user_saves_folder() -> void:
 	DirAccess.remove_absolute(path)
 
 
+# --- version 2 (M14-T1) ---
+
+## The M14-T1 acceptance round trip: army, commander, level, pending offer, recruit availability and float position,
+## through a slot file.
+func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_float_position() -> void:
+	var game := _new_game()
+	var army := game.army
+	army.set_creature_count(&"bowman", 7)
+	army.add_creatures(_content.units.get_by_id(&"wolf") as UnitTypeData, 5, _content.rules)
+	army.get_champion(&"cleric").top_hp = 13
+	game.commander.level = 4
+	game.commander.xp = 620
+	game.commander.spell_power = 3
+	game.commander.knowledge = 5
+	game.commander.current_hp = 201
+	game.commander.pending_offers = [[&"mend", &"haste", &"sunder"] as Array[StringName]]
+	game.recruiting.available[&"griffin"] = 2
+	game.recruiting.available[&"swordsman"] = 0
+	game.overworld.stamina = 30.0
+	assert_true(game.overworld.move_party_to(game.overworld.party_pos + Vector2(1.37, -0.81)).ok)
+	var walked_to := game.overworld.party_pos
+	assert_ne(walked_to, OverworldState.tile_centre(game.overworld.get_party_tile()), "not on a tile centre")
+	assert_eq(SaveSystem.save_to_slot(game, 1, TEST_DIR), OK)
+
+	var text := FileAccess.get_file_as_string(SaveSystem.slot_path(1, TEST_DIR))
+	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 2.0, "SAVE_VERSION is 2")
+	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
+	assert_true(result.ok, result.error)
+	assert_false(result.is_old_save)
+	var loaded := result.state
+	assert_eq(loaded.army.stacks.map(func(stack: StackState) -> Array: return [stack.type.id, stack.count]),
+		[[&"swordsman", 30], [&"bowman", 7], [&"acolyte", 10], [&"wolf", 5]], "creature stacks")
+	assert_eq(loaded.army.champions.size(), 6)
+	assert_eq(loaded.army.get_champion(&"cleric").top_hp, 13, "champion HP")
+	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
+		loaded.commander.current_hp], [4, 620, 3, 5, 201], "commander and level")
+	assert_eq(loaded.commander.pending_offers, [[&"mend", &"haste", &"sunder"]] as Array[Array], "pending offer")
+	assert_eq(loaded.recruiting.available[&"griffin"], 2, "recruits left")
+	assert_eq(loaded.recruiting.available[&"swordsman"], 0, "sold out stays sold out")
+	assert_eq(loaded.overworld.party_pos, walked_to, "exact float position")
+	_assert_same_game(loaded, game)
+	assert_eq(SaveSystem.to_json(loaded), SaveSystem.to_json(game), "saving the loaded game gives the same file")
+
+
+## A save the old game really wrote: refused with a clear message, no crash and no error in the log.
+func test_a_version_1_save_says_it_is_from_an_older_version() -> void:
+	var text := FileAccess.get_file_as_string(V1_SAVE)
+	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 1.0)
+	assert_eq(DirAccess.make_dir_recursive_absolute(TEST_DIR), OK)
+	var file := FileAccess.open(SaveSystem.slot_path(2, TEST_DIR), FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	var result := SaveSystem.load_from_slot(2, _content, TEST_DIR)
+	assert_false(result.ok)
+	assert_null(result.state)
+	assert_true(result.is_old_save)
+	assert_eq(result.error, "slot 2: " + SaveSystem.OLD_SAVE_ERROR)
+	assert_string_contains(result.error, "from an older version of the game")
+	assert_true(FileAccess.file_exists(SaveSystem.slot_path(2, TEST_DIR)), "the file is left alone")
+	# The version is checked before anything else, so a broken old save says the same.
+	result = SaveSystem.from_json("{\"version\": 1, \"army\": 5}", _content)
+	assert_true(result.is_old_save)
+	assert_eq(result.error, SaveSystem.OLD_SAVE_ERROR)
+
+
+func test_other_refused_saves_are_not_old_saves() -> void:
+	for data: Dictionary in [{"version": SaveSystem.SAVE_VERSION + 1}, {"version": 0}, {"army": 5}]:
+		var result := SaveSystem.from_dict(data, _content)
+		assert_false(result.ok)
+		assert_false(result.is_old_save, "%s" % [data])
+
+
+## Every field the game state keeps is either in the save or listed here with the reason it is not. A new field
+## fails this test until it is saved (and added to to_dict, the reader and _assert_same_game) or listed.
+func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
+	var saved := {
+		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "dungeon", "location", "rng"],
+		"Army": ["stacks", "champions"],
+		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
+		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers"],
+		"Recruiting": ["available", "last_growth_day"],
+		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
+		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources"],
+		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
+		"Rng": ["_rng"],
+	}
+	var not_saved := {
+		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
+		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
+			"statuses", "_modifiers"], # battle only, or fixed for the player's army
+		"OverworldState": ["terrain", "grid", "nav", "_nav_rules"], # rebuilt from the map file and the rules
+	}
+	var game := _played_game_in_dungeon()
+	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
+		"CommanderState": game.commander, "Recruiting": game.recruiting, "CardCollection": game.collection,
+		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
+	for name_: String in objects:
+		var fields: Array[String] = []
+		for property: Dictionary in (objects[name_] as Object).get_script().get_script_property_list():
+			if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				fields.append(property["name"])
+		var known: Array = saved[name_] + not_saved.get(name_, [])
+		for field in fields:
+			assert_has(known, field, "%s.%s is neither saved nor listed as not saved" % [name_, field])
+		for field: String in known:
+			assert_has(fields, field, "%s.%s is listed here but no longer exists" % [name_, field])
+
+
 # --- saving is refused ---
 
 func test_save_refused_while_a_battle_is_pending() -> void:
 	var game := _new_game()
 	var group := _object_of_type(game, Ids.OBJECT_ENEMY_GROUP)
 	assert_true(SaveSystem.can_save(game))
-	assert_not_null(game.begin_encounter(group, game.get_enemy_group(group), _content))
+	assert_not_null(game.begin_battle(group, game.get_enemy_army(group), [], _content))
 	assert_true(game.is_battle_pending())
 	assert_false(SaveSystem.can_save(game))
 	assert_eq(SaveSystem.save_to_slot(game, 1, TEST_DIR), ERR_BUSY)
@@ -359,8 +473,7 @@ func test_save_refused_without_game_slot_or_map_id() -> void:
 func test_empty_save_loads_as_a_new_game() -> void:
 	var result := SaveSystem.from_dict({}, _content)
 	assert_true(result.ok, result.error)
-	var fresh := GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), SaveSystem.DEFAULT_SEED)
+	var fresh := GameState.new_game(_content, GameState.default_starter_cards(_content), SaveSystem.DEFAULT_SEED)
 	_assert_same_game(result.state, fresh)
 	assert_eq(result.saved_at, 0)
 
@@ -370,7 +483,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 	var game := _played_game_in_dungeon()
 	var fresh := _new_game(SaveSystem.DEFAULT_SEED)
 	var full := SaveSystem.to_dict(game)
-	for key in ["version", "location", "party", "army", "commander", "recruiting", "collection", "overworld", "rng"]:
+	for key in ["version", "location", "army", "commander", "recruiting", "collection", "overworld", "rng"]:
 		var data := full.duplicate(true)
 		data.erase(key)
 		var result := SaveSystem.from_dict(data, _content)
@@ -379,10 +492,6 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 			continue
 		var loaded := result.state
 		match key:
-			"party":
-				assert_eq(loaded.party.size(), fresh.party.size(), "default party")
-				assert_eq(loaded.party[5].current_hp, loaded.party[5].get_max_hp(), "at full HP")
-				assert_eq(loaded.collection.equipped, game.collection.equipped, "cards kept")
 			"army":
 				assert_eq(loaded.army.find_stack(&"bowman").count, 20, "starter army")
 				assert_eq(loaded.army.get_champion(&"mage").get_total_hp(), 60, "champions at full HP")
@@ -395,7 +504,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 				assert_eq(loaded.army.find_stack(&"skirmisher").count, 4, "army kept")
 			"collection":
 				assert_eq(loaded.collection.get_instance_ids(), fresh.collection.get_instance_ids(), "starter cards")
-				assert_eq(loaded.party[0].current_hp, game.party[0].current_hp, "party kept")
+				assert_eq(loaded.army.find_stack(&"swordsman").count, 17, "army kept")
 			"overworld":
 				assert_eq(loaded.overworld.day, 1)
 				assert_eq(loaded.overworld.objects.size(), fresh.overworld.objects.size(), "every map object")
@@ -412,7 +521,9 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 func test_missing_fields_inside_blocks_get_defaults() -> void:
 	var game := _played_game_in_dungeon()
 	var data := SaveSystem.to_dict(game)
-	(data["party"][1] as Dictionary).erase("hp")
+	(data["overworld"] as Dictionary).erase("party_pos")
+	(data["overworld"] as Dictionary).erase("stamina")
+	(data["dungeon"] as Dictionary).erase("entrance_tile")
 	(data["army"]["champions"][2] as Dictionary).erase("hp")
 	(data["commander"] as Dictionary).erase("hp")
 	(data["collection"] as Dictionary).erase("equipped")
@@ -427,8 +538,10 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	assert_true(result.ok, result.error)
 	var loaded := result.state
 	var fresh := _new_game()
-	assert_eq(loaded.party[1].current_hp, loaded.party[1].get_max_hp(), "hero without hp: full HP")
-	assert_eq(loaded.party[0].current_hp, game.party[0].current_hp, "other heroes as saved")
+	assert_eq(loaded.overworld.party_pos, fresh.overworld.party_pos, "missing position: the map's start")
+	assert_eq(loaded.dungeon.entrance_tile, fresh.overworld.get_party_tile(), "missing entrance: where the party is")
+	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(game.army, _content.rules)),
+		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
 	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
@@ -476,7 +589,7 @@ func _with(path: Array, value: Variant) -> Dictionary:
 
 func test_not_json_is_an_error() -> void:
 	_expect_error("", "not valid JSON")
-	_expect_error("{\"version\": 1, \"party\": [", "not valid JSON")
+	_expect_error("{\"version\": 2, \"army\": [", "not valid JSON")
 	_expect_error("this is not a save", "not valid JSON")
 	_expect_error("[1, 2, 3]", "must be a JSON object")
 	_expect_error("42", "must be a JSON object")
@@ -495,12 +608,6 @@ func test_wrong_version_is_an_error() -> void:
 
 
 func test_wrong_types_and_ranges_are_errors() -> void:
-	_expect_error(_with(["party"], "everyone"), "'party' must be a list")
-	_expect_error(_with(["party"], []), "'party' must have 1 to 6 heroes")
-	_expect_error(_with(["party", 0], 5), "party[0] must be an object")
-	_expect_error(_with(["party", 0, "hp"], -3), "party[0].hp must be a whole number of at least 0")
-	_expect_error(_with(["party", 0, "hp"], 2.5), "party[0].hp")
-	_expect_error(_with(["party", 1, "unit_id"], 1), "unit_id 1 is used twice")
 	_expect_error(_with(["collection"], 3), "'collection' must be an object")
 	_expect_error(_with(["collection", "cards", 0, "instance"], "first"), "collection.cards[0]")
 	_expect_error(_with(["collection", "equipped"], [999]), "collection.equipped")
@@ -509,7 +616,7 @@ func test_wrong_types_and_ranges_are_errors() -> void:
 	_expect_error(_with(["overworld", "day"], 0), "overworld.day")
 	_expect_error(_with(["overworld", "stamina"], -1), "overworld.stamina")
 	_expect_error(_with(["overworld", "resources", "gold"], -5), "overworld.resources.gold")
-	_expect_error(_with(["overworld", "party_tile"], [1]), "overworld.party_tile must be [x, y]")
+	_expect_error(_with(["overworld", "party_pos"], [1]), "overworld.party_pos must be [x, y]")
 	_expect_error(_with(["overworld", "objects"], {}), "overworld.objects must be a list")
 	_expect_error(_with(["location"], "moon"), "'location' must be")
 	_expect_error(_with(["dungeon", "position"], [1, 2]), "dungeon.position must be [x, y, z]")
@@ -519,7 +626,6 @@ func test_wrong_types_and_ranges_are_errors() -> void:
 
 
 func test_unknown_ids_are_errors() -> void:
-	_expect_error(_with(["party", 0, "hero"], "dragon"), "unknown hero 'dragon'")
 	_expect_error(_with(["collection", "cards", 0, "card"], "joker"), "unknown card 'joker'")
 	_expect_error(_with(["overworld", "resources", "mana"], 3), "unknown resource 'mana'")
 	_expect_error(_with(["overworld", "map"], "atlantis"), "overworld map 'atlantis' does not load")
@@ -529,9 +635,15 @@ func test_unknown_ids_are_errors() -> void:
 	var objects: Array = data["overworld"]["objects"]
 	for entry: Dictionary in objects:
 		if entry["type"] == "enemy_group":
-			entry["enemies"] = ["dragon"]
+			entry["enemies"] = ["joker"]
 			break
-	_expect_error(data, "unknown enemy 'dragon'")
+	_expect_error(data, "unknown enemy 'joker'")
+	for entry: Dictionary in objects:
+		if entry["type"] == "enemy_group":
+			entry["enemies"] = ["goblin"]
+			entry["army"] = {"clown": 3}
+			break
+	_expect_error(data, "unknown enemy 'clown'")
 
 
 func test_state_that_does_not_fit_the_map_is_an_error() -> void:
@@ -541,8 +653,8 @@ func test_state_that_does_not_fit_the_map_is_an_error() -> void:
 		if game.overworld.terrain[tile] == Ids.TERRAIN_WATER:
 			water = tile
 			break
-	_expect_error(_with(["overworld", "party_tile"], [water.x, water.y]), "is not a passable tile")
-	_expect_error(_with(["overworld", "party_tile"], [500, 500]), "is not a passable tile")
+	_expect_error(_with(["overworld", "party_pos"], [water.x + 0.5, water.y + 0.5]), "is not on passable terrain")
+	_expect_error(_with(["overworld", "party_pos"], [500, 500]), "is not on passable terrain")
 	var data := SaveSystem.to_dict(game)
 	var objects: Array = data["overworld"]["objects"]
 	objects[1]["tile"] = objects[0]["tile"]
@@ -564,7 +676,7 @@ func test_location_and_dungeon_must_agree() -> void:
 func test_corrupt_slot_file_returns_an_error() -> void:
 	assert_eq(SaveSystem.save_to_slot(_played_game(), 1, TEST_DIR), OK)
 	var file := FileAccess.open(SaveSystem.slot_path(1, TEST_DIR), FileAccess.WRITE)
-	file.store_string("{\"version\": 1, \"party\": [{\"hero\": \"kni")
+	file.store_string("{\"version\": 2, \"army\": {\"stacks\": [{\"type\": \"swor")
 	file.close()
 	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
 	assert_false(result.ok)
@@ -608,13 +720,13 @@ func test_collection_restore_checks_its_input() -> void:
 func test_restore_object_keeps_the_id_and_checks_it() -> void:
 	var game := _new_game()
 	var world := game.overworld
-	var free_tile := world.party_tile + Vector2i(0, -1)
+	var free_tile := world.get_party_tile() + Vector2i(0, -1)
 	assert_true(world.is_passable(free_tile) and world.get_object_at(free_tile) == -1, "test tile is free")
 	assert_true(world.restore_object(77, Ids.OBJECT_TOWN, free_tile))
 	assert_eq(world.get_object_at(free_tile), 77)
-	assert_false(world.restore_object(77, Ids.OBJECT_TOWN, world.party_tile))
+	assert_false(world.restore_object(77, Ids.OBJECT_TOWN, world.get_party_tile()))
 	assert_push_error("object id 77 is below 1 or taken")
-	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.party_tile))
+	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.get_party_tile()))
 	assert_push_error("object id 0 is below 1 or taken")
 
 

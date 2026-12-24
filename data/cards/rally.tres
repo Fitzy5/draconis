@@ -13,6 +13,5 @@ effect = &"modify_stat"
 target = &"all_allies"
 amount = 1
 stat = &"mov"
-duration_rounds = 1
 allowed_arenas = Array[StringName]([&"overworld"])
 duration_turns = 2

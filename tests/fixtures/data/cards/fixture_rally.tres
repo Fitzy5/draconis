@@ -6,11 +6,11 @@
 script = ExtResource("1_ghg2i")
 id = &"fixture_rally"
 display_name = "Fixture Rally"
-description = "+1 MOV to all allies this round. Overworld only."
+description = "+1 MOV to all allies for 1 turn. Overworld only."
 cost = 2
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 1
 stat = &"mov"
-duration_rounds = 1
+duration_turns = 1
 allowed_arenas = Array[StringName]([&"overworld"])

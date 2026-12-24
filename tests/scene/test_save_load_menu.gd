@@ -90,14 +90,14 @@ func _reachable_tile(world: OverworldState) -> Vector2i:
 	for distance in range(2, 6):
 		for dx in range(-distance, distance + 1):
 			for dy: int in [distance - absi(dx), -(distance - absi(dx))]:
-				var tile := world.party_tile + Vector2i(dx, dy)
+				var tile := world.get_party_tile() + Vector2i(dx, dy)
 				if not world.is_passable(tile) or world.get_object_at(tile) != -1:
 					continue
-				var preview := world.preview_path(tile)
-				if not preview["path"].is_empty() and preview["cost"] <= world.stamina:
+				var preview := world.preview_path_to(OverworldState.tile_centre(tile))
+				if not preview["path"].is_empty() and preview["zone_object_id"] == -1 and preview["cost"] <= world.stamina:
 					return tile
 	fail_test("no reachable free tile near the party")
-	return world.party_tile
+	return world.get_party_tile()
 
 
 func test_rules_data_has_three_save_slots() -> void:
@@ -180,6 +180,30 @@ func test_slot_list_shows_three_slots_empty_then_day_and_timestamp() -> void:
 	assert_almost_eq(saved.saved_at, now, 5, "timestamp is the save time")
 
 
+## A slot with a save from version 1 says so in both lists, cannot be loaded, and can be saved over.
+func test_a_version_1_slot_says_old_save() -> void:
+	await _start_overworld()
+	DirAccess.make_dir_recursive_absolute(TEST_SAVE_DIR)
+	assert_eq(DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/saves/old_save_v1.json"),
+		ProjectSettings.globalize_path(SaveSystem.slot_path(1, TEST_SAVE_DIR))), OK)
+	var damaged := FileAccess.open(SaveSystem.slot_path(2, TEST_SAVE_DIR), FileAccess.WRITE)
+	damaged.store_string("not json")
+	damaged.close()
+	await _press_escape()
+	PauseMenu.load_button.pressed.emit()
+	assert_eq(_slots().get_slot_button(1).text, "Slot 1    Old save, from an earlier version")
+	assert_true(_slots().get_slot_button(1).disabled, "it cannot be loaded")
+	assert_eq(_slots().get_slot_button(2).text, "Slot 2    Damaged save", "a broken file is something else")
+	assert_eq(_slots().status_label.text, "Old saves can no longer be loaded.")
+	assert_eq(GameManager.load_game(1).error, "slot 1: " + SaveSystem.OLD_SAVE_ERROR, "the load itself says why")
+	_slots().back_pressed.emit()
+	PauseMenu.save_button.pressed.emit()
+	assert_false(_slots().get_slot_button(1).disabled, "it can be saved over")
+	_slots().get_slot_button(1).pressed.emit()
+	_slots().get_slot_button(1).pressed.emit()
+	assert_true(GameManager.read_slot(1).ok, "now a save of this version")
+
+
 func test_format_timestamp() -> void:
 	assert_eq(SaveLoadMenu.format_timestamp(0, 0), "1970-01-01 00:00")
 	assert_eq(SaveLoadMenu.format_timestamp(1797541200, 0), "2026-12-17 21:00")
@@ -191,15 +215,15 @@ func test_save_move_load_puts_party_back_with_same_resources() -> void:
 	await _start_overworld()
 	var game := GameManager.game
 	game.overworld.add_resource(Ids.RESOURCE_WOOD, 7)
-	game.party[1].take_damage(5)
-	var tile_before := game.overworld.party_tile
+	game.army.get_champion(&"archer").take_damage(5)
+	var tile_before := game.overworld.get_party_tile()
 	var resources_before := {}
 	for resource in [Ids.RESOURCE_GOLD, Ids.RESOURCE_FOOD, Ids.RESOURCE_WOOD]:
 		resources_before[resource] = game.overworld.get_resource(resource)
 	var stamina_before := game.overworld.stamina
 	var hp_before: Array[int] = []
-	for hero in game.party:
-		hp_before.append(hero.current_hp)
+	for champion in game.army.champions:
+		hp_before.append(champion.top_hp)
 	var cards_before := game.collection.get_equipped_ids()
 	await _save_through_menu(1)
 
@@ -208,8 +232,8 @@ func test_save_move_load_puts_party_back_with_same_resources() -> void:
 	var target := _reachable_tile(game.overworld)
 	view.mouse_input.click_tile(target)
 	view.mouse_input.click_tile(target)
-	assert_eq(game.overworld.party_tile, target, "party moved")
-	assert_ne(game.overworld.party_tile, tile_before)
+	assert_eq(game.overworld.get_party_tile(), target, "party moved")
+	assert_ne(game.overworld.get_party_tile(), tile_before)
 	game.overworld.add_resource(Ids.RESOURCE_GOLD, 50)
 	view.end_day()
 	assert_eq(game.overworld.day, 2)
@@ -227,13 +251,13 @@ func test_save_move_load_puts_party_back_with_same_resources() -> void:
 		and SceneRouter.current.get_instance_id() != old_view_id, 3.0, "a fresh overworld opens")
 	var loaded := GameManager.game
 	assert_ne(loaded, game, "a new game state")
-	assert_eq(loaded.overworld.party_tile, tile_before, "party is back where it was saved")
+	assert_eq(loaded.overworld.get_party_tile(), tile_before, "party is back where it was saved")
 	for resource: StringName in resources_before:
 		assert_eq(loaded.overworld.get_resource(resource), resources_before[resource], "%s restored" % resource)
 	assert_eq(loaded.overworld.stamina, stamina_before)
 	assert_eq(loaded.overworld.day, 1)
-	for i in loaded.party.size():
-		assert_eq(loaded.party[i].current_hp, hp_before[i], "hero %d HP" % (i + 1))
+	for i in loaded.army.champions.size():
+		assert_eq(loaded.army.champions[i].top_hp, hp_before[i], "champion %d HP" % (i + 1))
 	assert_eq(loaded.collection.get_equipped_ids(), cards_before)
 	var overworld := SceneRouter.current as OverworldView
 	assert_same(overworld.state, loaded.overworld, "the overworld shows the loaded game")
@@ -307,7 +331,7 @@ func test_saving_is_disabled_during_combat() -> void:
 
 func test_loading_during_combat_drops_the_battle() -> void:
 	var view := await _start_overworld()
-	var saved_tile := GameManager.game.overworld.party_tile
+	var saved_tile := GameManager.game.overworld.get_party_tile()
 	assert_eq(GameManager.save_game(1), OK)
 	var world := GameManager.game.overworld
 	var group := -1
@@ -326,7 +350,7 @@ func test_loading_during_combat_drops_the_battle() -> void:
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
 	assert_null(GameManager.battle, "battle dropped")
 	assert_false(GameManager.game.is_battle_pending())
-	assert_eq(GameManager.game.overworld.party_tile, saved_tile)
+	assert_eq(GameManager.game.overworld.get_party_tile(), saved_tile)
 	assert_true(GameManager.game.overworld.objects.has(group), "the group is still on the map")
 	assert_true(GameManager.can_save())
 

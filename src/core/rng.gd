@@ -4,7 +4,7 @@ extends RefCounted
 ## Wraps a private RandomNumberGenerator so every roll is reproducible from the seed, and the
 ## current position in the sequence (state) can be saved and restored.
 ## Never call randi(), randf(), Array.shuffle() or Array.pick_random() anywhere else in src/.
-## Owner: GameState keeps one Rng for the whole game; CombatState uses that same object.
+## Owner: GameState keeps one Rng for the whole game; BattleState uses that same object.
 ## 
 var _rng := RandomNumberGenerator.new()
 

@@ -1,7 +1,7 @@
 class_name Grid
 extends RefCounted
 ## A rectangular tile grid: size, blocked tiles and per-tile movement cost. Used for the battle
-## grid (cost 1 everywhere; v1 10x8 on the overworld and 6x5 in dungeons, v2 16x13 and 10x8; sizes in RulesConfig) and by
+## grid (cost 1 everywhere; 16x13 on the overworld and 10x8 in dungeons; sizes in RulesConfig) and by
 ## OverworldState (cost from terrain).
 ## Square grid [PLACEHOLDER]: only neighbors() and distance() know the shape, so a hex grid can
 ## replace this class without changing callers. Units are not stored here: occupancy is passed

@@ -83,7 +83,7 @@ func _write_save(state: GameState, slot: int, saved_at: int) -> void:
 
 func _game(day: int, tile: Vector2i) -> GameState:
 	var data := GameManager.get_content()
-	var state := GameState.new_game(data, GameState.default_hero_ids(data), GameState.default_starter_cards(data),
+	var state := GameState.new_game(data, GameState.default_starter_cards(data),
 		SEED)
 	state.overworld.day = day
 	assert_true(state.overworld.place_party(tile), "test tile %s is free" % tile)
@@ -101,7 +101,7 @@ func _key(keycode: Key) -> void:
 
 # --- new game ---------------------------------------------------------------------------------------------
 
-func test_new_game_opens_overworld_with_six_hero_starter_party_and_ten_cards() -> void:
+func test_new_game_opens_overworld_with_the_starter_army_and_ten_cards() -> void:
 	var menu := await _main_menu()
 	assert_eq(menu.name, &"MainMenu")
 	_button(menu, "NewGameButton").pressed.emit()
@@ -114,10 +114,12 @@ func test_new_game_opens_overworld_with_six_hero_starter_party_and_ten_cards() -
 	assert_same(view.state, game.overworld, "the overworld shows the new game")
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_eq(game.overworld.day, 1)
-	assert_eq(game.party.size(), 6, "6 heroes")
-	for i in game.party.size():
-		assert_eq(game.party[i].data.id, rules.starter_party[i], "party order from the rules data")
-		assert_eq(game.party[i].current_hp, game.party[i].get_max_hp(), "full HP")
+	assert_eq(game.army.champions.size(), 6, "6 champions")
+	for i in game.army.champions.size():
+		assert_eq(game.army.champions[i].type.id, rules.starter_champions[i], "champions in the rules' order")
+		assert_eq(game.army.champions[i].top_hp, game.army.champions[i].type.hp, "full HP")
+	for stack in game.army.stacks:
+		assert_eq(stack.count, rules.starter_army[stack.type.id], "%s count from the rules" % stack.type.id)
 	assert_eq(game.collection.size(), 10, "10 starter cards")
 	assert_eq(game.collection.get_equipped_ids().size(), 10, "all equipped")
 	var owned: Array[StringName] = []
@@ -129,7 +131,7 @@ func test_new_game_opens_overworld_with_six_hero_starter_party_and_ten_cards() -
 	assert_eq(owned, expected, "the starter cards from the rules data")
 
 
-func test_two_new_games_differ_in_seed_but_not_in_party() -> void:
+func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	var menu := await _main_menu()
 	_button(menu, "NewGameButton").pressed.emit()
 	await _settle()
@@ -142,7 +144,7 @@ func test_two_new_games_differ_in_seed_but_not_in_party() -> void:
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
 	assert_eq(GameManager.game.collection.size(), 10)
-	assert_eq(GameManager.game.party.size(), 6)
+	assert_eq(GameManager.game.army.champions.size(), 6)
 
 
 # --- continue ---------------------------------------------------------------------------------------------
@@ -158,11 +160,28 @@ func test_continue_is_hidden_without_a_save() -> void:
 func test_continue_is_hidden_when_the_only_save_is_damaged() -> void:
 	DirAccess.make_dir_recursive_absolute(TEST_SAVE_DIR)
 	var file := FileAccess.open(SaveSystem.slot_path(2, TEST_SAVE_DIR), FileAccess.WRITE)
-	file.store_string("{\"version\": 1, \"party\": ")
+	file.store_string("{\"version\": 2, \"army\": ")
 	file.close()
 	var menu := await _main_menu()
 	assert_true(GameManager.slot_exists(2))
 	assert_false(_button(menu, "ContinueButton").visible, "a damaged save cannot be continued")
+
+
+func test_continue_says_when_the_only_saves_are_from_an_older_version() -> void:
+	DirAccess.make_dir_recursive_absolute(TEST_SAVE_DIR)
+	assert_eq(DirAccess.copy_absolute(ProjectSettings.globalize_path("res://tests/fixtures/saves/old_save_v1.json"),
+		ProjectSettings.globalize_path(SaveSystem.slot_path(1, TEST_SAVE_DIR))), OK)
+	var menu := await _main_menu()
+	assert_false(_button(menu, "ContinueButton").visible, "an old save cannot be continued")
+	var info := menu.get_node("%ContinueInfo") as Label
+	assert_true(info.visible)
+	assert_string_contains(info.text, "older version")
+	assert_eq(GameManager.newest_save_slot(), 0)
+	# A save of this version wins over the note.
+	_write_save(_game(2, Vector2i(6, 34)), 2, 1797000000)
+	menu = await _main_menu()
+	assert_true(_button(menu, "ContinueButton").visible)
+	assert_string_starts_with((menu.get_node("%ContinueInfo") as Label).text, "Slot 2")
 
 
 func test_continue_loads_the_newest_save_not_the_last_slot() -> void:
@@ -185,7 +204,7 @@ func test_continue_loads_the_newest_save_not_the_last_slot() -> void:
 	assert_true(SceneRouter.current is OverworldView, "overworld opened")
 	var game := GameManager.game
 	assert_eq(game.overworld.day, 5)
-	assert_eq(game.overworld.party_tile, Vector2i(5, 33))
+	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 33))
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_WOOD), newest.overworld.get_resource(Ids.RESOURCE_WOOD))
 	assert_same((SceneRouter.current as OverworldView).state, game.overworld)
 
@@ -243,7 +262,7 @@ func _save_then_wipe() -> Vector2i:
 	SceneRouter.go_to_overworld()
 	await _settle()
 	var game := GameManager.game
-	var saved_tile := game.overworld.party_tile
+	var saved_tile := game.overworld.get_party_tile()
 	assert_eq(GameManager.save_game(2), OK)
 	var group := -1
 	for object_id: int in game.overworld.objects:
@@ -262,7 +281,7 @@ func _save_then_wipe() -> Vector2i:
 	view.auto_panel.ok_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
-	assert_true(GameManager.game.is_party_wiped())
+	assert_true(GameManager.game.is_defeated())
 	return saved_tile
 
 
@@ -276,10 +295,10 @@ func test_game_over_load_last_save_restores_the_saved_game() -> void:
 	await _settle()
 	assert_true(SceneRouter.current is OverworldView, "back on the overworld")
 	var game := GameManager.game
-	assert_false(game.is_party_wiped(), "the saved party is alive")
-	assert_eq(game.overworld.party_tile, saved_tile, "where it was saved")
-	for hero in game.party:
-		assert_eq(hero.current_hp, hero.get_max_hp())
+	assert_false(game.is_defeated(), "the saved commander is alive")
+	assert_eq(game.overworld.get_party_tile(), saved_tile, "where it was saved")
+	assert_eq(game.commander.current_hp, game.commander.get_max_hp(GameManager.get_content().rules))
+	assert_eq(game.army.find_stack(&"swordsman").count, 30, "the lost creatures are back")
 	assert_null(GameManager.battle)
 
 

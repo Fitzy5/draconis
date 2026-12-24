@@ -48,8 +48,7 @@ func _open_deployment(game: GameState) -> DeploymentView:
 
 
 func _new_game() -> GameState:
-	return GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), 7)
+	return GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
 
 
 func _open_battle() -> BattleView:

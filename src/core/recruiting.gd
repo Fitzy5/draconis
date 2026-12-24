@@ -7,7 +7,6 @@ extends RefCounted
 ## Unsold creatures stay, so availability adds up. A creature with weekly_growth 0 (the converted enemies)
 ## is never sold. Buying spends gold and availability and adds to the Army (same-type stacks merge;
 ## the 7-stack cap applies). No dice: the same days and purchases always give the same stock.
-## New: v1 had no recruiting.
 
 # Event types in ActionResult.events.
 ## Creatures were bought. {"type", "unit_type": StringName, "amount": int, "cost": int (gold),

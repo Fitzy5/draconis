@@ -200,7 +200,7 @@ func _build_encounters() -> void:
 
 
 func _enemy_name(enemy_id: StringName) -> String:
-	var enemy := GameManager.get_content().enemies.get_by_id(enemy_id) as EnemyData
+	var enemy := GameManager.get_content().units.get_by_id(enemy_id) as UnitTypeData
 	return enemy.display_name if enemy != null else String(enemy_id)
 
 

@@ -252,7 +252,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 			for instance_id in battle.deck.hand:
 				in_hand[instance_id] = true
 		_defend(battle)
-	for event in _of_type(battle.event_log, CombatState.EVENT_HAND_DRAWN):
+	for event in _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN):
 		for instance_id: int in event["instance_ids"]:
 			in_hand[instance_id] = true
 	assert_gte(_of_type(battle.event_log, BattleState.EVENT_CYCLE_ENDED).size(), 30)
@@ -313,7 +313,7 @@ func test_a_champion_plays_a_card_as_its_action_with_its_own_mag():
 			"energy": energy, "target_id": 4, "target_tile": NO_TILE})
 		assert_eq([events[1]["type"], events[1]["unit_id"], events[1]["amount"]], [&"damaged", 4, row[1]], str(row[0]))
 		assert_eq(battle.stacks[4].get_total_hp(), 100 - row[1])
-		var ended := _of_type(events, CombatState.EVENT_TURN_ENDED)
+		var ended := _of_type(events, BattleState.EVENT_TURN_ENDED)
 		assert_eq(ended.size(), 1, "it was the champion's action")
 		assert_eq(ended[0]["unit_id"], 2)
 		if battle.cycle == cycle:
@@ -328,8 +328,8 @@ func test_healing_uses_mag_too():
 	battle.stacks[3].take_damage(100)
 	_run_to(battle, 2)
 	var mend := _content.cards.get_by_id(&"mend") as CardData
-	var expected := mend.get_battle_amount() + 3 * mend.per_sp
-	assert_eq(_of_type(_play(battle, 2, 1, 3), CombatState.EVENT_HEALED)[0]["amount"], expected, "MAG 3")
+	var expected := mend.amount + 3 * mend.per_sp
+	assert_eq(_of_type(_play(battle, 2, 1, 3), BattleState.EVENT_HEALED)[0]["amount"], expected, "MAG 3")
 	assert_eq(battle.stacks[3].get_total_hp(), 10 + expected)
 
 
@@ -456,9 +456,9 @@ func test_a_draw_card_draws_for_the_commander():
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
 	assert_eq([battle.cycle, battle.deck.hand.size()], [1, 5])
-	var drawn := _of_type(_play(battle, 2, 1), CombatState.EVENT_CARDS_DRAWN)
+	var drawn := _of_type(_play(battle, 2, 1), BattleState.EVENT_CARDS_DRAWN)
 	assert_eq(battle.deck.hand.size(), 5 + drawn[0]["count"])
-	assert_eq(drawn[0]["count"], (_content.cards.get_by_id(&"quick_draw") as CardData).get_battle_amount())
+	assert_eq(drawn[0]["count"], (_content.cards.get_by_id(&"quick_draw") as CardData).amount)
 
 
 func test_a_champion_can_win_the_battle_or_fall_in_its_own_fire():
@@ -490,7 +490,7 @@ func test_every_card_of_the_pool_works_from_a_slot():
 		var target_id := NO_TARGET if targets.is_empty() else targets[-1]
 		var events := _play(battle, 2, 1, target_id, battle.stacks[4].anchor)
 		assert_eq(events[0]["card_id"], card.id)
-		assert_gt(events.find(_of_type(events, CombatState.EVENT_TURN_ENDED)[0]), 1, "%s did something" % card.id)
+		assert_gt(events.find(_of_type(events, BattleState.EVENT_TURN_ENDED)[0]), 1, "%s did something" % card.id)
 
 
 func test_act_now_from_a_champion_gives_the_ally_the_next_turn():
@@ -528,7 +528,7 @@ func test_slotted_cards_count_in_auto_combat():
 # --- Saves ----------------------------------------------------------------------------------
 
 func _new_game() -> GameState:
-	return GameState.new_game(_content, GameState.default_hero_ids(_content), GameState.default_starter_cards(_content), 7)
+	return GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
 
 
 func test_slots_survive_a_save_and_a_load():
@@ -622,7 +622,7 @@ func _play_out(seed_value: int) -> String:
 	for event in battle.event_log:
 		if event["type"] == BattleState.EVENT_CYCLE_ENDED:
 			played_now.clear()
-		elif event["type"] == CombatState.EVENT_CARD_PLAYED:
+		elif event["type"] == BattleState.EVENT_CARD_PLAYED:
 			assert_false(played_now.has(event["instance_id"]), "once per cycle, seed %d" % seed_value)
 			played_now[event["instance_id"]] = true
 			assert_eq(collection.get_slot_owner(event["instance_id"]), battle.stacks[event["unit_id"]].type.id)

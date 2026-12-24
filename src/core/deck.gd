@@ -3,13 +3,10 @@ extends RefCounted
 ## The combat deck for one battle: draw pile, hand, discard pile and energy. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each round [PLACEHOLDER]: discard the hand, draw RulesConfig.hand_size, energy = energy_per_round
-## (energy does not carry over between rounds).
+## Each cycle (ROADMAP 4b.4.4): start_cycle() discards the hand, draws RulesConfig.hand_size and refills the energy.
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
-## Deck only moves cards and spends energy. What a card does is CardEffects' job.
-## Owned by CombatState from M3-T3, and by BattleState in the v2 battle, which deals a hand per cycle instead
-## (start_cycle) and leaves what a card does to BattleCards.
+## Deck only moves cards and spends energy. What a card does is BattleCards' job. Owned by BattleState.
 
 const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, energy (left after paying)
 
@@ -44,17 +41,18 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 	rng.shuffle(draw_pile)
 
 
-## Round start: discard the hand, draw RulesConfig.hand_size cards, set energy to energy_per_round.
-func start_round(rules: RulesConfig, rng: Rng) -> void:
-	if rules == null:
-		push_error("Deck.start_round: rules is null")
+## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
+## here, so it carries between the commander's turns inside one cycle).
+func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
+	if rules == null or rng == null:
+		push_error("Deck.start_cycle: rules and rng are required (got %s %s)" % [rules, rng])
 		return
 	discard_hand()
 	draw(rules.hand_size, rng)
-	energy = rules.energy_per_round
+	energy = maxi(max_energy, 0)
 
 
-## Moves every card in hand to the discard pile (unplayed cards at round end).
+## Moves every card in hand to the discard pile (unplayed cards at a reroll).
 func discard_hand() -> void:
 	discard_pile.append_array(hand)
 	hand.clear()
@@ -78,7 +76,7 @@ func draw(count: int, rng: Rng) -> int:
 	return drawn
 
 
-## True if the card is in hand and energy covers its cost (arena checks are CardEffects').
+## True if the card is in hand and energy covers its cost (arena checks are BattleCards').
 func can_afford(instance_id: int) -> bool:
 	if not hand.has(instance_id):
 		return false
@@ -134,17 +132,3 @@ func _reshuffle(rng: Rng) -> bool:
 	discard_pile.clear()
 	rng.shuffle(draw_pile)
 	return true
-
-
-# --- Phase 2 cycles (ROADMAP 4b.4.4). start_round() above stays for the v1 CombatState until M14-T1.
-
-
-## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
-## here, so it carries between the commander's turns inside one cycle).
-func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
-	if rules == null or rng == null:
-		push_error("Deck.start_cycle: rules and rng are required (got %s %s)" % [rules, rng])
-		return
-	discard_hand()
-	draw(rules.hand_size, rng)
-	energy = maxi(max_energy, 0)

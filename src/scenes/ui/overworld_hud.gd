@@ -173,12 +173,13 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["gives"] = "Gives %d %s" % [entry["amount"], resource]
 		Ids.OBJECT_ENEMY_GROUP:
 			var names: PackedStringArray = []
-			for enemy_id: StringName in entry["enemies"]:
+			var enemy_ids := EnemyArmy.ids_from(entry)
+			for enemy_id in enemy_ids:
 				var definition := content.units.get_by_id(enemy_id) as UnitTypeData
 				if not names.has(definition.display_name):
 					names.append(definition.display_name)
 			info["name"] = ", ".join(names)
-			var threat := OverworldView.threat_of(entry["enemies"], content, game)
+			var threat := OverworldView.threat_of(enemy_ids, content, game)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
 			info["gives"] = "Victory gives gold and cards"
@@ -222,7 +223,7 @@ func refresh() -> void:
 	if view == null or view.state == null:
 		return
 	var state := view.state
-	var per_day: int = view.rules.stamina_per_day if view.rules != null else state.stamina
+	var per_day: int = OverworldNav.daily_stamina(view.army, view.rules) if view.rules != null else int(state.stamina)
 	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
 	end_day_button.text = "Day %d: End Day" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
@@ -280,7 +281,7 @@ static func describe_day_events(events: Array[Dictionary]) -> String:
 				parts.append("Day %d begins" % event["day"])
 			OverworldState.EVENT_FOOD_EATEN:
 				parts.append("ate %d food" % event["eaten"])
-				var hungry: Array = event["hungry_heroes"]
+				var hungry: Array = event["hungry_stacks"]
 				if not hungry.is_empty():
-					parts.append("%d heroes went hungry" % hungry.size())
+					parts.append("%d %s went hungry" % [hungry.size(), "stack" if hungry.size() == 1 else "stacks"])
 	return ", ".join(parts)

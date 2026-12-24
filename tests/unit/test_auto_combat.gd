@@ -411,10 +411,10 @@ func test_resolving_a_battle_in_progress_ends_it_like_a_played_one() -> void:
 		assert_false(stack.statuses.has_effect(StatusEffects.DEFEND), "effects never outlive the battle")
 	var types := _event_types(battle, from)
 	assert_eq(heard, types, "listeners hear every logged event")
-	assert_eq(types.back(), CombatState.EVENT_BATTLE_ENDED)
-	assert_eq(types.count(CombatState.EVENT_BATTLE_ENDED), 1)
-	assert_eq(types.count(CombatState.EVENT_WENT_DOWN), 1)
-	assert_eq(types.count(CombatState.EVENT_TURN_ENDED), 1)
+	assert_eq(types.back(), BattleState.EVENT_BATTLE_ENDED)
+	assert_eq(types.count(BattleState.EVENT_BATTLE_ENDED), 1)
+	assert_eq(types.count(BattleState.EVENT_WENT_DOWN), 1)
+	assert_eq(types.count(BattleState.EVENT_TURN_ENDED), 1)
 	assert_eq(battle.apply_action(CombatAction.wait(2)).error, ActionResult.ERR_BATTLE_OVER)
 	assert_eq(battle.get_result().counts_left,
 		{&"men": 10 - result.losses[2], &"more": 10 - result.losses[3]} as Dictionary[StringName, int])
@@ -452,8 +452,7 @@ func test_a_battle_that_cannot_be_resolved_is_refused() -> void:
 
 func test_the_result_goes_back_to_the_game() -> void:
 	for winner: StringName in [HERO, ENEMY]:
-		var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-			GameState.default_starter_cards(_content), 4242)
+		var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 4242)
 		var group := -1
 		for object_id: int in game.overworld.objects:
 			if game.overworld.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:

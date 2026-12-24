@@ -5,23 +5,12 @@ extends Resource
 ## Defaults are 0 on purpose: a value missing from the data file fails validate().
 
 @export_group("Combat")
-@export var hit_chance_melee: float = 0.0 ## Chance a melee attack hits (0..1).
-@export var hit_chance_ranged: float = 0.0 ## Chance a ranged attack hits (0..1).
 @export var crit_chance: float = 0.0 ## Chance a hit is a critical (0..1).
 @export var crit_multiplier: float = 0.0 ## Damage multiplier on a critical.
-@export var variance_min: float = 0.0 ## Lowest random damage multiplier.
-@export var variance_max: float = 0.0 ## Highest random damage multiplier.
 @export var min_damage: int = 0 ## A hit never deals less than this.
-@export var ranged_adjacent_multiplier: float = 0.0 ## Damage multiplier for a ranged attack on an adjacent target.
-@export var defense_stat_divisor: float = 0.0 ## raw = attack * power / 100 - defense / this.
-@export var defend_multiplier: float = 0.0 ## DEF and RES multiplier while defending.
-@export var initiative_die: int = 0 ## Sides of the initiative die (d20 + SPD).
-@export var max_party_size: int = 0 ## Heroes in the party.
-@export var combat_grid_overworld := Vector2i.ZERO ## Battle grid size for arena overworld.
-@export var combat_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon.
-@export var flee_stamina_cost: int = 0 ## Stamina spent to flee (overworld battles only).
+@export var defend_multiplier: float = 0.0 ## DEF multiplier while defending.
 
-@export_group("Battle v2")
+@export_group("Battle")
 ## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
 @export var timeline_scale: float = 0.0
 ## Deployment (4b.2, M10-T3): stacks and champions the player may deploy per arena (the commander is extra).
@@ -36,18 +25,13 @@ extends Resource
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
-@export var hand_size: int = 0 ## Cards drawn at the start of each round.
-@export var energy_per_round: int = 0 ## Energy set at the start of each round.
+@export var hand_size: int = 0 ## Cards drawn at the start of each card cycle.
 @export var starter_card_count: int = 0 ## Cards in a new game's collection.
 @export var loot_cards_min: int = 0 ## Fewest cards a battle victory drops.
 @export var loot_cards_max: int = 0 ## Most cards a battle victory drops.
 
 @export_group("Overworld")
-@export var stamina_per_day: int = 0 ## Stamina after End Day.
-@export var food_per_hero_per_day: int = 0 ## Food each hero eats at End Day.
-@export var starvation_hp_fraction: float = 0.0 ## Fraction of max HP each hero loses when there is no food.
-## Stamina cost to enter a tile of each passable terrain. Terrain not listed here is impassable.
-@export var terrain_costs: Dictionary[StringName, int] = {}
+@export var food_per_stack_per_day: int = 0 ## Food each creature stack of the army eats at End Day (4b.4.10).
 
 @export_group("Overworld free movement")
 ## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
@@ -63,15 +47,13 @@ extends Resource
 @export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
 
 @export_group("New game")
-## Hero ids of a new game's party, in party order (unit ids 1..n follow this order).
-@export var starter_party: Array[StringName] = []
 ## Card ids of a new game's collection, all equipped (one entry per copy; starter_card_count entries).
 @export var starter_cards: Array[StringName] = []
 
 @export_group("Army (phase 2)")
 @export var army_max_stacks: int = 0 ## Creature stacks in the army; champions do not count (4b.2).
-@export var battle_grid_overworld := Vector2i.ZERO ## v2 battle grid size for arena overworld (4b.2, M10-T1).
-@export var battle_grid_dungeon := Vector2i.ZERO ## v2 battle grid size for arena dungeon (4b.2, M10-T1).
+@export var battle_grid_overworld := Vector2i.ZERO ## Battle grid size for arena overworld (4b.2, M10-T1).
+@export var battle_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon (4b.2, M10-T1).
 ## Creature type id -> count of a new game's army (4b.5). Ids must be creature files in data/units.
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
@@ -138,17 +120,6 @@ extends Resource
 
 
 ## Battle grid size for an arena (one of Ids.ARENAS).
-func get_combat_grid_size(arena: StringName) -> Vector2i:
-	match arena:
-		Ids.ARENA_OVERWORLD:
-			return combat_grid_overworld
-		Ids.ARENA_DUNGEON:
-			return combat_grid_dungeon
-	push_error("RulesConfig.get_combat_grid_size: unknown arena '%s'" % arena)
-	return Vector2i.ZERO
-
-
-## v2 battle grid size for an arena (one of Ids.ARENAS). The v1 battle keeps get_combat_grid_size().
 func get_battle_grid_size(arena: StringName) -> Vector2i:
 	match arena:
 		Ids.ARENA_OVERWORLD:
@@ -172,28 +143,25 @@ func get_deploy_slots(arena: StringName) -> int:
 
 ## True when the party can walk onto this terrain.
 func is_passable(terrain: StringName) -> bool:
-	return terrain_costs.has(terrain)
+	return move_costs.has(terrain)
 
 
 ## Returns a list of problems with these numbers. Empty means valid.
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
-	for field in ["hit_chance_melee", "hit_chance_ranged", "crit_chance", "starvation_hp_fraction"]:
+	for field in ["crit_chance"]:
 		_check_probability(problems, field)
-	for field in ["crit_multiplier", "variance_min", "variance_max", "ranged_adjacent_multiplier",
-			"defense_stat_divisor", "defend_multiplier", "timeline_scale", "cycle_cap_time", "stack_atk_weight", "stack_mod_min",
+	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "stack_atk_weight", "stack_mod_min",
 			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
-	if variance_min > variance_max:
-		problems.append("variance_min (%s) is above variance_max (%s)" % [variance_min, variance_max])
-	for field in ["min_damage", "initiative_die", "max_party_size", "hand_size", "stamina_per_day",
+	for field in ["min_damage", "hand_size",
 			"save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["energy_per_round", "starter_card_count", "loot_cards_min", "food_per_hero_per_day",
-			"flee_stamina_cost", "commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
+	for field in ["starter_card_count", "loot_cards_min", "food_per_stack_per_day",
+			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
 			"energy_base"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
@@ -201,13 +169,10 @@ func validate() -> PackedStringArray:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	if loot_cards_min > loot_cards_max:
 		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
-	for field in ["combat_grid_overworld", "combat_grid_dungeon", "battle_grid_overworld", "battle_grid_dungeon"]:
+	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
 			problems.append("%s must be at least 1x1 (got %s)" % [field, size])
-	if starter_party.is_empty() or starter_party.size() > max_party_size:
-		problems.append("starter_party must have 1 to max_party_size (%d) heroes (got %d)"
-			% [max_party_size, starter_party.size()])
 	if starter_cards.size() != starter_card_count:
 		problems.append("starter_cards must list starter_card_count (%d) cards (got %d)"
 			% [starter_card_count, starter_cards.size()])
@@ -286,13 +251,6 @@ func validate() -> PackedStringArray:
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
-	if terrain_costs.is_empty():
-		problems.append("terrain_costs is empty")
-	for terrain: StringName in terrain_costs:
-		if not Ids.TERRAINS.has(terrain):
-			problems.append("terrain_costs: unknown terrain '%s'" % terrain)
-		elif terrain_costs[terrain] < 1:
-			problems.append("terrain_costs: %s must cost at least 1 (got %d)" % [terrain, terrain_costs[terrain]])
 	return problems
 
 

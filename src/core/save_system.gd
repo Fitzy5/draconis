@@ -2,24 +2,22 @@ class_name SaveSystem
 extends RefCounted
 ## Turns a GameState into JSON and back. The only place that knows the save format.
 ## Files: user://saves/slot_N.json with a top-level "version" field (SAVE_VERSION).
-## Definitions are saved by id (hero id, card id, enemy id, map id, dungeon id) and resolved through
-## Content and the data files on load. Implemented in M7-T1.
+## Definitions are saved by id (unit type id, card id, map id, dungeon id) and resolved through
+## Content and the data files on load. Implemented in M7-T1, version 2 in M14-T1.
 ##
-## Format, version 1 (every field is optional; see "Missing fields" below):
-##   {"version": 1,
+## Format, version 2 (every field is optional; see "Missing fields" below):
+##   {"version": 2,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
-##    "party": [{"unit_id": int >= 1, "hero": hero id, "hp": int >= 0}, ...],
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
-##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},                     (M10-T3)
-##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0, (M10-T3)
-##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first}, (M12-T1)
-##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},   (M12-T3)
+##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
+##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
+##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first},
+##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int,
-##                   "slots": [{"instance": owned instance id, "champion": id of a champion in the army}, ...]}, (M10-T9)
-##    "overworld": {"map": map id (data/maps/<id>.json), "party_tile": [x, y],
-##                  "party_pos": [x, y] floats inside party_tile (M13-T1), "stamina": number >= 0,
+##                   "slots": [{"instance": owned instance id, "champion": id of a champion in the army}, ...]},
+##    "overworld": {"map": map id (data/maps/<id>.json), "party_pos": [x, y] floats, "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
 ##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
 ##                               ...fields as in a map file}]},
@@ -29,19 +27,20 @@ extends RefCounted
 ## The Rng seed and state are 64-bit, so they are strings: JSON numbers are doubles and would lose digits.
 ## Floats are written at full precision, so a load gives back exactly the saved position and yaw.
 ##
-## Missing fields: a field that is not in the file gets the value a new game would have: the
-## [PLACEHOLDER] default party at full HP and starter cards (GameState.default_hero_ids /
-## default_starter_cards), the default map with its party start, start resources and objects, a full day of
-## stamina, day 1, location overworld (dungeon when there is a "dungeon" block), and an Rng seeded with 0. The
-## default army, champions and commander come from the rules (starter_army, starter_champions, starter_commander),
-## and the base has a new game's stock for sale (the same for a type missing from "available").
-## Inside a block the same holds field by field: a hero, champion or commander without "hp" has full HP (a
-## stack without a "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion; "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw"
-## stands at the layout's start; "entrance_tile" missing = the party tile; "party_pos" missing = the centre
-## of the party tile (and "party_tile" missing with a "party_pos" = the tile under it); an object without
-## "pos" stands on its tile centre; an Rng without "state" starts
-## at its seed. A file without "version" is read as the current version. A "last_growth_day" after the saved day
-## counts as the saved day.
+## Missing fields: a field that is not in the file gets the value a new game would have: the starter army, champions
+## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
+## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
+## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
+## 0, and a new game's stock for sale at the base (the same for a type missing from "available").
+## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
+## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion;
+## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
+## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an
+## Rng without "state" starts at its seed. A file without "version" is read as the current version. A
+## "last_growth_day" after the saved day counts as the saved day.
+##
+## Old saves: a version 1 file (the six-hero party, before M14-T1) is refused with OLD_SAVE_ERROR and
+## LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
 ##
 ## Corrupt files: invalid JSON, a field of the wrong type or out of range, an unknown id, a version newer
 ## than SAVE_VERSION, a map or dungeon that does not load, or objects/positions that do not fit the map
@@ -49,9 +48,11 @@ extends RefCounted
 ## calls push_error (a bad save is an expected case the UI reports).
 ##
 ## Not saved: a pending battle (save_to_slot refuses while one is pending; M7-T2 disables saving in combat),
-## battle-only unit state (modifiers, statuses, grid position), and read-only data (Content, layouts, maps).
+## battle-only unit state (modifiers, statuses, shots, ability uses, place on the grid), and read-only data (Content, layouts, maps).
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+## Why a file with a version below SAVE_VERSION does not load, for the UI.
+const OLD_SAVE_ERROR := "this save is from an older version of the game and can no longer be loaded"
 const SAVE_DIR := "user://saves"
 const LOCATION_OVERWORLD := "overworld"
 const LOCATION_DUNGEON := "dungeon"
@@ -64,6 +65,7 @@ class LoadResult:
 	extends RefCounted
 	var ok: bool = false
 	var error: String = "" ## Why loading failed, for the UI.
+	var is_old_save: bool = false ## Refused only because an older version of the game wrote it (OLD_SAVE_ERROR).
 	var state: GameState ## null unless ok.
 	var saved_at: int = 0 ## Unix seconds from the file's "saved_at" (0 when it has none).
 
@@ -84,9 +86,6 @@ static func can_save(state: GameState) -> bool:
 
 ## Plain dictionary of everything in the state (JSON-safe values only). A pending battle is not included.
 static func to_dict(state: GameState) -> Dictionary:
-	var party: Array = []
-	for hero: UnitState in state.party:
-		party.append({"unit_id": hero.unit_id, "hero": String(hero.data.id), "hp": hero.current_hp})
 	var cards: Array = []
 	for instance_id in state.collection.get_instance_ids():
 		cards.append({"instance": instance_id, "card": String(state.collection.get_card_id(instance_id))})
@@ -117,7 +116,6 @@ static func to_dict(state: GameState) -> Dictionary:
 	var data: Dictionary = {
 		"version": SAVE_VERSION,
 		"location": LOCATION_DUNGEON if state.location == GameState.Location.DUNGEON else LOCATION_OVERWORLD,
-		"party": party,
 		"army": {"stacks": stacks, "champions": champions},
 		"commander": {
 			"type": String(state.commander.type.id),
@@ -140,7 +138,6 @@ static func to_dict(state: GameState) -> Dictionary:
 		},
 		"overworld": {
 			"map": String(world.map_id),
-			"party_tile": _to_json_value(world.party_tile),
 			"party_pos": _to_json_value(world.party_pos),
 			"stamina": int(world.stamina) if world.stamina == floorf(world.stamina) else world.stamina,
 			"day": world.day,
@@ -176,7 +173,9 @@ static func from_dict(data: Dictionary, content: Content) -> LoadResult:
 	var reader := _Reader.new(content)
 	var state := reader.read(data)
 	if state == null:
-		return LoadResult.failure("; ".join(reader.errors))
+		var refused := LoadResult.failure("; ".join(reader.errors))
+		refused.is_old_save = reader.is_old_save
+		return refused
 	var result := LoadResult.new()
 	result.ok = true
 	result.state = state
@@ -278,6 +277,7 @@ class _Reader:
 	extends RefCounted
 	var errors: Array[String] = []
 	var saved_at: int = 0
+	var is_old_save := false
 	var _content: Content
 
 	func _init(content: Content) -> void:
@@ -289,6 +289,10 @@ class _Reader:
 			return null
 		if version > SAVE_VERSION:
 			errors.append("the save is version %d, newer than this game reads (%d)" % [version, SAVE_VERSION])
+			return null
+		if version < SAVE_VERSION:
+			errors.append(OLD_SAVE_ERROR)
+			is_old_save = true
 			return null
 		saved_at = _int(data, "saved_at", 0, 0, "")
 		var world_data := _block(data, "overworld", "")
@@ -302,12 +306,10 @@ class _Reader:
 		if map_data.id != map_id:
 			errors.append("overworld map file for '%s' has the id '%s'" % [map_id, map_data.id])
 			return null
-		var state := GameState.new_game(_content, GameState.default_hero_ids(_content),
-			GameState.default_starter_cards(_content), DEFAULT_SEED, map_data)
+		var state := GameState.new_game(_content, GameState.default_starter_cards(_content), DEFAULT_SEED, map_data)
 		if state == null:
 			errors.append("a new game could not be built from the game data")
 			return null
-		_read_party(data, state)
 		_read_army(_block(data, "army", ""), state)
 		_read_commander(_block(data, "commander", ""), state)
 		_read_collection(_block(data, "collection", ""), state)
@@ -316,41 +318,6 @@ class _Reader:
 		_read_location(data, state)
 		_read_rng(_block(data, "rng", ""), state)
 		return state if errors.is_empty() else null
-
-	func _read_party(data: Dictionary, state: GameState) -> void:
-		if not data.has("party"):
-			return
-		if typeof(data["party"]) != TYPE_ARRAY:
-			errors.append("'party' must be a list")
-			return
-		var entries: Array = data["party"]
-		if entries.is_empty() or entries.size() > _content.rules.max_party_size:
-			errors.append("'party' must have 1 to %d heroes (has %d)" % [_content.rules.max_party_size, entries.size()])
-			return
-		var party: Array[UnitState] = []
-		for i in entries.size():
-			var where := "party[%d]" % i
-			if typeof(entries[i]) != TYPE_DICTIONARY:
-				errors.append("%s must be an object" % where)
-				continue
-			var entry: Dictionary = entries[i]
-			var unit_id := _int(entry, "unit_id", i + 1, 1, where)
-			var hero_id := _id(entry, "hero", &"", where)
-			if hero_id == &"":
-				errors.append("%s needs a 'hero' id" % where)
-				continue
-			if not _content.heroes.has_id(hero_id):
-				errors.append("%s: unknown hero '%s'" % [where, hero_id])
-				continue
-			for other: UnitState in party:
-				if other.unit_id == unit_id:
-					errors.append("%s: unit_id %d is used twice" % [where, unit_id])
-			var hero := UnitState.from_data(unit_id, _content.heroes.get_by_id(hero_id) as UnitData, Ids.SIDE_HERO)
-			hero.current_hp = mini(_int(entry, "hp", hero.get_max_hp(), 0, where), hero.get_max_hp())
-			hero.is_down = hero.current_hp == 0
-			party.append(hero)
-		party.sort_custom(func(a: UnitState, b: UnitState) -> bool: return a.unit_id < b.unit_id)
-		state.party = party
 
 	func _read_army(data: Dictionary, state: GameState) -> void:
 		var army := Army.new()
@@ -514,26 +481,18 @@ class _Reader:
 				slots[instance_id] = champion_id
 		return slots
 
+	## Read after the army: a missing stamina is that army's full day.
 	func _read_overworld(data: Dictionary, state: GameState) -> void:
 		var world := state.overworld
-		var tile: Variant = _tile(data, "party_tile", world.party_tile, "overworld")
-		if tile != null and not world.is_passable(tile):
-			errors.append("overworld.party_tile %s is not a passable tile of the map" % [tile])
-		elif tile != null:
-			world.party_tile = tile
-			world.party_pos = OverworldState.tile_centre(tile)
 		if data.has("party_pos"):
 			var pos: Variant = OverworldMapData.read_point(data["party_pos"])
 			if pos == null:
 				errors.append("overworld.party_pos must be [x, y]")
 			elif world.nav.cost_at(pos) < 0.0:
 				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
-			elif data.has("party_tile") and OverworldState.tile_of(pos) != world.party_tile:
-				errors.append("overworld.party_pos %s is not inside party_tile %s" % [pos, world.party_tile])
 			else:
 				world.party_pos = pos
-				world.party_tile = OverworldState.tile_of(pos)
-		world.stamina = _number(data, "stamina", world.stamina, 0.0, "overworld")
+		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules), 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")
 		for key: Variant in resources:
@@ -578,7 +537,10 @@ class _Reader:
 			problem = OverworldState.check_object_fields(object_type, fields)
 		if problem == "" and object_type == Ids.OBJECT_ENEMY_GROUP:
 			for enemy_id: Variant in fields["enemies"]:
-				if not _content.enemies.has_id(StringName(str(enemy_id))):
+				if not _content.units.has_id(StringName(str(enemy_id))):
+					problem = "unknown enemy '%s'" % enemy_id
+			for enemy_id: Variant in fields.get(EnemyArmy.KEY, {}):
+				if not _content.units.has_id(StringName(str(enemy_id))):
 					problem = "unknown enemy '%s'" % enemy_id
 		if problem == "" and object_type == Ids.OBJECT_CARD_PICKUP \
 				and not _content.cards.has_id(StringName(str(fields["card_id"]))):
@@ -616,7 +578,7 @@ class _Reader:
 		if not layout.is_valid():
 			errors.append("dungeon '%s' does not load: %s" % [dungeon_id, "; ".join(layout.errors)])
 			return null
-		var entrance: Variant = _tile(data, "entrance_tile", state.overworld.party_tile, "dungeon")
+		var entrance: Variant = _tile(data, "entrance_tile", state.overworld.get_party_tile(), "dungeon")
 		if entrance != null and not state.overworld.is_passable(entrance):
 			errors.append("dungeon.entrance_tile %s is not a passable tile of the map" % [entrance])
 		var position := layout.start_position()

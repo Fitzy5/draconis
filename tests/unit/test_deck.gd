@@ -3,9 +3,9 @@ extends GutTest
 # Acceptance:
 #   - adding a looted card puts it in the collection and (for now) in `equipped`;
 #   - the combat deck is built only from `equipped` (un-equip a card and it never appears in battle);
-#   - draw 5 per round, 3 energy per round (RulesConfig.hand_size, energy_per_round);
+#   - each cycle draws 5 (RulesConfig.hand_size) and sets the energy to the maximum it is given;
 #   - reshuffle when the draw pile is empty;
-#   - card count is conserved (draw + hand + discard = deck size) after every step of a 30-round test;
+#   - card count is conserved (draw + hand + discard = deck size) after every step of a 30-cycle test;
 #   - a card cannot be played without enough energy.
 # Starter cards (data/cards, ROADMAP section 2 "Starter cards"): battle_cry 1, sunder 1, mend 1,
 # fire_bolt 2, rally 2, quick_draw 1 (energy cost).
@@ -15,6 +15,8 @@ const STARTER_TEN: Array[StringName] = [
 	&"battle_cry", &"sunder", &"mend", &"fire_bolt", &"rally",
 	&"quick_draw", &"battle_cry", &"sunder", &"mend", &"fire_bolt",
 ]
+
+const ENERGY := 3 ## Max energy of the commander in these tests.
 
 var _content: Content
 var _rules: RulesConfig
@@ -71,31 +73,23 @@ func _first_affordable(deck: Deck) -> int:
 # --- Data ------------------------------------------------------------------------------------------------
 
 func test_card_rules_come_from_data():
-	assert_eq(_rules.hand_size, 5, "draw 5 per round")
-	assert_eq(_rules.energy_per_round, 3, "3 energy per round")
+	assert_eq(_rules.hand_size, 5, "draw 5 per cycle")
+	assert_eq(_rules.energy_base, 3, "3 energy before Knowledge")
 
 
 func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 	assert_eq(" | ".join(_content.cards.errors), "", "data/cards should load cleanly")
 	for card_id in STARTER_TEN:
 		assert_true(_content.cards.has_id(card_id), "%s exists" % card_id)
-	var battle_cry: CardData = _content.cards.get_by_id(&"battle_cry")
-	assert_eq([battle_cry.effect, battle_cry.target, battle_cry.stat, battle_cry.amount, battle_cry.duration_rounds],
-		[Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, Ids.STAT_ATK, 3, 2], "+X ATK to an ally for N rounds")
-	var sunder: CardData = _content.cards.get_by_id(&"sunder")
-	assert_eq([sunder.effect, sunder.target, sunder.stat, sunder.amount, sunder.duration_rounds],
-		[Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, Ids.STAT_DEF, -3, 2], "-X DEF to an enemy for N rounds")
-	var mend: CardData = _content.cards.get_by_id(&"mend")
-	assert_eq([mend.effect, mend.target, mend.amount], [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 10], "heal ally X")
-	var fire_bolt: CardData = _content.cards.get_by_id(&"fire_bolt")
-	assert_eq([fire_bolt.effect, fire_bolt.target, fire_bolt.damage_type, fire_bolt.amount],
-		[Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, Ids.DAMAGE_FIRE, 8], "deal X fire damage to enemy")
-	var rally: CardData = _content.cards.get_by_id(&"rally")
-	assert_eq([rally.effect, rally.target, rally.stat, rally.amount, rally.duration_rounds],
-		[Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES, Ids.STAT_MOV, 1, 1], "+1 MOV to all allies this round")
-	var quick_draw: CardData = _content.cards.get_by_id(&"quick_draw")
-	assert_eq([quick_draw.effect, quick_draw.target, quick_draw.amount], [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
-		"draw 2 cards")
+	var numbers := {}
+	for card_id in STARTER_TEN:
+		var card: CardData = _content.cards.get_by_id(card_id)
+		numbers[card_id] = [card.effect, card.target, card.amount]
+	assert_eq(numbers, {
+		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 4], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -4],
+		&"mend": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 15], &"fire_bolt": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 10],
+		&"rally": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES, 1], &"quick_draw": [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
+	})
 	var costs := {}
 	for card_id in STARTER_TEN:
 		costs[card_id] = (_content.cards.get_by_id(card_id) as CardData).cost
@@ -104,7 +98,7 @@ func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 
 
 func test_no_starter_draw_card_is_free():
-	# A free draw card could be played forever in one round (play, draw it back after a reshuffle, repeat).
+	# A free draw card could be played forever in one cycle (play, draw it back after a reshuffle, repeat).
 	for card: CardData in _content.cards.get_all():
 		if card.effect == Ids.EFFECT_DRAW:
 			assert_gt(card.cost, 0, "%s draws cards, so it must cost energy" % card.id)
@@ -223,11 +217,11 @@ func test_unequipped_card_never_appears_in_battle():
 	assert_false(deck.has_card(9))
 	assert_null(deck.get_card(5))
 	var rng := _rng(77)
-	for round_number in range(1, 31):
-		deck.start_round(_rules, rng)
-		assert_false(deck.hand.has(5), "round %d: un-equipped rally is never drawn" % round_number)
-		assert_false(deck.hand.has(9), "round %d: un-equipped mend is never drawn" % round_number)
-		_assert_conserved(deck, in_battle, "round %d" % round_number)
+	for cycle in range(1, 31):
+		deck.start_cycle(ENERGY, _rules, rng)
+		assert_false(deck.hand.has(5), "cycle %d: un-equipped rally is never drawn" % cycle)
+		assert_false(deck.hand.has(9), "cycle %d: un-equipped mend is never drawn" % cycle)
+		_assert_conserved(deck, in_battle, "cycle %d" % cycle)
 		var to_play := _first_affordable(deck)
 		if to_play != -1:
 			assert_true(deck.spend(to_play).ok)
@@ -266,7 +260,7 @@ func test_build_again_starts_over():
 	var rng := _rng(3)
 	var deck := Deck.new()
 	deck.build(collection, _content.cards, rng)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	deck.spend(_first_affordable(deck))
 	collection.unequip(1)
 	deck.build(collection, _content.cards, rng)
@@ -284,25 +278,25 @@ func test_build_without_inputs_reports_and_leaves_an_empty_deck():
 	assert_eq(deck.total_cards(), 0)
 
 
-# --- Rounds: draw 5, energy 3, reshuffle ---------------------------------------------------------------
+# --- Cycles: draw 5, energy 3, reshuffle ---------------------------------------------------------------
 
-func test_round_start_draws_five_and_sets_three_energy():
+func test_cycle_start_draws_five_and_sets_three_energy():
 	var deck := _deck(_collection())
 	var top_five := deck.draw_pile.slice(0, 5)
-	deck.start_round(_rules, _rng(1))
+	deck.start_cycle(ENERGY, _rules, _rng(1))
 	assert_eq(deck.hand, top_five, "the hand is the top 5 of the draw pile, in order")
 	assert_eq(deck.draw_pile.size(), 5)
 	assert_eq(deck.discard_pile.size(), 0)
 	assert_eq(deck.energy, 3)
 
 
-func test_next_round_discards_the_unplayed_hand():
+func test_next_cycle_discards_the_unplayed_hand():
 	var deck := _deck(_collection())
 	var rng := _rng(1)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	var first_hand := deck.hand.duplicate()
 	var second_five := deck.draw_pile.duplicate()
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	assert_eq(deck.discard_pile, first_hand, "unplayed cards go to the discard pile")
 	assert_eq(deck.hand, second_five)
 	assert_eq(deck.draw_pile, [] as Array[int])
@@ -311,25 +305,25 @@ func test_next_round_discards_the_unplayed_hand():
 func test_energy_refills_and_does_not_carry_over():
 	var deck := _deck(_collection())
 	var rng := _rng(1)
-	deck.start_round(_rules, rng)
-	deck.start_round(_rules, rng)
-	assert_eq(deck.energy, 3, "unspent energy is not added to the next round")
+	deck.start_cycle(ENERGY, _rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
+	assert_eq(deck.energy, 3, "unspent energy is not added to the next cycle")
 	deck.spend(_first_affordable(deck))
 	assert_lt(deck.energy, 3)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	assert_eq(deck.energy, 3, "spent energy is refilled")
 
 
 func test_empty_draw_pile_reshuffles_the_discard_pile():
-	# 10 cards: round 1 draws 5, round 2 draws the other 5, round 3 finds the draw pile empty and the
+	# 10 cards: cycle 1 draws 5, cycle 2 draws the other 5, cycle 3 finds the draw pile empty and the
 	# 10 cards in the discard pile, shuffles them into the draw pile and draws 5.
 	var deck := _deck(_collection())
 	var rng := _rng(8)
-	deck.start_round(_rules, rng)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	assert_eq(deck.draw_pile.size(), 0)
 	assert_eq(deck.discard_pile.size(), 5)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	assert_eq(deck.hand.size(), 5, "a full hand after the reshuffle")
 	assert_eq(deck.draw_pile.size(), 5, "the other 5 reshuffled cards wait in the draw pile")
 	assert_eq(deck.discard_pile, [] as Array[int], "the discard pile went into the draw pile")
@@ -337,14 +331,14 @@ func test_empty_draw_pile_reshuffles_the_discard_pile():
 
 
 func test_reshuffle_happens_in_the_middle_of_a_draw():
-	# 7 cards: round 1 draws 5 and leaves 2. Round 2 discards the 5, draws the 2 left, then reshuffles
+	# 7 cards: cycle 1 draws 5 and leaves 2. Cycle 2 discards the 5, draws the 2 left, then reshuffles
 	# the 5 discarded cards and draws 3 of them.
 	var deck := _deck(_collection(STARTER_TEN.slice(0, 7)))
 	var rng := _rng(21)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	var first_hand := deck.hand.duplicate()
 	var last_two := deck.draw_pile.duplicate()
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	assert_eq(deck.hand.size(), 5)
 	assert_eq(deck.hand.slice(0, 2), last_two, "the old draw pile is used up before the reshuffle")
 	for instance_id in deck.hand.slice(2):
@@ -359,18 +353,18 @@ func test_reshuffle_order_is_fixed_by_the_seed():
 	for _attempt in 2:
 		var deck := _deck(_collection(), 4)
 		var rng := _rng(4)
-		for _round in 3:
-			deck.start_round(_rules, rng)
+		for _cycle in 3:
+			deck.start_cycle(ENERGY, _rules, rng)
 		hands.append(deck.hand.duplicate())
 	assert_eq(hands[0], hands[1])
 
 
 func test_small_deck_draws_what_it_has():
 	var deck := _deck(_collection([&"mend", &"sunder", &"rally"]))
-	deck.start_round(_rules, _rng(1))
+	deck.start_cycle(ENERGY, _rules, _rng(1))
 	assert_eq(deck.hand.size(), 3, "only 3 cards exist")
 	assert_eq(deck.energy, 3)
-	deck.start_round(_rules, _rng(1))
+	deck.start_cycle(ENERGY, _rules, _rng(1))
 	assert_eq(deck.hand.size(), 3, "the same 3 come back after the reshuffle")
 	_assert_conserved(deck, [1, 2, 3] as Array[int], "small deck")
 
@@ -394,17 +388,17 @@ func test_negative_draw_is_refused():
 
 func test_empty_deck_still_gets_energy():
 	var deck := _deck(CardCollection.new())
-	deck.start_round(_rules, _rng(1))
+	deck.start_cycle(ENERGY, _rules, _rng(1))
 	assert_eq(deck.hand, [] as Array[int])
 	assert_eq(deck.energy, 3)
 
 
 # --- Energy and playing a card ---------------------------------------------------------------------------
 
-## A deck of fire_bolt (cost 2) x2 and mend (cost 1), all in hand after one round.
+## A deck of fire_bolt (cost 2) x2 and mend (cost 1), all in hand after one cycle.
 func _small_hand() -> Deck:
 	var deck := _deck(_collection([&"fire_bolt", &"fire_bolt", &"mend"]))
-	deck.start_round(_rules, _rng(1))
+	deck.start_cycle(ENERGY, _rules, _rng(1))
 	return deck
 
 
@@ -440,7 +434,7 @@ func test_cannot_play_a_card_without_enough_energy():
 	assert_eq(deck.spend(2).error, ActionResult.ERR_NOT_ENOUGH_ENERGY, "no energy at all")
 
 
-func test_cannot_play_a_card_before_the_first_round():
+func test_cannot_play_a_card_before_the_first_cycle():
 	var deck := _deck(_collection([&"mend"]))
 	assert_false(deck.can_afford(1), "not in hand yet")
 	assert_eq(deck.spend(1).error, ActionResult.ERR_NOT_IN_HAND)
@@ -449,7 +443,7 @@ func test_cannot_play_a_card_before_the_first_round():
 func test_cannot_play_a_card_that_is_not_in_hand():
 	var deck := _deck(_collection())
 	var rng := _rng(1)
-	deck.start_round(_rules, rng)
+	deck.start_cycle(ENERGY, _rules, rng)
 	var in_draw_pile := deck.draw_pile[0]
 	assert_false(deck.can_afford(in_draw_pile))
 	var result := deck.spend(in_draw_pile)
@@ -465,9 +459,9 @@ func test_cannot_play_a_card_that_is_not_in_hand():
 
 # --- Conservation over a long battle ---------------------------------------------------------------------
 
-func test_card_count_is_conserved_over_thirty_rounds():
-	# Each round: start (discard hand, draw 5, energy 3), then play the first affordable card until none is.
-	# A played quick_draw draws its 2 cards, as CardEffects will, so draws also happen mid-round.
+func test_card_count_is_conserved_over_thirty_cycles():
+	# Each cycle: start (discard hand, draw 5, energy 3), then play the first affordable card until none is.
+	# A played quick_draw draws its 2 cards, as BattleCards will, so draws also happen mid-cycle.
 	# Conservation is checked after every step.
 	for seed_value in [1, 2, 3]:
 		var collection := _collection()
@@ -478,14 +472,14 @@ func test_card_count_is_conserved_over_thirty_rounds():
 		_assert_conserved(deck, expected, "seed %d build" % seed_value)
 		var plays := 0
 		var reshuffles := 0
-		for round_number in range(1, 31):
+		for cycle in range(1, 31):
 			var draw_before := deck.draw_pile.size()
-			deck.start_round(_rules, rng)
+			deck.start_cycle(ENERGY, _rules, rng)
 			if draw_before < _rules.hand_size:
 				reshuffles += 1
-			var when := "seed %d round %d" % [seed_value, round_number]
+			var when := "seed %d cycle %d" % [seed_value, cycle]
 			_assert_conserved(deck, expected, when + " start")
-			assert_eq(deck.energy, _rules.energy_per_round, when + " energy")
+			assert_eq(deck.energy, ENERGY, when + " energy")
 			assert_eq(deck.hand.size(), mini(_rules.hand_size, deck.size()), when + " hand size")
 			var to_play := _first_affordable(deck)
 			while to_play != -1:
@@ -500,5 +494,5 @@ func test_card_count_is_conserved_over_thirty_rounds():
 					_assert_conserved(deck, expected, when + " after drawing for %s" % card.id)
 				plays += 1
 				to_play = _first_affordable(deck)
-		assert_gt(plays, 30, "seed %d: cards were played every round" % seed_value)
+		assert_gt(plays, 30, "seed %d: cards were played every cycle" % seed_value)
 		assert_gt(reshuffles, 0, "seed %d: the draw pile ran out and was reshuffled" % seed_value)

@@ -4,21 +4,10 @@
 
 [resource]
 script = ExtResource("1_gg33j")
-hit_chance_melee = 0.9
-hit_chance_ranged = 0.8
 crit_chance = 0.05
 crit_multiplier = 1.5
-variance_min = 0.9
-variance_max = 1.1
 min_damage = 1
-ranged_adjacent_multiplier = 0.5
-defense_stat_divisor = 2.0
 defend_multiplier = 1.5
-initiative_die = 20
-max_party_size = 6
-combat_grid_overworld = Vector2i(10, 8)
-combat_grid_dungeon = Vector2i(6, 5)
-flee_stamina_cost = 2
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3
@@ -28,14 +17,10 @@ cycle_cap_time = 250.0
 ability_sp_cap = 5
 battle_gold_fraction = 0.15
 hand_size = 5
-energy_per_round = 3
+food_per_stack_per_day = 1
 starter_card_count = 10
 loot_cards_min = 1
 loot_cards_max = 2
-stamina_per_day = 20
-food_per_hero_per_day = 1
-starvation_hp_fraction = 0.1
-starter_party = Array[StringName]([&"knight", &"archer", &"cleric", &"mage", &"rogue", &"shaman"])
 starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
 save_slot_count = 3
 power_scale = 10.0
@@ -93,12 +78,6 @@ stack_mod_min = 0.3
 stack_mod_max = 3.0
 long_range_multiplier = 0.5
 shooter_adjacent_multiplier = 0.5
-terrain_costs = Dictionary[StringName, int]({
-&"forest": 2,
-&"grass": 1,
-&"road": 1,
-&"swamp": 3
-})
 move_costs = Dictionary[StringName, float]({
 &"forest": 2.0,
 &"grass": 1.0,

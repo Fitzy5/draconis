@@ -1,7 +1,7 @@
 class_name CombatAction
 extends RefCounted
-## One command for CombatState.apply_action(). Sent by the combat scene (player input),
-## by EnemyAI, and by test drivers. It is only a request: CombatState validates it.
+## One command for BattleState.apply_action(). Sent by the battle scene (player input),
+## by BattleAI, and by test drivers. It is only a request: BattleState validates it.
 ## A turn is: at most one MOVE, then exactly one of ATTACK, ABILITY, DEFEND or WAIT (which ends the turn).
 
 const MOVE := &"move"
@@ -13,10 +13,10 @@ const TYPES: Array[StringName] = [MOVE, ATTACK, DEFEND, WAIT, ABILITY]
 
 var type: StringName = &""
 var unit_id: int = -1 ## Who acts.
-## MOVE: destination tile. ABILITY: the tile an area is centred on (v2; (-1, -1) = none chosen).
+## MOVE: destination tile. ABILITY: the tile an area is centred on ((-1, -1) = none chosen).
 var tile := Vector2i.ZERO
 var target_id: int = -1 ## ATTACK: unit attacked. ABILITY: the chosen unit (ignored for all_* targets).
-var ability_id: StringName = &"" ## ABILITY: id of one of the unit's abilities (UnitData.abilities).
+var ability_id: StringName = &"" ## ABILITY: id of one of the unit's abilities (UnitTypeData.abilities).
 
 
 static func move(actor_id: int, destination: Vector2i) -> CombatAction:

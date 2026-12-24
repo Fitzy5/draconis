@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Makes the placeholder portraits in art/portraits/ (M11-T7). Needs Pillow 10.1 or newer.
 
-One square PNG per file in data/units, data/heroes and data/enemies (files that share an id share a
-portrait), plus generic.png, the fallback for a unit without one. Each shows a side colour background
+One square PNG per file in data/units, plus generic.png, the fallback for a unit without one. Each shows a side colour background
 (blue = the player's side, red = enemy), a silhouette for the unit and its initials.
 
 An existing PNG is left alone, so real art can replace any file. Use --force to redraw everything.
@@ -16,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "art" / "portraits"
-UNIT_DIRS = ["data/units", "data/heroes", "data/enemies"]
+UNIT_DIRS = ["data/units"]
 
 SIZE = 256
 SCALE = 4  # drawn large, then shrunk, for smooth edges

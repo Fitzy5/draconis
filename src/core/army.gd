@@ -3,7 +3,7 @@ extends RefCounted
 ## The player's army between battles (ROADMAP 4b.2): up to `army_max_stacks` creature stacks
 ## (7 [PLACEHOLDER]) plus the champions, kept apart (4b.4.13). Owned by GameState from M10-T3 and
 ## saved. Battles never change it directly: BattleState copies the deployed stacks and
-## GameState.apply_battle_result writes the counts back. Replaces GameState.party for v2.
+## GameState.apply_battle_result writes the counts back.
 ## Same-type creatures always merge into one stack, so a type id identifies a stack.
 
 var stacks: Array[StackState] = [] ## Creature stacks in the order they joined, each full (top_hp = hp).

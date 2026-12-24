@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Resource" path="res://tests/fixtures/data/abilities/fixture_war_chant.tres" id="3_chant"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"fixture_archer"
+display_name = "Fixture Archer"
+kind = &"champion"
+hp = 40
+atk = 12
+def = 10
+dmg_min = 6
+dmg_max = 9
+ini = 11
+mov = 4
+attack_range = 6
+shots = 12
+damage_type = &"ice"
+mag = 2
+resistances = Dictionary[StringName, float]({
+&"lightning": 1.5
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("3_chant")])
+tier = 1
