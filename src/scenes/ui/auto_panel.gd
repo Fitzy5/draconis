@@ -54,7 +54,7 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 	var unit_ids := result.losses.keys()
 	unit_ids.sort()
 	for unit_id: int in unit_ids:
-		var unit := battle.stacks[unit_id]
+		var unit := battle.get_whole_stack(unit_id)
 		if unit.side == Ids.SIDE_HERO:
 			_add_row(unit, _loss_text(unit, result.losses[unit_id], result.champion_hp_lost.get(unit_id, 0)))
 	var commander := battle.stacks[battle.commander_unit_id]

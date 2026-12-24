@@ -1,23 +1,28 @@
 extends GutTest
-## M8-T2 end-to-end smoke test: one run through the whole game loop, the way a player gets there, through
-## the real scenes (GameManager, SceneRouter, PauseMenu; scenes go under a test node):
-##   main menu New Game -> move the party (two clicks) -> walk into the nearest enemy group, days ending on
-##   the HUD button as needed -> deploy and Fight -> the battle is auto-played (on the commander's turn every
-##   card BattleAI would play is clicked in the hand, then BattleAI's choice for the active unit is sent as the
-##   player's clicks and keys; enemy turns are the view's own AI)
-##   -> Continue -> walk onto the dungeon entrance -> walk (real physics) down the corridor into the Pillar
-##   Room enemies -> transition -> dungeon battle auto-played -> Continue -> walk back onto the exit ->
-##   overworld -> Esc, Save to slot 1 -> move and end the day -> Esc, Load slot 1 -> the game equals what
-##   was saved, field by field (SaveSystem.to_dict) and on screen.
-## No battle is forced: both are played to the end by the rules. Seeded, so every run is the same.
+## M14-T2 end-to-end smoke test (first written in M8-T2): one run through the whole game loop, the way a player
+## gets there, through the real scenes (GameManager, SceneRouter, PauseMenu, LevelUpMenu; scenes go under a
+## test node):
+##   main menu New Game -> move the party (two clicks) -> walk to the nearest gold and back to the base, days
+##   ending on the HUD button as needed -> buy Bowmen -> put a card in the Mage's slot -> walk into the nearest
+##   enemy group -> deploy (the Mage too) and Fight -> the battle is auto-played (on the commander's turn the
+##   card BattleAI would play is clicked in the hand, on the Mage's turn its slotted card is clicked, otherwise
+##   BattleAI's choice for the active unit is sent as the player's clicks and keys; enemy turns are the view's
+##   own AI) -> Continue -> level up, pick a card -> the next group is settled with Auto -> walk onto the dungeon
+##   entrance -> walk (real physics) down the corridor into the Pillar Room enemies -> dungeon battle auto-played
+##   -> Continue -> walk back onto the exit -> overworld -> Esc, Save to slot 1 -> move and end the day -> Esc,
+##   Load slot 1 -> the game equals what was saved, field by field (SaveSystem.to_dict) and on screen.
+## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
 const SEED := 20261218
-const TEST_SAVE_DIR := "user://test_saves_m8_t2"
+const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
 const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_PLAYER_TURNS := 600
+const CHAMPION := &"mage" ## Gets CHAMPION_CARD in a slot and is deployed in every battle.
+const CHAMPION_CARD := &"fire_bolt"
+const RECRUIT := &"bowman"
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
@@ -25,6 +30,7 @@ const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 var _host: Node
 var _cards_played := 0
 var _hero_actions := 0
+var _champion_cards_played := 0
 
 
 func before_each() -> void:
@@ -96,14 +102,18 @@ func _travel_to(target: Vector2i) -> bool:
 
 ## The enemy group with the cheapest path from the party.
 func _nearest_group() -> int:
+	return _nearest(func(object_id: int, entry: Dictionary, zone_id: int) -> bool:
+		return entry["type"] == Ids.OBJECT_ENEMY_GROUP and zone_id == object_id) # no other group on the way
+
+
+## The object with the cheapest path from the party for which `wanted(id, entry, enemy zone the path ends in)`.
+func _nearest(wanted: Callable) -> int:
 	var world := GameManager.game.overworld
 	var best := -1
 	var best_cost := INF
 	for object_id: int in world.objects:
-		if world.objects[object_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
-			continue
 		var preview := world.preview_path_to(world.get_object_pos(object_id))
-		if preview["zone_object_id"] == object_id and preview["cost"] < best_cost: # no other group on the way
+		if wanted.call(object_id, world.objects[object_id], preview["zone_object_id"]) and preview["cost"] < best_cost:
 			best = object_id
 			best_cost = preview["cost"]
 	return best
@@ -117,6 +127,45 @@ func _dungeon_entrance() -> int:
 	return -1
 
 
+# --- the base and the army --------------------------------------------------------------------------------
+
+## A new game has no gold: fetches the nearest pile, walks home and buys as many RECRUIT as it pays for.
+func _recruit_at_base() -> void:
+	var game := GameManager.game
+	var view := SceneRouter.current as OverworldView
+	var pile := _nearest(func(_id: int, entry: Dictionary, zone_id: int) -> bool:
+		return entry["type"] == Ids.OBJECT_RESOURCE_PILE and entry["resource"] == Ids.RESOURCE_GOLD and zone_id == -1)
+	var amount: int = game.overworld.objects[pile]["amount"]
+	assert_true(await _travel_to(game.overworld.objects[pile]["tile"]), "walked to the gold")
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), amount, "gold collected")
+	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
+		return entry["type"] == Ids.OBJECT_TOWN)
+	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
+	var recruit := view.hud.recruit_screen
+	await wait_until(func() -> bool: return recruit.visible, 5.0, "Recruit opens at the base")
+	var count := game.army.find_stack(RECRUIT).count
+	var row := recruit.rows[RECRUIT]
+	(row.find_child("Max", true, false) as Button).pressed.emit()
+	var bought := recruit.get_amount(RECRUIT)
+	assert_gt(bought, 1)
+	(row.find_child("Buy", true, false) as Button).pressed.emit()
+	assert_eq(game.army.find_stack(RECRUIT).count, count + bought, "recruits joined the army")
+	assert_lt(game.overworld.get_resource(Ids.RESOURCE_GOLD), amount, "and were paid for")
+	recruit.close()
+
+
+## Puts CHAMPION_CARD in CHAMPION's first slot on the Army panel.
+func _slot_champion_card() -> void:
+	var game := GameManager.game
+	var hud := (SceneRouter.current as OverworldView).hud
+	hud.army_button.pressed.emit()
+	assert_true(hud.army_screen.visible, "the Army button opens the panel")
+	var instance_id: int = hud.army_screen.get_card_row(CHAMPION_CARD).get_meta("instance_id")
+	assert_true(hud.army_screen.slot(CHAMPION, instance_id), "the card goes in the slot")
+	assert_eq(game.collection.get_slotted(CHAMPION), [instance_id] as Array[int])
+	hud.army_button.pressed.emit()
+
+
 # --- battles -----------------------------------------------------------------------------------------------
 
 ## Waits until the player can give orders or the battle is over (the view plays enemy turns itself).
@@ -125,11 +174,19 @@ func _wait_for_player_or_end(view: BattleView) -> void:
 		return view.state.is_battle_over or view.battle_input.ready_unit() != null, 10.0, "player turn or battle end")
 
 
+## CHAMPION first, then every unit there is room for.
+func _deploy() -> DeploymentView:
+	var view := SceneRouter.current as DeploymentView
+	await _settle()
+	assert_true(view.place(GameManager.game.army.get_champion(CHAMPION), Vector2i(0, 0)), "champion deployed")
+	ForceBattle.deploy(view)
+	return view
+
+
 ## Deploys, fights and plays the battle to its end the way a player would. Returns when the result shows.
 func _auto_play() -> BattleView:
-	var deployment := SceneRouter.current as DeploymentView
-	await _settle()
-	assert_not_null(ForceBattle.fight(deployment), "Fight begins the battle")
+	var deployment := await _deploy()
+	assert_not_null(deployment.confirm(), "Fight begins the battle")
 	await _settle()
 	var view := SceneRouter.current as BattleView
 	var state := view.state
@@ -146,6 +203,9 @@ func _auto_play() -> BattleView:
 		if state.is_battle_over:
 			break
 		var unit := state.get_active_stack()
+		if _play_champion_card(view):
+			await _settle()
+			continue
 		for action in BattleAI.choose_actions(state, unit.unit_id):
 			await wait_until(func() -> bool: return not view.grid_view.is_animating(), 5.0, "walk done")
 			assert_true(_send(view, action), "%s: %s accepted" % [unit.type.display_name, action.type])
@@ -176,6 +236,25 @@ func _play_cards(view: BattleView) -> void:
 		_cards_played += 1
 
 
+## On a champion's turn: clicks its first slotted card that can be used and a target for it. True when one was
+## played, which ends the champion's turn.
+func _play_champion_card(view: BattleView) -> bool:
+	var state := view.state
+	for instance_id in state.get_champion_cards(state.active_unit_id):
+		var targets := BattleCards.valid_targets(state, state.get_champion_card(instance_id))
+		if state.is_champion_card_played(instance_id) or targets.is_empty():
+			continue
+		var target := state.stacks[targets[0]]
+		var hp := target.get_total_hp()
+		view.abilities.refresh()
+		view.abilities.get_card_button(instance_id).pressed.emit()
+		view.battle_input.unit_picked.emit(target.unit_id)
+		assert_lt(target.get_total_hp(), hp, "the Mage's %s hit" % CHAMPION_CARD)
+		_champion_cards_played += 1
+		return true
+	return false
+
+
 ## One order, given the way the player gives it.
 func _send(view: BattleView, action: CombatAction) -> bool:
 	var input := view.battle_input
@@ -204,9 +283,41 @@ func _win_battle() -> int:
 	assert_eq(result.outcome, Ids.SIDE_HERO, "the player wins (seed %d)" % SEED)
 	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
 	view.auto_panel.ok_button.pressed.emit()
-	PickLevelUp.pick_all()
+	_pick_level_ups()
 	await _settle()
 	return gold
+
+
+## The same with the Auto button of the deployment screen: odds, Resolve, losses, Continue. This is one real roll
+## (about 90% to win), so a rule change that shifts the dice can lose it: then pick another SEED. Returns -1 then.
+func _win_with_auto() -> int:
+	var view := await _deploy()
+	view.army_panel.auto_button.pressed.emit()
+	assert_string_starts_with(view.auto_panel.headline_label.text, "Chance to win: ")
+	watch_signals(GameManager)
+	view.auto_panel.ok_button.pressed.emit()
+	if view.auto_panel.headline_label.text != AutoPanel.WIN_TEXT:
+		fail_test("auto combat was lost on an unlucky roll with seed %d: pick another SEED" % SEED)
+		return -1
+	view.auto_panel.ok_button.pressed.emit()
+	assert_signal_emitted(GameManager, "battle_finished")
+	var battle: BattleState = get_signal_parameters(GameManager, "battle_finished")[0]
+	_pick_level_ups()
+	await _settle()
+	return GameState.victory_gold(battle.get_result(), GameManager.get_content().rules)
+
+
+## Picks a card for every level just reached; the choice must be on screen whenever one is pending.
+func _pick_level_ups() -> int:
+	var game := GameManager.game
+	var pending := game.commander.pending_offers.size()
+	assert_eq(LevelUpMenu.is_open(), pending > 0, "the level-up choice shows when there is one")
+	var cards := game.collection.size()
+	var picked := PickLevelUp.pick_all()
+	assert_eq(picked, pending)
+	assert_eq(game.collection.size(), cards + picked, "each pick adds a card")
+	assert_true(game.commander.pending_offers.is_empty())
+	return picked
 
 
 # --- the run -----------------------------------------------------------------------------------------------
@@ -241,6 +352,10 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.overworld.get_party_tile(), step, "second click moves")
 	assert_lt(game.overworld.stamina, float(full_day), "stamina spent")
 
+	# Gold, recruits, and a card for the Mage.
+	await _recruit_at_base()
+	_slot_champion_card()
+
 	# Overworld battle.
 	var group := _nearest_group()
 	assert_ne(group, -1, "an enemy group can be reached")
@@ -251,13 +366,28 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 6.0, "overworld battle opens")
 	var gold := await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
-	PickLevelUp.pick_all()
 	assert_false(game.overworld.objects.has(group), "the group is gone")
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
 	assert_gt(game.collection.size(), 10, "cards looted")
 	assert_false(game.is_defeated())
+	assert_gt(game.commander.level, 1, "the first victory is worth a level")
+	assert_gt(_cards_played, 0, "the commander cast spells")
+	assert_gt(_champion_cards_played, 0, "the Mage cast its own")
+
+	# The next group, settled with Auto.
+	group = _nearest_group()
+	assert_ne(group, -1, "a second group can be reached")
+	gold_before = game.overworld.get_resource(Ids.RESOURCE_GOLD)
+	assert_true(await _travel_to(game.overworld.objects[group]["tile"]), "walked to the second group")
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 30.0, "second battle opens")
+	gold = await _win_with_auto()
+	if gold == -1:
+		return
+	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back after Auto")
+	assert_false(game.overworld.objects.has(group), "the second group is gone")
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "its gold looted")
 
 	# Into the dungeon.
 	var entrance := _dungeon_entrance()
@@ -271,7 +401,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 			break
 		await _win_battle()
 		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
-		PickLevelUp.pick_all()
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	await wait_physics_frames(2)
@@ -284,7 +413,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.pending_encounter, {}, "not begun before Fight")
 	await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back in the dungeon")
-	PickLevelUp.pick_all()
 	dungeon = SceneRouter.current as DungeonView
 	assert_true(game.dungeon.is_encounter_defeated(PILLAR), "Pillar Room cleared")
 	assert_null(dungeon.get_encounter_trigger(PILLAR))
@@ -344,7 +472,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_not_null(view, "the overworld is on screen")
 	assert_same(view.state, loaded.overworld)
 	assert_eq(OverworldView.world_to_tile(view.get_node("Party").position), entrance_tile, "marker where saved")
-	gut.p("smoke run: %d hero actions, %d cards played, day %d, gold %d, %d cards owned" % [_hero_actions,
-		_cards_played, loaded.overworld.day, loaded.overworld.get_resource(Ids.RESOURCE_GOLD),
+	gut.p("smoke run: %d hero actions, %d cards and %d champion cards played, level %d, day %d, gold %d, %d cards owned" % [_hero_actions,
+		_cards_played, _champion_cards_played, loaded.commander.level, loaded.overworld.day, loaded.overworld.get_resource(Ids.RESOURCE_GOLD),
 		loaded.collection.size()])
-	assert_gt(_cards_played, 0, "cards were played in the battles")

@@ -68,6 +68,9 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		for trait_id: StringName in type.traits:
 			names.append(String(trait_id).capitalize())
 		result.append(_row("Traits", ", ".join(names)))
+	if type.has_trait(Ids.TRAIT_SPLIT):
+		result.append(_row("Split", "done" if stack.has_split
+			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
 	var resistances: PackedStringArray = []
 	for damage_type: StringName in type.resistances:
 		resistances.append("%s %d%%" % [damage_type, roundi(type.resistances[damage_type] * 100.0)])

@@ -20,6 +20,9 @@ var anchor := Vector2i.ZERO ## Top-left tile of the footprint (type.size x type.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
 var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5). Refilled by copy_for_battle.
+var has_split: bool = false ## Trait split: this stack is one of the two halves, so it never splits again.
+var split_from: int = -1 ## Unit id of the stack this one split off, -1 for any other stack.
+var whole_start_count: int = 0 ## Set on the stack that split: its start_count before that.
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
 ## Stat modifiers by source id, {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
@@ -55,7 +58,7 @@ static func from_type(new_unit_id: int, definition: UnitTypeData, new_side: Stri
 
 
 ## A battle copy: same type, side, count and top_hp; start_count = count, shots and ability uses full,
-## no statuses.
+## no statuses, not split.
 ## Changing the copy never changes this stack.
 func copy_for_battle() -> StackState:
 	var copy := StackState.new()
@@ -69,6 +72,29 @@ func copy_for_battle() -> StackState:
 	copy.shots_left = type.shots if type != null else 0
 	copy._refill_abilities()
 	return copy
+
+
+## Splits this stack in two (trait split) and returns the new half, still without a unit id or a place. Both get
+## round(share * count) creatures, at least 1, and the same share of start_count as the most healing can bring back.
+## The wounded top creature stays here; the new half's is at full HP. Shots, ability uses, a retaliation already
+## made and every status are the same on both.
+func split_off(share: float) -> StackState:
+	whole_start_count = start_count
+	count = maxi(1, roundi(share * count))
+	start_count = maxi(count, roundi(share * start_count))
+	has_split = true
+	var half := copy_for_battle()
+	half.unit_id = -1
+	half.top_hp = type.hp
+	half.start_count = start_count
+	half.has_split = true
+	half.split_from = unit_id
+	half.shots_left = shots_left
+	half.ability_uses = ability_uses.duplicate()
+	half.has_retaliated = has_retaliated
+	half.statuses = statuses.duplicate_effects()
+	half._modifiers = _modifiers.duplicate(true)
+	return half
 
 
 ## (count - 1) * hp + top_hp; 0 when dead.

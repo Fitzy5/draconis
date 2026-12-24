@@ -8,10 +8,10 @@ id = &"wolf"
 display_name = "Wolf"
 kind = &"creature"
 hp = 9
-atk = 6
+atk = 7
 def = 3
-dmg_min = 2
-dmg_max = 4
+dmg_min = 3
+dmg_max = 5
 ini = 12
 mov = 5
 attack_range = 1
@@ -19,6 +19,7 @@ shots = 0
 size = 1
 damage_type = &"physical"
 mag = 0
+traits = Array[StringName]([&"split"])
 resistances = Dictionary[StringName, float]({
 &"ice": 0.5,
 &"fire": 1.5
