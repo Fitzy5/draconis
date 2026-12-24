@@ -45,6 +45,7 @@ class Step:
 	var kind: StringName ## A BattleTiming kind, or NOTE.
 	var events: Array[Dictionary] = [] ## One, or one per unit for a card on several units.
 	var limit := 0.0 ## Seconds.
+	var targets: Array[int] = [] ## A cast: the units its effects reach, filled in as their events arrive.
 	var _open: Array[RefCounted] = []
 
 	## Keeps the step going until the returned Callable is called (or its limit is reached).
@@ -72,6 +73,7 @@ var _current: Step
 var _elapsed := 0.0
 var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the card or ability being added.
 var _sharing := false
+var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
 
 
@@ -90,6 +92,7 @@ func reset(new_state: BattleState) -> void:
 	_current = null
 	_shared.clear()
 	_sharing = false
+	_cast = null
 	_blows.clear()
 
 
@@ -148,6 +151,10 @@ func _step_for(event: Dictionary) -> Step:
 	elif kind != NOTE and not SHARED.has(kind) or type == BattleState.EVENT_TURN_ENDED:
 		_shared.clear()
 		_sharing = false
+		_cast = null
+	if _cast != null and kind in [BattleTiming.HIT, BattleTiming.HEAL, BattleTiming.STATUS] \
+			and not _cast.targets.has(event["unit_id"]):
+		_cast.targets.append(event["unit_id"])
 	if _sharing and SHARED.has(kind):
 		var waiting: Step = _shared.get(kind)
 		if waiting != null and _queue.has(waiting):
@@ -161,10 +168,18 @@ func _step_for(event: Dictionary) -> Step:
 		step.limit *= maxi(1, (event["path"] as Array).size() - 1)
 	if _sharing and SHARED.has(kind):
 		_shared[kind] = step
+	if kind == BattleTiming.CAST:
+		_cast = step
 	return step
 
 
 func _is_chain(event: Dictionary) -> bool:
+	var effect := _effect_of(event)
+	return effect != null and effect.chain_count > 0
+
+
+## The card or ability of a card_played or ability_used event.
+func _effect_of(event: Dictionary) -> EffectData:
 	var effect: EffectData
 	if event["type"] == BattleState.EVENT_ABILITY_USED:
 		effect = state.stacks[event["unit_id"]].type.get_ability(event["ability_id"])
@@ -172,7 +187,16 @@ func _is_chain(event: Dictionary) -> bool:
 		effect = state.get_champion_card(event["instance_id"])
 		if effect == null and state.deck != null:
 			effect = state.deck.get_card(event["instance_id"])
-	return effect != null and effect.chain_count > 0
+	return effect
+
+
+## The cast animation and what the spell does from there (M18-T3). Its look is in data/visuals/spells.
+func _play_cast(step: Step, event: Dictionary) -> Tween:
+	var id: StringName = event.get("card_id", event.get("ability_id", &""))
+	var effect := _effect_of(event)
+	return field.play_spell(event["unit_id"], Visuals.shared().spells.get_by_id(id) as SpellLook, step.targets,
+		event.get("target_id", BattleGridView.NO_UNIT), event.get("target_tile", BattleCards.NO_TILE),
+		effect.area_size if effect != null else 0, timing.get_length(step.kind))
 
 
 ## Starts waiting steps until one takes time or none is left.
@@ -191,7 +215,7 @@ func _start_step(step: Step) -> void:
 		if not quiet:
 			_show_number(step.kind, event)
 			if field.animate:
-				step.wait_for(_animate(step.kind, event))
+				step.wait_for(_animate(step, event))
 	if not quiet:
 		step_started.emit(step)
 	for event in step.events:
@@ -229,6 +253,8 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 
 
 func _show_number(kind: StringName, event: Dictionary) -> void:
+	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
+		field.show_creatures(event["unit_id"], -event["killed"])
 	match kind:
 		BattleTiming.RETALIATION:
 			field.show_floating_text(event["unit_id"], "Counter!", BattleGridView.COUNTER_COLOR,
@@ -237,6 +263,8 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 			_show_damage(event)
 		BattleTiming.HEAL:
 			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
+			if event.get("revived", 0) > 0:
+				field.show_creatures(event["unit_id"], event["revived"])
 		BattleTiming.SPLIT:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 
@@ -257,7 +285,8 @@ func _show_damage(event: Dictionary) -> void:
 
 
 ## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.
-func _animate(kind: StringName, event: Dictionary) -> Tween:
+func _animate(step: Step, event: Dictionary) -> Tween:
+	var kind := step.kind
 	var unit_id: int = event.get("unit_id", BattleGridView.NO_UNIT)
 	match kind:
 		BattleTiming.WALK:
@@ -267,7 +296,7 @@ func _animate(kind: StringName, event: Dictionary) -> Tween:
 		BattleTiming.SHOT:
 			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
 		BattleTiming.CAST:
-			return field.play_cast(unit_id, timing.get_length(kind))
+			return _play_cast(step, event)
 		BattleTiming.HIT:
 			return field.play_hit(unit_id)
 		BattleTiming.HEAL:

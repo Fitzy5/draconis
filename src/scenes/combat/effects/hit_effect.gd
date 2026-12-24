@@ -1,10 +1,11 @@
 class_name HitEffect
 extends Node3D
 ## What appears where a blow lands (M18-T6, ROADMAP 4c.9): a slash, claw marks, a puff of dust, ... made of simple
-## shapes. One script for every `hit_*.tscn`, which only picks the style and colour. It plays once when it enters the
+## shapes. One script for every `hit_*.tscn` and `spell_*.tscn` (M18-T3), which only pick the style and colour (a
+## spell's colour comes from its SpellLook). It plays once when it enters the
 ## tree and frees itself. Display only.
 
-enum Style { SLASH, THUD, CLAWS, BITE, FIRE, SPARKS, CRIT, SWEEP }
+enum Style { SLASH, THUD, CLAWS, BITE, FIRE, SPARKS, CRIT, SWEEP, RISE, SINK, STREAK, FLASH }
 
 @export var style: Style = Style.SLASH
 @export var color: Color = Color.WHITE
@@ -32,6 +33,14 @@ func _ready() -> void:
 			_star()
 		Style.SWEEP:
 			_sweep()
+		Style.RISE:
+			_motes(1.0)
+		Style.SINK:
+			_motes(-1.0)
+		Style.STREAK:
+			_streak()
+		Style.FLASH:
+			_star()
 	var life := create_tween()
 	life.tween_interval(seconds)
 	life.tween_callback(queue_free)
@@ -138,6 +147,41 @@ func _sweep() -> void:
 	var tween := node.create_tween().set_parallel(true)
 	tween.tween_property(node, "scale", Vector3(3.6, 0.2, 3.6), seconds).set_ease(Tween.EASE_OUT)
 	_fade(tween, node)
+
+
+## Small lights going up around a unit (healing, a buff), or dark drops sinking onto it (a debuff).
+func _motes(direction: float) -> void:
+	for i in 14:
+		var ball := SphereMesh.new()
+		ball.radius = 0.11
+		ball.height = 0.22
+		ball.radial_segments = 6
+		ball.rings = 3
+		var node := _flat(ball, color.lightened(0.4) if i % 3 == 0 and direction > 0.0 else color)
+		var around := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 7.0) * (0.45 + 0.2 * (i % 2))
+		var start := around + Vector3(0.0, (-0.9 if direction > 0.0 else 0.9) + 0.1 * (i % 5), 0.0)
+		node.position = start
+		var delay := seconds * 0.03 * (i % 7)
+		var tween := node.create_tween().set_parallel(true)
+		tween.tween_property(node, "position", start + Vector3(0.0, 1.5 * direction, 0.0), seconds - delay) \
+			.set_delay(delay)
+		_fade(tween, node, delay)
+
+
+## A band of light that winds up around a unit.
+func _streak() -> void:
+	for i in 16:
+		var box := BoxMesh.new()
+		box.size = Vector3(0.36, 0.09, 0.09)
+		var node := _flat(box, color)
+		var angle := TAU * i / 8.0
+		node.position = Vector3(cos(angle) * 0.8, -0.9 + i * 0.11, sin(angle) * 0.8)
+		node.rotation.y = -angle - PI * 0.5
+		node.visible = false
+		var tween := node.create_tween()
+		tween.tween_interval(seconds * 0.03 * i)
+		tween.tween_callback(node.show)
+		tween.tween_property(node.material_override, "albedo_color:a", 0.0, seconds * 0.5)
 
 
 func _flat(mesh: Mesh, mesh_color: Color, parent: Node3D = self) -> MeshInstance3D:

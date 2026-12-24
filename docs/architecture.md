@@ -363,6 +363,9 @@ How the queue works, for the tasks that add looks:
 - Attacks (M18-T6): `UnitVisual` reads the clips and effects from the unit's look; `HitEffect` (`effects/hit_*.tscn`)
   is what appears where a blow lands, and `Projectile` (`effects/projectile.tscn`, set up from a `ProjectileLook`) is
   everything that flies. M18-T3 adds looks to these.
+- Spells (M18-T3): the `cast` step plays the card's or ability's `SpellLook` (`BattleGridView.play_spell`) and ends when
+  the spell has arrived, so damage and healing numbers come after it. `Step.targets` collects the units its events name.
+  A card or ability added to `data/` needs a file in `data/visuals/spells/`.
 - `status` steps play nothing yet and take no time (M18-T7).
 - Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
   `BattleState.event_added`, which is ahead of the field.
