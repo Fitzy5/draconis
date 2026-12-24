@@ -1,20 +1,35 @@
 class_name OverworldHud
 extends CanvasLayer
-## Overworld heads-up display: stamina, day number, Gold / Food / Wood, each hero's HP, a feedback line
-## and the End Day button, plus the commander's portrait with level, HP and stamina (M13-T3). It only shows OverworldState and asks OverworldView to end the day.
+## Overworld heads-up display (M20-T3, layout in ROADMAP 4c.8), small pieces in the corners: the commander's
+## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Cards and Menu buttons
+## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
+## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
 ## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
 
+const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
+const TOOLTIP_OFFSET := Vector2(18.0, 18.0) ## From the mouse to the tooltip's corner.
+const THREAT_NAMES: Dictionary[StringName, String] = {
+	PowerRating.THREAT_WEAK: "Weak", PowerRating.THREAT_EVEN: "Even",
+	PowerRating.THREAT_STRONG: "Strong", PowerRating.THREAT_DEADLY: "Deadly",
+}
+
 var view: OverworldView
+var _mouse := NO_MOUSE
+var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
 
 @onready var stamina_label: Label = %StaminaLabel
-@onready var day_label: Label = %DayLabel
 @onready var gold_label: Label = %GoldLabel
 @onready var food_label: Label = %FoodLabel
 @onready var wood_label: Label = %WoodLabel
+@onready var message_box: PanelContainer = %Message
 @onready var message_label: Label = %MessageLabel
-@onready var party_label: Label = %PartyLabel
+@onready var menu_button: Button = %MenuButton
+@onready var tooltip: PanelContainer = %Tooltip
+@onready var tooltip_name: Label = %TooltipName
+@onready var tooltip_threat: Label = %TooltipThreat
+@onready var tooltip_gives: Label = %TooltipGives
 @onready var end_day_button: Button = %EndDayButton
 @onready var cards_button: Button = %CardsButton
 @onready var cards_screen: CardsScreen = %CardsScreen
@@ -23,12 +38,12 @@ var view: OverworldView
 @onready var commander_portrait: TextureRect = %CommanderPortrait
 @onready var commander_level_label: Label = %CommanderLevelLabel
 @onready var commander_hp_label: Label = %CommanderHpLabel
-@onready var commander_stamina_label: Label = %CommanderStaminaLabel
 
 
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
 	cards_button.pressed.connect(toggle_cards)
+	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	recruit_screen.recruited.connect(_on_recruited)
 
 
@@ -68,6 +83,92 @@ func _refresh_recruit() -> void:
 		recruit_screen.refresh()
 
 
+## Remembers where the mouse is, for the tooltip. The event is not used up.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = (event as InputEventMouseMotion).position
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_MOUSE_EXIT:
+			_mouse = NO_MOUSE
+		NOTIFICATION_PAUSED:
+			if is_node_ready():
+				hide_tooltip()
+
+
+## Looks under the mouse every frame, so the tooltip follows the camera and the walking party too.
+func _process(_delta: float) -> void:
+	if view == null or view.state == null or _mouse == NO_MOUSE or get_viewport().gui_get_hovered_control() != null:
+		hide_tooltip()
+		return
+	hover_at(_mouse)
+
+
+## Shows the tooltip of the map object under a screen position, or hides it when there is none.
+func hover_at(screen_position: Vector2) -> void:
+	var object_id := view.object_at_screen(screen_position)
+	if object_id == -1:
+		hide_tooltip()
+		return
+	if object_id != _hovered_id:
+		_hovered_id = object_id
+		var info := describe_object(view.state.objects[object_id], GameManager.get_content(), GameManager.game)
+		tooltip_name.text = info["name"]
+		tooltip_threat.text = info["threat"]
+		tooltip_threat.visible = info["threat"] != ""
+		tooltip_gives.text = info["gives"]
+		tooltip.show()
+		tooltip.reset_size()
+	var window := get_viewport().get_visible_rect().size
+	var target := screen_position + TOOLTIP_OFFSET
+	# Flip to the other side of the mouse instead of leaving the window.
+	if target.x + tooltip.size.x > window.x:
+		target.x = screen_position.x - TOOLTIP_OFFSET.x - tooltip.size.x
+	if target.y + tooltip.size.y > window.y:
+		target.y = screen_position.y - TOOLTIP_OFFSET.y - tooltip.size.y
+	tooltip.position = target.max(Vector2.ZERO).round()
+
+
+func hide_tooltip() -> void:
+	_hovered_id = -1
+	tooltip.hide()
+
+
+## The tooltip's text for one map object: {"name", "threat" (enemy groups in a running game, else ""), "gives"}.
+static func describe_object(entry: Dictionary, content: Content, game: GameState) -> Dictionary:
+	var info := {"name": "", "threat": "", "gives": ""}
+	match entry["type"]:
+		Ids.OBJECT_RESOURCE_PILE:
+			var resource := String(entry["resource"]).capitalize()
+			info["name"] = "%s pile" % resource
+			info["gives"] = "Gives %d %s" % [entry["amount"], resource]
+		Ids.OBJECT_ENEMY_GROUP:
+			var names: PackedStringArray = []
+			for enemy_id: StringName in entry["enemies"]:
+				var definition := content.units.get_by_id(enemy_id) as UnitTypeData
+				if not names.has(definition.display_name):
+					names.append(definition.display_name)
+			info["name"] = ", ".join(names)
+			var threat := OverworldView.threat_of(entry["enemies"], content, game)
+			if threat != &"":
+				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
+			info["gives"] = "Victory gives gold and cards"
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
+			info["name"] = layout.display_name
+			info["gives"] = "A dungeon to explore on foot"
+		Ids.OBJECT_CARD_PICKUP:
+			var card := content.cards.get_by_id(StringName(entry["card_id"])) as CardData
+			info["name"] = "Card pedestal"
+			info["gives"] = "Holds the card %s" % card.display_name
+		Ids.OBJECT_TOWN:
+			info["name"] = "Your base"
+			info["gives"] = "Recruit creatures and heal"
+	return info
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
@@ -80,6 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func bind(new_view: OverworldView) -> void:
 	view = new_view
 	view.state_changed.connect(refresh)
+	view.state_changed.connect(hide_tooltip) # the object or its threat may have changed
 	view.mouse_input.message.connect(show_message)
 	refresh()
 
@@ -91,31 +193,35 @@ func refresh() -> void:
 	var state := view.state
 	var per_day: int = view.rules.stamina_per_day if view.rules != null else state.stamina
 	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
-	day_label.text = "Day %d" % state.day
+	end_day_button.text = "Day %d: End Day" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
 	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
-	party_label.text = describe_party(view.party)
 	_refresh_commander()
 	_refresh_recruit()
 
 
-## Hidden when no game is running (there is no commander then).
+## Without a running game there is no commander: only the stamina line shows.
 func _refresh_commander() -> void:
 	var game := GameManager.game
-	commander_panel.visible = game != null and game.commander != null
-	if not commander_panel.visible:
+	var has_commander := game != null and game.commander != null
+	for node: Control in [commander_portrait, commander_level_label, commander_hp_label]:
+		node.visible = has_commander
+	if not has_commander:
 		return
 	var commander := game.commander
 	commander_portrait.texture = Portraits.load_for(commander.type.portrait)
 	commander_portrait.tooltip_text = commander.type.display_name
 	commander_level_label.text = "Level %d" % commander.level
 	commander_hp_label.text = "HP %d / %d" % [commander.current_hp, commander.get_max_hp(GameManager.get_content().rules)]
-	commander_stamina_label.text = "Stamina %s" % format_stamina(view.state.stamina)
 
 
+## The feedback line; an empty text hides it.
 func show_message(text: String) -> void:
 	message_label.text = text
+	message_box.visible = text != ""
+	message_box.reset_size()
+	message_box.position.x = (get_viewport().get_visible_rect().size.x - message_box.size.x) / 2.0
 
 
 func _on_end_day_pressed() -> void:
@@ -130,17 +236,6 @@ func _on_end_day_pressed() -> void:
 static func format_stamina(value: float) -> String:
 	var rounded := snappedf(value, 0.1)
 	return "%d" % roundi(rounded) if is_equal_approx(rounded, roundf(rounded)) else "%.1f" % rounded
-
-
-## One line per hero: "Knight 32 / 40", or "Knight down".
-static func describe_party(party: Array[UnitState]) -> String:
-	var lines: PackedStringArray = []
-	for hero in party:
-		if hero.is_down:
-			lines.append("%s down" % hero.data.display_name)
-		else:
-			lines.append("%s %d / %d" % [hero.data.display_name, hero.current_hp, hero.get_max_hp()])
-	return "\n".join(lines)
 
 
 ## One line about an End Day: the new day, food eaten and who went hungry.

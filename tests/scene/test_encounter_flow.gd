@@ -125,7 +125,6 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	assert_between(game.collection.size(), 11, 12, "1 to 2 loot cards")
 	var message: String = overworld.hud.message_label.text
 	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % rewards.gold)
-	assert_string_contains(overworld.hud.party_label.text, "%d / %d" % [game.party[1].current_hp, game.party[1].get_max_hp()])
 
 
 func test_forced_defeat_goes_to_game_over_then_main_menu() -> void:
@@ -155,7 +154,6 @@ func test_overworld_opened_alone_starts_a_game() -> void:
 	assert_not_null(GameManager.game, "a game was started")
 	assert_same(overworld.state, GameManager.game.overworld)
 	assert_same(overworld.party, GameManager.game.party)
-	assert_eq(overworld.hud.party_label.text.split("\n").size(), 6, "one HP line per hero")
 
 
 func test_battle_needs_the_party_on_the_group() -> void:

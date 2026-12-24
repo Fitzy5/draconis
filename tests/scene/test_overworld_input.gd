@@ -163,7 +163,7 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 
 
 func test_hud_shows_day_stamina_and_resources() -> void:
-	assert_eq(_view.hud.day_label.text, "Day 1")
+	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
 	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 20")
 	assert_eq(_view.hud.gold_label.text, "Gold 7")
 	assert_eq(_view.hud.food_label.text, "Food 10")
@@ -176,7 +176,7 @@ func test_end_day_button_starts_next_day_refills_stamina_and_feeds_party() -> vo
 	assert_eq(_view.state.day, 2)
 	assert_eq(_view.state.stamina, float(_content.rules.stamina_per_day))
 	assert_eq(_view.state.get_resource(Ids.RESOURCE_FOOD), 8, "2 heroes ate 1 food each")
-	assert_eq(_view.hud.day_label.text, "Day 2")
+	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
 	assert_eq(_view.hud.food_label.text, "Food 8")
 	assert_eq(_view.hud.stamina_label.text, "Stamina 20 / 20")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")

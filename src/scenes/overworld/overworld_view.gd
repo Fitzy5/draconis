@@ -6,7 +6,7 @@ extends Node3D
 ## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
 ## The party and the objects stand at their float positions (free movement, M13-T2).
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
-## shows stamina, day, resources and party HP and has the End Day button.
+## shows the commander, stamina, resources and the buttons, and a tooltip over map objects.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game (starting one if
 ## there is none); then walking into an enemy group's zone emits enemy_group_reached once the walk has ended, and
 ## GameManager opens the battle (M5-T4); stopping on a dungeon entrance emits dungeon_entrance_reached and
@@ -165,19 +165,13 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 	var content := GameManager.get_content()
 	var strongest: StringName = enemy_ids[0]
 	var best := -1
-	var power := 0.0
 	for enemy_id: StringName in enemy_ids:
-		var definition := content.units.get_by_id(enemy_id) as UnitTypeData
-		var creature := PowerRating.creature_power(definition, content.rules)
-		power += creature
+		var creature := PowerRating.creature_power(content.units.get_by_id(enemy_id) as UnitTypeData, content.rules)
 		if creature > best:
 			best = creature
 			strongest = enemy_id
-	var color := PrimitiveModels.ENEMY_RED
-	var game := GameManager.game
-	if game != null and game.commander != null:
-		var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules)
-		color = THREAT_COLORS[PowerRating.threat_label(power, own, content.rules)]
+	var threat := threat_of(enemy_ids, content, GameManager.game)
+	var color: Color = PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat]
 	var group := Node3D.new()
 	group.name = "EnemyGroup"
 	var figure := PrimitiveModels.unit(strongest)
@@ -188,6 +182,18 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 	flag.position = Vector3(-0.38, 0.0, -0.2)
 	group.add_child(flag)
 	return group
+
+
+## The PowerRating.THREAT_* of an enemy group against the player's army (the flag colour and the tooltip),
+## or &"" when there is no game to compare with.
+static func threat_of(enemy_ids: Array, content: Content, game: GameState) -> StringName:
+	if game == null or game.commander == null:
+		return &""
+	var power := 0.0
+	for enemy_id: StringName in enemy_ids:
+		power += PowerRating.creature_power(content.units.get_by_id(enemy_id) as UnitTypeData, content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules)
+	return PowerRating.threat_label(power, own, content.rules)
 
 
 func _process(delta: float) -> void:
@@ -329,15 +335,7 @@ func point_at_screen(screen_position: Vector2) -> Vector2:
 	var direction := camera.project_ray_normal(screen_position)
 	if direction.y >= -0.0001:
 		return NO_POINT
-	var nearest := INF
-	var clicked := -1
-	for object_id: int in _object_nodes:
-		var size: Vector3 = PICK_SIZE[state.objects[object_id]["type"]]
-		var bounds := AABB(_object_nodes[object_id].position - Vector3(size.x, 0.0, size.z) * 0.5, size)
-		var hit: Variant = bounds.intersects_ray(origin, direction)
-		if hit != null and origin.distance_to(hit) < nearest:
-			nearest = origin.distance_to(hit)
-			clicked = object_id
+	var clicked := object_at_screen(screen_position)
 	if clicked != -1:
 		return state.get_object_pos(clicked)
 	# Meet the grass height first, then the real height of the tile found there.
@@ -346,6 +344,25 @@ func point_at_screen(screen_position: Vector2) -> Vector2:
 		return NO_POINT
 	var refined := _ray_at_height(origin, direction, _tile_height(OverworldState.tile_of(point)))
 	return refined if state.grid.in_bounds(OverworldState.tile_of(refined)) else point
+
+
+## Id of the nearest map object whose box is under a screen position, or -1.
+func object_at_screen(screen_position: Vector2) -> int:
+	if state == null:
+		return -1
+	var camera := camera_rig.camera
+	var origin := camera.project_ray_origin(screen_position)
+	var direction := camera.project_ray_normal(screen_position)
+	var nearest := INF
+	var found := -1
+	for object_id: int in _object_nodes:
+		var size: Vector3 = PICK_SIZE[state.objects[object_id]["type"]]
+		var bounds := AABB(_object_nodes[object_id].position - Vector3(size.x, 0.0, size.z) * 0.5, size)
+		var hit: Variant = bounds.intersects_ray(origin, direction)
+		if hit != null and origin.distance_to(hit) < nearest:
+			nearest = origin.distance_to(hit)
+			found = object_id
+	return found
 
 
 func _ray_at_height(origin: Vector3, direction: Vector3, height: float) -> Vector2:
