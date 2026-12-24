@@ -192,6 +192,26 @@ func open_chest(object_id: int, content: Content) -> GearData:
 	return item
 
 
+## Takes the card off the pedestal the party stands on: it joins the collection and the pedestal leaves the map.
+## Returns the card, or null (nothing changes) when the object is not a pedestal the party is on, or a battle is
+## pending.
+func collect_card(object_id: int, content: Content) -> CardData:
+	if content == null or not content.is_valid():
+		push_error("GameState.collect_card: content did not load")
+		return null
+	var pedestal: Dictionary = overworld.objects.get(object_id, {})
+	if location != Location.OVERWORLD or not pending_encounter.is_empty() \
+			or pedestal.get("type") != Ids.OBJECT_CARD_PICKUP or pedestal["tile"] != overworld.get_party_tile():
+		return null
+	var card := content.cards.get_by_id(StringName(pedestal["card_id"])) as CardData
+	if card == null:
+		push_error("GameState.collect_card: pedestal %d holds the unknown card '%s'" % [object_id, pedestal["card_id"]])
+		return null
+	collection.add_card(card.id)
+	overworld.remove_object(object_id)
+	return card
+
+
 ## Drops a pending battle without changing anything else (the battle could not be set up).
 func cancel_encounter() -> void:
 	pending_encounter.clear()

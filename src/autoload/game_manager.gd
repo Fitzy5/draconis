@@ -308,6 +308,30 @@ func load_newest_save() -> SaveSystem.LoadResult:
 	return load_game(slot)
 
 
+## The party is on a gear chest or a card pedestal (M17-T4): takes what it holds and shows it. A chest opens the
+## gear screen with the item found, a card goes into the collection.
+func take_find(view: OverworldView, object_id: int) -> void:
+	if game == null or is_fighting():
+		return
+	var data := get_content()
+	var type: StringName = game.overworld.objects.get(object_id, {}).get("type", &"")
+	if type == Ids.OBJECT_GEAR_CHEST:
+		var item := game.open_chest(object_id, data)
+		if item == null:
+			return
+		view.hud.show_message("Found the %s (%s)" % [item.display_name, GearScreen.describe_bonuses(item)])
+		view.hud.open_gear(item)
+	elif type == Ids.OBJECT_CARD_PICKUP:
+		var card := game.collect_card(object_id, data)
+		if card == null:
+			return
+		view.hud.show_message("Found the card %s" % card.display_name)
+		if view.hud.cards_screen.visible:
+			view.hud.cards_screen.refresh()
+	view.refresh_objects()
+	view.state_changed.emit()
+
+
 ## Connects an overworld view that was opened without a state to the running game (starting one when
 ## there is none): it shows the game's map, army and rules, and walking into an enemy group starts a battle.
 func attach_overworld(view: OverworldView) -> void:
@@ -318,6 +342,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
+	view.find_reached.connect(func(object_id: int) -> void: take_find(view, object_id))
 	view.hud.recruit_screen.recruited.connect(view.refresh_objects) # threat flags follow the army
 	view.hud.army_screen.slots_changed.connect(view.refresh_objects) # and the champions' cards
 	view.day_started.connect(func(day: int) -> void:
