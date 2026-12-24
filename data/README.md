@@ -327,6 +327,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 |---|---|---|---|
 | `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
+| `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
@@ -341,6 +342,11 @@ documented in the class files in `src/scenes/common/visuals/`.
   before `dungeon_entrance`. An enemy group shows its strongest unit.
   `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
   nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
+- `encounters`, `landmarks`: who and what stands in the small scene, at most about 2 units wide, +z towards the camera. A piece is a
+  unit, a person (a KayKit character with an `animation`) or a prop. An encounter's enemy is not a piece: the map adds the strongest
+  unit of its army, with ring and flag, at `enemy_position`; without a look only that is shown. Landmark ids: `village`, `chapel`,
+  `farm`, `great_oak`, `watch_platform`, `jetty`, `stilt_houses`, `stone_circle`, `mining_village`, `refugees`, `burnt_farm`,
+  `red_banners`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
   scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
 

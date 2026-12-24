@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/watch_platform.tscn"
+position = Vector3(0, 0, -0.1)
+scale = Vector3(1.05, 1.05, 1.05)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/props/ladder.gltf"
+position = Vector3(0, 0, 0.42)
+turn = Vector3(-10, 0, 0)
+scale = Vector3(1.25, 1.25, 1.25)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/characters/Ranger.glb"
+animation = &"Idle_B"
+position = Vector3(0, 0.97, 0)
+scale = Vector3(0.27, 0.27, 0.27)
+held = Dictionary[StringName, String]({&"handslot.l": "res://art/models/weapons/bow_withString.gltf"})
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/props/bucket_arrows.gltf"
+position = Vector3(0.55, 0, 0.4)
+scale = Vector3(1.6, 1.6, 1.6)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_green.gltf"
+position = Vector3(-0.65, 0, 0.3)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.2, 2.2, 2.2)
+
+[resource]
+script = ExtResource("1")
+id = &"watch_platform"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(1.7, 1.6)
+ground_color = Color(0.24, 0.34, 0.18, 1)

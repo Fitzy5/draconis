@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/characters/Knight.glb"
+animation = &"Melee_Blocking"
+position = Vector3(0.5, 0, -0.05)
+turn = Vector3(0, -50, 0)
+scale = Vector3(0.35, 0.35, 0.35)
+tint = Color(0.6, 0.75, 1, 1)
+held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/sword_1handed.gltf", &"handslot.l": "res://art/models/weapons/shield_square.gltf"})
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/characters/Knight.glb"
+animation = &"Melee_Blocking"
+position = Vector3(0.75, 0, 0.4)
+turn = Vector3(0, -70, 0)
+scale = Vector3(0.35, 0.35, 0.35)
+tint = Color(0.6, 0.75, 1, 1)
+held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/sword_1handed.gltf", &"handslot.l": "res://art/models/weapons/shield_square.gltf"})
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/characters/Knight.glb"
+animation = &"Melee_Blocking"
+position = Vector3(0.25, 0, 0.5)
+turn = Vector3(0, -110, 0)
+scale = Vector3(0.35, 0.35, 0.35)
+tint = Color(0.6, 0.75, 1, 1)
+held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/sword_1handed.gltf", &"handslot.l": "res://art/models/weapons/shield_square.gltf"})
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_blue.gltf"
+position = Vector3(0.68, 0, -0.3)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.8, 2.8, 2.8)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/weapons/shield_square.gltf"
+position = Vector3(-0.05, 0.03, 0.75)
+turn = Vector3(90, 0, 0)
+scale = Vector3(0.35, 0.35, 0.35)
+
+[resource]
+script = ExtResource("1")
+id = &"deserters"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(2.05, 1.9)
+ground_color = Color(0.4, 0.22, 0.17, 1)
+enemy_position = Vector3(-0.35, 0, -0.15)
+enemy_turn = 70
+enemy_scale = 0.85
