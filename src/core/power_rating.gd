@@ -85,15 +85,16 @@ static func hero_bonus(commander: CommanderState, average_card_tier: float, rule
 
 
 ## Whole player army, for a battle in `arena`: every stack, and the strongest champions that fit the hero places there.
-## `slotted_by_champion`: champion type id -> number of slotted cards (missing = 0).
+## `slotted_by_champion`: champion type id -> number of slotted cards (missing = 0). `allies`: stacks that friendly
+## factions send to that battle (FactionAllies).
 static func army_power(army: Army, commander: CommanderState, average_card_tier: float,
 		slotted_by_champion: Dictionary[StringName, int], rules: RulesConfig,
-		arena: StringName = Ids.ARENA_OVERWORLD) -> float:
+		arena: StringName = Ids.ARENA_OVERWORLD, allies: Array[StackState] = []) -> float:
 	if army == null or commander == null or rules == null:
 		push_error("PowerRating.army_power: needs an army, a commander and rules")
 		return 0.0
 	var units := 0.0
-	for stack in army.stacks:
+	for stack: StackState in army.stacks + allies:
 		units += stack_power(BaseStats.make_unit(stack, commander), rules)
 	var heroes: Array[float] = []
 	for champion in army.champions:

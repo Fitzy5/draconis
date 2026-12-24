@@ -448,6 +448,7 @@ nothing changes in play. Formats are in `data/README.md`.
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
 | Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
 | Story moments shown | `GameState.progress.seen_beats` | `progress.seen_beats` | M22-T4 (when), M22-T7 (panel) |
+| Regions the party has entered | `OverworldState.visited_regions` | `overworld.visited_regions` | M22-T4 (story moments) |
 | Encounters and landmarks on the map | `OverworldState.objects` | `overworld.objects` (as before) | M22-T2 (fight), M22-T5 (models), M22-T9 (map) |
 
 A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
@@ -470,7 +471,9 @@ with none found. The save stays version 2 until M22-T9.
 |---|---|---|
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
 | `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `give(tier, game, content, loot)`, `give_tough_passive`, `check_tier`. Weights are `RulesConfig.reward_*`. |
-| `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. M22-T4 decides when it is due. |
+| `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. `StoryBeats` decides when it is due. |
+| `StoryBeats` | `story_beats.gd` | Stateless: `next_due(game, content)`, `is_due(beat, game)`. |
+| `FactionAllies` | `faction_allies.gd` | Stateless: the stacks friendly factions send (`make_stack`, `make_stacks`), `get_faction_name`, `unit_label`. Numbers and names are `RulesConfig.faction_allies`. |
 | `PassiveData` | `passive_data.gd` | Read-only passive (4d.6): `rarity`, `max_times`, `effects` (`Ids.PASSIVE_EFFECTS` → amount). |
 | `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. The rules read it through `CommanderState.get_passive_bonus(effect)`. |
 | `BaseStats` | `base_stats.gd` | The one place that raises the player's units: `raise(type, commander)`, `max_hp`, `make_unit(stack, commander)` (8.3). |
@@ -503,6 +506,19 @@ with none found. The save stays version 2 until M22-T9.
   `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.
 - Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`. A stack that loses its last
   creature for good returns its item to the bag.
+
+**M22-T4 (friendly factions at Veyra, story moments), done:**
+
+- `GameState.get_allies(source_id, content)` gives one stack per friendly faction for the battle at the red castle, and none
+  for any other. Pass them to `Deployment.create`; `begin_battle` accepts them next to the army's own units.
+- `StackState.faction` marks an ally. Two player stacks of one type can be in a battle, so tell units apart by `unit_id`, or
+  by `get_deploy_id()` while laying the battle out. Allies take no stack or hero place, get the banner and the army passives
+  but no army item, and are left out of `BattleState.Result.counts_left`, so the army never sees them.
+- They count in `AutoCombat` like any player stack, and in the threat label through the `allies` of `PowerRating.army_power`.
+- A story moment is due when its trigger has happened, read from the saved game, and it is not in `progress.seen_beats`. Show
+  `StoryBeats.next_due`, call `progress.mark_beat_seen`, ask again. It leaves out the `castle_taken` moment, which belongs to
+  the victory screen. A region counts as entered when the walked path crosses it.
+- `RoadProgress.get_goal` has a new first goal, `GOAL_FOLLOW_ROAD`, until guard `g1` is beaten.
 
 ## 9. The hidden skill tree (M23)
 

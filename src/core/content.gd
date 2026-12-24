@@ -46,6 +46,8 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		if content.rules != null:
 			for problem in content.check_starter_units():
 				content.errors.append("%s: %s" % [rules_path, problem])
+			for problem in content.check_faction_allies():
+				content.errors.append("%s: %s" % [rules_path, problem])
 			for problem in content.check_starter_cards():
 				content.errors.append("%s: %s" % [rules_path, problem])
 	if not gear_dir.is_empty():
@@ -99,6 +101,16 @@ func check_starter_units() -> PackedStringArray:
 			problems.append("starter_champions: '%s' is not a champion in the units catalog" % type_id)
 	if not _unit_is_kind(rules.starter_commander, Ids.UNIT_KIND_COMMANDER):
 		problems.append("starter_commander: '%s' is not a commander in the units catalog" % rules.starter_commander)
+	return problems
+
+
+## Problems with the stacks the friendly factions send (empty = fine): each must be a creature.
+func check_faction_allies() -> PackedStringArray:
+	var problems := PackedStringArray()
+	for faction: StringName in rules.faction_allies:
+		var type_id := StringName(str(rules.faction_allies[faction].get("unit", "")))
+		if not _unit_is_kind(type_id, Ids.UNIT_KIND_CREATURE):
+			problems.append("faction_allies: '%s' of '%s' is not a creature in the units catalog" % [type_id, faction])
 	return problems
 
 

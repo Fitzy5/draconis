@@ -185,6 +185,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		"passives and times found")
 	assert_eq(loaded.progress.factions, original.progress.factions, "friendly factions")
 	assert_eq(loaded.progress.seen_beats, original.progress.seen_beats, "story moments shown")
+	assert_eq(loaded.overworld.visited_regions, original.overworld.visited_regions, "regions entered")
 	assert_eq([loaded.progress.cleared_dungeons, loaded.progress.battles_won, loaded.progress.won],
 		[original.progress.cleared_dungeons, original.progress.battles_won, original.progress.won], "road progress")
 	# Recruiting (M12-T3).
@@ -452,7 +453,8 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "factions", "seen_beats"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
-		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources"],
+		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
+			"visited_regions"],
 		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
 		"Rng": ["_rng"],
 	}
@@ -460,6 +462,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
 		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
 			"has_split", "split_from", "whole_start_count", "unraised_type", # trait split and raised stats: battle only
+			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
 		"DungeonState": ["boss", "reward_tiers"], # read from the layout again
@@ -863,6 +866,7 @@ func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	(data["commander"]["gear"] as Dictionary).erase("army")
 	(data["progress"] as Dictionary).erase("factions")
 	(data["progress"] as Dictionary).erase("seen_beats")
+	(data["overworld"] as Dictionary).erase("visited_regions")
 	var result := SaveSystem.from_dict(data, _content)
 	assert_true(result.ok, result.error)
 	assert_true(result.state.commander.passives.found.is_empty() and result.state.commander.gear.army.is_empty())

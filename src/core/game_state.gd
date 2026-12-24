@@ -279,13 +279,22 @@ func get_encounter(object_id: int, content: Content) -> EncounterData:
 	return content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
 
 
+## The stacks that friendly factions send to a battle against `source_id` (as in begin_battle): one each at the red castle,
+## none anywhere else. New objects on every call; deploy them like units of the army.
+func get_allies(source_id: Variant, content: Content) -> Array[StackState]:
+	if location != Location.OVERWORLD or typeof(source_id) != TYPE_INT \
+			or overworld.objects.get(source_id, {}).get("type") != Ids.OBJECT_RED_CASTLE:
+		return []
+	return FactionAllies.make_stacks(progress.factions, content)
+
+
 ## Builds the battle for an enemy group, an encounter the party stands on or the red castle (overworld object
 ## id, int) or a dungeon encounter (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
-## deployed stacks and champions, each a unit of this game's army; the commander always fights, at
+## deployed stacks and champions, each a unit of this game's army, or at the red castle one of get_allies(); the commander always fights, at
 ## `commander_anchor` (BattleState picks the place by default). Each enemy id is one creature: the same id
 ## listed several times is one stack of that many. The battle uses the equipped cards and this game's Rng.
 ## Returns null (with push_error) and records nothing when a battle is already pending, the source is not a
-## battle, an enemy id is unknown, a placement is not from the army, or BattleState.check_setup() refuses the
+## battle, an enemy id is unknown, a placement is neither from the army nor an ally here, or BattleState.check_setup() refuses the
 ## deployment.
 func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: Array[BattleState.Placement],
 		content: Content, commander_anchor := BattleState.AUTO_ANCHOR) -> BattleState.Setup:
@@ -299,8 +308,10 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	if not problem.is_empty():
 		push_error("GameState.begin_battle: " + problem)
 		return null
+	var allies := get_allies(source_id, content)
 	for placement in placements:
-		if placement == null or not (army.stacks.has(placement.source) or army.champions.has(placement.source)):
+		if placement == null or not (army.stacks.has(placement.source) or army.champions.has(placement.source)
+				or (not allies.is_empty() and FactionAllies.is_sent_by(progress.factions, placement.source, content))):
 			push_error("GameState.begin_battle: a deployed unit is not in the army")
 			return null
 	var config := BattleState.Setup.new()
