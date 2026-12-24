@@ -14,6 +14,7 @@ extends Control
 
 
 func _ready() -> void:
+	PlaceSound.screen(&"victory")
 	save_button.pressed.connect(_show_slots)
 	menu_button.pressed.connect(GameManager.quit_to_main_menu)
 	slots.back_pressed.connect(_show_victory)

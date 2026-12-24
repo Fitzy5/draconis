@@ -10,6 +10,7 @@ extends Control
 
 
 func _ready() -> void:
+	PlaceSound.screen(&"game_over")
 	load_button.pressed.connect(_on_load_pressed)
 	menu_button.pressed.connect(GameManager.quit_to_main_menu)
 	refresh()

@@ -78,6 +78,7 @@ var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
+var _heard: Array = [] ## Region and recruit screen the music was last set for.
 
 @onready var camera_rig: OverworldCamera = $OverworldCamera
 @onready var mouse_input: OverworldInput = $OverworldInput
@@ -204,6 +205,23 @@ func get_marker_region_name() -> String:
 	return state.region_names.get(state.region_at(tile), "")
 
 
+## Music and noise of the region the party marker is in, or the base's music while Recruit is open (M21-T3).
+## Only for the running game: the map behind the menus (MapBackdrop) is silent. Named on a change only, so a scene
+## that is on its way out does not take the music back from the next one.
+func _play_place_sound() -> void:
+	if GameManager.game == null or state != GameManager.game.overworld or _party_marker == null:
+		return
+	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
+	var heard := [state.region_at(tile), hud.recruit_screen.visible]
+	if heard == _heard:
+		return
+	_heard = heard
+	if heard[1]:
+		PlaceSound.recruit(heard[0])
+	else:
+		PlaceSound.explore(heard[0])
+
+
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.
 ## Without a running game there is nothing to compare with and the flag is plain red.
 func _make_enemy_group(enemy_ids: Array) -> Node3D:
@@ -243,6 +261,7 @@ static func threat_of(enemy_ids: Array, content: Content, game: GameState) -> St
 
 
 func _process(delta: float) -> void:
+	_play_place_sound()
 	if _rider == null or not is_instance_valid(_rider):
 		return
 	var walking := _move_tween != null and _move_tween.is_running()
