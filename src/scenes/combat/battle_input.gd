@@ -7,18 +7,34 @@ extends Node
 ## blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
 ## the click), left click a red enemy to attack it, Space waits, F defends.
+## While a card is being aimed (`picking`), the mouse names a unit instead: left click picks it, right click
+## cancels.
 
 signal message(text: String) ## Short feedback line for the hint bar.
+
+signal unit_hovered(unit_id: int) ## While picking: the unit under the mouse, or BattleGridView.NO_UNIT.
+signal unit_picked(unit_id: int)
+signal pick_cancelled
 
 const NO_SPOT := Vector2i(-1, -1)
 
 var view: BattleView
+var picking := false: ## A card is waiting for its target.
+	set(value):
+		picking = value
+		_picked_hover = BattleGridView.NO_UNIT
+var _picked_hover := BattleGridView.NO_UNIT
 var _hovered := NO_SPOT ## Hovered move destination (an anchor).
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if view == null or view.state == null:
 		return
+	if picking and event is InputEventMouse:
+		_pick_input(event)
+		return
+	if picking and event is InputEventKey and event.pressed and event.physical_keycode in [KEY_SPACE, KEY_F]:
+		pick_cancelled.emit()
 	if event is InputEventMouseMotion:
 		var point: Variant = view.ground_point(event.position)
 		if point != null:
@@ -34,6 +50,35 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
 				get_viewport().set_input_as_handled()
+
+
+## The unit at a screen position: its capsule, or the footprint under the mouse.
+func pointed_unit(screen_position: Vector2) -> int:
+	var unit_id := view.unit_at(screen_position)
+	if unit_id != BattleGridView.NO_UNIT:
+		return unit_id
+	var point: Variant = view.ground_point(screen_position)
+	if point == null:
+		return BattleGridView.NO_UNIT
+	var stack := view.state.get_stack_at(BattleGridView.world_to_tile(point))
+	return stack.unit_id if stack != null else BattleGridView.NO_UNIT
+
+
+func _pick_input(event: InputEventMouse) -> void:
+	if event is InputEventMouseMotion:
+		var unit_id := pointed_unit(event.position)
+		if unit_id != _picked_hover:
+			_picked_hover = unit_id
+			unit_hovered.emit(unit_id)
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var unit_id := pointed_unit(event.position)
+			if unit_id != BattleGridView.NO_UNIT:
+				unit_picked.emit(unit_id)
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			pick_cancelled.emit()
+			get_viewport().set_input_as_handled()
 
 
 ## The unit that can take orders now: the active one, while nothing is animating. Otherwise null.
