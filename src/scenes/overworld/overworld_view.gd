@@ -45,9 +45,9 @@ const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_ENEMY_GROUP: Vector3(0.7, 0.9, 0.7),
 	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
 	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
-	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
+	Ids.OBJECT_TOWN: Vector3(2.8, 1.2, 2.6),
 	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
-	Ids.OBJECT_RED_CASTLE: Vector3(3.0, 3.6, 3.0),
+	Ids.OBJECT_RED_CASTLE: Vector3(4.6, 2.2, 4.8),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
@@ -58,7 +58,7 @@ const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads fr
 const BIG_UNIT_GROWTH := 0.25 ## Extra size per footprint tile, so a dragon reads bigger than a goblin.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
-const BEACON_HEIGHT := 9.0 ## The red light over the castle, seen from far off.
+const BEACON_HEIGHT := 9.0 ## The red light over the city, seen from far off.
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
 const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
@@ -162,21 +162,16 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return ModelLibrary.object(entry)
 
 
+## The city the last battle is fought for (red_castle in the rules), with a light that shows it from far off.
 func _make_castle(entry: Dictionary) -> Node3D:
 	var castle := Node3D.new()
-	castle.name = "RedCastle"
+	castle.name = "RedCastle" # the object type; its name on screen comes from the look
 	castle.add_child(ModelLibrary.object(entry))
-	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.7))
-	for side: float in [-1.0, 1.0]:
-		var banner := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED)
-		banner.scale = Vector3.ONE * 2.2
-		banner.position = Vector3(1.35 * side, 0.0, 0.9)
-		castle.add_child(banner)
 	castle.add_child(_castle_beacon())
 	return castle
 
 
-## A soft red shaft of light over the castle. It ignores fog, so the goal stands out at any distance.
+## A soft red shaft of light over the city's castle. It ignores fog, so the goal stands out at any distance.
 func _castle_beacon() -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.45
@@ -192,7 +187,7 @@ func _castle_beacon() -> MeshInstance3D:
 	beacon.name = "Beacon"
 	beacon.mesh = mesh
 	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beacon.position.y = 1.6 + BEACON_HEIGHT * 0.5
+	beacon.position = Vector3(0.0, 1.6 + BEACON_HEIGHT * 0.5, -1.05) # over the castle inside the walls
 	return beacon
 
 

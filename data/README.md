@@ -321,7 +321,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 | Path | One file per | Class | Filled in by |
 |---|---|---|---|
 | `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
-| `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2 |
+| `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
@@ -334,6 +334,8 @@ documented in the class files in `src/scenes/common/visuals/`.
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
   before `dungeon_entrance`. An enemy group shows its strongest unit.
+  `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
+  nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
   scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
 

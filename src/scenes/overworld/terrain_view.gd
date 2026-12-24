@@ -16,10 +16,10 @@ const STEPS := 3 ## Mesh quads along one side of a tile.
 const CHUNK := 16 ## Tiles along one side of a mesh piece, so what is off screen is not drawn.
 const ROAD_HALF_WIDTH := 0.36
 const SEED := 1602
-## The hill under the red castle (M16-T3): flat up to HILL_TOP from the castle, level ground again at HILL_FOOT.
+## The hill under the city (M16-T3, M22-T6): flat up to HILL_TOP from its centre, level ground again at HILL_FOOT.
 const HILL_HEIGHT := 1.3
-const HILL_TOP := 1.7
-const HILL_FOOT := 4.6
+const HILL_TOP := 2.9
+const HILL_FOOT := 5.4
 
 ## Colours by region. A map without regions (and the fallback) uses &"".
 const PALETTES: Dictionary[StringName, Dictionary] = {
@@ -50,7 +50,7 @@ var state: OverworldState
 var _warp := FastNoiseLite.new() ## Bends the borders between grounds so they do not follow the tiles.
 var _rough := FastNoiseLite.new() ## Breaks up mountain slopes and flat colour.
 var _road_links: Dictionary[Vector2i, Array] = {} ## Road tile -> the far ends of the road pieces from it.
-var _hills: Array[Vector2] = [] ## Where the red castle stands.
+var _hills: Array[Vector2] = [] ## Where the city (red_castle) stands.
 
 
 static func build(map_state: OverworldState) -> TerrainView:

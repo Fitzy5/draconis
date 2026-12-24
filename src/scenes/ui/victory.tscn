@@ -41,8 +41,8 @@ title = "Victory"
 panel_id = &"victory"
 
 [node name="Text" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "The red castle has fallen."
 horizontal_alignment = 1
 
 [node name="Days" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
