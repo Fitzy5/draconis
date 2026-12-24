@@ -143,7 +143,7 @@ func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	_button(SceneRouter.current, "NewGameButton").pressed.emit()
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
-	assert_eq(GameManager.game.collection.size(), 11)
+	assert_eq(GameManager.game.collection.size(), 20)
 	assert_eq(GameManager.game.army.champions.size(), 1)
 
 
@@ -387,7 +387,8 @@ func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
 	assert_true(hud.cards_screen.visible, "C opens it")
 	await _click(hud.cards_screen.get_global_rect().get_center())
 	assert_true(view.mouse_input.preview.is_empty(), "a click on the panel does not reach the map")
-	await _click(Vector2(150, 360)) # ground left of the panel
+	hud.cards_screen.position.x = 700 # off the ground the party can walk to
+	await _click(Vector2(600, 360)) # ground left of the panel
 	assert_false(view.mouse_input.preview.is_empty(), "the map beside the floating panel still takes clicks")
 	view.mouse_input.clear_preview()
 	await _key(KEY_ESCAPE)

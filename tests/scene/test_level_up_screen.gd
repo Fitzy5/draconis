@@ -21,7 +21,7 @@ func before_each() -> void:
 	GameManager.save_dir = SAVE_DIR
 	get_tree().root.size = Vector2i(1280, 720)
 	GameManager.end_game()
-	GameManager.new_game(1)
+	GameManager.new_game(2) # a seed that does not roll the 1% defeat
 
 
 func after_each() -> void:
