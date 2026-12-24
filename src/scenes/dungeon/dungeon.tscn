@@ -1,18 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
+[ext_resource type="PackedScene" path="res://src/scenes/common/world_light.tscn" id="20_light"]
 [ext_resource type="Script" path="res://src/scenes/dungeon/dungeon_view.gd" id="1_view"]
 [ext_resource type="Script" path="res://src/scenes/dungeon/fp_controller.gd" id="2_fp"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/transition.tscn" id="3_tr"]
-
-[sub_resource type="Environment" id="Env_1"]
-background_mode = 1
-background_color = Color(0.02, 0.02, 0.03, 1)
-ambient_light_source = 2
-ambient_light_color = Color(0.45, 0.42, 0.5, 1)
-ambient_light_energy = 0.6
-fog_enabled = true
-fog_light_color = Color(0.05, 0.05, 0.07, 1)
-fog_density = 0.02
 
 [sub_resource type="CapsuleShape3D" id="Capsule_1"]
 radius = 0.4
@@ -21,8 +12,9 @@ height = 1.8
 [node name="DungeonView" type="Node3D"]
 script = ExtResource("1_view")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Env_1")
+[node name="WorldLight" parent="." instance=ExtResource("20_light")]
+look = 2
+outdoors = false
 
 [node name="Player" type="CharacterBody3D" parent="."]
 script = ExtResource("2_fp")
