@@ -134,3 +134,14 @@ func test_worn_gear_and_its_hp_survive_save_and_load():
 	assert_eq(_stats(loaded.state.commander), _stats(game.commander))
 	assert_eq(loaded.state.commander.gear.equipped, game.commander.gear.equipped)
 	assert_eq(loaded.state.commander.gear.get_bag(), game.commander.gear.get_bag())
+
+
+func test_a_card_pedestal_gives_its_card_once():
+	var game := GameState.new_game(_content, [], 1)
+	var here := game.overworld.get_party_tile()
+	game.overworld.remove_object(game.overworld.get_object_at(here))
+	var pedestal := game.overworld.add_object(Ids.OBJECT_CARD_PICKUP, here, {"card_id": "haste"})
+	var before := game.collection.get_instance_ids().size()
+	assert_eq(game.collect_card(pedestal, _content).id, &"haste")
+	assert_null(game.collect_card(pedestal, _content), "gone from the map")
+	assert_eq(game.collection.get_instance_ids().size(), before + 1)
