@@ -7,6 +7,7 @@ extends GutTest
 # Tests with exact numbers use made-up types (_type) with a fixed damage roll (dmg_min = dmg_max), ATK = DEF
 # (so the attack modifier is 1.0) and rules without crits: damage = count * dmg. The rest uses the real roster.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const OVERWORLD := Ids.ARENA_OVERWORLD
 const DUNGEON := Ids.ARENA_DUNGEON
 const HERO := Ids.SIDE_HERO
@@ -218,29 +219,26 @@ func test_the_commander_can_fight_alone_and_be_placed_by_hand():
 		_refused(config, "outside the deployment zone")
 
 
-func test_a_champion_takes_one_of_the_deployment_slots():
-	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"skirmisher"]
+func test_stacks_and_heroes_have_their_own_places():
+	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"skirmisher", &"battle_mage"]
 	var placements: Array = []
 	for i in ids.size():
 		placements.append(_at(_stack(ids[i], 5), Vector2i(2, i)))
-	placements.append(_at(_stack(&"knight"), Vector2i(2, 4)))
+	placements.append(_at(_stack(&"knight"), Vector2i(2, 5)))
 	var config := _config(placements, _goblins())
-	assert_eq(BattleState.check_setup(config), "", "4 stacks and 1 champion fill the 5 slots")
-	config.placements.append(_at(_stack(&"mage"), Vector2i(2, 5)))
-	_refused(config, "6 units deployed, but only 5 fit")
-	config.placements.pop_back()
-	config.placements[4] = _at(_stack(&"battle_mage", 5), Vector2i(2, 4))
-	assert_eq(BattleState.check_setup(config), "", "5 stacks")
-	config.placements.append(_at(_stack(&"knight"), Vector2i(2, 5)))
-	_refused(config, "6 units deployed, but only 5 fit")
+	assert_eq(BattleState.check_setup(config), "", "5 stacks and 1 champion")
+	config.placements.append(_at(_stack(&"mage"), Vector2i(2, 6)))
+	_refused(config, "2 heroes deployed, but only 1 fit")
+	config.placements[6] = _at(_stack(&"wolf", 5), Vector2i(2, 6))
+	_refused(config, "6 stacks deployed, but only 5 fit")
 
 
-func test_dungeons_have_three_slots():
-	var config := _config([_at(_stack(&"swordsman", 5), Vector2i(2, 0)), _at(_stack(&"knight"), Vector2i(2, 1)),
-		_at(_stack(&"mage"), Vector2i(2, 2))], _goblins(), DUNGEON)
+func test_dungeons_have_three_stack_places_and_one_for_a_hero():
+	var config := _config([_at(_stack(&"swordsman", 5), Vector2i(2, 0)), _at(_stack(&"bowman", 5), Vector2i(2, 1)),
+		_at(_stack(&"acolyte", 5), Vector2i(2, 2)), _at(_stack(&"mage"), Vector2i(2, 3))], _goblins(), DUNGEON)
 	assert_eq(BattleState.check_setup(config), "")
-	config.placements.append(_at(_stack(&"rogue"), Vector2i(2, 3)))
-	_refused(config, "4 units deployed, but only 3 fit")
+	config.placements.append(_at(_stack(&"skirmisher", 5), Vector2i(2, 4)))
+	_refused(config, "4 stacks deployed, but only 3 fit")
 
 
 func test_tiles_outside_the_left_three_columns_are_refused():
@@ -373,7 +371,9 @@ func test_random_deployments_are_judged_like_a_simple_tile_check():
 					var tile := anchor + Vector2i(dx, dy)
 					legal = legal and tile.x < 3 and tile.y < height and not covered.has(tile)
 					covered[tile] = true
-		legal = legal and placements.size() <= (3 if in_dungeon else 5)
+		var heroes := placements.filter(func(placement: BattleState.Placement) -> bool:
+			return placement.source.type.kind == Ids.UNIT_KIND_CHAMPION).size()
+		legal = legal and heroes <= 1 and placements.size() - heroes <= (3 if in_dungeon else 5)
 		var commander_fits := false
 		for x in 2:
 			for y in height - 1:
@@ -760,9 +760,11 @@ func test_defeat_needs_every_player_unit_down():
 
 
 func test_result_has_counts_champion_and_commander_hp_and_killed_power():
-	var battle := _started(_config([_at(_stack(&"swordsman", 30), Vector2i(2, 0)), _at(_stack(&"bowman", 20), Vector2i(2, 1)),
+	var config := _config([_at(_stack(&"swordsman", 30), Vector2i(2, 0)), _at(_stack(&"bowman", 20), Vector2i(2, 1)),
 		_at(_stack(&"knight"), Vector2i(2, 2)), _at(_stack(&"mage"), Vector2i(2, 3))],
-		[_stack(&"goblin", 10, ENEMY), _stack(&"wolf", 4, ENEMY)]))
+		[_stack(&"goblin", 10, ENEMY), _stack(&"wolf", 4, ENEMY)])
+	config.rules = AllChampions.with_places(_rules)
+	var battle := _started(config)
 	_run_to(battle, 2)
 	battle.stacks[1].take_damage(37)
 	battle.stacks[2].take_damage(12 * 7 + 5) # 7 dead and one hurt
@@ -804,7 +806,7 @@ func _play_out(seed_value: int, arena: StringName, check: bool) -> String:
 		var id := foes[dice.roll(0, foes.size() - 1)]
 		enemies.append(_stack(id, maxi(1, 250 / _unit(id).hp), ENEMY))
 	var config := _config(placements, enemies, arena, seed_value)
-	config.rules = _content.rules
+	config.rules = AllChampions.with_places(_content.rules)
 	var battle := _started(config)
 	var steps := 0
 	while not battle.is_battle_over and steps < 2000:
@@ -901,6 +903,7 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 	var rules := _content.rules
 	assert_eq([rules.get_deploy_slots(OVERWORLD), rules.get_deploy_slots(DUNGEON), rules.deploy_columns,
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
+	assert_eq([rules.hero_places_start, rules.hero_places_max, rules.hero_places_dungeon_max], [1, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
 		rules.energy_base, rules.energy_per_knowledge], [2, 2, 20, 5, 2])
 	var empty := "\n".join(RulesConfig.new().validate())

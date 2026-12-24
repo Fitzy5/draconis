@@ -45,12 +45,27 @@ static func create(new_arena: StringName, new_army: Army, new_commander: Command
 	return null
 
 
-func get_slots() -> int:
-	return rules.get_deploy_slots(arena)
+## Creature stacks that can fight here.
+func get_stack_places() -> int:
+	return commander.get_stack_places(arena, rules)
 
 
+## Champions that can fight here, on top of the stacks.
+func get_hero_places() -> int:
+	return commander.get_hero_places(arena, rules)
+
+
+## Every deployed unit, stacks and champions.
 func get_deployed_count() -> int:
 	return _anchors.size()
+
+
+func get_deployed_heroes() -> int:
+	return army.champions.filter(is_deployed).size()
+
+
+func get_deployed_stacks() -> int:
+	return get_deployed_count() - get_deployed_heroes()
 
 
 ## The army's stacks, then its champions.
