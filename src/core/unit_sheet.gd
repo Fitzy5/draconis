@@ -11,6 +11,7 @@ class EffectLine:
 	extends RefCounted
 	var text: String ## "ATK +4", "Damage -20%", "Defend: DEF x1.5".
 	var duration: String ## How long it still lasts, in the unit's own turns.
+	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
 
 
@@ -100,8 +101,10 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		line.is_buff = effect.add > 0 or effect.mult > 1.0
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"
+			line.brief = "to next turn"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
 		result.append(line)
 	return result
 

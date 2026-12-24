@@ -70,6 +70,8 @@ const HIGHLIGHT_HEIGHT := 0.02
 ## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
 const MODEL_BOOST: Dictionary[int, float] = {1: 1.35, 2: 1.1}
 const LABEL_RISE: Dictionary[int, float] = {1: 1.8, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
+const HASTE_IDLE_RATE := 1.7
+const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
 const FLY_HEIGHT := 1.6 ## How high a flyer rises on its way.
 const LEAP_HEIGHT := 1.2 ## The new half of a split stack.
@@ -114,6 +116,7 @@ var _moves: Dictionary[int, Tween] = {} ## Unit id -> its running walk (moves "V
 var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or shake (moves "Body").
 var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
+var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -175,6 +178,7 @@ func build(new_state: BattleState) -> void:
 	_poses.clear()
 	_turns.clear()
 	_projectiles.clear()
+	_statuses.clear()
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
 	_effects_root = _add_root("Effects")
@@ -267,12 +271,87 @@ func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_cou
 	_shown[unit_id].count = count
 	_draw_unit(unit_id)
 	_draw_unit(new_id)
+	var worn: Dictionary = _statuses.get(unit_id, {})
+	for kind: StringName in worn:
+		add_status(new_id, kind, worn[kind].get_meta("look_id")) # the new half keeps the buffs and debuffs
 
 
 func remove_fallen(unit_id: int) -> void:
 	_shown[unit_id].is_down = true
 	_draw_unit(unit_id)
 	settle(unit_id)
+	clear_statuses(unit_id)
+
+
+# --- Buffs and debuffs ------------------------------------------------------------------------
+
+## Puts the lasting look of a card, ability or Defend (`look_id`, data/visuals/spells) on a unit, until
+## remove_status(). The same kind again replaces it, so nothing doubles. A look without one shows nothing.
+func add_status(unit_id: int, kind: StringName, look_id: StringName) -> void:
+	if not unit_nodes.has(unit_id):
+		return
+	var look := Visuals.shared().spells.get_by_id(look_id) as SpellLook
+	if look == null or look.lasting_effect == "":
+		return
+	var worn: Dictionary = _statuses.get_or_add(unit_id, {})
+	if worn.has(kind):
+		if worn[kind].get_meta("look_id") == look_id:
+			return
+		remove_status(unit_id, kind)
+		worn = _statuses.get_or_add(unit_id, {})
+	var size := state.stacks[unit_id].type.size
+	var marker := (load(look.lasting_effect) as PackedScene).instantiate() as StatusMarker
+	marker.name = "Status_%s" % kind
+	marker.set_meta("look_id", look_id)
+	marker.radius = capsule_diameter(size) * 0.65
+	marker.height = capsule_diameter(size) * CAPSULE_ASPECT
+	marker.facing = 1.0 if state.stacks[unit_id].side == Ids.SIDE_HERO else -1.0
+	var visual := unit_nodes[unit_id].get_node("Visual")
+	marker.hp_label = visual.get_node("HP") as Label3D
+	marker.name_label = visual.get_node("NameLabel") as Label3D
+	visual.add_child(marker)
+	worn[kind] = marker
+	_show_statuses(unit_id)
+
+
+func remove_status(unit_id: int, kind: StringName) -> void:
+	var worn: Dictionary = _statuses.get(unit_id, {})
+	if not worn.has(kind):
+		return
+	var marker: Node = worn[kind]
+	marker.get_parent().remove_child(marker)
+	marker.queue_free()
+	worn.erase(kind)
+	_show_statuses(unit_id)
+
+
+func clear_statuses(unit_id: int) -> void:
+	for kind: StringName in (_statuses.get(unit_id, {}) as Dictionary).keys():
+		remove_status(unit_id, kind)
+
+
+## The block of a defending unit, where its pack has one.
+func play_defend(unit_id: int) -> void:
+	if unit_nodes.has(unit_id) and get_model(unit_id).has_clip(UnitLook.CLIP_DEFEND):
+		get_model(unit_id).play(UnitLook.CLIP_DEFEND)
+
+
+## Lines up the icons over the unit, and lets it idle faster when hastened or slower when slowed.
+func _show_statuses(unit_id: int) -> void:
+	var markers: Array = (_statuses.get(unit_id, {}) as Dictionary).values()
+	var rate := 1.0
+	for i in markers.size():
+		var marker: StatusMarker = markers[i]
+		marker.set_icon_slot(i, markers.size())
+		if marker.style == StatusMarker.Style.WIND:
+			rate *= HASTE_IDLE_RATE
+		elif marker.style == StatusMarker.Style.FROST:
+			rate *= SLOW_IDLE_RATE
+	var model := get_model(unit_id)
+	if model.idle_rate != rate:
+		model.idle_rate = rate
+		if model.current == UnitLook.CLIP_IDLE:
+			model.play(UnitLook.CLIP_IDLE)
 
 
 static func shots_text(shots_left: int) -> String:

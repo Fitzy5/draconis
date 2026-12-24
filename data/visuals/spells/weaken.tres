@@ -8,4 +8,5 @@ id = &"weaken"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
 color = Color(0.55, 0.2, 0.75, 1)
+lasting_effect = "res://src/scenes/combat/effects/status_blade.tscn"
 is_debuff = true
