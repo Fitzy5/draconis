@@ -62,12 +62,9 @@ func refresh() -> void:
 		if not reason.is_empty():
 			status.text = reason
 		elif deployed:
-			status.text = "Deployed" if unit.faction == &"" \
-				else "%s, deployed" % FactionAllies.get_faction_name(unit.faction, deployment.rules)
+			status.text = "Deployed"
 		elif unit.type.kind == Ids.UNIT_KIND_CHAMPION:
 			status.text = "Hero"
-		elif unit.faction != &"":
-			status.text = "%s × %d" % [FactionAllies.get_faction_name(unit.faction, deployment.rules), unit.count]
 		else:
 			status.text = "× %d" % unit.count
 		card.tooltip_text = "%s\n%d HP" % [
@@ -106,7 +103,9 @@ func _make_card(unit: StackState) -> PanelContainer:
 	row.add_child(lines)
 	var name_label := Label.new()
 	name_label.name = "Name"
-	name_label.text = unit.type.display_name
+	# An ally goes by its faction, so it is not taken for the army's own stack; the portrait and tooltip show the unit.
+	name_label.text = unit.type.display_name if unit.faction == &"" \
+		else FactionAllies.get_faction_name(unit.faction, deployment.rules)
 	lines.add_child(name_label)
 	var status := Label.new()
 	status.name = "Status"
