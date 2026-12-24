@@ -45,7 +45,13 @@ func get_max_hp(rules: RulesConfig) -> int:
 	return type.hp + rules.commander_hp_per_level * (level - 1)
 
 
-## Energy at every reroll (4b.4.4): energy_base + floor(knowledge / energy_per_knowledge).
+## Cards in the hand of each of the commander's turns (4b.4.4): commander_start_hand_size, and one more on every
+## `hand_size_level_step`-th level (levels 2, 4, 6, ... [PLACEHOLDER]).
+func get_hand_size(rules: RulesConfig) -> int:
+	return rules.commander_start_hand_size + floori(float(level) / rules.hand_size_level_step)
+
+
+## Energy at the start of each of the commander's turns (4b.4.4): energy_base + floor(knowledge / energy_per_knowledge).
 func get_max_energy(rules: RulesConfig) -> int:
 	return rules.energy_base + floori(float(knowledge) / rules.energy_per_knowledge)
 

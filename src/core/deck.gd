@@ -8,8 +8,8 @@ extends RefCounted
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
 ## Deck only moves cards and spends energy. What a card does is CardEffects' job.
-## Owned by CombatState from M3-T3, and by BattleState in the v2 battle, which deals a hand per cycle instead
-## (start_cycle) and leaves what a card does to BattleCards.
+## Owned by CombatState from M3-T3, and by BattleState in the v2 battle, which deals a hand per commander turn
+## instead (deal_hand) and leaves what a card does to BattleCards.
 
 const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, energy (left after paying)
 
@@ -17,6 +17,7 @@ var draw_pile: Array[int] = []
 var hand: Array[int] = []
 var discard_pile: Array[int] = []
 var energy: int = 0
+var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (v2 draw cards).
 var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 
 
@@ -30,6 +31,7 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 	discard_pile.clear()
 	_card_data.clear()
 	energy = 0
+	next_hand_bonus = 0
 	if collection == null or cards == null or rng == null:
 		push_error("Deck.build: collection, cards and rng are all required (got %s %s %s)" % [collection, cards, rng])
 		return
@@ -136,15 +138,16 @@ func _reshuffle(rng: Rng) -> bool:
 	return true
 
 
-# --- Phase 2 cycles (ROADMAP 4b.4.4). start_round() above stays for the v1 CombatState until M14-T1.
+# --- Phase 2 hands (ROADMAP 4b.4.4). start_round() above stays for the v1 CombatState until M14-T1.
 
 
-## A reroll: discard the hand, draw `hand_size`, energy = `max_energy` (unspent energy is lost here and only
-## here, so it carries between the commander's turns inside one cycle).
-func start_cycle(max_energy: int, rules: RulesConfig, rng: Rng) -> void:
-	if rules == null or rng == null:
-		push_error("Deck.start_cycle: rules and rng are required (got %s %s)" % [rules, rng])
+## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
+## up), energy = `max_energy` (unspent energy is lost).
+func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
+	if hand_size < 0 or rng == null:
+		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
 		return
 	discard_hand()
-	draw(rules.hand_size, rng)
+	draw(hand_size + next_hand_bonus, rng)
+	next_hand_bonus = 0
 	energy = maxi(max_energy, 0)
