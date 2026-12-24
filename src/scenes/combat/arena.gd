@@ -28,7 +28,6 @@ const SCATTER_REACH := 18.0 ## Scenery is scattered this far from the grid.
 const EDGE_GAP := 0.9 ## Clear ground between the grid and the scenery.
 const BLOCK_HEIGHT := 1.4 ## The tallest obstacle.
 const NATURE := "res://art/models/nature/"
-const PIECES := "res://art/models/arena/"
 ## Shapes built here instead of loaded from a file.
 const TUFT := "tuft"
 const REED := "reed"

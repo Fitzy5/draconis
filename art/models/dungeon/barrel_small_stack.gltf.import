@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bdaf0twall2yy"
-path="res://.godot/imported/banner_patternA_red.gltf-c686c188184174c33f40538c8df069cd.scn"
+uid="uid://cohm0o4tgbeo8"
+path="res://.godot/imported/barrel_small_stack.gltf-3623218aa61a6defee336a50b1bbee90.scn"
 
 [deps]
 
-source_file="res://art/models/arena/banner_patternA_red.gltf"
-dest_files=["res://.godot/imported/banner_patternA_red.gltf-c686c188184174c33f40538c8df069cd.scn"]
+source_file="res://art/models/dungeon/barrel_small_stack.gltf"
+dest_files=["res://.godot/imported/barrel_small_stack.gltf-3623218aa61a6defee336a50b1bbee90.scn"]
 
 [params]
 

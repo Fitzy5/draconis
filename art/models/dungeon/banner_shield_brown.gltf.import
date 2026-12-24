@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cua6aea7soty8"
-path="res://.godot/imported/rubble_half.gltf-a644f4781d24a1f57f78f3032b251b8c.scn"
+uid="uid://bxg6aly53ypn5"
+path="res://.godot/imported/banner_shield_brown.gltf-fb7a59f97101b7d65ca6103b6f7af17d.scn"
 
 [deps]
 
-source_file="res://art/models/arena/rubble_half.gltf"
-dest_files=["res://.godot/imported/rubble_half.gltf-a644f4781d24a1f57f78f3032b251b8c.scn"]
+source_file="res://art/models/dungeon/banner_shield_brown.gltf"
+dest_files=["res://.godot/imported/banner_shield_brown.gltf-fb7a59f97101b7d65ca6103b6f7af17d.scn"]
 
 [params]
 

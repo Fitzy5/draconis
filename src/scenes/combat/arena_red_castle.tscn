@@ -14,14 +14,14 @@ tall = {
 }
 low = {
 "pebble": [60, 0.06, 0.14],
-"arena/barrel_large.gltf": [6, 0.4, 0.45]
+"dungeon/barrel_large.gltf": [6, 0.4, 0.45]
 }
-obstacles = Array[String](["arena/box_stacked.gltf", "arena/barrel_large.gltf"])
-wall_model = "arena/wall.gltf"
+obstacles = Array[String](["dungeon/box_stacked.gltf", "dungeon/barrel_large.gltf"])
+wall_model = "dungeon/wall.gltf"
 wall_tint = Color(1.0, 0.45, 0.38, 1)
 wall_height = 2.8
-post_model = "arena/pillar.gltf"
+post_model = "dungeon/pillar.gltf"
 post_height = 3.4
 post_tint = Color(1.0, 0.5, 0.42, 1)
-banner_model = "arena/banner_patternA_red.gltf"
-torch_model = "arena/torch_mounted.gltf"
+banner_model = "dungeon/banner_patternA_red.gltf"
+torch_model = "dungeon/torch_mounted.gltf"

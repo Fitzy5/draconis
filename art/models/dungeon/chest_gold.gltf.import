@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d0s40g3xwblgf"
-path="res://.godot/imported/barrel_large.gltf-c3ab103a345de534136218bf8c010dc4.scn"
+uid="uid://b7qrgphvycfm8"
+path="res://.godot/imported/chest_gold.gltf-9dd6c22c793959b5f23aef2e3836866f.scn"
 
 [deps]
 
-source_file="res://art/models/arena/barrel_large.gltf"
-dest_files=["res://.godot/imported/barrel_large.gltf-c3ab103a345de534136218bf8c010dc4.scn"]
+source_file="res://art/models/dungeon/chest_gold.gltf"
+dest_files=["res://.godot/imported/chest_gold.gltf-9dd6c22c793959b5f23aef2e3836866f.scn"]
 
 [params]
 

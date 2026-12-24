@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://da481fl3ymn64"
-path="res://.godot/imported/pillar.gltf-ba1e953feadd653329723dc6eecd94d2.scn"
+uid="uid://bphaff6ks41nj"
+path="res://.godot/imported/torch_mounted.gltf-6c95565f96fd97eb458ba9b2128a37b1.scn"
 
 [deps]
 
-source_file="res://art/models/arena/pillar.gltf"
-dest_files=["res://.godot/imported/pillar.gltf-ba1e953feadd653329723dc6eecd94d2.scn"]
+source_file="res://art/models/dungeon/torch_mounted.gltf"
+dest_files=["res://.godot/imported/torch_mounted.gltf-6c95565f96fd97eb458ba9b2128a37b1.scn"]
 
 [params]
 

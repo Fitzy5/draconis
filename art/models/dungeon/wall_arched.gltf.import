@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://jop3jb2invo4"
-path="res://.godot/imported/wall_broken.gltf-6e92837768a62e2c3c526feeb2934a75.scn"
+uid="uid://qo0h0g2ci8p0"
+path="res://.godot/imported/wall_arched.gltf-2a495a18a69526fd4e1c827825cfec6f.scn"
 
 [deps]
 
-source_file="res://art/models/arena/wall_broken.gltf"
-dest_files=["res://.godot/imported/wall_broken.gltf-6e92837768a62e2c3c526feeb2934a75.scn"]
+source_file="res://art/models/dungeon/wall_arched.gltf"
+dest_files=["res://.godot/imported/wall_arched.gltf-2a495a18a69526fd4e1c827825cfec6f.scn"]
 
 [params]
 

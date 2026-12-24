@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://k7jnusnpq5v"
-path="res://.godot/imported/box_stacked.gltf-152fb777669d25fb3667c2c6947e97fd.scn"
+uid="uid://31pnj4y270o"
+path="res://.godot/imported/floor_dirt_large.gltf-b0d47f4bb263d72ebb027ed283e4a694.scn"
 
 [deps]
 
-source_file="res://art/models/arena/box_stacked.gltf"
-dest_files=["res://.godot/imported/box_stacked.gltf-152fb777669d25fb3667c2c6947e97fd.scn"]
+source_file="res://art/models/dungeon/floor_dirt_large.gltf"
+dest_files=["res://.godot/imported/floor_dirt_large.gltf-b0d47f4bb263d72ebb027ed283e4a694.scn"]
 
 [params]
 

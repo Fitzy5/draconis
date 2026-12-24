@@ -13,12 +13,12 @@ tall = {
 "stone_tallA": [30, 1.8, 3.6],
 "stone_tallC": [30, 1.6, 3.4],
 "log_stack": [10, 0.8, 1.2],
-"arena/box_stacked.gltf": [8, 1.0, 1.4]
+"dungeon/box_stacked.gltf": [8, 1.0, 1.4]
 }
 low = {
 "ember": [18, 0.03, 0.04],
 "pebble": [160, 0.07, 0.2],
 "stone_largeA": [20, 0.25, 0.6],
-"arena/barrel_large.gltf": [6, 0.4, 0.45]
+"dungeon/barrel_large.gltf": [6, 0.4, 0.45]
 }
-obstacles = Array[String](["stone_largeA", "arena/box_stacked.gltf"])
+obstacles = Array[String](["stone_largeA", "dungeon/box_stacked.gltf"])

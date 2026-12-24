@@ -39,14 +39,16 @@ func click_point(point: Vector2) -> void:
 	if view.is_arriving():
 		return
 	var state := view.state
-	# The party already stands on the base, a chest or a pedestal (an older save) and it is clicked: visit or take
-	# it, there is nowhere to walk.
+	# The party already stands on the base, the castle, a chest or a pedestal (a loaded save) and it is clicked:
+	# visit, attack or take it, there is nowhere to walk.
 	var clicked := state.object_near(point, state.nav.object_radius)
 	if clicked != -1 and state.objects[clicked]["tile"] == state.get_party_tile():
 		var reached: Signal
 		match state.objects[clicked]["type"]:
 			Ids.OBJECT_TOWN:
 				reached = view.base_reached
+			Ids.OBJECT_RED_CASTLE:
+				reached = view.castle_reached
 			Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP:
 				reached = view.find_reached
 		if not reached.is_null():

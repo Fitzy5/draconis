@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://drk2ewsdf0e04"
-path="res://.godot/imported/torch_mounted.gltf-89285174406100d4d98955353a1a6450.scn"
+uid="uid://csvlkcfdlq8x7"
+path="res://.godot/imported/rubble_half.gltf-41991d6850f7f62c6c78dc4ccce270ff.scn"
 
 [deps]
 
-source_file="res://art/models/arena/torch_mounted.gltf"
-dest_files=["res://.godot/imported/torch_mounted.gltf-89285174406100d4d98955353a1a6450.scn"]
+source_file="res://art/models/dungeon/rubble_half.gltf"
+dest_files=["res://.godot/imported/rubble_half.gltf-41991d6850f7f62c6c78dc4ccce270ff.scn"]
 
 [params]
 

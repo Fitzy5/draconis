@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cluw8bvp1o8cn"
-path="res://.godot/imported/wall.gltf-1f2dc3ad39ea1991f065f4fa40be8689.scn"
+uid="uid://buv6g7ex0u5et"
+path="res://.godot/imported/keg.gltf-3d41706c68409c27dace1266aedcfcbc.scn"
 
 [deps]
 
-source_file="res://art/models/arena/wall.gltf"
-dest_files=["res://.godot/imported/wall.gltf-1f2dc3ad39ea1991f065f4fa40be8689.scn"]
+source_file="res://art/models/dungeon/keg.gltf"
+dest_files=["res://.godot/imported/keg.gltf-3d41706c68409c27dace1266aedcfcbc.scn"]
 
 [params]
 

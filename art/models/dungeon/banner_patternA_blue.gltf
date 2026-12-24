@@ -15,7 +15,7 @@
     "nodes" : [
         {
             "mesh" : 0,
-            "name" : "wall_broken"
+            "name" : "banner_patternA_blue"
         }
     ],
     "materials" : [
@@ -32,7 +32,7 @@
     ],
     "meshes" : [
         {
-            "name" : "wall_broken",
+            "name" : "banner_patternA_blue",
             "primitives" : [
                 {
                     "attributes" : {
@@ -63,61 +63,61 @@
         {
             "bufferView" : 0,
             "componentType" : 5126,
-            "count" : 1482,
+            "count" : 220,
             "max" : [
-                2,
-                4,
-                0.4999999701976776
+                0.7500076293945312,
+                3.7274699211120605,
+                0.6895275712013245
             ],
             "min" : [
-                -2,
-                0,
-                -0.4999999701976776
+                -0.749992847442627,
+                0.5313930511474609,
+                0.3776381015777588
             ],
             "type" : "VEC3"
         },
         {
             "bufferView" : 1,
             "componentType" : 5126,
-            "count" : 1482,
+            "count" : 220,
             "type" : "VEC2"
         },
         {
             "bufferView" : 2,
             "componentType" : 5126,
-            "count" : 1482,
+            "count" : 220,
             "type" : "VEC3"
         },
         {
             "bufferView" : 3,
             "componentType" : 5123,
-            "count" : 2352,
+            "count" : 330,
             "type" : "SCALAR"
         }
     ],
     "bufferViews" : [
         {
             "buffer" : 0,
-            "byteLength" : 17784,
+            "byteLength" : 2640,
             "byteOffset" : 0,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 11856,
-            "byteOffset" : 17784,
+            "byteLength" : 1760,
+            "byteOffset" : 2640,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 17784,
-            "byteOffset" : 29640,
+            "byteLength" : 2640,
+            "byteOffset" : 4400,
             "target" : 34962
         },
         {
             "buffer" : 0,
-            "byteLength" : 4704,
-            "byteOffset" : 47424,
+            "byteLength" : 660,
+            "byteOffset" : 7040,
             "target" : 34963
         }
     ],
@@ -129,8 +129,8 @@
     ],
     "buffers" : [
         {
-            "byteLength" : 52128,
-            "uri" : "wall_broken.bin"
+            "byteLength" : 7700,
+            "uri" : "banner_patternA_blue.bin"
         }
     ]
 }

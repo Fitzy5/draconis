@@ -11,12 +11,12 @@ paved = true
 stone_color = Color(0.46, 0.46, 0.54, 1)
 low = {
 "pebble": [90, 0.06, 0.16],
-"arena/rubble_half.gltf": [10, 0.25, 0.6]
+"dungeon/rubble_half.gltf": [10, 0.25, 0.6]
 }
-obstacles = Array[String](["arena/rubble_half.gltf", "arena/barrel_large.gltf"])
-wall_model = "arena/wall.gltf"
-wall_broken_model = "arena/wall_broken.gltf"
-post_model = "arena/pillar.gltf"
+obstacles = Array[String](["dungeon/rubble_half.gltf", "dungeon/barrel_large.gltf"])
+wall_model = "dungeon/wall.gltf"
+wall_broken_model = "dungeon/wall_cracked.gltf"
+post_model = "dungeon/pillar.gltf"
 post_height = 3.0
-torch_model = "arena/torch_mounted.gltf"
+torch_model = "dungeon/torch_mounted.gltf"
 torch_color = Color(0.55, 0.75, 1.0, 1)

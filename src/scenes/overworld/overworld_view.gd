@@ -24,6 +24,9 @@ signal base_reached(object_id: int)
 ## The party stopped on a gear chest or a card pedestal (sent when the walk ends, or on a click on the one it
 ## stands on). GameManager takes what it holds (M17-T4).
 signal find_reached(object_id: int)
+## The party stopped on the red castle (sent when the walk ends, or on a click on the castle it stands on).
+## GameManager starts the final battle there when the castle is ready (M17-T5).
+signal castle_reached(object_id: int)
 ## End Day began a new day (sent before state_changed). GameManager restocks the base on it (M12-T3).
 signal day_started(day: int)
 
@@ -41,7 +44,7 @@ const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
 	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
 	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
-	Ids.OBJECT_RED_CASTLE: Vector3(2.4, 2.6, 2.4),
+	Ids.OBJECT_RED_CASTLE: Vector3(3.0, 3.6, 3.0),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
@@ -52,6 +55,7 @@ const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads fr
 const BIG_UNIT_GROWTH := 0.25 ## Extra size per footprint tile, so a dragon reads bigger than a goblin.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
+const BEACON_HEIGHT := 9.0 ## The red light over the castle, seen from far off.
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
 const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
@@ -157,8 +161,43 @@ func _make_castle(entry: Dictionary) -> Node3D:
 	var castle := Node3D.new()
 	castle.name = "RedCastle"
 	castle.add_child(ModelLibrary.object(entry))
-	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.2))
+	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.7))
+	for side: float in [-1.0, 1.0]:
+		var banner := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED)
+		banner.scale = Vector3.ONE * 2.2
+		banner.position = Vector3(1.35 * side, 0.0, 0.9)
+		castle.add_child(banner)
+	castle.add_child(_castle_beacon())
 	return castle
+
+
+## A soft red shaft of light over the castle. It ignores fog, so the goal stands out at any distance.
+func _castle_beacon() -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.45
+	mesh.bottom_radius = 0.2
+	mesh.height = BEACON_HEIGHT
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	var material := _preview_material(Color(1.0, 0.12, 0.06, 0.45))
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.disable_fog = true
+	mesh.material = material
+	var beacon := MeshInstance3D.new()
+	beacon.name = "Beacon"
+	beacon.mesh = mesh
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.position.y = 1.6 + BEACON_HEIGHT * 0.5
+	return beacon
+
+
+## The region the party marker is in right now (it lags behind the state while walking), and its name. Empty on a
+## map without regions.
+func get_marker_region_name() -> String:
+	if state == null or _party_marker == null:
+		return ""
+	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
+	return state.region_names.get(state.region_at(tile), "")
 
 
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.
@@ -229,6 +268,7 @@ func play_events(events: Array[Dictionary]) -> void:
 	var reached_entrance := -1
 	var reached_base := -1
 	var reached_find := -1
+	var reached_castle := -1
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_PARTY_MOVED:
@@ -244,6 +284,8 @@ func play_events(events: Array[Dictionary]) -> void:
 					reached_base = event["object_id"]
 				elif event["object_type"] in [Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP]:
 					reached_find = event["object_id"]
+				elif event["object_type"] == Ids.OBJECT_RED_CASTLE:
+					reached_castle = event["object_id"]
 	var points := _ground_points(path)
 	if points.size() >= 2:
 		_move_tween = create_tween()
@@ -273,6 +315,11 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.finished.connect(func() -> void:
 				_arriving = false
 				find_reached.emit(reached_find))
+		if reached_castle != -1:
+			_arriving = true
+			_move_tween.finished.connect(func() -> void:
+				_arriving = false
+				castle_reached.emit(reached_castle))
 	refresh_objects()
 	state_changed.emit()
 
