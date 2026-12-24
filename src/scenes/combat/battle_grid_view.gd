@@ -35,6 +35,12 @@ const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
+const HEAL_COLOR := Color(0.4, 1.0, 0.45)
+const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
+const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
+const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
+const PROJECTILE_COLOR := Color(1.0, 0.92, 0.55)
+const PROJECTILE_SECONDS := 0.35
 const STEP_SECONDS := 0.14 ## How long a unit takes to walk one tile.
 const FLOAT_RISE := 1.5
 const FLOAT_SECONDS := 1.1
@@ -124,6 +130,65 @@ func sync_units() -> void:
 		var badge := node.get_node_or_null("Visual/Badge") as Label3D
 		if badge != null:
 			badge.text = str(stack.count)
+		var shots := node.get_node_or_null("Visual/Shots") as Label3D
+		if shots != null:
+			shots.text = shots_text(stack)
+
+
+static func shots_text(stack: StackState) -> String:
+	return "%d shots" % stack.shots_left if stack.shots_left > 0 else "no shots"
+
+
+## Overlays while a card or ability is aimed: the units that may be picked, the square of an area (`centre`,
+## `area_size`; none when centre is off the grid) and the units it would hit. Replaces earlier overlays.
+func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE, area_size := 0) -> void:
+	clear_highlights()
+	for unit_id in valid:
+		if not hit.has(unit_id):
+			_add_unit_highlight("Valid_%d" % unit_id, state.stacks[unit_id], VALID_COLOR)
+	if centre != BattleCards.NO_TILE:
+		@warning_ignore("integer_division")
+		var corner := centre - Vector2i.ONE * (area_size / 2)
+		for y in area_size:
+			for x in area_size:
+				var tile := corner + Vector2i(x, y)
+				if state.grid.in_bounds(tile):
+					_add_highlight("Area_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, AREA_COLOR, 0.02)
+	for unit_id in hit:
+		_add_unit_highlight("Hit_%d" % unit_id, state.stacks[unit_id], HIT_COLOR)
+
+
+## A shot flying from one unit to another. It only shows: the damage is already dealt.
+func fire_projectile(from_id: int, to_id: int) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = "Projectile_%d_%d" % [from_id, _effects_root.get_child_count()]
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.22
+	mesh.height = 0.44
+	node.mesh = mesh
+	var material := _flat_material(PROJECTILE_COLOR)
+	node.material_override = material
+	_effects_root.add_child(node)
+	var from := _chest(from_id)
+	var to := _chest(to_id)
+	node.position = from
+	var rise := 0.18 * from.distance_to(to)
+	var tween := node.create_tween()
+	tween.tween_method(func(t: float) -> void:
+		node.position = from.lerp(to, t) + Vector3(0.0, sin(t * PI) * rise, 0.0), 0.0, 1.0, PROJECTILE_SECONDS)
+	tween.tween_callback(node.queue_free)
+	return node
+
+
+func _chest(unit_id: int) -> Vector3:
+	var stack: StackState = state.stacks[unit_id]
+	return footprint_center(stack.anchor, stack.type.size) \
+		+ Vector3(0.0, capsule_diameter(stack.type.size) * CAPSULE_ASPECT * 0.65, 0.0)
+
+
+func _add_unit_highlight(node_name: String, stack: StackState, color: Color) -> void:
+	_add_highlight(node_name, footprint_center(stack.anchor, stack.type.size), 0.96 * stack.type.size * TILE,
+		color, 0.04)
 
 
 func is_animating() -> bool:
@@ -320,6 +385,11 @@ func _build_units() -> void:
 			var corner := size * TILE * 0.5 - 0.35
 			badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55, corner)
 			visual.add_child(badge)
+
+		if stack.type.is_ranged():
+			var shots := _label("Shots", shots_text(stack), 56, PROJECTILE_COLOR)
+			shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
+			visual.add_child(shots)
 
 		_units_root.add_child(node)
 		unit_nodes[unit_id] = node

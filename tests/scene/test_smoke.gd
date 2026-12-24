@@ -2,8 +2,9 @@ extends GutTest
 ## M8-T2 end-to-end smoke test: one run through the whole game loop, the way a player gets there, through
 ## the real scenes (GameManager, SceneRouter, PauseMenu; scenes go under a test node):
 ##   main menu New Game -> move the party (two clicks) -> walk into the nearest enemy group, days ending on
-##   the HUD button as needed -> the battle is auto-played (every hero turn: one card if one can be played,
-##   then the EnemyAI's choice for that hero sent as the player's clicks; enemy turns are the view's own AI)
+##   the HUD button as needed -> deploy and Fight -> the battle is auto-played (on the commander's turn every
+##   card BattleAI would play is clicked in the hand, then BattleAI's choice for the active unit is sent as the
+##   player's clicks and keys; enemy turns are the view's own AI)
 ##   -> Continue -> walk onto the dungeon entrance -> walk (real physics) down the corridor into the Pillar
 ##   Room enemies -> transition -> dungeon battle auto-played -> Continue -> walk back onto the exit ->
 ##   overworld -> Esc, Save to slot 1 -> move and end the day -> Esc, Load slot 1 -> the game equals what
@@ -16,7 +17,9 @@ const TEST_SAVE_DIR := "user://test_saves_m8_t2"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
 const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
-const MAX_BATTLE_ROUNDS := 50
+const MAX_PLAYER_TURNS := 600
+
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 
 var _host: Node
 var _cards_played := 0
@@ -115,83 +118,93 @@ func _dungeon_entrance() -> int:
 
 # --- battles -----------------------------------------------------------------------------------------------
 
-## Waits until a hero can take orders or the battle is over (the view plays enemy turns itself).
-func _wait_for_hero_or_end(view: CombatView) -> void:
+## Waits until the player can give orders or the battle is over (the view plays enemy turns itself).
+func _wait_for_player_or_end(view: BattleView) -> void:
 	await wait_until(func() -> bool:
-		return view.state.is_over() or view.mouse_input.active_hero() != null, 5.0, "hero turn or battle end")
+		return view.state.is_battle_over or view.battle_input.ready_unit() != null, 10.0, "player turn or battle end")
 
 
-## Plays a battle to its end the way a player would: on each hero turn, one playable card (first card,
-## first target the input offers), then the EnemyAI's plan for that hero sent as clicks and keys through
-## CombatInput. Returns when the result screen shows.
-func _auto_play(view: CombatView) -> void:
+## Deploys, fights and plays the battle to its end the way a player would. Returns when the result shows.
+func _auto_play() -> BattleView:
+	var deployment := SceneRouter.current as DeploymentView
+	await _settle()
+	assert_not_null(ForceBattle.fight(deployment), "Fight begins the battle")
+	await _settle()
+	var view := SceneRouter.current as BattleView
 	var state := view.state
 	var guard := 0
-	while not state.is_over():
+	while not state.is_battle_over:
 		guard += 1
-		assert_lt(guard, MAX_BATTLE_ROUNDS * 12, "battle should end")
-		if guard >= MAX_BATTLE_ROUNDS * 12:
-			return
-		await _wait_for_hero_or_end(view)
-		if state.is_over():
+		assert_lt(guard, MAX_PLAYER_TURNS, "battle should end")
+		if guard >= MAX_PLAYER_TURNS:
+			return view
+		await _wait_for_player_or_end(view)
+		if state.is_battle_over:
 			break
-		var hero := view.mouse_input.active_hero()
-		_play_one_card(view)
-		if state.is_over() or state.get_active_unit() != hero:
-			continue # the card won the battle
-		var actions := EnemyAI.choose_actions(state, hero.unit_id)
-		assert_false(actions.is_empty(), "the AI has a plan for %s" % hero.data.display_name)
-		for action in actions:
-			var sent := false
-			match action.type:
-				CombatAction.MOVE:
-					sent = view.mouse_input.click_tile(action.tile)
-				CombatAction.ATTACK:
-					sent = view.mouse_input.click_tile(state.units[action.target_id].grid_pos)
-				CombatAction.DEFEND, CombatAction.WAIT:
-					sent = view.mouse_input.end_turn_with(action.type)
-			assert_true(sent, "%s: %s accepted" % [hero.data.display_name, action.type])
-			if not sent:
-				return
+		_play_cards(view)
+		if state.is_battle_over:
+			break
+		var unit := state.get_active_stack()
+		for action in BattleAI.choose_actions(state, unit.unit_id):
+			await wait_until(func() -> bool: return not view.grid_view.is_animating(), 5.0, "walk done")
+			assert_true(_send(view, action), "%s: %s accepted" % [unit.type.display_name, action.type])
 			_hero_actions += 1
-			await _settle()
-			await wait_until(func() -> bool: return not view.is_busy(), 5.0, "walk done")
-		if not state.is_over() and state.get_active_unit() == hero:
-			# A plan of only a move leaves the turn open: end it as the player would.
-			view.mouse_input.end_turn_with(CombatAction.WAIT)
-			await _settle()
-	await wait_until(func() -> bool: return view.result_panel.visible, 5.0, "result screen opens")
+		await _settle()
+	await wait_until(func() -> bool: return view.auto_panel.visible, 5.0, "result screen opens")
+	return view
 
 
-func _play_one_card(view: CombatView) -> void:
+func _play_cards(view: BattleView) -> void:
 	var state := view.state
-	if state.deck == null:
-		return
-	var playable := state.get_playable_cards()
-	if playable.is_empty():
-		return
-	var before := state.deck.hand.size()
-	var instance_id: int = playable[0]
-	view.mouse_input.select_card(instance_id)
-	if view.mouse_input.selected_card == instance_id:
-		var targets := view.mouse_input.card_targets()
-		assert_false(targets.is_empty(), "a playable card has a target")
-		if targets.is_empty() or not view.mouse_input.target_card(targets[0]):
-			view.mouse_input.cancel_card()
+	for i in 20:
+		var card := BattleAI.choose_card(state)
+		if card.is_empty():
 			return
-	if not state.deck.hand.has(instance_id) or state.deck.hand.size() != before:
+		var instance_id: int = card["instance_id"]
+		var button := view.battle_hand.get_card_button(instance_id)
+		if button == null:
+			view.battle_hand.refresh()
+			button = view.battle_hand.get_card_button(instance_id)
+		button.pressed.emit()
+		if view.battle_hand.selected == instance_id:
+			if state.deck.get_card(instance_id).needs_tile_choice():
+				view.battle_input.tile_picked.emit(card["target_tile"])
+			else:
+				view.battle_input.unit_picked.emit(card["target_id"])
+		assert_false(state.deck.hand.has(instance_id), "the card was played")
 		_cards_played += 1
 
 
-## Auto-plays the battle on screen, checks the heroes won, presses Continue, and returns the rewards.
-func _win_battle(view: CombatView) -> BattleRewards:
-	await _auto_play(view)
+## One order, given the way the player gives it.
+func _send(view: BattleView, action: CombatAction) -> bool:
+	var input := view.battle_input
+	match action.type:
+		CombatAction.MOVE:
+			var size := view.state.get_active_stack().type.size
+			return input.click_point(BattleGridView.footprint_center(action.tile, size))
+		CombatAction.ATTACK:
+			return input.click_unit(action.target_id)
+		CombatAction.ABILITY:
+			var turn := view.state.active_unit_id
+			view.abilities.press(action.ability_id)
+			if view.abilities.selected == action.ability_id:
+				if input.picking_tile:
+					input.tile_picked.emit(action.tile)
+				else:
+					input.unit_picked.emit(action.target_id)
+			return view.state.is_battle_over or view.state.active_unit_id != turn
+	return input.end_turn_with(action.type)
+
+
+## Auto-plays the battle on screen, checks the player won, presses Continue, and returns the gold won.
+func _win_battle() -> int:
+	var view := await _auto_play()
 	var result := view.state.get_result()
-	assert_eq(result.outcome, Ids.SIDE_HERO, "the heroes win (seed %d)" % SEED)
-	var rewards := view.result_panel.rewards
-	view.result_panel.continue_button.pressed.emit()
+	assert_eq(result.outcome, Ids.SIDE_HERO, "the player wins (seed %d)" % SEED)
+	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
+	view.auto_panel.ok_button.pressed.emit()
 	await _settle()
-	return rewards
+	return gold
 
 
 # --- the run -----------------------------------------------------------------------------------------------
@@ -232,15 +245,13 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var group_pos := game.overworld.get_object_pos(group)
 	var gold_before := game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_true(await _travel_to(group_tile), "walked to the enemy group")
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 6.0, "overworld battle opens")
-	var battle := SceneRouter.current as CombatView
-	assert_eq(battle.state.arena, Ids.ARENA_OVERWORLD)
-	var rewards := await _win_battle(battle)
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 6.0, "overworld battle opens")
+	var gold := await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
 	assert_false(game.overworld.objects.has(group), "the group is gone")
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + rewards.gold, "gold looted")
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
 	assert_gt(game.collection.size(), 10, "cards looted")
 	assert_false(game.is_party_wiped())
 
@@ -251,10 +262,10 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	for i in MAX_ROADBLOCKS:
 		assert_true(await _travel_to(entrance_tile), "walked toward the dungeon entrance")
 		await wait_until(func() -> bool:
-			return SceneRouter.current is CombatView or SceneRouter.current is DungeonView, 30.0, "arrived")
-		if not SceneRouter.current is CombatView:
+			return SceneRouter.current is DeploymentView or SceneRouter.current is DungeonView, 30.0, "arrived")
+		if not SceneRouter.current is DeploymentView:
 			break
-		await _win_battle(SceneRouter.current as CombatView)
+		await _win_battle()
 		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
@@ -264,11 +275,9 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	dungeon.player.scripted_move = Vector2(0.0, 1.0)
 	await wait_until(func() -> bool: return dungeon.is_fighting(), 15.0, "enemies touched")
 	dungeon.player.scripted_move = Vector2.ZERO
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "dungeon battle opens")
-	battle = SceneRouter.current as CombatView
-	assert_eq(battle.state.arena, Ids.ARENA_DUNGEON)
-	assert_eq(Vector2i(battle.state.grid.width, battle.state.grid.height), Vector2i(6, 5))
-	await _win_battle(battle)
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 3.0, "dungeon battle opens")
+	assert_eq(game.pending_encounter, {}, "not begun before Fight")
+	await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back in the dungeon")
 	dungeon = SceneRouter.current as DungeonView
 	assert_true(game.dungeon.is_encounter_defeated(PILLAR), "Pillar Room cleared")

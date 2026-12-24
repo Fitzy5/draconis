@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-description = "+1 MOV to all allies this round. Overworld only."
+description = "+1 MOV to all allies for 2 of their turns. Overworld only."
 cost = 2
 rarity = &"uncommon"
 effect = &"modify_stat"

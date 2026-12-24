@@ -39,11 +39,17 @@ func ask(p_win: float) -> void:
 
 ## Shows the outcome of AutoCombat.resolve() on `battle`: one line per unit of the army that was alive.
 func show_result(battle: BattleState, result: AutoCombat.Result) -> void:
+	show_outcome(battle, result, "Your losses (the chance to win was %s):" % odds_text(result.p_win))
+
+
+## The same screen for any finished battle, with its own line above the losses (BattleView uses it for a
+## battle played to the end, M11-T4). Does not open the panel.
+func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) -> void:
 	_resolved = true
 	closable = false
 	close_button.hide()
 	headline_label.text = WIN_TEXT if result.player_won else DEFEAT_TEXT
-	note_label.text = "Your losses (the chance to win was %s):" % odds_text(result.p_win)
+	note_label.text = note
 	_clear_losses()
 	var unit_ids := result.losses.keys()
 	unit_ids.sort()

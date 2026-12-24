@@ -3,7 +3,7 @@ extends GutTest
 ## SceneRouter (scenes go under a test node). Esc is sent as a real key event through the viewport; menu
 ## buttons are pressed by emitting their `pressed` signal. Saves go to a test folder, never the real one.
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const SEED := 4242
 const TEST_SAVE_DIR := "user://test_saves_m7_t2"
 
@@ -282,8 +282,12 @@ func test_saving_is_disabled_during_combat() -> void:
 			break
 	world.place_party(world.objects[group]["tile"])
 	view.show_state(world)
-	assert_not_null(GameManager.start_overworld_battle(group))
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
+	var deployment := GameManager.start_overworld_battle(group)
+	assert_not_null(deployment)
+	await _settle()
+	assert_false(GameManager.can_save(), "no saving on the deployment screen")
+	assert_not_null(ForceBattle.fight(deployment))
+	await wait_until(func() -> bool: return SceneRouter.current is BattleView, 3.0, "combat opens")
 	await _settle()
 	assert_false(GameManager.can_save())
 	assert_eq(GameManager.save_game(1), ERR_BUSY, "GameManager refuses too")
@@ -313,14 +317,14 @@ func test_loading_during_combat_drops_the_battle() -> void:
 			break
 	world.place_party(world.objects[group]["tile"])
 	view.show_state(world)
-	GameManager.start_overworld_battle(group)
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
+	ForceBattle.fight(GameManager.start_overworld_battle(group))
+	await wait_until(func() -> bool: return SceneRouter.current is BattleView, 3.0, "combat opens")
 	await _settle()
 	await _press_escape()
 	PauseMenu.load_button.pressed.emit()
 	_slots().get_slot_button(1).pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
-	assert_null(GameManager.combat, "battle dropped")
+	assert_null(GameManager.battle, "battle dropped")
 	assert_false(GameManager.game.is_battle_pending())
 	assert_eq(GameManager.game.overworld.party_tile, saved_tile)
 	assert_true(GameManager.game.overworld.objects.has(group), "the group is still on the map")

@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"battle_cry"
 display_name = "Battle Cry"
-description = "+3 ATK to an ally for 2 rounds (this round and the next). Overworld only."
+description = "+4 ATK to an ally for 3 of its turns. Overworld only."
 cost = 1
 rarity = &"common"
 effect = &"modify_stat"

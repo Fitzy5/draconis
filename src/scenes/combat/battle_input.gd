@@ -3,26 +3,35 @@ extends Node
 ## Mouse and key input for a v2 battle (M11-T1). It only reads BattleState through its queries and sends
 ## CombatAction objects to apply_action(); rules stay in BattleState.
 ##
-## Until the enemy AI (BattleAI) is connected here (M11-T4), whoever is at the mouse plays both sides: every turn,
-## blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
+## Orders go to the active unit, except while BattleView plays it with BattleAI (the enemies in the game). In
+## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
 ## the click), left click a red enemy to attack it, Space waits, F defends.
-## While a card is being aimed (`picking`), the mouse names a unit instead: left click picks it, right click
-## cancels.
+## While a card or ability is being aimed, the mouse names a unit (`picking`) or a tile (`picking_tile`, area
+## cards) instead: left click picks it, right click cancels.
 
 signal message(text: String) ## Short feedback line for the hint bar.
 
 signal unit_hovered(unit_id: int) ## While picking: the unit under the mouse, or BattleGridView.NO_UNIT.
 signal unit_picked(unit_id: int)
 signal pick_cancelled
+signal tile_hovered(tile: Vector2i) ## While picking a tile: the one under the mouse, or BattleCards.NO_TILE.
+signal tile_picked(tile: Vector2i)
+## The mouse rests on an enemy the active shooter could shoot (NO_UNIT when it leaves).
+signal shot_aimed(unit_id: int, screen_position: Vector2)
 
 const NO_SPOT := Vector2i(-1, -1)
 
 var view: BattleView
-var picking := false: ## A card is waiting for its target.
+var picking := false: ## A card or ability is waiting for its target unit.
 	set(value):
 		picking = value
 		_picked_hover = BattleGridView.NO_UNIT
+var picking_tile := false: ## An area card or ability is waiting for its centre.
+	set(value):
+		picking_tile = value
+		_tile_hover = BattleCards.NO_TILE
+var _tile_hover := BattleCards.NO_TILE
 var _picked_hover := BattleGridView.NO_UNIT
 var _hovered := NO_SPOT ## Hovered move destination (an anchor).
 
@@ -30,15 +39,17 @@ var _hovered := NO_SPOT ## Hovered move destination (an anchor).
 func _unhandled_input(event: InputEvent) -> void:
 	if view == null or view.state == null or view.auto_panel.visible:
 		return
-	if picking and event is InputEventMouse:
+	if (picking or picking_tile) and event is InputEventMouse:
 		_pick_input(event)
 		return
-	if picking and event is InputEventKey and event.pressed and event.physical_keycode in [KEY_SPACE, KEY_F]:
+	if (picking or picking_tile) and event is InputEventKey and event.pressed \
+			and event.physical_keycode in [KEY_SPACE, KEY_F]:
 		pick_cancelled.emit()
 	if event is InputEventMouseMotion:
 		var point: Variant = view.ground_point(event.position)
 		if point != null:
 			hover_point(point)
+		aim_shot(event.position)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if click_screen(event.position):
 			get_viewport().set_input_as_handled()
@@ -65,25 +76,53 @@ func pointed_unit(screen_position: Vector2) -> int:
 
 
 func _pick_input(event: InputEventMouse) -> void:
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion and picking_tile:
+		var tile := pointed_tile(event.position)
+		if tile != _tile_hover:
+			_tile_hover = tile
+			tile_hovered.emit(tile)
+	elif event is InputEventMouseMotion:
 		var unit_id := pointed_unit(event.position)
 		if unit_id != _picked_hover:
 			_picked_hover = unit_id
 			unit_hovered.emit(unit_id)
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			var unit_id := pointed_unit(event.position)
-			if unit_id != BattleGridView.NO_UNIT:
-				unit_picked.emit(unit_id)
+			if picking_tile:
+				var tile := pointed_tile(event.position)
+				if tile != BattleCards.NO_TILE:
+					tile_picked.emit(tile)
+			else:
+				var unit_id := pointed_unit(event.position)
+				if unit_id != BattleGridView.NO_UNIT:
+					unit_picked.emit(unit_id)
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			pick_cancelled.emit()
 			get_viewport().set_input_as_handled()
 
 
-## The unit that can take orders now: the active one, while nothing is animating. Otherwise null.
+## The tile under a screen position, or BattleCards.NO_TILE off the grid.
+func pointed_tile(screen_position: Vector2) -> Vector2i:
+	var point: Variant = view.ground_point(screen_position)
+	return BattleCards.NO_TILE if point == null else BattleGridView.world_to_tile(point)
+
+
+## Reports the enemy under the mouse when the active unit would shoot it, so the cursor can say how hard.
+func aim_shot(screen_position: Vector2) -> void:
+	var unit := ready_unit()
+	var unit_id := BattleGridView.NO_UNIT
+	if unit != null and unit.can_shoot():
+		var pointed := pointed_unit(screen_position)
+		if view.state.get_attack_targets(unit.unit_id).has(pointed):
+			unit_id = pointed
+	shot_aimed.emit(unit_id, screen_position)
+
+
+## The unit that can take orders now: the active one, while nothing is animating and it is not the computer's.
+## Otherwise null.
 func ready_unit() -> StackState:
-	if view.state == null or view.state.is_battle_over or view.grid_view.is_animating():
+	if view.state == null or view.state.is_battle_over or view.grid_view.is_animating() or view.is_ai_turn():
 		return null
 	return view.state.get_active_stack()
 
@@ -161,6 +200,8 @@ func hover_point(point: Vector3) -> void:
 func refresh() -> void:
 	if view == null or view.state == null:
 		return
+	if picking or picking_tile:
+		return # the card being aimed draws its own overlays
 	var state := view.state
 	var unit := ready_unit()
 	if unit == null:

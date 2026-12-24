@@ -2,10 +2,10 @@ extends GutTest
 ## M5-T4 scene test: the whole overworld -> combat -> overworld handoff through GameManager and
 ## SceneRouter (scenes go under a test node instead of replacing the running scene).
 ## The party is put next to an enemy group, walks into it with the overworld's own two clicks, the combat
-## scene opens with that group and the party's HP, the battle is forced to an end
-## (tests/fixtures/force_battle.gd), Continue is pressed on the result screen, and the game is checked.
+## The deployment screen opens with that group's army; Fight opens the v2 battle (M11-T4), which is forced to
+## an end (tests/fixtures/force_battle_v2.gd), Continue is pressed on the result, and the game is checked.
 
-const ForceBattle := preload("res://tests/fixtures/force_battle.gd")
+const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const SEED := 99
 const TEST_SAVE_DIR := "user://test_saves_m5_t4_empty" ## Never written: "no save yet" on game over.
 
@@ -50,8 +50,9 @@ func _stand_next_to_a_group(view: OverworldView) -> int:
 	return -1
 
 
-## Opens the overworld, walks into a group, waits for the battle. Returns [group id, group tile, combat view].
-func _walk_into_battle() -> Array:
+## Opens the overworld, walks into a group, waits for the deployment screen.
+## Returns [group id, group tile, deployment view].
+func _walk_into_a_group() -> Array:
 	GameManager.new_game(SEED)
 	var overworld := SceneRouter.go_to_overworld()
 	assert_same(overworld.state, GameManager.game.overworld, "overworld shows the game")
@@ -60,82 +61,110 @@ func _walk_into_battle() -> Array:
 	overworld.mouse_input.click_tile(group_tile) # preview
 	overworld.mouse_input.click_tile(group_tile) # move
 	assert_eq(GameManager.game.overworld.party_tile, group_tile, "party walked onto the group")
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
+	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 3.0, "deployment opens")
 	return [group, group_tile, SceneRouter.current]
 
 
-func test_walking_into_a_group_opens_combat_with_that_group_and_party_hp() -> void:
-	GameManager.new_game(SEED)
-	GameManager.game.party[0].take_damage(11)
-	GameManager.game.party[3].take_damage(GameManager.game.party[3].current_hp) # down before the battle
+## Presses Fight and returns the battle screen, with the computer's turns left to the test.
+func _fight(deployment: DeploymentView) -> BattleView:
+	assert_not_null(ForceBattle.fight(deployment), "battle starts")
+	await wait_process_frames(2)
+	var view := SceneRouter.current as BattleView
+	assert_not_null(view, "battle opens")
+	assert_true(view.play_enemies, "the game's battles have the enemy AI")
+	view.play_enemies = false
+	return view
+
+
+func _continue_after_result(view: BattleView) -> void:
+	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
+	view.auto_panel.ok_button.pressed.emit()
+
+
+func test_walking_into_a_group_deploys_against_that_group_then_fights_it() -> void:
+	var walked: Array = await _walk_into_a_group()
+	var group: int = walked[0]
+	var deployment: DeploymentView = walked[2]
 	var game := GameManager.game
-	var overworld := SceneRouter.go_to_overworld()
-	var group := _stand_next_to_a_group(overworld)
-	var enemies := game.get_enemy_group(group)
-	var tile: Vector2i = game.overworld.objects[group]["tile"]
-	overworld.mouse_input.click_tile(tile)
-	overworld.mouse_input.click_tile(tile)
-	assert_eq(SceneRouter.current, overworld, "the battle waits for the walk")
-	await wait_until(func() -> bool: return SceneRouter.current is CombatView, 3.0, "combat opens")
-	var view := SceneRouter.current as CombatView
-	assert_not_null(view)
-	assert_false(is_instance_valid(overworld) and overworld.is_inside_tree(), "overworld left the tree")
-	var combat := view.state
-	assert_same(combat, GameManager.combat)
-	assert_eq(combat.arena, Ids.ARENA_OVERWORLD)
-	assert_eq(Vector2i(combat.grid.width, combat.grid.height), Vector2i(10, 8), "overworld arena 10x8")
-	var enemy_ids: Array[StringName] = []
-	for unit in combat.get_units_on_side(Ids.SIDE_ENEMY, true):
-		enemy_ids.append(unit.data.id)
-	assert_eq(enemy_ids, enemies, "the group's enemies")
-	assert_eq(combat.get_units_on_side(Ids.SIDE_HERO, true).size(), 6)
+	var expected := game.get_enemy_army(group)
+	assert_eq(deployment.enemy_ids, expected, "the group's army")
+	assert_gt(expected.size(), game.get_enemy_group(group).size(), "the v2 army, not the v1 list")
+	assert_true(GameManager.is_fighting())
+	assert_null(GameManager.battle, "nothing begun yet")
+	assert_true(game.pending_encounter.is_empty())
+	var view := await _fight(deployment)
+	var battle := view.state
+	assert_same(battle, GameManager.battle)
+	assert_eq(battle.arena, Ids.ARENA_OVERWORLD)
+	assert_eq(Vector2i(battle.grid.width, battle.grid.height), Vector2i(16, 13))
+	var enemies := 0
+	for stack in battle.get_stacks_on_side(Ids.SIDE_ENEMY, true):
+		enemies += stack.start_count
+	assert_eq(enemies, expected.size())
+	assert_not_null(battle.deck, "the commander's cards are in the battle")
 	assert_eq(game.pending_encounter, {"source": GameState.SOURCE_OVERWORLD, "id": group})
-	# HP at the start of the battle (read from the log-free copy: no hero has been hit before round 1)
-	assert_true(combat.units[4].is_down, "down hero stays down")
-	assert_true(combat.units[1].current_hp <= game.party[0].get_max_hp() - 11, "hurt hero comes in hurt")
 
 
 func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
-	var walked: Array = await _walk_into_battle()
+	var walked: Array = await _walk_into_a_group()
 	var group: int = walked[0]
 	var group_tile: Vector2i = walked[1]
-	var view: CombatView = walked[2]
 	var game := GameManager.game
 	var gold_before := game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	var objects_before := game.overworld.objects.size()
-	var combat := view.state
-	ForceBattle.win(combat, {2: 4})
-	await wait_until(func() -> bool: return view.result_panel.visible, 3.0, "result screen opens")
-	var end_hp: Dictionary[int, int] = combat.get_result().hero_hp.duplicate()
-	var rewards := view.result_panel.rewards
-	view.result_panel.continue_button.pressed.emit()
+	var view := await _fight(walked[2])
+	var battle := view.state
+	ForceBattle.win(battle)
+	var result := battle.get_result()
+	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
+	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
+	assert_eq(view.auto_panel.headline_label.text, AutoPanel.WIN_TEXT)
+	assert_string_contains(view.auto_panel.note_label.text, "Gold +%d" % gold)
+	view.auto_panel.ok_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back to the overworld")
 	var overworld := SceneRouter.current as OverworldView
 	assert_same(overworld.state, game.overworld)
-	assert_null(GameManager.combat, "battle over")
+	assert_false(GameManager.is_fighting(), "battle over")
 	assert_true(game.pending_encounter.is_empty())
 	assert_eq(game.overworld.party_tile, group_tile, "same spot")
 	assert_false(game.overworld.objects.has(group), "group gone")
 	assert_eq(game.overworld.objects.size(), objects_before - 1)
 	assert_eq(overworld.get_node("Objects").get_child_count(), game.overworld.objects.size(), "no box drawn for it")
-	for hero in game.party:
-		assert_eq(hero.current_hp, end_hp[hero.unit_id], "hero %d HP carried over" % hero.unit_id)
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + rewards.gold, "gold added")
-	assert_gt(rewards.gold, 0)
+	for type_id: StringName in result.counts_left:
+		var stack: StackState = game.army.find_stack(type_id)
+		assert_eq(stack.count if stack != null else 0, result.counts_left[type_id], "%s losses kept" % type_id)
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold added")
+	assert_gt(gold, 0)
 	assert_between(game.collection.size(), 11, 12, "1 to 2 loot cards")
 	var message: String = overworld.hud.message_label.text
-	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % rewards.gold)
-	assert_string_contains(overworld.hud.party_label.text, "%d / %d" % [game.party[1].current_hp, game.party[1].get_max_hp()])
+	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % gold)
+	assert_string_contains(message, "XP")
+
+
+func test_auto_on_the_deployment_screen_settles_the_battle_in_the_game() -> void:
+	var walked: Array = await _walk_into_a_group()
+	var group: int = walked[0]
+	var deployment: DeploymentView = walked[2]
+	ForceBattle.deploy(deployment)
+	deployment.open_auto()
+	deployment.resolve_auto()
+	assert_true(GameManager.is_fighting(), "until the result is read")
+	assert_false(GameManager.can_save())
+	var won := deployment.auto_panel.headline_label.text == AutoPanel.WIN_TEXT
+	deployment.auto_panel.ok_button.pressed.emit()
+	await wait_until(func() -> bool: return not SceneRouter.current is DeploymentView, 3.0, "leaves")
+	assert_false(GameManager.is_fighting())
+	assert_true(GameManager.game.pending_encounter.is_empty())
+	assert_eq(GameManager.game.overworld.objects.has(group), not won)
 
 
 func test_forced_defeat_goes_to_game_over_then_main_menu() -> void:
-	var walked: Array = await _walk_into_battle()
+	var walked: Array = await _walk_into_a_group()
 	var group: int = walked[0]
-	var view: CombatView = walked[2]
 	var game := GameManager.game
+	var view := await _fight(walked[2])
 	ForceBattle.lose(view.state)
-	await wait_until(func() -> bool: return view.result_panel.visible, 3.0, "result screen opens")
-	view.result_panel.continue_button.pressed.emit()
+	await _continue_after_result(view)
 	await wait_until(func() -> bool: return SceneRouter.current != null and SceneRouter.current.name == &"GameOver",
 		3.0, "game over screen")
 	assert_true(game.is_party_wiped())
