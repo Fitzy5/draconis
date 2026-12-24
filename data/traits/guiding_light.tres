@@ -8,5 +8,5 @@ id = &"guiding_light"
 display_name = "Guiding Light"
 description = "At the start of the Cleric's turn the most hurt friend within {radius} tiles heals {amount} HP."
 effect = &"tend"
-amount = 12
-radius = 2
+amount = 18
+radius = 3

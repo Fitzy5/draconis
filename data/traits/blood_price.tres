@@ -8,4 +8,4 @@ id = &"blood_price"
 display_name = "Blood Price"
 description = "Heals itself for {amount}% of the damage it does."
 effect = &"drain"
-amount = 25
+amount = 10

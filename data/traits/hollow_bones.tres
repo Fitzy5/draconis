@@ -8,5 +8,5 @@ id = &"hollow_bones"
 display_name = "Hollow Bones"
 description = "Shots do {amount}% less damage to it."
 effect = &"armor"
-amount = 20
+amount = 10
 against_shots = true

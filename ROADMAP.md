@@ -1933,6 +1933,58 @@ the starting spells with one champion.
 
 ---
 
+## 4g. Special traits (M25)
+
+> Asked for by camilo on 2026-12-24: every unit has a special trait, for example a passive like a defense aura for the units
+> right next to a footman, or wolves that multiply every few turns. The traits below are **[PROPOSAL]**; names and numbers are
+> `[PLACEHOLDER]` in `data/traits/`.
+
+- Every unit type has one, for both sides: army units, enemies, champions and the commander.
+- It comes on top of what a unit already had (flying, the Hydra's sweep, the Wolf's split, abilities).
+- "Friends" are the living units on the same side, the unit itself not counted. "Right next to" includes corners.
+- The same aura from two units counts once. A unit's own attack sets off its trait; striking back does not, but damage bonuses
+  and armor count then too.
+- New wolves only last for the battle: no XP, gold or creatures afterwards. The two halves of a split pack each keep growing.
+- Auto combat and threat labels go by power, which does not count the special traits yet (M19-T1).
+
+| Unit | Trait | What it does |
+|---|---|---|
+| Commander | Rallying Presence | Friends within 3 tiles get +2 ATK. |
+| Knight | Heavy Plate | Melee hits do 20% less damage to them. |
+| Archer | Eagle Eye | Shots do full damage at any distance. |
+| Mage | Melting Fire | Attacks melt armor: -2 DEF for 2 turns. |
+| Cleric | Guiding Light | At the start of the Cleric's turn the most hurt friend within 3 tiles heals 18 HP. |
+| Rogue | Backstab | +25% damage for each friend next to the target, up to +50%. |
+| Shaman | Numbing Shock | Attacks numb the target: -2 INI for 1 turn. |
+| Swordsman | Shield Line | Friends right next to it get +2 DEF. |
+| Bowman | Pinning Shot | Its attacks slow the target: -1 MOV for 1 turn. |
+| Skirmisher | Running Start | +5% damage for every tile it walked this turn. |
+| Acolyte | Kind Hands | At the start of its turn it heals the most hurt friend right next to it: 1 HP per Acolyte. |
+| Battle Mage | Spreading Fire | Enemies right next to its target take 25% of the damage too. |
+| Storm Shaman | Storm Skin | Whoever hits it in melee takes 20% of that damage back. |
+| Cave Bear | Wounded Rage | The more HP it has lost, the harder it hits: up to +20% damage. |
+| Griffin | Ever Watchful | Strikes back every time it is hit in melee, not just once a turn. |
+| Hydra | Growing Heads | Heals 10% of its full HP at the start of its turn. |
+| Dragon | Dragon Fear | Enemies within 2 tiles have -3 ATK. |
+| Goblin | Gang Up | +5% damage for each friend next to its target, up to +15%. |
+| Skeleton | Hollow Bones | Shots do 10% less damage to it. |
+| Wolf | Growing Pack | Once every 3 turns the pack grows by 10%, up to +30% in one battle. |
+| Cultist | Blood Price | Heals itself for 10% of the damage it does. |
+| Castle Lord | Red Command | Friends within 3 tiles get +2 ATK. |
+
+#### M25: Special traits
+
+- **M25-T1: A special trait for every unit**
+  - Files: `src/core/trait_data.gd`, `src/core/trait_rules.gd`, `src/core/battle_state.gd`, `src/core/damage.gd`,
+    `src/core/stack_state.gd`, `src/core/battle_ai.gd`, `src/core/unit_sheet.gd`, `data/traits/*.tres`, `data/units/*.tres`,
+    battle panels and tooltips, `tests/unit/test_special_traits.gd`
+  - Acceptance: every unit in `data/units` has the trait of the table and it works for both sides; the player can read it in the
+    battle panel, the stat sheet and the tooltips of the army, recruit and deployment screens; the first three fights are still
+    won by a new game's army.
+  - Model: **Opus 5.6 / high**. Deps: M22-T3.
+
+---
+
 ## 5. Later (not in the skeleton)
 
 Final (custom) sound and music, custom art, town and shop, card rewards and deck building,

@@ -8,5 +8,5 @@ id = &"gang_up"
 display_name = "Gang Up"
 description = "+{amount}% damage for each friend next to its target, up to +{limit}%."
 effect = &"gang_up"
-amount = 10
-limit = 30
+amount = 5
+limit = 15

@@ -492,6 +492,14 @@ with none found. The save stays version 2 until M22-T9.
 - Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`. A stack that loses its last
   creature for good returns its item to the bag.
 
+## 8b. Special traits (M25)
+
+ROADMAP 4g. `TraitData` (`trait_data.gd`) is the read-only definition, `UnitTypeData.special`. `TraitRules` (`trait_rules.gd`) is
+stateless and works out hit multipliers, auras, newborn creatures and targets; `BattleState` applies them and `BattleAI` values
+attacks with the same numbers. In a battle, `StackState.auras` holds the auras that reach a unit (modifiers, refreshed on every
+move, fall and split, without events), `born` the newborn creatures (never in a result) and `turns_taken` its turns. What a
+trait does sends `trait_used` and then the usual events; a status has the kind `trait_<id>`, so it stacks with a card's.
+
 ## 9. The hidden skill tree (M23)
 
 The commander's abilities (ROADMAP 4e in the progress tracker): two paths, light (troops) and dark (damage spells and hexes).

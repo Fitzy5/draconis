@@ -8,4 +8,4 @@ id = &"wounded_rage"
 display_name = "Wounded Rage"
 description = "The more HP it has lost, the harder it hits: up to +{amount}% damage."
 effect = &"rage"
-amount = 50
+amount = 20

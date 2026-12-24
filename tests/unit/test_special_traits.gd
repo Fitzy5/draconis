@@ -84,11 +84,11 @@ func test_wolves_multiply_for_the_battle_only() -> void:
 		_run_to(battle, 2)
 		counts.append(pack.count)
 		battle.apply_action(CombatAction.end_turn(2))
-	assert_eq(counts, [10, 10, 12, 12, 12, 14, 14, 14, 16, 16, 16, 16, 16, 16, 16] as Array[int], "+60% at most")
-	pack.take_damage(9 * 3)
+	assert_eq(counts, [10, 10, 11, 11, 11, 12, 12, 12, 13, 13, 13, 13, 13, 13, 13] as Array[int], "+30% at most")
+	pack.take_damage(9 * 2)
 	battle.is_battle_over = true
 	battle.outcome = HERO
-	assert_eq(battle.get_result().counts_left[&"wolf"], 10, "13 left, but only 10 came")
+	assert_eq(battle.get_result().counts_left[&"wolf"], 10, "11 left, but only 10 came")
 
 
 func test_traits_change_the_damage() -> void:
@@ -97,12 +97,12 @@ func test_traits_change_the_damage() -> void:
 		[_stack(&"goblin", 20, ENEMY), _stack(&"skeleton", 10, ENEMY)],
 		{2: Vector2i(5, 5), 3: Vector2i(2, 9), 4: Vector2i(1, 2), 5: Vector2i(6, 5), 6: Vector2i(6, 6)})
 	var units := battle.stacks
-	assert_almost_eq(TraitRules.hit_multiplier(battle, units[5], units[2], false, 0), 1.1, 0.001, "Gang Up")
+	assert_almost_eq(TraitRules.hit_multiplier(battle, units[5], units[2], false, 0), 1.05, 0.001, "Gang Up")
 	assert_almost_eq(TraitRules.hit_multiplier(battle, units[3], units[5], false, 4), 1.2, 0.001, "Running Start")
-	assert_almost_eq(TraitRules.hit_multiplier(battle, units[2], units[6], true, 0), 0.8, 0.001, "Hollow Bones, shot")
+	assert_almost_eq(TraitRules.hit_multiplier(battle, units[2], units[6], true, 0), 0.9, 0.001, "Hollow Bones, shot")
 	assert_almost_eq(TraitRules.hit_multiplier(battle, units[2], units[6], false, 0), 1.0, 0.001, "and struck")
 	units[4].take_damage(45)
-	assert_almost_eq(TraitRules.hit_multiplier(battle, units[4], units[5], false, 0), 1.25, 0.001, "Wounded Rage")
+	assert_almost_eq(TraitRules.hit_multiplier(battle, units[4], units[5], false, 0), 1.1, 0.001, "Wounded Rage")
 
 
 func test_traits_after_an_attack() -> void:

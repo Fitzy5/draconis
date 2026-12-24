@@ -14,6 +14,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `encounters/` | encounter on the road | `EncounterData` |
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
+| `traits/` | special trait of a unit | `TraitData` |
 | `skills/` | ability of the commander's hidden skill tree | `SkillData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
@@ -56,6 +57,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
 | `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
+| `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
 | `ai_profile` | StringName | a label only: `BattleAI` goes by the shots a stack has left | empty or one of the AI profiles |
@@ -318,6 +320,26 @@ Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "H
 every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stamina` (a day), `xp_pct`,
 `gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
 that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
+
+## Special traits: `TraitData` (`data/traits/*.tres`)
+
+The passive each unit type has (ROADMAP 4g), set as `special` in its unit file. `description` is what the player reads:
+`{amount}`, `{limit}`, `{every}`, `{radius}` and `{turns}` are filled in from the fields, without a sign. `effect` is one of
+`Ids.SPECIAL_EFFECTS`; a field an effect does not use must stay 0.
+
+| `effect` | Fields |
+|---|---|
+| `aura` | `amount` points of `stat` (`atk` or `def`) within `radius` tiles; `on_enemies` for enemies instead of friends |
+| `multiply` | `amount`% new creatures every `every` turns, at most `limit`% of the start |
+| `regenerate` | `amount`% of its full HP each turn |
+| `tend` | `amount` HP (`per_creature`: each) for the most hurt friend within `radius` |
+| `hit_status` | the target gets `amount` points of `stat` for `turns` of its turns |
+| `charge` | +`amount`% damage per tile walked |
+| `gang_up` | +`amount`% damage per friend next to the target, at most `limit`% |
+| `rage` | +`amount`% damage times the share of HP it lost |
+| `splash`, `drain`, `thorns` | `amount`% of the damage: to enemies next to the target, back as HP, back to a melee attacker |
+| `armor` | -`amount`% damage from melee hits, or from shots with `against_shots` |
+| `long_shot`, `always_retaliates` | none |
 
 ## Skill tree: `SkillData` (`data/skills/*.tres`)
 
