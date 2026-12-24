@@ -1,6 +1,6 @@
 extends GutTest
 # M10-T8: the card pool of ROADMAP 4b.5. Every card is checked against the table: tier, energy cost and what it
-# does in battle.
+# does in battle. The game gives out only the cards of OBTAINABLE for now (camilo, 2026-12-24).
 
 const ALLY := Ids.TARGET_ALLY
 const ENEMY := Ids.TARGET_ENEMY
@@ -9,10 +9,10 @@ const ALL_ENEMIES := Ids.TARGET_ALL_ENEMIES
 
 # id -> [tier, cost, effect, target, X, turns, stat or damage type, per SP]
 const POOL := {
-	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 4, 3, Ids.STAT_ATK, 0],
-	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 4, 3, Ids.STAT_DEF, 0],
-	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -4, 3, Ids.STAT_ATK, 0],
-	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -4, 3, Ids.STAT_DEF, 0],
+	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 3, Ids.STAT_ATK, 0],
+	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 3, Ids.STAT_DEF, 0],
+	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 3, Ids.STAT_ATK, 0],
+	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 3, Ids.STAT_DEF, 0],
 	&"haste": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ALLY, 4, 3, &"", 0],
 	&"slow": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ENEMY, -4, 3, &"", 0],
 	&"fire_bolt": [1, 2, Ids.EFFECT_DAMAGE, ENEMY, 10, 0, Ids.DAMAGE_FIRE, 4],
@@ -27,7 +27,19 @@ const POOL := {
 	&"stall": [3, 2, Ids.EFFECT_DELAY, ENEMY, 0, 0, &"", 0],
 	&"chain_lightning": [3, 3, Ids.EFFECT_DAMAGE, ENEMY, 12, 0, Ids.DAMAGE_LIGHTNING, 4],
 	&"firestorm": [3, 3, Ids.EFFECT_DAMAGE, Ids.TARGET_AREA, 8, 0, Ids.DAMAGE_FIRE, 3],
+	&"greater_mend": [2, 3, Ids.EFFECT_HEAL, ALLY, 40, 0, &"", 15],
+	&"war_fury": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 100, 3, Ids.STAT_ATK, 0],
+	&"stone_skin": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 100, 3, Ids.STAT_DEF, 0],
+	&"cripple": [2, 3, Ids.EFFECT_MODIFY_STAT, ENEMY, -75, 3, Ids.STAT_ATK, 0],
+	&"shatter": [2, 2, Ids.EFFECT_MODIFY_STAT, ENEMY, -75, 3, Ids.STAT_DEF, 0],
+	&"healing_rain": [3, 5, Ids.EFFECT_HEAL, ALL_ALLIES, 20, 0, &"", 8],
+	&"war_song": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 80, 2, Ids.STAT_ATK, 0],
+	&"shield_chant": [3, 5, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 80, 2, Ids.STAT_DEF, 0],
+	&"terror": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -50, 2, Ids.STAT_ATK, 0],
+	&"ruin": [3, 3, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -60, 2, Ids.STAT_DEF, 0],
 }
+const OBTAINABLE: Array[StringName] = [&"mend", &"battle_cry", &"iron_hide", &"weaken", &"sunder", &"greater_mend",
+	&"war_fury", &"stone_skin", &"cripple", &"shatter", &"healing_rain", &"war_song", &"shield_chant", &"terror", &"ruin"]
 const OVERWORLD_ONLY: Array[StringName] = [&"battle_cry", &"rally"]
 
 var _content: Content
@@ -41,9 +53,9 @@ func _card(id: StringName) -> CardData:
 	return _content.cards.get_by_id(id) as CardData
 
 
-func test_the_pool_is_exactly_the_18_cards():
+func test_the_pool_is_exactly_the_28_cards():
 	assert_eq(" | ".join(_content.cards.errors), "", "data/cards should load cleanly")
-	assert_eq(POOL.size(), 18)
+	assert_eq(POOL.size(), 28)
 	var expected: Array = POOL.keys()
 	expected.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	assert_eq(Array(_content.cards.get_ids()), expected)
@@ -76,3 +88,27 @@ func test_only_battle_cry_and_rally_are_overworld_only():
 		if not OVERWORLD_ONLY.has(card.id):
 			arenas.append(Ids.ARENA_DUNGEON)
 		assert_eq(card.allowed_arenas, arenas, String(card.id))
+
+
+func test_switched_off_cards_are_never_given_out():
+	var allowed := _content.obtainable_cards().map(func(card: CardData) -> StringName: return card.id)
+	for id: StringName in POOL:
+		assert_eq(allowed.has(id), OBTAINABLE.has(id), String(id))
+		if OBTAINABLE.has(id) and POOL[id][2] == Ids.EFFECT_MODIFY_STAT:
+			assert_true(_card(id).is_percent, "%s multiplies the stat" % id)
+	# Victory loot, over many battles.
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 1)
+	for i in 100:
+		var loot := GameState.Loot.new()
+		game.pending_encounter = {"source": GameState.SOURCE_DUNGEON, "id": &"none"}
+		game._collect_victory(loot, _content)
+		for id: StringName in loot.card_ids:
+			assert_true(OBTAINABLE.has(id), "loot: %s" % id)
+	game.pending_encounter = {}
+	# Pedestals and dungeon bosses.
+	for entry: Dictionary in OverworldMapData.load_file(GameState.DEFAULT_MAP_PATH).objects:
+		if entry["type"] == Ids.OBJECT_CARD_PICKUP:
+			assert_true(OBTAINABLE.has(StringName(entry["card_id"])), "pedestal: %s" % entry["card_id"])
+	for id: String in ["dungeon_01", "dungeon_02"]:
+		var boss := DungeonData.load_file("res://data/dungeons/%s.json" % id).get_boss()
+		assert_true(OBTAINABLE.has(StringName(boss["boss"]["card"])), "boss of %s" % id)

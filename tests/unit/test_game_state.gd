@@ -30,7 +30,7 @@ func _groups(game: GameState) -> Array[int]:
 ## Starts the battle against a group with the first stack and the Knight deployed.
 func _battle(game: GameState, object_id: int) -> BattleState:
 	var placements: Array[BattleState.Placement] = []
-	for unit: StackState in [game.army.stacks[0], game.army.get_champion(&"knight")]:
+	for unit: StackState in [game.army.stacks[0], game.army.get_champion(&"cleric")]:
 		var placement := BattleState.Placement.new()
 		placement.source = unit
 		placement.anchor = Vector2i(1, placements.size())
@@ -43,9 +43,9 @@ func _battle(game: GameState, object_id: int) -> BattleState:
 	return battle
 
 
-func _win(game: GameState, object_id: int, knight_damage: int = 0) -> GameState.Loot:
+func _win(game: GameState, object_id: int, cleric_damage: int = 0) -> GameState.Loot:
 	var battle := _battle(game, object_id)
-	battle.stacks[3].take_damage(knight_damage)
+	battle.stacks[3].take_damage(cleric_damage)
 	ForceBattle.win(battle)
 	return game.apply_battle_result(battle.get_result(), _content)
 
@@ -58,7 +58,7 @@ func test_new_game_has_army_cards_map_and_stamina() -> void:
 	for champion in game.army.champions:
 		assert_eq(champion.top_hp, champion.type.hp, "full HP")
 		assert_eq(champion.side, Ids.SIDE_HERO)
-	assert_eq(game.collection.size(), _content.rules.starter_card_count, "10 starter cards")
+	assert_eq(game.collection.size(), _content.rules.starter_card_count + 1, "10 starter cards, and the Cleric's")
 	assert_eq(game.collection.get_equipped_ids().size(), _content.rules.starter_card_count, "all equipped")
 	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 34), "map's party start")
 	assert_eq(game.overworld.stamina, 30.0, "4b.4.10: 20 + 10 on horseback, slowest stack MOV 4")
@@ -111,9 +111,9 @@ func test_next_battle_starts_with_the_carried_hp_and_bigger_deck() -> void:
 	var game := _new_game()
 	var groups := _groups(game)
 	var loot := _win(game, groups[0], 9)
-	assert_eq(game.army.get_champion(&"knight").top_hp, 101, "110 - 9")
+	assert_eq(game.army.get_champion(&"cleric").top_hp, 81, "90 - 9")
 	var second := _battle(game, groups[1])
-	assert_eq(second.stacks[3].get_total_hp(), 101, "HP from the last battle")
+	assert_eq(second.stacks[3].get_total_hp(), 81, "HP from the last battle")
 	assert_eq(second.deck.total_cards(), 10 + loot.card_ids.size(), "loot in the deck")
 
 
@@ -141,7 +141,7 @@ func test_a_cancelled_battle_gives_nothing() -> void:
 	assert_null(game.apply_battle_result(battle.get_result(), _content))
 	assert_push_error("no battle is pending")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), 0)
-	assert_eq(game.collection.size(), 10)
+	assert_eq(game.collection.size(), 11)
 
 
 func test_the_game_is_lost_when_the_commander_is_down() -> void:

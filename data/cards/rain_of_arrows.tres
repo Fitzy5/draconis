@@ -15,3 +15,4 @@ target = &"all_enemies"
 amount = 5
 per_sp = 2
 damage_type = &"physical"
+is_obtainable = false

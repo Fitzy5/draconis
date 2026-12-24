@@ -12,6 +12,8 @@ const RARITY_OF := {
 	&"battle_cry": COMMON, &"iron_hide": COMMON, &"weaken": COMMON, &"sunder": COMMON, &"fire_bolt": COMMON,
 	&"mend": COMMON, &"haste": UNCOMMON, &"slow": UNCOMMON, &"quick_draw": UNCOMMON, &"rally": UNCOMMON,
 	&"forced_march": COMMON, &"rain_of_arrows": COMMON, &"battle_hymn": UNCOMMON, &"dread": UNCOMMON,
+	&"greater_mend": UNCOMMON, &"war_fury": UNCOMMON, &"stone_skin": UNCOMMON, &"cripple": UNCOMMON, &"shatter": UNCOMMON,
+	&"healing_rain": RARE, &"war_song": RARE, &"shield_chant": RARE, &"terror": RARE, &"ruin": RARE,
 	&"ambush_orders": RARE, &"stall": UNCOMMON, &"chain_lightning": RARE, &"firestorm": RARE,
 }
 
@@ -123,7 +125,7 @@ func test_a_level_comes_exactly_at_its_threshold() -> void:
 func test_levels_give_hp_and_sp_on_odd_and_kn_on_even_levels() -> void:
 	var commander := _commander()
 	# level -> [SP, KN, max HP, max energy]
-	for expected: Array in [[2, 2, 3, 270, 4], [3, 3, 3, 290, 4], [4, 3, 4, 310, 5], [5, 4, 4, 330, 5]]:
+	for expected: Array in [[2, 2, 3, 270, 6], [3, 3, 3, 290, 6], [4, 3, 4, 310, 7], [5, 4, 4, 330, 7]]:
 		_add(commander, HeroProgression.xp_for_level(expected[0], _rules) - commander.xp)
 		assert_eq([commander.level, commander.spell_power, commander.knowledge, commander.get_max_hp(_rules),
 			commander.get_max_energy(_rules)], expected)
@@ -180,7 +182,7 @@ func test_offers_are_3_different_cards_within_the_tier_of_the_level() -> void:
 			if offer.size() != 3 or unique.size() != 3:
 				fail_test("level %d: %s is not 3 different cards" % [level, offer])
 		var allowed := _content.cards.get_ids().filter(
-			func(id: StringName) -> bool: return _tier(id) <= expected_tier[level])
+			func(id: StringName) -> bool: return _tier(id) <= expected_tier[level] and _content.is_card_obtainable(id))
 		assert_eq(_sorted(seen.keys()), _sorted(allowed), "level %d offers every card up to tier %d and no other" % [level, expected_tier[level]])
 
 
@@ -196,8 +198,9 @@ func test_the_first_card_is_common_60_uncommon_30_rare_10_percent() -> void:
 	assert_almost_eq(counts[COMMON] / float(ROLLS), 0.6, 0.02)
 	assert_almost_eq(counts[UNCOMMON] / float(ROLLS), 0.3, 0.02)
 	assert_almost_eq(counts[RARE] / float(ROLLS), 0.1, 0.02)
-	for card_id: StringName in RARITY_OF:
-		var group := RARITY_OF.values().count(RARITY_OF[card_id])
+	var pool: Array = RARITY_OF.keys().filter(func(id: StringName) -> bool: return _content.is_card_obtainable(id))
+	for card_id: StringName in pool:
+		var group := pool.filter(func(id: StringName) -> bool: return RARITY_OF[id] == RARITY_OF[card_id]).size()
 		var share := {COMMON: 0.6, UNCOMMON: 0.3, RARE: 0.1}[RARITY_OF[card_id]] as float / group
 		assert_almost_eq(per_card.get(card_id, 0) / float(ROLLS), share, 0.012, "%s: equal chance inside its rarity" % card_id)
 

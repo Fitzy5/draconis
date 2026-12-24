@@ -458,7 +458,7 @@ func test_the_result_goes_back_to_the_game() -> void:
 			if game.overworld.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:
 				group = object_id
 		var placements: Array[BattleState.Placement] = []
-		for unit: StackState in [game.army.find_stack(&"swordsman"), game.army.get_champion(&"knight")]:
+		for unit: StackState in [game.army.find_stack(&"swordsman"), game.army.get_champion(&"cleric")]:
 			var placement := BattleState.Placement.new()
 			placement.source = unit
 			placement.anchor = Vector2i(2, placements.size())
@@ -472,7 +472,7 @@ func test_the_result_goes_back_to_the_game() -> void:
 		assert_false(game.is_battle_pending())
 		if winner == HERO:
 			assert_eq(game.army.find_stack(&"swordsman").count, 30 - result.losses[2])
-			assert_eq(game.army.get_champion(&"knight").top_hp, 110 - result.champion_hp_lost[3])
+			assert_eq(game.army.get_champion(&"cleric").top_hp, 90 - result.champion_hp_lost[3])
 			assert_eq(game.commander.current_hp, 250 - result.commander_hp_lost)
 			assert_false(game.overworld.objects.has(group), "the beaten group is gone")
 		else:

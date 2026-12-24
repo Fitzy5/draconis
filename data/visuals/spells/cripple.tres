@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SpellLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/spell_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"cripple"
+delivery = &"target"
+effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
+color = Color(0.55, 0.2, 0.75, 1)
+lasting_effect = "res://src/scenes/combat/effects/status_blade.tscn"
+is_debuff = true

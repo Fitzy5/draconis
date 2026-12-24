@@ -2,6 +2,7 @@ extends GutTest
 ## M6-T2: dungeon encounters in the layout file (DungeonData.encounters) and the battle handoff through
 ## GameState.begin_battle / apply_battle_result. All headless, no scenes.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
 const SEED := 616
@@ -23,6 +24,7 @@ func _layout() -> DungeonData:
 func _game_in_dungeon(layout: DungeonData) -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game)
+	AllChampions.add_to(game, _content)
 	for object_id: int in game.overworld.objects:
 		if game.get_dungeon_entrance(object_id) == layout.id:
 			game.overworld.place_party(game.overworld.objects[object_id]["tile"])

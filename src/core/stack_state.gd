@@ -167,13 +167,13 @@ func get_base_stat(stat: StringName) -> int:
 ## Stat with modifiers: (base + adds) * mults, rounded, min 0.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
-	return _total(stat, &"", 0)
+	return _total(stat, &"", 0, 1.0)
 
 
-## get_stat() as it would be with `source` adding `add` (in place of what that source does now), for card
-## previews. Changes nothing.
-func get_stat_with(stat: StringName, source: StringName, add: int) -> int:
-	return _total(stat, source, add)
+## get_stat() as it would be with `source` adding `add` and multiplying by `mult` (in place of what that source does
+## now), for card previews. Changes nothing.
+func get_stat_with(stat: StringName, source: StringName, add: int, mult: float = 1.0) -> int:
+	return _total(stat, source, add, mult)
 
 
 ## Product of the active "+/- % damage" effects (pct_mods in 4b.4.2): 1.0 without any, 1.2 for +20%.
@@ -216,10 +216,10 @@ func has_modifier(source: StringName) -> bool:
 	return _modifiers.has(source)
 
 
-## (base + adds) * mults without the modifiers of `replaced_source`, whose part is `replacement_add` instead.
-func _total(stat: StringName, replaced_source: StringName, replacement_add: int) -> int:
+## (base + adds) * mults without the modifiers of `replaced_source`, whose part is the two replacements.
+func _total(stat: StringName, replaced_source: StringName, replacement_add: int, replacement_mult: float) -> int:
 	var total_add := replacement_add
-	var total_mult := 1.0
+	var total_mult := replacement_mult
 	for source: StringName in _modifiers:
 		if source == replaced_source:
 			continue
