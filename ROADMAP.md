@@ -968,7 +968,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 
 ---
 
-## 4c. Phase 3: The road to the red castle (M15 to M20)
+## 4c. Phase 3: The road to the red castle (M15 to M21)
 
 > Asked for by camilo on 2026-12-23: a graphics overhaul, the missing gameplay, and an overworld that is a path from
 > the start to a final red castle, with encounters and a couple of dungeons on the way. Keep it simple.
@@ -1000,7 +1000,7 @@ effects and one consistent UI style.
 | Losing a battle | Reload a save | Unchanged |
 | Models | Primitives | Free CC0 low-poly packs; the M13-T3 primitive models stay as the fallback |
 | Menus | Full screens and fixed bars | Simple floating panels over the 3D view (camilo, 2026-12-23), see 4c.8 |
-| Sound and music | none | Still later (section 5) |
+| Sound and music | none | Free placeholder sounds and music everywhere (camilo, 2026-12-24): M21, rules in 4c.10 |
 
 ### 4c.3 Art direction
 
@@ -1345,7 +1345,71 @@ built once, in the new style. The rest of M20 restyles what already exists and e
     screenshot of every screen is in the PR.
   - Model: Sonnet 5.6 / medium. Deps: M20-T2, M20-T3, M20-T4, M20-T5, M17-T4, M17-T5.
 
-27 tasks: 7 Opus, 20 Sonnet (M18-T5 to T8 were added on 2026-12-24). After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
+#### M21: Sound and music
+
+camilo asked for a sound overhaul with music on 2026-12-24, with free placeholder sounds. The files are already
+downloaded, named by game moment and levelled: `/mnt/project-files/sound-packs/ready/`, listed with source and licence in
+`/mnt/project-files/sound-packs/sound-picks.md`. The rules are in 4c.10. T2 to T4 and T6 can run in parallel after T1.
+Sound tasks need no new tests beyond the one in T1.
+
+- **M21-T1: Sound foundation**
+  - Goal: One place that plays every sound by its name, and the placeholder files in the game.
+  - Files: `audio/`, `audio/CREDITS.md`, `src/autoload/audio.gd`, `src/scenes/common/sound_look.gd`, `data/audio/*.tres`,
+    `default_bus_layout.tres`, `project.godot`, `tests/unit/test_audio.gd`, `docs/architecture.md`, `data/README.md`
+  - Acceptance: the 4c.10 buses exist; `Audio.play(id)` picks one of the takes at random with a small pitch change, and
+    `Audio.play_music(id)` and `Audio.play_ambience(id)` crossfade and keep playing when the scene changes. Every id has a
+    data file with its takes, volume and bus; no path or volume is in code. The random pick does not use the game's seeded
+    dice, so sound never changes a result. One test: every id in `data/audio/` loads, and an unknown id or a missing file
+    stays silent with one warning instead of an error. `audio/CREDITS.md` lists every source. All existing tests pass.
+  - Model: **Opus 5.6 / high**. Deps: M18-T5.
+- **M21-T2: Volume settings**
+  - Files: `src/scenes/ui/sound_panel.*`, `src/scenes/ui/pause_menu.*`, `src/scenes/main_menu.*`, `src/autoload/audio.gd`
+  - Acceptance: a Sound button in the pause menu and the main menu opens a floating panel with sliders for Master, Music,
+    Effects and Background, and a mute box. Changes are heard at once. They are kept in `user://settings.cfg`, not in the
+    save slots, and are back after a restart. One screenshot in the PR.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T1, M20-T2.
+- **M21-T3: Music and background noise**
+  - Files: `src/autoload/scene_router.gd`, `src/scenes/overworld/overworld_view.gd`, `src/scenes/dungeon/dungeon_view.gd`,
+    `src/scenes/combat/deployment_view.gd`, `src/scenes/combat/battle_view.gd`, `src/scenes/ui/recruit_screen.gd`,
+    `data/audio/`
+  - Acceptance: every row of the music table in 4c.10 plays in its place. Walking into another region crossfades music and
+    background noise; walking back and forth over a border does not restart them. After a battle the region's or dungeon's
+    music goes on from where it stopped. A track that does not loop by itself crossfades into its own start.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T1, M17-T5.
+- **M21-T4: Battle sounds: movement, attacks and hits**
+  - Files: `src/scenes/combat/battle_grid_view.gd`, `src/scenes/combat/battle_playback.gd`,
+    `src/scenes/common/visuals/unit_look.gd`, `src/scenes/common/visuals/projectile_look.gd`, `data/visuals/units/`,
+    `data/visuals/projectiles/`
+  - Acceptance: every unit has sounds for step, attack, hurt and death, set in its look; each `ProjectileLook` has launch
+    and landing sounds. The hit is heard when `HitEffect` appears, not when the swing starts. Critical hit, retaliation, the
+    Hydra's sweep, Defend and the wolf split each sound different from a normal hit. Auto combat and skipped animations
+    play no pile of sounds at once.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T1, M18-T6.
+- **M21-T5: Battle sounds: spells, buffs and debuffs**
+  - Files: `src/scenes/common/visuals/spell_look.gd`, `data/visuals/spells/`, `src/scenes/combat/battle_grid_view.gd`,
+    `src/scenes/combat/battle_playback.gd`
+  - Acceptance: every card and ability has a sound in its `SpellLook`: the cast, then what lands. A spell on several units
+    sounds once; Chain Lightning sounds at every jump. A buff or debuff plays its own sound when it lands and a soft one
+    when it ends. The defaults are `buff_generic` and `debuff_generic`.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T4, M18-T3, M18-T7.
+- **M21-T6: Menu, card, overworld and dungeon sounds**
+  - Files: `src/scenes/ui/floating_panel.gd`, `src/scenes/ui/battle_hand.gd`, `src/scenes/ui/cards_screen.gd`,
+    `src/scenes/ui/gear_screen.gd`, `src/scenes/ui/recruit_screen.gd`, `src/scenes/ui/level_up_screen.gd`,
+    `src/scenes/overworld/`, `src/scenes/dungeon/`
+  - Acceptance: buttons and panels get hover, click, open and close sounds in one shared place, not per screen. Drawing,
+    hovering and playing a card, a refused action, steps by ground type, pickups, chests, gear, recruiting, end of day, no
+    stamina, entering a fight or a dungeon, dungeon steps, torches and doors all have their sound. Level-up, battle won,
+    battle lost, gear found and dungeon cleared play their jingle while the music gets quieter.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T1, M20-T5.
+- **M21-T7: Mix and full sound check**
+  - Files: `data/audio/`, `audio/`, `/mnt/project-files/sound-packs/sound-picks.md`
+  - Acceptance: a list of every game moment in 4c.10 with its sound, and no moment without one. At 2x speed and in the
+    biggest battle no sound is cut off harshly and the total stays below clipping, measured on the Master bus. camilo
+    gets a recording of one overworld walk, one battle and one dungeon room, and the sounds camilo rejects are swapped from
+    `sound-packs/packs/` or from new CC0 files.
+  - Model: Sonnet 5.6 / medium. Deps: M21-T2, M21-T3, M21-T5, M21-T6, M18-T8.
+
+34 tasks: 8 Opus, 26 Sonnet (M18-T5 to T8 and M21 were added on 2026-12-24). After M15-T1 the graphics tasks and the gameplay tasks can run in parallel.
 
 ### 4c.8 UI rules: simple floating menus
 
@@ -1448,12 +1512,51 @@ casting `Ranged_Magic_Spellcasting`.
 | Stall (pushed back a turn) | Hourglass over the unit until its next turn |
 
 
+### 4c.10 Sound rules
+
+camilo asked for sound and music on 2026-12-24, with free placeholders. The choices below are Claude's `[PLACEHOLDER]`;
+camilo can swap any of them.
+
+- **Public domain (CC0) only**, as for the models. Every file is listed in `audio/CREDITS.md`. At most 45 MB in the repo.
+- **Only a show:** sound never changes or delays a result. A missing file is silent, never an error.
+- **Battle sounds follow the picture:** they start with the step that `BattlePlayback` shows (M18-T5, 4c.9), at the moment
+  the blow or projectile lands. Nothing is played straight from `BattleState.event_added`.
+- **No noise wall:** the same sound at most 3 times at once, at most 24 effects in total, and 2 to 4 takes for sounds that
+  repeat often, with a small random pitch change.
+- **Five buses:** Master, and under it Music, Effects, Interface and Background. The Effects slider also moves Interface.
+  Music gets quieter under a jingle and while the pause menu is open.
+
+| Where | Music (`music/`) | Background noise (`ambience/`) |
+|---|---|---|
+| Main menu | `main_menu` | none |
+| Green Fields, Old Forest, River Marsh, Ash Mountains, Red Lands | one each, named by the region id | one each, named by the region id |
+| Recruit screen at the base | `base` | the region's |
+| Old Crypt, Ember Mine | `old_crypt`, `ember_mine` | `old_crypt`, `ember_mine` |
+| Placing the army | `deployment` | the place's |
+| Normal battle | `battle_1` and `battle_2` in turns | the place's, quieter |
+| Dungeon boss, last stretch (`l1` to `l4`) | `battle_boss` | the place's, quieter |
+| The red castle | `battle_castle` | Red Lands, quieter |
+| Victory, game over | `victory`, `game_over` | none |
+
+| Moment | Sounds (folders in `sound-packs/ready/`) |
+|---|---|
+| Walking in battle | `battle/walk`; `walk_heavy` for Cave Bear and Hydra; `wing_flap` for Griffin and Dragon |
+| Melee | `swing_sword`, `swing_light` or `swing_heavy`, then the `hit_*` with the name of the unit's `HitEffect` |
+| Shots | `bow_draw`, `bow_release`, `arrow_hit`; `fireball_launch`, `hit_fire`; `lightning_launch`, `hit_sparks` |
+| Hurt and death | `voices/`: human, beast, skeleton and dragon; animals and monsters also have an attack voice |
+| Cards and abilities | `battle/cast_player` or `cast_enemy`, then `spells/` |
+| Buffs and debuffs | `status/`, one per effect in 4c.9; `status_ends` when it runs out |
+| Cards and menus | `cards/`, `ui/` |
+| Overworld and dungeons | `overworld/`, `dungeon/` |
+| Short jingles | `jingles/`: battle won, battle lost, level up, gear found, dungeon cleared |
+
 ---
 
 ## 5. Later (not in the skeleton)
 
-Sound and music, custom art, town and shop, card rewards and deck building,
-real stat/damage design, story and names, hex grid (if chosen), more AI, controller support, settings menu, exports.
+Final (custom) sound and music, custom art, town and shop, card rewards and deck building,
+real stat/damage design, story and names, hex grid (if chosen), more AI, controller support, settings menu (beyond the
+volume sliders of M21-T2), exports.
 
 ---
 

@@ -12,6 +12,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `abilities/` | unit ability | `AbilityData` |
 | `gear/` | gear item | `GearData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
+| `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
 | `dungeons/` | dungeon layout (`.json`) | `DungeonData` |
 
@@ -285,6 +286,30 @@ documented in the class files in `src/scenes/common/visuals/`.
   before `dungeon_entrance`. An enemy group shows its strongest unit.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
   scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+
+## Audio: `data/audio/`
+
+One `SoundLook` file per id, in the same groups as the sound files in `audio/`. `music/` and `ambience/` hold tracks, played with
+`Audio.play_music` and `Audio.play_ambience`; every other folder holds sounds for `Audio.play`, whose ids must differ across
+folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
+
+**To swap a sound:** replace the file in `audio/` under the same name, or add a file and change `takes`. Add its source to
+`audio/CREDITS.md` (CC0 only). No code changes. OGG for everything; a looping track may also be MP3.
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | the name used in code, file name | not empty |
+| `takes` | Array[String] | paths of the files; a sound picks one at random, a track takes them in turns | not empty. A missing file is silent, not an error |
+| `bus` | StringName | `Effects` (default), `Interface`, `Music`, `Background` | listed |
+| `volume_db` | float | 0 = as in the file | |
+| `pitch_spread` | float | sounds: up to this share higher or lower each time | 0 or more, below 1 |
+| `ducks_music` | bool | jingles: music is quieter while it plays; never left out | |
+| `loops` | bool | the file loops without a seam; other tracks crossfade into their next take or start | |
+| `resumes` | bool | tracks: go on from where they stopped | |
+| `hearing_distance` | float | sounds for `Audio.attach_loop`: silent beyond this many metres | 0 or more |
+
+`mix.tres` (`AudioMix`) has the numbers for all of them: how many sounds at once, fade times, and how much quieter music gets
+under a jingle or the pause menu and background noise in a battle.
 
 ## Overworld maps: `data/maps/*.json`
 

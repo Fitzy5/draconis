@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SoundLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/sound_look.gd" id="1_sound"]
+
+[resource]
+script = ExtResource("1_sound")
+id = &"arrow_hit"
+takes = Array[String](["res://audio/battle/arrow_hit_1.ogg", "res://audio/battle/arrow_hit_2.ogg", "res://audio/battle/arrow_hit_3.ogg"])
+volume_db = -6.5
+pitch_spread = 0.05

@@ -85,6 +85,7 @@ func _make_row(entry: Dictionary) -> Control:
 	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
 		text += "  (%s)" % entry["arenas"]
 	row.add_text(text)
+	row.mouse_entered.connect(Audio.play.bind(&"card_hover"))
 	var copy := CardFace.free_copy(collection, card_id)
 	row.set_meta("instance_id", copy)
 	if copy == -1:
