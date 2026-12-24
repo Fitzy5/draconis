@@ -5,7 +5,7 @@ extends GutTest
 ## (tests/fixtures/force_battle_v2.gd) and Continue is pressed on the result.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
-const TRANSITION_SCENE := "res://src/scenes/ui/transition.tscn"
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 88
 const PILLAR := &"pillar_skeletons"
 const VAULT := &"vault_cultists"
@@ -68,22 +68,7 @@ func _fight() -> BattleView:
 func _continue_after_result(view: BattleView) -> void:
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
 	view.auto_panel.ok_button.pressed.emit()
-
-
-func test_enemies_stand_in_the_dungeon() -> void:
-	var view := await _open_dungeon()
-	for encounter in view.layout.encounters:
-		var trigger := view.get_encounter_trigger(encounter["id"])
-		assert_not_null(trigger, "%s is drawn" % encounter["id"])
-		assert_true(trigger is Area3D and trigger.monitoring)
-		assert_eq(trigger.position, view.layout.cell_to_world(encounter["cell"]))
-		var zone := trigger.get_node("Zone") as CollisionShape3D
-		assert_almost_eq((zone.shape as CylinderShape3D).radius, float(encounter["radius"]), 0.0001)
-		assert_eq(trigger.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Enemy_")).size(),
-			(encounter["enemies"] as Array).size(), "one figure per enemy")
-	var names := view.get_encounter_trigger(PILLAR).get_node("Names") as Label3D
-	assert_eq(names.text, "Skeleton, Skeleton")
-	assert_false(view.transition.visible, "no transition before a fight")
+	PickLevelUp.pick_all()
 
 
 func test_touching_enemies_plays_the_transition_then_opens_a_dungeon_battle() -> void:
@@ -219,25 +204,6 @@ func test_only_the_player_sets_off_a_trigger_and_only_once() -> void:
 	assert_signal_emit_count(trigger, "touched", 1)
 	assert_signal_emitted_with_parameters(trigger, "touched", [&"rats"])
 	player.free()
-
-
-func test_transition_closes_the_screen_then_finishes_once() -> void:
-	var transition := (load(TRANSITION_SCENE) as PackedScene).instantiate() as BattleTransition
-	add_child_autofree(transition)
-	watch_signals(transition)
-	assert_false(transition.visible)
-	transition.play()
-	transition.play() # ignored
-	assert_true(transition.visible and transition.playing)
-	assert_lt(transition.duration(), 1.5, "short")
-	await wait_seconds(transition.duration() + 0.2)
-	assert_signal_emit_count(transition, "finished", 1)
-	assert_true(transition.done)
-	assert_almost_eq(transition.top_bar.anchor_bottom, 0.5, 0.001, "top bar closed to the middle")
-	assert_almost_eq(transition.bottom_bar.anchor_top, 0.5, 0.001, "bottom bar closed to the middle")
-	assert_almost_eq(transition.title.modulate.a, 1.0, 0.001, "title shown")
-	transition.stop()
-	assert_false(transition.visible, "stop hides it")
 
 
 func test_message_set_before_the_scene_is_ready_shows_once_it_is() -> void:

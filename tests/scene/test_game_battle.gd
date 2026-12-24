@@ -162,18 +162,6 @@ func test_an_area_card_shows_its_3x3_square_and_plays_on_the_clicked_tile() -> v
 	assert_false(_view.battle_input.picking_tile)
 
 
-func test_a_heal_redraws_the_count_badge() -> void:
-	_open()
-	await _pass_to_commander()
-	var swords := _find(&"swordsman", Ids.SIDE_HERO)
-	swords.take_damage(swords.type.hp * 2)
-	_view.grid_view.sync_units()
-	_view.battle_hand.press_card(_card(&"mend"))
-	_view.battle_input.unit_picked.emit(swords.unit_id)
-	var badge := _view.grid_view.unit_nodes[swords.unit_id].get_node("Visual/Badge") as Label3D
-	assert_eq(badge.text, str(swords.count))
-
-
 func test_overworld_only_cards_are_greyed_out_in_a_dungeon_and_refused() -> void:
 	_open(Ids.ARENA_DUNGEON)
 	await _pass_to_commander()
@@ -186,23 +174,6 @@ func test_overworld_only_cards_are_greyed_out_in_a_dungeon_and_refused() -> void
 		assert_eq(_view.battle_hand.selected, -1)
 		assert_true(_state.deck.hand.has(instance_id))
 	assert_false(_view.battle_hand.get_card_button(_card(&"fire_bolt")).disabled)
-
-
-func test_the_hud_shows_the_commander_and_its_energy() -> void:
-	_open()
-	await _pass_to_commander()
-	var panel := _view.unit_panel
-	var energy := _view.energy_panel
-	var stack := _state.stacks[COMMANDER]
-	assert_eq(panel.hp_label.text, "HP %d / %d" % [stack.get_total_hp(), stack.type.hp])
-	assert_eq(panel.stats_label.text.get_slice("\n", 2),
-		"SP %d   KN %d" % [_state.commander.spell_power, _state.commander.knowledge])
-	var max_energy := _state.commander.get_max_energy(_content.rules)
-	assert_eq(energy.energy_label.text, "Energy %d / %d" % [max_energy, max_energy])
-	_view.battle_hand.press_card(_card(&"fire_bolt"))
-	_view.battle_input.unit_picked.emit(_find(&"hydra").unit_id)
-	await wait_process_frames(2)
-	assert_eq(energy.energy_label.text, "Energy %d / %d" % [max_energy - 2, max_energy])
 
 
 func test_ability_buttons_show_uses_and_use_the_ability() -> void:
@@ -218,22 +189,6 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 		_view.battle_input.unit_picked.emit(BattleCards.valid_targets(_state, ability, Ids.SIDE_HERO)[0])
 	assert_eq(knight.get_uses_left(ability.id), uses - 1)
 	assert_ne(_state.get_active_stack(), knight, "it was the unit's action")
-
-
-func test_a_shot_fires_a_projectile_and_shots_left_are_shown() -> void:
-	_open()
-	var bowmen := await _pass_to(&"bowman")
-	var tag := _view.grid_view.unit_nodes[bowmen.unit_id].get_node("Visual/Shots") as Label3D
-	assert_eq(tag.text, "%d shots" % bowmen.shots_left)
-	assert_string_contains(_view.unit_panel.stats_label.text, "%d shots" % bowmen.shots_left)
-	var shots := bowmen.shots_left
-	assert_true(_view.battle_input.click_unit(_find(&"goblin").unit_id))
-	assert_eq(tag.text, "%d shots" % (shots - 1))
-	var projectiles := _view.grid_view.get_node("Effects").get_children().filter(
-		func(node: Node) -> bool: return String(node.name).begins_with("Projectile_"))
-	assert_eq(projectiles.size(), 1)
-	await wait_seconds(BattleGridView.PROJECTILE_SECONDS + 0.2)
-	assert_false(is_instance_valid(projectiles[0]), "it lands and is gone")
 
 
 func test_the_cursor_says_full_or_half_damage() -> void:

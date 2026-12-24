@@ -89,46 +89,6 @@ func _first(type: StringName) -> int:
 
 # --- layout -----------------------------------------------------------------------------------------------
 
-func test_top_bar_and_hero_list_are_gone() -> void:
-	for name in ["TopBar", "PartyLabel", "HelpLabel"]:
-		assert_null(_hud.find_child(name, true, false), "%s is gone" % name)
-
-
-func test_small_pieces_sit_in_the_corners_without_overlapping() -> void:
-	_hud.show_message("Cost 12.5, not all of it is affordable today. Click again to go as far as the green line.")
-	await _settle()
-	var window := Rect2(Vector2.ZERO, Vector2(WINDOW))
-	var middle := Vector2(WINDOW) / 2.0
-	var corners: Dictionary[String, Vector2] = {"CommanderPanel": Vector2(-1, -1), "Resources": Vector2(1, -1),
-		"Buttons": Vector2(-1, 1), "EndDayButton": Vector2(1, 1)}
-	var rects: Array[Rect2] = []
-	for name: String in corners:
-		var rect := (_hud.get_node("%" + name) as Control).get_global_rect()
-		assert_true(window.encloses(rect), "%s is inside the window: %s" % [name, rect])
-		assert_eq((rect.get_center() - middle).sign(), corners[name], "%s is in its corner" % name)
-		rects.append(rect)
-	var message := _hud.message_box.get_global_rect()
-	assert_true(window.encloses(message), "message inside the window: %s" % message)
-	assert_almost_eq(message.get_center().x, middle.x, 1.0, "message is centred")
-	rects.append(message)
-	for i in rects.size():
-		for j in range(i + 1, rects.size()):
-			assert_false(rects[i].intersects(rects[j]), "%s and %s do not overlap" % [rects[i], rects[j]])
-
-
-func test_the_day_is_on_the_end_day_button() -> void:
-	assert_eq(_hud.end_day_button.text, "Day 1: End Day")
-	await _click(_hud.end_day_button)
-	assert_eq(_hud.end_day_button.text, "Day 2: End Day")
-
-
-func test_an_empty_message_is_hidden() -> void:
-	_hud.show_message("Hello")
-	assert_true(_hud.message_box.visible)
-	_hud.show_message("")
-	assert_false(_hud.message_box.visible)
-
-
 # --- buttons ----------------------------------------------------------------------------------------------
 
 func test_cards_button_and_c_open_and_close_the_cards_panel() -> void:

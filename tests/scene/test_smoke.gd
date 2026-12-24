@@ -20,6 +20,7 @@ const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_PLAYER_TURNS := 600
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 
 var _host: Node
 var _cards_played := 0
@@ -203,6 +204,7 @@ func _win_battle() -> int:
 	assert_eq(result.outcome, Ids.SIDE_HERO, "the player wins (seed %d)" % SEED)
 	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
 	view.auto_panel.ok_button.pressed.emit()
+	PickLevelUp.pick_all()
 	await _settle()
 	return gold
 
@@ -249,6 +251,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 6.0, "overworld battle opens")
 	var gold := await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the overworld")
+	PickLevelUp.pick_all()
 	assert_false(game.overworld.objects.has(group), "the group is gone")
 	assert_almost_eq(game.overworld.party_pos.distance_to(group_pos),
 		GameManager.get_content().rules.enemy_zone_radius, 0.01, "stopped at the edge of the group's zone")
@@ -268,6 +271,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 			break
 		await _win_battle()
 		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
+		PickLevelUp.pick_all()
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	await wait_physics_frames(2)
@@ -280,6 +284,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.pending_encounter, {}, "not begun before Fight")
 	await _win_battle()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "back in the dungeon")
+	PickLevelUp.pick_all()
 	dungeon = SceneRouter.current as DungeonView
 	assert_true(game.dungeon.is_encounter_defeated(PILLAR), "Pillar Room cleared")
 	assert_null(dungeon.get_encounter_trigger(PILLAR))
