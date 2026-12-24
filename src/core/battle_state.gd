@@ -10,23 +10,29 @@ extends RefCounted
 ## cannot fight in a dungeon, on either side. Unit ids: commander 1, then the placements in order, then the
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
-## Turn: Timeline.next_unit -> StatusEffects.on_owner_turn_start -> at most one MOVE -> (commander
-## only: `commander_cards_per_turn` cards, 1 [PLACEHOLDER]) -> one of ATTACK, ABILITY, DEFEND, WAIT, or (champion)
-## a slotted card. WAIT puts the unit half an interval later on the timeline.
+## Turn (4b.4.3): Timeline.next_unit -> StatusEffects.on_owner_turn_start -> the unit spends its actions, in any order:
+## `actions_per_turn` of its kind (creatures 1, champions and the commander 2) [PLACEHOLDER].
+## - MOVE, ABILITY, a card and a shot cost one action each. A melee attack is free (camilo, 2026-12-24).
+## - Each of MOVE, ATTACK, ABILITY and (champion) a slotted card at most once a turn; the commander plays
+##   `commander_cards_per_turn` cards (1).
+## - DEFEND needs an action left and ends the turn. END_TURN ends it without a bonus.
+## - WAIT needs an action left and puts the rest of the turn half an interval later on the timeline: what the unit
+##   already did still counts then.
+## - The turn ends by itself once no action is left and no melee attack can be made.
+## Melee reaches every tile around a unit, corners too (Grid.attack_distance). Walking still goes in 4 directions.
 ## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
 ## draw card) and full energy, and ends with the hand discarded. Between its turns the hand is empty.
-## WAIT only puts the turn off: the commander keeps its hand and energy, and its next turn goes on with them, so a
-## card played before waiting still counts.
-## Cards: play_card() on the commander's turn, commander_cards_per_turn times; it is neither the move nor the action.
+## WAIT only puts the turn off: the commander keeps its hand and energy, and its next turn goes on with them.
+## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
 ## Cycle (M10-T4), only for champion cards: it ends when every living player creature stack and champion on the grid
 ## has had a turn since the last one ended. Checked whenever a turn ends, so a stack that falls stops holding the
 ## cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is the only player
 ## unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the cycle began starts a new one.
 ## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
-## they are never in the commander's deck. play_champion_card() is the champion's action (it may move first): no
+## they are never in the commander's deck. play_champion_card() costs an action and no
 ## energy, its MAG in place of SP, each card once per cycle. They keep working after the commander has fallen.
 ## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
@@ -86,6 +92,8 @@ const EVENT_STACK_SPLIT := &"stack_split"
 const AUTO_ANCHOR := Vector2i(-1, -1)
 ## The commander's unit id in every battle.
 const COMMANDER_UNIT_ID := 1
+## What a champion's card counts as in a turn, next to CombatAction.MOVE, ATTACK and ABILITY.
+const CARD_USE := &"card"
 
 
 ## Where one deployed army unit starts.
@@ -131,7 +139,11 @@ var timeline := Timeline.new()
 var commander: CommanderState ## The player's hero, read only here (SP, KN, level). Its battle HP is in `stacks`.
 var commander_unit_id: int = -1
 var active_unit_id: int = -1
-var active_has_moved: bool = false
+## What the active unit did this turn: MOVE, ATTACK, ABILITY (CombatAction) or CARD_USE -> the actions it cost.
+var active_uses: Dictionary[StringName, int] = {}
+var active_has_moved: bool: ## Read only.
+	get:
+		return active_uses.has(CombatAction.MOVE)
 var is_battle_over: bool = false
 var outcome: StringName = &"" ## Ids.SIDE_HERO (victory) or Ids.SIDE_ENEMY (defeat) once the battle is over.
 var cycle: int = 1 ## Current champion card cycle, from 1.
@@ -145,6 +157,7 @@ var rules: RulesConfig
 var _is_set_up: bool = false
 var _is_started: bool = false
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
+var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
 var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, energy and cards played.
 var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
 var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
@@ -222,22 +235,22 @@ func start() -> ActionResult:
 	return _finish_call()
 
 
-## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND or WAIT for the active unit. An illegal
-## action returns a failed ActionResult and changes nothing (no event, no roll). Everything but MOVE ends the
-## turn, and the next unit's turn start is in the returned events.
+## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND, WAIT or END_TURN for the
+## active unit. An illegal action returns a failed ActionResult and changes nothing (no event, no roll). When the turn
+## ends with it (see the top of this file), the next unit's turn start is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
 	var error := check_action(action)
 	if error != ActionResult.ERR_NONE:
 		return ActionResult.failure(error)
 	_pending = []
 	var stack := stacks[action.unit_id]
+	var cost := get_action_cost(stack, action.type)
 	match action.type:
 		CombatAction.ABILITY:
 			_do_ability(stack, stack.type.get_ability(action.ability_id), action.target_id, action.tile)
 		CombatAction.MOVE:
 			var path := get_move_path(stack.unit_id, action.tile)
 			stack.anchor = action.tile
-			active_has_moved = true
 			_emit({"type": EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
 		CombatAction.ATTACK:
 			_do_attack(stack, stacks[action.target_id])
@@ -250,6 +263,8 @@ func apply_action(action: CombatAction) -> ActionResult:
 			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
 	if action.ends_turn():
 		_end_turn(action.type == CombatAction.WAIT)
+	else:
+		_finish_use(action.type, cost)
 	return _finish_call()
 
 
@@ -262,10 +277,11 @@ func check_action(action: CombatAction) -> StringName:
 	if locked != ActionResult.ERR_NONE:
 		return locked
 	var stack := stacks[action.unit_id]
+	var spent := check_use_left(action.type)
+	if spent != ActionResult.ERR_NONE:
+		return spent
 	match action.type:
 		CombatAction.MOVE:
-			if active_has_moved:
-				return ActionResult.ERR_ALREADY_MOVED
 			if not get_reachable_anchors(stack.unit_id).has(action.tile):
 				return ActionResult.ERR_TILE_UNREACHABLE
 		CombatAction.ATTACK:
@@ -277,6 +293,47 @@ func check_action(action: CombatAction) -> StringName:
 		CombatAction.ABILITY:
 			return BattleCards.check_ability(self, stack.unit_id, action.ability_id, action.target_id, action.tile)
 	return ActionResult.ERR_NONE
+
+
+## Actions a unit gets on each of its turns.
+func get_actions_per_turn(stack: StackState) -> int:
+	return rules.actions_per_turn.get(stack.type.kind, 1)
+
+
+## Actions the active unit has left; 0 when nobody is active.
+func get_actions_left() -> int:
+	var stack := get_active_stack()
+	if stack == null:
+		return 0
+	var left := get_actions_per_turn(stack)
+	for kind: StringName in active_uses:
+		left -= active_uses[kind]
+	return maxi(left, 0)
+
+
+## Actions this costs the unit now: nothing for END_TURN and for an attack that is not a shot, else 1.
+func get_action_cost(stack: StackState, kind: StringName) -> int:
+	if kind == CombatAction.END_TURN or (kind == CombatAction.ATTACK and not stack.can_shoot()):
+		return 0
+	return 1
+
+
+## Why the active unit cannot do this kind of thing any more this turn (a CombatAction type or CARD_USE; ERR_NONE = it
+## can), the first that applies: ERR_NOT_ACTIVE_UNIT (nobody is active); ERR_ALREADY_MOVED or ERR_ALREADY_ACTED (once a turn each); ERR_NO_ACTIONS.
+func check_use_left(kind: StringName) -> StringName:
+	if get_active_stack() == null:
+		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	if active_uses.has(kind):
+		return ActionResult.ERR_ALREADY_MOVED if kind == CombatAction.MOVE else ActionResult.ERR_ALREADY_ACTED
+	if get_action_cost(get_active_stack(), kind) > get_actions_left():
+		return ActionResult.ERR_NO_ACTIONS
+	return ActionResult.ERR_NONE
+
+
+## True when the active unit can still make its free melee attack on somebody in reach.
+func has_free_attack() -> bool:
+	var stack := get_active_stack()
+	return stack != null and not stack.can_shoot() and not get_attack_targets(stack.unit_id).is_empty()
 
 
 ## Why this unit cannot do anything now (ERR_NONE = it is its turn), the first that applies: ERR_BATTLE_OVER;
@@ -297,7 +354,7 @@ func check_unit_turn(unit_id: int) -> StringName:
 ## Why no commander card at all can be played now (ERR_NONE = the commander may play cards), the first that
 ## applies: ERR_BATTLE_OVER; ERR_COMMANDER_DOWN (cards stay locked for the rest of the battle);
 ## ERR_INVALID_ACTION (no deck, or not started); ERR_NOT_ACTIVE_UNIT (not the commander's own turn);
-## ERR_CARD_LIMIT (it played commander_cards_per_turn cards this turn).
+## ERR_CARD_LIMIT (it played commander_cards_per_turn cards this turn); ERR_NO_ACTIONS.
 func check_card_turn() -> StringName:
 	if is_battle_over:
 		return ActionResult.ERR_BATTLE_OVER
@@ -307,7 +364,9 @@ func check_card_turn() -> StringName:
 		return ActionResult.ERR_INVALID_ACTION
 	if active_unit_id != commander_unit_id:
 		return ActionResult.ERR_NOT_ACTIVE_UNIT
-	return ActionResult.ERR_NONE if get_cards_left() > 0 else ActionResult.ERR_CARD_LIMIT
+	if get_cards_left() < 1:
+		return ActionResult.ERR_CARD_LIMIT
+	return ActionResult.ERR_NONE if get_actions_left() > 0 else ActionResult.ERR_NO_ACTIONS
 
 
 ## Cards the commander may still play in its turn, or in the turn it put off by waiting. Between turns this is
@@ -327,7 +386,7 @@ func get_next_hand_size() -> int:
 	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus, deck.size())
 
 
-## Plays a card from the commander's hand on the commander's turn: pays its cost, moves it to the discard pile,
+## Plays a card from the commander's hand on the commander's turn, as one of its actions: pays its cost, moves it to the discard pile,
 ## then applies its effect with the commander's SP. `target_id` is for cards aimed at one unit, `target_tile`
 ## (the centre of the square) for area cards; both are ignored by cards that do not need them.
 ## Rejected with check_card()'s error, changing nothing.
@@ -341,8 +400,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	var spent: Dictionary = deck.spend(instance_id).events[0]
 	_cards_played += 1
 	_do_card(card, instance_id, spent["cost"], commander.get_spell_power(), target_id, target_tile)
-	if is_commander_down() or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty():
-		_end_turn(false)
+	_finish_use(CARD_USE, active_uses.get(CARD_USE, 0) + 1)
 	return _finish_call()
 
 
@@ -354,8 +412,8 @@ func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	return BattleCards.check_card(self, instance_id, target_id, target_tile)
 
 
-## The active champion plays a card from its slots as its action: no energy, its MAG as the power, then its turn
-## ends. The card can be played again in the next cycle. Targets as in play_card(). Rejected with
+## The active champion plays a card from its slots as one of its actions, one a turn: no energy, its MAG as the
+## power. The card can be played again in the next cycle. Targets as in play_card(). Rejected with
 ## check_champion_card()'s error, changing nothing.
 func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
@@ -365,7 +423,7 @@ func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleC
 	_pending = []
 	_champion_cards_played[instance_id] = true
 	_do_card(get_champion_card(instance_id), instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
-	_end_turn(false)
+	_finish_use(CARD_USE, 1)
 	return _finish_call()
 
 
@@ -430,9 +488,9 @@ func get_stack_at(tile: Vector2i) -> StackState:
 	return null
 
 
-## Tiles between two units' footprints (Grid.footprint_distance): 1 = adjacent.
+## Tiles between two units' footprints (Grid.attack_distance): 1 = adjacent, corners included.
 func get_distance(a: StackState, b: StackState) -> int:
-	return grid.footprint_distance(a.anchor, a.type.size, b.anchor, b.type.size)
+	return grid.attack_distance(a.anchor, a.type.size, b.anchor, b.type.size)
 
 
 ## True when a living enemy of this unit is adjacent to it (a shooter then deals half damage).
@@ -445,10 +503,11 @@ func has_adjacent_enemy(stack: StackState) -> bool:
 
 ## Anchors the unit can move to with its MOV -> cost. Allies can be passed but not ended on; enemies and walls
 ## block, except for flyers. Empty for an unknown or dead unit, once the battle is over, and for the active unit
-## once it moved. For a unit that is not active this is the range it would have on its turn (for previews).
+## once it moved or has no action left. For a unit that is not active this is the range it would have on its turn (for previews).
 func get_reachable_anchors(unit_id: int) -> Dictionary[Vector2i, int]:
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or stack.is_dead() or is_battle_over or (unit_id == active_unit_id and active_has_moved):
+	if stack == null or stack.is_dead() or is_battle_over \
+			or (unit_id == active_unit_id and check_use_left(CombatAction.MOVE) != ActionResult.ERR_NONE):
 		return {}
 	return Pathfinding.reachable_anchors(grid, stack.anchor, stack.type.size, stack.get_stat(Ids.STAT_MOV),
 		stack.type.has_trait(Ids.TRAIT_FLYING), _tiles_of_others(stack, false), _tiles_of_others(stack, true))
@@ -466,11 +525,13 @@ func get_move_path(unit_id: int, anchor: Vector2i) -> Array[Vector2i]:
 
 
 ## Living enemies this unit can attack from where it stands, ascending (ranged: every enemy while it has
-## shots; otherwise the adjacent ones). Empty for an unknown or dead unit and once the battle is over.
+## shots; otherwise the adjacent ones). Empty for an unknown or dead unit, once the battle is over, and for the
+## active unit once it attacked or has no action left for a shot.
 func get_attack_targets(unit_id: int) -> Array[int]:
 	var result: Array[int] = []
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or stack.is_dead() or is_battle_over:
+	if stack == null or stack.is_dead() or is_battle_over \
+			or (unit_id == active_unit_id and check_use_left(CombatAction.ATTACK) != ActionResult.ERR_NONE):
 		return result
 	for id in _unit_ids():
 		var other := stacks[id]
@@ -541,7 +602,9 @@ func get_result() -> Result:
 
 func _next_turn() -> void:
 	active_unit_id = timeline.next_unit()
-	active_has_moved = false
+	active_uses.clear()
+	active_uses.merge(_put_off.get(active_unit_id, {}))
+	_put_off.erase(active_unit_id)
 	if timeline.now - cycle_started_at >= rules.cycle_cap_time - Timeline.TIE_EPSILON:
 		_end_cycle()
 	if active_unit_id == commander_unit_id:
@@ -557,11 +620,21 @@ func _next_turn() -> void:
 		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
 
 
+## Notes what the active unit just did. Its turn ends when it fell, a side has nobody left, or it can do nothing more.
+func _finish_use(kind: StringName, cost: int) -> void:
+	active_uses[kind] = cost
+	if get_active_stack().is_dead() or get_stacks_on_side(Ids.SIDE_HERO).is_empty() \
+			or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty() or (get_actions_left() == 0 and not has_free_attack()):
+		_end_turn(false)
+
+
 ## Ends the active unit's turn, then starts the next one or ends the battle when a side has nobody left.
 func _end_turn(waited: bool) -> void:
 	var unit_id := active_unit_id
 	active_unit_id = -1
-	active_has_moved = false
+	if waited:
+		_put_off[unit_id] = active_uses.duplicate()
+	active_uses.clear()
 	_emit({"type": EVENT_TURN_ENDED, "unit_id": unit_id})
 	var player_left := not get_stacks_on_side(Ids.SIDE_HERO).is_empty()
 	var enemies_left := not get_stacks_on_side(Ids.SIDE_ENEMY).is_empty()

@@ -407,7 +407,57 @@ func test_turns_come_from_the_timeline():
 				expected.end_turn(expected.get_active_unit(), _rules)
 
 
-func test_a_turn_is_one_move_then_one_action():
+func test_a_creature_has_one_action_and_a_free_melee_attack():
+	# Walk and strike, or strike and walk; one attack a turn. Touching corners is close enough (camilo, 2026-12-24).
+	for walks_first: bool in [true, false]:
+		var battle := _duel()
+		battle.stacks[2].anchor = Vector2i(5, 5)
+		battle.stacks[3].anchor = Vector2i(8, 6) if walks_first else Vector2i(6, 6)
+		var walk := CombatAction.move(2, Vector2i(7, 5) if walks_first else Vector2i(4, 5))
+		var strike := CombatAction.attack(2, 3)
+		assert_true(battle.apply_action(walk if walks_first else strike).ok)
+		assert_eq([battle.active_unit_id, battle.get_actions_left()], [2, 0 if walks_first else 1])
+		assert_eq(battle.check_action(CombatAction.defend(2)),
+			ActionResult.ERR_NO_ACTIONS if walks_first else ActionResult.ERR_NONE)
+		if not walks_first:
+			assert_eq(battle.check_action(strike), ActionResult.ERR_ALREADY_ACTED)
+		var events := battle.apply_action(strike if walks_first else walk).events
+		assert_eq(_of_type(events, BattleState.EVENT_TURN_ENDED).size(), 1, "nothing left to do")
+	var far := _duel()
+	far.stacks[3].anchor = Vector2i(9, 0)
+	assert_eq(_of_type(far.apply_action(CombatAction.move(2, Vector2i(4, 0))).events, BattleState.EVENT_TURN_ENDED).size(),
+		1, "nobody in reach: the walk was its turn")
+
+
+func test_a_shot_costs_an_action():
+	var bow := {"attack_range": 5, "shots": 9}
+	var battle := _duel(bow)
+	assert_eq(_of_type(battle.apply_action(CombatAction.attack(2, 3)).events, BattleState.EVENT_TURN_ENDED).size(), 1)
+	_run_to(battle, 2)
+	battle.apply_action(CombatAction.move(2, Vector2i(2, 2)))
+	assert_ne(battle.active_unit_id, 2, "moved, so no shot")
+	battle = _started(_config([_at(_stack(&"archer"), Vector2i(2, 0))], [_made(&"b", 80, ENEMY)]))
+	_run_to(battle, 2)
+	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(2, 2))).ok)
+	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "a champion has two actions")
+	assert_ne(battle.active_unit_id, 2)
+
+
+func test_waiting_keeps_what_was_already_done():
+	var battle := _started(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins()))
+	_run_to(battle, 2)
+	battle.apply_action(CombatAction.move(2, Vector2i(4, 0)))
+	assert_true(battle.apply_action(CombatAction.wait(2)).ok)
+	while battle.active_unit_id != 2:
+		battle.apply_action(CombatAction.defend(battle.active_unit_id))
+	assert_eq([battle.get_actions_left(), battle.check_action(CombatAction.move(2, Vector2i(5, 0)))],
+		[1, ActionResult.ERR_ALREADY_MOVED])
+	battle.apply_action(CombatAction.defend(2))
+	_run_to(battle, 2)
+	assert_eq(battle.get_actions_left(), 2, "a new turn")
+
+
+func test_the_commander_moves_then_defends():
 	var battle := _started(_config([], _goblins()))
 	_run_to(battle, 1)
 	var from := battle.stacks[1].anchor
@@ -514,14 +564,13 @@ func test_melee_attack_and_retaliation_with_exact_numbers():
 	var result := battle.apply_action(CombatAction.attack(2, 3))
 	# 10 * 3 = 30 off 80: 50 left = 5 creatures. They strike back: 5 * 3 = 15 off 100: 85 = 9 creatures.
 	assert_true(result.ok)
-	assert_eq(result.events.slice(0, 7), [
+	assert_eq(result.events, [
 		{"type": &"attacked", "unit_id": 2, "target_id": 3, "hit": true, "crit": false, "amount": 30, "shot": false},
 		{"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 50},
 		{"type": &"creatures_killed", "unit_id": 3, "killed": 3, "count": 5},
 		{"type": &"retaliated", "unit_id": 3, "target_id": 2, "crit": false, "amount": 15},
 		{"type": &"damaged", "unit_id": 2, "amount": 15, "hp": 85},
-		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9},
-		{"type": &"turn_ended", "unit_id": 2}] as Array[Dictionary])
+		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9}] as Array[Dictionary])
 	assert_eq([battle.stacks[2].count, battle.stacks[2].top_hp], [9, 5])
 	assert_eq(battle.stacks[3].count, 5)
 
@@ -541,6 +590,7 @@ func test_a_stack_strikes_back_once_until_its_own_turn():
 			unanswered += 1 - struck
 			may_strike = false
 			battle.stacks[3].heal(1000)
+			battle.apply_action(CombatAction.end_turn(2))
 		else:
 			may_strike = may_strike or battle.active_unit_id == 3
 			battle.apply_action(CombatAction.defend(battle.active_unit_id))
@@ -576,15 +626,15 @@ func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
 		_made(&"d", 2, ENEMY), _made(&"e", 2, ENEMY)]))
 	battle.stacks[3].anchor = Vector2i(2, 0)
 	battle.stacks[4].anchor = Vector2i(2, 1)
-	battle.stacks[5].anchor = Vector2i(2, 2) # only touches the corner
+	battle.stacks[5].anchor = Vector2i(2, 2) # only touches the corner: close enough
 	battle.stacks[6].anchor = Vector2i(0, 2)
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 4))
 	var hit := _of_type(result.events, BattleState.EVENT_ATTACKED).map(func(event: Dictionary) -> int: return event["target_id"])
-	assert_eq(hit, [4, 3, 6])
-	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 3, "each strikes back")
-	assert_eq(battle.stacks[2].get_total_hp(), 500 - 3 * 6)
-	assert_eq(battle.stacks[5].get_total_hp(), 20)
+	assert_eq(hit, [4, 3, 5, 6])
+	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 4, "each strikes back")
+	assert_eq(battle.stacks[2].get_total_hp(), 500 - 4 * 6)
+	assert_eq(battle.stacks[5].get_total_hp(), 13)
 	assert_eq(battle.stacks[3].get_total_hp(), 13)
 
 
@@ -616,6 +666,7 @@ func test_a_fallen_stack_leaves_the_grid_and_the_timeline():
 	assert_eq(battle.get_reachable_anchors(3).size(), 0)
 	assert_eq(battle.get_stacks_on_side(ENEMY).size(), 1)
 	assert_eq(battle.get_stacks_on_side(ENEMY, true).size(), 2)
+	battle.apply_action(CombatAction.end_turn(2))
 	_run_to(battle, 2)
 	assert_eq(battle.apply_action(CombatAction.attack(2, 3)).error, ActionResult.ERR_INVALID_TARGET)
 	assert_eq(battle.apply_action(CombatAction.wait(3)).error, ActionResult.ERR_UNIT_DOWN)
@@ -671,6 +722,7 @@ func test_commander_down_locks_the_cards_and_the_army_fights_on():
 				battle.stacks[4].anchor = Vector2i(3, 0)
 				targets = battle.get_attack_targets(2)
 			battle.apply_action(CombatAction.attack(2, targets[0]))
+			battle.apply_action(CombatAction.end_turn(2))
 		else:
 			battle.apply_action(CombatAction.defend(battle.active_unit_id))
 	assert_true(battle.is_battle_over)
@@ -775,6 +827,8 @@ func _play_out(seed_value: int, arena: StringName, check: bool) -> String:
 					best_distance = distance
 			if best != unit.anchor:
 				assert_true(battle.apply_action(CombatAction.move(unit.unit_id, best)).ok)
+				if battle.active_unit_id != unit.unit_id:
+					continue
 		var targets := battle.get_attack_targets(unit.unit_id)
 		var action := CombatAction.defend(unit.unit_id) if targets.is_empty() \
 			else CombatAction.attack(unit.unit_id, targets[steps % targets.size()])

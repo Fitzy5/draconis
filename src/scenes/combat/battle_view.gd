@@ -278,8 +278,10 @@ func _process(delta: float) -> void:
 		return
 	grid_view.declutter_labels(camera)
 	var ready := battle_input.ready_unit() != null
-	wait_button.disabled = not ready
+	var can_act := ready and state.get_actions_left() > 0
+	wait_button.disabled = not can_act
 	defend_button.disabled = not ready
+	defend_button.text = "◆ Defend" if can_act or not ready else "■ End turn"
 	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
@@ -291,7 +293,8 @@ func _process(delta: float) -> void:
 			_give_ai_order()
 
 
-## The next order of the computer's turn: the walk first, the action once it has arrived.
+## The next order of the computer's turn: the walk first, the rest once it has arrived. BattleAI is asked again while
+## the unit still has its turn.
 func _give_ai_order() -> void:
 	if _ai_orders.is_empty() or _ai_orders[0].unit_id != state.active_unit_id:
 		_ai_orders = BattleAI.choose_actions(state, state.active_unit_id)

@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261218
+const SEED := 20261222
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days (food runs out long before).
@@ -272,7 +272,8 @@ func _send(view: BattleView, action: CombatAction) -> bool:
 					input.tile_picked.emit(action.tile)
 				else:
 					input.unit_picked.emit(action.target_id)
-			return view.state.is_battle_over or view.state.active_unit_id != turn
+			return view.state.is_battle_over or view.state.active_unit_id != turn \
+				or view.state.active_uses.has(CombatAction.ABILITY)
 	return input.end_turn_with(action.type)
 
 

@@ -36,6 +36,28 @@ static func subtitle(stack: StackState) -> String:
 	return "%s %s" % [side, kind]
 
 
+## What the active unit can still do in its turn: "2 actions + free attack", "Free attack left", "1 action left".
+static func actions_line(battle: BattleState) -> String:
+	var stack := battle.get_active_stack()
+	if stack == null:
+		return ""
+	var left := battle.get_actions_left()
+	var count := "%d action%s" % [left, "" if left == 1 else "s"]
+	if stack.can_shoot() or battle.active_uses.has(CombatAction.ATTACK):
+		return count + " left"
+	return "Free attack left" if left == 0 else count + " + free attack"
+
+
+## Why the active unit cannot do this kind of thing any more this turn, in words (empty = it can).
+static func use_reason(battle: BattleState, kind: StringName) -> String:
+	match battle.check_use_left(kind):
+		ActionResult.ERR_NONE:
+			return ""
+		ActionResult.ERR_NO_ACTIONS:
+			return "No actions left"
+	return "Already done this turn"
+
+
 static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	var result: Array[Row] = []
 	var type := stack.type
