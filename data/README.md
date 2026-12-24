@@ -116,7 +116,7 @@ Starter army (`RulesConfig`): `starter_army` (Dictionary creature id -> count, 1
 entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty);
 `starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
 also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
-and that every starter card is obtainable.
+and that every starter card exists.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
@@ -131,7 +131,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `cost` | int | energy to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
-| `is_obtainable` | bool | false = switched off: it still loads and works, but nothing gives it out. New games, level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
+| `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
 | `target` | StringName | who it affects | depends on effect, table below |
 | `amount` | int | X | depends on effect, table below |
@@ -241,7 +241,7 @@ that added them:
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (5), `energy_per_turn` (2), `energy_per_knowledge` (2) (energy builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2), `hand_size_level_step` (2: one more card on levels 2, 4, 6, ...) (4b.4.4) |
+| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
@@ -332,7 +332,7 @@ The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` 
 | `path` | `light` or `dark`. Never shown |
 | `min_level` | First level whose offer may hold it, at least 2 |
 | `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
-| `card_id`, `card_copies` | A card it gives, and how many. May be a card with `is_obtainable` false |
+| `card_id`, `card_copies` | A card it gives, and how many |
 | `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
 | `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
 | `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |

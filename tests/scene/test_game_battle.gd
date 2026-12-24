@@ -114,8 +114,8 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	assert_eq((hand.cards.get_child(4) as Control).modulate.a, 1.0)
 
 
-func test_one_card_a_turn_from_a_hand_of_two() -> void:
-	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
+func test_one_card_a_turn_from_a_hand_of_five() -> void:
+	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
 		false, _content.rules.commander_start_hand_size)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
@@ -125,18 +125,18 @@ func test_one_card_a_turn_from_a_hand_of_two() -> void:
 			break
 		assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 		await _pass_to_commander()
-	assert_eq(hand.get_shown_ids().size(), 2)
+	assert_eq(hand.get_shown_ids().size(), 5)
 	assert_eq(panel.spell_label.text, "Can cast 1 spell")
 	hand.press_card(_card(&"quick_draw"))
 	await wait_process_frames(2)
-	assert_eq(hand.get_shown_ids().size(), 1, "the other card stays in sight")
+	assert_eq(hand.get_shown_ids().size(), 4, "the other cards stay in sight")
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
 	assert_true(left.disabled)
 	assert_string_contains(left.tooltip_text, "already cast a spell this turn")
-	assert_eq(panel.spell_label.text, "Next turn: 4 cards, +2 energy", "2, and 2 from Quick Draw")
+	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +2 energy", "5, and 2 from Quick Draw")
 	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _pass_to_commander()
-	assert_eq(hand.get_shown_ids().size(), 4)
+	assert_eq(hand.get_shown_ids().size(), 7)
 	assert_eq(panel.spell_label.text, "Can cast 1 spell")
 
 
