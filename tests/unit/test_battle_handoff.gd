@@ -3,6 +3,7 @@ extends GutTest
 ## the commander; the battle is ended with known losses and apply_battle_result() writes it back.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const SEED := 4242
 
 var _content: Content
@@ -19,6 +20,7 @@ func _new_game() -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game, "new game builds")
 	AllChampions.add_to(game, _content)
+	BigArmy.add_to(game, _content)
 	return game
 
 
@@ -67,7 +69,7 @@ func _finish(setup: BattleState.Setup, winner: StringName, damage: Dictionary = 
 func test_new_game_has_the_starter_army_champions_and_commander() -> void:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_eq(game.army.stacks.map(func(stack: StackState) -> Array: return [stack.type.id, stack.count]),
-		[[&"swordsman", 30], [&"bowman", 20], [&"acolyte", 10]])
+		[[&"swordsman", 10], [&"bowman", 6]])
 	assert_eq(game.army.champions.map(func(unit: StackState) -> StringName: return unit.type.id), [&"cleric"])
 	assert_eq(game.collection.get_slotted(&"cleric").size(), 1, "the Cleric carries a spell")
 	assert_eq(game.commander.type.id, &"commander")

@@ -6,6 +6,7 @@ extends GutTest
 ## except one test that checks the real user://saves/slot_N.json path and removes its file afterwards.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const TEST_DIR := "user://test_saves_m7"
 ## A real save written by the last version 1 build (new game, one day ended, a hurt hero).
@@ -39,6 +40,7 @@ func _new_game(seed_value: int = SEED) -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
 	assert_not_null(game, "new game builds")
 	AllChampions.add_to(game, _content)
+	BigArmy.add_to(game, _content)
 	return game
 
 
@@ -529,7 +531,7 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 		var loaded := result.state
 		match key:
 			"army":
-				assert_eq(loaded.army.find_stack(&"bowman").count, 20, "starter army")
+				assert_eq(loaded.army.find_stack(&"bowman").count, 6, "starter army")
 				assert_eq(loaded.army.get_champion(&"cleric").get_total_hp(), 90, "the starter champion at full HP")
 				assert_eq(loaded.commander.level, 3, "commander kept")
 			"commander":

@@ -10,6 +10,6 @@ text = "Goblins feed a family of hydras with whoever crosses the marsh. Today it
 closing_text = "The cook makes soup of it. Everybody feels different afterwards."
 stars = 3
 army = Dictionary[StringName, int]({
-&"hydra": 3,
-&"goblin": 40
+&"hydra": 2,
+&"goblin": 24
 })
