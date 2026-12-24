@@ -23,7 +23,7 @@ const FLOOR_COLOR := Color(0.22, 0.2, 0.19)
 const CEILING_COLOR := Color(0.12, 0.11, 0.13)
 const EXIT_COLOR := Color(0.2, 0.95, 0.35)
 const FLOOR_THICKNESS := 0.5
-const LIGHT_COLOR := Color(1.0, 0.82, 0.6)
+const LIGHT_COLOR := Color(1.0, 0.72, 0.45)
 
 var layout: DungeonData
 var state: DungeonState
@@ -220,6 +220,25 @@ func _build_lights() -> void:
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 		light.position = Vector3(centre.x, layout.wall_height - 0.4, centre.y)
 		root.add_child(light)
+		_build_torches(root, rect)
+
+
+## A torch on the middle of each wall of a room, where that wall is solid (not a doorway).
+func _build_torches(root: Node3D, rect: Rect2i) -> void:
+	var middle := rect.position + rect.size / 2
+	var sides := {
+		Vector2i(middle.x, rect.position.y): Vector2i.UP, Vector2i(middle.x, rect.end.y - 1): Vector2i.DOWN,
+		Vector2i(rect.position.x, middle.y): Vector2i.LEFT, Vector2i(rect.end.x - 1, middle.y): Vector2i.RIGHT,
+	}
+	for cell: Vector2i in sides:
+		var side: Vector2i = sides[cell]
+		if not layout.is_wall(cell + side):
+			continue
+		var torch := WorldLight.make_torch(layout.cell_size * 3.0)
+		torch.position = layout.cell_to_world(cell) \
+				+ Vector3(side.x, 0.0, side.y) * (layout.cell_size * 0.5 - 0.15) \
+				+ Vector3(0.0, layout.wall_height * 0.6, 0.0)
+		root.add_child(torch)
 
 
 func _touches_floor(cell: Vector2i) -> bool:
