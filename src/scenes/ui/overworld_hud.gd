@@ -4,6 +4,7 @@ extends CanvasLayer
 ## and the End Day button, plus the commander's portrait with level, HP and stamina (M13-T3). It only shows OverworldState and asks OverworldView to end the day.
 ## The Cards button (or C) opens and closes the floating cards panel on the party's collection (M8-T1,
 ## M20-T1). Panels live in the PanelLayer, which handles Esc.
+## The Recruit panel opens when the party visits the base (M12-T4) and closes when it leaves.
 
 var view: OverworldView
 
@@ -17,6 +18,7 @@ var view: OverworldView
 @onready var end_day_button: Button = %EndDayButton
 @onready var cards_button: Button = %CardsButton
 @onready var cards_screen: CardsScreen = %CardsScreen
+@onready var recruit_screen: RecruitScreen = %RecruitScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
 @onready var commander_portrait: TextureRect = %CommanderPortrait
 @onready var commander_level_label: Label = %CommanderLevelLabel
@@ -27,6 +29,7 @@ var view: OverworldView
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
 	cards_button.pressed.connect(toggle_cards)
+	recruit_screen.recruited.connect(_on_recruited)
 
 
 ## Opens the cards screen on the running game's collection (nothing when there is no game).
@@ -42,6 +45,27 @@ func toggle_cards() -> void:
 		cards_screen.close()
 	else:
 		open_cards()
+
+
+## Opens the Recruit panel on the running game (GameManager.visit_base, M12-T4).
+func open_recruit() -> void:
+	if GameManager.game != null:
+		recruit_screen.open(GameManager.game, GameManager.get_content())
+
+
+## The gold changed: the view tells everything that shows the state.
+func _on_recruited() -> void:
+	view.state_changed.emit()
+
+
+## The Recruit panel only stays while the party is at the base; gold and stock stay current.
+func _refresh_recruit() -> void:
+	if not recruit_screen.visible:
+		return
+	if GameManager.game == null or GameManager.game.get_base_at_party() == -1:
+		recruit_screen.close()
+	else:
+		recruit_screen.refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -73,6 +97,7 @@ func refresh() -> void:
 	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
 	party_label.text = describe_party(view.party)
 	_refresh_commander()
+	_refresh_recruit()
 
 
 ## Hidden when no game is running (there is no commander then).
