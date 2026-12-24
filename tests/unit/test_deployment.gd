@@ -13,8 +13,7 @@ func before_all() -> void:
 
 
 func before_each() -> void:
-	_game = GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), 3)
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3)
 
 
 func _deployment(arena: StringName = Ids.ARENA_OVERWORLD) -> Deployment:
@@ -88,6 +87,13 @@ func _ratio(group: Dictionary, arena: StringName) -> float:
 	return AutoCombat.enemy_power(preview) / AutoCombat.player_power(preview)
 
 
+## What the walk to an enemy group costs from where the party stands.
+func _road_to(entry: Dictionary) -> float:
+	var world := _game.overworld
+	return world.nav.path_cost(world.nav.find_path(world.party_pos, OverworldState.tile_centre(entry["tile"]),
+		PackedVector2Array()))
+
+
 func test_first_groups_are_weak_and_later_ones_harder() -> void:
 	# Overworld groups from the one nearest the start to the farthest by walking cost.
 	var groups: Array[Dictionary] = []
@@ -96,7 +102,7 @@ func test_first_groups_are_weak_and_later_ones_harder() -> void:
 			assert_true(entry.has("army"), "every group on the map is sized")
 			groups.append(entry)
 	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return _game.overworld.preview_path(a["tile"])["cost"] < _game.overworld.preview_path(b["tile"])["cost"])
+		return _road_to(a) < _road_to(b))
 	var last := 0.0
 	for group in groups:
 		var ratio := _ratio(group, Ids.ARENA_OVERWORLD)

@@ -424,8 +424,8 @@ func test_a_turn_is_one_move_then_one_action():
 	assert_eq(battle.get_reachable_anchors(1).size(), 0)
 	assert_eq(battle.apply_action(CombatAction.move(1, from)).error, ActionResult.ERR_ALREADY_MOVED)
 	result = battle.apply_action(CombatAction.defend(1))
-	assert_eq(_of_type(result.events, CombatState.EVENT_TURN_ENDED)[0]["unit_id"], 1)
-	assert_eq(_of_type(result.events, CombatState.EVENT_TURN_STARTED)[0]["unit_id"], battle.active_unit_id)
+	assert_eq(_of_type(result.events, BattleState.EVENT_TURN_ENDED)[0]["unit_id"], 1)
+	assert_eq(_of_type(result.events, BattleState.EVENT_TURN_STARTED)[0]["unit_id"], battle.active_unit_id)
 
 
 func test_units_move_as_whole_footprints_around_the_others():
@@ -474,7 +474,7 @@ func test_defend_raises_def_until_the_units_next_turn():
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.defend(2))
 	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 21, "14 * 1.5")
-	assert_eq(_of_type(result.events, CombatState.EVENT_STATUS_ADDED)[0]["kind"], StatusEffects.DEFEND)
+	assert_eq(_of_type(result.events, BattleState.EVENT_STATUS_ADDED)[0]["kind"], StatusEffects.DEFEND)
 	_run_to(battle, 2)
 	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 14)
 
@@ -580,7 +580,7 @@ func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
 	battle.stacks[6].anchor = Vector2i(0, 2)
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 4))
-	var hit := _of_type(result.events, CombatState.EVENT_ATTACKED).map(func(event: Dictionary) -> int: return event["target_id"])
+	var hit := _of_type(result.events, BattleState.EVENT_ATTACKED).map(func(event: Dictionary) -> int: return event["target_id"])
 	assert_eq(hit, [4, 3, 6])
 	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 3, "each strikes back")
 	assert_eq(battle.stacks[2].get_total_hp(), 500 - 3 * 6)
@@ -595,7 +595,7 @@ func test_a_multi_strike_attacker_that_falls_stops_attacking():
 	battle.stacks[4].anchor = Vector2i(2, 4)
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 3))
-	assert_eq(_of_type(result.events, CombatState.EVENT_ATTACKED).size(), 1)
+	assert_eq(_of_type(result.events, BattleState.EVENT_ATTACKED).size(), 1)
 	assert_true(battle.stacks[2].is_dead(), "9 * 3 off 10 HP")
 	assert_eq(battle.stacks[4].get_total_hp(), 90, "never reached")
 	assert_false(battle.timeline.has_unit(2))
@@ -609,7 +609,7 @@ func test_a_fallen_stack_leaves_the_grid_and_the_timeline():
 	battle.stacks[3].anchor = Vector2i(3, 0)
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 3))
-	assert_eq(_of_type(result.events, CombatState.EVENT_WENT_DOWN).size(), 1)
+	assert_eq(_of_type(result.events, BattleState.EVENT_WENT_DOWN).size(), 1)
 	assert_eq(result.events[1]["amount"], 30, "only the HP it had")
 	assert_false(battle.preview_turns(30).has(3))
 	assert_null(battle.get_stack_at(Vector2i(3, 0)))
@@ -654,7 +654,7 @@ func test_commander_down_locks_the_cards_and_the_army_fights_on():
 	assert_false(battle.is_commander_down())
 	var result := battle.apply_action(CombatAction.attack(4, 1))
 	assert_true(battle.is_commander_down())
-	assert_eq(_of_type(result.events, CombatState.EVENT_WENT_DOWN)[0]["unit_id"], 1)
+	assert_eq(_of_type(result.events, BattleState.EVENT_WENT_DOWN)[0]["unit_id"], 1)
 	assert_false(battle.is_battle_over, "the stack fights on")
 	assert_false(battle.preview_turns(30).has(1))
 	for turn in 20:
@@ -838,14 +838,9 @@ func test_every_event_is_logged_signalled_and_returned():
 func test_status_effects_check_the_stats_of_their_owner():
 	var stack := _stack(&"swordsman", 3)
 	assert_true(stack.statuses.apply_defend(stack, _rules))
-	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_DEF] as Array[StringName], "a stack has no RES")
-	assert_false(stack.statuses.apply(stack, &"res_up", Ids.STAT_RES, 1, 1.0, 1))
+	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_DEF] as Array[StringName], "Defend raises DEF")
+	assert_false(stack.statuses.apply(stack, &"res_up", &"res", 1, 1.0, 1))
 	assert_push_error("unknown stat 'res'")
-	var knight := UnitState.from_data(1, _content.heroes.get_by_id(&"knight") as UnitData, HERO)
-	assert_false(knight.statuses.apply(knight, &"ini_up", Ids.STAT_INI, 1, 1.0, 1))
-	assert_push_error("unknown stat 'ini'")
-	assert_false(stack.statuses.apply(RefCounted.new(), &"atk_up", Ids.STAT_ATK, 1, 1.0, 1))
-	assert_push_error("must be a UnitState or a StackState")
 
 
 func test_rules_hold_the_deployment_and_commander_numbers():

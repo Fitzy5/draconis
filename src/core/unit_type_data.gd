@@ -3,9 +3,9 @@ extends Resource
 ## Definition of one unit type for phase 2 (ROADMAP 4b.4.1): a stack creature, a champion (4b.4.13)
 ## or the commander's own stat block (4b.4.5). One file per type in `data/units/<id>.tres` (M9-T5).
 ## Read-only at runtime; everything that changes lives in StackState or CommanderState.
-## Replaces UnitData and EnemyData for everything on the v2 battle grid. The v1 classes stay until
-## M14-T1 removes them, so the current game keeps running while phase 2 is built.
 ## Numbers are per creature: a stack of 20 has 20 times the damage, never 20 times the ATK.
+
+const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does not list.
 
 @export var id: StringName ## Unique across data/units, e.g. &"swordsman". Saves refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
@@ -41,9 +41,9 @@ extends Resource
 @export var weekly_growth: int = 0 ## Creatures added to the base's availability every 7 days.
 
 
-## Multiplier for a damage type (UnitData.NEUTRAL_RESISTANCE when not listed).
+## Multiplier for a damage type (NEUTRAL_RESISTANCE when not listed).
 func get_resistance(damage_type_id: StringName) -> float:
-	return float(resistances.get(damage_type_id, UnitData.NEUTRAL_RESISTANCE))
+	return float(resistances.get(damage_type_id, NEUTRAL_RESISTANCE))
 
 
 ## True when `trait_id` (one of Ids.TRAITS) is listed in traits.

@@ -1,15 +1,15 @@
 extends GutTest
-## Scene test for M4-T2: the free combat camera in combat.tscn (opened alone, so it shows the demo
-## battle on the 10 x 8 overworld arena). Input is sent as real InputEvents to the camera's
+## Scene test for M4-T2: the free combat camera, in battle.tscn since M14-T1 (opened alone, so it shows the demo
+## battle on the 16 x 13 overworld arena, 32 x 26 world units). Input is sent as real InputEvents to the camera's
 ## _unhandled_input where the camera reads events. Held keys (WASD, Q/E) are polled by _process, which is
 ## switched off in most tests so they control every move; the last test turns it on and holds real keys.
 
-var _view: CombatView
+var _view: BattleView
 var _cam: CombatCamera
 
 
 func before_each() -> void:
-	_view = (load("res://src/scenes/combat/combat.tscn") as PackedScene).instantiate()
+	_view = (load("res://src/scenes/combat/battle.tscn") as PackedScene).instantiate()
 	add_child_autofree(_view)
 	_cam = _view.camera_rig
 	_cam.set_process(false) # held keys are polled every frame; keep the test in control of movement
@@ -45,7 +45,7 @@ func test_pan_moves_the_focus_and_stays_in_bounds():
 	assert_gt(_cam.position.x, start.x, "D moves the view east")
 	for i in 100:
 		_cam.pan(Vector2(1.0, 1.0).normalized(), 0.1)
-	assert_eq(_cam.position, Vector3(10.0, 0.0, 8.0), "focus stops at the grid edge")
+	assert_eq(_cam.position, Vector3(32.0, 0.0, 26.0), "focus stops at the grid edge")
 
 
 func test_right_drag_rotates_and_tilts():

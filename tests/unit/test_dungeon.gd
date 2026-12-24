@@ -19,8 +19,7 @@ func _layout() -> DungeonData:
 
 
 func _new_game() -> GameState:
-	var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), SEED)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game, "new game builds")
 	return game
 
@@ -256,7 +255,7 @@ func test_enter_dungeon_refuses_and_changes_nothing() -> void:
 	var tile: Vector2i = game.overworld.objects[entrance]["tile"]
 	var layout := _layout()
 	# Party not on the entrance.
-	assert_ne(game.overworld.party_tile, tile)
+	assert_ne(game.overworld.get_party_tile(), tile)
 	assert_false(game.enter_dungeon(entrance, layout))
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_null(game.dungeon)
@@ -276,9 +275,8 @@ func test_enter_dungeon_refuses_and_changes_nothing() -> void:
 	game.pending_encounter = {"source": GameState.SOURCE_OVERWORLD, "id": 1}
 	assert_false(game.enter_dungeon(entrance, layout))
 	game.pending_encounter = {}
-	# A wiped party.
-	for hero in game.party:
-		hero.take_damage(hero.current_hp)
+	# The commander has fallen.
+	game.commander.current_hp = 0
 	assert_false(game.enter_dungeon(entrance, layout))
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_null(game.dungeon)
@@ -308,7 +306,7 @@ func test_leave_dungeon_returns_to_the_entrance_tile() -> void:
 	assert_true(game.leave_dungeon())
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_null(game.dungeon)
-	assert_eq(game.overworld.party_tile, tile, "back on the entrance tile")
+	assert_eq(game.overworld.get_party_tile(), tile, "back on the entrance tile")
 	assert_eq(game.overworld.day, day)
 	assert_eq(game.overworld.stamina, stamina)
 
@@ -331,7 +329,7 @@ func test_a_dungeon_battle_uses_the_dungeon_arena_after_entering() -> void:
 	var entrance := _entrance(game)
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(game.enter_dungeon(entrance, _layout()))
-	var setup := game.begin_encounter(&"bats", [&"goblin"] as Array[StringName], _content)
+	var setup := game.begin_battle(&"bats", [&"goblin"] as Array[StringName], [], _content)
 	assert_not_null(setup)
 	assert_eq(setup.arena, Ids.ARENA_DUNGEON)
 	game.cancel_encounter()

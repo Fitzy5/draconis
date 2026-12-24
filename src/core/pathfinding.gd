@@ -181,7 +181,7 @@ static func _heap_pop(heap: Array[Array]) -> Array:
 # --- Phase 2 footprints (ROADMAP 4b.2). A unit of size S covers the S x S square whose top-left tile is its
 # anchor (Grid.footprint_tiles); these searches move anchors one tile at a time.
 # `impassable` = tiles the mover may not cross (in battle: enemy units); `occupied` = tiles it may cross but not
-# end on (allied units) [PLACEHOLDER rule, as in v1]. Tiles of the mover's own start footprint are ignored in
+# end on (allied units) [PLACEHOLDER rule]. Tiles of the mover's own start footprint are ignored in
 # both, so callers may pass every unit's tiles.
 # Walking: every anchor on the way, the end included, must fit the whole footprint (Grid.footprint_fits) and
 # touch no impassable tile. A step costs the highest Grid.get_cost() among the tiles the footprint newly enters

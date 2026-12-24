@@ -1,7 +1,7 @@
 class_name DataCatalog
 extends RefCounted
 ## Loads every definition resource in one folder (for example res://data/cards) and indexes it by id.
-## Works for UnitData, EnemyData and CardData: anything with an `id` and a `validate()` method.
+## Works for UnitTypeData and CardData: anything with an `id` and a `validate()` method.
 ## A broken file does not crash the game: it is skipped and described in `errors`.
 
 var errors := PackedStringArray() ## One line per file that failed to load or validate.

@@ -62,8 +62,7 @@ func _catalog(cards: Dictionary) -> DataCatalog:
 
 
 func _new_game(seed_value: int = SEED) -> GameState:
-	return GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), seed_value)
+	return GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
 
 
 func _group(game: GameState) -> int:

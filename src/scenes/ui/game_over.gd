@@ -1,5 +1,5 @@
 extends Control
-## Game over (party wiped, M8-T1; a floating panel over the map since M20-T2): Load Last Save loads the newest good save
+## Game over (the commander fell, M8-T1; a floating panel over the map since M20-T2): Load Last Save loads the newest good save
 ## (GameManager.newest_save_slot) and opens its scene; it is disabled, with a note, when there is no save.
 ## Main Menu ends the game. All loading goes through GameManager.
 
@@ -21,7 +21,10 @@ func refresh() -> void:
 	var slot := GameManager.newest_save_slot()
 	load_button.disabled = slot == 0
 	load_button.tooltip_text = "No saved game yet" if slot == 0 else ""
-	load_info.text = "No saved game yet." if slot == 0 else GameManager.describe_save(slot)
+	if slot != 0:
+		load_info.text = GameManager.describe_save(slot)
+	else:
+		load_info.text = "No save this version can load." if GameManager.has_old_save() else "No saved game yet."
 	(menu_button if load_button.disabled else load_button).grab_focus.call_deferred()
 
 

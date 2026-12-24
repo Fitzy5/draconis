@@ -136,7 +136,7 @@ func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 
 func test_the_tooltip_threat_is_the_flag_threat() -> void:
 	var group := _first(Ids.OBJECT_ENEMY_GROUP)
-	var threat := OverworldView.threat_of(_view.state.objects[group]["enemies"],
+	var threat := OverworldView.threat_of(EnemyArmy.ids_from(_view.state.objects[group]),
 		GameManager.get_content(), GameManager.game)
 	await _hover_object(group)
 	assert_eq(_hud.tooltip_threat.text, "Threat: %s" % OverworldHud.THREAT_NAMES[threat])

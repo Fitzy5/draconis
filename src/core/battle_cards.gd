@@ -1,11 +1,11 @@
 class_name BattleCards
 extends RefCounted
-## Cards and abilities in a v2 battle (ROADMAP 4b.4.4, 4b.4.6, 4b.4.7, 4b.4.13). Stateless, like
-## CardEffects, which keeps doing the same job for the v1 CombatState until M14-T1. Changes go to the units,
+## Cards and abilities in a battle (ROADMAP 4b.4.4, 4b.4.6, 4b.4.7, 4b.4.13). Stateless.
+## Changes go to the units,
 ## timeline and deck of a BattleState. Returns events and never writes event_log: BattleState logs them.
 ## Nothing here rolls dice, so previews are exact.
 ##
-## Effects (X = EffectData.get_battle_amount(), N = get_battle_turns(), power = the commander's SP or a champion's MAG;
+## Effects (X = EffectData.amount, N = duration_turns, power = the commander's SP or a champion's MAG;
 ## an ability goes through ability_for() first and then has power 0):
 ## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule).
 ## - modify_initiative: the same for INI, and the timeline rescales the target's wait at once (4b.4.3).
@@ -19,9 +19,10 @@ extends RefCounted
 ## - heal: X + per_sp * power HP; brings back creatures lost in this battle (StackState.heal).
 ## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
 ##   hand it has now would be wasted) [PLACEHOLDER].
-## The status kind is "<stat>_up" or "<stat>_down" as in v1, so a second buff of the same stat replaces the
+## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
 ## first (new values, longer duration) instead of adding up [PLACEHOLDER].
-## Targets: as in CardEffects, plus area = every living stack whose footprint touches the square of area_size
+## Targets: ally / enemy = one living stack; all_allies / all_enemies = every living stack of that side; none;
+## area = every living stack whose footprint touches the square of area_size
 ## tiles centred on the chosen tile, both sides alike. The square may hang over the grid's edge, not its centre.
 
 const NO_TARGET := -1 ## Target id to pass when the definition is not aimed at one unit.
@@ -43,12 +44,10 @@ static func check_card(battle: BattleState, instance_id: int, target_id: int, ta
 
 
 ## Why `side` cannot use this definition on this target now (&"" = it can), whoever's turn it is:
-## ERR_INVALID_ACTION (a stat stacks do not have, or a draw without a deck); ERR_ARENA_BLOCKED;
+## ERR_INVALID_ACTION (a draw without a deck); ERR_ARENA_BLOCKED;
 ## ERR_INVALID_TARGET (also an area that touches nobody).
 static func check_use(battle: BattleState, definition: EffectData, side: StringName, target_id: int,
 		target_tile: Vector2i) -> StringName:
-	if definition.effect == Ids.EFFECT_MODIFY_STAT and not Ids.STACK_STATS.has(definition.stat):
-		return ActionResult.ERR_INVALID_ACTION
 	if definition.effect == Ids.EFFECT_DRAW and battle.deck == null:
 		return ActionResult.ERR_INVALID_ACTION
 	if not definition.is_allowed_in(battle.arena):
@@ -102,18 +101,18 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 			for stack: StackState in _targets(battle, definition, side, target_id):
 				var before := stack.count
 				var restored := stack.heal(scaled_amount(definition, power))
-				events.append({"type": CombatState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
+				events.append({"type": BattleState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
 					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
 		Ids.EFFECT_DRAW:
-			battle.deck.next_hand_bonus += definition.get_battle_amount()
-			events.append({"type": BattleState.EVENT_NEXT_HAND_RAISED, "count": definition.get_battle_amount(),
+			battle.deck.next_hand_bonus += definition.amount
+			events.append({"type": BattleState.EVENT_NEXT_HAND_RAISED, "count": definition.amount,
 				"next_hand": battle.get_next_hand_size()})
 	return events
 
 
 ## X + per_sp * power: HP healed, or damage before resistance.
 static func scaled_amount(definition: EffectData, power: int) -> int:
-	return definition.get_battle_amount() + definition.per_sp * power
+	return definition.amount + definition.per_sp * power
 
 
 ## Damage each unit would take (unit id -> amount before capping at its HP), in the order it lands. Exact, so
@@ -187,7 +186,7 @@ static func _timeline_after(battle: BattleState, card: CardData, power: int, tar
 			if changed_stat(card) == Ids.STAT_INI:
 				for stack: StackState in _targets(battle, card, Ids.SIDE_HERO, target_id):
 					after.set_initiative(stack.unit_id,
-						stack.get_stat_with(Ids.STAT_INI, status_kind(card), card.get_battle_amount()))
+						stack.get_stat_with(Ids.STAT_INI, status_kind(card), card.amount))
 	return after.preview_turns(count, battle.rules)
 
 
@@ -207,7 +206,7 @@ static func ability_amount(ability: AbilityData, stack: StackState, rules: Rules
 ## damage_by_unit(battle, ability_for(...), 0, side, target_id, target_tile). A copy: the original is read-only.
 static func ability_for(ability: AbilityData, stack: StackState, rules: RulesConfig) -> AbilityData:
 	var filled := ability.duplicate() as AbilityData
-	filled.battle_amount = ability_amount(ability, stack, rules)
+	filled.amount = ability_amount(ability, stack, rules)
 	filled.per_sp = 0
 	return filled
 
@@ -256,12 +255,12 @@ static func _apply_status(battle: BattleState, definition: EffectData, targets: 
 	var stat := changed_stat(definition)
 	var kind := status_kind(definition)
 	var is_percent := definition.effect == Ids.EFFECT_DAMAGE_PCT
-	var add := 0 if is_percent else definition.get_battle_amount()
-	var mult := 1.0 + definition.get_battle_amount() / 100.0 if is_percent else 1.0
+	var add := 0 if is_percent else definition.amount
+	var mult := 1.0 + definition.amount / 100.0 if is_percent else 1.0
 	var moved: Array[int] = []
 	for stack: StackState in targets:
-		stack.statuses.apply(stack, kind, stat, add, mult, definition.get_battle_turns())
-		events.append({"type": CombatState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": kind, "stat": stat,
+		stack.statuses.apply(stack, kind, stat, add, mult, definition.duration_turns)
+		events.append({"type": BattleState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": kind, "stat": stat,
 			"add": add, "mult": mult, "turns": stack.statuses.get_turns_left(kind)})
 		if battle.sync_initiative(stack):
 			moved.append(stack.unit_id)
@@ -284,7 +283,7 @@ static func changed_stat(definition: EffectData) -> StringName:
 
 
 static func status_kind(definition: EffectData) -> StringName:
-	return StringName("%s_%s" % [changed_stat(definition), "up" if definition.get_battle_amount() > 0 else "down"])
+	return StringName("%s_%s" % [changed_stat(definition), "up" if definition.amount > 0 else "down"])
 
 
 ## The side a definition's ally / enemy targets are on when `side` uses it.

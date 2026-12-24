@@ -1,12 +1,12 @@
 class_name AbilityBar
 extends PanelContainer
-## The active hero's abilities in the combat HUD (bottom left, M6-T3): a title, then one button per
-## ability the hero knows with its name and rules text. Using one is the hero's action for the turn.
+## The active unit's abilities in a battle (M6-T3): a title, then one button per ability it knows with its name and
+## rules text, and a champion's slotted cards under them (M11-T6, add_card_button). BattleAbilities extends it with
+## what the buttons do.
 ## A button is greyed out and cannot be pressed when the ability cannot be used now: blocked in this
 ## arena (an overworld-only ability in a dungeon battle), or no valid target. Its tooltip says why.
 ## The selected ability (waiting for its target) has a thick purple outline.
-## Hidden when no hero can act or the hero has no abilities.
-## In a v2 battle a champion's slotted cards are listed under its abilities (M11-T6, add_card_button).
+## Hidden when no unit can act or the unit has no abilities.
 ## Display only: pressing a button emits `ability_pressed` or `card_pressed`.
 
 signal ability_pressed(ability_id: StringName)
@@ -21,15 +21,15 @@ const BUTTON_COLOR := Color(0.14, 0.17, 0.22)
 @onready var buttons: VBoxContainer = %Buttons
 
 
-## Redraws the bar. `hero_name`: whose abilities these are. `usable`: ids that can be used now.
+## Redraws the bar. `unit_name`: whose abilities these are. `usable`: ids that can be used now.
 ## `reasons`: id -> why it cannot be used (tooltip). `selected`: the selected ability or &"".
-func show_abilities(hero_name: String, abilities: Array[AbilityData], usable: Array[StringName],
+func show_abilities(unit_name: String, abilities: Array[AbilityData], usable: Array[StringName],
 		reasons: Dictionary, selected: StringName) -> void:
 	for child in buttons.get_children():
 		buttons.remove_child(child)
 		child.queue_free()
 	visible = not abilities.is_empty()
-	title_label.text = "%s's abilities (ends the turn)" % hero_name
+	title_label.text = "%s's abilities (ends the turn)" % unit_name
 	for ability in abilities:
 		buttons.add_child(_make_button(ability, usable.has(ability.id), reasons.get(ability.id, ""),
 			ability.id == selected))

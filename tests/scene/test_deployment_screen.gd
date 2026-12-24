@@ -15,8 +15,7 @@ func before_all() -> void:
 
 func before_each() -> void:
 	FloatingPanel.forget_places()
-	_game = GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), 7)
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
 	_group = _game.overworld.get_object_at(DeploymentView.DEMO_GROUP_TILE)
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(1280, 720)

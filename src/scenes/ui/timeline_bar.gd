@@ -1,6 +1,6 @@
 class_name TimelineBar
 extends PanelContainer
-## The turn order bar of a v2 battle (M11-T3): the next TURNS turns of the timeline as portraits, the turn
+## The turn order bar of a battle (M11-T3): the next TURNS turns of the timeline as portraits, the turn
 ## being played first. Each has a frame in its side's colour and, for creature stacks, the stack count.
 ## show_preview() draws another order (a card being aimed) with « (sooner) and » (later) under the turns
 ## that move. Chips slide to their new places when the order changes. Display only: it reads BattleState.

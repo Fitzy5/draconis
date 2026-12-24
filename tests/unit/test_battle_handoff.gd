@@ -14,8 +14,7 @@ func before_all() -> void:
 
 
 func _new_game() -> GameState:
-	var game := GameState.new_game(_content, GameState.default_hero_ids(_content),
-		GameState.default_starter_cards(_content), SEED)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game, "new game builds")
 	return game
 

@@ -10,8 +10,7 @@ extends RefCounted
 ## grass is one straight line in any direction, and a path never gets dearer by being smoothed.
 ## Map objects are circles of `object_radius` that paths go around (the caller leaves the target out).
 ## Enemy groups have a zone of `enemy_zone_radius`: a path that enters it stops there.
-## Built and owned by OverworldState (not saved: rebuilt from the map). Replaces the 4-direction tile path
-## (OverworldState.move_party + Pathfinding on the terrain Grid), which stays until M14-T1.
+## Built and owned by OverworldState (not saved: rebuilt from the map).
 ## Every method is pure on the cost field: nothing here changes after setup.
 
 const EPSILON := 0.000001

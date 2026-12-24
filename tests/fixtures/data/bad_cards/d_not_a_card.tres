@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="Stats" format=3]
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
-[ext_resource type="Script" path="res://src/core/stats.gd" id="1_stats"]
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 
 [resource]
-script = ExtResource("1_stats")
-max_hp = 10
-attack_range = 1
+script = ExtResource("1_unit")
+id = &"not_a_card"
+hp = 10
