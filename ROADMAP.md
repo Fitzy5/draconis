@@ -498,7 +498,7 @@ killed, and has far more HP than any other unit.
 | Player | Party of up to 6 heroes | One commander hero on the grid (killable, much more HP than any unit), plus an army of up to **7 stacks** [PROPOSAL] |
 | Heroes | The 6 party heroes | The 6 heroes become **champions**: strong single units, deployable like a stack, each with its own equipped cards that the commander cannot use (4b.4.13) |
 | Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
-| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. Hand of 5 rerolls after every **cycle** (see 4b.4.4). Energy from the commander's Knowledge |
+| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. A new hand every commander turn, one card played per turn, hand of 2 that grows with levels (see 4b.4.4). Energy from the commander's Knowledge |
 | Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
 | Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
 | Battle start | Everyone fights | Deployment: choose which stacks and champions fight (up to 5 on the overworld, 3 in dungeons; a champion takes one slot) and place them [PROPOSAL]. The commander always fights |
@@ -585,25 +585,30 @@ wait          : next_at += interval / 2        (act again later, not skip)
 - The bar at the top shows the next 12 turns (a fast unit can appear twice). Hovering a card shows the order it
   would produce, with arrows for units that move.
 
-#### 4b.4.4 Cards in battle: cycles and rerolls
+#### 4b.4.4 Cards in battle: one spell per commander turn
 
-- A **cycle** ends when every living player stack on the grid has taken at least one turn since the last reroll.
-  Then the hand is discarded, 5 new cards are drawn, and energy is set to the commander's maximum.
-- This gives camilo's trade-off: one slow stack makes every cycle longer, so the commander gets fewer rerolls (fewer
-  spells) per battle, while enemy stacks keep acting.
-- Safety cap [PROPOSAL]: a cycle also ends after 250 time units, so one very slow stack cannot freeze the hand forever.
+Changed by camilo on 2026-12-24. Before, the hand (5 cards) and energy came back once per cycle, and any number of cards
+could be played in a turn.
+
 - The commander is just another unit on the timeline (camilo, 2026-12-18): commander cards are played **only on the
-  commander's own turn**, which comes from its INI like any unit's. On that turn the commander may move, play any number
-  of cards it has energy for, and then attack, defend or wait (playing a card does not end the turn) [PROPOSAL].
-- Energy is per cycle, not per turn: unspent energy carries to the commander's next turn in the same cycle and is
-  lost at the reroll. So a fast commander gets more chances to spend the same energy, and Haste on the commander
-  matters [PROPOSAL].
+  commander's own turn**, which comes from its INI like any unit's.
+- **Every commander turn starts with a new hand, and one card of it may be played** (camilo, 2026-12-24). What is left is
+  discarded when the turn ends. On that turn the commander may also move, and then attack, defend or wait (playing a card
+  does not end the turn). So more commander turns (Haste) mean more spells.
+- **Hand size: 2 at level 1** (camilo, 2026-12-24), and 1 more on levels 2, 4, 6, ... [PLACEHOLDER]:
+  `2 + floor(level / 2)`.
+- Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
+- A draw card makes the commander's **next** hand bigger by its number [PLACEHOLDER]: with one card a turn, cards drawn
+  into the current hand could not be played.
+- Energy is full at the start of every commander turn: `3 + floor(Knowledge / 2)`. No card costs more than 3, so with one
+  card a turn energy does not limit anything now [open question 20].
 - Champions play their own slotted cards on their own turns (4b.4.13).
-- Max energy = `3 + floor(Knowledge / 2)`.
+- A **cycle** now only counts for champion cards: it ends when every living player stack and champion on the grid has
+  taken at least one turn since the last cycle ended, or after 250 time units [PROPOSAL].
 
 #### 4b.4.5 The commander on the grid
 
-- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play cards (4b.4.4), then a weak attack, defend or wait.
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play one card (4b.4.4), then a weak attack, defend or wait.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
 - The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
@@ -621,7 +626,7 @@ wait          : next_at += interval / 2        (act again later, not skip)
 | damage (changed) | Fire Bolt | `(base + per_sp * SP) * resist`, taken off the stack's total HP (kills creatures) |
 | area target (new) | Firestorm in a 3x3 square | every stack touching the square |
 | heal (changed) | Mend | `base + per_sp * SP`, revives this battle's losses (4b.4.1) |
-| draw (kept) | Quick Draw | |
+| draw (changed) | Quick Draw | the commander's next hand has X more cards |
 
 #### 4b.4.7 Unit abilities (lesser versions of hero spells)
 
@@ -674,7 +679,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 
 - XP from a victory = total power of the enemy creatures killed / 10 (no separate XP numbers to maintain).
 - XP to reach the next level from level L = `100 * L * (L + 1) / 2` (100, 300, 600, 1000, ...).
-- Each level: +10 commander HP, +1 SP on odd levels, +1 KN on even levels, and **pick 1 of 3 cards** offered.
+- Each level: +10 commander HP, +1 SP on odd levels, +1 KN and +1 card in hand (4b.4.4) on even levels, and **pick 1 of 3 cards** offered.
 - Offer: 3 different cards from the pool with `tier <= 1 + floor(level / 3)`, weighted common 60 / uncommon 30 /
   rare 10, rolled with the game Rng. The pending choice is saved, so quitting cannot reroll it.
 
@@ -743,7 +748,7 @@ Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the 6 champi
 | Slow | 1 | 1 | -4 INI to an enemy stack for 3 turns |
 | Fire Bolt (kept) | 1 | 2 | 10 + 4 x SP fire damage to an enemy stack |
 | Mend (kept) | 1 | 1 | Heal 15 + 5 x SP HP on a stack |
-| Quick Draw (kept) | 1 | 1 | Draw 2 cards |
+| Quick Draw (kept) | 1 | 1 | The next hand has 2 more cards |
 | Rally (kept) | 1 | 2 | +1 MOV to all allies for 2 turns. Overworld only |
 | Battle Hymn | 2 | 2 | All allies +20% damage for 2 turns |
 | Dread | 2 | 2 | All enemies -20% damage for 2 turns |
@@ -937,7 +942,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 |---|---|---|
 | 1 | Is the 6-hero party fully replaced by one commander + army, with the 6 heroes turned into unit types? | **Answered (revised 2026-12-18):** one commander + army, and the 6 heroes stay as champions with their own cards (4b.4.13) |
 | 2 | "2.5 times bigger": 2.5x the **area** (16x13) or 2.5x **each side** (25x20, over 6x the tiles)? | **Answered: area**, 16x13 overworld, 10x8 dungeon |
-| 3 | Card rerolls: is the cycle rule in 4b.4.4 what you meant (hand rerolls when every one of your stacks has acted, so slow units mean fewer spells)? | **Answered: once every stack has had a turn.** Only your own stacks count |
+| 3 | Card rerolls: is the cycle rule in 4b.4.4 what you meant (hand rerolls when every one of your stacks has acted, so slow units mean fewer spells)? | **Answered (revised 2026-12-24):** no. A new hand every commander turn, one card played per turn. The cycle only gives champion cards back |
 | 4 | Can the commander be attacked, and what happens when they fall? | **Answered:** can be killed; then commander cards are locked and the army fights on |
 | 5 | Can cards be cast anywhere, or only within a "command radius" around the commander? A radius ties cards to positioning. | Anywhere |
 | 6 | How many stacks in the army, and how many can be deployed per battle? | 7 in army; deploy 5 overworld, 3 dungeon |
@@ -954,6 +959,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
 | 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
 | 19 | Do champions level up too? | No, only the commander, in this phase |
+| 20 | With one spell per turn every card is affordable (costs are 1 to 3, energy at least 3). Drop energy, or make it carry over or refill slowly so dear cards need saving up? | Kept as it is: full every turn, limits nothing |
 
 ---
 

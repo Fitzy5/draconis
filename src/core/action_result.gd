@@ -15,6 +15,7 @@ const ERR_ALREADY_ACTED := &"already_acted"
 const ERR_TILE_UNREACHABLE := &"tile_unreachable"
 const ERR_OUT_OF_RANGE := &"out_of_range"
 const ERR_INVALID_TARGET := &"invalid_target"
+const ERR_CARD_LIMIT := &"card_limit" # v2: the commander played every card it may play this turn
 const ERR_NOT_IN_HAND := &"not_in_hand"
 const ERR_NOT_ENOUGH_ENERGY := &"not_enough_energy"
 const ERR_ARENA_BLOCKED := &"arena_blocked"
