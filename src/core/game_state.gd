@@ -12,7 +12,8 @@ extends RefCounted
 ##      (so the dice sequence carries on).
 ##   2. Whoever drives the battle builds a BattleState from it and plays it to the end (or AutoCombat settles it).
 ##   3. apply_battle_result() writes it back: creature counts, champion and commander HP, and on a victory the gold,
-##      1 to 2 random loot cards, XP and the removal of the enemy group. Either way pending_encounter is cleared.
+##      1 to 2 random loot cards, XP and the removal of the enemy group. A dungeon boss also gives its rewards and
+##      clears the dungeon; the red castle wins the game (4c.5.1). Either way pending_encounter is cleared.
 ##   cancel_encounter() drops a pending battle that could not be started.
 ## Each level reached leaves a card offer in commander.pending_offers until choose_offer() picks from it (M12-T1).
 
@@ -45,6 +46,7 @@ class Loot:
 	var levels_gained: int = 0 ## Levels that XP gave the commander; each one left an offer to pick from.
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
+	var gear_ids: Array[StringName] = [] ## Items a dungeon boss gave, already in commander.gear.
 
 
 ## A fresh game: the starter army, champions and commander from the rules (starter_army, starter_champions,
@@ -97,7 +99,8 @@ func get_dungeon_entrance(object_id: int) -> StringName:
 ## Goes into the dungeon behind an overworld entrance (M6-T1): the party must be on the entrance tile, on
 ## the overworld, with no battle pending and not defeated, and `layout` must be that entrance's valid dungeon.
 ## Sets `dungeon` (player at the layout's start, facing its start_facing; entrance_tile = the tile the party is on)
-## and location = DUNGEON. The overworld is left as it is. Returns false and changes nothing otherwise.
+## and location = DUNGEON. A cleared dungeon (progress) is empty: every encounter counts as defeated.
+## The overworld is left as it is. Returns false and changes nothing otherwise.
 func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 	if location != Location.OVERWORLD or not pending_encounter.is_empty():
 		push_error("GameState.enter_dungeon: only from the overworld with no battle pending")
@@ -116,7 +119,11 @@ func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 		push_error("GameState.enter_dungeon: entrance %d needs a valid layout of '%s'" % [object_id, dungeon_id])
 		return false
 	dungeon = DungeonState.new()
-	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw)
+	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw,
+		layout.get_boss())
+	if progress.is_dungeon_cleared(dungeon_id):
+		for encounter in layout.encounters:
+			dungeon.mark_encounter_defeated(encounter["id"])
 	location = Location.DUNGEON
 	return true
 
@@ -197,7 +204,14 @@ func cancel_encounter() -> void:
 	pending_encounter.clear()
 
 
-## Builds the battle for an enemy group (overworld object id, int) or a dungeon encounter
+## True when object_id is the red castle and the final battle can start there: the last stretch is beaten and the
+## game is not won yet (a won save can be played on, but the castle has fallen).
+func is_castle_ready(object_id: int) -> bool:
+	return overworld.objects.get(object_id, {}).get("type") == Ids.OBJECT_RED_CASTLE \
+		and RoadProgress.is_castle_open(overworld) and not progress.won
+
+
+## Builds the battle for an enemy group or the red castle (overworld object id, int) or a dungeon encounter
 ## (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
 ## deployed stacks and champions, each a unit of this game's army; the commander always fights, at
 ## `commander_anchor` (BattleState picks the place by default). Each enemy id is one creature: the same id
@@ -263,7 +277,8 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
 ## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
 ## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group or marks the dungeon encounter; then the commander's XP for the
-## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1).
+## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1). It counts in
+## progress.battles_won. A dungeon boss also gives its item and card, once, and the red castle sets progress.won.
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -301,11 +316,11 @@ static func victory_gold(result: BattleState.Result, rules: RulesConfig) -> int:
 	return roundi(rules.battle_gold_fraction * beaten_cost)
 
 
-## The army of an enemy group (EnemyArmy): one id per creature. Empty when object_id is not an
-## enemy group.
+## The army of an enemy group or of the red castle (EnemyArmy): one id per creature. Empty when object_id is
+## neither, and for the castle while it cannot be fought (is_castle_ready).
 func get_enemy_army(object_id: int) -> Array[StringName]:
 	var entry: Dictionary = overworld.objects.get(object_id, {})
-	if entry.get("type") != Ids.OBJECT_ENEMY_GROUP:
+	if entry.get("type") != Ids.OBJECT_ENEMY_GROUP and not is_castle_ready(object_id):
 		return [] as Array[StringName]
 	return EnemyArmy.ids_from(entry)
 
@@ -327,26 +342,56 @@ func is_defeated() -> bool:
 
 
 ## Adds loot.gold, rolls the loot cards (count, then each card from the whole pool, in id order) into `loot`
-## and the collection, and removes the beaten enemy group or marks the dungeon encounter.
+## and the collection, and removes the beaten enemy group or marks the dungeon encounter. The red castle stays on
+## the map and the game is won; a dungeon boss gives its rewards.
 func _collect_victory(loot: Loot, content: Content) -> void:
 	var card_ids := content.cards.get_ids()
+	progress.battles_won += 1
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
 	if not card_ids.is_empty():
 		var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
 		for i in count:
-			var card_id := card_ids[rng.roll(0, card_ids.size() - 1)]
-			loot.card_ids.append(card_id)
-			loot.instance_ids.append(collection.add_card(card_id))
+			_loot_card(loot, card_ids[rng.roll(0, card_ids.size() - 1)])
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
-		overworld.remove_object(pending_encounter["id"])
+		if overworld.objects[pending_encounter["id"]]["type"] == Ids.OBJECT_RED_CASTLE:
+			progress.won = true
+		else:
+			overworld.remove_object(pending_encounter["id"])
 	elif dungeon != null:
-		dungeon.mark_encounter_defeated(StringName(pending_encounter["id"]))
+		var encounter_id := StringName(pending_encounter["id"])
+		dungeon.mark_encounter_defeated(encounter_id)
+		if dungeon.boss.get("id") == encounter_id and progress.mark_dungeon_cleared(dungeon.dungeon_id):
+			_collect_boss_rewards(loot, content)
+
+
+func _loot_card(loot: Loot, card_id: StringName) -> void:
+	loot.card_ids.append(card_id)
+	loot.instance_ids.append(collection.add_card(card_id))
+
+
+## The item and the card of the dungeon's boss. An item already owned is not given again.
+func _collect_boss_rewards(loot: Loot, content: Content) -> void:
+	var rewards: Dictionary = dungeon.boss["boss"]
+	var item := content.gear.get_by_id(rewards["gear"]) as GearData
+	if item == null:
+		push_error("GameState: the boss of '%s' gives the unknown item '%s'" % [dungeon.dungeon_id, rewards["gear"]])
+	elif commander.gear.add_item(item):
+		loot.gear_ids.append(item.id)
+	if content.cards.has_id(rewards["card"]):
+		_loot_card(loot, rewards["card"])
+	else:
+		push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, rewards["card"]])
 
 
 ## Why `source_id` is not a battle the party can start where it is now. Empty = it is.
 func _check_battle_source(source_id: Variant) -> String:
 	if location == Location.OVERWORLD:
-		if typeof(source_id) != TYPE_INT or not overworld.objects.has(source_id) \
+		if typeof(source_id) == TYPE_INT and overworld.objects.get(source_id, {}).get("type") == Ids.OBJECT_RED_CASTLE:
+			if progress.won:
+				return "the red castle has already fallen"
+			if not is_castle_ready(source_id):
+				return "the red castle is closed until the last stretch is beaten"
+		elif typeof(source_id) != TYPE_INT or not overworld.objects.has(source_id) \
 				or overworld.objects[source_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
 			return "%s is not an enemy group on the overworld" % [source_id]
 	elif dungeon == null:
