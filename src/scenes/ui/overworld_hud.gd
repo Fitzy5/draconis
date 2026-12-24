@@ -71,7 +71,7 @@ func open_cards() -> void:
 	if GameManager.game == null:
 		show_message("No cards: no game is running")
 		return
-	cards_screen.open(GameManager.game.collection, GameManager.get_content())
+	cards_screen.open(GameManager.game.collection, GameManager.get_content(), GameManager.game.commander.skills)
 
 
 func toggle_cards() -> void:

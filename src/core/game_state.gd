@@ -253,8 +253,8 @@ func get_encounter(object_id: int, content: Content) -> EncounterData:
 	return content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
 
 
-## Builds the battle for an enemy group, an encounter the party stands on or the red castle (overworld object id, int) or a dungeon encounter
-## (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
+## Builds the battle for an enemy group, an encounter the party stands on or the red castle (overworld object
+## id, int) or a dungeon encounter (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
 ## deployed stacks and champions, each a unit of this game's army; the commander always fights, at
 ## `commander_anchor` (BattleState picks the place by default). Each enemy id is one creature: the same id
 ## listed several times is one stack of that many. The battle uses the equipped cards and this game's Rng.
@@ -321,7 +321,8 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 ## [PLACEHOLDER]) and the reward of the fight's tier (EncounterRewards), and removes the enemy group or encounter or marks
 ## the dungeon encounter; an encounter's champion and faction join too; then the commander's XP for the
 ## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1). It counts in
-## progress.battles_won. A dungeon boss gives its item, its card and a passive instead of the roll, once, and the red castle sets progress.won.
+## progress.battles_won. A dungeon boss gives its item, its card and a passive instead of the roll, once, and the red
+## castle sets progress.won.
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -346,7 +347,8 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		loot.gold = victory_gold(result, content.rules)
 		_collect_victory(loot, content)
 		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules)
-		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules)
+		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
+			content.skills)
 	pending_encounter.clear()
 	return loot
 
@@ -372,10 +374,10 @@ func get_enemy_army(object_id: int, content: Content = null) -> Array[StringName
 	return EnemyArmy.ids_from(entry)
 
 
-## Picks one card of the commander's oldest level-up offer (commander.get_offer()): it joins the collection,
-## equipped, and that offer is gone. False (nothing changes) when the card is not in the offer.
-func choose_offer(card_id: StringName) -> bool:
-	return HeroProgression.choose_offer(commander, card_id, collection)
+## Picks one entry of the commander's oldest level-up offer (commander.get_offer()): a card joins the collection,
+## equipped; an ability is learned. That offer is then gone. False (nothing changes) when it is not in the offer.
+func choose_offer(offer_id: StringName, content: Content) -> bool:
+	return HeroProgression.choose_offer(commander, offer_id, collection, content.skills)
 
 
 ## True while a battle has been begun and not yet applied or cancelled (saving is refused then).

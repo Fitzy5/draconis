@@ -11,6 +11,7 @@ const DEFAULT_GEAR_DIR := "res://data/gear"
 const DEFAULT_ENCOUNTERS_DIR := "res://data/encounters"
 const DEFAULT_STORY_DIR := "res://data/story"
 const DEFAULT_PASSIVES_DIR := "res://data/passives"
+const DEFAULT_SKILLS_DIR := "res://data/skills"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
@@ -19,6 +20,7 @@ var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4) 
 var encounters := DataCatalog.new() ## EncounterData by id (4d.4).
 var story := DataCatalog.new() ## StoryBeatData by id (4d.3).
 var passives := DataCatalog.new() ## PassiveData by id (4d.6).
+var skills := DataCatalog.new() ## SkillData by id: the hidden skill tree (4e).
 var errors := PackedStringArray() ## Everything that failed to load or validate.
 
 
@@ -26,7 +28,8 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 ## `units_dir` empty = no unit types (test fixtures); otherwise the rules' starter army and
 ## champions are checked against it, and so are the units of the encounters. Any other folder empty = none of those.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
-		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "") -> Content:
+		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
+		skills_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -66,13 +69,17 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		if content.rules != null and not content.passives.has_id(content.rules.first_tough_passive):
 			content.errors.append("%s: first_tough_passive: unknown passive '%s'"
 				% [rules_path, content.rules.first_tough_passive])
+	if not skills_dir.is_empty():
+		content.skills.load_dir(skills_dir, SkillData)
+		content.errors.append_array(content.skills.errors)
+		content.errors.append_array(content.check_skills())
 	return content
 
 
 ## Loads the game's real data from the default paths under res://data.
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
-		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR)
+		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR)
 
 
 func is_valid() -> bool:
@@ -104,6 +111,23 @@ func check_starter_cards() -> PackedStringArray:
 	for card_id: StringName in ids:
 		if not is_card_obtainable(card_id):
 			problems.append("starter cards: '%s' is not an obtainable card" % card_id)
+	return problems
+
+
+## Problems with the skill tree that one file cannot show (empty = fine): an id a card also has, an unknown card, or a
+## requirement that is unknown, on the other path or not open earlier (which also rules out circles).
+func check_skills() -> PackedStringArray:
+	var problems := PackedStringArray()
+	for skill: SkillData in skills.get_all():
+		if cards.has_id(skill.id):
+			problems.append("skill '%s': a card has the same id" % skill.id)
+		if skill.card_id != &"" and not cards.has_id(skill.card_id):
+			problems.append("skill '%s': unknown card '%s'" % [skill.id, skill.card_id])
+		for required_id in skill.requires:
+			var required := skills.get_by_id(required_id) as SkillData
+			if required == null or required.path != skill.path or required.min_level >= skill.min_level:
+				problems.append("skill '%s': requires '%s', which is not an ability of its path with a lower min_level"
+					% [skill.id, required_id])
 	return problems
 
 

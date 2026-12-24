@@ -443,9 +443,10 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Army": ["stacks", "champions"],
 		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
-			"passives"],
+			"passives", "skills"],
 		"GearState": ["owned", "equipped", "army"],
 		"PassiveState": ["found"],
+		"SkillState": ["learned"],
 		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "factions", "seen_beats"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
@@ -459,12 +460,12 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"has_split", "split_from", "whole_start_count", # trait split: battle only
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss"], # read from the layout again
+		"DungeonState": ["boss", "reward_tiers"], # read from the layout again
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
 		"CommanderState": game.commander, "GearState": game.commander.gear,
-		"PassiveState": game.commander.passives, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
+		"PassiveState": game.commander.passives, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
 	for name_: String in objects:
 		var fields: Array[String] = []

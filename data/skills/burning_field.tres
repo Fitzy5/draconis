@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"burning_field"
+display_name = "Firestorm"
+description = "Fire damage to everyone in an area, friends too."
+path = &"dark"
+min_level = 4
+requires = Array[StringName]([&"dark_sky", &"deeper_burn"])
+card_id = &"firestorm"
+card_copies = 2

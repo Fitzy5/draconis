@@ -317,9 +317,13 @@ func _pick_level_ups() -> int:
 	var pending := game.commander.pending_offers.size()
 	assert_eq(LevelUpMenu.is_open(), pending > 0, "the level-up choice shows when there is one")
 	var cards := game.collection.size()
+	var known := game.commander.skills.learned.size()
 	var picked := PickLevelUp.pick_all()
 	assert_eq(picked, pending)
-	assert_eq(game.collection.size(), cards + picked, "each pick adds a card")
+	var gained := picked
+	for skill: SkillData in game.commander.skills.learned.slice(known): # an ability of the skill tree (4e) is no card
+		gained += skill.card_copies - 1
+	assert_eq(game.collection.size(), cards + gained, "each pick adds its card or its ability")
 	assert_true(game.commander.pending_offers.is_empty())
 	return picked
 
