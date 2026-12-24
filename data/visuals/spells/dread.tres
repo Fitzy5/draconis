@@ -8,5 +8,6 @@ id = &"dread"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
 color = Color(0.22, 0.1, 0.25, 1)
+land_sound = &"dread"
 lasting_effect = "res://src/scenes/combat/effects/status_ring_down.tscn"
 is_debuff = true

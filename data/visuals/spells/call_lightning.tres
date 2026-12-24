@@ -8,3 +8,4 @@ id = &"call_lightning"
 delivery = &"sky"
 projectile = &"lightning"
 color = Color(0.7, 0.88, 1, 1)
+land_sound = &"call_lightning"
