@@ -1,9 +1,9 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://src/scenes/ui/unit_panel.gd" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/unit_info_panel.gd" id="1_panel"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="2_theme"]
 
-[node name="UnitPanel" type="PanelContainer"]
+[node name="UnitInfoPanel" type="PanelContainer"]
 custom_minimum_size = Vector2(224, 0)
 theme = ExtResource("2_theme")
 tooltip_text = "Alt + right click a unit for all its stats"

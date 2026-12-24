@@ -7,7 +7,7 @@
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/timeline_bar.tscn" id="5_bar"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/battle_hand.tscn" id="6_cards"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/unit_panel.tscn" id="10_unit"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/unit_info_panel.tscn" id="10_unit"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/energy_panel.tscn" id="13_energy"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/battle_abilities.tscn" id="11_abilities"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="7_layer"]

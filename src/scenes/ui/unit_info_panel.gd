@@ -1,4 +1,4 @@
-class_name UnitPanel
+class_name UnitInfoPanel
 extends PanelContainer
 ## One unit at a glance in battle (M20-T4): the one under the mouse (on the field or in the turn order bar), or
 ## else the one whose turn it is. Portrait, HP, the main stats and its buffs and debuffs, worded by UnitSheet;
