@@ -2,13 +2,14 @@ extends GutTest
 # M10-T9: champion card slots (card_collection.gd, battle_cards.gd, battle_state.gd, save_system.gd). Acceptance:
 #   - slotting a card takes it out of the commander's deck (never drawn over 30 cycles) and into the champion's
 #     slots, at most 2;
-#   - a champion plays a slotted card as its action, with its own MAG, once per cycle;
+#   - a champion plays a slotted card as its action, with its own MAG; it is back after as many cycles as it costs;
 #   - the commander can never play it, and a champion that is down cannot either;
 #   - slots survive a save and a load.
 #
 # Battles use the real champions and cards (the Mage has MAG 4, INI 9; the Rogue MAG 1, INI 14) without crits.
 # Unit ids: 1 = the commander, then the placements, then the enemies.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -349,7 +350,7 @@ func test_a_champion_may_move_and_then_play():
 
 func test_each_card_once_per_cycle():
 	# The Rogue (INI 14) gets several turns while the slow stack (INI 4) holds the cycle open.
-	var collection := _collection([&"fire_bolt", &"fire_bolt"])
+	var collection := _collection([&"weaken", &"sunder"]) # cost 1: back every cycle
 	collection.slot_card(1, &"rogue", 2)
 	collection.slot_card(2, &"rogue", 2)
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})],
@@ -377,7 +378,7 @@ func test_each_card_once_per_cycle():
 
 func test_a_card_that_ends_the_cycle_is_back_at_once():
 	# The Mage is the only unit the cycle waits for, so its own turn ends the cycle.
-	var collection := _collection([&"fire_bolt"])
+	var collection := _collection([&"weaken"])
 	collection.slot_card(1, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
 	_run_to(battle, 2)
@@ -387,6 +388,23 @@ func test_a_card_that_ends_the_cycle_is_back_at_once():
 	assert_false(battle.is_champion_card_played(1))
 	_run_to(battle, 2)
 	_play(battle, 2, 1, 3)
+
+
+func test_a_dear_card_is_away_for_as_many_cycles_as_it_costs():
+	# The Mage alone: each of its turns ends a cycle.
+	var collection := _collection([&"war_fury"])
+	collection.slot_card(1, &"mage", 2)
+	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
+	_run_to(battle, 2)
+	_play(battle, 2, 1, 2)
+	for wait: int in [2, 1]: # cost 3, and the turn it was played on ended the first cycle
+		assert_eq(battle.get_champion_card_wait(1), wait)
+		_run_to(battle, 2)
+		_refused(battle, ActionResult.ERR_ALREADY_PLAYED, 2, 1, 2)
+		_defend(battle)
+	assert_eq(battle.get_champion_card_wait(1), 0)
+	_run_to(battle, 2)
+	_play(battle, 2, 1, 2)
 
 
 func test_refusals_say_why_and_change_nothing():
@@ -442,7 +460,7 @@ func test_a_champion_that_is_down_cannot_play():
 
 
 func test_champion_cards_go_on_after_the_commander_falls():
-	var collection := _collection([&"fire_bolt", &"quick_draw"])
+	var collection := _collection([&"weaken", &"quick_draw"])
 	collection.slot_card(1, &"mage", 2)
 	collection.slot_card(2, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
@@ -534,7 +552,9 @@ func test_slotted_cards_count_in_auto_combat():
 # --- Saves ----------------------------------------------------------------------------------
 
 func _new_game() -> GameState:
-	return GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	AllChampions.add_to(game, _content)
+	return game
 
 
 func test_slots_survive_a_save_and_a_load():

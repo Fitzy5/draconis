@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SpellLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/spell_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"healing_rain"
+delivery = &"target"
+effect = "res://src/scenes/combat/effects/spell_heal.tscn"
+color = Color(0.45, 1, 0.5, 1)

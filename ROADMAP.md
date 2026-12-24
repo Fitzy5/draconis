@@ -616,8 +616,9 @@ could be played in a turn.
 - Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
 - A draw card makes the commander's **next** hand bigger by its number [PLACEHOLDER]: with one card a turn, cards drawn
   into the current hand could not be played.
-- Energy is full at the start of every commander turn: `3 + floor(Knowledge / 2)`. No card costs more than 3, so with one
-  card a turn energy does not limit anything now [open question 20].
+- **Energy builds up** (camilo, 2026-12-24): a battle starts with `floor(Knowledge / 2)`, each commander turn adds 2, up to
+  `5 + floor(Knowledge / 2)`, and what is not spent stays [PLACEHOLDER]. So the first turn has 3 and the most is 6 at
+  Knowledge 2. Cards cost 1 to 5 by how strong they are, so a strong one has to be saved up for. Waiting adds nothing.
 - Champions play their own slotted cards on their own turns (4b.4.13).
 - A **cycle** now only counts for champion cards: it ends when every living player stack and champion on the grid has
   taken at least one turn since the last cycle ended, or after 250 time units [PROPOSAL].
@@ -635,7 +636,7 @@ could be played in a turn.
 
 | Effect | Example | Formula |
 |---|---|---|
-| modify_stat (kept) | +4 ATK to a stack, 3 turns | flat |
+| modify_stat (changed by camilo, 2026-12-24) | +40% ATK to a stack, 3 turns | `is_percent`: (base stat + gear) x (1 + X / 100). A raise and a lowering multiply each other; a second raise of the same stat replaces the first. Flat (+X) only for switched-off cards |
 | damage_pct (new) | All allies +20% damage, 2 turns | `pct_mods` in 4b.4.2 |
 | modify_initiative (new) | +4 INI to a stack, 3 turns | rescales wait (4b.4.3) |
 | act_now / delay (new) | Ally acts next / enemy pushed back | 4b.4.3 |
@@ -649,6 +650,8 @@ could be played in a turn.
 - An ability costs one action (4b.4.3), with **uses per battle** (usually 1 or 2).
 - Strength scales with the stack: `amount = per_creature * count`, capped at the matching card's value with SP 5.
   Example: 10 Battle Mages cast Ember for `2 * 10 = 20` fire damage.
+- Shield Wall is a percentage too: the Knight's gives all allies +40% DEF, the Swordsmen's 4% per creature up to 40%
+  [PLACEHOLDER].
 - Enemy AI uses abilities too.
 
 #### 4b.4.8 Power rating (for auto combat, overworld threat labels and XP)
@@ -711,11 +714,13 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Knight, Archer, Mage, Cleric, Rogue and Shaman are **champions**: one unit each (count is always 1, never merged
   or recruited), SIZE 1, much stronger than one creature but weaker than the commander. They keep their current
   abilities (Shield Wall, Volley, Prayer, Call Lightning) as innate abilities.
-- The game starts with all 6 [PROPOSAL]. Champions are kept apart from the 7 army stacks; deploying one uses one of
+- **The game starts with one: the Cleric**, carrying Iron Hide in one of its slots (camilo, 2026-12-24: one hero besides the
+  player). The other five stay in the data for later encounters to give out. Champions are kept apart from the 7 army stacks; deploying one uses one of
   the deployment slots (5 overworld, 3 dungeon).
 - **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
   the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
-  its cards for one of its 2 actions (no energy), one card a turn. Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
+  its cards for one of its 2 actions (no energy), one card a turn. A slotted card that costs N is back after N cycles
+  (4b.4.4) [PLACEHOLDER], so a strong spell is not free every cycle.
   The champion's own MAG replaces SP in the card formula.
 - A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
   battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.
@@ -751,20 +756,34 @@ Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, siz
 `split`: the first time a stack is hit and survives it becomes two, each with 66% of its creatures (camilo). Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
-Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the 6 champions. Starter deck: the 10 current starter cards, adapted.
+Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the Cleric with Iron Hide (4b.4.13). Starter deck: Mend x2, Battle Cry x2, Sunder x2, Iron Hide, Weaken, Greater Mend,
+War Fury [PLACEHOLDER].
 
 #### Card pool
 
+**First stage of the game** (camilo, 2026-12-24): only heals and spells that raise or lower attack and defense, by a
+percentage of the unit's stat. These 15 are the only cards the game gives out (starter deck, level-ups, loot, pedestals,
+bosses, champion slots) [PLACEHOLDER numbers]:
+
+| Effect | Weak (tier 1, common) | Strong (tier 2, uncommon) | Whole side (tier 3, rare) |
+|---|---|---|---|
+| Heal | Mend, cost 1: 15 + 5 x SP | Greater Mend, cost 3: 40 + 15 x SP | Healing Rain, cost 5: 20 + 8 x SP each |
+| Raise ATK | Battle Cry, cost 1: +40%. Overworld only | War Fury, cost 3: +100% | War Song, cost 4: +80% |
+| Raise DEF | Iron Hide, cost 1: +40% | Stone Skin, cost 3: +100% | Shield Chant, cost 5: +80% |
+| Lower ATK | Weaken, cost 1: -40% | Cripple, cost 3: -75% | Terror, cost 4: -50% |
+| Lower DEF | Sunder, cost 1: -40% | Shatter, cost 2: -75% | Ruin, cost 3: -60% |
+
+One-unit spells last 3 turns of the unit, whole-side ones 2. Costs come from an estimate of the HP each spell saves or takes
+against typical groups, about 25 HP per energy.
+
+The other 13 cards stay in the data and the code, switched off with `is_obtainable = false` in their file; set it to true
+to bring one back (`Content.obtainable_cards()` lists what is in play):
+
 | Card | Tier | Cost | Effect |
 |---|---|---|---|
-| Battle Cry (kept) | 1 | 1 | +4 ATK to a stack for 3 turns. Overworld only |
-| Iron Hide | 1 | 1 | +4 DEF to a stack for 3 turns |
-| Weaken | 1 | 1 | -4 ATK to an enemy stack for 3 turns |
-| Sunder (kept) | 1 | 1 | -4 DEF to an enemy stack for 3 turns |
 | Haste | 1 | 1 | +4 INI to a stack for 3 turns |
 | Slow | 1 | 1 | -4 INI to an enemy stack for 3 turns |
 | Fire Bolt (kept) | 1 | 2 | 10 + 4 x SP fire damage to an enemy stack |
-| Mend (kept) | 1 | 1 | Heal 15 + 5 x SP HP on a stack |
 | Quick Draw (kept) | 1 | 1 | The next hand has 2 more cards |
 | Rally (kept) | 1 | 2 | +1 MOV to all allies for 2 turns. Overworld only |
 | Battle Hymn | 2 | 2 | All allies +20% damage for 2 turns |
@@ -974,9 +993,9 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
 | 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each. **Changed (camilo, 2026-12-24):** heroes have their own few places from M22-T3 on (4d.6) |
 | 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
-| 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
+| 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots; a card that costs N is back after N cycles |
 | 19 | Do champions level up too? | No, only the commander, in this phase |
-| 20 | With one spell per turn every card is affordable (costs are 1 to 3, energy at least 3). Drop energy, or make it carry over or refill slowly so dear cards need saving up? | Kept as it is: full every turn, limits nothing |
+| 20 | With one spell per turn every card is affordable (costs are 1 to 3, energy at least 3). Drop energy, or make it carry over or refill slowly so dear cards need saving up? | **Answered (2026-12-24):** costs follow how strong a spell is, and energy builds up over turns (4b.4.4) |
 
 ---
 
@@ -1118,8 +1137,9 @@ Asset rules: check the licence on the pack's own page before importing and recor
 | Banner | Banner of Haste: army +1 INI | Banner of Iron: army +2 DEF | Banner of War: army +3 ATK |
 | Relic | Old Tome: +1 SP [PLACEHOLDER] | Fire Orb: +2 SP | Crown of Stars: +4 SP [PLACEHOLDER] |
 
-Old Tome was +1 KN and Crown of Stars +2 SP, +2 KN. Knowledge only raises energy, and with one spell per turn energy
-limits nothing (4b.4.4), so M17-T3 turned each point of KN into SP. The power rating counts both the same.
+Old Tome was +1 KN and Crown of Stars +2 SP, +2 KN. M17-T3 turned each point of KN into SP because energy limited nothing
+then. Since 2026-12-24 energy limits again (4b.4.4) and SP only helps heals while the damage spells are switched off, so
+these two items should get their Knowledge back when gear is next changed. The power rating counts both the same.
 
 ### 4c.6 Questions answered by camilo
 

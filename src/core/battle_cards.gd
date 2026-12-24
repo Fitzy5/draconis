@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ## Effects (X = EffectData.amount, N = duration_turns, power = the commander's SP or a champion's MAG;
 ## an ability goes through ability_for() first and then has power 0):
-## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule).
+## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule). With is_percent, the stat
+##   (base plus gear) is multiplied by 1 + X / 100 instead; a raise and a lowering multiply each other.
 ## - modify_initiative: the same for INI, and the timeline rescales the target's wait at once (4b.4.3).
 ## - damage_pct: the target's attacks and retaliations deal X% more (or less). Different effects multiply.
 ## - act_now: the target's next turn is now. It cannot aim at the unit whose turn it is.
@@ -20,7 +21,7 @@ extends RefCounted
 ## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
 ##   hand it has now would be wasted) [PLACEHOLDER].
 ## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
-## first (new values, longer duration) instead of adding up [PLACEHOLDER].
+## first (new values, also when they are weaker, and the longer duration) instead of adding up [PLACEHOLDER].
 ## Targets: ally / enemy = one living stack; all_allies / all_enemies = every living stack of that side; none;
 ## area = every living stack whose footprint touches the square of area_size
 ## tiles centred on the chosen tile, both sides alike. The square may hang over the grid's edge, not its centre.
@@ -186,7 +187,7 @@ static func _timeline_after(battle: BattleState, card: CardData, power: int, tar
 			if changed_stat(card) == Ids.STAT_INI:
 				for stack: StackState in _targets(battle, card, Ids.SIDE_HERO, target_id):
 					after.set_initiative(stack.unit_id,
-						stack.get_stat_with(Ids.STAT_INI, status_kind(card), card.amount))
+						stack.get_stat_with(Ids.STAT_INI, status_kind(card), status_add(card), status_mult(card)))
 	return after.preview_turns(count, battle.rules)
 
 
@@ -232,7 +233,7 @@ static func check_ability(battle: BattleState, unit_id: int, ability_id: StringN
 ## Why this champion cannot play this card from its slots now (&"" = it can), the first that applies:
 ## ERR_BATTLE_OVER; ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT;
 ## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_ACTED (it played a card
-## this turn); ERR_NO_ACTIONS; ERR_ALREADY_PLAYED (in this cycle); ERR_COMMANDER_DOWN (a draw card:
+## this turn); ERR_NO_ACTIONS; ERR_ALREADY_PLAYED (not back yet); ERR_COMMANDER_DOWN (a draw card:
 ## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Energy does not matter.
 static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
 		target_tile: Vector2i = NO_TILE) -> StringName:
@@ -258,9 +259,8 @@ static func _apply_status(battle: BattleState, definition: EffectData, targets: 
 		events: Array[Dictionary]) -> void:
 	var stat := changed_stat(definition)
 	var kind := status_kind(definition)
-	var is_percent := definition.effect == Ids.EFFECT_DAMAGE_PCT
-	var add := 0 if is_percent else definition.amount
-	var mult := 1.0 + definition.amount / 100.0 if is_percent else 1.0
+	var add := status_add(definition)
+	var mult := status_mult(definition)
 	var moved: Array[int] = []
 	for stack: StackState in targets:
 		stack.statuses.apply(stack, kind, stat, add, mult, definition.duration_turns)
@@ -270,6 +270,20 @@ static func _apply_status(battle: BattleState, definition: EffectData, targets: 
 			moved.append(stack.unit_id)
 	if not moved.is_empty():
 		events.append(_timeline_event(moved))
+
+
+## What a stat, INI or % damage change adds to the stat, 0 when it multiplies it.
+static func status_add(definition: EffectData) -> int:
+	return 0 if _is_multiplier(definition) else definition.amount
+
+
+## What it multiplies the stat by, 1.0 when it adds to it.
+static func status_mult(definition: EffectData) -> float:
+	return 1.0 + definition.amount / 100.0 if _is_multiplier(definition) else 1.0
+
+
+static func _is_multiplier(definition: EffectData) -> bool:
+	return definition.is_percent or definition.effect == Ids.EFFECT_DAMAGE_PCT
 
 
 static func _timeline_event(unit_ids: Array[int]) -> Dictionary:

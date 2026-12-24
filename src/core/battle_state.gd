@@ -23,8 +23,11 @@ extends RefCounted
 ## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
-## draw card) and full energy, and ends with the hand discarded. Between its turns the hand is empty.
-## WAIT only puts the turn off: the commander keeps its hand and energy, and its next turn goes on with them.
+## draw card) and ends with the hand discarded. Between its turns the hand is empty.
+## Energy (4b.4.4) builds up: a battle starts with CommanderState.get_start_energy(), each commander turn adds
+## RulesConfig.energy_per_turn up to get_max_energy(), and what is not spent stays.
+## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new energy, so
+## a card played before waiting still counts.
 ## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
 ## Cycle (M10-T4), only for champion cards: it ends when every living player creature stack and champion on the grid
@@ -32,8 +35,9 @@ extends RefCounted
 ## cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is the only player
 ## unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the cycle began starts a new one.
 ## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
-## they are never in the commander's deck. play_champion_card() costs an action and no
-## energy, its MAG in place of SP, each card once per cycle. They keep working after the commander has fallen.
+## they are never in the commander's deck. play_champion_card() costs an action and no energy, its MAG in place of
+## SP, and a card that costs N comes back when the Nth cycle from now ends. They keep working after the commander
+## has fallen.
 ## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
 ## last enemy or the commander ends the turn at once.
@@ -67,7 +71,7 @@ const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
 ## unit_id, ability_id, target_id and target_tile (-1 / (-1, -1) when not chosen), amount (X for this stack), uses_left
 const EVENT_ABILITY_USED := &"ability_used"
-## instance_ids (the new hand in draw order), energy (after the refill). Just before the turn_started of a commander's
+## instance_ids (the new hand in draw order), energy (with this turn's added). Just before the turn_started of a commander's
 ## turn that did not come from waiting.
 const EVENT_HAND_DRAWN := &"hand_drawn"
 ## unit_id, instance_id, card_id, cost, energy (left after paying), target_id and target_tile (-1 / (-1, -1) when not
@@ -161,7 +165,7 @@ var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses whe
 var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, energy and cards played.
 var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
 var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
-var _champion_cards_played: Dictionary[int, bool] = {} ## Instance ids champions played in this cycle.
+var _champion_cards_played: Dictionary[int, int] = {} ## Instance id -> cycles that must end before it is back.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -211,6 +215,7 @@ func setup(config: Setup) -> bool:
 	if config.collection != null:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng)
+		deck.energy = commander.get_start_energy(rules)
 		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
 	return true
@@ -413,7 +418,8 @@ func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 
 
 ## The active champion plays a card from its slots as one of its actions, one a turn: no energy, its MAG as the
-## power. The card can be played again in the next cycle. Targets as in play_card(). Rejected with
+## power. The card is back after as many cycles as it costs, at least 1 (get_champion_card_wait). Targets as in
+## play_card(). Rejected with
 ## check_champion_card()'s error, changing nothing.
 func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
@@ -421,8 +427,9 @@ func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleC
 	if error != ActionResult.ERR_NONE:
 		return ActionResult.failure(error)
 	_pending = []
-	_champion_cards_played[instance_id] = true
-	_do_card(get_champion_card(instance_id), instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
+	var card := get_champion_card(instance_id)
+	_champion_cards_played[instance_id] = maxi(card.cost, 1)
+	_do_card(card, instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
 	_finish_use(CARD_USE, 1)
 	return _finish_call()
 
@@ -448,9 +455,14 @@ func get_champion_card(instance_id: int) -> CardData:
 	return null
 
 
-## True when a champion already played this card in the current cycle.
+## True when a champion played this card and it is not back yet.
 func is_champion_card_played(instance_id: int) -> bool:
 	return _champion_cards_played.has(instance_id)
+
+
+## Cycles that must end, the current one included, before a champion can play this card again. 0 = now.
+func get_champion_card_wait(instance_id: int) -> int:
+	return _champion_cards_played.get(instance_id, 0)
 
 
 ## Living player units that still need a turn before the champion card cycle ends, ascending: creature stacks and
@@ -662,13 +674,16 @@ func _end_turn(waited: bool) -> void:
 	_emit({"type": EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
-## Ends the cycle and starts the next one with every champion card playable again.
+## Ends the cycle and starts the next one: every champion card still away is one cycle closer to being back.
 func _end_cycle() -> void:
 	_emit({"type": EVENT_CYCLE_ENDED, "cycle": cycle})
 	cycle += 1
 	cycle_started_at = timeline.now
 	_had_turn.clear()
-	_champion_cards_played.clear()
+	for instance_id: int in _champion_cards_played.keys():
+		_champion_cards_played[instance_id] -= 1
+		if _champion_cards_played[instance_id] < 1:
+			_champion_cards_played.erase(instance_id)
 
 
 ## The hand, energy and card plays of a new commander turn. Nothing without a deck.
@@ -676,7 +691,8 @@ func _deal_hand() -> void:
 	_cards_played = 0
 	if deck == null:
 		return
-	deck.deal_hand(commander.get_hand_size(rules), commander.get_max_energy(rules), rng)
+	deck.deal_hand(commander.get_hand_size(rules), rng)
+	deck.gain_energy(rules.energy_per_turn, commander.get_max_energy(rules))
 	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "energy": deck.energy})
 
 

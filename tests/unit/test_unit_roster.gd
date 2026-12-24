@@ -162,8 +162,7 @@ func test_commander_is_more_robust_than_any_creature():
 func test_default_rules_hold_the_starter_army_and_champions():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH)
 	assert_eq(rules.starter_army, {&"swordsman": 30, &"bowman": 20, &"acolyte": 10} as Dictionary[StringName, int])
-	assert_eq(rules.starter_champions,
-		[&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"] as Array[StringName])
+	assert_eq(rules.starter_champions, [&"cleric"] as Array[StringName])
 
 
 func test_starter_army_builds_an_army():
@@ -181,7 +180,7 @@ func test_starter_army_builds_an_army():
 	assert_eq(army.find_stack(&"swordsman").count, 30)
 	assert_eq(army.find_stack(&"bowman").count, 20)
 	assert_eq(army.find_stack(&"acolyte").count, 10)
-	assert_eq(army.champions.size(), 6)
+	assert_eq(army.champions.size(), 1)
 
 
 func test_rules_reject_a_bad_starter_army():

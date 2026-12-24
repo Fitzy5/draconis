@@ -6,10 +6,11 @@
 script = ExtResource("1_ability")
 id = &"shield_wall"
 display_name = "Shield Wall"
-description = "+3 DEF to all allies for 2 of their turns."
+description = "Raise all allies' defense by 40% for 2 of their turns."
 effect = &"modify_stat"
 target = &"all_allies"
-amount = 3
+amount = 40
+is_percent = true
 stat = &"def"
 duration_turns = 2
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])

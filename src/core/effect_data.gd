@@ -13,6 +13,8 @@ extends Resource
 @export var target: StringName = &"" ## One of Ids.CARD_TARGETS, as seen from the side that uses it.
 @export var amount: int = 0 ## X: stat change (negative for debuffs), HP healed, damage dealt, cards drawn, or % damage.
 @export var stat: StringName = &"" ## modify_stat only: which stat (one of Ids.STACK_STATS).
+## modify_stat only: X is a percentage of the unit's stat (base plus gear) instead of points: 40 = x1.4, -30 = x0.7.
+@export var is_percent: bool = false
 ## modify_stat, modify_initiative and damage_pct: how many of the affected unit's own turns it lasts.
 @export var duration_turns: int = 0
 @export var damage_type: StringName = &"" ## damage only: one of Ids.DAMAGE_TYPES.
@@ -91,6 +93,8 @@ func _validate_effect_fields(problems: PackedStringArray) -> void:
 				problems.append("modify_stat needs a non-zero amount")
 			if duration_turns < 1:
 				problems.append("modify_stat needs duration_turns of at least 1 (got %d)" % duration_turns)
+			if is_percent and amount <= -100:
+				problems.append("a percentage must stay above -100 (got %d)" % amount)
 		Ids.EFFECT_MODIFY_INITIATIVE, Ids.EFFECT_DAMAGE_PCT:
 			if amount == 0:
 				problems.append("%s needs a non-zero amount" % effect)
@@ -116,6 +120,8 @@ func _validate_optional_fields(problems: PackedStringArray) -> void:
 	for field in ["per_sp", "duration_turns", "chain_count"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %d)" % [field, get(field)])
+	if is_percent and effect != Ids.EFFECT_MODIFY_STAT:
+		problems.append("is_percent is only for modify_stat")
 	if per_sp != 0 and effect != Ids.EFFECT_DAMAGE and effect != Ids.EFFECT_HEAL:
 		problems.append("per_sp is only for damage and heal")
 	if target == Ids.TARGET_AREA:

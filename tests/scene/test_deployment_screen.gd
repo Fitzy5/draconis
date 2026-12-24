@@ -2,6 +2,7 @@ extends GutTest
 ## Scene test for M11-T2: deployment.tscn lets the player drag stacks from the army panel into the zone,
 ## refuses illegal drops, and Fight starts a BattleState with that layout.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 var _content: Content
 var _game: GameState
 var _viewport: SubViewport
@@ -16,6 +17,7 @@ func before_all() -> void:
 func before_each() -> void:
 	FloatingPanel.forget_places()
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	AllChampions.add_to(_game, _content)
 	_group = _game.overworld.get_object_at(DeploymentView.DEMO_GROUP_TILE)
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(1280, 720)
