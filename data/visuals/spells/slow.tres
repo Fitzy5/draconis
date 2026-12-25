@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = &"slow"
 delivery = &"target"
-effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
-color = Color(0.35, 0.6, 1, 1)
+effect = "res://src/scenes/combat/effects/spell_frost.tscn"
+color_name = &"magic_frost"
 land_sound = &"slow"
 lasting_effect = "res://src/scenes/combat/effects/status_frost.tscn"
 is_debuff = true

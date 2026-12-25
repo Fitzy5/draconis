@@ -1,0 +1,170 @@
+# Art guide: how to put your own art in the game
+
+For each kind of art: where the file goes, how big it is and how to export it. Replacing art needs no code.
+The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palette.tres`.
+
+## What you can replace today
+
+| Art | File | Works |
+|---|---|---|
+| Unit model and its clips | `art/models/units/<unit id>.glb` | today, see "Units" |
+| Prop, tree, rock, building | same name as the old file in `art/models/` | today |
+| Portrait | `art/portraits/<unit id>.png` | today; sharp pixels after M27-T7 |
+| Sound, music | same name as the old file in `audio/` | today |
+| Ground texture | `art/textures/ground_<place>.png` | after M27-T8 |
+| Card picture | `art/cards/<card id>.png` | after M27-T7 |
+| Icon | `art/ui/icons/<name>.png` | after M27-T7 (today they are `.svg`) |
+| Menu frames | `art/ui/frames.png` | today |
+| Slider handle, tick boxes | `art/ui/slider.png`, `check_on.png`, `check_off.png` | today, 16x16 |
+| Font | `art/fonts/menu.ttf`, `menu_bold.ttf` | today |
+
+Unit ids are the file names in `data/units/`, card ids those in `data/cards/`.
+
+**Always:** export over the old file with the same name, then open the Godot editor once so that it imports the file. The
+settings Godot keeps beside it (`<file>.import`) stay as they were. Commit both files. Keep your working files (`.blend`,
+`.aseprite`) outside the project, or Godot tries to import them. For art you made, add a line with your name to
+`art/CREDITS.md` or `audio/CREDITS.md`.
+
+## The style in short
+
+1. **Shapes before detail.** The filter turns the picture into pixels of 4x4 and drags them down. In a battle a unit is only
+   about 25 of those pixels tall. Use few, large parts with a strong outline. Anything thinner than 1/10 of a unit is lost.
+2. **Dark ground, pale or glowing things that matter.** Give every unit one pale or glowing part: eyes, a blade, a staff.
+3. **Do not paint in darkness.** The filter darkens for you. A color darker than `stone_dark` becomes black on screen.
+4. **Blue is the player, red is the enemy.** Do not use the colors `player` and `enemy` for anything else.
+5. **Look at it both ways.** Press L in the game to switch the filter off and on. It must work with both.
+
+## Colors
+
+The one place is `data/visuals/palette.tres`: open it in Godot and click a color to change it. Colors are the ones before the
+filter. Names say what a color is for: `ground_marsh`, `leaf_dead`, `magic_frost`, `menu_accent`.
+
+- **Aseprite:** open `art/palette.gpl` with the palette menu's "Load Palette".
+- After changing a color, write that file again: `godot --headless --path . -s tools/export_palette.gd`
+- Art that is already painted keeps its old colors. Only what the game colors itself follows the palette, and each part of
+  the game starts to do so with its own task (M27-T2 to M27-T9).
+
+For whoever writes code: `Palette.shared().fire`, or `Palette.color(&"ground_marsh")` when the name comes from data. Things
+that glow (magic, eyes, flames) are drawn unshaded in their color. Strong emission turns them all white.
+
+## Models (Blender)
+
+Common to all models:
+
+| What | Value |
+|---|---|
+| Size | 1 Blender metre = 1 tile of a 1x1 unit |
+| Origin | on the ground, in the middle: feet at Z = 0 |
+| Front | looks towards -Y, so you see its face in Front view (numpad 1) |
+| Triangles | about 300 to 1,500 for a unit, 50 to 500 for a prop |
+| Material | Principled BSDF, Roughness 1, with a plain Base Color or an Image Texture |
+| Texture | 64x64 or 128x128; in the Image Texture node change "Linear" to **"Closest"**, so that pixels stay hard |
+
+Before exporting: select all and Object > Apply > All Transforms.
+
+File > Export > glTF 2.0 (.glb/.gltf):
+
+| Setting | Value |
+|---|---|
+| Format | glTF Binary (.glb) |
+| Transform: +Y Up | on |
+| Mesh: Apply Modifiers | on |
+| Material: Images | Automatic |
+| Animation | on for units with "Animation mode: Actions"; off for props |
+
+### Units
+
+One armature, every clip an Action of that armature with a fake user (the shield icon), or Blender throws it away. Model the
+weapon as part of the unit. A 1x1 unit is about 1 m tall.
+
+| Use | Needed | About how long |
+|---|---|---|
+| `idle` | yes, loops | 1 to 2 s |
+| `walk` | yes, loops; flying for a flyer | 0.8 s |
+| `attack` | yes | 0.8 to 1.2 s |
+| `hit` | yes | 0.4 s |
+| `death` | yes, ends lying down | 0.8 s |
+| `attack_draw`, `attack_melee` | shooters: before the shot, and fighting up close | 0.5 to 1 s |
+| `defend`, `cast` | if you like | 0.5 to 1 s |
+
+A clip that is missing is no problem: the game moves the whole figure instead.
+
+Then open `data/visuals/units/<unit id>.tres` in Godot and set:
+
+| Field | Value |
+|---|---|
+| `model` | your file |
+| `scale` | 1 (1.15 for a champion) |
+| `tint`, `texture` | white, empty |
+| `paint`, `glow`, `glow_points` | empty, or the game colors parts of your model that have the same names |
+| `gold_trim` | off |
+| `held` | empty, since the weapon is in the model |
+| `clip_sources` | empty, since the clips are in the model |
+| `clips` | the use on the left, the name of your Action on the right: `attack` = `Attack` |
+| `walk_metres_per_second` | how far the feet carry it in one second of the walk clip |
+| `strike_at` | when the blow lands: 0.4 = at 40% of the attack clip |
+
+To recolor a unit that uses one of the packs' models, change `paint` in its look file: the name of a part on the left, a palette
+color on the right. `glow` is the same for the one part that shines, such as `sword_1handed`; `glow_points` adds glowing balls to a
+bone (the head of a staff, a wolf's eyes). At battle distance a unit is only about 15 big pixels tall, so its head or hat and its
+glowing part are what tells it apart: a blade must be thick (`held_scale`) and an orb as large as a fist.
+
+### Props
+
+Export over the old file, for example `art/models/nature/tree_oak.glb`. Which pieces there are: `nature`, `buildings`, `castle`,
+`dungeon`, `props`, `weapons`. Make it as large as the old one, since the map uses the size as it is (battlefields scale it to fit).
+On trees and rocks the game colors the materials by name: call them `leaf`, `bark` or `stone` and each region gives its own color.
+Any other name keeps your color. Pieces that are `.gltf` files can be replaced only with a `.gltf` of the same name: choose
+"glTF Separate" and keep the `.bin` and picture beside it.
+
+## Pictures (Aseprite)
+
+Draw at the small size and let the export enlarge it. File > Export, with the Resize below. PNG, RGB color mode.
+
+| Art | Draw at | Resize | File is | See-through |
+|---|---|---|---|---|
+| Ground texture | 32x32, edges meet on all sides | 100% | 32x32, covers one tile | no |
+| Card picture | 64x40 | 100% | 64x40, shown at double size | no |
+| Portrait | 32x32 | 800% | 256x256 (a test checks this) | no |
+| Icon | 16x16, 1 pixel free around it | 100% | 16x16 | yes |
+| Menu frames | 24x24 each, in one row | 200% | 48x48 each | yes |
+
+- **Ground texture:** two or three close colors in patches of 3 pixels or more. Places: `green_fields`, `old_forest`, `river_marsh`,
+  `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`.
+- **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
+- **Menu frames:** the outer 8 pixels of a frame are its border and corners and keep their size; the middle is stretched, so
+  leave it plain. Order from the left: panel, row, card, button, button under the mouse, button pressed, button
+  switched off, focus, tooltip, turn of the player, turn of the enemy. The frame of a pressed button is also that of the
+  chosen thing, and focus is drawn over a button, so its middle is empty. `tools/make_frames.py` drew the ones in the game.
+
+## Font
+
+A `.ttf` where one pixel of the drawing is always the same size. Aseprite makes no fonts, but you can draw the letters there as a
+sheet and turn it into a `.ttf` with [Pixel Font Converter](https://yal.cc/pixelfont/).
+
+- Draw letters on a grid 8 pixels high (small letters 5, capitals 5 to 7, the rest for accents and tails). Such a font is sharp only
+  at 8, 16, 24 and 32; the menus use 16 and 24.
+- Needed: A to Z, a to z, 0 to 9, `. , : ; ! ? ' " ( ) + - / % & #`, `é ñ · × − « » → ▲ ▼ ◆ ■ ★ ⚔ …`
+- In Godot's Import tab: Antialiasing None, Hinting None, Subpixel Positioning Disabled, then Reimport. A
+  font saved over the old file keeps these settings.
+- `menu_bold.ttf` is for titles, costs and counts. The whole game takes its font from `art/ui/theme.tres`, also the texts over units.
+
+## Sound
+
+| What | Value |
+|---|---|
+| Format | OGG Vorbis, 44,100 Hz, quality 5 |
+| Sounds | mono, no silence at the start, usually under 1 s |
+| Music and background noise | stereo, 1 to 3 minutes |
+| Loudness | loudest point at about -3 dB |
+
+Export over the old file, for example `audio/ui/click.ogg`. `click_1`, `click_2` and so on are versions of one sound that the game picks
+from. The volume in the game is `volume_db` in `data/audio/<group>/<id>.tres`; there you can also add versions (`takes`), or set
+`loops` for a track that repeats without a seam.
+
+## How this was checked
+
+M27-T1 tried each kind once in a copy of the project (Godot 4.8): a unit with five clips and a tree exported from Blender 5.3 with
+the settings above, and test files for the ground, card, portrait, icon, frames, font and sound. The kinds marked "after"
+were shown in a test scene, since their place in the game is made by the task named there. The pictures were made by a script at the
+sizes above, not in Aseprite, and the font not with Pixel Font Converter.

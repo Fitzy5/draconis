@@ -2,10 +2,7 @@
 
 [resource]
 background_mode = 1
-background_color = Color(0.03, 0.025, 0.03, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.45, 0.4, 0.52, 1)
-ambient_light_energy = 0.55
+ambient_light_energy = 0.75
 fog_enabled = true
-fog_light_color = Color(0.06, 0.045, 0.045, 1)
 fog_density = 0.012

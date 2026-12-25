@@ -178,6 +178,8 @@ func _screen_rect(points: Array[Vector3]) -> Rect2:
 func _show_unit() -> void:
 	if state == null:
 		return
+	if not is_busy():
+		grid_view.active_unit = state.active_unit_id
 	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
 	if is_busy() and hovered == BattleGridView.NO_UNIT:
 		return # the state already has the next unit active: keep the one that acts on the field

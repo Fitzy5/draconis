@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c30n4jtnybp3e"
-path="res://.godot/imported/mage_white.png-bc503eeb7d51f7bdf826244e3f682817.ctex"
+uid="uid://ce5bwatbmve2p"
+path="res://.godot/imported/worn_mage.png-54085af291e144fcb9fdee8404d8c6c3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/models/characters/mage_white.png"
-dest_files=["res://.godot/imported/mage_white.png-bc503eeb7d51f7bdf826244e3f682817.ctex"]
+source_file="res://art/models/characters/worn_mage.png"
+dest_files=["res://.godot/imported/worn_mage.png-54085af291e144fcb9fdee8404d8c6c3.ctex"]
 
 [params]
 

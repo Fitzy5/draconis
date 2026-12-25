@@ -376,18 +376,20 @@ documented in the class files in `src/scenes/common/visuals/`.
 
 | Path | One file per | Class | Filled in by |
 |---|---|---|---|
-| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
+| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group), M27-T4 (the Colors group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
 | `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
 | `screen_looks/<id>.tres` | ready-made setting of the filter over the 3D view | `ScreenLook` | the Look panel shows a button for each, by `order` |
+| `palette.tres` | (single file): every color of the dark look, by name | `Palette` | M27-T1; used by M27-T2 to M27-T9. How to change one: `docs/art_guide.md` |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 
 - `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an
   animation name. KayKit characters have no clips of their own: list the animation files in `clip_sources`. Weapons go in
-  `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
+  `held` by bone (`handslot.r`). `paint` and `glow` give parts of the model a palette color by the name of the mesh or material,
+  the first line that fits; `glow_points` adds glowing balls to a bone. More in `docs/art_guide.md`. `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
 - `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `dungeon_entrance_dungeon_02` before

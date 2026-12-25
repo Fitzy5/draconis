@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://be4o8vvq8b10x"
-path="res://.godot/imported/goblin_green.png-75b8c128e7ab870a69ad9960283e12f1.ctex"
+uid="uid://bvk2vnkoku0jt"
+path="res://.godot/imported/check_on.png-c3f4e166efb65c02a854694d6e29a25d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/models/characters/goblin_green.png"
-dest_files=["res://.godot/imported/goblin_green.png-75b8c128e7ab870a69ad9960283e12f1.ctex"]
+source_file="res://art/ui/check_on.png"
+dest_files=["res://.godot/imported/check_on.png-c3f4e166efb65c02a854694d6e29a25d.ctex"]
 
 [params]
 

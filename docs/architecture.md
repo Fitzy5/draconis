@@ -354,6 +354,10 @@ card_played or ability_used → status_added / healed / damaged ... (every targe
 - Stall is no status: its marker starts at `card_played` on the target and goes at that unit's next `turn_started`.
 - A multi-strike attack is one `attacked` per target, one after the other.
 
+Over the dark filter (M27-T3): `WorldFilter.draw_over(mesh)` keeps a mark on the ground sharp and under the units,
+`outline_unit(model, is_enemy)` outlines a finished model in its side's color, `set_active()` doubles the outline of the
+unit whose turn it is, and `show_only_with_filter(node)` hides a node while the filter is off.
+
 How the queue works, for the tasks that add looks:
 
 - `BattleView` sends every event to `BattlePlayback.add`. Each becomes a `Step` (walk, strike, shot, retaliation, cast,
@@ -369,6 +373,9 @@ How the queue works, for the tasks that add looks:
 - Spells (M18-T3): the `cast` step plays the card's or ability's `SpellLook` (`BattleGridView.play_spell`) and ends when
   the spell has arrived, so damage and healing numbers come after it. `Step.targets` collects the units its events name.
   A card or ability added to `data/` needs a file in `data/visuals/spells/`.
+- Spells, hits and status effects (M27-T5) are built from `GlowShapes`: few large squares in palette colors, named by
+  `color_name` in the looks and effect scenes. `GlowShapes.show_sharp()` draws a shape smeared by the filter and sharp on top
+  of it; trails are left to the filter. A mesh without a material in a projectile's scene glows in the look's color.
 - `status` steps hold nothing up and take no time. What stays on a unit (M18-T7) is a `StatusMarker`
   (`effects/status_*.tscn`, named by `lasting_effect` in the spell's look, or `defend.tres`), added and removed by
   `BattleGridView.add_status` / `remove_status` as `BattlePlayback` shows the status events.
@@ -427,7 +434,11 @@ The `WorldFilter` autoload (`src/autoload/world_filter.gd`, shader in `src/scene
 smeared, pixelated look over the 3D view of every scene; no scene needs to know about it. Its canvas layer is -1, so
 everything on a `Control` or a `CanvasLayer` of 0 or more stays sharp. Every `Label3D` is drawn again on top by a second
 camera while the filter is on; other things in the 3D world are smeared. The numbers are a `ScreenLook`, kept in the
-section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L.
+section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L. In a new
+install it is on, with the preset `WorldFilter.DEFAULT_PRESET`.
+
+Colors come from one `Palette` (`data/visuals/palette.tres`): `Palette.shared().fire` in code, `Palette.color(name)` for a name kept
+in data. They are the colors before the filter. Scenes move over to it with M27-T2 to M27-T9.
 
 ### 7.6 Which files belong to which task
 
@@ -436,7 +447,7 @@ After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time
 | Task | Its files | Shared files it may touch |
 |---|---|---|
 | M15-T2 | `art/models/`, `art/CREDITS.md`, `model_library.gd`, `data/visuals/units/`, `data/visuals/objects/` | none |
-| M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
+| M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `fog_bank.gdshader`, `fire_light.gd` (every fire's light, M27-T2), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
 | M16-T1 | `overworld_02.json`, `overworld_map_data.gd`, `overworld_state.gd`, stamina and terrain rules numbers | `game_state.gd` (the default map path only) |
 | M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` |
 | M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |

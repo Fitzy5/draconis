@@ -7,7 +7,7 @@ extends Control
 ## still gets clicks.
 
 const MAX_OPEN := 2
-const DIM_COLOR := Color(0, 0, 0, 0.6)
+const DIM := 0.6 ## How dark the world gets behind a panel that must be answered.
 
 var dim: ColorRect ## Behind the front modal panel; takes every click while one is open.
 
@@ -17,7 +17,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	dim = ColorRect.new()
 	dim.name = "Dim"
-	dim.color = DIM_COLOR
+	dim.color = Color(Palette.shared().menu_back, DIM)
 	dim.mouse_force_pass_scroll_events = false
 	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	dim.hide()

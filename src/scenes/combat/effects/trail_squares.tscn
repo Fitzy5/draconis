@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="glow"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 1
+billboard_keep_scale = true
+render_priority = -9
+
+[sub_resource type="QuadMesh" id="square"]
+material = SubResource("glow")
+size = Vector2(0.8, 0.8)
+
+[sub_resource type="Gradient" id="cool"]
+colors = PackedColorArray(1, 1, 1, 1, 0.5, 0.4, 0.4, 1)
+
+[sub_resource type="Curve" id="shrink"]
+_data = [Vector2(0, 1), 0.0, -0.8, 0, 0, Vector2(1, 0.2), -0.8, 0.0, 0, 0]
+point_count = 2
+
+[node name="TrailSquares" type="CPUParticles3D"]
+amount = 14
+lifetime = 0.35
+local_coords = false
+mesh = SubResource("square")
+spread = 180.0
+gravity = Vector3(0, 1.5, 0)
+initial_velocity_min = 0.2
+initial_velocity_max = 0.8
+scale_amount_curve = SubResource("shrink")
+color_ramp = SubResource("cool")

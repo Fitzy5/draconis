@@ -1,10 +1,26 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/transition.gd" id="1_tr"]
+[ext_resource type="Shader" path="res://src/scenes/ui/transition.gdshader" id="2_smear"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="3_theme"]
+
+[sub_resource type="ShaderMaterial" id="smear"]
+resource_local_to_scene = true
+shader = ExtResource("2_smear")
+shader_parameter/progress = 0.0
 
 [node name="Transition" type="CanvasLayer"]
 layer = 50
 script = ExtResource("1_tr")
+
+[node name="Smear" type="ColorRect" parent="."]
+material = SubResource("smear")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="Flash" type="ColorRect" parent="."]
 anchors_preset = 15
@@ -14,18 +30,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 1, 1, 1)
-
-[node name="TopBar" type="ColorRect" parent="."]
-anchor_right = 1.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
-
-[node name="BottomBar" type="ColorRect" parent="."]
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-mouse_filter = 2
-color = Color(0, 0, 0, 1)
 
 [node name="Title" type="Label" parent="."]
 anchors_preset = 8
@@ -38,8 +42,8 @@ offset_top = -40.0
 offset_right = 200.0
 offset_bottom = 40.0
 pivot_offset = Vector2(200, 40)
-theme_override_colors/font_color = Color(0.95, 0.25, 0.2, 1)
-theme_override_font_sizes/font_size = 56
+theme = ExtResource("3_theme")
+theme_type_variation = &"BattleTitle"
 text = "Battle!"
 horizontal_alignment = 1
 vertical_alignment = 1

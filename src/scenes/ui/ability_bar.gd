@@ -5,17 +5,15 @@ extends PanelContainer
 ## what the buttons do.
 ## A button is greyed out and cannot be pressed when the ability cannot be used now: blocked in this
 ## arena (an overworld-only ability in a dungeon battle), or no valid target. Its tooltip says why.
-## The selected ability (waiting for its target) has a thick purple outline.
+## The selected ability (waiting for its target) has a thick gold frame.
 ## Hidden when no unit can act or the unit has no abilities.
 ## Display only: pressing a button emits `ability_pressed` or `card_pressed`.
 
 signal ability_pressed(ability_id: StringName)
 signal card_pressed(instance_id: int)
 
-const BUTTON_SIZE := Vector2(208, 48)
-const GREYED_MODULATE := Color(0.45, 0.45, 0.45, 0.85)
-const SELECTED_BORDER := Color(0.75, 0.3, 1.0)
-const BUTTON_COLOR := Color(0.14, 0.17, 0.22)
+const BUTTON_SIZE := Vector2(208, 52)
+const GREYED_MODULATE := Color(1.0, 1.0, 1.0, 0.7)
 
 @onready var title_label: Label = %TitleLabel
 @onready var buttons: VBoxContainer = %Buttons
@@ -92,14 +90,8 @@ func _make_action_button(node_name: String, title: String, description: String, 
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not can_use
 	button.tooltip_text = description if can_use else "%s\n(%s)" % [description, reason]
-	var style := StyleBoxFlat.new()
-	style.bg_color = BUTTON_COLOR
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(6)
-	style.set_border_width_all(3 if selected else 1)
-	style.border_color = SELECTED_BORDER if selected else Color(0.5, 0.5, 0.55)
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state_name, style)
+	if selected:
+		button.theme_type_variation = &"ChosenButton"
 	if not can_use:
 		button.modulate = GREYED_MODULATE
 
@@ -107,21 +99,21 @@ func _make_action_button(node_name: String, title: String, description: String, 
 	rows.name = "Rows"
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	rows.add_theme_constant_override("separation", 0)
 	button.add_child(rows)
-	rows.add_child(_label("Name", title, 16, Color.WHITE))
+	rows.add_child(_label("Name", title))
 	# Only why it cannot be used: the rules text is in the tooltip.
 	if not can_use:
-		var text := _label("Text", reason, 13, Color(0.85, 0.85, 0.85))
+		var text := _label("Text", reason, &"MutedLabel")
 		text.clip_text = true
 		rows.add_child(text)
 	return button
 
 
-func _label(node_name: String, text: String, size: int, color: Color) -> Label:
+func _label(node_name: String, text: String, variation := &"") -> Label:
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

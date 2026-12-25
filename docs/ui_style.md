@@ -28,19 +28,37 @@ the exceptions: their sections fill the width, because things are dragged betwee
 
 In a panel, give a wrapped label outside a scroll area a least width; otherwise it stretches the panel on opening.
 
+## The dark look (M27)
+
+Frames and font are in (M27-T6); cards, portraits and icons follow with M27-T7.
+
+- Pixel art without smear: hard square edges, no rounded corners, no soft shadows, no gradients. Menus are never under the filter.
+- Colours are the `menu_` ones of `data/visuals/palette.tres`: `menu_panel` for panels, `menu_raised` for buttons, rows and cards,
+  `menu_accent` (gold) as the only accent. `player` and `enemy` mark sides, `menu_good` and `menu_bad` numbers that go up or down.
+  Code takes them from `Palette.shared()`; a theme file cannot, so `theme.tres` repeats them and changes together with the palette.
+- Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
+- Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
+  32x32 is shown at 32 or 64, not at 40.
+- Text sizes are multiples of 8: 16 for text, 24 for titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
+
+Sizes and export settings for each picture are in `docs/art_guide.md`.
+
 ## The theme (`art/ui/theme.tres`)
 
-Dark see-through panels, rounded, thin gold border, Aileron (see `art/CREDITS.md`), 16 px text or larger,
-gold as the only accent. FloatingPanel carries the theme, so its children inherit it. HUD pieces outside a
-panel set `theme` to the same file.
+Square pixel frames from `art/ui/frames.png` and the font `art/fonts/menu.ttf` (see `art/CREDITS.md`), 16 px text or larger, gold
+as the only accent. It is also the theme of the project (`gui/theme/custom`), so every node takes it, `Label3D` included.
 
 | `theme_type_variation` | For |
 |---|---|
-| `PanelTitle` (Label) | Panel titles: gold, bold, 20 px |
+| `PanelTitle` (Label) | Panel titles: gold, bold, 24 px |
+| `SectionTitle` (Label) | A heading inside a panel: gold, bold, 16 px |
+| `RegionTitle`, `BattleTitle` (Label) | The big words over the world |
 | `MutedLabel` (Label) | Secondary text |
 | `AccentLabel` (Label) | A gold line in a HUD piece (the dungeon's loot line) |
 | `HintLabel` (Label) | A hint written straight on the 3D view: outlined so it reads on any ground |
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
+| `ChosenButton` (Button) | The button of the thing being aimed or chosen: thick gold frame |
+| `HandCard` (Button) | A card in the battle hand |
 | `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`) |
 
 A unit is shown with `UnitFace.create`, an army stack with `UnitFace.chip` (`unit_face.gd`).

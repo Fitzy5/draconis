@@ -1036,8 +1036,9 @@ effects and one consistent UI style.
 
 > **Replaced by the dark look of 4i** (camilo, 2026-12-25). The packs and the model for each unit below still hold.
 
-**Style:** bright, chunky low-poly, flat colours, like a painted board game. One style everywhere matters more than
-detail.
+**Style:** dark, smeared and pixelated, over chunky low-poly models with few, large parts. Dark ground; what matters is pale or
+glows. The rules are in 4i, every colour is in `data/visuals/palette.tres`, and `docs/art_guide.md` says how camilo's own art goes
+in. One style everywhere matters more than detail.
 
 | Piece | Choice |
 |---|---|
@@ -1048,9 +1049,9 @@ detail.
 | Dragon | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0, FBX): flying, attack, hit and death clips. No idle or walk, so it hovers with the flying clip |
 | Wolf, horse | [Quaternius Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) (CC0, glTF, 12 animals; confirm both are in it when importing) |
 | Bear, griffin, hydra | An improved model built from simple parts in the same colours. Public domain only (camilo, 2026-12-23): no CC-BY models. Possible CC0 starting points are in the asset list named in M15-T2 |
-| Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
+| Light | A low, cold sun with long shadows under a heavy sky, thick fog that hides the map edge, strong warm light around fires; dungeons are dark with bright pools around the torches (M27-T2) |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
-| UI | Floating panels with one Godot theme: dark, slightly see-through, rounded, thin gold border, one readable font, the M11-T7 portraits. Rules in 4c.8 |
+| UI | Floating panels with one Godot theme: dark pixel art without smear, hard square edges, gold as the one accent, a pixel font that is easy to read (M27-T6). How panels behave: 4c.8 |
 
 Model for each unit [PLACEHOLDER]; the stack unit is plain, its champion is 15% bigger with gold trim:
 

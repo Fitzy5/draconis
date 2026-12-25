@@ -7,4 +7,4 @@ script = ExtResource("1")
 id = &"ember"
 delivery = &"projectile"
 projectile = &"fireball"
-color = Color(1, 0.5, 0.1, 1)
+color_name = &"magic_fire"

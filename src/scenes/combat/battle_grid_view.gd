@@ -39,6 +39,7 @@ const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
+const GRID_WIDTH := 0.07
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
@@ -62,6 +63,7 @@ const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
 const FALL_SECONDS := 0.4 ## Fire or arrows coming down.
 const SKY := Vector3(1.6, 7.0, 0.5) ## Where they come from, above and beside what they hit.
 const ARROWS_PER_UNIT := 4
+const SPELL_SIZE_PER_TILE := 0.6 ## A spell on a big unit is drawn this much bigger per tile of its footprint.
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
@@ -82,7 +84,6 @@ const FLY_BASE_SECONDS := 0.35 ## A flight: lift off and land, plus FLY_TILE_SEC
 const FLY_TILE_SECONDS := 0.08
 const CLIP_SHARE_OF_LIMIT := 0.6 ## A hit or death clip longer than this share of its step's limit is sped up.
 const FLASH_COLOR := Color(1.0, 1.0, 1.0, 0.7) ## A stack about to split.
-const DUST_COLOR := Color(0.72, 0.64, 0.5, 0.85)
 const POP_PIXEL_SIZE := 0.017 ## A count popping after a split (labels rest at 0.01).
 
 signal animations_finished ## The last running walk ended.
@@ -110,6 +111,15 @@ var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 		named = value
 		_show_names()
 
+## The unit whose turn it is, or NO_UNIT: its outline is doubled.
+var active_unit := NO_UNIT:
+	set(value):
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], false)
+		active_unit = value
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], true)
+
 var _arena_key: Array = []
 var _units_root: Node3D
 var _highlights_root: Node3D
@@ -120,6 +130,7 @@ var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or sh
 var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
 var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
+var _outlines: Dictionary[int, StandardMaterial3D] = {} ## Unit id -> its outline (WorldFilter.outline_unit).
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -182,6 +193,8 @@ func build(new_state: BattleState) -> void:
 	_turns.clear()
 	_projectiles.clear()
 	_statuses.clear()
+	_outlines.clear()
+	active_unit = NO_UNIT
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
 	_effects_root = _add_root("Effects")
@@ -759,7 +772,8 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 			_play_sound(land_sound)
 		SpellLook.DELIVERY_TARGET:
 			for id in hit:
-				_spawn_spell_effect(look.effect, _chest(id), look.color)
+				_spawn_spell_effect(look.effect, _chest(id), look.color,
+					maxf(1.0, state.stacks[id].type.size * SPELL_SIZE_PER_TILE))
 			_play_sound(land_sound)
 		SpellLook.DELIVERY_PROJECTILE:
 			for id in hit:
@@ -933,24 +947,19 @@ func _turn(unit_id: int, yaw: float, delay := 0.0) -> void:
 func _flash(unit_id: int, on: bool) -> void:
 	var material: StandardMaterial3D = _flat_material(FLASH_COLOR) if on else null
 	for mesh in get_model(unit_id).find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).material_overlay = material
+		if (mesh as MeshInstance3D).layers != WorldFilter.SILHOUETTE_LAYER:
+			(mesh as MeshInstance3D).material_overlay = material
 
 
 func _puff(at: Vector3, seconds: float) -> void:
-	for i in 8:
-		var puff := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.32
-		mesh.height = 0.64
-		puff.mesh = mesh
-		puff.material_override = _flat_material(DUST_COLOR)
+	for i in 6:
+		var puff := GlowShapes.square(0.7, Palette.shared().magic_physical)
 		_effects_root.add_child(puff)
-		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
 		puff.position = at + direction * 0.4 + Vector3(0.0, 0.4, 0.0)
 		var tween := puff.create_tween().set_parallel(true)
 		tween.tween_property(puff, "position", puff.position + direction * 0.8 + Vector3(0.0, 0.5, 0.0), seconds)
-		tween.tween_property(puff, "scale", Vector3.ONE * 1.6, seconds)
-		tween.tween_property(puff.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tween.tween_property(puff, "scale", Vector3.ONE * 0.01, seconds).set_ease(Tween.EASE_IN)
 		tween.chain().tween_callback(puff.queue_free)
 
 
@@ -1087,6 +1096,7 @@ func _add_highlight(node_name: String, at: Vector3, width: float, color: Color, 
 		_highlight_materials[color] = _flat_material(color)
 	node.material_override = _highlight_materials[color]
 	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT * 0.5 + 0.02 + lift, 0.0)
+	WorldFilter.draw_over(node)
 	_highlights_root.add_child(node)
 
 
@@ -1128,6 +1138,36 @@ func _build_arena() -> void:
 	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
 	add_child(arena)
 	arena.build(state.grid.width, state.grid.height, TILE, blocked)
+	_add_grid_over_filter(blocked)
+
+
+## The arena's thin dark lines and its rocks are lost under the filter, so pale lines and black tiles are drawn over it.
+func _add_grid_over_filter(blocked: Array[Vector2i]) -> void:
+	var material := _flat_material(Palette.shared().grid)
+	var grid := Node3D.new()
+	grid.name = "GridOverFilter"
+	arena.add_child(grid)
+	var width := state.grid.width * TILE
+	var depth := state.grid.height * TILE
+	for x in state.grid.width + 1:
+		_add_ground_mark(grid, Vector2(x * TILE, depth * 0.5), Vector2(GRID_WIDTH, depth), material)
+	for y in state.grid.height + 1:
+		_add_ground_mark(grid, Vector2(width * 0.5, y * TILE), Vector2(width, GRID_WIDTH), material)
+	var black := _flat_material(Palette.shared().blocked)
+	for tile in blocked:
+		_add_ground_mark(grid, (Vector2(tile) + Vector2.ONE * 0.5) * TILE, Vector2.ONE * (TILE - GRID_WIDTH), black)
+	WorldFilter.show_only_with_filter(grid)
+
+
+func _add_ground_mark(grid: Node3D, at: Vector2, size: Vector2, material: Material) -> void:
+	var mark := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = size
+	mark.mesh = mesh
+	mark.material_override = material
+	mark.position = Vector3(at.x, 0.008, at.y)
+	WorldFilter.draw_over(mark)
+	grid.add_child(mark)
 
 
 func _build_units() -> void:
@@ -1156,6 +1196,7 @@ func _add_unit_node(unit_id: int) -> void:
 	plate.mesh = plate_mesh
 	plate.material_override = _flat_material(Color(color, 0.4))
 	plate.position = Vector3(0.0, 0.011, 0.0)
+	WorldFilter.draw_over(plate)
 	visual.add_child(plate)
 
 	var body := Node3D.new()
@@ -1197,6 +1238,7 @@ func _add_unit_node(unit_id: int) -> void:
 
 	_units_root.add_child(node)
 	unit_nodes[unit_id] = node
+	_outlines[unit_id] = WorldFilter.outline_unit(model, stack.side == Ids.SIDE_ENEMY)
 
 
 func _unit_color(stack: StackState) -> Color:
@@ -1233,4 +1275,5 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	var material := _material(color)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.render_priority = GlowShapes.UNDER_LABELS - 5 # marks on the ground are drawn before spells and hits
 	return material

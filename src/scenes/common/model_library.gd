@@ -44,8 +44,10 @@ static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 	body.name = "Body"
 	body.scale = Vector3.ONE * look.scale
 	body.rotation.y = deg_to_rad(look.turn_degrees)
-	_recolour(body, look.tint, look.texture)
-	_hold(body, look.held)
+	_recolour(body, look.tint)
+	_hold(body, look.held, look.held_scale)
+	_paint(body, look)
+	_add_glow_points(body, look)
 	if look.gold_trim:
 		_add_gold_trim(body)
 	pose.add_child(body)
@@ -53,6 +55,7 @@ static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 	if mount != null:
 		mount.name = "Mount"
 		mount.scale = Vector3.ONE * look.mount_scale
+		_paint(mount, look)
 		pose.add_child(mount)
 		body.position = look.seat
 		model.add_player(_make_player(mount, [], look.mount_clips, false), look.mount_clips)
@@ -78,7 +81,7 @@ static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	body.name = "Body"
 	body.scale = Vector3.ONE * look.scale
 	body.rotation.y = deg_to_rad(look.turn_degrees)
-	_recolour(body, look.tint, "")
+	_recolour(body, look.tint)
 	model.add_child(body)
 	return model
 
@@ -125,7 +128,7 @@ static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
 		return _unit_from(&"", person)
 	var prop := _instance(piece.model)
 	if prop != null:
-		_recolour(prop, piece.tint, "")
+		_recolour(prop, piece.tint)
 	return prop
 
 
@@ -166,10 +169,9 @@ static func _instance(path: String) -> Node3D:
 	return scene.instantiate() as Node3D if scene != null else null
 
 
-## Gives the model its own materials with the tint multiplied in and the texture replaced.
-static func _recolour(body: Node3D, tint: Color, texture: String) -> void:
-	var replacement: Texture2D = load(texture) if texture != "" and ResourceLoader.exists(texture) else null
-	if tint == Color.WHITE and replacement == null:
+## Gives the model its own materials with the tint multiplied in.
+static func _recolour(body: Node3D, tint: Color) -> void:
+	if tint == Color.WHITE:
 		return
 	for node in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
@@ -179,9 +181,54 @@ static func _recolour(body: Node3D, tint: Color, texture: String) -> void:
 				continue
 			material = material.duplicate() as BaseMaterial3D
 			material.albedo_color *= tint
-			if replacement != null:
-				material.albedo_texture = replacement
 			mesh.set_surface_override_material(surface, material)
+
+
+## Gives the parts named in the look's `paint` and `glow` flat materials in those palette colors.
+static func _paint(body: Node3D, look: UnitLook) -> void:
+	if look.paint.is_empty() and look.glow.is_empty():
+		return
+	var worn: Texture2D = load(look.texture) if look.texture != "" and ResourceLoader.exists(look.texture) else null
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for surface in mesh.mesh.get_surface_count():
+			var old := mesh.get_active_material(surface)
+			var names: Array[String] = [String(mesh.name), old.resource_name if old != null else ""]
+			var glowing := _color_for(names, look.glow)
+			if glowing != &"":
+				mesh.set_surface_override_material(surface, PrimitiveModels.glowing(Palette.color(glowing)))
+				continue
+			var painted := _color_for(names, look.paint)
+			if painted == &"":
+				continue
+			var material := PrimitiveModels.matte(Palette.color(painted))
+			if mesh.skin != null: # what it holds is painted from another sheet
+				material.albedo_texture = worn
+			mesh.set_surface_override_material(surface, material)
+
+
+static func _color_for(names: Array[String], colors: Dictionary[StringName, StringName]) -> StringName:
+	for pattern: StringName in colors:
+		for part in names:
+			if part.match(pattern):
+				return colors[pattern]
+	return &""
+
+
+static func _add_glow_points(body: Node3D, look: UnitLook) -> void:
+	var skeleton := _skeleton(body)
+	for bone: StringName in look.glow_points:
+		var attachment := _attach(skeleton, String(bone))
+		if attachment == null:
+			continue
+		for point in look.glow_points[bone]:
+			var ball := SphereMesh.new()
+			ball.radius = look.glow_point_size
+			ball.height = look.glow_point_size * 2.0
+			ball.radial_segments = 8
+			ball.rings = 3
+			_add_trim(attachment, "Glow", ball, PrimitiveModels.glowing(Palette.color(look.glow_point_color)))
+			(attachment.get_child(-1) as Node3D).position = point
 
 
 static func _skeleton(body: Node3D) -> Skeleton3D:
@@ -199,7 +246,7 @@ static func _attach(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:
 	return attachment
 
 
-static func _hold(body: Node3D, held: Dictionary[StringName, String]) -> void:
+static func _hold(body: Node3D, held: Dictionary[StringName, String], size: Vector3) -> void:
 	var skeleton := _skeleton(body)
 	for bone: StringName in held:
 		var item := _instance(held[bone])
@@ -210,15 +257,13 @@ static func _hold(body: Node3D, held: Dictionary[StringName, String]) -> void:
 			item.free()
 			continue
 		item.name = "Held"
+		item.scale = size
 		attachment.add_child(item)
 
 
 static func _add_gold_trim(body: Node3D) -> void:
 	var skeleton := _skeleton(body)
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = PrimitiveModels.GOLD
-	gold.metallic = 0.6
-	gold.roughness = 0.35
+	var gold := PrimitiveModels.matte(Palette.shared().gold)
 	for bone: String in ["upperarm.l", "upperarm.r"]:
 		var shoulder := _attach(skeleton, bone)
 		if shoulder != null:

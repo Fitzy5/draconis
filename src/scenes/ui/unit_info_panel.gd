@@ -4,8 +4,6 @@ extends PanelContainer
 ## else the one whose turn it is. Portrait, HP, the main stats and its buffs and debuffs, worded by UnitSheet;
 ## the full list is on the stat sheet (Alt + right click). It only reads BattleState.
 
-const HERO_HP_COLOR := Color(0.25, 0.55, 1.0)
-const ENEMY_HP_COLOR := Color(0.9, 0.25, 0.2)
 const MAX_EFFECTS := 6
 
 var unit_id := -1 ## The unit shown.
@@ -49,7 +47,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		turn_label.text = UnitSheet.subtitle(stack)
 	actions_label.visible = stack.unit_id == state.active_unit_id
 	actions_label.text = UnitSheet.actions_line(state)
-	_fill.bg_color = HERO_HP_COLOR if stack.side == Ids.SIDE_HERO else ENEMY_HP_COLOR
+	_fill.bg_color = Palette.shared().player if stack.side == Ids.SIDE_HERO else Palette.shared().enemy
 	hp_bar.max_value = type.hp
 	hp_bar.value = stack.top_hp
 	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
@@ -66,7 +64,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):
-		_add_line("▼ Stalled: turn pushed back", StatSheet.DEBUFF_COLOR)
+		_add_line("▼ Stalled: turn pushed back", Palette.shared().menu_bad)
 	reset_size()
 
 
@@ -78,9 +76,9 @@ func _show_effects(stack: StackState) -> void:
 	for i in mini(effects.size(), MAX_EFFECTS):
 		var line := effects[i]
 		_add_line("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.brief],
-			StatSheet.BUFF_COLOR if line.is_buff else StatSheet.DEBUFF_COLOR)
+			Palette.shared().menu_good if line.is_buff else Palette.shared().menu_bad)
 	if effects.size() > MAX_EFFECTS:
-		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Color.WHITE)
+		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Palette.shared().menu_text)
 
 
 func _add_line(text: String, color: Color) -> void:

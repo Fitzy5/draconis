@@ -1,23 +1,27 @@
 class_name WorldLight
 extends Node3D
-## The one light setup of the overworld, battle and dungeon scenes (M15-T3): the environment (sky and fog),
-## the sun, and by day the land that carries on past the edge of the map so no empty background shows.
-## Two looks: DAY, and DUNGEON (dark, warm torches). AUTO takes the dungeon look when the running game is
-## in a dungeon, which is what the battle and deployment scenes need. It only displays.
+## The one light setup of the overworld, battle and dungeon scenes (M15-T3, dark look M27-T2): the environment (sky and
+## distance fog), the sun, and outdoors the land that carries on past the edge of the map, under banks of fog that hide it.
+## Two looks: DAY (a low, cold sun under a heavy sky) and DUNGEON (dark, with bright pools around the torches). AUTO takes
+## the dungeon look when the running game is in a dungeon, which is what the battle and deployment scenes need.
+## Every color comes from the Palette; the strengths are here and in environment_*.tres. It only displays.
 
 enum Look { AUTO, DAY, DUNGEON }
 
 const DAY_ENVIRONMENT := preload("res://src/scenes/common/environment_day.tres")
 const DUNGEON_ENVIRONMENT := preload("res://src/scenes/common/environment_dungeon.tres")
-const LAND_COLOR := Color(0.34, 0.5, 0.27)
-const CAVE_COLOR := Color(0.13, 0.11, 0.11)
+const FOG_SHADER := preload("res://src/scenes/common/fog_bank.gdshader")
+const DAY_SUN_ENERGY := 2.1 ## Strong, because a sun this low only grazes the ground.
+const DUNGEON_SUN_ENERGY := 1.3
 const LAND_SIZE := 800.0
 const LAND_DEPTH := 0.3 ## Below the bottom of every tile (they sit on or just under y = 0).
-const TORCH_COLOR := Color(1.0, 0.6, 0.25)
+const FOG_SHEETS: Array[float] = [0.15, 0.6, 1.1, 1.7, 2.4] ## Heights. Trees and peaks stick out of the fog.
 
 @export var look := Look.AUTO
 ## Off in the first-person dungeon: its walls close it in, and it places its own torches.
 @export var outdoors := true
+@export var fog_from := 3.0 ## This far past the edge of the map or arena the fog banks begin.
+@export var fog_to := 18.0 ## From here on they hide the ground.
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -25,15 +29,36 @@ const TORCH_COLOR := Color(1.0, 0.6, 0.25)
 
 func _ready() -> void:
 	var dungeon := is_dungeon()
-	world_environment.environment = DUNGEON_ENVIRONMENT if dungeon else DAY_ENVIRONMENT
+	world_environment.environment = _dungeon_environment() if dungeon else _day_environment()
 	sun.visible = outdoors
-	sun.light_color = Color(1.0, 0.72, 0.48) if dungeon else Color(1.0, 0.93, 0.8)
-	sun.light_energy = 0.45 if dungeon else 1.1
+	sun.light_color = Palette.shared().sun
+	sun.light_energy = DUNGEON_SUN_ENERGY if dungeon else DAY_SUN_ENERGY
 	if not outdoors:
 		return
-	_add_land(CAVE_COLOR if dungeon else LAND_COLOR)
-	if dungeon:
-		_add_torches.call_deferred() # after the battle scene has framed its arena
+	_add_land(Palette.shared().fog_dungeon if dungeon else Palette.shared().fog)
+	_dress_edges.call_deferred(dungeon) # after the scene has given its camera the size of the map or arena
+
+
+func _day_environment() -> Environment:
+	var colors := Palette.shared()
+	var environment := DAY_ENVIRONMENT
+	environment.ambient_light_color = colors.ambient
+	environment.fog_light_color = colors.fog
+	var sky := environment.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_top_color = colors.sky_top
+	sky.sky_horizon_color = colors.sky_horizon
+	sky.sky_cover_modulate = Color(colors.sky_horizon, sky.sky_cover_modulate.a)
+	sky.ground_horizon_color = colors.fog # past the last fog bank the sky's own ground goes on in its color
+	sky.ground_bottom_color = colors.fog
+	return environment
+
+
+func _dungeon_environment() -> Environment:
+	var environment := DUNGEON_ENVIRONMENT
+	environment.background_color = Palette.shared().fog_dungeon
+	environment.ambient_light_color = Palette.shared().ambient
+	environment.fog_light_color = Palette.shared().fog_dungeon
+	return environment
 
 
 func is_dungeon() -> bool:
@@ -42,17 +67,35 @@ func is_dungeon() -> bool:
 	return GameManager.game != null and GameManager.game.location == GameState.Location.DUNGEON
 
 
-## A warm torch just outside each corner of the battle arena (the camera's bounds).
-func _add_torches() -> void:
-	var rig := get_parent().get_node_or_null("CombatCamera") as CombatCamera
-	if rig == null:
-		return
-	var area := rig.bounds.grow(0.6)
+## Fog banks around the map or arena, whose size is the camera's bounds; underground torches at its corners instead.
+func _dress_edges(dungeon: bool) -> void:
+	for rig in get_parent().get_children():
+		if rig is OverworldCamera:
+			if dungeon:
+				_add_torches(rig.bounds.grow(0.6))
+			else:
+				_add_fog(rig.bounds)
+
+
+func _add_torches(area: Rect2) -> void:
 	for corner: Vector2 in [area.position, Vector2(area.end.x, area.position.y),
 			Vector2(area.position.x, area.end.y), area.end]:
-		var torch := make_torch(7.0)
+		var torch := make_torch(12.0)
 		torch.position = Vector3(corner.x, 1.4, corner.y)
 		add_child(torch)
+
+
+func _add_fog(area: Rect2) -> void:
+	for i in FOG_SHEETS.size():
+		var material := ShaderMaterial.new()
+		material.shader = FOG_SHADER
+		material.render_priority = i + 1 # from the lowest up, and over the water
+		material.set_shader_parameter(&"fog_color", Palette.shared().fog)
+		material.set_shader_parameter(&"land", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+		material.set_shader_parameter(&"fog_from", fog_from)
+		material.set_shader_parameter(&"fog_to", fog_to)
+		var sheet := _add_plane("Fog%d" % i, material)
+		sheet.position = Vector3(area.get_center().x, FOG_SHEETS[i], area.get_center().y)
 
 
 ## A torch: a stick, a glowing flame and its warm light. The origin is at the flame.
@@ -61,7 +104,7 @@ static func make_torch(light_range: float) -> Node3D:
 	torch.name = "Torch"
 	var stick := BoxMesh.new()
 	stick.size = Vector3(0.1, 0.55, 0.1)
-	stick.material = _material(Color(0.3, 0.19, 0.1))
+	stick.material = _material(Palette.shared().wood)
 	var handle := MeshInstance3D.new()
 	handle.mesh = stick
 	handle.position.y = -0.37
@@ -71,30 +114,36 @@ static func make_torch(light_range: float) -> Node3D:
 	fire.height = 0.3
 	fire.radial_segments = 6
 	fire.rings = 3
-	var glow := _material(TORCH_COLOR)
+	var glow := _material(Palette.shared().fire)
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fire.material = glow
 	var flame := MeshInstance3D.new()
 	flame.mesh = fire
 	torch.add_child(flame)
-	var light := OmniLight3D.new()
-	light.light_color = TORCH_COLOR
-	light.light_energy = 2.0
+	var light := FireLight.new()
+	light.light_energy = 7.0
 	light.omni_range = light_range
-	light.position.y = 0.2
+	light.position.y = 0.7
 	torch.add_child(light)
 	return torch
 
 
 func _add_land(color: Color) -> void:
+	var material := _material(color)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED # the fog's own color, whatever the light
+	_add_plane("Land", material).position.y = -LAND_DEPTH
+
+
+func _add_plane(plane_name: String, material: Material) -> MeshInstance3D:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * LAND_SIZE
-	plane.material = _material(color)
-	var land := MeshInstance3D.new()
-	land.name = "Land"
-	land.mesh = plane
-	land.position.y = -LAND_DEPTH
-	add_child(land)
+	plane.material = material
+	var node := MeshInstance3D.new()
+	node.name = plane_name
+	node.mesh = plane
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
 
 
 static func _material(color: Color) -> StandardMaterial3D:
