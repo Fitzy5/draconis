@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="FilterSoftening" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/filter_softening.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+pixel_size = 1.0
+smear = 0.4
+darkness = 0.785714
+colors = 0.933333

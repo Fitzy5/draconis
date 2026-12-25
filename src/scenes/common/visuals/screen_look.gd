@@ -18,12 +18,23 @@ const VALUES: Dictionary[StringName, Vector2] = {
 @export_range(0, 100) var smear := 40.0 ## How far the paint is dragged, in percent. 0 = not at all.
 @export_range(0, 100) var darkness := 40.0 ## 0 = as bright as the scene, 100 = almost black.
 @export_range(2, 32) var colors := 8.0 ## Shades each of red, green and blue can have.
+@export var map_softening: FilterSoftening ## What the map keeps of this look. Empty: `data/visuals/map_softening.tres`.
+## Numbers this look had in earlier versions (in the order of VALUES). A player who still has them gets the present ones.
+@export var former_values: Array[Vector4] = []
 
 
+## Also takes the id and the softening, which stay when a slider is moved afterwards.
 func copy_values(other: ScreenLook) -> void:
+	id = other.id
+	map_softening = other.map_softening
 	for value in VALUES:
 		set(value, other.get(value))
 
 
 func has_same_values(other: ScreenLook) -> bool:
 	return VALUES.keys().all(func(value: StringName) -> bool: return is_equal_approx(get(value), other.get(value)))
+
+
+func had_values_of(other: ScreenLook) -> bool:
+	return former_values.any(func(old: Vector4) -> bool:
+		return old.is_equal_approx(Vector4(other.pixel_size, other.smear, other.darkness, other.colors)))

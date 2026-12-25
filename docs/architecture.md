@@ -444,7 +444,9 @@ everything on a `Control` or a `CanvasLayer` of 0 or more stays sharp. Every `La
 camera while the filter is on; other things in the 3D world are smeared. The numbers are a `ScreenLook`, kept in the
 section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L. In a new
 install it is on, with the preset `WorldFilter.DEFAULT_PRESET`. A camera in the group `soft_filter` (the map's) sees the
-look softened by `data/visuals/map_softening.tres`: a share of each of the four numbers, so presets and sliders still count.
+look softened by `data/visuals/map_softening.tres`: a share of each of the four numbers, so presets and
+sliders still count. A look can bring its own (`map_softening`; "Wet ink" does). When you change the numbers of a ready-made
+look, add the old ones to its `former_values`: players who still have them saved then get the new ones.
 
 Colors come from one `Palette` (`data/visuals/palette.tres`): `Palette.shared().fire` in code, `Palette.color(name)` for a name kept
 in data. They are the colors before the filter. Scenes move over to it with M27-T2 to M27-T9.

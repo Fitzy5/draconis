@@ -30,7 +30,7 @@ const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers sta
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
-var softening: FilterSoftening ## What is left of the look on the map.
+var softening: FilterSoftening ## What is left on the map of a look without a softening of its own.
 var enabled := true ## On in a new install; a player who switched it off keeps it off.
 
 var _filter := ColorRect.new()
@@ -247,7 +247,9 @@ func _apply() -> void:
 
 func _shown_value(value: StringName) -> float:
 	var soft := is_instance_valid(_camera) and _camera.is_in_group(SOFT_CAMERA)
-	return softening.apply_to(look, value) if soft else look.get(value)
+	if not soft:
+		return look.get(value)
+	return (look.map_softening if look.map_softening != null else softening).apply_to(look, value)
 
 
 func _keep() -> void:
@@ -267,10 +269,21 @@ func _load_settings() -> void:
 	if not FileAccess.file_exists(SETTINGS_PATH) or config.load(SETTINGS_PATH) != OK:
 		return
 	enabled = config.get_value(SECTION, "enabled", true) == true
+	# The ready-made look the numbers started from. Files of earlier versions do not name it.
+	var preset_id: Variant = config.get_value(SECTION, "preset", "")
+	look.id = &""
+	look.map_softening = null
+	for preset in presets:
+		if preset_id is String and preset.id == StringName(preset_id):
+			look.copy_values(preset)
 	for value in ScreenLook.VALUES:
 		var number: Variant = config.get_value(SECTION, value, look.get(value))
 		if number is float or number is int:
 			look.set(value, clampf(number, ScreenLook.VALUES[value].x, ScreenLook.VALUES[value].y))
+	if look.id == &"":
+		for preset in presets:
+			if preset.had_values_of(look) or preset.has_same_values(look):
+				look.copy_values(preset)
 
 
 ## Keeps whatever else is in the file (the volumes).
@@ -279,6 +292,7 @@ func _save_settings() -> void:
 	if FileAccess.file_exists(SETTINGS_PATH):
 		config.load(SETTINGS_PATH)
 	config.set_value(SECTION, "enabled", enabled)
+	config.set_value(SECTION, "preset", String(look.id))
 	for value in ScreenLook.VALUES:
 		config.set_value(SECTION, value, look.get(value))
 	var error := config.save(SETTINGS_PATH)
