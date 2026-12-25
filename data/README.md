@@ -565,7 +565,10 @@ this out, before the first guard; a save that names a place or a switch needs it
 The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
 In a place with a chest it is `"boss": true`: a fight like the others (a rolled spell), with the boss's music.
-The Old Crypt's boss gives `war_song`, the Ember Mine's `healing_rain`. The
+The five big places (M28-T8) are `dungeon_01` (Old Crypt, `war_song`), `hollow_tower` (`chain_lightning`), `sunken_town`
+(`ruin`), `dungeon_02` (Ember Mine, `healing_rain`) and `burnt_town` (`firestorm`). A save from before the crypt and the mine
+had a chest, with their boss beaten, finds them empty. Music and battle arena follow the `look`
+(`PlaceSound.LOOK_TRACKS`, `BattleArena.PLACES_BY_LOOK`). The
 red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it

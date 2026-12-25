@@ -8,7 +8,7 @@ const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 88
 const PILLAR := &"pillar_skeletons"
-const VAULT := &"vault_cultists"
+const VAULT := &"vault_guards"
 
 var _host: Node
 
