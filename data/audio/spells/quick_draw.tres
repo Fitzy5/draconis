@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"quick_draw"
 takes = Array[String](["res://audio/spells/quick_draw.ogg"])
-volume_db = -0.5
+volume_db = -1.5
 pitch_spread = 0.03

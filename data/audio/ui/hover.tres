@@ -7,5 +7,5 @@ script = ExtResource("1_sound")
 id = &"hover"
 takes = Array[String](["res://audio/ui/hover.ogg"])
 bus = &"Interface"
-volume_db = -20.0
+volume_db = -17.0
 pitch_spread = 0.02

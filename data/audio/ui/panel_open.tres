@@ -7,4 +7,4 @@ script = ExtResource("1_sound")
 id = &"panel_open"
 takes = Array[String](["res://audio/ui/panel_open.ogg"])
 bus = &"Interface"
-volume_db = -13.0
+volume_db = -10.0

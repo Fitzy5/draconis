@@ -22,6 +22,9 @@ signal closed
 ## Key for the remembered place; empty uses the title.
 @export var panel_id := &""
 
+## The sound of the panel as it appears.
+@export var open_sound: StringName = &"panel_open"
+
 ## First placed at the left edge, under the commander's portrait, instead of at the right edge.
 @export var on_left := false
 
@@ -62,7 +65,7 @@ func open_panel() -> void:
 		show()
 		reset_size()
 		_place()
-		Audio.play(&"panel_open")
+		Audio.play(open_sound)
 	move_to_front()
 	opened.emit()
 

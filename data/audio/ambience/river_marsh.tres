@@ -7,4 +7,5 @@ script = ExtResource("1_sound")
 id = &"river_marsh"
 takes = Array[String](["res://audio/ambience/river_marsh.ogg"])
 bus = &"Background"
+volume_db = -2.0
 resumes = true

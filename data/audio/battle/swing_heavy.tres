@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"swing_heavy"
 takes = Array[String](["res://audio/battle/swing_heavy_1.ogg", "res://audio/battle/swing_heavy_2.ogg", "res://audio/battle/swing_heavy_3.ogg"])
-volume_db = -5.5
+volume_db = -4.0
 pitch_spread = 0.05

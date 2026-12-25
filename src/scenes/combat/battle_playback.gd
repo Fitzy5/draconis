@@ -271,6 +271,8 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 	match event["type"]:
 		BattleState.EVENT_TRAIT_USED:
 			_look_id = LOOK_OF_TRAIT_STATUS.get(state.stacks[event["unit_id"]].type.special.stat, &"")
+			if not quiet and field.animate:
+				field.play_trait(state.stacks[event["unit_id"]].type.special)
 		BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_ABILITY_USED:
 			_look_id = event.get("card_id", event.get("ability_id", &""))
 		BattleState.EVENT_DEFENDED:
@@ -285,6 +287,8 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 				_sound_status_end(event["unit_id"])
 		BattleState.EVENT_TURN_STARTED:
 			_turn_start_id = event["unit_id"]
+			if not quiet and field.animate:
+				field.play_turn_start(event["unit_id"])
 			if field.remove_status(event["unit_id"], STALL):
 				_sound_status_end(event["unit_id"])
 		BattleState.EVENT_TURN_ENDED:

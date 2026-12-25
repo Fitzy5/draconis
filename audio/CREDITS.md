@@ -13,7 +13,7 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack) | artisticdude | 17 | CC0 |
 | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas | 6 | CC0 |
 | [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects) | artisticdude (submitted by Ogrebane) | 4 | CC-BY 3.0, CC-BY-SA 3.0, GPL 3.0, GPL 2.0, CC0 |
-| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | 16 | CC0 |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | 18 | CC0 |
 | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) | rubberduck | 14 | CC0 |
 | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | rubberduck | 9 | CC0 |
 | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx) | rubberduck | 2 | CC0 |
@@ -70,6 +70,7 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 | `toggle` | [Interface Sounds](https://opengameart.org/content/interface-sounds): `toggle_001.ogg` |
 | `slider_tick` | [Interface Sounds](https://opengameart.org/content/interface-sounds): `tick_001.ogg` |
 | `save_done` | [Interface Sounds](https://opengameart.org/content/interface-sounds): `confirmation_003.ogg` |
+| `story_open` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `bookFlip2.ogg` |
 
 ### `cards/`
 
@@ -87,6 +88,7 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 |---|---|
 | `turn_player` | [Interface Sounds](https://opengameart.org/content/interface-sounds): `confirmation_002.ogg` |
 | `turn_enemy` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack): `interface6.wav` |
+| `unit_place` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `bookPlace2.ogg` |
 | `swing_sword_1 to _3` | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes): `sword.3.ogg`, `sword.4.ogg`, `sword.7.ogg` |
 | `swing_light_1 to _3` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack): `swing.wav`, `swing2.wav`, `swing3.wav` |
 | `swing_heavy_1 to _3` | [Battle Sound Effects](https://opengameart.org/content/battle-sound-effects): `swish_2.wav`, `swish_3.wav`, `swish_4.wav` |

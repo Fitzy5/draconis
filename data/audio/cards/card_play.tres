@@ -7,5 +7,5 @@ script = ExtResource("1_sound")
 id = &"card_play"
 takes = Array[String](["res://audio/cards/card_play_1.ogg", "res://audio/cards/card_play_2.ogg"])
 bus = &"Interface"
-volume_db = -2.0
+volume_db = -2.5
 pitch_spread = 0.04
