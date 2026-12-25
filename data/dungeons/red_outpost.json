@@ -23,8 +23,8 @@
   "chest": {"cell": [10, 1], "card": "war_fury"},
   "shortcut": {"cell": [2, 12]},
   "encounters": [
-    {"id": "drill_soldiers", "cell": [11, 10], "enemies": ["swordsman", "bowman", "swordsman"], "army": {"swordsman": 34, "bowman": 34}, "radius": 1.6, "round": [[5, 10]]},
-    {"id": "barracks_griffins", "cell": [11, 6], "enemies": ["griffin", "skirmisher"], "army": {"griffin": 7, "skirmisher": 30, "swordsman": 20}, "radius": 1.6, "round": [[11, 5], [6, 5], [6, 6]]}
+    {"id": "drill_soldiers", "cell": [11, 10], "enemies": ["swordsman", "bowman", "swordsman"], "army": {"swordsman": 58, "bowman": 58}, "radius": 1.6, "round": [[5, 10]]},
+    {"id": "barracks_griffins", "cell": [11, 6], "enemies": ["griffin", "skirmisher"], "army": {"griffin": 11, "skirmisher": 47, "swordsman": 31}, "radius": 1.6, "round": [[11, 5], [6, 5], [6, 6]]}
   ],
   "rows": [
     "#####################",

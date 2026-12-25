@@ -1,10 +1,95 @@
-# Balance of the road (M19-T1)
+# Balance of the road (M28-T11)
+
+Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, chasing groups, first strikes and the 15
+places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
+rating and its reasons; its armies and prices are out of date where this part says otherwise.
+
+## Result
+
+| Goal | Result |
+|---|---|
+| 40% to 70% of 200 runs win | 69% (seeds 1 to 200), close to the upper end |
+| Neither route more than 15 points ahead | forest 74%, marsh 63% |
+| All 15 places help but are not needed | all 85%, about 7 places (the 200 runs) 69%, none 30% |
+| A new game's army beats or escapes every group of the Green Fields | it won 20 of 20 battles against each of the 7 |
+| Day of reaching Veyra | **new target: day 40 to 48** (was 14 to 18 on the small map); measured 44.2 on average |
+
+| Runs | Number | Won | Reached Veyra | Day at Veyra: average, middle half | Level at Veyra | Places cleared |
+|---|---|---|---|---|---|---|
+| a mix of places, all | 200 | 69% | 80% | 44.2, 41 to 47 | 12.0 | 7.1 |
+| a mix of places, forest | 100 | 74% | 84% | 43.2, 41 to 45 | 12.0 | 7.2 |
+| a mix of places, marsh | 100 | 63% | 76% | 45.2, 43 to 48 | 12.0 | 6.9 |
+| all places | 40 | 85% | 90% | 49.9, 47 to 53 | 13.2 | 12.6 |
+| no places | 40 | 30% | 43% | 37.1, 35 to 39 | 10.1 | 0 |
+
+With 100 runs a win rate is known to about 10 points either way, with 40 runs to about 15. Without places the marsh is much
+harder than the forest (15% against 45%, 20 runs each).
+
+## What changed
+
+Before, the same player won 20 of 20 runs: the longer way brings twice the gold and growth, and the armies had been set by
+power rating alone.
+
+| Number | Before | Now | Why |
+|---|---|---|---|
+| `battle_gold_fraction` | 0.10 | 0.06 | There are about 60 battles in a run now, not 25 |
+| `strike_power_share`, dungeon | 0.08 | 0.03 | Five or six hits land before the battle; they killed 88% of all groups in places outright |
+| `notice_fleeing_factor` (new) | - | 0.2 | See "Getting away" |
+| Armies | | | Every army except the wolves at the farm and the meadow bear changed; most grew by half to double |
+
+A strike on the map keeps its 8%: it now takes about a third of a group. In a place the sword takes about half of a group
+before the battle, and all of it in 11% of the fights (weak groups).
+
+| Fight | Own power | Enemy power | Won | Day |
+|---|---|---|---|---|
+| Wolves at the farm | 1170 | 0.36 | 100% | 1.0 |
+| Goblin toll | 1440 | 0.40 | 100% | 3.0 |
+| Chapel bell | 1792 | 0.42 | 100% | 6.6 |
+| Meadow bear | 1678 | 0.38 | 100% | 6.9 |
+| G1 | 4452 | 0.53 | 98% | 8.5 |
+| Uncle's stand | 4676 | 0.43 | 99% | 13.5 |
+| Great oak | 4984 | 0.42 | 100% | 16.6 |
+| Griffin nest | 5409 | 0.34 | 100% | 23.5 |
+| G2 | 4396 | 0.31 | 100% | 22.5 |
+| Sister's ferry | 4622 | 0.42 | 99% | 13.6 |
+| Stone circle | 5096 | 0.42 | 100% | 18.4 |
+| Thing in the reeds | 5261 | 0.38 | 99% | 24.0 |
+| G3 | 4605 | 0.38 | 100% | 22.8 |
+| Buried miners | 4578 | 0.27 | 100% | 25.5 |
+| Old captain | 4349 | 0.26 | 100% | 25.8 |
+| Dragon's doorstep | 4350 | 0.29 | 99% | 25.8 |
+| L1 | 10591 | 0.33 | 95% | 37.6 |
+| Prison wagon | 10350 | 0.29 | 100% | 39.5 |
+| L2 | 10547 | 0.32 | 98% | 39.8 |
+| L3 | 11017 | 0.34 | 95% | 41.6 |
+| Deserters | 10551 | 0.28 | 100% | 42.3 |
+| L4 | 12096 | 0.35 | 97% | 43.4 |
+| Veyra | 23649 | 0.48 | 86% | 44.2 |
+
+Enemy power is after a first strike. Groups at crossroads have about 1,300 power in the Green Fields (2,400 at the fork),
+2,700 to 3,400 up to the passes, 3,700 to 6,200 in the mountains and 5,800 to 7,500 in the Red Lands; roaming ones a little less.
+
+## Getting away
+
+A group that began to chase used to fill its meter while the party ran, and the battle came before its movement points
+were used up: running from the groups of the Green Fields worked from almost nowhere. Now the meter of a chasing group fills at a
+fifth of the speed while the party walks away from it, so it has to catch the party. A new game's army, with a full day of
+stamina and the group already after it, gets away from 4 units on 45 of 52 sides, from 3 units on 24 of 53. Skeletons are easy
+to leave behind; wolves are not.
+
+## The tool
+
+`tools/simulate_run.gd` also walks through the 15 places, attacks groups that are weak and near, strikes first on the map, and in a
+place sneaks up to each group with the real `EnemyWatch` rules. It does not sneak on the map. `--places=mix|all|none` picks
+the places and `--new-game` tests the starting army against the Green Fields. A run takes about 9 seconds of one core.
+
+# The first balance (M19-T1, small map)
 
 Measured on 2026-12-25 with the rules of that day: actions per turn, the spell pool, heroes' spells, light and dark
 abilities, army upgrades, daily gold, special traits, friendly factions and the story map. The dungeons are balanced as
 they are; their puzzles come later. Every number here is in `data/`; no rule changed.
 
-## Result
+### Result
 
 | Goal | Result (200 runs, seeds 1 to 200) |
 |---|---|
@@ -28,7 +113,7 @@ arrived on day 14.7 (with the dungeons), and never lost the battle for Veyra.
 The simulated player never reloads: one lost battle ends its run. A person can load a save, make a second trip home and
 choose targets better than `BattleAI`, so for a person the road is easier than these numbers.
 
-## What changed
+### What changed
 
 | Number | Before | Now | Why |
 |---|---|---|---|
@@ -80,7 +165,7 @@ Armies (power is the 4b.4.8 number; own power is what the simulated player broug
 The two early monster fights lost a monster each: 2 Dragons beat the player in 4 of 11 runs although the flag called them
 an even fight. Their texts now speak of one hydra and one dragon.
 
-## The strength rating
+### The strength rating
 
 The rating behind the threat flags and the auto combat odds did not know that heroes act twice, cast spells and that every
 unit has a trait. About 2,100 test battles (the fights of real runs, with 0.4 to 2.1 times the player's power on the other
@@ -100,7 +185,7 @@ What it still gets wrong: hydras, dragons and the Castle Lord are stronger than 
 The allies at Veyra also count too much. An even fight there is at about 0.8 instead of 1.0, so auto combat is somewhat
 kinder there than fighting it out.
 
-## The tool
+### The tool
 
 `tools/simulate_run.gd` plays whole runs without a screen, with the real rules and data and `BattleAI` on both sides. Its
 header lists the options and how the simulated player decides. A run takes about 9 seconds of one processor core; split a

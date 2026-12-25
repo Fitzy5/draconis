@@ -108,7 +108,7 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	# the last stretch (docs/balance.md).
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
-	_game.commander.level = 7
+	_game.commander.level = 9
 	for type_id: StringName in [&"swordsman", &"bowman"]:
 		for path: UpgradePathData in _content.upgrades.get_all():
 			_game.commander.upgrades.set_level(type_id, path, 3)
@@ -133,9 +133,10 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:
-	# After the Green Fields: level 3, and the first gold spent on recruits.
-	_game.commander.level = 3
-	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 10, _content.rules)
+	# After the Green Fields and the guard behind them (docs/balance.md): level 5, and the gold of that spent on recruits.
+	_game.commander.level = 5
+	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 20, _content.rules)
+	_game.army.add_creatures(_content.units.get_by_id(&"bowman") as UnitTypeData, 10, _content.rules)
 	var layout := DungeonData.load_file(DUNGEON_PATH)
 	assert_true(layout.is_valid())
 	var last := _content.rules.threat_weak_below

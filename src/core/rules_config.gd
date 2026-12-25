@@ -80,6 +80,7 @@ extends Resource
 @export var notice_closeness_near: float = 0.0 ## Factor on the fill right next to the group.
 @export var notice_closeness_far: float = 0.0 ## Factor on the fill at the edge of the range.
 @export var notice_chase_at: float = 0.0 ## Meter at which a group starts to chase.
+@export var notice_fleeing_factor: float = 1.0 ## Factor on the fill of a chasing group on the map while the party walks away from it.
 @export var sneak_notice_factor: Dictionary[StringName, float] = {} ## Factor on the fill while sneaking.
 @export var sneak_stamina_factor: float = 0.0 ## Factor on the stamina walking costs while sneaking on the map.
 @export var sneak_speed_factor: float = 0.0 ## Factor on the walking speed while sneaking in a dungeon.
@@ -311,6 +312,7 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if notice_chase_at <= 0.0 or notice_chase_at > 1.0:
 		problems.append("notice_chase_at must be above 0 and at most 1 (got %s)" % notice_chase_at)
+	_check_probability(problems, "notice_fleeing_factor")
 	_check_probability(problems, "strike_guard_share")
 	if march_points_per_mov < 0.0 or march_points_base <= march_points_per_mov * stamina_mov_clamp:
 		problems.append("march_points_base must leave the slowest group some points (got %s and %s per MOV)" % [

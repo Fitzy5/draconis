@@ -10,8 +10,8 @@ text = "Corvane soldiers are taking a covered wagon to Veyra. A hand reaches thr
 closing_text = "A cousin climbs out, thanks the family at length and gives Leo everything they saved."
 stars = 2
 army = Dictionary[StringName, int]({
-&"swordsman": 55,
-&"bowman": 55
+&"swordsman": 75,
+&"bowman": 75
 })
 champions = Array[StringName]([&"knight", &"mage"])
 champion_closing_texts = Dictionary[StringName, String]({

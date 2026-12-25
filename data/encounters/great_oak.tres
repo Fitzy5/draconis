@@ -10,8 +10,8 @@ text = "Cultists have piled dry wood around the oldest tree in the forest. An ar
 closing_text = "\"We owe House Draconis nothing,\" says Wren of the Oakwardens. \"We will come for you, not for the name.\" Leo asks Wren not to say that in front of the others."
 stars = 2
 army = Dictionary[StringName, int]({
-&"cultist": 35,
-&"skeleton": 18
+&"cultist": 59,
+&"skeleton": 30
 })
 champions = Array[StringName]([&"archer"])
 faction = &"forest_people"

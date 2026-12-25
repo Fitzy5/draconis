@@ -87,7 +87,7 @@ func test_dragging_three_stacks_in_and_fighting_starts_that_battle() -> void:
 	assert_eq(_find(battle, &"acolyte").anchor, Vector2i(1, 9))
 	assert_eq(_find(battle, &"swordsman").count, 30)
 	assert_eq(battle.get_stacks_on_side(Ids.SIDE_HERO).size(), 4, "three stacks and the commander")
-	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].count, 22, "the skeletons of guard g1")
+	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].count, 38, "the skeletons of guard g1")
 	assert_not_null(battle.get_active_stack(), "the battle is started")
 	assert_true(_game.is_battle_pending())
 

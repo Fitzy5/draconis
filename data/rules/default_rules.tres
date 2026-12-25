@@ -42,7 +42,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 "unit": &"swordsman"
 }
 })
-battle_gold_fraction = 0.10
+battle_gold_fraction = 0.06
 starter_card_count = 20
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
@@ -189,6 +189,7 @@ notice_fall = Dictionary[StringName, float]({
 notice_closeness_near = 1.5
 notice_closeness_far = 0.5
 notice_chase_at = 0.5
+notice_fleeing_factor = 0.2
 sneak_notice_factor = Dictionary[StringName, float]({
 &"dungeon": 0.4,
 &"overworld": 0.6
@@ -196,7 +197,7 @@ sneak_notice_factor = Dictionary[StringName, float]({
 sneak_stamina_factor = 1.5
 sneak_speed_factor = 0.5
 strike_power_share = Dictionary[StringName, float]({
-&"dungeon": 0.08,
+&"dungeon": 0.03,
 &"overworld": 0.08
 })
 strike_guard_share = 0.5

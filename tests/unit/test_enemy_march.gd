@@ -64,6 +64,18 @@ func test_a_group_chases_gives_up_and_walks_home():
 	assert_eq(march.meter.value, 0.0)
 
 
+func test_the_party_can_outrun_a_group_that_is_no_faster():
+	var game := _game()
+	var id := _group(game, 12.5, {&"goblin": 9}) # as fast as the army
+	var march := game.overworld.marches[id]
+	march.meter.value = content.rules.notice_chase_at
+	game.overworld.place_party_at(Vector2(16.0, 4.5))
+	var result := game.move_party(Vector2(30.0, 4.5), content)
+	assert_has(_types(result), OverworldState.EVENT_CHASE_STARTED)
+	assert_has(_types(result), OverworldState.EVENT_CHASE_ENDED)
+	assert_does_not_have(_types(result), OverworldState.EVENT_ENEMY_ZONE_ENTERED, "no battle")
+
+
 func test_a_touch_or_a_full_meter_starts_the_battle_and_guards_stay():
 	var game := _game()
 	var world := game.overworld

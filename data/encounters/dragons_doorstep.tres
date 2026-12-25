@@ -11,5 +11,5 @@ closing_text = "Among the carts stands a chest with the Draconis seal. Nobody re
 stars = 3
 army = Dictionary[StringName, int]({
 &"dragon": 1,
-&"goblin": 37
+&"goblin": 44
 })

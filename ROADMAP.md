@@ -2138,7 +2138,8 @@ Side by side: T1 and T3 can start right away. After T1: T2, T4, T5, T6, T7 and T
 
 - **Every enemy group has its own meter,** 0 to full, drawn over it. It fills while the party is within its **notice range** and falls
   again outside. Full means it has seen you: **the battle starts at once.** At half full the group starts to **chase**. A chasing
-  group that touches the party starts the battle too, whatever the meter says.
+  group that touches the party starts the battle too, whatever the meter says. While the party walks away from a chasing group on
+  the map its meter fills at a fifth of the speed, so that it has to catch the party and the party can get away.
 - **Closeness:** the meter fills at half speed at the edge of the range and at one and a half times the speed right next to the group.
 - **On the map time only passes while the party walks,** so standing still is always safe. In first person it runs in real time.
 - **Stealth, 0 to 100,** is one stat of the whole army, shown on the army screen and the HUD:
@@ -2166,7 +2167,7 @@ meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneak
 | | On the map | In first person |
 |---|---|---|
 | How | Click a group and reach it before its meter is full | Left click with the sword within 2.5 m, as often as you manage before the meter is full |
-| Strength | 8% of the army's power, once | 8% of the army's power per hit, one hit every 0.7 s; each hit fills the meter by 0.12 |
+| Strength | 8% of the army's power, once | 3% of the army's power per hit, one hit every 0.7 s; each hit fills the meter by 0.12 |
 | Afterwards | The battle starts with those who are left | The fight goes on in first person until the meter is full, then the battle starts with those who are left |
 
 - Nobody left: no battle, and the full gold, XP and reward of a victory. Creatures killed first count for gold and XP either way.

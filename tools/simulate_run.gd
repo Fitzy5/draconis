@@ -1,25 +1,30 @@
 extends SceneTree
-## Plays whole runs of the road to Veyra without a screen (M19-T1), to balance the numbers in data/. Every run
-## uses the real rules and the real game data: walking and stamina, days and daily gold, recruiting, upgrades, encounters,
-## dungeons, XP and level-up offers, and every battle move by move with BattleAI on both sides. Not part of the game or of
+## Plays whole runs of the road to Veyra without a screen (M19-T1, M28-T11), to balance the numbers in data/. Every run
+## uses the real rules and the real game data: walking and stamina, groups that notice and chase, days and daily gold,
+## recruiting, upgrades, encounters, the 15 places, the sword in first person, XP and level-up offers, and every battle move by move with BattleAI on both sides. Not part of the game or of
 ## the tests.
 ##
 ##   godot --headless --path . -s tools/simulate_run.gd -- [options]
 ##     --seeds=200             how many runs
 ##     --first=1               seed of the first run (split a big batch over several processes with it)
 ##     --route=random          random (by seed), forest or marsh
-##     --dungeons=both         both or none
+##     --places=mix            mix (each place on its way with PLACE_CHANCE, by seed), all (every place, also those on the
+##                             other route), or none
 ##     --trips=1               trips home it may make from beyond the Green Fields (a normal run has one, ROADMAP 4c.4)
 ##     --probe                 also fight every battle again on copies, with more or fewer enemies (PROBES), to see how
 ##                             strong the player really is against the power rating
 ##     --out=/tmp/runs.jsonl   write one JSON line per run
 ##   godot --headless --path . -s tools/simulate_run.gd -- --report /tmp/runs-*.jsonl
 ##     prints tables for the runs in those files (docs/balance.md)
+##   godot --headless --path . -s tools/simulate_run.gd -- --new-game [--seeds=20]
+##     sets the army of a new game against every group of the Green Fields: how often it wins, and whether it can walk away
 ##
 ## The simulated player is careful but not clever:
-##   - it spends its first gold, clears the Green Fields, takes its route, and steps into every encounter of a region
-##     that looks safe (OPTIONAL_RATIO); guards when they look fair (GUARD_RATIO) and dungeons with something to spare
-##     (DUNGEON_RATIO);
+##   - it spends its first gold, clears the Green Fields, takes its route, and goes to every encounter of a region
+##     that looks safe (OPTIONAL_RATIO), to the groups that are safe and near (GROUP_DETOUR), and to the places of its mix
+##     with something to spare (PLACE_RATIO); guards when they look fair (GUARD_RATIO);
+##   - on the map it walks up to a group and so strikes it first when it is not seen before. Inside a place it sneaks up to
+##     each group, waits for it to look away and strikes until the battle starts (_sneak_up);
 ##   - when a guard or boss looks too strong, or the commander is badly hurt, it walks home if that helps and
 ##     a trip is left (--trips), buys the creatures and upgrades that add the most power for its gold, and walks back. A
 ##     trip it still has is used before the last stretch;
@@ -30,11 +35,19 @@ extends SceneTree
 ## little better.
 
 const ROUTES: Dictionary[String, StringName] = {"forest": &"old_forest", "marsh": &"river_marsh"}
+const REGIONS_ON_THE_WAY: Array[StringName] = [&"green_fields", &"ash_mountains", &"red_lands"]
 const ROUTE_GUARDS: Dictionary[String, String] = {"forest": "g2", "marsh": "g3"}
 const LAST_STRETCH: Array[String] = ["l1", "l2", "l3", "l4"]
 const OPTIONAL_RATIO := 0.7 ## Enemy / own power below which a fight beside the road is taken.
 const GUARD_RATIO := 0.8 ## The same for a guard or a dungeon fight; above it (odds below half) it looks for more troops first.
-const DUNGEON_RATIO := 0.65 ## The same for a dungeon's boss on going in: the fights before it cost troops too.
+const PLACE_RATIO := 0.65 ## The same for the hardest fight of a place on going in: the fights before it cost troops too.
+const PLACE_CHANCE := 0.6 ## With --places=mix, how likely each place is one of those the player visits.
+const PLACE_AGAIN := 1.25 ## A place it had to leave is tried again once the army is this many times as strong.
+const GROUP_DETOUR := 7.5 ## Stamina a walk to a group that need not be fought may cost: half a day.
+const TICK := 0.05 ## Seconds per step of sneaking up to a group in first person.
+const WALK_SPEED := 5.0 ## FpController.move_speed.
+const SNEAK_FROM := 14.0 ## Metres from a group at which the player begins to sneak.
+const WAIT_SECONDS := 12.0 ## How long the player waits in all for a group to look away.
 const WORTH_PER_DAY := 0.04 ## A trip home must raise the army's power by this share for each day of walking there and back.
 const HURT := 0.35 ## Share of the commander's HP below which it goes home to heal.
 const WORTH_AT_LEAST := 0.2 ## And by this share however near home is.
@@ -64,6 +77,8 @@ var _run: Dictionary = {}
 var _probe := false
 var _max_trips := 1
 var _long_trips := 0 ## Trips home made from beyond the Green Fields in this run.
+var _places: Array[StringName] = [] ## Dungeon ids this run wants to visit.
+var _left_places: Dictionary[StringName, float] = {} ## Place it had to leave -> its power then.
 var _over := false ## The run has ended: lost, won or stuck.
 
 
@@ -72,7 +87,11 @@ func _initialize() -> void:
 	if args.has("--report"):
 		quit(_report(args.slice(args.find("--report") + 1)))
 		return
-	var options := {"seeds": "200", "first": "1", "route": "random", "dungeons": "both", "trips": "1", "out": ""}
+	var options := {"seeds": "200", "first": "1", "route": "random", "places": "mix", "trips": "1", "out": ""}
+	var is_new_game := args.has("--new-game")
+	if is_new_game:
+		args.remove_at(args.find("--new-game"))
+		options["seeds"] = "20"
 	for arg in args:
 		var parts := arg.trim_prefix("--").split("=")
 		if arg == "--probe":
@@ -88,6 +107,14 @@ func _initialize() -> void:
 		printerr("the game data did not load: %s" % [_content.errors])
 		quit(1)
 		return
+	if options["places"] not in ["mix", "all", "none"]:
+		printerr("--places is mix, all or none")
+		quit(1)
+		return
+	if is_new_game:
+		_try_new_game(int(options["seeds"]))
+		quit(0)
+		return
 	_max_trips = int(options["trips"])
 	var lines := PackedStringArray()
 	var first := int(options["first"])
@@ -95,7 +122,7 @@ func _initialize() -> void:
 		var route: String = options["route"]
 		if route == "random":
 			route = "forest" if hash("route %d" % seed_value) % 2 == 0 else "marsh"
-		_play_run(seed_value, route, options["dungeons"] == "both")
+		_play_run(seed_value, route, options["places"])
 		lines.append(JSON.stringify(_run))
 		print("seed %d %s: %s on day %d, %d battles, %d trips home, level %d" % [seed_value, route,
 			_run["end"], _run["day"], _run["battles"].size(), _run["trips"].size(), _run["level"]])
@@ -111,33 +138,34 @@ func _initialize() -> void:
 
 # --- One run ----------------------------------------------------------------------------------
 
-func _play_run(seed_value: int, route: String, dungeons: bool) -> void:
-	_over = false
-	_long_trips = 0
-	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
-	_world = _game.overworld
-	_run = {"seed": seed_value, "route": route, "dungeons": dungeons, "end": "stuck", "day": 0, "trips": [],
-		"castle_day": 0, "level": 1, "castle_level": 0, "battles": [], "probes": [], "earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
+func _play_run(seed_value: int, route: String, places: String) -> void:
+	_start_game(seed_value)
+	var regions := REGIONS_ON_THE_WAY + ([ROUTES[route]] as Array[StringName])
+	var dice := Rng.new()
+	dice.set_seed(hash("places %d" % seed_value))
+	for id: int in _world.objects:
+		var place := _game.get_dungeon_entrance(id)
+		if place != &"" and (places == "all" or (dice.chance(PLACE_CHANCE) and places == "mix"
+				and regions.has(_world.region_at(_world.objects[id]["tile"])))):
+			_places.append(place)
+	_run = {"seed": seed_value, "route": route, "places": places, "end": "stuck", "day": 0, "trips": [], "wanted": _places.size(),
+		"castle_day": 0, "level": 1, "castle_level": 0, "battles": [], "probes": [], "strikes": [], "cleared": [], "chased": 0,
+		"earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
 	_visit_base()
 	_clear_region(&"green_fields")
 	_visit_base()
 	_clear_region(&"green_fields")
 	_beat_guard("g1")
 	_clear_region(&"green_fields")
-	if dungeons:
-		_clear_dungeon(&"dungeon_01")
 	_clear_region(ROUTES[route])
+	if places == "all": # the places of the other way too, and back over the mountains
+		_clear_region(ROUTES["marsh" if route == "forest" else "forest"])
 	_beat_guard(ROUTE_GUARDS[route])
 	_clear_region(&"ash_mountains")
-	if dungeons:
-		_clear_dungeon(&"dungeon_02")
-	_clear_region(&"ash_mountains") # what looked too strong before the mine
 	if _is_home_worth_it():
 		_go_home("last stretch: restock")
-		if dungeons: # with fresh troops, the boss that was too strong
-			for dungeon_id: StringName in [&"dungeon_01", &"dungeon_02"]:
-				if not _game.progress.is_dungeon_cleared(dungeon_id):
-					_clear_dungeon(dungeon_id)
+	for region: StringName in REGIONS_ON_THE_WAY.slice(0, 2) + [ROUTES[route]]: # with fresh troops, what was too strong
+		_clear_region(region)
 	for guard in LAST_STRETCH:
 		_beat_guard(guard)
 		_clear_region(&"red_lands")
@@ -153,8 +181,18 @@ func _play_run(seed_value: int, route: String, dungeons: bool) -> void:
 	for type_id: StringName in _game.commander.upgrades.levels:
 		for path: UpgradePathData in _game.commander.upgrades.levels[type_id]:
 			_run["upgrades"]["%s %s" % [type_id, path.id]] = _game.commander.upgrades.get_level(type_id, path)
+	_run["cleared"] = _places.filter(func(place: StringName) -> bool: return _game.progress.is_dungeon_cleared(place))
 	_run["friends"] = _game.progress.factions.size()
 	_run["champions"] = _game.army.champions.size()
+
+
+func _start_game(seed_value: int) -> void:
+	_over = false
+	_long_trips = 0
+	_places.clear()
+	_left_places.clear()
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
+	_world = _game.overworld
 
 
 func _finish(end: String) -> void:
@@ -163,20 +201,39 @@ func _finish(end: String) -> void:
 		_run["end"] = end
 
 
-## Steps into every encounter of a region that looks safe, nearest first.
+## Goes to everything in a region that is worth it and looks safe, nearest first.
 func _clear_region(region: StringName) -> void:
 	while not _over:
 		var next := _nearest(func(id: int) -> bool: return _is_wanted(id) and _world.region_at(_world.objects[id]["tile"]) == region)
 		if next == -1:
 			return
-		_walk_to(next)
-		if not _over:
-			_battle(_world.objects[next]["encounter_id"], next, _game.get_enemy_army(next, _content))
+		if _world.objects[next]["type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
+			_clear_place(next)
+			continue
+		_fight_group(next)
 
 
 func _is_wanted(id: int) -> bool:
-	return _world.objects[id]["type"] == Ids.OBJECT_ENCOUNTER \
-		and _enemy_power(_game.get_enemy_army(id, _content)) < OPTIONAL_RATIO * _own_power()
+	match _world.objects[id]["type"]:
+		Ids.OBJECT_ENCOUNTER:
+			return _enemy_power(_game.get_enemy_army(id, _content)) < OPTIONAL_RATIO * _own_power()
+		Ids.OBJECT_ENEMY_GROUP:
+			return not _world.marches[id].is_guard and _straight_cost(id) <= GROUP_DETOUR \
+				and _enemy_power(_game.get_enemy_army(id)) < OPTIONAL_RATIO * _own_power()
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			var place := _game.get_dungeon_entrance(id)
+			var own := _own_power(true)
+			return _places.has(place) and not _game.progress.is_dungeon_cleared(place) \
+				and own >= PLACE_AGAIN * _left_places.get(place, 0.0) and _hardest_fight(place) < PLACE_RATIO * own
+	return false
+
+
+## Power of the strongest group in a place.
+func _hardest_fight(place: StringName) -> float:
+	var hardest := 0.0
+	for encounter in DungeonData.load_file(DungeonData.path_for(place)).encounters:
+		hardest = maxf(hardest, _enemy_power(EnemyArmy.ids_from(encounter)))
+	return hardest
 
 
 ## The wanted object with the cheapest walk, or -1.
@@ -189,8 +246,11 @@ func _nearest(wanted: Callable) -> int:
 		if _straight_cost(id) >= best_cost: # nor can any after it be nearer
 			break
 		var preview := _world.preview_path_to(_world.get_object_pos(id))
-		var blocked: bool = preview["zone_object_id"] not in [-1, id]
-		if not (preview["path"] as PackedVector2Array).is_empty() and not blocked and preview["cost"] < best_cost:
+		var in_the_way: int = preview["zone_object_id"]
+		var blocked := in_the_way not in [-1, id] and (_world.marches[in_the_way].is_guard \
+			or _enemy_power(_game.get_enemy_army(in_the_way)) >= OPTIONAL_RATIO * _own_power())
+		var is_far: bool = _world.objects[id]["type"] == Ids.OBJECT_ENEMY_GROUP and preview["cost"] > GROUP_DETOUR
+		if not (preview["path"] as PackedVector2Array).is_empty() and not blocked and not is_far and preview["cost"] < best_cost:
 			best = id
 			best_cost = preview["cost"]
 	return best
@@ -208,9 +268,9 @@ func _find_guard(guard: String) -> int:
 	return -1
 
 
-func _find_type(type: StringName, dungeon_id: StringName = &"") -> int:
+func _find_type(type: StringName) -> int:
 	for id: int in _world.objects:
-		if _world.objects[id]["type"] == type and (dungeon_id == &"" or _game.get_dungeon_entrance(id) == dungeon_id):
+		if _world.objects[id]["type"] == type:
 			return id
 	return -1
 
@@ -221,7 +281,7 @@ func _beat_guard(guard: String) -> void:
 	var id := _find_guard(guard)
 	if id == -1: # already beaten on a way home
 		return
-	_get_ready_for(guard, EnemyArmy.ids_from(_world.objects[id]), false)
+	_get_ready_for(guard, EnemyArmy.ids_from(_world.objects[id]))
 	_fight_group(id)
 
 
@@ -229,7 +289,7 @@ func _beat_castle() -> void:
 	if _over:
 		return
 	var id := _find_type(Ids.OBJECT_RED_CASTLE)
-	_get_ready_for("castle", EnemyArmy.ids_from(_world.objects[id]), false, true)
+	_get_ready_for("castle", EnemyArmy.ids_from(_world.objects[id]), true)
 	_walk_to(id)
 	if _over:
 		return
@@ -239,35 +299,85 @@ func _beat_castle() -> void:
 		_finish("won")
 
 
-func _clear_dungeon(dungeon_id: StringName) -> void:
-	if _over:
-		return
-	var layout := DungeonData.load_file(DungeonData.path_for(dungeon_id))
-	var hardest: Array[StringName] = []
-	for encounter in layout.encounters:
-		var ids := EnemyArmy.ids_from(encounter)
-		if _enemy_power(ids) > _enemy_power(hardest):
-			hardest = ids
-	_get_ready_for(dungeon_id, hardest, true)
-	var entrance := _find_type(Ids.OBJECT_DUNGEON_ENTRANCE, dungeon_id)
+## Goes into a place and fights its way to the chest.
+func _clear_place(entrance: int) -> void:
+	var place := _game.get_dungeon_entrance(entrance)
+	var layout := DungeonData.load_file(DungeonData.path_for(place))
 	_walk_to(entrance)
 	if _over:
+		return
+	if _hardest_fight(place) >= PLACE_RATIO * _own_power(true): # a battle on the way there
+		_left_places[place] = _own_power(true)
 		return
 	if not _game.enter_dungeon(entrance, layout):
 		_finish("stuck")
 		return
+	var from := layout.start_cell
 	for encounter in layout.encounters:
-		var ids := EnemyArmy.ids_from(encounter)
-		# Too weak for what is left: out again, without the boss's reward.
-		if _enemy_power(ids) > GUARD_RATIO * _own_power(true):
-			_run["left_" + dungeon_id] = true
+		# Too weak for what is left: out again, without the chest.
+		if _enemy_power(EnemyArmy.ids_from(encounter)) > GUARD_RATIO * _own_power(true):
+			_left_places[place] = _own_power(true)
 			break
-		if not _battle(encounter["id"], encounter["id"], ids):
+		_sneak_up(encounter, from, layout)
+		from = encounter["cell"]
+		if not _game.dungeon.is_encounter_defeated(encounter["id"]) \
+				and not _battle("%s/%s" % [place, encounter["id"]], encounter["id"], _game.dungeon.get_army(encounter)):
 			return
-	if layout.encounters.all(func(encounter: Dictionary) -> bool: return _game.dungeon.is_encounter_defeated(encounter["id"])):
+	if not _left_places.has(place) or layout.encounters.all(func(encounter: Dictionary) -> bool:
+			return _game.dungeon.is_encounter_defeated(encounter["id"])):
 		_game.open_chest(layout, _content)
 	_game.leave_dungeon()
 	_wear_best_gear()
+
+
+## Sneaks up to a group of a place from a cell and strikes it until its meter is full or it has reached the player
+## (DungeonView does the same with a real player). Doors count as open, other groups as not there.
+func _sneak_up(encounter: Dictionary, from: Vector2i, layout: DungeonData) -> void:
+	var rules := _content.rules
+	var open: Array[Vector2i] = []
+	var watch := EnemyWatch.create(encounter, layout)
+	var player := layout.cell_to_world(from)
+	var stealth := _game.army.get_stealth(_game.commander, Ids.ARENA_DUNGEON, rules)
+	var dice := Rng.new()
+	dice.set_seed(hash("%d %s" % [_run["seed"], encounter["id"]]))
+	for i in dice.roll(0, 400): # it has been on its round for up to 20 seconds
+		watch.advance(TICK, Vector3.INF, stealth, false, open, rules)
+	var whole := _enemy_power(EnemyArmy.ids_from(encounter))
+	var hits := 0
+	var next_swing := 0.0
+	var waited := 0.0
+	var time := 0.0
+	while not watch.meter.is_full() and player.distance_to(watch.pos) > encounter["radius"] and time < 120.0:
+		time += TICK
+		var yaw := EnemyWatch._yaw_to(watch.pos - player)
+		if watch.is_in_reach(player, yaw, open, rules):
+			if time >= next_swing:
+				next_swing = time + rules.strike_interval
+				hits += 1
+				if _game.strike_dungeon_group(encounter["id"], layout, _content).events[-1]["type"] == OverworldState.EVENT_GROUP_DESTROYED:
+					break
+				watch.take_hit(player, rules)
+		else:
+			var is_near := player.distance_to(watch.pos) < SNEAK_FROM
+			var cells := layout.find_path(layout.world_to_cell(player), layout.world_to_cell(watch.pos), open)
+			var goal := watch.pos if cells.size() < 3 or layout.is_line_clear(player, watch.pos, open, 1.0) else layout.cell_to_world(cells[1])
+			var step := (goal - player).limit_length(WALK_SPEED * TICK * (rules.sneak_speed_factor if is_near else 1.0))
+			if watch.sees(player + step, open, rules) and not watch.sees(player, open, rules) and waited < WAIT_SECONDS:
+				waited += TICK
+			else:
+				player += step
+		watch.advance(TICK, player, stealth, player.distance_to(watch.pos) < SNEAK_FROM, open, rules)
+	var is_destroyed := _game.dungeon.is_encounter_defeated(encounter["id"])
+	var left := 0.0 if is_destroyed else _enemy_power(_game.dungeon.get_army(encounter))
+	_note_strike("%s/%s" % [layout.id, encounter["id"]], whole, left, hits)
+	if is_destroyed:
+		_after_victory()
+
+
+## Writes down what striking first did to a group: `hits` 0 = it saw the player too soon.
+func _note_strike(name: String, whole: float, left: float, hits: int) -> void:
+	(_run["strikes"] as Array).append({"name": name, "in_place": _game.location == GameState.Location.DUNGEON, "hits": hits,
+		"killed": snappedf(1.0 - left / whole, 0.01), "ratio": snappedf(whole / _own_power(_game.location == GameState.Location.DUNGEON), 0.01)})
 
 
 # --- Walking ----------------------------------------------------------------------------------
@@ -279,6 +389,7 @@ func _walk_to(id: int) -> void:
 		var pos := _world.get_object_pos(id)
 		if _world.party_pos.distance_to(pos) < 0.001:
 			return
+		var group := _world.objects[id].duplicate() # a strike may remove it
 		var result := _game.move_party(pos, _content)
 		if not result.ok:
 			if result.error != ActionResult.ERR_NOT_ENOUGH_STAMINA:
@@ -292,16 +403,28 @@ func _walk_to(id: int) -> void:
 					return
 				OverworldState.EVENT_MOVE_STOPPED:
 					_end_day()
+				OverworldState.EVENT_CHASE_STARTED:
+					_run["chased"] += 1
+				OverworldState.EVENT_GROUP_STRUCK:
+					var killed := _enemy_power(EnemyArmy.ids_from({EnemyArmy.KEY: event["killed"]}))
+					var left := _enemy_power(_game.get_enemy_army(event["object_id"])) if event["left"] > 0 else 0.0
+					_note_strike(_group_name(event["object_id"], group), killed + left, left, 1)
 				OverworldState.EVENT_GROUP_DESTROYED:
 					_run["earned"] += (event["loot"] as GameState.Loot).gold
+					_after_victory()
 				OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 					if event["object_id"] == id:
 						return
 					_battle_on_the_way(event["object_id"])
 
 
+## The name of a fight on the map, for the report.
+static func _group_name(id: int, entry: Dictionary) -> String:
+	return entry.get("encounter_id", entry.get("guard", "field %d" % id))
+
+
 func _battle_on_the_way(id: int) -> void:
-	_battle(_world.objects[id].get("guard", "road"), id, _game.get_enemy_army(id, _content))
+	_battle(_group_name(id, _world.objects[id]), id, _game.get_enemy_army(id, _content))
 
 
 func _end_day() -> void:
@@ -316,17 +439,16 @@ func _end_day() -> void:
 func _fight_group(id: int) -> void:
 	_walk_to(id)
 	if not _over and _world.objects.has(id): # else a strike or a battle on the way has finished it
-		_battle(_world.objects[id].get("guard", "field %d" % id), id, _game.get_enemy_army(id))
+		_battle(_group_name(id, _world.objects[id]), id, _game.get_enemy_army(id, _content))
 
 
 # --- Troops -----------------------------------------------------------------------------------
 
 ## Goes home first when the enemy looks too strong or the commander is badly hurt, and the trip would help.
-func _get_ready_for(name: String, enemy: Array[StringName], in_dungeon: bool, with_allies: bool = false) -> void:
+func _get_ready_for(name: String, enemy: Array[StringName], with_allies: bool = false) -> void:
 	var commander := _game.commander
 	var hurt := commander.current_hp < HURT * commander.get_max_hp(_content.rules)
-	var limit := DUNGEON_RATIO if in_dungeon else GUARD_RATIO
-	var too_strong := _enemy_power(enemy) > limit * _own_power(in_dungeon, with_allies)
+	var too_strong := _enemy_power(enemy) > GUARD_RATIO * _own_power(false, with_allies)
 	if (hurt or too_strong) and _is_home_worth_it():
 		_go_home("%s: %s" % [name, "hurt" if hurt else "too strong"])
 
@@ -591,10 +713,14 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 	if not won:
 		_finish("lost to %s" % name)
 		return false
+	_after_victory()
+	return true
+
+
+func _after_victory() -> void:
 	_wear_best_gear()
 	_pick_offers()
 	_shop(false)
-	return true
 
 
 ## The strongest units and all allies, fighters in front and shooters behind them, each as close to the middle row as it
@@ -697,6 +823,62 @@ func _power_by_type(battle: BattleState, side: StringName) -> Dictionary:
 	return powers
 
 
+# --- A new game's army ------------------------------------------------------------------------
+
+## For every group of the Green Fields: how often a new game's army wins after spending the first gold, and whether it can
+## get away once the group is after it: from 3 and from 4 units away on each of 8 sides, with a full day of stamina, it runs to the
+## point it can get away at, if there is one.
+func _try_new_game(seeds: int) -> void:
+	print("| Group | Army | Enemy / own power | Won | Gets away from 3 units, sides | From 4 units |")
+	print("|---|---|---|---|---|---|")
+	_start_game(1)
+	for id: int in _world.objects.keys(): # of the first game
+		_start_game(1)
+		var entry := _world.objects[id].duplicate()
+		var home := _world.get_object_pos(id)
+		if not _world.marches.has(id) or _world.marches[id].is_guard or _world.region_at(entry["tile"]) != &"green_fields":
+			continue
+		var won := 0
+		var ratio := 0.0
+		for seed_value in range(1, seeds + 1):
+			_start_new_game_run(seed_value)
+			ratio = _enemy_power(_game.get_enemy_army(id)) / _own_power()
+			won += int(_battle("new game", id, _game.get_enemy_army(id)))
+		var escapes := PackedStringArray()
+		for distance: float in [3.0, 4.0]:
+			var sides := 0
+			var away := 0
+			for side in 8:
+				var start := home + Vector2.from_angle(TAU * side / 8.0) * distance
+				if _world.nav.cost_at(start) < 0.0:
+					continue
+				sides += 1
+				away += int(range(16).any(func(way: int) -> bool: return _gets_away(id, start, Vector2.from_angle(TAU * way / 16.0))))
+			escapes.append("%d of %d" % [away, sides])
+		print("| %d at %s | %s | %.2f | %d of %d | %s |" % [id, entry["tile"], entry[EnemyArmy.KEY], ratio, won, seeds,
+			" | ".join(escapes)])
+
+
+func _start_new_game_run(seed_value: int) -> void:
+	_start_game(seed_value)
+	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
+	_visit_base()
+	_world.stamina = OverworldNav.daily_stamina(_game.army, _content.rules, _game.commander)
+
+
+func _gets_away(id: int, start: Vector2, direction: Vector2) -> bool:
+	_start_new_game_run(1)
+	var march := _world.marches[id]
+	_world.place_party_at(start)
+	march.meter.value = _content.rules.notice_chase_at
+	march.mode = EnemyMarch.Mode.CHASING
+	for distance: float in [14.0, 11.0, 8.0]:
+		var result := _game.move_party(start + direction * distance, _content)
+		if result.ok:
+			return result.events[-1]["type"] != OverworldState.EVENT_ENEMY_ZONE_ENTERED and march.mode != EnemyMarch.Mode.CHASING
+	return false
+
+
 # --- Report -----------------------------------------------------------------------------------
 
 func _report(paths: PackedStringArray) -> int:
@@ -707,14 +889,14 @@ func _report(paths: PackedStringArray) -> int:
 	if runs.is_empty():
 		printerr("no runs to report")
 		return 1
-	print("| Runs | Number | Won | Reached the castle | Day at the castle: average, middle half | Trips home | Level at the castle |")
-	print("|---|---|---|---|---|---|---|")
-	for dungeons: bool in [true, false]:
+	print("| Runs | Number | Won | Reached the castle | Day at the castle: average, middle half | Trips home | Level at the castle | Places cleared | Battles |")
+	print("|---|---|---|---|---|---|---|---|---|")
+	for places: String in ["mix", "all", "none"]:
 		for route: String in ["", "forest", "marsh"]:
 			var some := runs.filter(func(run: Dictionary) -> bool:
-				return run["dungeons"] == dungeons and (route == "" or run["route"] == route))
+				return run["places"] == places and (route == "" or run["route"] == route))
 			if not some.is_empty():
-				_report_line("%s, %s" % ["both dungeons" if dungeons else "no dungeons", route if route != "" else "all"], some)
+				_report_line("%s, %s" % [{"mix": "a mix of places", "all": "all places", "none": "no places"}[places], route if route != "" else "all"], some)
 	print("")
 	print("| Battle | Fought | Won | Own power | Enemy power | Enemy / own | Troops left after a win | Commander HP left | Level | Day |")
 	print("|---|---|---|---|---|---|---|---|---|---|")
@@ -738,8 +920,22 @@ func _report(paths: PackedStringArray) -> int:
 			trips[trip["reason"]] = trips.get(trip["reason"], 0) + 1
 	print("\nHow the runs ended: %s" % ends)
 	print("\nWhy the player went home: %s" % trips)
+	_report_strikes(runs)
 	_report_probes(runs)
 	return 0
+
+
+func _report_strikes(runs: Array) -> void:
+	print("\n| Striking first | Groups | Hits | Enemy / own | Killed before the battle | No battle left |")
+	print("|---|---|---|---|---|---|")
+	for in_place: bool in [false, true]:
+		var some: Array = []
+		for run: Dictionary in runs:
+			some.append_array(run["strikes"].filter(func(strike: Dictionary) -> bool: return strike["in_place"] == in_place))
+		if not some.is_empty():
+			var gone := some.filter(func(strike: Dictionary) -> bool: return strike["killed"] >= 1.0)
+			print("| %s | %d | %.1f | %.2f | %d%% | %d%% |" % ["in a place" if in_place else "on the map", some.size(), _mean(some, "hits"),
+				_mean(some, "ratio"), roundi(100.0 * _mean(some, "killed")), roundi(100.0 * gone.size() / some.size())])
 
 
 func _report_line(label: String, runs: Array) -> void:
@@ -751,9 +947,9 @@ func _report_line(label: String, runs: Array) -> void:
 	if not days.is_empty():
 		@warning_ignore("integer_division")
 		middle = "%.1f, %d to %d" % [_mean(there, "castle_day"), days[days.size() / 4], days[days.size() * 3 / 4]]
-	print("| %s | %d | %d%% | %d%% | %s | %.1f | %.1f |" % [label, runs.size(), roundi(100.0 * won.size() / runs.size()),
-		roundi(100.0 * there.size() / runs.size()), middle, _mean(there.map(func(run: Dictionary) -> Dictionary: return {"trips": run["trips"].size()}), "trips"),
-		_mean(there, "castle_level")])
+	print("| %s | %d | %d%% | %d%% | %s | %.1f | %.1f | %.1f | %.0f |" % [label, runs.size(), roundi(100.0 * won.size() / runs.size()),
+		roundi(100.0 * there.size() / runs.size()), middle, _mean_size(there, "trips"),
+		_mean(there, "castle_level"), _mean_size(there, "cleared"), _mean_size(there, "battles")])
 
 
 ## How often the player really wins against the odds the game shows for the same power.
@@ -777,6 +973,10 @@ func _report_probes(runs: Array) -> void:
 		print("| %.1f to %.1f | %d | %d%% | %d%% |" % [band / 5.0, (band + 1) / 5.0, fights.size(),
 			roundi(100.0 * fights.filter(func(probe: Dictionary) -> bool: return probe["won"]).size() / fights.size()),
 			roundi(100.0 * shown)])
+
+
+static func _mean_size(runs: Array, key: String) -> float:
+	return _mean(runs.map(func(run: Dictionary) -> Dictionary: return {"size": run[key].size()}), "size")
 
 
 static func _mean(entries: Array, key: String) -> float:

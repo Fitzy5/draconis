@@ -7,7 +7,7 @@ extends GutTest
 ##   Step in -> deploy and Fight -> the battle is auto-played (on the commander's turn the
 ##   card BattleAI would play is clicked in the hand, on the Cleric's turn its slotted card is clicked, otherwise
 ##   BattleAI's choice for the active unit is sent as the player's clicks and keys; enemy turns are the view's
-##   own AI) -> Continue -> level up, pick a card -> the next encounter is settled with Auto -> walk onto the dungeon
+##   own AI) -> Continue -> level up, pick a card -> the next encounter is settled with Auto -> more recruits (given) -> walk onto the dungeon
 ##   entrance -> walk (real physics) down the corridor into the Pillar Room enemies -> dungeon battle auto-played
 ##   -> Continue -> walk back onto the exit -> overworld -> Esc, Save to slot 1 -> move and end the day -> Esc,
 ##   Load slot 1 -> the game equals what was saved, field by field (SaveSystem.to_dict) and on screen.
@@ -405,6 +405,12 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back after Auto")
 	assert_false(game.overworld.objects.has(encounter), "the second encounter is gone")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "its gold looted")
+
+	# A run goes home once more before the guard on the way to the dungeon (docs/balance.md). Its recruits, without the
+	# days of walking and waiting for them; the army of the dungeon test in test_deployment.gd.
+	for recruits: Array in [[&"swordsman", 20], [&"bowman", 10]]:
+		game.army.add_creatures(GameManager.get_content().units.get_by_id(recruits[0]) as UnitTypeData, recruits[1],
+			GameManager.get_content().rules)
 
 	# Into the dungeon.
 	var entrance := _dungeon_entrance()

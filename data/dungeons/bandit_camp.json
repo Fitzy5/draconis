@@ -23,8 +23,8 @@
   "chest": {"cell": [13, 1], "card": "quick_draw"},
   "shortcut": {"cell": [13, 6]},
   "encounters": [
-    {"id": "yard_goblins", "cell": [13, 8], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 14, "wolf": 4}, "radius": 1.6, "round": [[7, 8]]},
-    {"id": "tent_bandits", "cell": [4, 2], "enemies": ["skirmisher", "goblin"], "army": {"skirmisher": 12, "goblin": 8}, "radius": 1.6, "round": [[2, 2]]}
+    {"id": "yard_goblins", "cell": [13, 8], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 20, "wolf": 6}, "radius": 1.6, "round": [[7, 8]]},
+    {"id": "tent_bandits", "cell": [4, 2], "enemies": ["skirmisher", "goblin"], "army": {"skirmisher": 16, "goblin": 11}, "radius": 1.6, "round": [[2, 2]]}
   ],
   "rows": [
     "###################",

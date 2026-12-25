@@ -10,5 +10,5 @@ text = "Goblins have tied a rope across the lane and charge a merchant for every
 closing_text = "The merchant gladly pays Leo the toll instead. Odell wants to burn the permit. Leo folds it and puts it away."
 stars = 1
 army = Dictionary[StringName, int]({
-&"goblin": 27
+&"goblin": 30
 })
