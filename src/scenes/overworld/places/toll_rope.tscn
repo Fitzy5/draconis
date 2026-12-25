@@ -1,7 +1,10 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
 [sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.33, 0.21, 0.13, 1)
+script = ExtResource("30_palette")
+color_name = &"bark"
 
 [sub_resource type="CylinderMesh" id="g1"]
 material = SubResource("m1")
@@ -20,7 +23,8 @@ radial_segments = 8
 rings = 0
 
 [sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.82, 0.7, 0.45, 1)
+script = ExtResource("30_palette")
+color_name = &"cloth_pale"
 
 [sub_resource type="CylinderMesh" id="g3"]
 material = SubResource("m2")
@@ -39,7 +43,8 @@ radial_segments = 6
 rings = 0
 
 [sub_resource type="StandardMaterial3D" id="m3"]
-albedo_color = Color(0.8, 0.16, 0.13, 1)
+script = ExtResource("30_palette")
+color_name = &"enemy"
 
 [sub_resource type="BoxMesh" id="g5"]
 material = SubResource("m3")

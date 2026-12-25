@@ -7,7 +7,7 @@ extends FloatingPanel
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(220, 215)
+const CARD_SIZE := Vector2(220, 339)
 
 var game: GameState
 var content: Content
@@ -75,7 +75,8 @@ func _make_card(card_id: StringName) -> Button:
 	button.focus_mode = Control.FOCUS_NONE # a key held over from the battle must not pick a card
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	# The same card look as the Cards and army panels (M20-T5), filling the button.
-	var face := CardFace.create(card, card.display_name if skill == null else skill.display_name)
+	var face := CardFace.create(card, card.display_name if skill == null else skill.display_name, "Name",
+		CardFace.Picture.ABOVE)
 	face.name = "Face"
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

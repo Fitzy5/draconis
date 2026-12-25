@@ -8,10 +8,11 @@ const PATH := "res://art/models/dungeon/%s.gltf"
 const MODEL_CELL := 4.0 ## A floor tile and a wall piece of the pack are 4 wide, and a wall is 4 high.
 const WALL_DEPTH := 1.0 ## Thickness of a plain wall piece, unscaled.
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-const BEAM_COLOR := Color(0.27, 0.17, 0.09)
+const STONEWORK: Array[String] = ["wall", "pillar"] ## Pieces that begin like this get the theme's wall picture.
 
 ## Per dungeon id. Repeating a piece in a list makes it more common. `props` are [piece, scale] and fill the
-## room corners in turn; `boss_prop` stands in the boss's room.
+## room corners in turn; `boss_prop` stands in the boss's room. `sheet`, `ground` and `rough` name pictures in art/textures/
+## (PlaceMaterials); `light`, `torch` and `ceiling` are colors of the Palette.
 const THEMES: Dictionary = {
 	&"dungeon_01": { # Old Crypt: cut stone, banners and candles
 		"floors": ["floor_tile_large"],
@@ -20,9 +21,12 @@ const THEMES: Dictionary = {
 		"banners": ["banner_patternA_red", "banner_patternA_blue", "banner_shield_brown"],
 		"props": [["candle_triple", 1.0], ["rubble_half", 0.35], ["candle_triple", 1.0], ["barrel_small_stack", 0.6]],
 		"boss_prop": ["chest_gold", 0.75],
-		"light": Color(0.75, 0.72, 0.95),
-		"torch": Color(1.0, 0.68, 0.35),
-		"ceiling": Color(0.11, 0.1, 0.14),
+		"sheet": "crypt",
+		"ground": "old_crypt",
+		"rough": PlaceMaterials.BLOCKS,
+		"light": &"torch_light_crypt",
+		"torch": &"torch_light_crypt",
+		"ceiling": &"stone_dark",
 		"beams": false,
 	},
 	&"dungeon_02": { # Ember Mine: bare earth, timber, stores and a red glow
@@ -33,12 +37,18 @@ const THEMES: Dictionary = {
 		"props": [["barrel_large", 0.6], ["crates_stacked", 0.55], ["keg", 0.6], ["box_stacked", 0.4],
 				["rubble_half", 0.35]],
 		"boss_prop": ["coin_stack_small", 1.4],
-		"light": Color(1.0, 0.5, 0.25),
-		"torch": Color(1.0, 0.45, 0.12),
-		"ceiling": Color(0.1, 0.06, 0.04),
+		"sheet": "mine",
+		"ground": "ember_mine",
+		"rough": PlaceMaterials.ROCK,
+		"light": &"torch_light",
+		"torch": &"torch_light",
+		"ceiling": &"bark",
 		"beams": true,
 	},
 }
+
+
+static var _materials: Dictionary[String, StandardMaterial3D] = {}
 
 
 static func theme(dungeon_id: StringName) -> Dictionary:
@@ -67,10 +77,27 @@ static func yaw_from_wall(side: Vector2i) -> float:
 	return atan2(-side.x, -side.y)
 
 
-static func piece(piece_name: String, scale: float) -> Node3D:
+## A piece of the pack in the colors of a dungeon.
+static func piece(look: Dictionary, piece_name: String, scale: float) -> Node3D:
 	var node := (load(PATH % piece_name) as PackedScene).instantiate() as Node3D
 	node.scale = Vector3.ONE * scale
+	var material := _material(look, piece_name)
+	for part: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = material
 	return node
+
+
+## One material for all pieces of a kind.
+static func _material(look: Dictionary, piece_name: String) -> StandardMaterial3D:
+	var kind := "ground" if piece_name.begins_with("floor") else "prop"
+	for start in STONEWORK:
+		if piece_name.begins_with(start):
+			kind = "rough"
+	var key := "%s/%s" % [look["sheet"], kind]
+	if not _materials.has(key):
+		_materials[key] = PlaceMaterials.ground_on_model(look["ground"]) if kind == "ground" \
+				else PlaceMaterials.dungeon_piece(look["sheet"], look["rough"] if kind == "rough" else "")
+	return _materials[key]
 
 
 ## Where a wall piece stands on `side` of floor cell `cell`: sunk into the wall cell, its face on the edge.
@@ -95,20 +122,20 @@ static func build_stonework(layout: DungeonData) -> Node3D:
 			var cell := Vector2i(x, y)
 			if layout.is_wall(cell):
 				if is_pillar(layout, cell):
-					var pillar := piece(look["pillar"], 1.0)
+					var pillar := piece(look, look["pillar"], 1.0)
 					# Widened to about its 3 m collision box.
 					pillar.scale = Vector3(1.7, layout.wall_height / MODEL_CELL, 1.7) * Vector3(unit / 0.75, 1.0, unit / 0.75)
 					pillar.position = layout.cell_to_world(cell)
 					root.add_child(pillar)
 				else:
 					continue
-			var tile := piece(floors[_pick(cell, floors.size())], unit)
+			var tile := piece(look, floors[_pick(cell, floors.size())], unit)
 			tile.position = layout.cell_to_world(cell) + Vector3(0.0, -0.05 * unit, 0.0)
 			root.add_child(tile)
 			for side in SIDES:
 				if not layout.is_wall(cell + side) or is_pillar(layout, cell + side) or doors.has([cell, side]):
 					continue
-				var wall := piece(walls[_pick(cell + side * 3, walls.size())], unit)
+				var wall := piece(look, walls[_pick(cell + side * 3, walls.size())], unit)
 				wall.scale.y = layout.wall_height / MODEL_CELL
 				wall.position = wall_position(layout, cell, side)
 				wall.rotation.y = yaw_from_wall(side)
@@ -120,8 +147,9 @@ static func build_stonework(layout: DungeonData) -> Node3D:
 
 ## The wall with a closed door in it, for an exit cell.
 static func door(layout: DungeonData, cell: Vector2i) -> Node3D:
+	var look := theme(layout.id)
 	var side := door_side(layout, cell)
-	var node := piece("wall_doorway", layout.cell_size / MODEL_CELL)
+	var node := piece(look, "wall_doorway", layout.cell_size / MODEL_CELL)
 	node.name = "Door"
 	node.scale.y = layout.wall_height / MODEL_CELL
 	node.position = wall_position(layout, cell, side)
@@ -168,7 +196,7 @@ static func build_props(layout: DungeonData) -> Node3D:
 			var side: Vector2i = spot[1]
 			if layout.is_wall(cell) or not layout.is_wall(cell + side) or layout.is_exit(cell):
 				continue
-			var banner := piece(banners[layout.rooms.find(room) % banners.size()], layout.cell_size / MODEL_CELL)
+			var banner := piece(look, banners[layout.rooms.find(room) % banners.size()], layout.cell_size / MODEL_CELL)
 			# A banner hangs off the front of a wall piece; a little further out, so no wall style swallows it.
 			banner.position = wall_position(layout, cell, side) - Vector3(side.x, 0.0, side.y) * 0.15
 			banner.scale.y = layout.wall_height / MODEL_CELL
@@ -187,6 +215,7 @@ static func _free_corner(layout: DungeonData, cell: Vector2i, out: Vector2i) -> 
 
 ## A prop pushed into a corner, solid so the player does not walk through it.
 static func _corner_prop(layout: DungeonData, cell: Vector2i, out: Vector2, choice: Array) -> StaticBody3D:
+	var look := theme(layout.id)
 	var body := StaticBody3D.new()
 	body.position = layout.cell_to_world(cell) + Vector3(out.x, 0.0, out.y) * (layout.cell_size * 0.5 - 0.65)
 	var shape := CollisionShape3D.new()
@@ -196,7 +225,7 @@ static func _corner_prop(layout: DungeonData, cell: Vector2i, out: Vector2, choi
 	shape.shape = cylinder
 	shape.position.y = 0.6
 	body.add_child(shape)
-	var node := piece(choice[0], choice[1])
+	var node := piece(look, choice[0], choice[1])
 	node.rotation.y = atan2(-out.x, -out.y)
 	if choice[0] == "rubble_half": # its origin is at one end
 		node.position = -(node.basis * Vector3(2.0, 0.0, 0.0))
@@ -208,9 +237,7 @@ static func _corner_prop(layout: DungeonData, cell: Vector2i, out: Vector2, choi
 static func _add_beams(root: Node3D, layout: DungeonData) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(layout.cell_size, 0.25, 0.3)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = BEAM_COLOR
-	mesh.material = material
+	mesh.material = PrimitiveModels.matte(Palette.shared().wood)
 	for y in layout.height:
 		for x in layout.width:
 			if layout.is_wall(Vector2i(x, y)) or y % 2 != 0:

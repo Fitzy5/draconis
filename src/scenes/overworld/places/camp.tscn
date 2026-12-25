@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
 [ext_resource type="PackedScene" path="res://art/models/nature/tent_detailedClosed.glb" id="1"]
 [ext_resource type="PackedScene" path="res://art/models/nature/tent_smallOpen.glb" id="2"]
 [ext_resource type="PackedScene" path="res://art/models/props/tent.gltf" id="3"]
@@ -17,20 +18,18 @@
 [ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
 
 [sub_resource type="StandardMaterial3D" id="dirt"]
-albedo_color = Color(0.55, 0.43, 0.27, 1)
-roughness = 1.0
+script = ExtResource("30_palette")
+color_name = &"road"
 
 [sub_resource type="StandardMaterial3D" id="flame"]
-albedo_color = Color(1, 0.45, 0.08, 1)
-emission_enabled = true
-emission = Color(1, 0.35, 0.05, 1)
-emission_energy_multiplier = 1.5
+script = ExtResource("30_palette")
+color_name = &"fire"
+glows = true
 
 [sub_resource type="StandardMaterial3D" id="core"]
-albedo_color = Color(1, 0.85, 0.3, 1)
-emission_enabled = true
-emission = Color(1, 0.75, 0.2, 1)
-emission_energy_multiplier = 2.0
+script = ExtResource("30_palette")
+color_name = &"fire_core"
+glows = true
 
 [sub_resource type="CylinderMesh" id="yard"]
 material = SubResource("dirt")
@@ -54,16 +53,20 @@ height = 0.2
 radial_segments = 6
 
 [sub_resource type="StandardMaterial3D" id="canvas"]
-albedo_color = Color(0.87, 0.8, 0.64, 1)
+script = ExtResource("30_palette")
+color_name = &"cloth_pale"
 
 [sub_resource type="StandardMaterial3D" id="canvas_seam"]
-albedo_color = Color(0.72, 0.62, 0.44, 1)
+script = ExtResource("30_palette")
+color_name = &"straw"
 
 [sub_resource type="StandardMaterial3D" id="blue"]
-albedo_color = Color(0.24, 0.43, 0.82, 1)
+script = ExtResource("30_palette")
+color_name = &"player"
 
 [sub_resource type="StandardMaterial3D" id="blue_seam"]
-albedo_color = Color(0.95, 0.8, 0.35, 1)
+script = ExtResource("30_palette")
+color_name = &"gold"
 
 [node name="Camp" type="Node3D"]
 

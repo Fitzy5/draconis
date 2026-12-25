@@ -9,7 +9,7 @@ extends Area3D
 
 signal touched(encounter_id: StringName)
 
-const ZONE_COLOR := Color(0.9, 0.15, 0.1, 0.16)
+const ZONE_ALPHA := 0.16
 ## Unit models are sized for a tile of 1 world unit; these take them to the height of a person next to the player.
 const MODEL_SCALE := 1.6
 const LARGE_MODEL_SCALE := 2.3 ## For units of size 2.
@@ -41,7 +41,7 @@ func setup(new_id: StringName, enemy_names: PackedStringArray, zone_radius: floa
 	disc.bottom_radius = zone_radius
 	disc.height = 0.02
 	ring.mesh = disc
-	ring.material_override = _material(ZONE_COLOR)
+	ring.material_override = _material(Color(Palette.shared().enemy, ZONE_ALPHA))
 	ring.position = Vector3(0.0, 0.08, 0.0)
 	add_child(ring)
 	var ids := enemy_ids.duplicate()
@@ -62,7 +62,7 @@ func setup(new_id: StringName, enemy_names: PackedStringArray, zone_radius: floa
 	label.name = "Names"
 	label.text = ", ".join(enemy_names)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(1.0, 0.55, 0.5)
+	label.modulate = Palette.shared().enemy_light
 	label.pixel_size = 0.008
 	label.position = Vector3(0.0, NAMES_HEIGHT, 0.0)
 	add_child(label)

@@ -4,13 +4,9 @@
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
-ground_color = Color(0.28, 0.3, 0.17, 1)
-patch_color = Color(0.39, 0.39, 0.19, 1)
-line_color = Color(0.08, 0.09, 0.03, 0.5)
-leaf_color = Color(0.46, 0.53, 0.2, 1)
-bark_color = Color(0.4, 0.3, 0.18, 1)
-stone_color = Color(0.52, 0.5, 0.4, 1)
-tuft_color = Color(0.66, 0.62, 0.28, 1)
+ground = "river_marsh"
+leaf_color = &"leaf_marsh"
+tuft_color = &"straw"
 tall = {
 "tree_default": [15, 2.7, 4.05],
 "stone_largeA": [5, 0.4, 0.8]

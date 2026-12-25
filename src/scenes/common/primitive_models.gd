@@ -9,6 +9,12 @@ const NATURE := "res://art/models/nature/"
 const CASTLE := "res://art/models/castle/"
 
 const CHAMPION_SCALE := 1.15
+const PATCH_SHINE := 0.3 ## How much the ground of a place on the map shines by itself, like the road (ground.gdshader).
+## Palette colors of the Nature Kit's materials in a place on the map, by a part of their name. The first that fits.
+const NATURE_COLORS: Dictionary[String, StringName] = {
+	"leafsFall": &"straw", "leaf": &"leaf_fields", "grass": &"grass_tuft", "Bark": &"bark", "wood": &"wood",
+	"stone": &"stone_pale", "dirt": &"dirt", "colorRedDark": &"straw", "colorRed": &"cloth_pale",
+}
 
 ## Two-legged units: palette colors of the body, head (skin) and hat, the weapon and the color its blade or tip glows in,
 ## size, champion (gold trim).
@@ -95,7 +101,18 @@ static func base_ring(color: Color, radius: float = 0.4) -> MeshInstance3D:
 	return ring
 
 
-## A flat oval of ground, `size` wide and deep, just above the map's own.
+## Gives a Nature Kit model the colors of the palette.
+static func paint_nature(body: Node3D) -> void:
+	for part: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		for surface in part.mesh.get_surface_count():
+			var material_name := part.mesh.surface_get_material(surface).resource_name
+			for pattern in NATURE_COLORS:
+				if material_name.contains(pattern):
+					part.set_surface_override_material(surface, matte(Palette.color(NATURE_COLORS[pattern])))
+					break
+
+
+## A flat oval of ground, `size` wide and deep, just above the map's own. It is as easy to see in the shadow as the road.
 static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.47
@@ -105,6 +122,10 @@ static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
 	disc.rings = 0
 	var patch := _part(disc, color, Vector3.ZERO)
 	patch.name = "Ground"
+	var material := disc.material as StandardMaterial3D
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = PATCH_SHINE
 	patch.scale = Vector3(size.x, 1.0, size.y)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return patch
@@ -118,6 +139,7 @@ static func flag(color: Color) -> Node3D:
 	_cylinder(model, 0.025, 1.25, Vector3(0.0, 0.625, 0.0), Palette.shared().wood)
 	var cloth := _box(model, Vector3(0.38, 0.24, 0.03), Vector3(0.2, 1.11, 0.0), color)
 	cloth.name = "Cloth"
+	_glow(cloth)
 	_ball(model, 0.045, Vector3(0.0, 1.27, 0.0), Palette.shared().gold)
 	return model
 
@@ -151,6 +173,11 @@ static func cave() -> Node3D:
 	_kit(model, NATURE + "stone_tallA.glb", Vector3(0.0, 0.0, -0.2), 0.95)
 	_kit(model, NATURE + "stone_largeA.glb", Vector3(-0.55, 0.0, 0.1), 0.6, 0.7)
 	_kit(model, NATURE + "stone_largeA.glb", Vector3(0.55, 0.0, 0.1), 0.55, -0.5)
+	paint_nature(model)
+	for x: float in [-0.62, 0.62]: # so that it is found from afar
+		var torch := WorldLight.make_torch(3.5)
+		torch.position = Vector3(x, 0.72, 0.4)
+		model.add_child(torch)
 	return model
 
 

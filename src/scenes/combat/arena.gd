@@ -3,6 +3,7 @@ extends Node3D
 ## The place a battle is fought (M18-T2): the ground, the scenery around the grid, the thin grid lines and the
 ## obstacles on blocked tiles. There is one arena_*.tscn per place, which only sets the values below. Display only:
 ## which tiles are blocked comes from the battle. All looks are [PLACEHOLDER].
+## The ground is a picture, art/textures/ground_<ground>.png, once per tile. All other colors are names in the Palette.
 ##
 ## The default camera looks north from the south side, so tall scenery stands only behind the grid and beside it.
 ## In front of it (south) nothing is taller than SOUTH_HEIGHT, which keeps the units of the bottom row in sight.
@@ -23,7 +24,12 @@ const SOUTH_HEIGHT := 0.45
 const GROUND_Y := -0.01 ## Just under the grid's floor at y = 0.
 const LINE_Y := 0.006 ## Under the unit plates and the highlights.
 const LINE_WIDTH := 0.045
+const LINE_ALPHA := 0.45
 const GROUND_REACH := 90.0 ## Ground drawn past the grid on every side.
+## How bright the ground around the grid is: open land, how much its patches differ, and behind walls.
+const OUTSIDE_OPEN := 0.72
+const OUTSIDE_PATCHES := 0.35
+const OUTSIDE_WALLED := 0.45
 const SCATTER_REACH := 18.0 ## Scenery is scattered this far from the grid.
 const EDGE_GAP := 0.9 ## Clear ground between the grid and the scenery.
 const BLOCK_HEIGHT := 1.4 ## The tallest obstacle.
@@ -37,18 +43,21 @@ const POOL := "pool"
 const EMBER := "ember"
 
 @export_group("Ground")
-@export var ground_color := Color(0.4, 0.56, 0.26)
-@export var patch_color := Color(0.48, 0.62, 0.28) ## Noise blends the ground towards this.
-@export var line_color := Color(0.08, 0.14, 0.04, 0.45) ## The grid.
-@export var block_color := Color(0.0, 0.0, 0.0, 0.45) ## The patch under an obstacle.
-@export var paved := false ## Flagstones: every tile gets its own shade.
+@export var ground := "green_fields" ## Its picture: art/textures/ground_<this>.png.
+## Darkens the grid's ground. With "Wet ink" the field is calm when its brightness without the filter is about 1/3 (85 of
+## 255); much more or less falls between two of the filter's shades and becomes streaks.
+@export var ground_shade := 1.0
+@export var field_light := 1.0 ## A soft light over the grid, so that units stand on the brightest ground.
+@export var field_light_color := &"sun"
 
 @export_group("Scenery")
-@export var leaf_color := Color(0.3, 0.62, 0.22)
-@export var bark_color := Color(0.55, 0.35, 0.2)
-@export var stone_color := Color(0.66, 0.63, 0.55)
-@export var tuft_color := Color(0.33, 0.52, 0.18)
-@export var flower_color := Color(0.98, 0.93, 0.55)
+@export var leaf_color := &"leaf_fields"
+@export var bark_color := &"bark"
+@export var stone_color := &"stone_pale"
+@export var tuft_color := &"grass_tuft"
+@export var flower_color := &"flower"
+@export var dungeon_sheet := "mine" ## Colors of the "dungeon/" pieces: art/textures/dungeon_<this>.png.
+@export var building_tint := &"stone" ## Darkens the "buildings/" pieces.
 ## Scattered behind and beside the grid: model name -> [how many, smallest height, largest height] (world units).
 @export var tall: Dictionary = {}
 ## Scattered on all four sides, never taller than SOUTH_HEIGHT in front.
@@ -60,21 +69,19 @@ const EMBER := "ember"
 @export var wall_model := "" ## A wall behind and beside the grid. Empty: open land.
 @export var wall_broken_model := "" ## Every fourth piece, when set.
 @export var wall_height := 2.4
-@export var wall_tint := Color.WHITE
 ## For a wall of houses: half their depth. They stand this much further back; posts, banners and torches go in front.
 @export var wall_depth := 0.0
 ## Along the back wall, evenly spaced: pillars, towers or banners.
 @export var post_model := ""
 @export var post_height := 2.8
-@export var post_tint := Color.WHITE
 @export var banner_model := "" ## Hung on the back wall between the posts.
 @export var torch_model := "" ## On the back and side walls, each with its own light.
-@export var torch_color := Color(1.0, 0.6, 0.25)
+@export var torch_color := &"torch_light"
 
 var area := Rect2() ## The grid on the ground (world units, x and z).
 
 var _rng := Rng.new()
-var _placed: Dictionary[Array, Array] = {} ## [model, tint] -> transforms.
+var _placed: Dictionary[String, Array] = {} ## model -> transforms.
 
 
 ## The arena of a place. A place without a look of its own gets the fields, or the crypt underground.
@@ -100,6 +107,7 @@ func build(columns: int, rows: int, tile: float, blocked: Array[Vector2i]) -> vo
 	for model: String in low:
 		_scatter(model, low[model], true)
 	_add_batches()
+	_add_field_light()
 
 
 func _add_ground(tile: float) -> void:
@@ -117,24 +125,29 @@ func _add_ground(tile: float) -> void:
 		for j in zs.size() - 1:
 			var quad: Array[Vector2] = [Vector2(xs[i], zs[j]), Vector2(xs[i + 1], zs[j]),
 				Vector2(xs[i + 1], zs[j + 1]), Vector2(xs[i], zs[j + 1])]
-			var centre := (quad[0] + quad[2]) * 0.5
-			var shade := _rng.range_float(-0.05, 0.05) if paved else 0.0
-			var outside := not area.has_point(centre)
+			var outside := not area.has_point((quad[0] + quad[2]) * 0.5)
 			for corner: int in [0, 1, 2, 0, 2, 3]:
-				var at := centre if paved else quad[corner]
-				var blend := clampf(noise.get_noise_2d(at.x, at.y) * 1.6 + 0.35, 0.0, 1.0)
-				var color := ground_color.lerp(patch_color, blend)
-				if paved:
-					color = color.lightened(shade) if shade > 0.0 else color.darkened(-shade)
+				var at := quad[corner]
+				var shade := ground_shade # the field itself stays calm: only its picture
 				if outside:
-					color = color.darkened(0.45 if wall_model != "" else 0.12) # the battlefield stays the brightest ground
-				tool.set_color(color)
-				tool.add_vertex(Vector3(quad[corner].x, GROUND_Y, quad[corner].y))
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
-	_add_mesh("Ground", tool.commit(), material)
+					shade *= OUTSIDE_WALLED if wall_model != "" else OUTSIDE_OPEN + noise.get_noise_2d(at.x, at.y) * OUTSIDE_PATCHES
+				tool.set_color(Color(shade, shade, shade))
+				tool.set_uv(at / tile)
+				tool.add_vertex(Vector3(at.x, GROUND_Y, at.y))
+	_add_mesh("Ground", tool.commit(), PlaceMaterials.ground(ground))
+
+
+## A round pool of light over the middle of the grid. It only touches what is near, so the edges stay dark.
+func _add_field_light() -> void:
+	var light := OmniLight3D.new()
+	light.name = "FieldLight"
+	light.light_color = Palette.color(field_light_color)
+	light.light_energy = field_light
+	light.light_specular = 0.0
+	light.omni_range = area.size.length() * 0.75
+	light.omni_attenuation = 0.6
+	light.position = Vector3(area.get_center().x, area.size.length() * 0.3, area.get_center().y)
+	add_child(light)
 
 
 ## Cuts along one axis: tile by tile near the grid, one step for the far ground.
@@ -158,7 +171,7 @@ func _add_lines(columns: int, rows: int, tile: float) -> void:
 		_add_quad(tool, Rect2(x * tile - half, 0.0, LINE_WIDTH, rows * tile), LINE_Y)
 	for y in rows + 1:
 		_add_quad(tool, Rect2(0.0, y * tile - half, columns * tile, LINE_WIDTH), LINE_Y)
-	_add_mesh("Lines", tool.commit(), _flat(line_color))
+	_add_mesh("Lines", tool.commit(), _flat(Color(Palette.shared().blocked, LINE_ALPHA)))
 
 
 func _add_obstacles(tile: float, blocked: Array[Vector2i]) -> void:
@@ -176,8 +189,8 @@ func _add_obstacles(tile: float, blocked: Array[Vector2i]) -> void:
 		var size := minf(tile * 0.95 / maxf(maxf(bounds.size.x, bounds.size.z), 0.01),
 			BLOCK_HEIGHT / maxf(bounds.size.y, 0.01))
 		var centre := corner + Vector2.ONE * tile * 0.5
-		_put(model, Color.WHITE, centre, size, _rng.range_float(-0.4, 0.4))
-	_add_mesh("Blocked", tool.commit(), _flat(block_color))
+		_put(model, centre, size, _rng.range_float(-0.4, 0.4))
+	_add_mesh("Blocked", tool.commit(), _flat(Color(Palette.shared().blocked, LINE_ALPHA)))
 
 
 ## Walls behind the grid and along its two sides; the front stays open for the camera.
@@ -194,13 +207,13 @@ func _add_walls() -> void:
 		var x := lerpf(face.position.x, face.end.x, float(i) / posts)
 		if post_model != "":
 			var size := post_height / _bounds(post_model).size.y
-			_put(post_model, post_tint, Vector2(x, face.position.y + 0.2), size, 0.0)
+			_put(post_model, Vector2(x, face.position.y + 0.2), size, 0.0)
 		if i == posts:
 			break
 		var between := lerpf(face.position.x, face.end.x, (i + 0.5) / posts)
 		if banner_model != "":
 			var size := wall_height * 0.7 / _bounds(banner_model).size.y
-			_put(banner_model, Color.WHITE, Vector2(between, face.position.y + 0.45), size, 0.0)
+			_put(banner_model, Vector2(between, face.position.y + 0.45), size, 0.0)
 	if torch_model == "":
 		return
 	for i in [1, 3]:
@@ -215,15 +228,18 @@ func _wall_run(from: Vector2, to: Vector2, width: float, turn: float) -> void:
 	var size := wall_height / bounds.size.y
 	for i in count:
 		var model := wall_broken_model if wall_broken_model != "" and i % 4 == 2 else wall_model
-		_put(model, wall_tint, from.lerp(to, (i + 0.5) / count), size, turn)
+		_put(model, from.lerp(to, (i + 0.5) / count), size, turn)
 
 
 func _add_torch(point: Vector2, turn: float) -> void:
 	var size := 1.1 / _bounds(torch_model).size.y
 	var basis := Basis(Vector3.UP, turn).scaled(Vector3.ONE * size)
-	_collect(torch_model, Color.WHITE, Transform3D(basis, Vector3(point.x, wall_height * 0.55, point.y)))
+	_collect(torch_model, Transform3D(basis, Vector3(point.x, wall_height * 0.55, point.y)))
+	var flame := PlaceMaterials.flame(Palette.color(torch_color))
+	flame.position = Vector3(point.x, wall_height * 0.55 + 0.85, point.y) + Basis(Vector3.UP, turn) * Vector3(0.0, 0.0, 0.4)
+	add_child(flame)
 	var light := OmniLight3D.new()
-	light.light_color = torch_color
+	light.light_color = Palette.color(torch_color)
 	light.light_energy = 7.0
 	light.omni_range = 12.0
 	light.position = Vector3(point.x, wall_height * 0.85, point.y)
@@ -254,24 +270,23 @@ func _scatter(model: String, spec: Array, all_sides: bool) -> void:
 			if not all_sides:
 				continue
 			size = minf(size, SOUTH_HEIGHT / maxf(bounds.size.y, 0.01))
-		_put(model, Color.WHITE, point, size, turn)
+		_put(model, point, size, turn)
 		placed += 1
 
 
 ## Places a model with its lowest point on the ground and its middle over `point`.
-func _put(model: String, tint: Color, point: Vector2, size: float, turn: float) -> void:
+func _put(model: String, point: Vector2, size: float, turn: float) -> void:
 	var bounds := _bounds(model)
 	var basis := Basis(Vector3.UP, turn).scaled(Vector3.ONE * size)
 	var centre := bounds.get_center()
 	var offset := basis * Vector3(centre.x, bounds.position.y, centre.z)
-	_collect(model, tint, Transform3D(basis, Vector3(point.x, 0.0, point.y) - offset))
+	_collect(model, Transform3D(basis, Vector3(point.x, 0.0, point.y) - offset))
 
 
-func _collect(model: String, tint: Color, placed: Transform3D) -> void:
-	var key := [model, tint]
-	if not _placed.has(key):
-		_placed[key] = []
-	_placed[key].append(placed)
+func _collect(model: String, placed: Transform3D) -> void:
+	if not _placed.has(model):
+		_placed[model] = []
+	_placed[model].append(placed)
 
 
 var _parts_cache: Dictionary[String, Array] = {} ## Model -> [mesh, transform inside the model].
@@ -320,7 +335,7 @@ func _shape(shape: String) -> Mesh:
 	var mesh := CylinderMesh.new()
 	mesh.radial_segments = 6
 	mesh.rings = 0
-	var color := tuft_color
+	var color := Palette.color(tuft_color)
 	match shape:
 		TUFT:
 			mesh.top_radius = 0.0
@@ -330,40 +345,36 @@ func _shape(shape: String) -> Mesh:
 			mesh.top_radius = 0.015
 			mesh.bottom_radius = 0.06
 			mesh.height = 0.45
-			color = tuft_color.darkened(0.25)
+			color = color.darkened(0.25)
 		FLOWER:
 			mesh.top_radius = 0.06
 			mesh.bottom_radius = 0.02
 			mesh.height = 0.08
-			color = flower_color
+			color = Palette.color(flower_color)
 		PEBBLE:
 			mesh.top_radius = 0.05
 			mesh.bottom_radius = 0.11
 			mesh.height = 0.09
-			color = stone_color
+			color = Palette.color(stone_color)
 		POOL, EMBER:
 			mesh.radial_segments = 11
 			mesh.top_radius = 0.5
 			mesh.bottom_radius = 0.5
 			mesh.height = 0.02
-			color = Color(0.2, 0.36, 0.4) if shape == POOL else Color(1.0, 0.38, 0.05)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.2 if shape == POOL else 1.0
-	if shape == EMBER:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = 0.7
+			color = Palette.shared().water if shape == POOL else Palette.shared().ember
+	var material := PrimitiveModels.glowing(color) if shape == EMBER else PrimitiveModels.matte(color)
+	if shape == POOL:
+		material.roughness = 0.2
 	mesh.material = material
 	return mesh
 
 
 ## One MultiMesh per mesh, so hundreds of tufts and trees stay cheap to draw.
 func _add_batches() -> void:
-	for key: Array in _placed:
-		var transforms: Array = _placed[key]
-		for part: Array in _parts(_path(key[0])):
-			var mesh := _recoloured(part[0], key[1])
+	for model: String in _placed:
+		var transforms: Array = _placed[model]
+		for part: Array in _parts(_path(model)):
+			var mesh := _recoloured(part[0], model)
 			var multi := MultiMesh.new()
 			multi.transform_format = MultiMesh.TRANSFORM_3D
 			multi.mesh = mesh
@@ -371,26 +382,32 @@ func _add_batches() -> void:
 			for i in transforms.size():
 				multi.set_instance_transform(i, (transforms[i] as Transform3D) * (part[1] as Transform3D))
 			var holder := MultiMeshInstance3D.new()
-			holder.name = (key[0] as String).get_file().get_basename()
+			holder.name = model.get_file().get_basename()
 			holder.multimesh = multi
 			add_child(holder, true)
 
 
-## A copy of the mesh in this place's colours: Nature Kit materials are told apart by name.
-func _recoloured(source: Mesh, tint: Color) -> Mesh:
+## A copy of the mesh in this place's colors: Nature Kit materials are told apart by name, KayKit pieces by folder.
+func _recoloured(source: Mesh, model: String) -> Mesh:
 	if source is PrimitiveMesh:
 		return source
 	var mesh := source.duplicate() as Mesh
 	for surface in mesh.get_surface_count():
+		if model.begins_with("dungeon/"):
+			var walled := model in [wall_model, wall_broken_model, post_model]
+			mesh.surface_set_material(surface, PlaceMaterials.dungeon_piece(dungeon_sheet, PlaceMaterials.BLOCKS if walled else ""))
+			continue
 		var material := mesh.surface_get_material(surface).duplicate() as BaseMaterial3D
 		var part_name := material.resource_name.to_lower()
-		if part_name.contains("leaf"):
-			material.albedo_color = leaf_color
+		if model.begins_with("buildings/"):
+			material.albedo_color *= Palette.color(building_tint)
+		elif part_name.contains("leaf"):
+			material.albedo_color = Palette.color(leaf_color)
 		elif part_name.contains("bark") or part_name.contains("wood"):
-			material.albedo_color = bark_color
+			material.albedo_color = Palette.color(bark_color)
 		elif part_name.contains("stone") or part_name.contains("rock"):
-			material.albedo_color = stone_color
-		material.albedo_color *= tint
+			material.albedo_color = Palette.color(stone_color)
+			PlaceMaterials.add_rough(material, PlaceMaterials.ROCK)
 		mesh.surface_set_material(surface, material)
 	return mesh
 

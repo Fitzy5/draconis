@@ -10,7 +10,7 @@ extends Resource
 @export_group("Ground")
 ## Width and depth of an oval of bare ground under the scene, in world units. Zero = none.
 @export var ground_size: Vector2 = Vector2.ZERO
-@export var ground_color: Color = Color(0.5, 0.4, 0.26)
+@export var ground_color: StringName = &"road" ## A palette color. Pale, so that the place is found from afar.
 
 @export_group("Enemy")
 @export var enemy_position: Vector3 = Vector3.ZERO
@@ -24,6 +24,8 @@ func validate() -> PackedStringArray:
 		problems.append("id is empty")
 	if enemy_scale <= 0.0:
 		problems.append("enemy_scale must be above 0 (got %s)" % enemy_scale)
+	if not Palette.shared().get(ground_color) is Color:
+		problems.append("ground_color: the palette has no color '%s'" % ground_color)
 	for i in pieces.size():
 		if pieces[i] == null:
 			problems.append("pieces[%d] is empty" % i)

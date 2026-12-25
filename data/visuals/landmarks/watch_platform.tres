@@ -42,4 +42,4 @@ script = ExtResource("1")
 id = &"watch_platform"
 pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
 ground_size = Vector2(1.7, 1.6)
-ground_color = Color(0.24, 0.34, 0.18, 1)
+ground_color = &"grass_tuft"
