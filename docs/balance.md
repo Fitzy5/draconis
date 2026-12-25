@@ -8,7 +8,13 @@ rating and its reasons; its armies and prices are out of date where this part sa
 
 Battles moved to hexes and a shot no longer goes beyond the range of the unit (it used to do half damage there). Seeds 1 to
 60 won 77%, 83% on the forest route and 70% on the marsh route. With 60 runs that is about the same as the 69% below, so
-no number was changed.
+no number was changed. The power rating still fits: over 897 battles of `measure_power.gd` on hexes, the odds shown and the wins agree.
+
+Then the overworld moved to hexes as well. A step costs what its terrain does in all 6 directions, so a walk that is neither along
+a row nor at 60 degrees to it became up to 15% longer. The road from the watchtower to the cinder crossroads is straighter
+to make up for it: the walk to Veyra costs 12.0 days by the forest and 11.8 by the marsh (11.9 and 11.5 before). Seeds 1 to 60,
+with the refit power rating too: 87% won (forest 83%, marsh 90%), Veyra on day 44.3. That is above the target below, as were
+the 75% of the power refit; no number was changed.
 
 ## Result
 

@@ -134,7 +134,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	# A day passes, then some stamina is spent and dice are rolled.
 	assert_true(world.end_day(game.army, _content.rules).ok)
 	world.add_resource(Ids.RESOURCE_GOLD, 9)
-	assert_true(world.move_party_to(world.party_pos + Vector2(0.37, 0.21)).ok, "off the tile centre")
+	assert_true(world.move_party_to(world.party_pos + Vector2(1.0, 0.0)).ok, "a step")
 	world.stamina = 13.25
 	for i in 17:
 		game.rng.d20()
@@ -210,7 +210,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(w1.terrain, w2.terrain, "terrain rebuilt from the map")
 	assert_eq(w1.grid.width, w2.grid.width)
 	assert_eq(w1.grid.height, w2.grid.height)
-	assert_eq(w1.party_pos, w2.party_pos, "exact float position")
+	assert_eq(w1.party_pos, w2.party_pos, "exact position")
 	assert_eq(w1.object_positions, w2.object_positions, "object positions")
 	assert_eq(w1.stamina, w2.stamina, "stamina")
 	assert_eq(w1.day, w2.day, "day")
@@ -372,7 +372,7 @@ func test_saves_to_the_real_user_saves_folder() -> void:
 
 ## The M14-T1 acceptance round trip: army, commander, level, pending offer, recruit availability and float position,
 ## through a slot file.
-func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_float_position() -> void:
+func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_position() -> void:
 	var game := _new_game()
 	var army := game.army
 	army.set_creature_count(&"bowman", 7)
@@ -387,9 +387,8 @@ func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_flo
 	game.recruiting.available[&"griffin"] = 2
 	game.recruiting.available[&"swordsman"] = 0
 	game.overworld.stamina = 30.0
-	assert_true(game.overworld.move_party_to(game.overworld.party_pos + Vector2(1.37, -0.81)).ok)
+	assert_true(game.overworld.move_party_to(game.overworld.party_pos + Vector2(1.5, -1.0)).ok)
 	var walked_to := game.overworld.party_pos
-	assert_ne(walked_to, OverworldState.tile_centre(game.overworld.get_party_tile()), "not on a tile centre")
 	assert_eq(SaveSystem.save_to_slot(game, 1, TEST_DIR), OK)
 
 	var text := FileAccess.get_file_as_string(SaveSystem.slot_path(1, TEST_DIR))
@@ -407,7 +406,7 @@ func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_flo
 	assert_eq(loaded.commander.pending_offers, [[&"mend", &"haste", &"sunder"]] as Array[Array], "pending offer")
 	assert_eq(loaded.recruiting.available[&"griffin"], 2, "recruits left")
 	assert_eq(loaded.recruiting.available[&"swordsman"], 0, "sold out stays sold out")
-	assert_eq(loaded.overworld.party_pos, walked_to, "exact float position")
+	assert_eq(loaded.overworld.party_pos, walked_to, "exact position")
 	_assert_same_game(loaded, game)
 	assert_eq(SaveSystem.to_json(loaded), SaveSystem.to_json(game), "saving the loaded game gives the same file")
 
@@ -708,12 +707,7 @@ func test_unknown_ids_are_errors() -> void:
 
 func test_state_that_does_not_fit_the_map_is_an_error() -> void:
 	var game := _new_game()
-	var water := Vector2i(-1, -1)
-	for tile: Vector2i in game.overworld.terrain:
-		if game.overworld.terrain[tile] == Ids.TERRAIN_WATER:
-			water = tile
-			break
-	_expect_error(_with(["overworld", "party_pos"], [water.x + 0.5, water.y + 0.5]), "is not on passable terrain")
+	_expect_error(_with(["overworld", "party_pos"], [0.5, 0.5]), "is not on passable terrain") # mountains all around
 	_expect_error(_with(["overworld", "party_pos"], [500, 500]), "is not on passable terrain")
 	var data := SaveSystem.to_dict(game)
 	var objects: Array = data["overworld"]["objects"]
@@ -874,8 +868,7 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
 	var game := _new_game()
 	var tile := game.overworld.get_party_tile() + Vector2i(0, -1)
-	var pos := OverworldState.tile_centre(tile) + Vector2(0.25, 0.0)
-	var id := game.overworld.add_object(Ids.OBJECT_ENCOUNTER, tile, {"encounter_id": "goblin_toll", "pos": pos})
+	var id := game.overworld.add_object(Ids.OBJECT_ENCOUNTER, tile, {"encounter_id": "goblin_toll"})
 	assert_ne(id, -1)
 	assert_ne(game.overworld.add_object(Ids.OBJECT_LANDMARK, tile + Vector2i(0, -1),
 		{"landmark_id": "mill", "name": "Old mill", "text": "The wheel still turns."}), -1)

@@ -1,16 +1,16 @@
 extends GutTest
-# M13-T1: free movement and stamina (ROADMAP 4b.4.10) and overworld map format v2. Acceptance:
-#   - a path in a straight diagonal line on open grass costs its length;
-#   - costs follow terrain (length inside each tile x that tile's cost);
+# M13-T1, on hexes since 2026-12-25: walking and stamina (ROADMAP 4b.4.10). Acceptance:
+#   - a path goes from tile centre to tile centre and a step costs the same in all 6 directions;
+#   - costs follow terrain (half of each of the two tiles);
 #   - paths go around objects and impassable terrain;
 #   - daily stamina = 10 + 5 + 1 * clamp(slowest stack MOV - 4, -2, 2);
-#   - a path is cut at the last affordable point;
+#   - a path is cut at the last affordable tile;
 #   - entering an enemy zone stops the path;
-#   - map v2 keeps the terrain rows and gives objects float positions.
-# Numbers come from data/rules/default_rules.tres [PLACEHOLDER]: road 0.75 (M16-T1; 0.5 before the road map), grass 1, forest 2, swamp 3 per unit,
-# water and mountain impassable; 2 nav cells per unit; objects are circles of radius 0.6; enemy zones 1.5.
+#   - maps and saves that still have float positions load, with everything on tile centres.
+# Numbers come from data/rules/default_rules.tres [PLACEHOLDER]: road 0.75 (M16-T1; 0.5 before the road map), grass 1, forest 2, swamp 3 per step,
+# water and mountain impassable; a click within 0.6 of an object means it; enemy zones 1.5.
 # Maps are rows of letters: g grass, f forest, s swamp, w water, m mountain, r road. Tile (x, y) is column x
-# of row y and covers x..x+1, y..y+1 in world units.
+# of row y; its centre is (x + 0.5, y + 0.5) in even rows and (x + 1, y + 0.5) in odd ones.
 
 const LETTERS := {
 	"g": Ids.TERRAIN_GRASS, "f": Ids.TERRAIN_FOREST, "s": Ids.TERRAIN_SWAMP,
@@ -57,19 +57,11 @@ func _world(rows: Array[String], start: Vector2, stamina: float = 30.0) -> Overw
 	return world
 
 
-func _length(path: PackedVector2Array) -> float:
-	var total := 0.0
-	for i in range(1, path.size()):
-		total += path[i - 1].distance_to(path[i])
-	return total
-
-
-## Closest any segment of the path comes to a point.
-func _closest(path: PackedVector2Array, point: Vector2) -> float:
-	var best := INF
-	for i in range(1, path.size()):
-		best = minf(best, Geometry2D.get_closest_point_to_segment(point, path[i - 1], path[i]).distance_to(point))
-	return best
+func _centres(tiles: Array[Vector2i]) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for tile in tiles:
+		points.append(OverworldState.tile_centre(tile))
+	return points
 
 
 func _events_of(result: ActionResult, event_type: StringName) -> Array[Dictionary]:
@@ -90,7 +82,6 @@ func test_free_movement_numbers_come_from_the_rules_file() -> void:
 	assert_almost_eq(_rules.move_costs[Ids.TERRAIN_SWAMP], 3.0, EPS)
 	assert_false(_rules.move_costs.has(Ids.TERRAIN_WATER), "water has no cost: impassable")
 	assert_false(_rules.move_costs.has(Ids.TERRAIN_MOUNTAIN), "mountain has no cost: impassable")
-	assert_eq(_rules.nav_cells_per_unit, 2)
 	assert_almost_eq(_rules.object_radius, 0.6, EPS)
 	assert_almost_eq(_rules.enemy_zone_radius, 1.5, EPS)
 	assert_eq([_rules.stamina_base, _rules.stamina_horse, _rules.stamina_per_mov, _rules.stamina_mov_pivot,
@@ -100,7 +91,7 @@ func test_free_movement_numbers_come_from_the_rules_file() -> void:
 
 func test_rules_reject_missing_or_bad_free_movement_numbers() -> void:
 	var problems := "\n".join(RulesConfig.new().validate())
-	for fragment in ["move_costs is empty", "nav_cells_per_unit", "object_radius", "enemy_zone_radius",
+	for fragment in ["move_costs is empty", "object_radius", "enemy_zone_radius",
 			"stamina_base"]:
 		assert_string_contains(problems, fragment)
 	var rules: RulesConfig = _rules.duplicate()
@@ -115,13 +106,13 @@ func test_rules_reject_missing_or_bad_free_movement_numbers() -> void:
 func test_cost_field_follows_terrain_and_ends_at_the_map_edge() -> void:
 	var nav := _nav(["gfsrwm"])
 	assert_almost_eq(nav.cost_at(Vector2(0.5, 0.5)), 1.0, EPS, "grass")
-	assert_almost_eq(nav.cost_at(Vector2(1.99, 0.01)), 2.0, EPS, "forest")
+	assert_almost_eq(nav.cost_at(Vector2(1.9, 0.6)), 2.0, EPS, "forest")
 	assert_almost_eq(nav.cost_at(Vector2(2.5, 0.5)), 3.0, EPS, "swamp")
 	assert_almost_eq(nav.cost_at(Vector2(3.5, 0.5)), 0.75, EPS, "road")
 	assert_eq(nav.cost_at(Vector2(4.5, 0.5)), -1.0, "water is impassable")
 	assert_eq(nav.cost_at(Vector2(5.5, 0.5)), -1.0, "mountain is impassable")
 	assert_eq(nav.cost_at(Vector2(-0.1, 0.5)), -1.0, "off the map")
-	assert_eq(nav.cost_at(Vector2(0.5, 1.0)), -1.0, "y = 1 is past the last row")
+	assert_eq(nav.cost_at(Vector2(0.5, 1.5)), -1.0, "past the last row")
 
 
 func test_setup_refuses_unknown_terrain() -> void:
@@ -131,35 +122,33 @@ func test_setup_refuses_unknown_terrain() -> void:
 	assert_push_error("has no known terrain")
 
 
-# --- Straight lines and terrain costs ----------------------------------------------------------------------
+# --- Paths and terrain costs ----------------------------------------------------------------------
 
-func test_straight_diagonal_on_open_grass_costs_its_length() -> void:
+func test_a_step_costs_the_same_in_all_6_directions() -> void:
 	var nav := _nav(_grass(12, 8))
-	var from := Vector2(0.5, 0.5)
-	var to := Vector2(9.3, 6.1)
-	var path := nav.find_path(from, to, PackedVector2Array())
-	assert_eq(path, PackedVector2Array([from, to]), "one straight segment, at any angle")
-	assert_almost_eq(nav.path_cost(path), from.distance_to(to), EPS, "sqrt(8.8^2 + 5.6^2) = 10.4307")
-	assert_almost_eq(nav.path_cost(path), 10.4307, EPS)
+	for middle: Vector2i in [Vector2i(5, 4), Vector2i(5, 3)]:
+		var from := OverworldState.tile_centre(middle)
+		for step: Vector2i in Hex.STEPS[middle.y & 1]:
+			var path := nav.find_path(from, OverworldState.tile_centre(middle + step), PackedVector2Array())
+			assert_eq(path, _centres([middle, middle + step]))
+			assert_almost_eq(nav.path_cost(path), 1.0, EPS)
+	# 5 rows down move up to 2.5 tiles sideways for free: from x = 0.5 to 9, 6 more steps.
+	var far := nav.find_path(Vector2(0.5, 0.5), Vector2(9.0, 5.5), PackedVector2Array())
+	assert_eq(far.size(), 12, "every tile on the way")
+	assert_almost_eq(nav.path_cost(far), 11.0, EPS)
 
 
-func test_segment_cost_is_length_inside_each_tile_times_its_cost() -> void:
-	# Rows "gff" / "ggf". Segment (0.5, 0.25) -> (2.5, 1.75), direction (2, 1.5), length 2.5.
-	# It crosses x = 1 at t = 0.25, y = 1 at t = 0.5 and x = 2 at t = 0.75, so it spends:
-	#   t 0 .. 0.25 in (0, 0) grass, 0.25 .. 0.5 in (1, 0) forest, 0.5 .. 0.75 in (1, 1) grass,
-	#   0.75 .. 1 in (2, 1) forest  ->  2.5 * (0.25 * 1 + 0.25 * 2 + 0.25 * 1 + 0.25 * 2) = 2.5 * 1.5 = 3.75.
-	var nav := _nav(["gff", "ggf"])
-	assert_almost_eq(nav.segment_cost(Vector2(0.5, 0.25), Vector2(2.5, 1.75)), 3.75, EPS)
-	# Through the corner (2, 1) exactly: (0.5, 0.25) -> (2.5, 1.25) has t 0 .. 0.25 in grass, 0.25 .. 0.75 in
-	# (1, 0) forest and 0.75 .. 1 in (2, 1) forest; touching the corner adds nothing: sqrt(5) * 1.75.
-	assert_almost_eq(nav.segment_cost(Vector2(0.5, 0.25), Vector2(2.5, 1.25)), sqrt(5.0) * 1.75, EPS)
+func test_a_step_costs_half_of_each_of_its_two_tiles() -> void:
 	# Along one row: grass 0.5 + forest 1 * 2 + swamp 1 * 3 + road 0.5 * 0.75 = 5.875.
 	var row := _nav(["gfsr"])
-	var path := PackedVector2Array([Vector2(0.5, 0.5), Vector2(3.5, 0.5)])
-	assert_almost_eq(row.path_cost(path), 5.875, EPS)
-	assert_almost_eq(row.path_cost(PackedVector2Array([Vector2(0.5, 0.5), Vector2(1.5, 0.5), Vector2(3.5, 0.5)])),
-		5.875, EPS, "splitting a segment does not change its cost")
+	assert_almost_eq(row.path_cost(_centres([Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0)])), 5.875, EPS)
+	assert_almost_eq(row.path_cost(PackedVector2Array([Vector2(0.5, 0.5), Vector2(3.5, 0.5)])), 5.875, EPS,
+		"splitting a line does not change its cost")
 	assert_eq(row.path_cost(PackedVector2Array([Vector2(0.5, 0.5)])), 0.0, "a single point costs nothing")
+	# To the row below: from grass (0, 0) to forest (0, 1), and halfway there only the grass half.
+	var nav := _nav(["gg", "fg"])
+	assert_almost_eq(nav.segment_cost(Vector2(0.5, 0.5), Vector2(1.0, 1.5)), 1.5, EPS)
+	assert_almost_eq(nav.segment_cost(Vector2(0.5, 0.5), Vector2(0.75, 1.0)), 0.5, EPS)
 
 
 func test_path_across_impassable_terrain_has_no_cost() -> void:
@@ -170,17 +159,12 @@ func test_path_across_impassable_terrain_has_no_cost() -> void:
 
 
 func test_path_takes_the_road_when_it_is_cheaper_than_the_swamp() -> void:
-	# Straight along row 0 crosses the swamp: 0.5 + 1 + 3 + 1 + 0.5 = 6. Dropping onto the road below costs
-	# at most 0.875 + 4 * 0.75 + 0.875 = 4.75.
+	# Straight along row 0 crosses the swamp: 0.5 + 1 + 3 + 1 + 0.5 = 6. By the road below: down 0.875, 3 steps of 0.75, up 0.875.
 	var nav := _nav(["ggsgg", "rrrrr"])
-	var from := Vector2(0.5, 0.5)
-	var to := Vector2(4.5, 0.5)
-	assert_almost_eq(nav.path_cost(PackedVector2Array([from, to])), 6.0, EPS, "the straight line")
-	var path := nav.find_path(from, to, PackedVector2Array())
-	assert_eq(path[0], from)
-	assert_eq(path[path.size() - 1], to)
-	assert_lt(nav.path_cost(path), 4.75 + EPS, "goes by the road")
-	assert_gt(nav.path_cost(path), 3.0, "the road alone costs 4 * 0.75")
+	var path := nav.find_path(Vector2(0.5, 0.5), Vector2(4.5, 0.5), PackedVector2Array())
+	assert_almost_eq(nav.path_cost(PackedVector2Array([Vector2(0.5, 0.5), Vector2(4.5, 0.5)])), 6.0, EPS, "the straight line")
+	assert_eq(path, _centres([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 0)]))
+	assert_almost_eq(nav.path_cost(path), 4.0, EPS)
 
 
 func test_paths_go_around_impassable_terrain() -> void:
@@ -190,14 +174,12 @@ func test_paths_go_around_impassable_terrain() -> void:
 	var from := Vector2(0.5, 0.5)
 	var to := Vector2(4.5, 0.5)
 	var path := nav.find_path(from, to, PackedVector2Array())
-	assert_gt(path.size(), 2, "not a straight line")
 	assert_eq(path[0], from)
 	assert_eq(path[path.size() - 1], to)
 	for i in range(1, path.size()):
 		assert_gt(nav.segment_cost(path[i - 1], path[i]), 0.0, "segment %d stays on passable ground" % i)
-	# Shortest way: (0.5, 0.5) -> corner (2, 4) -> corner (3, 4) -> (4.5, 0.5) = 2 * sqrt(1.5^2 + 3.5^2) + 1 = 8.616.
-	assert_gt(nav.path_cost(path), 8.6, "has to go down to the gap and back up")
-	assert_lt(nav.path_cost(path), 13.0, "and does it without wandering")
+	# 4 rows down to the gap at x = 2.5 (they give 2 tiles sideways), 1 step past the wall and 4 rows up again.
+	assert_almost_eq(nav.path_cost(path), 9.0, EPS, "down to the gap and back up")
 	var walled := _nav(["ggwgg", "ggwgg"])
 	assert_eq(walled.find_path(from, to, PackedVector2Array()), PackedVector2Array(), "no way through")
 	assert_eq(nav.find_path(from, Vector2(2.5, 0.5), PackedVector2Array()), PackedVector2Array(),
@@ -206,141 +188,138 @@ func test_paths_go_around_impassable_terrain() -> void:
 
 func test_paths_go_around_objects_except_the_target() -> void:
 	var nav := _nav(_grass(10, 5))
-	var from := Vector2(1.0, 2.5)
-	var to := Vector2(9.0, 2.5)
-	var rock := Vector2(5.0, 2.5)
+	var from := Vector2(1.5, 2.5)
+	var to := Vector2(8.5, 2.5)
+	var rock := Vector2(5.5, 2.5)
 	var path := nav.find_path(from, to, PackedVector2Array([rock]))
-	assert_gt(path.size(), 2, "bends around the object")
-	assert_gt(_closest(path, rock), 0.6 - EPS, "never inside the object's circle")
-	assert_gt(nav.path_cost(path), 8.0, "longer than the straight line")
-	assert_lt(nav.path_cost(path), 8.6, "but only a little")
-	var to_rock := nav.find_path(from, rock, PackedVector2Array())
-	assert_eq(to_rock, PackedVector2Array([from, rock]), "the clicked object is left out of the obstacles")
+	assert_false(path.has(rock), "not over the object's tile")
+	assert_almost_eq(nav.path_cost(path), 8.0, EPS, "one step more than the 7 of the straight way")
+	assert_eq(nav.find_path(from, rock, PackedVector2Array()).size(), 5, "the clicked object is left out of the obstacles")
 	assert_eq(nav.find_path(from, rock + Vector2(0.3, 0.0), PackedVector2Array([rock])), PackedVector2Array(),
-		"a point inside another object's circle cannot be reached")
-	var away := nav.find_path(rock + Vector2(0.2, 0.0), to, PackedVector2Array([rock]))
-	assert_eq(away, PackedVector2Array([rock + Vector2(0.2, 0.0), to]), "walking off an object you stand on")
+		"the tile of another object cannot be reached")
+	assert_eq(nav.find_path(rock, to, PackedVector2Array([rock])).size(), 4, "walking off an object you stand on")
+	assert_eq(nav.find_path(from, to, PackedVector2Array()).size(), 8, "and nothing stays closed for the next path")
 
 
 func test_the_party_can_always_walk_on_from_beside_an_object() -> void:
 	var nav := _nav(_grass(12, 12))
-	var stone := Vector2(6.5, 6.0)
-	for turn in 72:
-		var beside := stone + Vector2.from_angle(TAU * turn / 72.0) * 0.65
-		for corner: Vector2 in [Vector2(1.2, 1.2), Vector2(10.8, 1.2), Vector2(1.2, 10.8), Vector2(10.8, 10.8)]:
-			var path := nav.find_path(beside, corner, PackedVector2Array([stone]))
-			assert_false(path.is_empty(), "from %s to %s" % [beside, corner])
-			assert_true(_closest(path, stone) > _rules.object_radius - EPS, "round the stone from %s to %s" % [beside, corner])
+	var stone := Vector2i(6, 6)
+	for step: Vector2i in Hex.STEPS[0]:
+		for corner: Vector2i in [Vector2i(1, 1), Vector2i(10, 1), Vector2i(1, 10), Vector2i(10, 10)]:
+			var path := nav.find_path(OverworldState.tile_centre(stone + step), OverworldState.tile_centre(corner), _centres([stone]))
+			assert_false(path.is_empty(), "from %s to %s" % [stone + step, corner])
+			assert_false(path.has(OverworldState.tile_centre(stone)), "round the stone from %s to %s" % [stone + step, corner])
 
 
 func test_path_threads_between_two_objects_two_units_apart() -> void:
 	var nav := _nav(_grass(9, 5))
-	var from := Vector2(4.5, 0.5)
-	var to := Vector2(4.5, 4.5)
-	var obstacles := PackedVector2Array([Vector2(3.5, 2.5), Vector2(5.5, 2.5)])
-	var path := nav.find_path(from, to, obstacles)
-	assert_eq(path, PackedVector2Array([from, to]), "the gap is 0.8 wide: a straight line fits")
-	for centre in obstacles:
-		assert_gt(_closest(path, centre), 0.6 - EPS)
+	var path := nav.find_path(Vector2(4.5, 0.5), Vector2(4.5, 4.5), PackedVector2Array([Vector2(3.5, 2.5), Vector2(5.5, 2.5)]))
+	assert_true(path.has(Vector2(4.5, 2.5)), "through the tile between them")
+	assert_eq(path.size(), 5)
 
 
-func test_path_to_the_own_point_is_that_point() -> void:
+func test_path_to_the_own_tile_ends_on_its_centre() -> void:
 	var nav := _nav(_grass(3, 3))
-	assert_eq(nav.find_path(Vector2(1.2, 1.7), Vector2(1.2, 1.7), PackedVector2Array()),
-		PackedVector2Array([Vector2(1.2, 1.7)]))
+	assert_eq(nav.find_path(Vector2(1.5, 0.5), Vector2(1.6, 0.7), PackedVector2Array()), PackedVector2Array([Vector2(1.5, 0.5)]))
+	assert_eq(nav.find_path(Vector2(1.6, 0.7), Vector2(1.5, 0.5), PackedVector2Array()),
+		PackedVector2Array([Vector2(1.6, 0.7), Vector2(1.5, 0.5)]), "a group that stopped off the centre")
 
 
 func test_path_leaves_the_forest_for_the_road_and_avoids_an_object() -> void:
-	# A forest band in the middle with a road along the bottom row and an object at (5, 1.5).
-	var rows: Array[String] = ["gggffffggg", "gggffffggg", "gggffffggg", "rrrrrrrrrr"]
-	var nav := _nav(rows)
+	# A forest band in the middle with a road along the bottom row.
+	var nav := _nav(["gggffffggg", "gggffffggg", "gggffffggg", "rrrrrrrrrr"])
 	var from := Vector2(0.5, 0.5)
 	var to := Vector2(9.5, 0.5)
-	var path := nav.find_path(from, to, PackedVector2Array([Vector2(5.0, 1.5)]))
-	assert_false(path.is_empty())
-	# Straight along row 0: 2.5 grass + 4 forest * 2 + 2.5 grass = 13 (it passes 1 from the object, allowed).
+	# Straight along row 0: 2.5 grass + 4 forest * 2 + 2.5 grass = 13.
 	assert_almost_eq(nav.path_cost(PackedVector2Array([from, to])), 13.0, EPS)
-	# Straight down to the road edge, along it, straight up: 2.5 + 9 * 0.75 + 2.5 = 11.75. The path does better.
-	assert_lt(nav.path_cost(path), 11.75)
-	assert_gt(_closest(path, Vector2(5.0, 1.5)), 0.6 - EPS)
+	# 3 rows down (2 + 0.875) to x = 2, 6 steps of road to x = 8, 3 rows up.
+	assert_almost_eq(nav.path_cost(nav.find_path(from, to, PackedVector2Array())), 2.875 * 2.0 + 6 * 0.75, EPS)
+	var path := nav.find_path(from, to, PackedVector2Array([Vector2(5.0, 3.5)])) # tile (4, 3), on the road
+	assert_false(path.has(Vector2(5.0, 3.5)))
+	assert_almost_eq(nav.path_cost(path), 13.0, EPS, "around the object through the forest is 13.5, so it goes straight")
 
 
 # --- Cutting a path at the stamina left ---------------------------------------------------------------------
 
-func test_cut_path_stops_at_the_last_affordable_point_on_grass() -> void:
+func test_whole_steps_stop_at_the_last_affordable_tile() -> void:
+	var nav := _nav(["ggggffgg"])
+	var path := nav.find_path(Vector2(0.5, 0.5), Vector2(7.5, 0.5), PackedVector2Array())
+	assert_eq(nav.whole_steps(path, 4.0), path.slice(0, 4), "3 of grass; the step into the forest would make 4.5")
+	assert_eq(nav.whole_steps(path, 4.5), path.slice(0, 5))
+	assert_eq(nav.whole_steps(path, 25.0), path, "a budget that pays for it all keeps the whole path")
+	assert_eq(nav.whole_steps(path, 0.0), PackedVector2Array([path[0]]), "no stamina: only the start")
+
+
+func test_cut_path_stops_exactly_where_the_budget_ends() -> void:
 	var nav := _nav(_grass(12, 3))
-	var path := PackedVector2Array([Vector2(0.5, 1.5), Vector2(10.5, 1.5)])
+	var path := PackedVector2Array([Vector2(0.5, 0.5), Vector2(10.5, 0.5)])
 	var cut := nav.cut_path(path, 4.0)
 	assert_eq(cut.size(), 2)
-	assert_almost_eq(cut[1].x, 4.5, EPS, "4 stamina walks 4 units of grass")
-	assert_almost_eq(cut[1].y, 1.5, EPS)
+	assert_almost_eq(cut[1].x, 4.5, EPS, "4 points walk 4 tiles of grass")
 	assert_eq(nav.cut_path(path, 10.0), path, "a budget that pays for it all keeps the whole path")
 	assert_eq(nav.cut_path(path, 25.0), path)
-	assert_eq(nav.cut_path(path, 0.0), PackedVector2Array([path[0]]), "no stamina: only the start")
+	assert_eq(nav.cut_path(path, 0.0), PackedVector2Array([path[0]]))
 
 
 func test_cut_path_inside_a_dearer_tile_and_a_later_segment() -> void:
-	# "gfg": from (0.5, 0.5) east. 1.5 stamina pays 0.5 of grass (0.5) and then 1.0 / 2 = 0.5 units of forest.
-	var nav := _nav(["gfgg"])
-	var cut := nav.cut_path(PackedVector2Array([Vector2(0.5, 0.5), Vector2(3.5, 0.5)]), 1.5)
-	assert_almost_eq(cut[cut.size() - 1].x, 1.5, EPS)
-	assert_almost_eq(nav.path_cost(cut), 1.5, EPS, "spends exactly the budget")
-	# Two segments: (0.5, 0.5) -> (0.5, 0.9) costs 0.4; then east, 0.5 more grass and 0.6 / 2 = 0.3 into forest.
-	var bent := PackedVector2Array([Vector2(0.5, 0.5), Vector2(0.5, 0.9), Vector2(3.5, 0.9)])
-	cut = nav.cut_path(bent, 1.5)
+	# From (0.5, 0.5) east. 1 point pays 0.5 of grass (0.5) and then 0.5 / 2 = 0.25 of forest.
+	var nav := _nav(["gfgg", "gggg"])
+	var path := nav.find_path(Vector2(0.5, 0.5), Vector2(1.5, 0.5), PackedVector2Array())
+	var cut := nav.cut_path(path, 1.0)
+	assert_almost_eq(cut[-1].x, 1.25, EPS)
+	assert_almost_eq(nav.path_cost(cut), 1.0, EPS, "spends exactly the budget")
+	# Down to (0, 1) for 1, then 0.5 of a step to the east.
+	cut = nav.cut_path(_centres([Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]), 1.5)
 	assert_eq(cut.size(), 3, "keeps the first segment, cuts the second")
-	assert_almost_eq(cut[2].x, 1.3, EPS)
-	assert_almost_eq(cut[2].y, 0.9, EPS)
+	assert_almost_eq(cut[2].x, 1.5, EPS)
+	assert_almost_eq(cut[2].y, 1.5, EPS)
 
 
-func test_a_path_cut_short_through_the_corner_of_a_mountain_can_still_be_walked() -> void:
+func test_the_way_past_a_mountain_corner_can_be_walked() -> void:
 	# Found by tools/simulate_run.gd (M19-T1): the way to this group touches the mountain corner at (44, 33). Cut at the
 	# group's zone it cost -1 after rounding, so the party could not take a step towards it, on any day.
 	var world := OverworldState.new()
 	assert_true(OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02")).apply_to(world, _rules))
-	assert_true(world.place_party_at(Vector2(40.25, 33.75)))
+	assert_true(world.place_party(Vector2i(40, 33)))
 	world.stamina = 30.0
-	var group := Vector2(47.6, 32.4) # stood on the map until the story encounters came (M22-T9)
-	assert_ne(world.add_object(Ids.OBJECT_ENEMY_GROUP, Vector2i(47, 32), {"enemies": [&"wolf"], "pos": group}), -1)
+	var group := OverworldState.tile_centre(Vector2i(47, 32)) # stood on the map until the story encounters came (M22-T9)
+	assert_ne(world.add_object(Ids.OBJECT_ENEMY_GROUP, Vector2i(47, 32), {"enemies": [&"wolf"]}), -1)
 	assert_gt(world.preview_path_to(group)["cost"], 0.0)
 	assert_true(world.move_party_to(group).ok)
-	assert_almost_eq(world.party_pos.distance_to(group), _rules.enemy_zone_radius, 0.001, "walked up to the zone")
+	assert_eq(Hex.distance(world.get_party_tile(), Vector2i(47, 32)), 1, "walked up to the group")
 
 
 # --- Enemy zones --------------------------------------------------------------------------------------------
 
 func test_entering_an_enemy_zone_stops_the_path() -> void:
 	var nav := _nav(_grass(12, 5))
-	var path := PackedVector2Array([Vector2(0.5, 2.5), Vector2(10.5, 2.5)])
-	var stop := nav.stop_at_zone(path, PackedVector2Array([Vector2(7.0, 2.5)]), _rules)
+	var path := nav.find_path(Vector2(0.5, 2.5), Vector2(10.5, 2.5), PackedVector2Array())
+	var stop := nav.stop_at_zone(path, PackedVector2Array([Vector2(7.5, 2.5)]), _rules)
 	assert_eq(stop["index"], 0)
-	var stopped: PackedVector2Array = stop["path"]
-	assert_eq(stopped.size(), 2)
-	assert_almost_eq(stopped[1].x, 5.5, EPS, "1.5 before the group's centre")
-	assert_almost_eq(stopped[1].y, 2.5, EPS)
+	assert_eq(stop["path"], path.slice(0, 7), "stops at (6.5, 2.5), the tile next to the group")
+	# A group walking up to the party stops exactly on the circle.
+	var walked := nav.cut_at_circle(path, Vector2(7.5, 2.5), 1.5)
+	assert_almost_eq(walked[-1].x, 6.0, EPS)
+	assert_eq(nav.cut_at_circle(path, path[0], 1.5), PackedVector2Array([path[0]]), "there already")
 
 
 func test_zones_off_the_path_or_around_the_start_do_not_stop_it() -> void:
 	var nav := _nav(_grass(12, 6))
-	var path := PackedVector2Array([Vector2(0.5, 0.5), Vector2(10.5, 0.5)])
-	var far := nav.stop_at_zone(path, PackedVector2Array([Vector2(5.0, 4.5)]), _rules)
-	assert_eq(far["index"], -1)
+	var path := nav.find_path(Vector2(0.5, 0.5), Vector2(10.5, 0.5), PackedVector2Array())
+	var far := nav.stop_at_zone(path, PackedVector2Array([Vector2(5.5, 2.5)]), _rules)
+	assert_eq(far["index"], -1, "two rows away")
 	assert_eq(far["path"], path, "the whole path")
-	var around_start := nav.stop_at_zone(path, PackedVector2Array([Vector2(1.0, 0.5)]), _rules)
+	var around_start := nav.stop_at_zone(path, PackedVector2Array([Vector2(1.0, 1.5)]), _rules)
 	assert_eq(around_start["index"], -1, "the party may walk out of a zone it is already in")
 
 
 func test_the_first_zone_along_the_path_wins() -> void:
 	var nav := _nav(_grass(12, 6))
-	var path := PackedVector2Array([Vector2(0.5, 0.5), Vector2(0.5, 5.5), Vector2(10.5, 5.5)])
-	# Zone 0 is on the second segment, zone 1 on the first: zone 1 is entered first.
-	var zones := PackedVector2Array([Vector2(5.0, 5.5), Vector2(1.5, 3.0)])
+	var path := nav.find_path(Vector2(0.5, 0.5), Vector2(10.5, 0.5), PackedVector2Array())
+	var zones := PackedVector2Array([Vector2(8.5, 0.5), Vector2(4.0, 1.5)])
 	var stop := nav.stop_at_zone(path, zones, _rules)
 	assert_eq(stop["index"], 1)
-	var stopped: PackedVector2Array = stop["path"]
-	assert_eq(stopped.size(), 2)
-	# Entry: x = 0.5 is 1.0 from the centre's x, so dy = sqrt(1.5^2 - 1) = 1.1180 above y = 3.
-	assert_almost_eq(stopped[1].y, 3.0 - sqrt(1.25), EPS)
+	assert_eq(stop["path"], path.slice(0, 4), "tile (3, 0) touches (3, 1)")
 
 
 # --- Daily stamina ------------------------------------------------------------------------------------------
@@ -389,25 +368,26 @@ func test_daily_stamina_numbers_come_from_the_rules() -> void:
 
 # --- OverworldState: moving freely --------------------------------------------------------------------------
 
-func test_party_position_follows_tiles_and_points() -> void:
-	var world := _world(_grass(6, 6), Vector2(2.25, 3.75))
-	assert_eq(world.party_pos, Vector2(2.25, 3.75))
-	assert_eq(world.get_party_tile(), Vector2i(2, 3), "the tile under the point")
+func test_the_party_stands_on_tile_centres() -> void:
+	var world := _world(_grass(6, 6), Vector2(2.3, 3.7))
+	assert_eq(world.get_party_tile(), Vector2i(1, 3), "the tile under the point")
+	assert_eq(world.party_pos, Vector2(2.0, 3.5))
 	assert_true(world.place_party(Vector2i(4, 1)))
-	assert_eq(world.party_pos, Vector2(4.5, 1.5), "a tile puts the party on its centre")
+	assert_eq(world.party_pos, Vector2(5.0, 1.5), "a tile puts the party on its centre")
 	var walled := _world(["gw"], Vector2(0.5, 0.5))
 	assert_false(walled.place_party_at(Vector2(1.5, 0.5)))
 	assert_push_error("not on passable terrain")
 	assert_eq(walled.party_pos, Vector2(0.5, 0.5), "unchanged")
 
 
-func test_move_in_a_straight_diagonal_spends_its_length() -> void:
-	var world := _world(_grass(10, 10), Vector2(1.5, 1.5), 30.0)
-	var target := Vector2(5.5, 4.5) # 4 across, 3 down: 5 units
-	var preview := world.preview_path_to(target)
-	assert_eq(preview["path"], PackedVector2Array([Vector2(1.5, 1.5), target]))
+func test_a_move_spends_one_point_a_step_on_grass() -> void:
+	var world := _world(_grass(10, 10), Vector2(2.0, 1.5), 30.0)
+	var target := Vector2(5.5, 4.5) # 3 rows down give 1.5 of the 3.5 to the side: 5 steps
+	var preview := world.preview_path_to(target + Vector2(0.2, -0.2))
+	assert_eq(preview["target"], target, "the centre of the clicked tile")
+	assert_eq((preview["path"] as PackedVector2Array).size(), 6)
 	assert_almost_eq(preview["cost"], 5.0, EPS)
-	assert_eq(world.party_pos, Vector2(1.5, 1.5), "a preview changes nothing")
+	assert_eq(world.party_pos, Vector2(2.0, 1.5), "a preview changes nothing")
 	var result := world.move_party_to(target)
 	assert_true(result.ok)
 	assert_eq(world.party_pos, target)
@@ -415,33 +395,33 @@ func test_move_in_a_straight_diagonal_spends_its_length() -> void:
 	assert_almost_eq(world.stamina, 25.0, EPS)
 	var moved := _events_of(result, OverworldState.EVENT_PARTY_MOVED)
 	assert_eq(moved.size(), 1)
-	assert_eq(moved[0]["from"], Vector2(1.5, 1.5))
+	assert_eq(moved[0]["from"], Vector2(2.0, 1.5))
 	assert_eq(moved[0]["to"], target)
 	assert_almost_eq(moved[0]["cost"], 5.0, EPS)
 	assert_eq(result.events.size(), 1, "nothing else happened")
 
 
 func test_stamina_is_a_float_on_the_road() -> void:
-	var world := _world(["ggggg", "rrrrr"], Vector2(0.5, 1.5), 10.0)
-	assert_true(world.move_party_to(Vector2(3.5, 1.5)).ok)
-	assert_almost_eq(world.stamina, 7.75, EPS, "3 units of road cost 2.25")
+	var world := _world(["ggggg", "rrrrr"], Vector2(1.0, 1.5), 10.0)
+	assert_true(world.move_party_to(Vector2(4.0, 1.5)).ok)
+	assert_almost_eq(world.stamina, 7.75, EPS, "3 steps of road cost 2.25")
 
 
-func test_move_is_cut_at_the_last_affordable_point() -> void:
+func test_move_is_cut_at_the_last_affordable_tile() -> void:
 	var world := _world(["gggggfffff"], Vector2(0.5, 0.5), 6.0)
 	var target := Vector2(9.5, 0.5)
 	var preview := world.preview_path_to(target)
 	assert_almost_eq(preview["cost"], 4.5 + 4.5 * 2.0, EPS, "4.5 grass + 4.5 forest")
 	var affordable: PackedVector2Array = preview["affordable"]
-	assert_almost_eq(affordable[affordable.size() - 1].x, 5.75, EPS, "4.5 grass, then 1.5 / 2 into the forest")
+	assert_eq(affordable[-1], Vector2(5.5, 0.5), "4 steps of grass and 1.5 into the forest; the next would cost 2")
 	var result := world.move_party_to(target)
 	assert_true(result.ok)
-	assert_almost_eq(world.party_pos.x, 5.75, EPS)
-	assert_eq(world.stamina, 0.0)
+	assert_eq(world.party_pos, Vector2(5.5, 0.5))
+	assert_eq(world.stamina, 0.5)
 	var stopped := _events_of(result, OverworldState.EVENT_MOVE_STOPPED)
 	assert_eq(stopped.size(), 1)
 	assert_eq(stopped[0]["target"], target)
-	assert_eq(world.move_party_to(target).error, ActionResult.ERR_NOT_ENOUGH_STAMINA, "nothing left")
+	assert_eq(world.move_party_to(target).error, ActionResult.ERR_NOT_ENOUGH_STAMINA, "not enough for a step")
 
 
 func test_entering_an_enemy_zone_stops_the_move_and_names_the_group() -> void:
@@ -452,40 +432,36 @@ func test_entering_an_enemy_zone_stops_the_move_and_names_the_group() -> void:
 	var zone := _events_of(result, OverworldState.EVENT_ENEMY_ZONE_ENTERED)
 	assert_eq(zone.size(), 1)
 	assert_eq(zone[0]["object_id"], group)
-	assert_lt(world.party_pos.distance_to(Vector2(8.5, 2.5)), 1.5 + EPS, "inside the zone")
-	assert_gt(world.party_pos.distance_to(Vector2(8.5, 2.5)), 1.5 - 0.01, "at its edge")
-	assert_almost_eq(world.stamina, 30.0 - world.party_pos.distance_to(Vector2(0.5, 2.5)), EPS)
+	assert_eq(Hex.distance(world.get_party_tile(), Vector2i(8, 2)), 1, "on the first tile next to it")
+	assert_almost_eq(world.stamina, 23.0, EPS, "7 steps")
 
 
 func test_clicking_an_enemy_group_walks_to_its_zone() -> void:
 	var world := _world(_grass(12, 5), Vector2(0.5, 2.5), 30.0)
-	var group := world.add_object(Ids.OBJECT_ENEMY_GROUP, Vector2i(8, 2), {"enemies": [&"wolf"],
-		"pos": Vector2(8.25, 2.5)})
-	var preview := world.preview_path_to(Vector2(8.4, 2.6)) # within 0.6 of the group: the group is the target
+	var group := world.add_object(Ids.OBJECT_ENEMY_GROUP, Vector2i(8, 2), {"enemies": [&"wolf"]})
+	var preview := world.preview_path_to(Vector2(8.7, 2.4)) # within 0.6 of the group: the group is the target
 	assert_eq(preview["object_id"], group)
-	assert_eq(preview["target"], Vector2(8.25, 2.5))
+	assert_eq(preview["target"], Vector2(8.5, 2.5))
 	assert_eq(preview["zone_object_id"], group)
-	var path: PackedVector2Array = preview["path"]
-	assert_almost_eq(path[path.size() - 1].x, 6.75, EPS, "stops 1.5 before the group")
+	assert_eq((preview["path"] as PackedVector2Array)[-1], Vector2(7.5, 2.5), "stops next to the group")
 
 
 func test_clicking_an_encounter_walks_around_other_objects_and_onto_it() -> void:
-	var world := _world(_grass(12, 5), Vector2(1.0, 2.5), 30.0)
-	var rock := world.add_object(Ids.OBJECT_TOWN, Vector2i(5, 2), {"pos": Vector2(5.0, 2.5)})
-	var encounter := world.add_object(Ids.OBJECT_ENCOUNTER, Vector2i(9, 2), {"encounter_id": &"goblin_toll",
-		"pos": Vector2(9.0, 2.5)})
-	var preview := world.preview_path_to(Vector2(9.2, 2.4))
+	var world := _world(_grass(12, 5), Vector2(1.5, 2.5), 30.0)
+	var rock := world.add_object(Ids.OBJECT_TOWN, Vector2i(5, 2))
+	var encounter := world.add_object(Ids.OBJECT_ENCOUNTER, Vector2i(9, 2), {"encounter_id": &"goblin_toll"})
+	var preview := world.preview_path_to(Vector2(9.7, 2.4))
 	assert_eq(preview["object_id"], encounter)
 	var path: PackedVector2Array = preview["path"]
-	assert_gt(_closest(path, world.get_object_pos(rock)), 0.6 - EPS, "goes around the town")
-	var result := world.move_party_to(Vector2(9.2, 2.4))
+	assert_false(path.has(world.get_object_pos(rock)), "goes around the town")
+	var result := world.move_party_to(Vector2(9.7, 2.4))
 	assert_true(result.ok)
-	assert_eq(world.party_pos, Vector2(9.0, 2.5), "on the encounter")
+	assert_eq(world.party_pos, Vector2(9.5, 2.5), "on the encounter")
 	var reached := _events_of(result, OverworldState.EVENT_OBJECT_REACHED)
 	assert_eq(reached.size(), 1)
 	assert_eq(reached[0]["object_id"], encounter)
 	assert_true(world.objects.has(encounter), "it stays until its fight is won")
-	assert_almost_eq(world.stamina, 30.0 - _length(path), EPS, "grass all the way: cost = length")
+	assert_almost_eq(world.stamina, 21.0, EPS, "8 steps and one more around the town")
 
 
 func test_bad_moves_fail_and_change_nothing() -> void:
@@ -499,71 +475,45 @@ func test_bad_moves_fail_and_change_nothing() -> void:
 	assert_eq(world.stamina, 0.0)
 
 
-func test_object_positions_must_lie_inside_their_tile() -> void:
-	var world := _world(_grass(4, 4), Vector2(0.5, 0.5))
-	var town := world.add_object(Ids.OBJECT_TOWN, Vector2i(2, 2))
-	assert_eq(world.get_object_pos(town), Vector2(2.5, 2.5), "the tile centre by default")
-	assert_eq(world.add_object(Ids.OBJECT_TOWN, Vector2i(1, 1), {"pos": Vector2(2.2, 1.5)}), -1)
-	assert_push_error("'pos' must be a Vector2 inside tile")
-	assert_false(world.objects[town].has("pos"), "v1 entries keep their shape; positions are kept apart")
+# --- Maps ------------------------------------------------------------------------------------------
 
-
-# --- Map format v2 ------------------------------------------------------------------------------------------
-
-func test_real_map_keeps_its_terrain_rows_and_gives_every_object_a_float_position() -> void:
+func test_real_map_reads_and_puts_everything_on_tile_centres() -> void:
 	var map_data := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_03"))
 	assert_true(map_data.is_valid(), "; ".join(map_data.errors))
 	assert_eq(map_data.terrain.size(), 168 * 56, "56 rows of 168 letters")
 	assert_eq(map_data.party_start, Vector2i(5, 34))
-	assert_eq(map_data.party_start_pos, Vector2(5.5, 34.5))
 	var roads := 0
 	for tile in map_data.terrain:
 		if map_data.terrain[tile] == Ids.TERRAIN_ROAD:
 			roads += 1
 	assert_gt(roads, 10, "the map has a road")
-	var off_centre := 0
-	for entry in map_data.objects:
-		assert_true(entry.has("pos"), "%s at %s has a pos" % [entry["type"], entry["tile"]])
-		var pos: Vector2 = entry["pos"]
-		assert_eq(OverworldState.tile_of(pos), entry["tile"], "pos inside its tile")
-		if pos != OverworldState.tile_centre(entry["tile"]):
-			off_centre += 1
-	assert_gt(off_centre, 10, "positions are real floats, not just tile centres")
 	var world := OverworldState.new()
 	assert_true(map_data.apply_to(world, _rules))
 	assert_eq(world.party_pos, Vector2(5.5, 34.5))
-	var town := world.object_near(Vector2(7.5, 33.4), 0.01)
+	for object_id: int in world.objects:
+		assert_eq(world.get_object_pos(object_id), OverworldState.tile_centre(world.objects[object_id]["tile"]))
+	var town := world.object_near(Vector2(8.0, 33.5), 0.01)
 	assert_eq(world.objects[town]["type"], Ids.OBJECT_TOWN)
+	assert_eq(world.object_near(Vector2(8.0, 34.1), 0.01), town, "anywhere on its tile")
 
 
-func test_v1_objects_without_pos_stand_on_the_tile_centre() -> void:
+func test_the_pos_of_older_maps_is_ignored() -> void:
 	var text := '{"id": "t", "width": 3, "height": 1, "legend": {"g": "grass", "r": "road"}, "rows": ["grg"], ' \
-		+ '"party_start": [0, 0], "objects": [{"type": "town", "tile": [2, 0]}, ' \
+		+ '"party_start": [0, 0], "party_start_pos": [0.7, 0.5], "objects": [{"type": "town", "tile": [2, 0]}, ' \
 		+ '{"type": "encounter", "tile": [1, 0], "pos": [1.25, 0.75], "encounter_id": "goblin_toll"}]}'
 	var map_data := OverworldMapData.parse(text)
 	assert_true(map_data.is_valid(), "; ".join(map_data.errors))
-	assert_eq(map_data.party_start_pos, Vector2(0.5, 0.5), "no party_start_pos: tile centre")
 	var world := OverworldState.new()
 	assert_true(map_data.apply_to(world, _rules))
+	assert_eq(world.party_pos, Vector2(0.5, 0.5))
+	var encounter := world.get_object_at(Vector2i(1, 0))
 	assert_eq(world.get_object_pos(world.get_object_at(Vector2i(2, 0))), Vector2(2.5, 0.5))
-	assert_eq(world.get_object_pos(world.get_object_at(Vector2i(1, 0))), Vector2(1.25, 0.75))
+	assert_eq(world.get_object_pos(encounter), Vector2(1.5, 0.5))
+	assert_false(world.objects[encounter].has("pos"), "positions are kept apart from the entries")
 	assert_eq(world.terrain[Vector2i(1, 0)], Ids.TERRAIN_ROAD)
 
 
-func test_map_refuses_positions_outside_their_tile() -> void:
-	var head := '{"id": "t", "width": 3, "height": 1, "legend": {"g": "grass"}, "rows": ["ggg"], "party_start": [0, 0]'
-	var bad_start := OverworldMapData.parse(head + ', "party_start_pos": [1.5, 0.5]}')
-	assert_false(bad_start.is_valid())
-	assert_string_contains("; ".join(bad_start.errors), "party_start_pos must be [x, y] inside the party_start tile")
-	var not_a_point := OverworldMapData.parse(head + ', "party_start_pos": "here"}')
-	assert_false(not_a_point.is_valid())
-	var bad_object := OverworldMapData.parse(head + ', "objects": [{"type": "town", "tile": [2, 0], "pos": [0.5, 0.5]}]}')
-	assert_true(bad_object.is_valid(), "the file reads; the state checks the object")
-	assert_false(bad_object.apply_to(OverworldState.new(), _rules))
-	assert_push_error("'pos' must be a Vector2 inside tile")
-
-
-# --- Saves keep float positions -----------------------------------------------------------------------------
+# --- Saves -----------------------------------------------------------------------------
 
 func _new_game() -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 1313)
@@ -571,35 +521,40 @@ func _new_game() -> GameState:
 	return game
 
 
-func test_save_round_trip_keeps_party_point_object_points_and_fractional_stamina() -> void:
+func test_save_round_trip_keeps_positions_and_fractional_stamina() -> void:
 	var game := _new_game()
 	var world := game.overworld
-	assert_true(world.move_party_to(world.party_pos + Vector2(1.3, -0.9)).ok, "a free move")
+	assert_true(world.move_party_to(world.party_pos + Vector2(1.3, -0.9)).ok, "a move")
 	world.stamina = 7.25
 	var loaded := SaveSystem.from_json(SaveSystem.to_json(game), _content)
 	assert_true(loaded.ok, loaded.error)
 	var w2 := loaded.state.overworld
-	assert_eq(w2.party_pos, world.party_pos, "exact float position")
+	assert_eq(w2.party_pos, world.party_pos, "exact position")
 	assert_eq(w2.get_party_tile(), world.get_party_tile())
 	assert_eq(w2.stamina, 7.25)
-	assert_eq(w2.object_positions, world.object_positions, "every object's float position")
+	assert_eq(w2.object_positions, world.object_positions, "every object's position")
 	var data := SaveSystem.to_dict(game)
 	assert_eq(data["overworld"]["party_pos"], [world.party_pos.x, world.party_pos.y])
 	world.stamina = 20.0
 	assert_eq(typeof(SaveSystem.to_dict(game)["overworld"]["stamina"]), TYPE_INT, "whole stamina stays an int")
 
 
-func test_save_without_positions_uses_the_map_start_and_tile_centres() -> void:
-	var game := _new_game()
-	var data := SaveSystem.to_dict(game)
-	data["overworld"].erase("party_pos")
+func test_save_from_before_the_hexes_loads_on_tile_centres() -> void:
+	var data := SaveSystem.to_dict(_new_game())
 	for entry: Dictionary in data["overworld"]["objects"]:
-		entry.erase("pos")
+		entry["pos"] = [entry["tile"][0] + 0.25, entry["tile"][1] + 0.4]
+	data["overworld"]["party_pos"] = [7.1, 30.9] # on tile (7, 30)
 	var loaded := SaveSystem.from_json(JSON.stringify(data), _content)
 	assert_true(loaded.ok, loaded.error)
-	assert_eq(loaded.state.overworld.party_pos, _new_game().overworld.party_pos, "the map's party start")
-	var town := loaded.state.overworld.get_object_at(Vector2i(7, 33))
-	assert_eq(loaded.state.overworld.get_object_pos(town), Vector2(7.5, 33.5), "an object without pos: tile centre")
+	var world := loaded.state.overworld
+	assert_eq(world.party_pos, OverworldState.tile_centre(world.get_party_tile()))
+	assert_eq(world.get_party_tile(), Vector2i(7, 30))
+	var town := world.get_object_at(Vector2i(7, 33))
+	assert_eq(world.get_object_pos(town), Vector2(8.0, 33.5))
+	assert_false(world.objects[town].has("pos"))
+	data["overworld"].erase("party_pos")
+	assert_eq(SaveSystem.from_json(JSON.stringify(data), _content).state.overworld.party_pos, Vector2(5.5, 34.5),
+		"without a party_pos: the map's party start")
 
 
 func test_save_with_bad_positions_is_an_error_not_a_crash() -> void:
@@ -608,7 +563,6 @@ func test_save_with_bad_positions_is_an_error_not_a_crash() -> void:
 		[["overworld", "party_pos"], [0.5, 0.5], "is not on passable terrain"],
 		[["overworld", "stamina"], "lots", "overworld.stamina must be a number"],
 		[["overworld", "stamina"], -0.5, "overworld.stamina must be a number of at least 0"],
-		[["overworld", "objects", 0, "pos"], [0.5, 0.5], "'pos' must be [x, y] inside tile"],
 	]
 	for case in cases:
 		var data := SaveSystem.to_dict(_new_game())

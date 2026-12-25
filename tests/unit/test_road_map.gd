@@ -9,11 +9,8 @@ extends GutTest
 #   - the guards of the last stretch, and then the castle, get stronger one by one.
 #
 # "No way" is checked on the ground itself, not on the paths the game suggests, because a player can walk anywhere in
-# short clicks: a flood fill over points STEP apart that may not enter a guard's zone. Zones are taken SLACK smaller, so
-# that a gap of any width between a zone and a wall still holds a point and is found.
+# short clicks: a flood fill over the tiles that may not enter a guard's zone.
 
-const STEP := 0.25
-const SLACK := 0.13
 const ROAD_GUARDS: Array[String] = ["g1", "l1", "l2", "l3", "l4"] ## On the shared road: each one alone closes it.
 const LAST_STRETCH: Array[String] = ["l1", "l2", "l3", "l4"]
 
@@ -57,51 +54,35 @@ func _dungeon(dungeon_id: StringName) -> Vector2:
 
 ## Three or more road tiles beside a road tile.
 func _is_crossroads(tile: Vector2i) -> bool:
-	return _world.terrain[tile] == Ids.TERRAIN_ROAD and [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].filter(
-		func(way: Vector2i) -> bool: return _world.terrain.get(tile + way, &"") == Ids.TERRAIN_ROAD).size() >= 3
+	return _world.terrain[tile] == Ids.TERRAIN_ROAD and Hex.STEPS[tile.y & 1].filter(
+		func(step: Vector2i) -> bool: return _world.terrain.get(tile + step, &"") == Ids.TERRAIN_ROAD).size() >= 3
 
 
 func _is_on_crossroads(object_id: int) -> bool:
 	return _world.terrain[_world.objects[object_id]["tile"]] == Ids.TERRAIN_ROAD
 
 
-## Every point the party can walk to from its start without entering the zone of a guard in `alive` or a tile of
-## `closed_region`: 2 for those, one byte per STEP x STEP cell of the map (see _holds).
-func _reach(alive: Array[String], closed_region: StringName = &"") -> PackedByteArray:
-	var size := Vector2i(roundi(_world.grid.width / STEP), roundi(_world.grid.height / STEP))
-	var cells := PackedByteArray() # 0 not visited, 1 closed, 2 reached
-	cells.resize(size.x * size.y)
-	for tile: Vector2i in _world.terrain:
-		if _world.is_passable(tile) and (closed_region == &"" or _world.region_at(tile) != closed_region):
-			continue
-		for y in range(roundi(tile.y / STEP), roundi((tile.y + 1) / STEP)):
-			for x in range(roundi(tile.x / STEP), roundi((tile.x + 1) / STEP)):
-				cells[y * size.x + x] = 1
-	var radius := _content.rules.enemy_zone_radius - SLACK
-	for guard in alive:
-		var first := Vector2i(((_guards[guard] - Vector2.ONE * radius) / STEP).floor())
-		var last := Vector2i(((_guards[guard] + Vector2.ONE * radius) / STEP).ceil())
-		for y in range(first.y, last.y):
-			for x in range(first.x, last.x):
-				if (Vector2(x + 0.5, y + 0.5) * STEP).distance_to(_guards[guard]) <= radius:
-					cells[y * size.x + x] = 1
-	var open: Array[Vector2i] = [Vector2i((_world.party_pos / STEP).floor())]
+## Every tile the party can walk to from its start without entering the zone of a guard in `alive` or a tile of
+## `closed_region`.
+func _reach(alive: Array[String], closed_region: StringName = &"") -> Dictionary[Vector2i, bool]:
+	var start := _world.get_party_tile()
+	var reached: Dictionary[Vector2i, bool] = {start: true}
+	var open: Array[Vector2i] = [start]
 	while not open.is_empty():
-		var point: Vector2i = open.pop_back()
-		for y in range(maxi(point.y - 1, 0), mini(point.y + 2, size.y)):
-			for x in range(maxi(point.x - 1, 0), mini(point.x + 2, size.x)):
-				if cells[y * size.x + x] == 0:
-					cells[y * size.x + x] = 2
-					open.append(Vector2i(x, y))
-	return cells
-
-
-func _holds(reach: PackedByteArray, point: Vector2) -> bool:
-	return reach[floori(point.y / STEP) * roundi(_world.grid.width / STEP) + floori(point.x / STEP)] == 2
+		var from: Vector2i = open.pop_back()
+		for step: Vector2i in Hex.STEPS[from.y & 1]:
+			var tile := from + step
+			if reached.has(tile) or not _world.is_passable(tile) or (closed_region != &"" and _world.region_at(tile) == closed_region) \
+					or alive.any(func(guard: String) -> bool: return OverworldState.tile_centre(tile).distance_to(
+						_guards[guard]) <= _content.rules.enemy_zone_radius):
+				continue
+			reached[tile] = true
+			open.append(tile)
+	return reached
 
 
 func _can_walk(goal: Vector2, alive: Array[String], closed_region: StringName = &"") -> bool:
-	return _holds(_reach(alive, closed_region), goal)
+	return _reach(alive, closed_region).has(OverworldState.tile_of(goal))
 
 
 func test_every_tile_belongs_to_a_region_and_bad_regions_are_refused() -> void:
@@ -134,7 +115,7 @@ func test_every_object_is_real_and_can_be_reached() -> void:
 	for object_id: int in _world.objects:
 		var entry := _world.objects[object_id]
 		var pos := _world.get_object_pos(object_id)
-		assert_true(_holds(reach, pos), "%s at %s can be walked to" % [entry["type"], pos])
+		assert_true(reach.has(OverworldState.tile_of(pos)), "%s at %s can be walked to" % [entry["type"], pos])
 		assert_false((_world.preview_path_to(pos)["path"] as PackedVector2Array).is_empty(),
 			"a click on the %s at %s finds a path, guards or not" % [entry["type"], pos])
 		if entry.has("enemies"):

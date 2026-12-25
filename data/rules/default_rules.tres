@@ -156,7 +156,6 @@ move_costs = Dictionary[StringName, float]({
 &"road": 0.75,
 &"swamp": 3.0
 })
-nav_cells_per_unit = 2
 object_radius = 0.6
 enemy_zone_radius = 1.5
 stamina_base = 10

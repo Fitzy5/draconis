@@ -125,7 +125,7 @@ func _chase(budget: float, party_pos: Vector2, group_mov: int, rules: RulesConfi
 		return
 	if _path.size() < 2 or _path[-1].distance_to(party_pos) >= _REPATH_DISTANCE:
 		_path = _find_way(party_pos, nav, obstacles)
-	var route: PackedVector2Array = nav.stop_at_zone(_path, PackedVector2Array([party_pos]), rules)["path"]
+	var route := nav.cut_at_circle(_path, party_pos, rules.enemy_zone_radius)
 	var cost := _walk(nav.cut_path(route, minf(budget, points)), nav)
 	points = maxf(0.0, points - cost)
 	if is_touching(party_pos, rules):
@@ -170,6 +170,6 @@ func _walk(part: PackedVector2Array, nav: OverworldNav) -> float:
 func _find_way(target: Vector2, nav: OverworldNav, obstacles: PackedVector2Array) -> PackedVector2Array:
 	var around := PackedVector2Array()
 	for centre in obstacles:
-		if centre.distance_to(target) >= nav.object_radius:
+		if OverworldNav.tile_of(centre) != OverworldNav.tile_of(target):
 			around.append(centre)
 	return nav.find_path(pos, target, around)
