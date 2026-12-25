@@ -61,7 +61,7 @@ func test_new_game_has_army_cards_map_and_stamina() -> void:
 	assert_eq(game.collection.size(), _content.rules.starter_card_count, "the starter cards")
 	assert_eq(game.collection.get_equipped_ids().size(), _content.rules.starter_card_count, "all equipped")
 	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 34), "map's party start")
-	assert_eq(game.overworld.stamina, 30.0, "4b.4.10: 20 + 10 on horseback, slowest stack MOV 4")
+	assert_eq(game.overworld.stamina, 15.0, "4b.4.10: 10 + 5 on horseback, slowest stack MOV 4")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), 400, "map's start gold")
 	assert_false(_groups(game).is_empty(), "map has enemy groups")
 	assert_eq(game.location, GameState.Location.OVERWORLD)
