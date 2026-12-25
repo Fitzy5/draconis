@@ -173,7 +173,7 @@ text = "… Wait"
 [node name="Defend" type="Button" parent="Hud/Orders"]
 theme = ExtResource("9_theme")
 layout_mode = 2
-tooltip_text = "Defend: end the turn with more DEF. Needs an action (F)"
+tooltip_text = "Defend: end the turn with more physical resistance. Needs an action (F)"
 focus_mode = 0
 mouse_default_cursor_shape = 2
 text = "◆ Defend"

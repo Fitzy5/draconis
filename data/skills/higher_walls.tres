@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"higher_walls"
 display_name = "Higher Walls"
-description = "Cards that raise your troops' defense are 25% stronger."
+description = "Cards that raise your troops' resistance are 25% stronger."
 path = &"light"
 min_level = 3
 requires = Array[StringName]([&"closed_ranks", &"shared_bread"])

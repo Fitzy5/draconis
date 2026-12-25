@@ -233,9 +233,9 @@ func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 	knight.statuses.clear(knight) # the Defends that passed the turns
 	var archer := _state.get_stacks_on_side(Ids.SIDE_HERO).filter(
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
-	var def_before := archer.get_stat(Ids.STAT_DEF)
+	var def_before := archer.get_stat(Ids.STAT_RESIST)
 	await _click(button)
-	assert_gt(archer.get_stat(Ids.STAT_DEF), def_before, "a real click used Shield Wall")
+	assert_gt(archer.get_stat(Ids.STAT_RESIST), def_before, "a real click used Shield Wall")
 	assert_eq(_state.get_actions_left(), 1, "using an ability cost one of the knight's two actions")
 
 

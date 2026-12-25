@@ -10,7 +10,7 @@ const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
 ## One active buff or debuff.
 class EffectLine:
 	extends RefCounted
-	var text: String ## "ATK +4", "DEF -30%", "Damage -20%", "Defend: DEF x1.5".
+	var text: String ## "ATK +4", "Resistance -15", "Damage -20%", "Defend: Resistance +15".
 	var duration: String ## How long it still lasts, in the unit's own turns.
 	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
@@ -68,12 +68,12 @@ static func use_reason(battle: BattleState, kind: StringName) -> String:
 	return "Already done this turn"
 
 
-## "Shield Line: Friends right next to it get +2 DEF.", empty for a unit without a special trait.
+## "Shield Line: Friends right next to it get +5 physical resistance.", empty for a unit without a special trait.
 static func special_line(type: UnitTypeData) -> String:
 	return "" if type.special == null else "%s: %s" % [type.special.display_name, type.special.get_text()]
 
 
-## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +2 DEF while it lives."
+## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +5 physical resistance while it lives."
 static func passive_lines(type: UnitTypeData) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for passive in type.get_specials():
@@ -132,8 +132,8 @@ static func shape_text(shape: StringName, rules: RulesConfig) -> String:
 	if shape == Ids.SHAPE_MASS:
 		return "Mass: other enemies in a cone up to %d tiles long take %d%%" % [
 			rules.cone_max_length, roundi(rules.cone_share * 100.0)]
-	return "Concentrated: +%d%% damage and ignores %d%% of the target's DEF" % [
-		roundi(rules.concentrated_bonus * 100.0), roundi(rules.concentrated_def_ignored * 100.0)]
+	return "Concentrated: +%d%% damage and ignores %d%% of the target's resistance" % [
+		roundi(rules.concentrated_bonus * 100.0), roundi(rules.concentrated_resist_ignored * 100.0)]
 
 
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
@@ -161,7 +161,6 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	else:
 		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
 	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
-	result.append(_stat_row("Defense", stack, Ids.STAT_DEF))
 	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
 	var element := stack.get_element(battle.rules)
 	if element != &"":
@@ -198,7 +197,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
 	for weak: bool in [true, false]:
-		var names := weakness_names(type, weak)
+		var names := resistance_text(stack, battle.rules, weak)
 		if not names.is_empty():
 			result.append(_row("Weak to" if weak else "Resists", names))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
@@ -209,18 +208,26 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	return result
 
 
-## The damage types a unit is weak to, or those it resists: "fire, blunt". All three physical types are "physical".
-static func weakness_names(type: UnitTypeData, weak: bool) -> String:
-	var names: PackedStringArray = []
-	for damage_type: StringName in type.resistances:
-		var factor := type.resistances[damage_type]
-		if factor > UnitTypeData.NEUTRAL_RESISTANCE if weak else factor < UnitTypeData.NEUTRAL_RESISTANCE:
-			names.append(damage_type)
-	if Ids.PHYSICAL_TYPES.all(func(physical: StringName) -> bool: return names.has(physical)):
+## The damage types a unit is weak to, or those it resists, with their percentages now: "slash 55, piercing 15". Three equal
+## physical types are "physical 15"; 100 or more is "immune to cold".
+static func resistance_text(stack: StackState, rules: RulesConfig, weak: bool) -> String:
+	var values: Dictionary[StringName, int] = {}
+	for damage_type in Ids.DAMAGE_TYPES:
+		values[damage_type] = stack.get_resistance(damage_type, rules)
+	var first := values[Ids.PHYSICAL_TYPES[0]]
+	if Ids.PHYSICAL_TYPES.all(func(physical: StringName) -> bool: return values[physical] == first):
 		for physical in Ids.PHYSICAL_TYPES:
-			names.remove_at(names.find(physical))
-		names.append("physical")
-	return ", ".join(names)
+			values.erase(physical)
+		values[&"physical"] = first
+	var names: Array[StringName] = values.keys()
+	names = names.filter(func(damage_type: StringName) -> bool:
+		return values[damage_type] < 0 if weak else values[damage_type] > 0)
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return absi(values[a]) > absi(values[b]))
+	var parts: PackedStringArray = []
+	for damage_type in names:
+		parts.append("immune to %s" % damage_type if values[damage_type] >= UnitTypeData.IMMUNE
+			else "%s %d" % [damage_type, absi(values[damage_type])])
+	return ", ".join(parts)
 
 
 ## Statuses, then the auras that reach the unit.
@@ -266,6 +273,8 @@ static func _short(stat: StringName) -> String:
 			return "Range"
 		Ids.STAT_MOV:
 			return "Speed"
+		Ids.STAT_RESIST:
+			return "Resistance"
 	return String(stat).to_upper()
 
 

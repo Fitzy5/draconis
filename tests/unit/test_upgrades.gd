@@ -96,8 +96,8 @@ func test_upgrades_banner_passives_and_a_spell_add_up() -> void:
 	var weapons := _path(&"weapons").get_bonus(2, Ids.STAT_ATK)
 	var hp := roundi(plain.hp * (1.0 + _path(&"armor").get_bonus(3, Ids.STAT_HP_PCT) / 100.0))
 	assert_gt(weapons, 0)
-	assert_eq([swords.get_stat(Ids.STAT_ATK), swords.get_stat(Ids.STAT_DEF), swords.type.hp, swords.top_hp],
-		[plain.atk + weapons + 3 + 1, plain.def + _path(&"armor").get_bonus(3, Ids.STAT_DEF), hp, hp])
+	assert_eq([swords.get_stat(Ids.STAT_ATK), swords.get_resistance(Ids.DAMAGE_SLASH, _rules) - plain.get_resistance(Ids.DAMAGE_SLASH), swords.type.hp, swords.top_hp],
+		[plain.atk + weapons + 3 + 1, _path(&"armor").get_bonus(3, Ids.STAT_RESIST), hp, hp])
 	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
 	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + weapons + 4) * 1.5), "spells multiply the raised base")
 	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4, "another type has none")

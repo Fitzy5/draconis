@@ -15,7 +15,6 @@ display_name = "Storm Caller"
 kind = &"enemy_commander"
 hp = 170
 atk = 10
-def = 8
 dmg_min = 14
 dmg_max = 22
 ini = 10
@@ -29,13 +28,16 @@ element = &"energy"
 mag = 4
 special = ExtResource("9_leaden_sky")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_storm_skin")])
-resistances = Dictionary[StringName, float]({
-&"energy": 0.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"energy": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_chain_lightning"), ExtResource("4_slow")])
 ai_profile = &"ranged"
 tier = 3
-power_factor = 2.1
+power_factor = 2.291
 gold_cost = 700
 weekly_growth = 0
 portrait = "res://art/portraits/storm_caller.png"

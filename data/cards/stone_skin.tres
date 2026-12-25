@@ -6,13 +6,12 @@
 script = ExtResource("1_card")
 id = &"stone_skin"
 display_name = "Stone Skin"
-description = "Raise an ally's defense by 100% for 3 of its turns."
+description = "Raise an ally's physical resistance by 30 for 3 of its turns."
 cost = 3
 tier = 2
 rarity = &"uncommon"
 effect = &"modify_stat"
 target = &"ally"
-amount = 100
-stat = &"def"
-is_percent = true
+amount = 30
+stat = &"resist"
 duration_turns = 3

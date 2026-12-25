@@ -10,9 +10,9 @@ const ALL_ENEMIES := Ids.TARGET_ALL_ENEMIES
 # id -> [tier, cost, effect, target, X, turns, stat or damage type, per SP]
 const POOL := {
 	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 3, Ids.STAT_ATK, 0],
-	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 3, Ids.STAT_DEF, 0],
+	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 3, Ids.STAT_RESIST, 0],
 	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 3, Ids.STAT_ATK, 0],
-	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 3, Ids.STAT_DEF, 0],
+	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 3, Ids.STAT_RESIST, 0],
 	&"haste": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ALLY, 4, 3, &"", 0],
 	&"slow": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ENEMY, -4, 3, &"", 0],
 	&"fire_bolt": [1, 2, Ids.EFFECT_DAMAGE, ENEMY, 10, 0, Ids.DAMAGE_FIRE, 4],
@@ -29,14 +29,14 @@ const POOL := {
 	&"firestorm": [3, 3, Ids.EFFECT_DAMAGE, Ids.TARGET_AREA, 8, 0, Ids.DAMAGE_FIRE, 3],
 	&"greater_mend": [2, 3, Ids.EFFECT_HEAL, ALLY, 40, 0, &"", 15],
 	&"war_fury": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 100, 3, Ids.STAT_ATK, 0],
-	&"stone_skin": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 100, 3, Ids.STAT_DEF, 0],
+	&"stone_skin": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 30, 3, Ids.STAT_RESIST, 0],
 	&"cripple": [2, 3, Ids.EFFECT_MODIFY_STAT, ENEMY, -75, 3, Ids.STAT_ATK, 0],
-	&"shatter": [2, 2, Ids.EFFECT_MODIFY_STAT, ENEMY, -75, 3, Ids.STAT_DEF, 0],
+	&"shatter": [2, 2, Ids.EFFECT_MODIFY_STAT, ENEMY, -30, 3, Ids.STAT_RESIST, 0],
 	&"healing_rain": [3, 5, Ids.EFFECT_HEAL, ALL_ALLIES, 20, 0, &"", 8],
 	&"war_song": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 80, 2, Ids.STAT_ATK, 0],
-	&"shield_chant": [3, 5, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 80, 2, Ids.STAT_DEF, 0],
+	&"shield_chant": [3, 5, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 25, 2, Ids.STAT_RESIST, 0],
 	&"terror": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -50, 2, Ids.STAT_ATK, 0],
-	&"ruin": [3, 3, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -60, 2, Ids.STAT_DEF, 0],
+	&"ruin": [3, 3, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -20, 2, Ids.STAT_RESIST, 0],
 }
 const BASIC := {
 	&"embolden": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 25, 3, Ids.STAT_ATK, 0],
@@ -76,7 +76,7 @@ func test_every_card_has_the_tier_cost_and_effect_of_the_table():
 		assert_eq([card.tier, card.cost, card.effect, card.target, card.amount, card.duration_turns,
 			kind, card.per_sp], table[id], String(id))
 		if card.effect == Ids.EFFECT_MODIFY_STAT:
-			assert_eq(card.is_percent, id != &"rally", "%s multiplies the stat" % id)
+			assert_eq(card.is_percent, id != &"rally" and card.stat != Ids.STAT_RESIST, "%s multiplies the stat" % id)
 		assert_eq(" | ".join(card.validate()), "", String(id))
 		assert_false(card.description.is_empty(), "%s has a description" % id)
 

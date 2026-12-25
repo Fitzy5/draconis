@@ -12,16 +12,18 @@ const SIDES: Array[StringName] = [SIDE_HERO, SIDE_ENEMY]
 
 # Stack stats (ROADMAP 4b.4.1).
 const STAT_ATK := &"atk" # ATK
-const STAT_DEF := &"def" # DEF
+## Points of resistance to the three physical types together: what gear, upgrades, cards and Defend change. The unit's own
+## numbers, one for each damage type, are in UnitTypeData.resistances (StackState.get_resistance adds both).
+const STAT_RESIST := &"resist"
 const STAT_INI := &"ini" # INI: how often a stack acts on the timeline
 const STAT_MOV := &"mov" # Speed: tiles per move; the commander's also sets the daily stamina on the map
 const STAT_ATTACK_RANGE := &"attack_range" # range: how many tiles away it can attack (1 = melee)
-const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
+const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
 ## Not a stat with a base value: only modifiers use it. Their multipliers are the stack's "+/- % damage" (4b.4.2).
 const STAT_DAMAGE_PCT := &"damage_pct"
 ## What a modifier or a status effect may change on a stack.
 const STACK_MODIFIERS: Array[StringName] = [
-	STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_DAMAGE_PCT,
+	STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_DAMAGE_PCT,
 ]
 
 # Damage types. An attack has a physical type and may have an element on top; a card or ability has any one of them.
@@ -42,6 +44,11 @@ const DAMAGE_TYPES: Array[StringName] = [
 const SHAPE_MASS := &"mass"
 const SHAPE_CONCENTRATED := &"concentrated"
 const SHAPES: Array[StringName] = [SHAPE_MASS, SHAPE_CONCENTRATED]
+
+# Magic items of a unit type, each with one element, from the mage towers (UpgradeState.magic).
+const MAGIC_WEAPON := &"weapon"
+const MAGIC_ARMOR := &"armor"
+const MAGIC_ITEMS: Array[StringName] = [MAGIC_WEAPON, MAGIC_ARMOR]
 
 # Arenas: where a battle happens. Cards and abilities list the arenas they may be used in.
 const ARENA_OVERWORLD := &"overworld"
@@ -128,12 +135,12 @@ const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
 const STAT_KNOWLEDGE := &"knowledge" # KN
 const GEAR_COMMANDER_STATS: Array[StringName] = [
-	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
+	STAT_HP, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
-const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
+const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
 # HP as a percentage of one creature's HP: army upgrades raise it (4g).
 const STAT_HP_PCT := &"hp_pct"
-const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
+const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
 
 # What a won fight can give besides gold and XP (4d.5).
 const REWARD_CARD := &"card"
@@ -146,7 +153,7 @@ const REWARDS: Array[StringName] = [REWARD_CARD, REWARD_GEAR, REWARD_PASSIVE]
 const PASSIVE_HERO_MOV := &"hero_mov"
 const PASSIVE_HERO_INI := &"hero_ini"
 const PASSIVE_ARMY_ATK := &"army_atk"
-const PASSIVE_ARMY_DEF := &"army_def"
+const PASSIVE_ARMY_RESIST := &"army_resist"
 const PASSIVE_STAMINA := &"stamina" # per day
 const PASSIVE_XP_PCT := &"xp_pct"
 const PASSIVE_GOLD_PCT := &"gold_pct" # gold from victories
@@ -157,7 +164,7 @@ const PASSIVE_STACK_PLACES := &"stack_places" # creature stacks that can be depl
 const PASSIVE_HAND_SIZE := &"hand_size"
 const PASSIVE_START_MANA := &"start_mana" # at the start of a battle
 const PASSIVE_EFFECTS: Array[StringName] = [
-	PASSIVE_HERO_MOV, PASSIVE_HERO_INI, PASSIVE_ARMY_ATK, PASSIVE_ARMY_DEF, PASSIVE_STAMINA, PASSIVE_XP_PCT,
+	PASSIVE_HERO_MOV, PASSIVE_HERO_INI, PASSIVE_ARMY_ATK, PASSIVE_ARMY_RESIST, PASSIVE_STAMINA, PASSIVE_XP_PCT,
 	PASSIVE_GOLD_PCT, PASSIVE_RECOVER_PCT, PASSIVE_HEALING_PCT, PASSIVE_HERO_PLACES, PASSIVE_STACK_PLACES,
 	PASSIVE_HAND_SIZE, PASSIVE_START_MANA,
 ]

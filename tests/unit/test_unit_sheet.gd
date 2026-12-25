@@ -62,10 +62,10 @@ func test_changed_stats_show_the_base_value() -> void:
 	stack.set_auras({}) # the commander beside it raises its ATK (4h)
 	assert_eq(_value(stack, "Attack").change, 0)
 	stack.statuses.apply(stack, &"atk_up", Ids.STAT_ATK, 4, 1.0, 3)
-	stack.statuses.apply(stack, &"def_down", Ids.STAT_DEF, -1, 1.0, 1)
+	stack.statuses.apply(stack, &"def_down", Ids.STAT_RESIST, -1, 1.0, 1)
 	var attack := _value(stack, "Attack")
 	assert_eq([attack.value, attack.base, attack.change], [str(stack.type.atk + 4), str(stack.type.atk), 1])
-	assert_eq(_value(stack, "Defense").change, -1)
+	assert_eq(_value(stack, "Resists").value, "slash 54, piercing 14")
 
 
 func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:
@@ -79,7 +79,7 @@ func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:
 	assert_eq([lines[0].text, lines[0].duration, lines[0].is_buff], ["ATK +4", "3 more turns", true])
 	assert_eq([lines[1].text, lines[1].duration, lines[1].is_buff], ["Damage -20%", "1 more turn", false])
 	assert_eq([lines[2].text, lines[2].duration, lines[2].is_buff],
-		["Defend: DEF x%s" % String.num(_state.rules.defend_multiplier, 2), "until its next turn", true])
+		["Defend: Resistance +%d" % _state.rules.defend_resist, "until its next turn", true])
 
 
 func test_split_says_what_it_does_until_it_is_used() -> void:

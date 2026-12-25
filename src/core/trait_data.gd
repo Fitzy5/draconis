@@ -23,7 +23,7 @@ const FIELDS_BY_EFFECT: Dictionary[StringName, Array] = {
 }
 const NUMBER_FIELDS: Array[String] = ["amount", "limit", "every", "radius", "turns"]
 ## Stats an aura may change. Not INI: it would have to move the unit on the timeline at every step.
-const AURA_STATS: Array[StringName] = [Ids.STAT_ATK, Ids.STAT_DEF]
+const AURA_STATS: Array[StringName] = [Ids.STAT_ATK, Ids.STAT_RESIST]
 
 @export var id: StringName ## Unique across data/traits, the file name.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.

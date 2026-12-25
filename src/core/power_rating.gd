@@ -3,7 +3,7 @@ extends RefCounted
 ## Army strength as one number (ROADMAP 4b.4.8), for auto combat (4b.4.9), overworld threat labels
 ## and XP (4b.4.11). Stateless; every weight comes from RulesConfig (data/rules/default_rules.tres).
 ##   offense        = avg(DMG) * (1 + atk_w * ATK) * (INI / ini_divisor) * ranged_f * trait_f
-##   defense        = HP * (1 + def_w * DEF)
+##   defense        = HP / (part of physical damage that gets through, the average of its three types, at least min_through)
 ##   stat_power     = scale * sqrt(offense * defense) * (1 + ability_w * abilities)
 ##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
 ##   stack_power    = creature_power * total_HP / HP                   (wounded stacks count less)
@@ -43,7 +43,10 @@ static func stat_power(definition: UnitTypeData, rules: RulesConfig) -> float:
 		offense *= rules.power_ranged_factor
 	for trait_id: StringName in definition.traits:
 		offense *= float(rules.power_trait_factors.get(trait_id, 1.0))
-	var defense := definition.hp * (1.0 + rules.power_def_weight * definition.def)
+	var through := 0.0
+	for damage_type in Ids.PHYSICAL_TYPES:
+		through += maxf(rules.power_min_through, Damage.part_through(definition.get_resistance(damage_type)))
+	var defense := definition.hp * Ids.PHYSICAL_TYPES.size() / through
 	var ability_f := 1.0 + rules.power_ability_weight * definition.abilities.size()
 	return rules.power_scale * sqrt(offense * defense) * ability_f
 

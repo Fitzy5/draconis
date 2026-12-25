@@ -322,12 +322,12 @@ func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> 
 		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
 
 
-## Buys the next level of a magic weapon for a unit type (UpgradeState.buy_weapon), from anywhere. Refused during a battle
+## Buys the next level of a magic weapon or armor for a unit type (UpgradeState.buy_magic), from anywhere. Refused during a battle
 ## (ERR_INVALID_ACTION).
-func buy_weapon(type_id: StringName, element: StringName, content: Content) -> ActionResult:
+func buy_magic(item: StringName, type_id: StringName, element: StringName, content: Content) -> ActionResult:
 	if is_battle_pending():
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	return commander.upgrades.buy_weapon(content.units.get_by_id(type_id) as UnitTypeData, element, overworld, content.rules)
+	return commander.upgrades.buy_magic(item, content.units.get_by_id(type_id) as UnitTypeData, element, overworld, content.rules)
 
 
 ## Picks the shape a piercing stack learns at its last level, once and for good. False when there is nothing to pick.

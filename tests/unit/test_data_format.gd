@@ -95,13 +95,13 @@ func test_fixture_unit_loads_with_its_fields():
 	assert_not_null(archer)
 	assert_eq(archer.display_name, "Fixture Archer")
 	assert_eq(archer.kind, Ids.UNIT_KIND_CHAMPION)
-	assert_eq([archer.hp, archer.atk, archer.def, archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
-		[40, 12, 10, 6, 9, 11, 4, 2])
+	assert_eq([archer.hp, archer.atk, archer.get_resistance(Ids.DAMAGE_SLASH), archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
+		[40, 12, 20, 6, 9, 11, 4, 2])
 	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
 	assert_eq(archer.shots, 12)
 	assert_eq([archer.damage_type, archer.element], [Ids.DAMAGE_PIERCING, Ids.DAMAGE_COLD])
-	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_ENERGY), 1.5, 0.0001, "listed weakness")
-	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 1.0, 0.0001, "unlisted type is neutral")
+	assert_eq(archer.get_resistance(Ids.DAMAGE_ENERGY), -50, "listed weakness")
+	assert_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 0, "unlisted type is neutral")
 	assert_eq(archer.get_ability(&"fixture_war_chant").amount, 2)
 
 
@@ -128,7 +128,7 @@ func test_each_starter_effect_shape_is_valid():
 	# The six starter effects from ROADMAP section 2, written in this format.
 	var atk_up := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY)
 	var def_down := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY)
-	def_down.stat = Ids.STAT_DEF
+	def_down.stat = Ids.STAT_RESIST
 	def_down.amount = -2
 	var heal := _valid_card(Ids.EFFECT_HEAL, Ids.TARGET_ALLY)
 	var fire := _valid_card(Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY)

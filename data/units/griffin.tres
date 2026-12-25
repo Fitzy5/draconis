@@ -10,7 +10,6 @@ display_name = "Griffin"
 kind = &"creature"
 hp = 35
 atk = 11
-def = 8
 dmg_min = 6
 dmg_max = 10
 ini = 12
@@ -23,12 +22,14 @@ damage_type = &"slash"
 mag = 0
 special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
-resistances = Dictionary[StringName, float]({
-&"piercing": 1.5,
-&"earth": 0.5
+resistances = Dictionary[StringName, int]({
+&"piercing": -25,
+&"slash": 15,
+&"blunt": 15,
+&"earth": 50
 })
 tier = 3
-power_factor = 1.05
+power_factor = 1.232
 gold_cost = 300
 weekly_growth = 3
 portrait = "res://art/portraits/griffin.png"

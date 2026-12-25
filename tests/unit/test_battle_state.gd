@@ -44,7 +44,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -117,7 +117,7 @@ func _snapshot(battle: BattleState) -> String:
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.count, stack.top_hp, stack.anchor, stack.shots_left, stack.has_retaliated,
-			stack.get_stat(Ids.STAT_DEF), battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
+			stack.get_stat(Ids.STAT_RESIST), battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
 	return str(parts)
 
 
@@ -532,10 +532,10 @@ func test_defend_raises_def_until_the_units_next_turn():
 	var battle := _started(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins()))
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.defend(2))
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 21, "14 * 1.5")
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 15)
 	assert_eq(_of_type(result.events, BattleState.EVENT_STATUS_ADDED)[0]["kind"], StatusEffects.DEFEND)
 	_run_to(battle, 2)
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 14)
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_an_initiative_effect_that_ends_moves_the_unit_on_the_timeline():
@@ -906,7 +906,7 @@ func test_every_event_is_logged_signalled_and_returned():
 func test_status_effects_check_the_stats_of_their_owner():
 	var stack := _stack(&"swordsman", 3)
 	assert_true(stack.statuses.apply_defend(stack, _rules))
-	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_DEF] as Array[StringName], "Defend raises DEF")
+	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_RESIST] as Array[StringName], "Defend raises resistance")
 	assert_false(stack.statuses.apply(stack, &"res_up", &"res", 1, 1.0, 1))
 	assert_push_error("unknown stat 'res'")
 

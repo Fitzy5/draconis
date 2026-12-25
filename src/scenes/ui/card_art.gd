@@ -47,7 +47,7 @@ static func sign_for(card: CardData) -> StringName:
 			match card.stat:
 				Ids.STAT_ATK, Ids.STAT_ATTACK_RANGE, Ids.STAT_DAMAGE_PCT:
 					return _up_or_down(card, &"attack_up", &"attack_down")
-				Ids.STAT_DEF:
+				Ids.STAT_RESIST:
 					return _up_or_down(card, &"defense_up", &"defense_down")
 				Ids.STAT_INI, Ids.STAT_MOV:
 					return _up_or_down(card, &"haste", &"slow")

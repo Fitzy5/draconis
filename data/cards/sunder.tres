@@ -6,12 +6,11 @@
 script = ExtResource("1_card")
 id = &"sunder"
 display_name = "Sunder"
-description = "Lower an enemy's defense by 40% for 3 of its turns."
+description = "Lower an enemy's physical resistance by 15 for 3 of its turns."
 cost = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"enemy"
-amount = -40
-stat = &"def"
-is_percent = true
+amount = -15
+stat = &"resist"
 duration_turns = 3

@@ -8,7 +8,7 @@ extends Resource
 @export var crit_chance: float = 0.0 ## Chance a hit is a critical (0..1).
 @export var crit_multiplier: float = 0.0 ## Damage multiplier on a critical.
 @export var min_damage: int = 0 ## A hit never deals less than this.
-@export var defend_multiplier: float = 0.0 ## DEF multiplier while defending.
+@export var defend_resist: int = 0 ## Physical resistance while defending.
 
 @export_group("Battle")
 ## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
@@ -128,17 +128,18 @@ extends Resource
 @export var cone_half_angle: float = 0.0 ## Degrees from the middle of the cone to its edge.
 @export var cone_max_length: int = 0 ## Tiles the cone reaches at most, however far the unit shoots.
 @export var concentrated_bonus: float = 0.0 ## Extra damage of a concentrated attack (0.25 = +25%).
-@export var concentrated_def_ignored: float = 0.0 ## Part of the target's DEF a concentrated attack ignores.
-@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
-@export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
-@export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
+@export var concentrated_resist_ignored: float = 0.0 ## Part of the target's resistance a concentrated attack ignores.
+@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - stack_atk_average), before the clamp.
+@export var stack_atk_average: int = 0 ## The ATK at which a hit does exactly the damage in the unit's range.
+@export var stack_mod_min: float = 0.0 ## Lowest ATK damage multiplier for stacks.
+@export var stack_mod_max: float = 0.0 ## Highest ATK damage multiplier for stacks.
 @export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
 
 @export_group("Power rating (phase 2)")
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
 @export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
 @export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
-@export var power_def_weight: float = 0.0 ## defense = HP * (1 + this * DEF).
+@export var power_min_through: float = 0.0 ## defense = HP / the part of physical damage that gets through, never counted below this.
 @export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
 @export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
 ## offense *= the factor of every trait the unit has. Traits not listed count 1.0.
@@ -193,11 +194,13 @@ extends Resource
 @export_group("Unit levels")
 @export var unit_battles_per_level: float = 0.0 ## Won battles for one level of a creature stack.
 @export var unit_max_level: int = 0
-@export var unit_weapon_level: int = 0 ## Level from which a stack can use the magic weapon of its type.
+@export var unit_weapon_level: int = 0 ## Level from which a stack can use the magic weapon and armor of its type.
 @export var unit_shape_level: int = 0 ## Level at which a stack learns its shape (mass or concentrated).
 ## Magic weapon level -> extra damage as a share of the hit, in place of element_share, first level first.
 @export var magic_weapon_shares: Array[float] = []
-@export var magic_weapon_prices: Array[int] = [] ## Gold for each level, for a tier 1 unit (upgrade_tier_price_factors).
+## Magic armor level -> points of resistance to its element, first level first.
+@export var magic_armor_resists: Array[int] = []
+@export var magic_item_prices: Array[int] = [] ## Gold for each level of a magic weapon or armor, for a tier 1 unit (upgrade_tier_price_factors).
 ## Look of a free settlement (landmark id) -> the element its mage tower teaches.
 @export var settlement_elements: Dictionary[StringName, StringName] = {}
 
@@ -237,9 +240,9 @@ func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
 	for field in ["crit_chance"]:
 		_check_probability(problems, field)
-	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "element_share", "stack_atk_weight", "stack_mod_min",
+	for field in ["crit_multiplier", "timeline_scale", "cycle_cap_time", "element_share", "stack_atk_weight", "stack_mod_min",
 			"stack_mod_max", "shooter_adjacent_multiplier", "cone_share", "cone_half_angle", "concentrated_bonus",
-			"concentrated_def_ignored", "unit_battles_per_level", "power_shape_factor"]:
+			"concentrated_resist_ignored", "unit_battles_per_level", "power_shape_factor"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
@@ -345,7 +348,7 @@ func validate() -> PackedStringArray:
 			problems.append("move_costs: unknown terrain '%s'" % terrain)
 		elif move_costs[terrain] <= 0.0:
 			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
-	for field in ["power_scale", "power_def_weight", "power_ini_divisor", "power_ranged_factor",
+	for field in ["power_scale", "power_min_through", "power_ini_divisor", "power_ranged_factor",
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
@@ -387,9 +390,10 @@ func validate() -> PackedStringArray:
 	for tier in range(1, UnitTypeData.MAX_TIER + 1):
 		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
 			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
-	if magic_weapon_shares.is_empty() or magic_weapon_shares.size() != magic_weapon_prices.size() \
-			or magic_weapon_shares.min() <= 0.0 or magic_weapon_prices.min() < 1:
-		problems.append("magic_weapon_shares and magic_weapon_prices need one number above 0 for each level")
+	if magic_weapon_shares.is_empty() or magic_weapon_shares.size() != magic_item_prices.size() \
+			or magic_armor_resists.size() != magic_item_prices.size() or magic_weapon_shares.min() <= 0.0 \
+			or magic_armor_resists.min() < 1 or magic_item_prices.min() < 1:
+		problems.append("magic_weapon_shares, magic_armor_resists and magic_item_prices need one number above 0 for each level")
 	for look: StringName in settlement_elements:
 		if not Ids.ELEMENTS.has(settlement_elements[look]):
 			problems.append("settlement_elements: unknown element '%s'" % settlement_elements[look])

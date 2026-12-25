@@ -36,7 +36,7 @@ const BEATS: Array[Array] = [
 const PASSIVES: Dictionary[StringName, Array] = {
 	&"war_band": [&"rare", 2, {&"hero_places": 1}],
 	&"veteran_drill": [&"common", 1, {&"army_atk": 1}],
-	&"thick_skin": [&"common", 1, {&"army_def": 1}],
+	&"thick_skin": [&"common", 1, {&"army_resist": 3}],
 	&"long_march": [&"common", 1, {&"stamina": 3}],
 	&"quick_learner": [&"common", 1, {&"xp_pct": 15}],
 	&"spoils_of_war": [&"common", 1, {&"gold_pct": 15}],

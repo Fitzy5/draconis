@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"melting_fire"
 display_name = "Melting Fire"
-description = "Attacks melt armor: -{amount} DEF for {turns} turns."
+description = "Attacks melt armor: -{amount} physical resistance for {turns} turns."
 effect = &"hit_status"
-amount = -2
+amount = -5
 turns = 2
-stat = &"def"
+stat = &"resist"

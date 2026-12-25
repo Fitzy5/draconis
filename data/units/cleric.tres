@@ -14,7 +14,6 @@ display_name = "Odell"
 kind = &"champion"
 hp = 90
 atk = 8
-def = 11
 dmg_min = 6
 dmg_max = 10
 ini = 8
@@ -26,13 +25,16 @@ size = 1
 damage_type = &"blunt"
 mag = 3
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"energy": 0.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 20,
+&"slash": 20,
+&"blunt": 20,
+&"energy": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_prayer")])
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
-power_factor = 1.6
+power_factor = 1.782
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/cleric.png"

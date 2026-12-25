@@ -16,7 +16,6 @@ display_name = "Red Magister"
 kind = &"enemy_commander"
 hp = 200
 atk = 13
-def = 9
 dmg_min = 20
 dmg_max = 30
 ini = 9
@@ -30,14 +29,17 @@ element = &"fire"
 mag = 8
 special = ExtResource("9_burning_zeal")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_spreading_fire")])
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"cold": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 20,
+&"slash": 20,
+&"blunt": 20,
+&"cold": -50,
+&"fire": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_fire_bolt"), ExtResource("4_sunder"), ExtResource("4_dread")])
 ai_profile = &"ranged"
 tier = 4
-power_factor = 2.0
+power_factor = 2.154
 gold_cost = 1000
 weekly_growth = 0
 portrait = "res://art/portraits/red_magister.png"
