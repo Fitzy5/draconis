@@ -394,7 +394,7 @@ How the queue works, for the tasks that add looks:
 battle; `arena_*.tscn` only set its values, one per place. `BattleGridView.place` (set from
 `GameState.get_battle_place` by the deployment and battle views before `build`) picks it. Nothing south of the grid is
 taller than `SOUTH_HEIGHT`, so the default camera sees every unit. Since M27-T8 the ground, walls, rocks and dungeon pieces take their
-pictures from `art/textures/` through `PlaceMaterials`, which `DungeonLook` uses too, and every other color is a name in the
+pictures from `art/textures/` through `PlaceMaterials`, which `DungeonLook` uses too (walls that are not KayKit pieces, such as house fronts, a palisade or cave rock, are built by `PlaceShell`), and every other color is a name in the
 `Palette`. `ground_shade` and `field_light` set how bright the grid is.
 
 ### 7.5 Sound (M21)

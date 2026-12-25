@@ -74,6 +74,12 @@ static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 		return scenery
 	var look := visuals.get_object_look(entry)
 	var body := _instance(look.model) if look != null else null
+	if body == null and entry["type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
+		var entrance := visuals.get_entrance(StringName(entry.get("dungeon_id", "")))
+		if entrance != null:
+			var place := scene(entrance, visuals)
+			place.name = "Entrance"
+			return place
 	if body == null:
 		return _fallback_object(entry)
 	var model := Node3D.new()

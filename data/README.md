@@ -397,7 +397,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 - `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `dungeon_entrance_dungeon_02` before
-  `dungeon_entrance`. An enemy group shows its strongest unit.
+  `dungeon_entrance`. Without either, a place to enter is shown by `landmarks/entrance_<look>.tres`, after the `look` in its layout file. An enemy group shows its strongest unit.
   `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
   nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
 - `encounters`, `landmarks`: who and what stands in the small scene, at most about 2 units wide, +z towards the camera. A piece is a
@@ -549,7 +549,7 @@ The puzzle (M28-T4, ROADMAP 4j.4). All optional, but switches, doors and a short
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
-| `look` | String | what the place is made of (`DungeonLook.THEMES`; one without a theme yet looks like the crypt) | `crypt` (default), `mine`, `cave`, `town_street`, `tower`, `camp`, `ruin` or `burnt_town` |
+| `look` | String | what the place is made of (`DungeonLook.THEMES`): its floor, walls, props, light, and the entrance on the map. `town_street`, `camp`, `ruin` and `burnt_town` are outdoors, with sky and daylight | `crypt` (default), `mine`, `cave`, `town_street`, `tower`, `camp`, `ruin` or `burnt_town` |
 | `size` | String | small places give a lesser spell, big ones a big spell | `small` (default) or `big` |
 | `switches` | list of `{"id", "cell", "side"}` | levers on the wall at that side of the cell; on for good | `side` is a facing with a wall; each opens at least one door |
 | `doors` | list of `{"id", "cell", "switches": [ids]}` | open for good when all of their switches are on | the cell is floor between two walls |

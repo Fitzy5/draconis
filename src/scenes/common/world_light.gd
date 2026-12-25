@@ -61,6 +61,25 @@ func _dungeon_environment() -> Environment:
 	return environment
 
 
+## Daylight over a place entered in first person (M28-T7), in the colors of its look: `top`, `horizon`, `fog` and `sun` are
+## names in the Palette, `energy` is the strength of the sun.
+func open_sky(colors: Dictionary) -> void:
+	var environment := _day_environment().duplicate(true) as Environment # the map keeps its own sky
+	var fog := Palette.color(colors["fog"])
+	var horizon := Palette.color(colors["horizon"])
+	environment.fog_light_color = fog
+	var sky := environment.sky.sky_material as ProceduralSkyMaterial
+	sky.sky_top_color = Palette.color(colors["top"])
+	sky.sky_horizon_color = horizon
+	sky.sky_cover_modulate = Color(horizon, sky.sky_cover_modulate.a)
+	sky.ground_horizon_color = fog
+	sky.ground_bottom_color = fog
+	world_environment.environment = environment
+	sun.light_color = Palette.color(colors["sun"])
+	sun.light_energy = colors["energy"]
+	sun.show()
+
+
 func is_dungeon() -> bool:
 	if look != Look.AUTO:
 		return look == Look.DUNGEON
