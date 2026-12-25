@@ -5,4 +5,4 @@
 [node name="StatusShieldFront" type="Node3D"]
 script = ExtResource("1")
 style = 2
-color = Color(0.7, 0.82, 1, 1)
+color_name = &"magic_physical"

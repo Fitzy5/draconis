@@ -3,8 +3,6 @@ extends FloatingPanel
 ## The stat sheet of one unit in a battle (Alt + right click on it): its stats and the buffs and debuffs on
 ## it, as UnitSheet words them. The screen that owns it calls show_unit() and refresh().
 
-const BUFF_COLOR := Color(0.55, 0.9, 0.5)
-const DEBUFF_COLOR := Color(1.0, 0.5, 0.45)
 const NO_EFFECTS := "No buffs or debuffs"
 
 var unit_id := -1 ## The unit on the sheet.
@@ -43,7 +41,7 @@ func refresh() -> void:
 		var value := _label(row.value if row.base.is_empty() else "%s (base %s)" % [row.value, row.base])
 		value.name = "Value_%s" % row.label.validate_node_name()
 		if row.change != 0:
-			value.add_theme_color_override("font_color", BUFF_COLOR if row.change > 0 else DEBUFF_COLOR)
+			value.add_theme_color_override("font_color", Palette.shared().menu_good if row.change > 0 else Palette.shared().menu_bad)
 		stats_grid.add_child(value)
 	special_label.text = UnitSheet.special_line(stack.type)
 	special_label.visible = not special_label.text.is_empty()
@@ -51,7 +49,7 @@ func refresh() -> void:
 	var lines := UnitSheet.effects(stack)
 	for line in lines:
 		var label := _label("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.duration])
-		label.add_theme_color_override("font_color", BUFF_COLOR if line.is_buff else DEBUFF_COLOR)
+		label.add_theme_color_override("font_color", Palette.shared().menu_good if line.is_buff else Palette.shared().menu_bad)
 		effects_box.add_child(label)
 	if lines.is_empty():
 		var none := _label(NO_EFFECTS)

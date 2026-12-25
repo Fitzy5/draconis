@@ -12,7 +12,7 @@ panel_id = &"inventory"
 [node name="Found" type="Label" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 
 [node name="Owners" type="HFlowContainer" parent="VBox/Body" index="1"]
 unique_name_in_owner = true
@@ -32,7 +32,7 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="VBox/Body/Sections/Equipment" index="0"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Equipment"
 
 [node name="Stats" type="Label" parent="VBox/Body/Sections/Equipment" index="1"]
@@ -54,7 +54,7 @@ autowrap_mode = 3
 [node name="PassivesHeading" type="Label" parent="VBox/Body/Sections/Equipment" index="4"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Passives"
 
 [node name="PassiveScroll" type="ScrollContainer" parent="VBox/Body/Sections/Equipment" index="5"]
@@ -75,7 +75,7 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="VBox/Body/Sections/Inventory" index="0"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Inventory"
 
 [node name="BagNote" type="Label" parent="VBox/Body/Sections/Inventory" index="1"]
@@ -103,7 +103,7 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="VBox/Body/Sections/Spells" index="0"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Spells"
 
 [node name="SpellSlots" type="VBoxContainer" parent="VBox/Body/Sections/Spells" index="1"]

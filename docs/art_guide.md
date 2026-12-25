@@ -14,8 +14,9 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 | Ground texture | `art/textures/ground_<place>.png` | after M27-T8 |
 | Card picture | `art/cards/<card id>.png` | after M27-T7 |
 | Icon | `art/ui/icons/<name>.png` | after M27-T7 (today they are `.svg`) |
-| Menu frames | `art/ui/frames.png` | after M27-T6 |
-| Font | `art/fonts/menu.ttf`, `menu_bold.ttf` | after M27-T6 |
+| Menu frames | `art/ui/frames.png` | today |
+| Slider handle, tick boxes | `art/ui/slider.png`, `check_on.png`, `check_off.png` | today, 16x16 |
+| Font | `art/fonts/menu.ttf`, `menu_bold.ttf` | today |
 
 Unit ids are the file names in `data/units/`, card ids those in `data/cards/`.
 
@@ -133,7 +134,8 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 - **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
 - **Menu frames:** the outer 8 pixels of a frame are its border and corners and keep their size; the middle is stretched, so
   leave it plain. Order from the left: panel, row, card, button, button under the mouse, button pressed, button
-  switched off, focus, tooltip, turn of the player, turn of the enemy.
+  switched off, focus, tooltip, turn of the player, turn of the enemy. The frame of a pressed button is also that of the
+  chosen thing, and focus is drawn over a button, so its middle is empty. `tools/make_frames.py` drew the ones in the game.
 
 ## Font
 
@@ -143,7 +145,9 @@ sheet and turn it into a `.ttf` with [Pixel Font Converter](https://yal.cc/pixel
 - Draw letters on a grid 8 pixels high (small letters 5, capitals 5 to 7, the rest for accents and tails). Such a font is sharp only
   at 8, 16, 24 and 32; the menus use 16 and 24.
 - Needed: A to Z, a to z, 0 to 9, `. , : ; ! ? ' " ( ) + - / % & #`, `é ñ · × − « » → ▲ ▼ ◆ ■ ★ ⚔ …`
-- In Godot's Import tab: Antialiasing None, Hinting None, Subpixel Positioning Disabled, then Reimport.
+- In Godot's Import tab: Antialiasing None, Hinting None, Subpixel Positioning Disabled, then Reimport. A
+  font saved over the old file keeps these settings.
+- `menu_bold.ttf` is for titles, costs and counts. The whole game takes its font from `art/ui/theme.tres`, also the texts over units.
 
 ## Sound
 
