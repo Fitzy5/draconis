@@ -55,10 +55,10 @@ static func strike(enemy_ids: Array[StringName], strike_strength: float, content
 
 
 ## Adds the creatures killed before the battle to its result, so that they give gold and XP like the others.
-static func count_kills(result: BattleState.Result, killed: Array[StringName], content: Content) -> void:
-	for stack in GameState.make_enemy_stacks(killed, content):
+static func count_kills(result: BattleState.Result, killed: Array[StackState], rules: RulesConfig) -> void:
+	for stack in killed:
 		result.defeated_enemies.append(stack)
-		result.killed_enemy_power += PowerRating.stack_power(stack, content.rules)
+		result.killed_enemy_power += PowerRating.stack_power(stack, rules)
 
 
 ## The victory over a group that strikes killed to the last creature, for GameState.apply_battle_result: nobody on the
@@ -67,5 +67,5 @@ static func won_outright(killed: Array[StringName], commander: CommanderState, c
 	var result := BattleState.Result.new()
 	result.outcome = Ids.SIDE_HERO
 	result.commander_hp = commander.current_hp
-	count_kills(result, killed, content)
+	count_kills(result, GameState.make_enemy_stacks(killed, content), content.rules)
 	return result

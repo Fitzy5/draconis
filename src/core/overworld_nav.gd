@@ -11,7 +11,7 @@ extends RefCounted
 ## Map objects are circles of `object_radius` that paths go around (the caller leaves the target out).
 ## Enemy groups have a zone of `enemy_zone_radius`: a path that enters it stops there.
 ## Built and owned by OverworldState (not saved: rebuilt from the map).
-## Every method is pure on the cost field: nothing here changes after setup.
+## Nothing a caller can see changes after setup.
 
 const EPSILON := 0.000001
 ## A segment this short inside impassable terrain is a touched corner, not a crossing. Paths often run exactly through
@@ -22,6 +22,7 @@ var map_size := Vector2i.ZERO
 var cells_per_unit: int = 0
 var object_radius: float = 0.0
 var _costs := PackedFloat32Array() ## Per tile (y * width + x): cost per unit of distance, -1 impassable.
+var _astar: AStarGrid2D ## The search grid of the bare terrain. find_path marks its obstacles in it and clears them again.
 var _min_cost: float = 1.0 ## Cheapest passable terrain, so the A* weights are >= 1 (admissible heuristic).
 
 
@@ -53,6 +54,7 @@ func setup(new_map_size: Vector2i, terrain: Dictionary[Vector2i, StringName], ru
 	object_radius = rules.object_radius
 	_costs = costs
 	_min_cost = min_cost if min_cost < INF else 1.0
+	_astar = _build_astar()
 	return true
 
 
@@ -77,13 +79,16 @@ func find_path(from: Vector2, to: Vector2, obstacles: PackedVector2Array) -> Pac
 			return PackedVector2Array()
 	if from.distance_to(to) < EPSILON:
 		return PackedVector2Array([from])
-	var astar := _build_astar(circles)
 	var start_cell := _cell_of(from)
 	var end_cell := _cell_of(to)
+	var marked := _cells_near(circles)
+	for cell in marked:
+		_astar.set_point_solid(cell, true)
 	for cell in [start_cell, end_cell]: # free of terrain (checked above); may be near an obstacle
-		astar.set_point_solid(cell, false)
-		astar.set_point_weight_scale(cell, cost_at(_cell_centre(cell)) / _min_cost)
-	var cells := astar.get_id_path(start_cell, end_cell)
+		_astar.set_point_solid(cell, false)
+	var cells := _astar.get_id_path(start_cell, end_cell)
+	for cell in marked:
+		_astar.set_point_solid(cell, false)
 	if cells.is_empty():
 		return PackedVector2Array()
 	var raw := PackedVector2Array([from])
@@ -277,31 +282,39 @@ func _circle_entry(a: Vector2, b: Vector2, centre: Vector2, radius: float) -> fl
 
 
 ## A* grid: one cell per 1 / cells_per_unit, weight = tile cost / cheapest cost (so >= 1 and the Euclidean
-## heuristic stays admissible). Solid: impassable tiles, and cells whose centre is within object_radius plus
-## half a cell of an obstacle, so a step between two free cell centres never touches an obstacle circle.
-func _build_astar(circles: PackedVector2Array) -> AStarGrid2D:
+## heuristic stays admissible). Solid: impassable tiles.
+func _build_astar() -> AStarGrid2D:
 	var astar := AStarGrid2D.new()
 	astar.region = Rect2i(0, 0, map_size.x * cells_per_unit, map_size.y * cells_per_unit)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_EUCLIDEAN
 	astar.update()
-	var clearance := object_radius + 0.5 / cells_per_unit
 	for cy in astar.region.size.y:
 		for cx in astar.region.size.x:
 			var cell := Vector2i(cx, cy)
 			var cost := _tile_cost(Vector2i(cx / cells_per_unit, cy / cells_per_unit))
 			if cost < 0.0:
 				astar.set_point_solid(cell, true)
-				continue
-			var centre := _cell_centre(cell)
-			for circle in circles:
-				if centre.distance_to(circle) < clearance:
-					astar.set_point_solid(cell, true)
-					break
-			if not astar.is_point_solid(cell):
+			else:
 				astar.set_point_weight_scale(cell, cost / _min_cost)
 	return astar
+
+
+## The free cells whose centre is within object_radius plus half a cell of an obstacle, so that a step between two other
+## cell centres never touches an obstacle circle.
+func _cells_near(circles: PackedVector2Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var clearance := object_radius + 0.5 / cells_per_unit
+	for circle in circles:
+		var first := _cell_of(circle - Vector2.ONE * clearance)
+		var last := _cell_of(circle + Vector2.ONE * clearance)
+		for cy in range(first.y, last.y + 1):
+			for cx in range(first.x, last.x + 1):
+				var cell := Vector2i(cx, cy)
+				if _cell_centre(cell).distance_to(circle) < clearance and not _astar.is_point_solid(cell):
+					cells.append(cell)
+	return cells
 
 
 func _cell_of(point: Vector2) -> Vector2i:
