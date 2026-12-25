@@ -80,7 +80,7 @@ static func passive_lines(type: UnitTypeData) -> PackedStringArray:
 
 
 ## The spells of an enemy commander with what they do at its MAG, one text each:
-## "Fire Bolt (2 casts): Deal 26 fire damage to an enemy." In battle, "(1 of 2 casts left)".
+## "Fire Bolt (2 casts): Deal 26 fire damage to one of your units." In battle, "(1 of 2 casts left)".
 static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bool) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
@@ -92,16 +92,27 @@ static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bo
 	return lines
 
 
+## The names of an enemy commander's passives and of its spells with the casts left, for the unit panel.
+static func commander_brief(commander: StackState) -> String:
+	var passives: PackedStringArray = []
+	for passive in commander.type.get_specials():
+		passives.append(passive.display_name)
+	var spells: PackedStringArray = []
+	for spell: AbilityData in commander.type.abilities:
+		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
+	return "Passives: %s\nSpells left: %s" % [", ".join(passives), ", ".join(spells)]
+
+
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.special == null else "%s\n%s" % [first_line, _wrap(special_line(type))]
+	return first_line if type.special == null else "%s\n%s" % [first_line, wrap(special_line(type))]
 
 
 ## Tooltips do not wrap by themselves.
-static func _wrap(text: String) -> String:
+static func wrap(text: String, width := TOOLTIP_WIDTH) -> String:
 	var lines: PackedStringArray = [""]
 	for word in text.split(" "):
-		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= TOOLTIP_WIDTH:
+		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= width:
 			lines.append("")
 		lines[-1] += word if lines[-1].is_empty() else " " + word
 	return "\n".join(lines)

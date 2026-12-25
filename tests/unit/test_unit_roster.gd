@@ -15,6 +15,7 @@ const FIELDS := ["kind", "tier", "size", "hp", "atk", "def", "dmg_min", "dmg_max
 const C := Ids.UNIT_KIND_CREATURE
 const H := Ids.UNIT_KIND_CHAMPION
 const K := Ids.UNIT_KIND_COMMANDER
+const E := Ids.UNIT_KIND_ENEMY_COMMANDER
 const PHY := Ids.DAMAGE_PHYSICAL
 const FIRE := Ids.DAMAGE_FIRE
 const LIGHT := Ids.DAMAGE_LIGHTNING
@@ -45,8 +46,21 @@ const ROSTER := {
 	&"skeleton": [C, 1, 1, 11, 5, 6, 2, 3, 7, 3, 1, 0, PHY, [], 40, 0, 0, [], &"melee"],
 	&"wolf": [C, 1, 1, 9, 7, 3, 3, 5, 12, 5, 1, 0, PHY, [&"split"], 40, 0, 0, [], &"melee"],
 	&"cultist": [C, 1, 1, 8, 4, 3, 2, 3, 8, 3, 4, 8, FIRE, [], 45, 0, 0, [], &"ranged"],
-	# M17-T2: the castle's boss (4c.5.1), size 2; never sold [PLACEHOLDER numbers].
-	&"castle_lord": [C, 5, 2, 240, 20, 18, 30, 45, 9, 4, 1, 0, PHY, [], 2000, 0, 0, [], &"melee"],
+	# 4k enemy commanders: count 1, never sold [PLACEHOLDER numbers]. Lord Corvane is the castle's boss (4c.5.1).
+	&"goblin_chief": [E, 2, 1, 120, 7, 6, 10, 16, 10, 5, 1, 0, PHY, [], 300, 0, 2,
+		[&"weaken", &"battle_hymn"], &"melee"],
+	&"bone_caller": [E, 3, 1, 150, 8, 8, 12, 18, 8, 4, 6, 8, FIRE, [], 500, 0, 4,
+		[&"greater_mend", &"dread"], &"ranged"],
+	&"red_captain": [E, 3, 1, 220, 12, 12, 18, 26, 9, 4, 1, 0, PHY, [], 700, 0, 4,
+		[&"rain_of_arrows", &"shield_chant"], &"melee"],
+	&"storm_caller": [E, 3, 1, 170, 10, 8, 14, 22, 10, 4, 6, 8, LIGHT, [], 700, 0, 4,
+		[&"chain_lightning", &"slow"], &"ranged"],
+	&"red_magister": [E, 4, 1, 200, 13, 9, 20, 30, 9, 4, 6, 8, FIRE, [], 1000, 0, 8,
+		[&"fire_bolt", &"sunder", &"dread"], &"ranged"],
+	&"griffin_marshal": [E, 4, 1, 260, 15, 13, 24, 34, 11, 6, 1, 0, PHY, [], 1000, 0, 5,
+		[&"forced_march", &"battle_hymn", &"rain_of_arrows"], &"melee"],
+	&"castle_lord": [E, 5, 2, 240, 20, 18, 30, 45, 9, 4, 1, 0, PHY, [], 2000, 0, 10,
+		[&"fire_bolt", &"dread", &"shield_chant"], &"melee"],
 	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, ATK 4, DEF 4, DMG 4-8, INI 9, MOV 5.
 	&"commander": [K, 1, 2, 250, 4, 4, 4, 8, 9, 5, 1, 0, PHY, [], 0, 0, 0, [], &""],
 }
@@ -69,6 +83,9 @@ const RESISTANCES := {
 	&"skeleton": {&"fire": 1.5, &"ice": 0.5},
 	&"wolf": {&"ice": 0.5, &"fire": 1.5},
 	&"castle_lord": {&"fire": 0.5},
+	&"bone_caller": {&"ice": 0.5, &"lightning": 1.5},
+	&"storm_caller": {&"lightning": 0.5},
+	&"red_magister": {&"fire": 0.5, &"ice": 1.5},
 	&"cultist": {&"fire": 0.5, &"lightning": 1.5},
 }
 
@@ -78,6 +95,7 @@ const STEALTH := {
 	&"shaman": 35, &"acolyte": 35, &"swordsman": 30, &"commander": 30, &"battle_mage": 30, &"storm_shaman": 30,
 	&"knight": 15, &"cave_bear": 20, &"hydra": 5, &"dragon": 5,
 	&"goblin": 50, &"wolf": 60, &"skeleton": 25, &"cultist": 40, &"castle_lord": 10,
+	&"goblin_chief": 40, &"bone_caller": 25, &"red_captain": 15, &"storm_caller": 25, &"red_magister": 25, &"griffin_marshal": 15,
 }
 
 const DISPLAY_NAMES := {
@@ -86,6 +104,7 @@ const DISPLAY_NAMES := {
 	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Bastian", &"archer": "Wren",
 	&"mage": "Iria", &"cleric": "Odell", &"rogue": "Pim", &"shaman": "Oru", &"goblin": "Goblin",
 	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Leo", &"castle_lord": "Lord Corvane",
+	&"goblin_chief": "Goblin Chief", &"bone_caller": "Bone Caller", &"red_captain": "Red Captain", &"storm_caller": "Storm Caller", &"red_magister": "Red Magister", &"griffin_marshal": "Griffin Marshal",
 }
 
 
@@ -106,7 +125,7 @@ func _ids_of_kind(catalog: DataCatalog, kind: StringName) -> Array[StringName]:
 func test_every_unit_file_loads_with_no_errors():
 	var catalog := _catalog()
 	assert_eq(catalog.errors.size(), 0, "load errors: %s" % "; ".join(catalog.errors))
-	assert_eq(catalog.size(), ROSTER.size(), "data/units should hold exactly the 22 roster files")
+	assert_eq(catalog.size(), ROSTER.size(), "data/units should hold exactly the roster files")
 	for id: StringName in ROSTER:
 		assert_true(catalog.has_id(id), "data/units/%s.tres is missing" % id)
 
@@ -114,7 +133,8 @@ func test_every_unit_file_loads_with_no_errors():
 func test_roster_counts_by_kind():
 	var catalog := _catalog()
 	var creatures := _ids_of_kind(catalog, C)
-	assert_eq(creatures.size(), 15, "10 roster types + 4 converted enemies + the castle lord")
+	assert_eq(creatures.size(), 14, "10 roster types + 4 converted enemies")
+	assert_eq(_ids_of_kind(catalog, E).size(), 7)
 	assert_eq(_ids_of_kind(catalog, H),
 		[&"archer", &"cleric", &"knight", &"mage", &"rogue", &"shaman"] as Array[StringName])
 	assert_eq(_ids_of_kind(catalog, K), [&"commander"] as Array[StringName])
@@ -154,8 +174,8 @@ func test_ranged_units_and_shots_follow_the_table():
 	for id in catalog.get_ids():
 		if (catalog.get_by_id(id) as UnitTypeData).is_ranged():
 			ranged.append(id)
-	assert_eq(ranged, [&"archer", &"battle_mage", &"bowman", &"cultist", &"mage", &"shaman", &"storm_shaman"]
-		as Array[StringName])
+	assert_eq(ranged, [&"archer", &"battle_mage", &"bone_caller", &"bowman", &"cultist", &"mage", &"red_magister", &"shaman",
+		&"storm_caller", &"storm_shaman"] as Array[StringName])
 
 
 func test_commander_is_more_robust_than_any_creature():

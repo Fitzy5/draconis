@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"fire_bolt"
 display_name = "Fire Bolt"
-description = "Deal {amount} fire damage to an enemy."
+description = "Deal {amount} fire damage to one of your units."
 effect = &"damage"
 target = &"enemy"
 amount = 10

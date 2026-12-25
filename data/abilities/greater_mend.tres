@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"greater_mend"
 display_name = "Greater Mend"
-description = "Heal an ally for {amount} HP. Brings back creatures lost in this battle."
+description = "Heal one of its units for {amount} HP. Brings back creatures lost in this battle."
 effect = &"heal"
 target = &"ally"
 amount = 40

@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"shield_chant"
 display_name = "Shield Chant"
-description = "Raise all allies' defense by 80% for 2 of their turns."
+description = "Raise its whole army's defense by {amount}% for 2 of their turns."
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 80

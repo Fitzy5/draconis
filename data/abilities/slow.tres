@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"slow"
 display_name = "Slow"
-description = "-4 INI to an enemy for 3 of its turns."
+description = "-{amount} INI to one of your units for 3 of its turns."
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4

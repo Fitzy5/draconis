@@ -17,6 +17,7 @@ extends CanvasLayer
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
 const BANNER_SECONDS := 2.0 ## How long a region's name stays before it fades.
 const BANNER_FADE := 0.6
+const LEADER_WIDTH := 64 ## Characters in one line of the tooltip about an enemy commander.
 const TOOLTIP_OFFSET := Vector2(18.0, 18.0) ## From the mouse to the tooltip's corner.
 const THREAT_NAMES: Dictionary[StringName, String] = {
 	PowerRating.THREAT_WEAK: "Weak", PowerRating.THREAT_EVEN: "Even",
@@ -338,8 +339,9 @@ static func describe_leader(enemy_ids: Array[StringName], content: Content) -> S
 		if type == null or type.kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
 			continue
 		lines.append("Led by: %s" % type.display_name)
-		lines.append_array(UnitSheet.passive_lines(type))
-		lines.append_array(UnitSheet.spell_lines(StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1), content.rules, false))
+		var leader := StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1)
+		for line in UnitSheet.passive_lines(type) + UnitSheet.spell_lines(leader, content.rules, false):
+			lines.append(UnitSheet.wrap(line, LEADER_WIDTH))
 	return "\n".join(lines)
 
 

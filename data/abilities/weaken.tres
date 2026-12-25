@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"weaken"
 display_name = "Weaken"
-description = "Lower an enemy's attack by 40% for 3 of its turns."
+description = "Lower the attack of one of your units by {amount}% for 3 of its turns."
 effect = &"modify_stat"
 target = &"enemy"
 amount = -40

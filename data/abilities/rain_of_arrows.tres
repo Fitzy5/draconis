@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"rain_of_arrows"
 display_name = "Rain of Arrows"
-description = "Deal {amount} physical damage to all enemies."
+description = "Deal {amount} physical damage to all your units."
 effect = &"damage"
 target = &"all_enemies"
 amount = 5

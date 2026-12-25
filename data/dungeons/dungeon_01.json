@@ -33,7 +33,7 @@
     {"id": "ossuary_skeletons", "cell": [5, 15], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 68}, "radius": 1.6},
     {"id": "vault_guards", "cell": [16, 3], "enemies": ["skeleton", "cultist"], "army": {"skeleton": 35, "cultist": 35}, "radius": 1.6},
     {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 74}, "radius": 1.6},
-    {"id": "vault_cultists", "cell": [18, 26], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 58, "skeleton": 37}, "radius": 2.0, "boss": true}
+    {"id": "vault_cultists", "cell": [18, 26], "enemies": ["bone_caller", "cultist", "skeleton", "cultist"], "army": {"bone_caller": 1, "cultist": 33, "skeleton": 21}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

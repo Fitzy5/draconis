@@ -34,7 +34,7 @@
     {"id": "smithy_swordsmen", "cell": [16, 6], "enemies": ["swordsman", "swordsman"], "army": {"swordsman": 113}, "radius": 1.6},
     {"id": "barracks_soldiers", "cell": [34, 10], "enemies": ["swordsman", "bowman"], "army": {"swordsman": 71, "bowman": 59}, "radius": 1.6, "round": [[38, 10], [38, 14], [34, 14]]},
     {"id": "temple_mages", "cell": [22, 25], "enemies": ["battle_mage", "skeleton"], "army": {"battle_mage": 40, "skeleton": 88}, "radius": 1.6, "round": [[27, 25], [27, 28], [22, 28]]},
-    {"id": "ash_captain", "cell": [9, 27], "enemies": ["griffin", "battle_mage", "swordsman"], "army": {"griffin": 13, "battle_mage": 31, "swordsman": 57}, "radius": 2.0, "boss": true}
+    {"id": "ash_captain", "cell": [9, 27], "enemies": ["red_captain", "griffin", "battle_mage", "swordsman"], "army": {"red_captain": 1, "griffin": 11, "battle_mage": 25, "swordsman": 46}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

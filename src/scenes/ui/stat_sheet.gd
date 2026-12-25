@@ -4,6 +4,8 @@ extends FloatingPanel
 ## it, as UnitSheet words them. An enemy commander also shows its passives and its spells with the casts left. The screen that owns it calls show_unit() and refresh().
 
 const NO_EFFECTS := "No buffs or debuffs"
+const TEXT_WIDTH := 260.0
+const COMMANDER_TEXT_WIDTH := 420.0 ## An enemy commander has more to read; wider, so the sheet fits the window.
 
 var unit_id := -1 ## The unit on the sheet.
 var _battle: BattleState
@@ -51,6 +53,8 @@ func refresh() -> void:
 	spells_label.text = "\n".join(UnitSheet.spell_lines(stack, _battle.rules, true)) if leads else ""
 	for part: Control in [passives_title, spells_title, spells_label]:
 		part.visible = leads
+	for text: Control in [special_label, spells_label]:
+		text.custom_minimum_size.x = COMMANDER_TEXT_WIDTH if leads else TEXT_WIDTH
 	special_label.visible = not special_label.text.is_empty()
 	_clear(effects_box)
 	var lines := UnitSheet.effects(stack)

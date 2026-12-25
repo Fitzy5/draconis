@@ -63,10 +63,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	stats_label.text = "\n".join(lines)
 	special_label.text = UnitSheet.special_line(type)
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
-		var known := UnitSheet.passive_lines(type)
-		for spell: AbilityData in type.abilities:
-			known.append("%s: %d of %d casts left" % [spell.display_name, stack.get_uses_left(spell.id), spell.uses_per_battle])
-		special_label.text = "\n".join(known)
+		special_label.text = UnitSheet.commander_brief(stack)
 	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):

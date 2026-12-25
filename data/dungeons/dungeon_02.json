@@ -34,7 +34,7 @@
     {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 8, "cultist": 42}, "radius": 1.6},
     {"id": "smelter_shamans", "cell": [28, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 34, "storm_shaman": 12, "cultist": 22}, "radius": 1.6},
     {"id": "flooded_goblins", "cell": [31, 22], "enemies": ["goblin", "storm_shaman"], "army": {"goblin": 66, "storm_shaman": 11}, "radius": 1.6, "round": [[31, 24], [37, 24], [37, 22]]},
-    {"id": "seam_warden", "cell": [15, 24], "enemies": ["cave_bear", "battle_mage", "skeleton"], "army": {"cave_bear": 10, "battle_mage": 14, "skeleton": 30}, "radius": 2.0, "boss": true}
+    {"id": "seam_warden", "cell": [15, 24], "enemies": ["bone_caller", "cave_bear", "battle_mage", "skeleton"], "army": {"bone_caller": 1, "cave_bear": 6, "battle_mage": 8, "skeleton": 18}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

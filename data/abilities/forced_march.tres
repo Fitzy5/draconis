@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"forced_march"
 display_name = "Forced March"
-description = "+3 INI to all allies for 2 of their turns."
+description = "+{amount} INI to its whole army for 2 of their turns."
 effect = &"modify_initiative"
 target = &"all_allies"
 amount = 3
