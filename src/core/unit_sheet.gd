@@ -31,9 +31,11 @@ static func hp_line(stack: StackState) -> String:
 	return HP_SHORT % [stack.top_hp, stack.type.hp]
 
 
-## "Your creature stack", "Enemy champion", "Your commander".
+## "Your creature stack", "Allied creature stack", "Enemy champion", "Your commander".
 static func subtitle(stack: StackState) -> String:
 	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
+	if stack.faction != &"":
+		side = "Allied"
 	var kind := "creature stack" if stack.type.kind == Ids.UNIT_KIND_CREATURE else String(stack.type.kind)
 	return "%s %s" % [side, kind]
 

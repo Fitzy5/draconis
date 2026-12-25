@@ -337,7 +337,7 @@ static func _count(amount: int, one: String, many: String) -> Array:
 func _start() -> void:
 	var arena := Ids.ARENA_DUNGEON if game.location == GameState.Location.DUNGEON else Ids.ARENA_OVERWORLD
 	deployment = Deployment.create(arena, game.army, game.commander,
-		GameState.make_enemy_stacks(enemy_ids, content), content.rules)
+		GameState.make_enemy_stacks(enemy_ids, content), content.rules, game.get_allies(source_id, content))
 	if deployment == null:
 		return
 	army_panel.show_army(deployment)

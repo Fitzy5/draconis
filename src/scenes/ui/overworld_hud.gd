@@ -211,12 +211,12 @@ static func describe_goal(progress: RoadProgress, state: OverworldState) -> Stri
 	var city := Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 	match goal["goal"]:
 		RoadProgress.GOAL_LAST_STRETCH:
-			return "Last stretch %d / %d" % [goal["step"], goal["total"]]
-		RoadProgress.GOAL_CASTLE:
-			return "Take back %s" % city
+			return "The road to %s %d / %d" % [city, goal["step"], goal["total"]]
+		RoadProgress.GOAL_FOLLOW_ROAD:
+			return "Follow the road east"
 		RoadProgress.GOAL_WON:
 			return "%s is taken" % city
-	return "Reach %s" % city
+	return "Take back %s" % city
 
 
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.
@@ -285,7 +285,10 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["gives"] = "Holds the %s" % (content.gear.get_by_id(StringName(entry["gear_id"])) as GearData).display_name
 		Ids.OBJECT_RED_CASTLE:
 			info["name"] = Visuals.place_name(Ids.OBJECT_RED_CASTLE)
-			var threat := OverworldView.threat_of(EnemyArmy.ids_from(entry), content, game)
+			var allies: Array[StackState] = []
+			if game != null:
+				allies = FactionAllies.make_stacks(game.progress.factions, content)
+			var threat := OverworldView.threat_of(EnemyArmy.ids_from(entry), content, game, allies)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
 			info["gives"] = "The final battle"
