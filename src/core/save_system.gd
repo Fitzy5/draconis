@@ -3,10 +3,10 @@ extends RefCounted
 ## Turns a GameState into JSON and back. The only place that knows the save format.
 ## Files: user://saves/slot_N.json with a top-level "version" field (SAVE_VERSION).
 ## Definitions are saved by id (unit type id, card id, map id, dungeon id) and resolved through
-## Content and the data files on load. Implemented in M7-T1, version 2 in M14-T1.
+## Content and the data files on load. Implemented in M7-T1, version 2 in M14-T1, version 3 in M22-T9.
 ##
-## Format, version 2 (every field is optional; see "Missing fields" below):
-##   {"version": 2,
+## Format, version 3 (every field is optional; see "Missing fields" below):
+##   {"version": 3,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
@@ -49,10 +49,8 @@ extends RefCounted
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
-## Old saves: a version 1 file (the six-hero party, before M14-T1) is refused with OLD_SAVE_ERROR and
-## LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
-##
-## Retired: the army items of saves from 2026-12-24 (RETIRED_GEAR, commander.gear.army) are left out without an error.
+## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
+## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
 ##
 ## Corrupt files: invalid JSON, a field of the wrong type or out of range, an unknown id, a version newer
 ## than SAVE_VERSION, a map or dungeon that does not load, or objects/positions that do not fit the map
@@ -62,14 +60,9 @@ extends RefCounted
 ## Not saved: a pending battle (save_to_slot refuses while one is pending; M7-T2 disables saving in combat),
 ## battle-only unit state (modifiers, statuses, shots, ability uses, place on the grid), and read-only data (Content, layouts, maps).
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 ## Why a file with a version below SAVE_VERSION does not load, for the UI.
 const OLD_SAVE_ERROR := "this save is from an older version of the game and can no longer be loaded"
-## Items that were in the game for a day and that upgrades replaced (4g). A save that owns some loads without them.
-const RETIRED_GEAR: Array[StringName] = [
-	&"sharpened_blades", &"oak_shields", &"padded_coats", &"light_boots", &"forged_weapons", &"steel_shields",
-	&"field_kits", &"war_drum", &"long_bows", &"dragonscale_coats", &"runed_weapons", &"wind_cloaks",
-]
 const SAVE_DIR := "user://saves"
 const LOCATION_OVERWORLD := "overworld"
 const LOCATION_DUNGEON := "dungeon"
@@ -423,8 +416,6 @@ class _Reader:
 		var gear := GearState.new()
 		var owned: Array = _list(data, "owned", "commander.gear") if data.has("owned") else []
 		for value: Variant in owned:
-			if RETIRED_GEAR.has(StringName(str(value))):
-				continue
 			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
 			if not gear.add_item(item):
 				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
@@ -697,12 +688,6 @@ class _Reader:
 			for enemy_id: Variant in fields.get(EnemyArmy.KEY, {}):
 				if not _content.units.has_id(StringName(str(enemy_id))):
 					problem = "unknown enemy '%s'" % enemy_id
-		if problem == "" and object_type == Ids.OBJECT_CARD_PICKUP \
-				and not _content.cards.has_id(StringName(str(fields["card_id"]))):
-			problem = "unknown card '%s'" % fields["card_id"]
-		if problem == "" and object_type == Ids.OBJECT_GEAR_CHEST \
-				and not _content.gear.has_id(StringName(str(fields["gear_id"]))):
-			problem = "unknown gear '%s'" % fields["gear_id"]
 		if problem == "" and object_type == Ids.OBJECT_ENCOUNTER \
 				and not _content.encounters.has_id(StringName(str(fields["encounter_id"]))):
 			problem = "unknown encounter '%s'" % fields["encounter_id"]

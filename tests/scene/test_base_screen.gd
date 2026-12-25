@@ -69,7 +69,7 @@ func test_walking_to_the_base_opens_recruit_and_heals() -> void:
 
 ## The task's "Archers" are the Bowman stacks (4b.5: Bowman comes from the Archer; Archer is a champion).
 func test_buying_5_bowmen_updates_gold_stock_and_army() -> void:
-	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 300)
+	_game.overworld.resources[Ids.RESOURCE_GOLD] = 300
 	await _walk_to_base()
 	for i in 4:
 		_row_button(&"bowman", "More").pressed.emit()
@@ -84,7 +84,7 @@ func test_buying_5_bowmen_updates_gold_stock_and_army() -> void:
 
 
 func test_a_new_type_adds_a_stack_and_max_is_limited_by_gold_and_stock() -> void:
-	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 1000)
+	_game.overworld.resources[Ids.RESOURCE_GOLD] = 1000
 	await _walk_to_base()
 	assert_eq(_screen().army_grid.get_child_count(), 2)
 	_row_button(&"skirmisher", "Max").pressed.emit()

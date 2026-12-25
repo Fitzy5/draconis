@@ -1,6 +1,6 @@
 extends GutTest
-## M7-T1, version 2 in M14-T1: the save format. A played game (moved, battles won on the overworld and in a dungeon, a resource
-## pile collected, cards looted, removed and unequipped, a day ended, dice rolled) is saved and loaded, and
+## M7-T1, version 3 in M22-T9: the save format. A played game (moved, battles won on the overworld and in a dungeon,
+## an encounter reached, cards looted, removed and unequipped, a day ended, dice rolled) is saved and loaded, and
 ## every field is compared one by one. Then: missing fields load with the new-game defaults, and corrupt
 ## files return an error (never a crash, never a push_error). Files go to a test folder under user://,
 ## except one test that checks the real user://saves/slot_N.json path and removes its file afterwards.
@@ -82,13 +82,12 @@ func _win_overworld_battle(game: GameState) -> void:
 func _played_game(seed_value: int = SEED) -> GameState:
 	var game := _new_game(seed_value)
 	var world := game.overworld
-	# Collect a resource pile (it leaves the map) by walking onto it.
-	var pile := _object_of_type(game, Ids.OBJECT_RESOURCE_PILE)
-	world.place_party(world.objects[pile]["tile"] + Vector2i(1, 0) if world.is_passable(
-		world.objects[pile]["tile"] + Vector2i(1, 0)) else world.objects[pile]["tile"] + Vector2i(-1, 0))
+	# Walk onto an encounter; it stays on the map.
+	var encounter := _object_of_type(game, Ids.OBJECT_ENCOUNTER)
+	world.place_party(world.objects[encounter]["tile"] + Vector2i(1, 0) if world.is_passable(
+		world.objects[encounter]["tile"] + Vector2i(1, 0)) else world.objects[encounter]["tile"] + Vector2i(-1, 0))
 	world.stamina = 50
-	assert_true(world.move_party_to(world.get_object_pos(pile)).ok, "walked onto the pile")
-	assert_false(world.objects.has(pile), "pile collected")
+	assert_true(world.move_party_to(world.get_object_pos(encounter)).ok, "walked onto the encounter")
 	_win_overworld_battle(game)
 	assert_lt(game.army.find_stack(&"swordsman").count, 30, "the battle cost creatures")
 	# Cards: remove one (its id is never reused) and unequip another.
@@ -132,9 +131,9 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
 	world.add_resource(Ids.RESOURCE_GOLD, 180)
 	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
-	# A day passes (food eaten), then some stamina is spent and dice are rolled.
+	# A day passes, then some stamina is spent and dice are rolled.
 	assert_true(world.end_day(game.army, _content.rules).ok)
-	world.add_resource(Ids.RESOURCE_WOOD, 9)
+	world.add_resource(Ids.RESOURCE_GOLD, 9)
 	assert_true(world.move_party_to(world.party_pos + Vector2(0.37, 0.21)).ok, "off the tile centre")
 	world.stamina = 13.25
 	for i in 17:
@@ -369,11 +368,11 @@ func test_saves_to_the_real_user_saves_folder() -> void:
 	DirAccess.remove_absolute(path)
 
 
-# --- version 2 (M14-T1) ---
+# --- version 3 (M14-T1, M22-T9) ---
 
 ## The M14-T1 acceptance round trip: army, commander, level, pending offer, recruit availability and float position,
 ## through a slot file.
-func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_float_position() -> void:
+func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_float_position() -> void:
 	var game := _new_game()
 	var army := game.army
 	army.set_creature_count(&"bowman", 7)
@@ -394,7 +393,7 @@ func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_flo
 	assert_eq(SaveSystem.save_to_slot(game, 1, TEST_DIR), OK)
 
 	var text := FileAccess.get_file_as_string(SaveSystem.slot_path(1, TEST_DIR))
-	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 2.0, "SAVE_VERSION is 2")
+	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 3.0, "SAVE_VERSION is 3")
 	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
 	assert_true(result.ok, result.error)
 	assert_false(result.is_old_save)
@@ -430,6 +429,18 @@ func test_a_version_1_save_says_it_is_from_an_older_version() -> void:
 	assert_true(FileAccess.file_exists(SaveSystem.slot_path(2, TEST_DIR)), "the file is left alone")
 	# The version is checked before anything else, so a broken old save says the same.
 	result = SaveSystem.from_json("{\"version\": 1, \"army\": 5}", _content)
+	assert_true(result.is_old_save)
+	assert_eq(result.error, SaveSystem.OLD_SAVE_ERROR)
+
+
+## Version 2 is the road before the story: its map objects no longer exist (4d.2).
+func test_a_version_2_save_says_it_is_from_an_older_version() -> void:
+	var data := SaveSystem.to_dict(_new_game())
+	data["version"] = 2
+	data["overworld"]["resources"] = {"gold": 5, "food": 18, "wood": 0}
+	data["overworld"]["objects"] = [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "fire_orb"}]
+	var result := SaveSystem.from_dict(data, _content)
+	assert_false(result.ok)
 	assert_true(result.is_old_save)
 	assert_eq(result.error, SaveSystem.OLD_SAVE_ERROR)
 
@@ -577,7 +588,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	(data["commander"] as Dictionary).erase("hp")
 	(data["collection"] as Dictionary).erase("equipped")
 	(data["collection"] as Dictionary).erase("next_instance")
-	(data["overworld"]["resources"] as Dictionary).erase("wood")
+	(data["overworld"]["resources"] as Dictionary).erase("gold")
 	(data["overworld"] as Dictionary).erase("objects")
 	(data["dungeon"] as Dictionary).erase("position")
 	(data["dungeon"] as Dictionary).erase("yaw")
@@ -595,9 +606,8 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
-	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_WOOD), fresh.overworld.get_resource(Ids.RESOURCE_WOOD),
+	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), fresh.overworld.get_resource(Ids.RESOURCE_GOLD),
 		"missing resource: the new-game amount")
-	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), game.overworld.get_resource(Ids.RESOURCE_GOLD))
 	assert_eq(loaded.overworld.objects.size(), fresh.overworld.objects.size(), "missing objects: the map's")
 	assert_eq(loaded.dungeon.player_position, _layout.start_position(), "missing position: the start")
 	assert_eq(loaded.dungeon.player_yaw, _layout.start_yaw)
@@ -638,7 +648,7 @@ func _with(path: Array, value: Variant) -> Dictionary:
 
 func test_not_json_is_an_error() -> void:
 	_expect_error("", "not valid JSON")
-	_expect_error("{\"version\": 2, \"army\": [", "not valid JSON")
+	_expect_error("{\"version\": 3, \"army\": [", "not valid JSON")
 	_expect_error("this is not a save", "not valid JSON")
 	_expect_error("[1, 2, 3]", "must be a JSON object")
 	_expect_error("42", "must be a JSON object")
@@ -725,7 +735,7 @@ func test_location_and_dungeon_must_agree() -> void:
 func test_corrupt_slot_file_returns_an_error() -> void:
 	assert_eq(SaveSystem.save_to_slot(_played_game(), 1, TEST_DIR), OK)
 	var file := FileAccess.open(SaveSystem.slot_path(1, TEST_DIR), FileAccess.WRITE)
-	file.store_string("{\"version\": 2, \"army\": {\"stacks\": [{\"type\": \"swor")
+	file.store_string("{\"version\": 3, \"army\": {\"stacks\": [{\"type\": \"swor")
 	file.close()
 	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
 	assert_false(result.ok)
@@ -839,7 +849,7 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["progress", {"battles_won": -1}, "progress.battles_won"],
 			["progress", {"won": 1}, "progress.won must be true or false"],
 			["overworld", {"objects": [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "excalibur"}]},
-				"unknown gear 'excalibur'"],
+				"unknown object type 'gear_chest'"],
 			["overworld", {"objects": [{"id": 1, "type": "red_castle", "tile": [6, 36], "enemies": ["joker"]}]},
 				"unknown enemy 'joker'"],
 			["overworld", {"objects": [{"id": 1, "type": "enemy_group", "tile": [6, 36], "enemies": ["wolf"],
@@ -862,14 +872,12 @@ func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
 	assert_eq(loaded.overworld.objects[id]["encounter_id"], "goblin_toll")
 
 
-## A save from before M22-T1 has none of the new fields.
+## The fields of M22-T1 are optional like all others.
 func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	var data := SaveSystem.to_dict(_played_game())
 	(data["commander"] as Dictionary).erase("passives")
 	(data["commander"] as Dictionary).erase("upgrades")
 	(data["progress"] as Dictionary).erase("paid_days_left")
-	data["commander"]["gear"]["owned"].append("war_drum") # an army item, dropped in M25-T1
-	data["commander"]["gear"]["army"] = {"swordsman": "war_drum"}
 	(data["progress"] as Dictionary).erase("factions")
 	(data["progress"] as Dictionary).erase("seen_beats")
 	(data["overworld"] as Dictionary).erase("visited_regions")

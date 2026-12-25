@@ -8,7 +8,7 @@
 [resource]
 script = ExtResource("1_unit")
 id = &"cleric"
-display_name = "Cleric"
+display_name = "Odell"
 kind = &"champion"
 hp = 90
 atk = 8

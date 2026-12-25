@@ -11,8 +11,6 @@
 [ext_resource type="Script" path="res://src/scenes/ui/star_row.gd" id="8_stars"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/gold.svg" id="icon_gold"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/food.svg" id="icon_food"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/wood.svg" id="icon_wood"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/cards.svg" id="icon_cards"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="icon_base"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/menu.svg" id="icon_menu"]
@@ -92,32 +90,6 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
 text = "Gold 0"
-
-[node name="FoodIcon" type="TextureRect" parent="Resources/Row"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("icon_food")
-stretch_mode = 3
-
-[node name="FoodLabel" type="Label" parent="Resources/Row"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 0)
-layout_mode = 2
-text = "Food 0"
-
-[node name="WoodIcon" type="TextureRect" parent="Resources/Row"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("icon_wood")
-stretch_mode = 3
-
-[node name="WoodLabel" type="Label" parent="Resources/Row"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 0)
-layout_mode = 2
-text = "Wood 0"
 
 [node name="GoalPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true

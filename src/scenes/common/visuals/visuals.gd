@@ -39,10 +39,10 @@ static func load_from(dir: String) -> Visuals:
 	return visuals
 
 
-## The look id of an entry of OverworldState.objects, most specific first: "resource_pile_gold",
+## The look id of an entry of OverworldState.objects, most specific first:
 ## "dungeon_entrance_dungeon_02", else the object type.
 static func object_look_id(entry: Dictionary) -> StringName:
-	var detail := String(entry.get("resource", entry.get("dungeon_id", "")))
+	var detail := String(entry.get("dungeon_id", ""))
 	return StringName(entry["type"] if detail == "" else "%s_%s" % [entry["type"], detail])
 
 

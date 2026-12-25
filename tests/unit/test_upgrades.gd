@@ -65,6 +65,7 @@ func _path(path_id: StringName) -> UpgradePathData:
 func test_prices_levels_and_refusals() -> void:
 	var gold := func() -> int: return _game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_eq(_game.get_base_at_party(), -1, "upgrades are bought from afar")
+	_game.overworld.resources[Ids.RESOURCE_GOLD] = 0
 	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
 	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 10000 - gold.call())
 	for type_id: StringName in [&"knight", &"commander", &"goblin", &"nobody"]:

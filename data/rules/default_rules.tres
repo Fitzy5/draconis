@@ -42,8 +42,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 "unit": &"swordsman"
 }
 })
-battle_gold_fraction = 0.15
-food_per_stack_per_day = 1
+battle_gold_fraction = 0.20
 starter_card_count = 20
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {

@@ -6,7 +6,7 @@
 script = ExtResource("1_trait")
 id = &"guiding_light"
 display_name = "Guiding Light"
-description = "At the start of the Cleric's turn the most hurt friend within {radius} tiles heals {amount} HP."
+description = "At the start of Odell's turn the most hurt friend within {radius} tiles heals {amount} HP."
 effect = &"tend"
 amount = 18
 radius = 3

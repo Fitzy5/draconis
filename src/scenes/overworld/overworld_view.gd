@@ -26,9 +26,6 @@ signal dungeon_entrance_reached(object_id: int)
 ## The party stopped on the base (sent when the walk ends, or on a click on the base it stands on).
 ## GameManager heals there and opens the base screen (M12-T4).
 signal base_reached(object_id: int)
-## The party stopped on a gear chest or a card pedestal (sent when the walk ends, or on a click on the one it
-## stands on). GameManager takes what it holds (M17-T4).
-signal find_reached(object_id: int)
 ## The party stopped on the red castle (sent when the walk ends, or on a click on the castle it stands on).
 ## GameManager starts the final battle there when the castle is ready (M17-T5).
 signal castle_reached(object_id: int)
@@ -47,12 +44,9 @@ const BASE_DISTANCE := 7.0 ## Camera distance while the base screen is open [PLA
 
 ## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
 const PICK_SIZE: Dictionary[StringName, Vector3] = {
-	Ids.OBJECT_RESOURCE_PILE: Vector3(0.6, 0.5, 0.6),
 	Ids.OBJECT_ENEMY_GROUP: Vector3(0.7, 0.9, 0.7),
 	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
-	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
 	Ids.OBJECT_TOWN: Vector3(2.8, 1.2, 2.6),
-	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
 	Ids.OBJECT_RED_CASTLE: Vector3(4.6, 2.2, 4.8),
 	Ids.OBJECT_ENCOUNTER: Vector3(1.8, 1.1, 1.6),
 	Ids.OBJECT_LANDMARK: Vector3(1.8, 1.1, 1.6),
@@ -72,7 +66,7 @@ const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond toda
 
 var state: OverworldState
 var rules: RulesConfig
-var army := Army.new() ## Eats at End Day and sets the daily stamina. The game's army when attached to GameManager.
+var army := Army.new() ## Sets the daily stamina. The game's army when attached to GameManager.
 var commander: CommanderState ## Their passives add daily stamina. The game's commander when attached, else null.
 
 var _terrain_root: TerrainView
@@ -146,7 +140,7 @@ func show_state(new_state: OverworldState) -> void:
 	state_changed.emit()
 
 
-## Redraws the map objects (call after a pile is collected or an enemy group removed). Scenes that would look the same
+## Redraws the map objects (call after a beaten enemy group or encounter has left). Scenes that would look the same
 ## stay: building them all on every move would make the walk stutter.
 func refresh_objects() -> void:
 	var old := _object_nodes.duplicate()
@@ -364,15 +358,13 @@ func play_events(events: Array[Dictionary]) -> void:
 	var path := PackedVector2Array()
 	var reached := Signal() ## Sent with reached_id when the walk ends; null when it ends at nothing.
 	var reached_id := -1
-	var arrival_sounds: Array[StringName] = [] ## Heard when the walk ends.
+	var stopped_short := false ## Out of stamina: heard when the walk ends.
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_PARTY_MOVED:
 				path = event["path"]
-			OverworldState.EVENT_RESOURCE_COLLECTED:
-				arrival_sounds.append(StringName("pickup_%s" % event["resource"]))
 			OverworldState.EVENT_MOVE_STOPPED:
-				arrival_sounds.append(&"out_of_stamina")
+				stopped_short = true
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 				reached = enemy_group_reached
 				reached_id = event["object_id"]
@@ -388,8 +380,8 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i]),
 				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
-		for id in arrival_sounds:
-			_move_tween.finished.connect(Audio.play.bind(id))
+		if stopped_short:
+			_move_tween.finished.connect(Audio.play.bind(&"out_of_stamina"))
 		if not reached.is_null():
 			_arriving = true
 			_move_tween.finished.connect(func() -> void:
@@ -412,8 +404,6 @@ func arrival_signal(object_type: StringName) -> Signal:
 			return dungeon_entrance_reached
 		Ids.OBJECT_TOWN:
 			return base_reached
-		Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP:
-			return find_reached
 		Ids.OBJECT_RED_CASTLE:
 			return castle_reached
 	return Signal()
@@ -441,7 +431,7 @@ func is_arriving() -> bool:
 	return _arriving
 
 
-## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
+## Ends the day (new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
 func end_day() -> ActionResult:
 	var result := state.end_day(army, rules, commander)
 	if result.ok:
