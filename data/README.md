@@ -45,7 +45,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `kind` | StringName | `creature`, `champion` or `commander` (`Ids.UNIT_KINDS`) | listed |
+| `kind` | StringName | `creature`, `champion`, `commander` or `enemy_commander` (`Ids.UNIT_KINDS`) | listed |
 | `hp` | int | HP of one creature | at least 1 |
 | `atk` / `def` | int | attack / defense skill | 0 or more |
 | `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
@@ -56,7 +56,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
 | `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
-| `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
+| `mag` | int | champions: replaces SP for their slotted cards; enemy commanders: the power of their spells | 0 or more; 0 for the others |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
 | `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
@@ -121,6 +121,28 @@ entries, each count at least 1) and `starter_champions` (champion ids, no repeat
 `starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
 also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
 and that every starter card exists.
+
+### Enemy commanders (M29-T1, ROADMAP 4k)
+
+A unit of kind `enemy_commander` leads an enemy army: put it in the `army` of a map object or a dungeon encounter with a
+count of 1. It has two actions a turn, casts one spell a turn and stays behind its army while that lives (`BattleAI`).
+
+- `abilities` are its spells, 1 to 3. `uses_per_battle` is how often it casts each one. `per_creature` stays 0: the size is
+  `amount + per_sp x mag`, without the `ability_sp_cap` of champions. `{amount}` in the description is filled in with that.
+- `special` and `passives` are its passives, 1 to 3 together, all of them `TraitData`. An aura with `radius = 99` reaches the
+  whole field. Only auras may be there twice with the same effect.
+- `gold_cost` is what beating it is worth (gold from victories); `weekly_growth` is 0.
+- The spells are named after the cards they repeat, so they share their id and their `SpellLook`.
+
+| File | Leads | Spells (casts) | Passives |
+|---|---|---|---|
+| `goblin_chief` | G1 | Weaken (2), Battle Hymn (1) | Cruel Laughter |
+| `bone_caller` | Old Crypt, `dungeon_02` | Greater Mend (2), Dread (1) | Grave Chill, Dark Mending |
+| `red_captain` | G2, L1, `burnt_town` | Rain of Arrows (2), Shield Chant (1) | Drilled Ranks, Ever Watchful |
+| `storm_caller` | G3, `sunken_town` | Chain Lightning (2), Slow (2) | Leaden Sky, Storm Skin |
+| `red_magister` | L3, `hollow_tower` | Fire Bolt (2), Sunder (2), Dread (1) | Burning Zeal, Spreading Fire |
+| `griffin_marshal` | L2, L4 | Forced March (1), Battle Hymn (1), Rain of Arrows (2) | Eyes Above, Running Start |
+| `castle_lord` | Veyra | Fire Bolt (2), Dread (1), Shield Chant (1) | Red Command, Walls of Veyra, Ever Watchful |
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 

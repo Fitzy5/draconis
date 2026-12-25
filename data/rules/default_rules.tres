@@ -11,7 +11,8 @@ defend_multiplier = 1.5
 actions_per_turn = Dictionary[StringName, int]({
 &"champion": 2,
 &"commander": 2,
-&"creature": 1
+&"creature": 1,
+&"enemy_commander": 2
 })
 timeline_scale = 1000.0
 deploy_slots_overworld = 5

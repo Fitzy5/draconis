@@ -214,10 +214,11 @@ static func _timeline_after(battle: BattleState, card: CardData, power: int, tar
 ## X of an ability used by this stack now (4b.4.7), negative for a debuff.
 ## Stack ability (per_creature above 0): per_creature * living creatures. Champion ability (per_creature 0):
 ## the card formula with the champion's MAG as SP. Either way at most the matching card's value with
-## SP = ability_sp_cap.
+## SP = ability_sp_cap. A spell of an enemy commander (4k) is the card formula with its whole MAG.
 static func ability_amount(ability: AbilityData, stack: StackState, rules: RulesConfig) -> int:
 	if ability.per_creature == 0:
-		return scaled_amount(ability, mini(stack.type.mag, rules.ability_sp_cap))
+		var is_spell := stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER
+		return scaled_amount(ability, stack.type.mag if is_spell else mini(stack.type.mag, rules.ability_sp_cap))
 	var cap := scaled_amount(ability, rules.ability_sp_cap)
 	return signi(cap) * mini(ability.per_creature * stack.count, absi(cap))
 

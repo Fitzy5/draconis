@@ -1,13 +1,20 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
-[ext_resource type="Resource" path="res://data/traits/red_command.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Resource" path="res://data/abilities/fire_bolt.tres" id="4_fire_bolt"]
+[ext_resource type="Resource" path="res://data/abilities/dread.tres" id="4_dread"]
+[ext_resource type="Resource" path="res://data/abilities/shield_chant.tres" id="4_shield_chant"]
+[ext_resource type="Resource" path="res://data/traits/red_command.tres" id="9_red_command"]
+[ext_resource type="Resource" path="res://data/traits/walls_of_veyra.tres" id="9_walls_of_veyra"]
+[ext_resource type="Resource" path="res://data/traits/ever_watchful.tres" id="9_ever_watchful"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"castle_lord"
 display_name = "Lord Corvane"
-kind = &"creature"
+kind = &"enemy_commander"
 hp = 240
 atk = 20
 def = 18
@@ -20,14 +27,16 @@ attack_range = 1
 shots = 0
 size = 2
 damage_type = &"physical"
-mag = 0
-special = ExtResource("9_special")
+mag = 10
+special = ExtResource("9_red_command")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_walls_of_veyra"), ExtResource("9_ever_watchful")])
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5
 })
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_fire_bolt"), ExtResource("4_dread"), ExtResource("4_shield_chant")])
 ai_profile = &"melee"
 tier = 5
-power_factor = 1.7
+power_factor = 2.5
 gold_cost = 2000
 weekly_growth = 0
 portrait = "res://art/portraits/castle_lord.png"

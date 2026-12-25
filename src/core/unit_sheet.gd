@@ -36,8 +36,12 @@ static func subtitle(stack: StackState) -> String:
 	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
 	if stack.faction != &"":
 		side = "Allied"
-	var kind := "creature stack" if stack.type.kind == Ids.UNIT_KIND_CREATURE else String(stack.type.kind)
-	return "%s %s" % [side, kind]
+	match stack.type.kind:
+		Ids.UNIT_KIND_CREATURE:
+			return "%s creature stack" % side
+		Ids.UNIT_KIND_ENEMY_COMMANDER:
+			return "%s commander" % side
+	return "%s %s" % [side, stack.type.kind]
 
 
 ## What the active unit can still do in its turn: "2 actions + free attack", "Free attack left", "1 action left".
@@ -67,16 +71,48 @@ static func special_line(type: UnitTypeData) -> String:
 	return "" if type.special == null else "%s: %s" % [type.special.display_name, type.special.get_text()]
 
 
+## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +2 DEF while it lives."
+static func passive_lines(type: UnitTypeData) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for passive in type.get_specials():
+		lines.append("%s: %s" % [passive.display_name, passive.get_text()])
+	return lines
+
+
+## The spells of an enemy commander with what they do at its MAG, one text each:
+## "Fire Bolt (2 casts): Deal 26 fire damage to one of your units." In battle, "(1 of 2 casts left)".
+static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bool) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for spell: AbilityData in commander.type.abilities:
+		var casts := "%d cast%s" % [spell.uses_per_battle, "" if spell.uses_per_battle == 1 else "s"]
+		if in_battle:
+			casts = "%d of %s left" % [commander.get_uses_left(spell.id), casts]
+		var amount := absi(BattleCards.ability_amount(spell, commander, rules))
+		lines.append("%s (%s): %s" % [spell.display_name, casts, spell.description.format({"amount": amount})])
+	return lines
+
+
+## The names of an enemy commander's passives and of its spells with the casts left, for the unit panel.
+static func commander_brief(commander: StackState) -> String:
+	var passives: PackedStringArray = []
+	for passive in commander.type.get_specials():
+		passives.append(passive.display_name)
+	var spells: PackedStringArray = []
+	for spell: AbilityData in commander.type.abilities:
+		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
+	return "Passives: %s\nSpells left: %s" % [", ".join(passives), ", ".join(spells)]
+
+
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.special == null else "%s\n%s" % [first_line, _wrap(special_line(type))]
+	return first_line if type.special == null else "%s\n%s" % [first_line, break_lines(special_line(type))]
 
 
 ## Tooltips do not wrap by themselves.
-static func _wrap(text: String) -> String:
+static func break_lines(text: String, width := TOOLTIP_WIDTH) -> String:
 	var lines: PackedStringArray = [""]
 	for word in text.split(" "):
-		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= TOOLTIP_WIDTH:
+		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= width:
 			lines.append("")
 		lines[-1] += word if lines[-1].is_empty() else " " + word
 	return "\n".join(lines)
@@ -105,6 +141,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
 		result.append(_row("Magic", str(type.mag)))
+	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		result.append(_row("Spell power", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_COMMANDER and battle.commander != null:
 		result.append(_row("Level", str(battle.commander.level)))
 		result.append(_row("Spell power", str(battle.commander.get_spell_power())))
@@ -124,6 +162,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		resistances.append("%s %d%%" % [damage_type, roundi(type.resistances[damage_type] * 100.0)])
 	if not resistances.is_empty():
 		result.append(_row("Damage taken", ", ".join(resistances)))
+	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		return result # its spells have their own part of the sheet
 	for ability: AbilityData in type.abilities:
 		result.append(_row(ability.display_name,
 			"%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))

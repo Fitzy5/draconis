@@ -16,6 +16,16 @@ to make up for it: the walk to Veyra costs 12.0 days by the forest and 11.8 by t
 with the refit power rating too: 87% won (forest 83%, marsh 90%), Veyra on day 44.3. That is above the target below, as were
 the 75% of the power refit; no number was changed.
 
+## Enemy commanders (M29-T1, 2026-12-25)
+
+The guards, the bosses of the big places and Veyra got a commander with spells and passives; the rest of each army shrank by the
+power of its commander, so the power of every army is as before. Seeds 1 to 60 won 65%, 60% on the forest route and 70% on the marsh
+route (77% on the same seeds just before): within the target of 40 to 70%, so nothing else was changed. Most lost runs end at Veyra or L4.
+
+Their `power_factor` comes from 1,000 battles against random armies led by one (`tools/measure_power.gd --commanders=1.0`), with
+every other number kept: 1.2 for the Goblin Chief up to 3.0 for the Griffin Marshal. On those battles the odds shown are up to about
+14 points too kind to the player near even, and within 3 points above 80% and below 20%.
+
 ## Result
 
 | Goal | Result |

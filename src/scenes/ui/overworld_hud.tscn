@@ -276,6 +276,11 @@ theme_type_variation = &"PanelTitle"
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="TooltipLeader" type="Label" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
 [node name="TooltipMarch" type="Label" parent="Tooltip/Lines"]
 unique_name_in_owner = true
 layout_mode = 2

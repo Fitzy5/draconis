@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Resource" path="res://data/abilities/forced_march.tres" id="4_forced_march"]
+[ext_resource type="Resource" path="res://data/abilities/battle_hymn.tres" id="4_battle_hymn"]
+[ext_resource type="Resource" path="res://data/abilities/rain_of_arrows.tres" id="4_rain_of_arrows"]
+[ext_resource type="Resource" path="res://data/traits/eyes_above.tres" id="9_eyes_above"]
+[ext_resource type="Resource" path="res://data/traits/running_start.tres" id="9_running_start"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"griffin_marshal"
+display_name = "Griffin Marshal"
+kind = &"enemy_commander"
+hp = 260
+atk = 15
+def = 13
+dmg_min = 24
+dmg_max = 34
+ini = 11
+mov = 6
+stealth = 15
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 5
+special = ExtResource("9_eyes_above")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_running_start")])
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_forced_march"), ExtResource("4_battle_hymn"), ExtResource("4_rain_of_arrows")])
+ai_profile = &"melee"
+tier = 4
+power_factor = 3.0
+gold_cost = 1000
+weekly_growth = 0
+portrait = "res://art/portraits/griffin_marshal.png"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"battle_hymn"
+display_name = "Battle Hymn"
+description = "Its whole army deals {amount}% more damage for 2 of their turns."
+effect = &"damage_pct"
+target = &"all_allies"
+amount = 20
+duration_turns = 2
+uses_per_battle = 1

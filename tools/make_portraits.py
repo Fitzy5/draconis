@@ -3,7 +3,7 @@
 
 One square PNG per file in data/units, plus generic.png, the fallback for a unit without one. Each is drawn at 32x32 in
 the palette's colors, with the head or hat and the one glowing part of the unit's model, and enlarged to 256x256.
-Champions and the commander have gold corners.
+Champions and commanders have gold corners.
 
 An existing PNG is left alone, so real art can replace any file. Use --force to redraw everything.
 Usage: python3 tools/make_portraits.py [--force]
@@ -196,6 +196,40 @@ def castle_lord(c):
     c.both(c.poly, [(4, 25), (6, 19), (10, 25)], "stone_red")
 
 
+def goblin_chief(c):
+    goblin(c)
+    c.poly([(8, 9), (7, 3), (11, 6), (15, 2), (16, 2), (20, 6), (24, 3), (23, 9)], "gold")
+    c.both(c.line, [(5, 24), (10, 22)], "leaf_red")
+
+
+def bone_caller(c):
+    shoulders(c, "cloth_dark", "gold")
+    hood(c, "bone", eyes="fire")
+    orb_staff(c, 28, "magic_fire")
+
+
+def red_captain(c):
+    shoulders(c, "stone_red", "gold")
+    helm(c, "steel_dark", "fire")
+    c.box(15, 0, 16, 5, "leaf_red")
+    sword(c, 27)
+
+
+def storm_caller(c):
+    shaman_shape(c, "stone_dark", "steel_dark", "gold")
+
+
+def red_magister(c):
+    mage_shape(c, "stone_red", "stone_red", "gold", "magic_fire", "gold")
+
+
+def griffin_marshal(c):
+    shoulders(c, "stone_red", "gold")
+    helm(c, "steel", "glow_eyes")
+    c.both(c.poly, [(9, 10), (2, 8), (3, 1), (9, 6)], "straw")  # wings on the helmet
+    sword(c, 27, "glow_eyes")
+
+
 def cultist(c):
     shoulders(c, "cloth_dark")
     hood(c, "leaf_red", eyes="fire")
@@ -304,19 +338,22 @@ PICTURES = {
     "storm_shaman": (storm_shaman, "magic_lightning"), "shaman": (shaman, "magic_lightning"),
     "castle_lord": (castle_lord, "ember"), "cultist": (cultist, "ember"), "goblin": (goblin, "goblin_skin"),
     "skeleton": (skeleton, "magic_frost"), "wolf": (wolf, "steel"), "cave_bear": (cave_bear, "wood"),
-    "griffin": (griffin, "straw"), "hydra": (hydra, "hide"), "dragon": (dragon, "ember"), "generic": (generic, "stone"),
+    "griffin": (griffin, "straw"), "hydra": (hydra, "hide"), "dragon": (dragon, "ember"),
+    "goblin_chief": (goblin_chief, "gold"), "bone_caller": (bone_caller, "ember"), "red_captain": (red_captain, "ember"),
+    "storm_caller": (storm_caller, "magic_lightning"), "red_magister": (red_magister, "magic_fire"),
+    "griffin_marshal": (griffin_marshal, "straw"), "generic": (generic, "stone"),
 }
 
 
 def read_units():
-    """id -> whether it is a champion or the commander, for every unit file."""
+    """id -> whether it is a champion or a commander, for every unit file."""
     units = {}
     for path in sorted(UNIT_DIR.glob("*.tres")):
         text = path.read_text(encoding="utf-8")
         unit_id = re.search(r'^id = &"(\w+)"', text, re.M)
         if unit_id is None:
             raise SystemExit(f"{path}: no id")
-        units[unit_id[1]] = re.search(r'^kind = &"(champion|commander)"', text, re.M) is not None
+        units[unit_id[1]] = re.search(r'^kind = &"(champion|commander|enemy_commander)"', text, re.M) is not None
     return units
 
 

@@ -259,6 +259,11 @@ func _end_step() -> void:
 		field.clear_projectiles()
 
 
+## The trait a trait_used event is about.
+func _special_of(event: Dictionary) -> TraitData:
+	return state.stacks[event["unit_id"]].type.get_special(event["trait_id"])
+
+
 ## Stall is no status: its marker lands with the spell and goes at the target's next turn.
 func _mark_delayed(event: Dictionary) -> void:
 	var effect := _effect_of(event)
@@ -270,9 +275,9 @@ func _mark_delayed(event: Dictionary) -> void:
 func _show_result(kind: StringName, event: Dictionary) -> void:
 	match event["type"]:
 		BattleState.EVENT_TRAIT_USED:
-			_look_id = LOOK_OF_TRAIT_STATUS.get(state.stacks[event["unit_id"]].type.special.stat, &"")
+			_look_id = LOOK_OF_TRAIT_STATUS.get(_special_of(event).stat, &"")
 			if not quiet and field.animate:
-				field.play_trait(state.stacks[event["unit_id"]].type.special)
+				field.play_trait(_special_of(event))
 		BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_ABILITY_USED:
 			_look_id = event.get("card_id", event.get("ability_id", &""))
 		BattleState.EVENT_DEFENDED:
@@ -323,7 +328,7 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
 		field.show_creatures(event["unit_id"], -event["killed"])
 	if event["type"] == BattleState.EVENT_TRAIT_USED:
-		field.show_floating_text(event["unit_id"], state.stacks[event["unit_id"]].type.special.display_name,
+		field.show_floating_text(event["unit_id"], _special_of(event).display_name,
 			BattleGridView.BADGE_COLOR, BattleGridView.CREATURES_FONT_SIZE, 1.2)
 	match kind:
 		BattleTiming.RETALIATION:

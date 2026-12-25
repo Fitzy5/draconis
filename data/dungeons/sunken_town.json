@@ -34,7 +34,7 @@
     {"id": "market_goblins", "cell": [31, 22], "enemies": ["goblin", "goblin", "wolf"], "army": {"goblin": 56, "wolf": 17}, "radius": 1.6, "round": [[37, 22], [37, 27], [31, 27]]},
     {"id": "church_cultists", "cell": [32, 9], "enemies": ["cultist", "storm_shaman"], "army": {"cultist": 54, "storm_shaman": 11}, "radius": 1.6, "round": [[37, 9], [37, 13], [32, 13]]},
     {"id": "street_skirmishers", "cell": [17, 10], "enemies": ["skirmisher", "skirmisher"], "army": {"skirmisher": 60}, "radius": 1.6, "round": [[25, 10]]},
-    {"id": "drowned_mayor", "cell": [7, 13], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"storm_shaman": 13, "skeleton": 44, "cultist": 24}, "radius": 2.0, "boss": true}
+    {"id": "drowned_mayor", "cell": [7, 13], "enemies": ["storm_caller", "storm_shaman", "skeleton", "cultist"], "army": {"storm_caller": 1, "storm_shaman": 7, "skeleton": 24, "cultist": 13}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

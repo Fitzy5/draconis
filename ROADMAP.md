@@ -2333,6 +2333,32 @@ T2 and T4 both change `game_state.gd` and `save_system.gd`: keep the changes in 
 
 ---
 
+## 4k. Enemy commanders (M29)
+
+Asked for by camilo on 2026-12-25: "I want enemy commanders with a limited amount of spells and passives that are visible on inspect."
+
+- An enemy commander is a unit of its own kind (`enemy_commander`): one person, on the field with its army, two actions a turn.
+- **Spells:** at most 3, each with a fixed number of casts per battle, one cast a turn, no energy. They are abilities whose size comes from
+  the commander's MAG. **Passives:** at most 3, counting its special trait; most of them reach the whole army.
+- A commander stays behind its army: it only attacks when it gains more than it loses, and advances when it is alone.
+  When it falls, its passives and spells are gone; the rest of its army fights on.
+- **Inspecting:** in battle, pointing at it shows its passives and spells with the casts left, and the stat sheet (Alt + right click)
+  has their full text and numbers. On the map, pointing at the group shows who leads it and what they know.
+- Who has one: the seven guards of the passes, the bosses of the big places and Veyra (Lord Corvane). Names are titles, so one type can lead
+  more than one army. Saved games keep the armies they were made with.
+- Not part of this: hiding a commander's spells behind an intel resource (see `IDEAS.md`).
+
+#### M29: Enemy commanders
+
+- **M29-T1: Enemy commanders with spells and passives**
+  - Files: `src/core/` (`ids`, `unit_type_data`, `trait_rules`, `battle_state`, `battle_cards`, `battle_ai`, `unit_sheet`), `data/units/`, `data/abilities/`,
+    `data/traits/`, `data/maps/overworld_03.json` through `tools/make_overworld.py`, `data/dungeons/`, stat sheet, unit panel, map tooltip
+  - Acceptance: the armies above have a commander that casts its spells, never more often than it may; its passives work and end when it
+    falls; both can be read in battle and on the map. Win rate of simulated runs stays near what it was. At most 5 new tests, one screenshot.
+  - Model: **Opus 5.6 / high**. Deps: hex battles (PR #163), power rating (PR #164).
+
+---
+
 ## 5. Later (not in the skeleton)
 
 Final (custom) sound and music, custom art, town and shop, card rewards and deck building,

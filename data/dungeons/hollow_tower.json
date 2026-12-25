@@ -33,7 +33,7 @@
     {"id": "armoury_bowmen", "cell": [5, 14], "enemies": ["bowman", "skirmisher"], "army": {"bowman": 41, "skirmisher": 20}, "radius": 1.6, "round": [[9, 14], [9, 17], [5, 17]]},
     {"id": "barracks_swordsmen", "cell": [34, 18], "enemies": ["swordsman", "swordsman"], "army": {"swordsman": 53}, "radius": 1.6},
     {"id": "observatory_mages", "cell": [17, 2], "enemies": ["battle_mage", "bowman"], "army": {"battle_mage": 22, "bowman": 29}, "radius": 1.6, "round": [[23, 2], [23, 4], [17, 4]]},
-    {"id": "tower_keeper", "cell": [20, 12], "enemies": ["griffin", "battle_mage", "skirmisher"], "army": {"griffin": 7, "battle_mage": 11, "skirmisher": 23}, "radius": 2.0, "boss": true}
+    {"id": "tower_keeper", "cell": [20, 12], "enemies": ["red_magister", "griffin", "battle_mage", "skirmisher"], "army": {"red_magister": 1, "griffin": 3, "battle_mage": 4, "skirmisher": 9}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

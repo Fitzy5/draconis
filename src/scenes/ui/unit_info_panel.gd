@@ -62,6 +62,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	stats_label.text = "\n".join(lines)
 	special_label.text = UnitSheet.special_line(type)
+	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		special_label.text = UnitSheet.commander_brief(stack)
 	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):
