@@ -1104,6 +1104,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
 
 - The last fight of each dungeon is a **boss**. Beating it gives a rare card (no gear since 2026-12-24, see 4d.5), and marks the
   dungeon cleared for good (today a second visit starts it fresh; a cleared one stays empty).
+- **Changed by 4j.4** (2026-12-25): the spell is in a treasure room, and solved puzzles are kept.
 - Dungeons are optional: their loot makes the end easier, but the castle needs no key.
 - Once the last guard (L4) is beaten, visiting the castle starts the final battle.
 - The final battle is a **normal battle** with the normal overworld rules, no walls or special siege rules (camilo,
@@ -2123,6 +2124,209 @@ Rules of the style:
   - Model: **Opus 5.6 / high**. Deps: M27-T2 to M27-T9.
 
 Side by side: T1 and T3 can start right away. After T1: T2, T4, T5, T6, T7 and T8 at the same time, since they share no files.
+
+---
+
+## 4j. A living overworld (M28)
+
+> Asked for by camilo on 2026-12-25: enemies that chase and go home again, with movement points shown when pointing at them; a map
+> twice the size, more populated, with less open field and enemies at the crossroads; 5 dungeons with big spells and 10 with
+> lesser ones, which can also be towns or other places; simple placeholder puzzles; a meter that fills near enemies, sneaking,
+> and striking before the battle, on the map and in first person. How it works in detail below is **[PROPOSAL]**; numbers are
+> `[PLACEHOLDER]` and live in `data/rules/`, `data/units/` and the map and dungeon files.
+
+### 4j.1 The meter, sneaking and striking first
+
+- **Every enemy group has its own meter,** 0 to full, drawn over it. It fills while the party is within its **notice range** and falls
+  again outside. Full means it has seen you: **the battle starts at once.** At half full the group starts to **chase**. A chasing
+  group that touches the party starts the battle too, whatever the meter says.
+- **Closeness:** the meter fills at half speed at the edge of the range and at one and a half times the speed right next to the group.
+- **On the map time only passes while the party walks,** so standing still is always safe. In first person it runs in real time.
+- **Stealth, 0 to 100,** is one stat of the whole army, shown on the army screen and the HUD:
+
+```
+average    = sum(unit stealth * count) / sum(count)      (commander and each champion count as 5)
+stealth    = average * size / (size + creatures and heroes)      size: 40 on the map, 400 in a dungeon
+meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneaking)
+```
+
+- So the same army hides far worse on the map than in a dungeon, where only a few go ahead. Worked examples:
+
+| Army | Average | On the map | In a dungeon |
+|---|---|---|---|
+| New game: 10 Swordsmen, 6 Bowmen, Cleric, commander | 34 | 24 | 33 |
+| 120 Swordsmen, 60 Skirmishers, Cleric, commander | 43 | 8 | 29 |
+
+- Unit stealth: Rogue 90, Skirmisher 70, Archer, Bowman and Griffin 45, Cleric, Mage, Shaman and Acolyte 35, Swordsman, commander,
+  Battle Mage and Storm Shaman 30, Knight 15, Cave Bear 20, Hydra and Dragon 5. Enemy-only units have it too, for later.
+- **Sneaking:** a Sneak button (or hold Ctrl in first person). On the map walking costs 1.5 times the stamina and the meter fills at
+  0.6; in a dungeon the player walks at half speed and it fills at 0.4.
+- **Striking first** kills enemies before the battle. Its strength is a share of the army's power (4b.4.8), taken off the group
+  as whole creatures, weakest first:
+
+| | On the map | In first person |
+|---|---|---|
+| How | Click a group and reach it before its meter is full | Left click with the sword within 2.5 m, as often as you manage before the meter is full |
+| Strength | 8% of the army's power, once | 8% of the army's power per hit, one hit every 0.7 s; each hit fills the meter by 0.12 |
+| Afterwards | The battle starts with those who are left | The fight goes on in first person until the meter is full, then the battle starts with those who are left |
+
+- Nobody left: no battle, and the full gold, XP and reward of a victory. Creatures killed first count for gold and XP either way.
+- **Guards of passes, bosses and the castle** cannot be struck below half of their army. The castle and encounters have no meter.
+- **First person:** enemies only see what is in front of them and not behind walls. They stand or walk a short round, look where they walk
+  (today they always stare at the player), chase at half meter and go back when they lose the player.
+
+| Number | On the map | In a dungeon |
+|---|---|---|
+| Notice range | 5 units | 9 m |
+| Base fill | 0.40 per unit walked | 0.35 per second |
+| Falls outside the range | 0.15 per unit walked | 0.15 per second |
+
+### 4j.2 Enemies that move on the map
+
+- A group has **movement points per day:** `8 + 2 * clamp(slowest MOV - 4, -2, 2)`, so 6 for Skeletons and 12 for Skirmishers. Terrain
+  costs them the same as the party. Pointing at a group shows points left and full, its home, its meter and its threat.
+- It moves **together with the party:** for each stamina point the party spends, a chasing group spends up to
+  `slowest MOV of the group / slowest MOV of the army`. Wolves catch heavy armies, Skeletons do not.
+- It **gives up** when the party is 8 units away, when it is 12 units from home, or when its points are used up. Then it walks home,
+  and its meter empties.
+- **End Day:** groups that are chasing first use the points they have left, then every group gets its full points. A group walking home arrives.
+- **Guards** of passes do not leave their pass, and the 1.5 unit zone stays: nobody sneaks past a guard, but it can be struck first.
+- Enemies still never grow and there is no deadline (4c.5.3).
+- Where a group is, its points, its meter and its losses are saved.
+
+### 4j.3 The bigger map
+
+- **Size:** 168 x 56 tiles, twice the land of today's 120 x 40, as `overworld_03`. *Open question for camilo: twice the land, or twice
+  as wide and tall (240 x 80)?* With 240 x 80 every number of places below is doubled, dungeons and encounters aside.
+- The story, the five regions, the fork, the guards and the castle stay (4d.3). Saves made on `overworld_02` keep playing on it.
+- **Crossroads:** the road is no longer one line. Each region gets side roads and at least 3 crossroads, 15 or more in all. **An enemy
+  group stands at each,** except at those next to the base.
+- **Less open field without more walls** (camilo asked for less blocked land the same day): the fields fill with things to walk between.
+  Villages, farms with hedges, ruins, camps, small woods, ponds, bridges. At least 70% of the map can be walked on, no point of it
+  is more than 8 units from a place, group or landmark, and no bare grass is more than 8 tiles wide.
+- **What stands on it, at least:**
+
+| Kind | Today | New map |
+|---|---|---|
+| Dungeons and places to enter | 2 | 15 (3 per region) |
+| Encounters | 15 | 15 |
+| Guards of passes and the castle | 8 | 8 |
+| Groups at crossroads | 0 | 13 |
+| Roaming groups near roads and places | 0 | 15 |
+| Landmarks (villages, farms, ruins) | 17 | 40 |
+
+- **Trip:** the straight walk to the castle takes 5 to 6 days. Daily stamina is raised for that, not the terrain costs.
+
+### 4j.4 Dungeons, towns and other places
+
+- **15 places entered in first person:** in each region one **big** one with a big spell and two **small** ones with a lesser spell.
+  The Old Crypt and the Ember Mine become two of the big ones.
+- **Not only dungeons.** A place has a look: crypt, mine, cave, town street, tower, camp, ruin or burnt town. Outdoor looks have sky instead
+  of a ceiling and house fronts, fences or rocks instead of walls. The rules inside are the same.
+- **The placeholder puzzle,** in every place: **three switches** hidden in three rooms open the **treasure room**. The treasure is the
+  chest with the spell. Behind it a door opens **a shortcut to the entrance**, from the inside only.
+- **Small:** about 21 x 13 cells, 4 rooms, 1 or 2 fights. **Big:** about 41 x 31 cells, 8 to 10 rooms, 4 or 5 fights, the boss in front
+  of the treasure room. In a big one one switch is behind a fight, one behind a locked side door that the second opens.
+- **Kept for good:** switches, opened doors, the shortcut and the emptied chest. Beaten enemies come back when the party leaves
+  before taking the treasure, and stay away afterwards. This replaces "entered again, a dungeon starts fresh" (4c.5.1).
+- **Rewards:** the chest gives the fixed spell. Fights still give one rolled spell each (4d.5); the boss itself no longer gives the fixed one.
+
+| Region | Big place (big spell) | Small places (lesser spells) |
+|---|---|---|
+| Green Fields | Old Crypt, crypt: War Song | Millbrook mill cellar, cave: Greater Mend. Bandit camp, camp: Quick Draw |
+| Old Forest | The hollow tower, tower: Chain Lightning | Oakwarden ruin, ruin: Stone Skin. Wolf cave, cave: Haste |
+| River Marsh | The sunken town, town street: Ruin | Stilt village, town street: Slow. Drowned chapel, crypt: Cripple |
+| Ash Mountains | Ember Mine, mine: Healing Rain | Miners' camp, camp: Shatter. Watchtower, tower: Rally |
+| Red Lands | The burnt town, burnt town: Firestorm | Red outpost, camp: War Fury. Broken abbey, ruin: Battle Hymn |
+
+Names are `[PLACEHOLDER]`. Big spells are rare ones, lesser spells uncommon ones.
+
+#### M28: A living overworld
+
+- **M28-T1: Stealth, the meter and the first strike (rules only)**
+  - Files: `src/core/notice_meter.gd` and `src/core/first_strike.gd` (new), `src/core/unit_type_data.gd`, `src/core/army.gd`,
+    `src/core/rules_config.gd`, `data/rules/default_rules.tres`, `data/units/*.tres`, `tests/unit/test_stealth.gd`
+  - Acceptance: everything in 4j.1 that needs no map or room, for both the map and dungeons: army stealth with the two worked examples,
+    how the meter fills and falls, and what a strike leaves of an enemy army (guards and bosses keep half). No scene and no save
+    changes; the next tasks call it. Tests (at most 5).
+  - Model: **Opus 5.6 / high**. Deps: none.
+- **M28-T2: Groups that chase and go home (rules and save)**
+  - Files: `src/core/enemy_march.gd` (new), `src/core/overworld_state.gd`, `src/core/overworld_nav.gd`, `src/core/game_state.gd`,
+    `src/core/save_system.gd`, `src/core/rules_config.gd`, `tests/unit/test_enemy_march.gd`
+  - Acceptance: 4j.2 and the map half of 4j.1, on today's map: groups notice, chase, give up and go home while the party walks and on
+    End Day; a full meter or a touch starts the battle; a strike comes before it; killing all of them wins without one. Everything
+    comes out as events for the view. Guards still cannot be passed. Older saves load, with every group at home. Tests (at most 5).
+  - Model: **Opus 5.6 / high**. Deps: M28-T1.
+- **M28-T3: The chase on the map (what the player sees)**
+  - Files: `src/scenes/overworld/overworld_view.gd`, `overworld_input.gd`, `src/scenes/overworld/notice_marker.gd` (new),
+    `src/scenes/ui/overworld_hud.*`, `src/scenes/ui/army_screen.*`, `src/autoload/game_manager.gd`
+  - Acceptance: groups walk while the party walks; the meter is over each group that has noticed something and is drawn over the
+    filter; pointing at a group shows its movement points, home, threat and notice range; the path preview shows where a range is
+    entered; Sneak button and the army's stealth; a short strike animation that says how many fell. One screenshot.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T2.
+- **M28-T4: Switches, treasure room and shortcut, with one small and one big placeholder**
+  - Files: `src/core/dungeon_data.gd`, `src/core/dungeon_state.gd`, `src/core/road_progress.gd`, `src/core/game_state.gd`,
+    `src/core/save_system.gd`, `src/scenes/dungeon/dungeon_view.gd`, `src/scenes/dungeon/switch.gd`, `door.gd` and
+    `treasure_chest.gd` (new), `data/dungeons/place_small.json`, `place_big.json` (new), `data/README.md`,
+    `tests/unit/test_dungeon_puzzle.gd`
+  - Acceptance: 4j.4 without the looks: new parts of the layout file (`switches`, `doors` and what opens them, `chest`, `shortcut`,
+    `look`, `size`), a check on load that every place can be solved, use with E, an "x of 3 switches" text on the HUD, and what
+    is kept for good in the save. Both placeholders can be played from entrance to treasure and back by the shortcut; the Old Crypt and the
+    Ember Mine work as before until M28-T8. Tests (at most 5). One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: none.
+- **M28-T5: Sneaking and striking in first person**
+  - Files: `src/scenes/dungeon/encounter_trigger.gd`, `fp_controller.gd`, `dungeon_view.gd`, `src/scenes/dungeon/enemy_watch.gd` and
+    `sword.gd` (new), `src/core/dungeon_state.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`,
+    `tests/unit/test_dungeon_strike.gd`
+  - Acceptance: the first-person half of 4j.1: enemies look, walk their round, chase and go back; the meter runs in real time and stops at walls;
+    Ctrl sneaks; a left click strikes and figures fall as their share of the group dies; the battle starts with those left, or not at
+    all; losses are saved. The left click still captures a freed mouse first. Tests (at most 5). One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M28-T1, M28-T4.
+- **M28-T6: The land of the bigger map**
+  - Files: `data/maps/overworld_03.json` (new), `tools/make_overworld.py` (new), `src/core/overworld_nav.gd` (speed only),
+    `src/core/game_state.gd` (`DEFAULT_MAP_PATH`), `data/rules/default_rules.tres` (stamina), `src/scenes/overworld/terrain_view.gd`,
+    `terrain_dressing.gd`, `overworld_camera.gd`, `data/README.md`, tests that name `overworld_02`
+  - Acceptance: size, regions, roads, crossroads, walkable share and trip length of 4j.3, with today's places, guards and encounters moved
+    to where the story needs them. The passes still cannot be walked around. The path preview follows the mouse without
+    stutter (under 10 ms per path) and the map opens in under 3 seconds more than today. Old saves load on their old map. The tests of
+    the road map check the new one. One picture of the whole map for camilo.
+  - Model: **Opus 5.6 / high**. Deps: none, but camilo's answer about the size (twice the land until then).
+- **M28-T7: Looks for towns, towers, camps and caves**
+  - Files: `src/scenes/dungeon/dungeon_look.gd`, `dungeon_view.gd` (ceiling and light only), `data/visuals/landmarks/`,
+    `data/visuals/objects/` (entrances), `src/scenes/overworld/places/`
+  - Acceptance: the 8 looks of 4j.4, chosen by `look` in the layout file and tried on both placeholders, each told apart at a glance with
+    "Wet ink"; outdoor looks have sky and daylight. An entrance on the map for each look. Simple models and existing packs only, colors
+    from the palette. One contact sheet.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4.
+- **M28-T8: The 5 big places**
+  - Files: `data/dungeons/` (5 files, the Old Crypt and the Ember Mine among them), `tests/unit/test_dungeon_content.gd`
+  - Acceptance: the big column of 4j.4, each with its own layout and enemies that fit its region, solvable, with its spell in the chest.
+    Each was walked through once from entrance to treasure.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4, M28-T7.
+- **M28-T9: The 10 small places**
+  - Files: `data/dungeons/` (10 new files)
+  - Acceptance: the small column of 4j.4, as in M28-T8. At least four different room plans, so they do not feel like one place ten times.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4, M28-T7.
+- **M28-T10: Fill the map**
+  - Files: `data/maps/overworld_03.json`, `tools/make_overworld.py`, `data/visuals/landmarks/`, `tests/unit/test_road_map.gd`
+  - Acceptance: everything in the table of 4j.3 stands on the map: 15 entrances, a group at each crossroads, roaming groups, landmarks with a
+    name and a line of text each. The rules for open field hold, checked by the tool. No roaming group reaches the base or a guard's
+    pass. One picture of each region.
+  - Model: **Opus 5.6 / high**. Deps: M28-T2, M28-T6, M28-T8, M28-T9.
+- **M28-T11: Balance the bigger world**
+  - Files: `tools/simulate_run.gd`, `data/rules/`, `data/maps/overworld_03.json`, `data/dungeons/`, `docs/balance.md`
+  - Acceptance: the simulated player also meets chasing groups, strikes first and visits a mix of places. 40% to 70% of 200 runs win,
+    neither route more than 15 points ahead; visiting all 15 places helps but is not needed; a new game's army beats or
+    escapes every group of the Green Fields. New target for the day of reaching Veyra written down.
+  - Model: **Opus 5.6 / high**. Deps: M28-T3, M28-T5, M28-T10.
+- **M28-T12: Play it all once**
+  - Acceptance: one game from the start to Veyra through the real scenes with real input, with a chase escaped, a group sneaked past,
+    a group killed by strikes on the map and in first person, a big and a small place solved, and a save loaded in the middle of a chase. What breaks is fixed.
+  - Model: **Opus 5.6 / high**. Deps: M28-T11.
+
+Side by side: **T1, T4 and T6 start right away.** After T1: T2. After T4: T5 and T7 (T7 only touches ceiling and light in
+`dungeon_view.gd`; the second to merge resolves). After T2: T3. After T7: T8 and T9 together. Then T10, T11 and T12 one after another.
+T2 and T4 both change `game_state.gd` and `save_system.gd`: keep the changes in separate functions and merge `main` before the PR.
 
 ---
 
