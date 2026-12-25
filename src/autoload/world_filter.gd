@@ -22,6 +22,7 @@ const SILHOUETTE_LAYER := 1 << 17 ## Visual layer of the flat copies of the unit
 const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the scene's camera leaves out.
 const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
+const CHEST_HEIGHT := 1.0 ## Where a figure is looked at to know whether a wall hides it.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
 
 var presets: Array[ScreenLook] = []
@@ -34,6 +35,7 @@ var _overlays: Array[SubViewport] = [] ## Silhouettes, marks and texts: each has
 var _last_number := 0
 var _layer := CanvasLayer.new()
 var _labels: Array[Label3D] = []
+var _behind_walls: Array[Node3D] = [] ## Outlined models that a wall may hide.
 var _camera: Camera3D ## The scene's camera that currently leaves the texts out.
 var _save_timer := Timer.new() ## A slider being dragged saves once, not at every step.
 
@@ -107,6 +109,12 @@ func outline_unit(model: Node3D, is_enemy: bool) -> StandardMaterial3D:
 	return material
 
 
+## For a model in a place with walls: its outline is hidden while a wall is in the way.
+func hide_outline_behind_walls(model: Node3D) -> void:
+	_behind_walls.append(model)
+	model.tree_exiting.connect(_behind_walls.erase.bind(model), CONNECT_ONE_SHOT)
+
+
 ## The unit whose turn it is has a second, pale outline around the first.
 func set_active(outline: StandardMaterial3D, active: bool) -> void:
 	outline.albedo_color.b = 1.0 if active else 0.0
@@ -145,14 +153,26 @@ func _process(_delta: float) -> void:
 		copy.v_offset = _camera.v_offset
 	for label in _labels:
 		label.layers = TEXT_LAYER if _is_in_sight(label) else WORLD_LAYER
+	for model in _behind_walls:
+		_show_outline(model, is_in_sight(model.global_position + Vector3.UP * CHEST_HEIGHT))
 
 
 ## The text camera sees no walls. A text that a wall may hide stays in the world while one is in the way.
 func _is_in_sight(label: Label3D) -> bool:
 	if label.no_depth_test or not label.is_visible_in_tree():
 		return true
-	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, label.global_position)
+	return is_in_sight(label.global_position)
+
+
+## No wall between the camera and the point.
+func is_in_sight(point: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, point)
 	return _camera.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _show_outline(model: Node3D, shown: bool) -> void:
+	for copy: MeshInstance3D in model.find_children("Silhouette", "MeshInstance3D", true, false):
+		copy.layers = SILHOUETTE_LAYER if shown else 0
 
 
 func _on_node_added(node: Node) -> void:

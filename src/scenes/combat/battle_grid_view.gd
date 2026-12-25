@@ -73,8 +73,9 @@ const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
 const HIGHLIGHT_HEIGHT := 0.02
 ## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
-const MODEL_BOOST: Dictionary[int, float] = {1: 1.35, 2: 1.1}
-const LABEL_RISE: Dictionary[int, float] = {1: 1.8, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
+const MODEL_BOOST: Dictionary[int, float] = {1: 1.6, 2: 1.1}
+const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 88} ## The count of a small unit would hide it at the size of the others.
+const LABEL_RISE: Dictionary[int, float] = {1: 2.1, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
 const HASTE_IDLE_RATE := 1.7
 const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
@@ -1222,13 +1223,13 @@ func _add_unit_node(unit_id: int) -> void:
 
 	if stack.type.kind == Ids.UNIT_KIND_CREATURE:
 		# Front corner of the footprint on the side facing the other army, so it is not lost behind units.
-		var badge := _label("Badge", str(stack.count), 112, BADGE_COLOR)
+		var badge := _label("Badge", str(stack.count), BADGE_FONT_SIZE.get(size, 112), BADGE_COLOR)
 		badge.outline_size = 40
 		badge.outline_modulate = color.darkened(0.65)
 		badge.render_priority = 2
 		badge.outline_render_priority = 1
-		var corner := size * TILE * 0.5 - 0.35
-		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55, corner)
+		var corner := size * TILE * 0.5 - (0.35 if size > 1 else 0.1)
+		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55 if size > 1 else 0.2, corner)
 		visual.add_child(badge)
 
 	if stack.type.is_ranged():

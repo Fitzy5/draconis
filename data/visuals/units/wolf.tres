@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"wolf"
 model = "res://art/models/creatures/Wolf.gltf"
-scale = 0.24
+scale = 0.28
 paint = Dictionary[StringName, StringName]({&"Main_Light": &"stone_pale", &"Main": &"stone", &"Nose": &"cloth_dark"})
 glow = Dictionary[StringName, StringName]({&"Eyes_Black": &"glow_eyes"})
 glow_points = Dictionary[StringName, PackedVector3Array]({&"Head": PackedVector3Array(-0.22, 0.21, 0.22, 0.22, 0.21, 0.22)})

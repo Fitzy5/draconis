@@ -5,11 +5,11 @@ Columns: 8
 102 117  63	ground_fields
  69  96  64	ground_forest
 104  98  51	ground_marsh
-108 104 114	ground_ash
+104 108 122	ground_ash
 126  70  54	ground_red
  86  91 116	ground_crypt
 112  85  64	ground_mine
-122 105  94	ground_castle
+130 108  68	ground_castle
 110  86  60	dirt
 184 156 116	road
 122 110  82	shore
@@ -47,7 +47,7 @@ Columns: 8
  90  98 114	steel_dark
 228 220 192	bone
 196 154 124	skin
-124 154  74	goblin_skin
+143 200  65	goblin_skin
  94  68  52	leather
  60  56  72	cloth_dark
 200 194 180	cloth_pale

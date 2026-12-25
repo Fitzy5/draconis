@@ -72,6 +72,14 @@ func setup(new_id: StringName, enemy_names: PackedStringArray, zone_radius: floa
 		body_entered.connect(_on_body_entered)
 
 
+## The red outline of an enemy, as on the map and in battle.
+func _ready() -> void:
+	for child in get_children():
+		if child.name.begins_with("Enemy_"):
+			WorldFilter.outline_unit(child, true)
+			WorldFilter.hide_outline_behind_walls(child)
+
+
 ## The figures turn to watch whoever is looking.
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
