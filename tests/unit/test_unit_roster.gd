@@ -72,6 +72,14 @@ const RESISTANCES := {
 	&"cultist": {&"fire": 0.5, &"lightning": 1.5},
 }
 
+# 4j.1; the last five are enemy-only units, not in the roadmap [PLACEHOLDER].
+const STEALTH := {
+	&"rogue": 90, &"skirmisher": 70, &"archer": 45, &"bowman": 45, &"griffin": 45, &"cleric": 35, &"mage": 35,
+	&"shaman": 35, &"acolyte": 35, &"swordsman": 30, &"commander": 30, &"battle_mage": 30, &"storm_shaman": 30,
+	&"knight": 15, &"cave_bear": 20, &"hydra": 5, &"dragon": 5,
+	&"goblin": 50, &"wolf": 60, &"skeleton": 25, &"cultist": 40, &"castle_lord": 10,
+}
+
 const DISPLAY_NAMES := {
 	&"swordsman": "Swordsman", &"bowman": "Bowman", &"skirmisher": "Skirmisher", &"acolyte": "Acolyte",
 	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
@@ -132,6 +140,7 @@ func test_each_unit_matches_the_roadmap_numbers():
 				actual = Array(unit.traits)
 			assert_eq(actual, expected[i], "%s.%s" % [id, field])
 		assert_eq(unit.display_name, DISPLAY_NAMES[id], "%s.display_name" % id)
+		assert_eq(unit.stealth, STEALTH[id], "%s.stealth" % id)
 		var resistances: Dictionary = RESISTANCES.get(id, {})
 		assert_eq(unit.resistances.size(), resistances.size(), "%s: resistance count" % id)
 		for damage_type: StringName in resistances:

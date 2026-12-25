@@ -165,3 +165,37 @@ stamina_horse = 10
 stamina_per_mov = 2
 stamina_mov_pivot = 4
 stamina_mov_clamp = 2
+stealth_hero_weight = 5
+stealth_army_size = Dictionary[StringName, float]({
+&"dungeon": 400.0,
+&"overworld": 40.0
+})
+notice_range = Dictionary[StringName, float]({
+&"dungeon": 9.0,
+&"overworld": 5.0
+})
+notice_fill = Dictionary[StringName, float]({
+&"dungeon": 0.35,
+&"overworld": 0.4
+})
+notice_fall = Dictionary[StringName, float]({
+&"dungeon": 0.15,
+&"overworld": 0.15
+})
+notice_closeness_near = 1.5
+notice_closeness_far = 0.5
+notice_chase_at = 0.5
+sneak_notice_factor = Dictionary[StringName, float]({
+&"dungeon": 0.4,
+&"overworld": 0.6
+})
+sneak_stamina_factor = 1.5
+sneak_speed_factor = 0.5
+strike_power_share = Dictionary[StringName, float]({
+&"dungeon": 0.08,
+&"overworld": 0.08
+})
+strike_guard_share = 0.5
+strike_notice_fill = 0.12
+strike_reach = 2.5
+strike_interval = 0.7

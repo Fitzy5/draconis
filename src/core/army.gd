@@ -98,3 +98,27 @@ func get_slowest_mov() -> int:
 		if slowest < 0 or stack.type.mov < slowest:
 			slowest = stack.type.mov
 	return slowest
+
+
+## Average stealth of the army (4j.1): every creature counts once, the commander and each champion as
+## rules.stealth_hero_weight creatures.
+func get_average_stealth(commander: CommanderState, rules: RulesConfig) -> float:
+	var total := float(commander.type.stealth * rules.stealth_hero_weight)
+	var weight := rules.stealth_hero_weight
+	for champion in champions:
+		total += champion.type.stealth * rules.stealth_hero_weight
+		weight += rules.stealth_hero_weight
+	for stack in stacks:
+		total += stack.type.stealth * stack.count
+		weight += stack.count
+	return total / weight
+
+
+## How well the whole army hides in an arena (one of Ids.ARENAS), 0 to 100 (4j.1): the average, less for every creature
+## and hero in it. A dungeon forgives a big army far more than the map, because only a few go ahead there.
+func get_stealth(commander: CommanderState, arena: StringName, rules: RulesConfig) -> float:
+	var bodies := 1 + champions.size() # the commander and the champions
+	for stack in stacks:
+		bodies += stack.count
+	var size_allowed: float = rules.stealth_army_size[arena]
+	return get_average_stealth(commander, rules) * size_allowed / (size_allowed + bodies)
