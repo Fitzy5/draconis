@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"stall"
 display_name = "Stall"
+tree = &"dark"
 description = "Push an enemy back one full turn. It cannot be stalled again until it has taken a turn."
 cost = 2
 tier = 3

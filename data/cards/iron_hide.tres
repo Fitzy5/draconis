@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"iron_hide"
 display_name = "Iron Hide"
+tree = &"light"
 description = "Raise an ally's physical resistance by 15 for 3 of its turns."
 cost = 1
 rarity = &"common"

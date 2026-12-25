@@ -37,6 +37,10 @@ var whole_start_count: int = 0 ## Set on the stack that split: its start_count b
 var turns_taken: int = 0 ## Own turns started in this battle; a turn that goes on after waiting counts once.
 var born: int = 0 ## Creatures the special trait `multiply` added. They are in start_count and leave after the battle.
 var auras: Dictionary[StringName, TraitData] = {} ## Auras on this stack now, by modifier source (set_auras).
+var perks: Dictionary[StringName, int] = {} ## What the commander's skills give this unit in battle (SkillState.apply_to_troop).
+var temp_hp: int = 0 ## Lost before real HP, never healed, gone after the battle.
+var attacks_made: int = 0 ## Attacks of its own in this battle, retaliations not counted.
+var hits_taken: int = 0 ## Attacks and retaliations that hit it in this battle.
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
 ## Stat modifiers by source id, {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
@@ -92,6 +96,7 @@ func copy_for_battle() -> StackState:
 	copy.armor_level = armor_level
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
+	copy.perks = perks.duplicate()
 	copy._refill_abilities()
 	return copy
 
@@ -117,6 +122,10 @@ func split_off(share: float) -> StackState:
 	half.has_retaliated = has_retaliated
 	half.turns_taken = turns_taken
 	half.auras = auras.duplicate()
+	temp_hp = roundi(share * temp_hp)
+	half.temp_hp = temp_hp
+	half.attacks_made = attacks_made
+	half.hits_taken = hits_taken
 	half.statuses = statuses.duplicate_effects()
 	half._modifiers = _modifiers.duplicate(true)
 	return half
@@ -139,13 +148,20 @@ func is_dead() -> bool:
 	return count <= 0
 
 
-## Takes `amount` off the total HP (never below 0). Returns the creatures killed.
+## The number of a perk (SkillData.PERKS), 0 without it.
+func get_perk(perk: StringName) -> int:
+	return perks.get(perk, 0)
+
+
+## Takes `amount` off the temporary HP, then off the total HP (never below 0). Returns the creatures killed.
 ## Zero or negative amounts and hits on a dead stack change nothing and return 0.
 func take_damage(amount: int) -> int:
 	if amount <= 0 or is_dead():
 		return 0
 	var before := count
-	_set_total_hp(maxi(0, get_total_hp() - amount))
+	var absorbed := mini(temp_hp, amount)
+	temp_hp -= absorbed
+	_set_total_hp(maxi(0, get_total_hp() - amount + absorbed))
 	return before - count
 
 

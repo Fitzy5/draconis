@@ -112,7 +112,11 @@ xp_level_base = 100
 spell_power_per_odd_level = 1
 knowledge_per_even_level = 1
 offer_card_count = 3
-offer_skills_per_path = 1
+offer_started_skills = 2
+combo_tree_skills = 3
+card_tier_skills = Array[int]([1, 3, 5])
+card_strength_per_skill = 5
+max_hex_percent = 90
 offer_tier_step = 3
 offer_rarity_weights = Dictionary[StringName, int]({
 &"common": 60,

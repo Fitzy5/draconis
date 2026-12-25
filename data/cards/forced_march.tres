@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"forced_march"
 display_name = "Forced March"
+tree = &"light"
 description = "+3 INI to all allies for 2 of their turns."
 cost = 2
 tier = 2

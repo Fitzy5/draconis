@@ -43,4 +43,4 @@ static func cone_targets(battle: BattleState, attacker: StackState, from: Vector
 
 ## What an enemy in the cone takes of a hit (Damage.Result.unresisted): its share, less its own resistances. 0 if immune.
 static func cone_amount(attacker: StackState, other: StackState, unresisted: float, rules: RulesConfig) -> float:
-	return unresisted * rules.cone_share * Damage.type_multiplier(attacker, other, rules)
+	return unresisted * maxf(rules.cone_share, attacker.get_perk(SkillData.PERK_CONE_SHARE) / 100.0) * Damage.type_multiplier(attacker, other, rules)

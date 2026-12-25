@@ -21,10 +21,10 @@ static func find(stack: StackState, effect: StringName) -> TraitData:
 	return null
 
 
-## What the traits of both sides multiply a hit by. `is_shot`: shot or melee. `walked`: tiles the attacker moved this
-## turn, 0 for a retaliation.
+## What the traits and perks of both sides multiply a hit by. `is_shot`: shot or melee. `walked`: tiles the attacker moved
+## this turn, 0 for a retaliation.
 static func hit_multiplier(battle: BattleState, attacker: StackState, target: StackState, is_shot: bool,
-		walked: int) -> float:
+		walked: int, is_retaliation := false) -> float:
 	var product := 1.0
 	for special in attacker.type.get_specials():
 		match special.effect:
@@ -38,7 +38,24 @@ static func hit_multiplier(battle: BattleState, attacker: StackState, target: St
 	var armor := find(target, Ids.SPECIAL_ARMOR)
 	if armor != null and armor.against_shots == is_shot:
 		product *= 1.0 - armor.amount / 100.0
+	if is_retaliation:
+		product *= 1.0 + attacker.get_perk(SkillData.PERK_STRIKE_BACK) / 100.0
+	elif attacker.attacks_made == 0:
+		product *= 1.0 + attacker.get_perk(SkillData.PERK_FIRST_ATTACK) / 100.0
+	if target.hits_taken == 0:
+		product *= 1.0 - target.get_perk(SkillData.PERK_FIRST_HIT) / 100.0
+	if is_shot and target.statuses.has_effect(StatusEffects.DEFEND):
+		product *= 1.0 - target.get_perk(SkillData.PERK_DEFEND_SHOTS) / 100.0
 	return product
+
+
+## Physical resistance a unit has for standing next to a friend (perk Side by Side), 0 when it stands alone.
+static func side_by_side(battle: BattleState, stack: StackState) -> int:
+	var amount := stack.get_perk(SkillData.PERK_SIDE_BY_SIDE)
+	if amount == 0:
+		return 0
+	return amount if battle.get_stacks_on_side(stack.side).any(func(friend: StackState) -> bool:
+		return friend != stack and battle.get_distance(friend, stack) == 1) else 0
 
 
 ## The auras that reach this unit, by trait id: the same aura from two units counts once, and none reaches its own unit.

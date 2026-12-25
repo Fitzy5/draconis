@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"jinx"
 display_name = "Jinx"
+tree = &"dark"
 description = "Lower an enemy's attack by 25% for 3 of its turns."
 cost = 1
 rarity = &"common"

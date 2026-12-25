@@ -119,14 +119,15 @@ func _make_player(level: int) -> void:
 	_game.collection = CardCollection.new()
 	for card_id in rules.starter_cards:
 		_game.collection.add_card(card_id)
-	HeroProgression.add_xp(commander, HeroProgression.xp_for_level(level, rules), _content.cards, _dice, rules, _content.skills)
+	HeroProgression.add_xp(commander, HeroProgression.xp_for_level(level, rules), _content.cards, _dice, rules, _content.skills,
+		_game.army, _game.collection)
 	while not commander.get_offer().is_empty():
 		var offer := commander.get_offer().duplicate()
 		if _dice.chance(0.5):
 			_dice.shuffle(offer)
 		else:
 			offer.sort_custom(func(a: StringName, b: StringName) -> bool: return _pick_place(a) < _pick_place(b))
-		HeroProgression.choose_offer(commander, offer[0], _game.collection, _content.skills)
+		HeroProgression.choose_offer(commander, offer[0], _game.collection, _content.skills, rules)
 	for i in _dice.roll(0, level): # spells found on the way
 		_game.collection.add_card((_pick(_content.cards.get_all()) as CardData).id)
 	for item: GearData in _content.gear.get_all():

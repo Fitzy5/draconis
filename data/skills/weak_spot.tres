@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"weak_spot"
+display_name = "Weak Spot"
+description = "Concentrated attacks of your troops ignore half of the target's resistance."
+tree = &"attack"
+requires = Array[StringName]([&"heavy_hands"])
+needs = &"concentrated"
+perks = Dictionary[StringName, int]({
+&"resist_ignored_pct": 50
+})

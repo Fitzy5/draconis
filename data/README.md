@@ -16,7 +16,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
 | `traits/` | special trait of a unit | `TraitData` |
-| `skills/` | ability of the commander's hidden skill tree | `SkillData` |
+| `skills/` | skill of the commander's hidden trees, or a combo | `SkillData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
 | `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
@@ -178,6 +178,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `description` | String | rules text shown on the card | |
 | `cost` | int | mana to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
+| `tree` | StringName | skill tree that opens the card (`card_tier_skills` skills for its tier) and makes it `card_strength_per_skill`% stronger per skill; empty = always usable. Never shown | `SkillData.TREES` or empty |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
 | `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
@@ -298,7 +299,7 @@ that added them:
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
 | M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
-| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
+| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (3), `card_tier_skills` (1, 3, 5), `card_strength_per_skill` (5%), `max_hex_percent` (90), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (15), `stamina_normal_speed` (5), `stamina_per_speed` (3): stamina a day = base + per_speed x (the commander's Speed - normal speed) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest Speed - `march_mov_pivot` (4), -`march_mov_clamp`, `march_mov_clamp` (2)); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
@@ -418,21 +419,24 @@ The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. 
 | `armor` | -`amount`% damage from melee hits, or from shots with `against_shots` |
 | `long_shot`, `always_retaliates` | none |
 
-## Skill tree: `SkillData` (`data/skills/*.tres`)
+## Skill trees and combos: `SkillData` (`data/skills/*.tres`)
 
-The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` checks what one file cannot show.
+The six hidden skill trees and the combos of two of them (docs/architecture.md, section 9). `Content.check_skills` checks what
+one file cannot show.
 
 | Field | Meaning |
 |---|---|
 | `id` | Unique, also among the cards. Saves refer to it |
-| `display_name`, `description` | What the level-up shows. Never name the path, the tree, or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
-| `path` | `light` or `dark`. Never shown |
-| `min_level` | First level whose offer may hold it, at least 2 |
-| `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
+| `display_name`, `description` | What the level-up shows. Never name the tree or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
+| `tree` | `initiative`, `attack`, `defense`, `light`, `dark` or `arcane`. Never shown. Empty for a combo |
+| `requires` | Learning **any one** of these opens it; same tree. Empty = the start of its tree |
+| `combo_of` | A combo: its two trees. It is learned by itself once both have `combo_tree_skills` skills |
+| `needs` | Not offered before the army has such a unit: `mass`, `concentrated`, `blunt`, `element` |
 | `card_id`, `card_copies` | A card it gives, and how many |
 | `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
-| `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
+| `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `initiative`, `heal`, `whole_army`, `damage` or `hex` |
 | `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, mana less (never below 1) |
+| `perks` | Rule of the battle it changes -> number (`SkillData.PERKS` says what each one is) |
 
 ## Visuals: `data/visuals/`
 

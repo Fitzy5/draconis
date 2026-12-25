@@ -92,16 +92,22 @@ static func stack_attack_mod(atk: int, rules: RulesConfig) -> float:
 
 
 ## What gets through of the damage types of an attack: the physical type, and the element's extra damage. 1.0 for a plain
-## physical hit without any resistance, 0.0 for a target immune to all of it. `is_shaped`: false for a retaliation.
+## physical hit without any resistance, 0.0 for a target immune to all of it. The attacker's perks count too. `is_shaped`:
+## false for a retaliation.
 static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig, is_shaped := true,
 		extra_resistance := 0) -> float:
 	var ignored := 0.0
 	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
-		ignored = rules.concentrated_resist_ignored
+		ignored = maxf(rules.concentrated_resist_ignored, attacker.get_perk(SkillData.PERK_RESIST_IGNORED) / 100.0)
 	var multiplier := part_through(target.get_resistance(attacker.type.damage_type, rules) + extra_resistance, ignored)
+	if attacker.type.damage_type != Ids.DAMAGE_BLUNT:
+		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_EDGE) / 100.0
+	if target.statuses.is_hexed():
+		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_VS_HEXED) / 100.0
 	var element := attacker.get_element(rules)
 	if element != &"":
-		multiplier += attacker.get_element_share(rules) * part_through(target.get_resistance(element, rules), ignored)
+		multiplier += attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0) \
+			* part_through(target.get_resistance(element, rules), ignored)
 	return multiplier
 
 

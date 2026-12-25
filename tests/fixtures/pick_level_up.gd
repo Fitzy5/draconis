@@ -10,6 +10,9 @@ static func pick_all() -> int:
 		if StoryMenu.is_open():
 			close_story_panel()
 			continue
+		if LevelUpMenu.screen.continue_button.visible: # a combo was unlocked
+			LevelUpMenu.screen.continue_button.pressed.emit()
+			continue
 		var offer := GameManager.game.commander.get_offer()
 		LevelUpMenu.screen.get_card_button(offer[0]).pressed.emit()
 		picked += 1

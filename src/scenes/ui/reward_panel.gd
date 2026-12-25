@@ -99,7 +99,7 @@ func _add_stack_level(stack: StackState, level: int) -> void:
 
 
 func _add_card(card_id: StringName) -> void:
-	var card := game.commander.skills.improve_card(content.cards.get_by_id(card_id) as CardData)
+	var card := game.commander.skills.improve_card(content.cards.get_by_id(card_id) as CardData, content.rules)
 	var face := CardFace.create(card, card.display_name)
 	face.name = "Card_%s" % card_id
 	face.add_note("Rarity", "%s ability card" % String(card.rarity).capitalize())

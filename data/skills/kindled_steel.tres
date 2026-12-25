@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"kindled_steel"
+display_name = "Kindled Steel"
+description = "After you play a damage card, troops whose attack carries the same element do 20% more damage until your next turn."
+combo_of = Array[StringName]([&"arcane", &"attack"])
+perks = Dictionary[StringName, int]({
+&"element_echo_pct": 20
+})

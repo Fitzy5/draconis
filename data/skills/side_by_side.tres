@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"side_by_side"
+display_name = "Side by Side"
+description = "Your troops have +5 physical resistance while they stand next to a friend."
+tree = &"defense"
+requires = Array[StringName]([&"raised_shields"])
+perks = Dictionary[StringName, int]({
+&"side_by_side": 5
+})

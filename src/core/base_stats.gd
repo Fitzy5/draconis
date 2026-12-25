@@ -1,7 +1,7 @@
 class_name BaseStats
 extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
-##   stack:             type + its upgrades + the banner + the army passives
+##   stack:             type + its upgrades + the banner + the army passives + the skill Tough Hides (HP)
 ##   ally (4d.3):       type + the banner + the army passives; upgrades belong to the army's own stacks
 ##   champion:          type + the rank in its class (HeroRanks) + the banner + the army passives + the hero passives
 ##   commander:         type + weapon, armor and relic + the hero passives
@@ -31,6 +31,8 @@ static func raise(type: UnitTypeData, commander: CommanderState, is_ally := fals
 			# The other stat ids are also the names of the UnitTypeData fields.
 			raised.set(stat, int(raised.get(stat)) + bonus)
 	var hp_pct := 0 if is_ally else commander.upgrades.get_bonus(type.id, Ids.STAT_HP_PCT)
+	if type.kind != Ids.UNIT_KIND_COMMANDER:
+		hp_pct += commander.skills.get_perk(SkillData.PERK_HP_PCT)
 	if hp_pct != 0:
 		raised = _writable(raised, type)
 		raised.hp = roundi(raised.hp * (1.0 + hp_pct / 100.0))

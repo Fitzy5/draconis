@@ -67,6 +67,12 @@ func add_unit(unit_id: int, side: StringName, ini: int, rng: Rng, rules: RulesCo
 	_entries[unit_id] = entry
 
 
+## Brings a unit's next turn closer by `share` of the time left until it (0.5 = twice as soon).
+func hurry(unit_id: int, share: float) -> void:
+	var entry: Entry = _entries[unit_id]
+	entry.next_at -= (entry.next_at - now) * clampf(share, 0.0, 1.0)
+
+
 ## Puts a new unit next to one already on the timeline, without a roll: same side, INI and next turn as `source_id`,
 ## so it acts right after it. If the source's turn is in progress, the new unit waits a full interval first.
 func add_twin(unit_id: int, source_id: int, rules: RulesConfig) -> void:

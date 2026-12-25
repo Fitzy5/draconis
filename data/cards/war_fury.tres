@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"war_fury"
 display_name = "War Fury"
+tree = &"light"
 description = "Raise an ally's attack by 100% for 3 of its turns."
 cost = 3
 tier = 2

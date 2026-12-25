@@ -9,6 +9,7 @@ extends FloatingPanel
 signal slots_changed
 
 const HERO_PORTRAIT := 32
+const LOCKED_ALPHA := 0.6 ## Of a card the commander cannot use yet.
 
 var game: GameState
 var content: Content
@@ -46,7 +47,7 @@ func refresh() -> void:
 	_clear(hero_rows)
 	var entries := describe_pool(game.collection, content, game.commander.skills)
 	summary_label.text = "%d ability cards. You draw %d each turn in battle." % [
-		game.collection.get_equipped_ids().size(), game.commander.get_hand_size(content.rules)]
+		game.collection.get_equipped_ids().filter(_is_usable).size(), game.commander.get_hand_size(content.rules)]
 	for entry in entries:
 		rows.add_child(_make_row(entry))
 	hero_note.text = "No heroes yet." if heroes.is_empty() \
@@ -79,7 +80,7 @@ func get_slot(hero_id: StringName, index: int) -> Control:
 
 ## One entry per kind of card with a copy no hero holds, in card id order: {"card_id", "name", "count" (those copies),
 ## "drawn" (how many of them are in the combat deck), "cost", "text", "arenas"} ("arenas" is "" when usable in both, else
-## e.g. "Overworld only"). Ids missing from the catalog are listed with their id as the name.
+## e.g. "Overworld only"), "locked" (the commander cannot play it yet, so it is not drawn). Ids missing from the catalog are listed with their id as the name.
 static func describe_pool(cards: CardCollection, catalog: Content, learned: SkillState = null) -> Array[Dictionary]:
 	var counts: Dictionary[StringName, int] = {}
 	var drawn: Dictionary[StringName, int] = {}
@@ -96,12 +97,13 @@ static func describe_pool(cards: CardCollection, catalog: Content, learned: Skil
 	for card_id: StringName in ids:
 		var data := catalog.cards.get_by_id(card_id) as CardData
 		if learned != null:
-			data = learned.improve_card(data)
+			data = learned.improve_card(data, catalog.rules)
 		entries.append({
 			"card_id": card_id,
 			"name": data.display_name if data != null else String(card_id),
 			"count": counts[card_id],
 			"drawn": drawn.get(card_id, 0),
+			"locked": data != null and learned != null and not learned.can_use(data, catalog.rules),
 			"cost": data.cost if data != null else 0,
 			"text": data.description if data != null else "",
 			"arenas": describe_arenas(data.allowed_arenas) if data != null else "",
@@ -138,7 +140,10 @@ func _make_row(entry: Dictionary) -> Control:
 	var row := _make_face(copy)
 	row.name = "Row_%s" % card_id
 	row.add_count("%d×" % entry["count"])
-	if entry["drawn"] < entry["count"]:
+	if entry["locked"]:
+		row.add_note("Locked", "You can't use this yet")
+		row.modulate.a = LOCKED_ALPHA
+	elif entry["drawn"] < entry["count"]:
 		row.add_note("Drawn", "%d not drawn" % (entry["count"] - entry["drawn"]))
 	var text: String = entry["text"]
 	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
@@ -209,6 +214,11 @@ func _make_slot(hero_id: StringName, index: int, instance_id: int) -> PanelConta
 	return box
 
 
+func _is_usable(instance_id: int) -> bool:
+	var card := _card_of(instance_id)
+	return card != null and game.commander.skills.can_use(card, content.rules)
+
+
 func _make_face(instance_id: int) -> CardFace:
 	var face := CardFace.create(_card_of(instance_id), _card_name(instance_id))
 	face.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
@@ -217,7 +227,7 @@ func _make_face(instance_id: int) -> CardFace:
 
 func _card_of(instance_id: int) -> CardData:
 	return game.commander.skills.improve_card(
-		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData)
+		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
 
 
 func _card_name(instance_id: int) -> String:

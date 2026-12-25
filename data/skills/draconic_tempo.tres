@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"draconic_tempo"
+display_name = "Draconic Tempo"
+description = "Your troops have +2 initiative in battle."
+tree = &"initiative"
+requires = Array[StringName]([&"long_stride", &"first_blood"])
+troop_flat = Dictionary[StringName, int]({
+&"ini": 2
+})

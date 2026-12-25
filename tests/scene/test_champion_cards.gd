@@ -175,6 +175,8 @@ func test_a_full_champion_swaps_the_card_dropped_on_and_x_takes_one_out() -> voi
 
 func test_spells_move_between_the_pool_and_the_heroes_on_the_spells_screen() -> void:
 	await _open_overworld()
+	for skill_id: StringName in [&"steady_voice", &"first_spark", &"long_shadow"]: # the found cards are of tier 1
+		GameManager.game.commander.skills.learn(GameManager.get_content().skills.get_by_id(skill_id) as SkillData)
 	_hud.open_cards()
 	await _settle()
 	var screen := _hud.cards_screen
