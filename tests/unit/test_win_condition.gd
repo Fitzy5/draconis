@@ -72,6 +72,8 @@ func test_the_castle_opens_when_the_last_stretch_is_beaten() -> void:
 			game.progress.mark_dungeon_cleared(&"dungeon_02")
 		var castle := _object(game, "type", Ids.OBJECT_RED_CASTLE)
 		var goals: Array[Dictionary] = []
+		goals.append(game.progress.get_goal(game.overworld))
+		_beat_guards(game, ["g1"])
 		for guard: String in ["l1", "l2", "l3", "l4"]:
 			goals.append(game.progress.get_goal(game.overworld))
 			assert_eq(game.get_enemy_army(castle).size(), 0, "closed before %s falls" % guard)
@@ -80,6 +82,7 @@ func test_the_castle_opens_when_the_last_stretch_is_beaten() -> void:
 			_beat_guards(game, [guard])
 		goals.append(game.progress.get_goal(game.overworld))
 		assert_eq(goals, [
+			{"goal": RoadProgress.GOAL_FOLLOW_ROAD, "step": 0, "total": 0},
 			{"goal": RoadProgress.GOAL_REACH_CASTLE, "step": 0, "total": 0},
 			{"goal": RoadProgress.GOAL_LAST_STRETCH, "step": 2, "total": 4},
 			{"goal": RoadProgress.GOAL_LAST_STRETCH, "step": 3, "total": 4},

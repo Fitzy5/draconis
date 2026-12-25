@@ -1,5 +1,5 @@
 extends GutTest
-# M22-T1: the data of act 1 (ROADMAP 4d.3 to 4d.7): encounters, story moments, passives and army items. Acceptance:
+# M22-T1: the data of act 1 (ROADMAP 4d.3 to 4d.7): encounters, story moments, passives. Acceptance:
 #   - the real files load, with the plan's armies, stars, champions, factions, triggers, effects and bonuses;
 #   - unknown units, champions, factions, stats, effects and tiers are refused.
 # That the new state is saved is tested in test_save.gd.
