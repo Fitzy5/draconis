@@ -9,6 +9,7 @@ extends Node
 ## the click), left click a red enemy to attack it, Space waits, F defends (or ends the turn when no action is left).
 ## While a card or ability is being aimed, the mouse names a unit (`picking`) or a tile (`picking_tile`, area
 ## cards) instead: left click picks it, right click cancels.
+## While the field still plays the last order, a left click skips the rest of it.
 ## Alt + right click on any unit opens its stat sheet, at any time, also while aiming.
 
 signal message(text: String) ## Short feedback line for the hint bar.
@@ -53,6 +54,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			view.open_stat_sheet(unit_id)
 		get_viewport().set_input_as_handled()
 		return
+	if _is_left_click(event) and view.skip_animation():
+		get_viewport().set_input_as_handled()
+		return
 	if (picking or picking_tile) and event is InputEventMouse:
 		_pick_input(event)
 		return
@@ -64,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if point != null:
 			hover_point(point)
 		aim_shot(event.position)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif _is_left_click(event):
 		if click_screen(event.position):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -75,6 +79,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
 				get_viewport().set_input_as_handled()
+
+
+func _is_left_click(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	return click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT
 
 
 func _is_sheet_click(event: InputEvent) -> bool:

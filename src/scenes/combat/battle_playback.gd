@@ -136,6 +136,18 @@ func flush() -> void:
 	finished.emit()
 
 
+## The player does not want to wait: ends the current step and shows everything that waits at once, numbers included.
+func skip() -> void:
+	if _current == null:
+		return
+	var was_animated := field.animate
+	field.animate = false
+	_end_step()
+	_run_queue()
+	field.animate = was_animated
+	finished.emit()
+
+
 func _process(delta: float) -> void:
 	if _current == null:
 		return
