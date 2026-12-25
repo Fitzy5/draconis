@@ -1034,6 +1034,8 @@ effects and one consistent UI style.
 
 ### 4c.3 Art direction
 
+> **Replaced by the dark look of 4i** (camilo, 2026-12-25). The packs and the model for each unit below still hold.
+
 **Style:** bright, chunky low-poly, flat colours, like a painted board game. One style everywhere matters more than
 detail.
 
@@ -2033,6 +2035,91 @@ Price factor by the unit's tier: 1, 1.5, 2, 3, 4.
     battle panel, the stat sheet and the tooltips of the army, base and deployment screens; the first three fights are still
     won by a new game's army.
   - Model: **Opus 5.6 / high**. Deps: M22-T3.
+
+---
+
+## 4i. The dark look (M27)
+
+> Asked for by camilo on 2026-12-25: "a very smeared pixelated dark style" and "make the style change a bigger overhaul". It
+> **replaces the bright style of 4c.3**; the packs, models and rules for units stay. camilo makes the final models, animations,
+> textures, UI and sounds later, so this phase restyles what exists and prepares the places for that art. No new detailed
+> models. Everything below is **[PROPOSAL]**.
+
+**The filter** (PR #133, done outside the tasks): the `WorldFilter` autoload smears, pixelates, darkens and limits the colors of
+the 3D view; four ready-made looks in `data/visuals/screen_looks/` and sliders on the Look panel. camilo picks the numbers.
+
+Rules of the style:
+
+- **Shapes before detail.** The filter eats anything smaller than a few big pixels: strong outlines, few parts, large patches.
+- **Dark ground, pale or glowing things that matter.** Units, lights, magic and places to visit stand out by brightness, not by
+  color alone. Player blue and enemy red stay.
+- **What the player must read is never smeared:** texts, numbers, grid, reach, targets and paths are drawn over the filter.
+- **Menus are pixel art without smear:** hard edges, no rounded corners, a pixel font that is easy to read, dark with one accent.
+- **Colors come from one place,** `data/visuals/palette.tres`, never from a scene or script.
+- **Every piece of art can be replaced by dropping in a file,** without code. `docs/art_guide.md` says where, how big and how.
+- The game must stay playable with the filter off.
+
+#### M27: The dark look
+
+- **M27-T1: Palette, rules and art guide**
+  - Files: `src/scenes/common/visuals/palette.gd`, `data/visuals/palette.tres`, `src/autoload/world_filter.gd`, `docs/art_guide.md`,
+    `docs/ui_style.md`, `ROADMAP.md` 4c.3
+  - Acceptance: one palette with named colors for ground, stone, plants, water, sky, fog, fire, magic by kind, both sides, and
+    menus. The filter is on in a new install, with the numbers camilo chose ("Wet ink" until then). The guide tells camilo for
+    each kind of art (unit model and clips, prop, ground texture, card picture, portrait, icon, menu frame, font, sound) the
+    path, size, format and Blender or Aseprite export settings; each was tried once with a test file. No scene is restyled yet.
+  - Model: **Opus 5.6 / high**. Deps: PR #133.
+- **M27-T2: Light, fog and sky**
+  - Files: `src/scenes/common/world_light.gd`, `world_light.tscn`, `environment_day.tres`, `environment_dungeon.tres`
+  - Acceptance: a low, cold sun with long shadows under a heavy sky, thick fog that hides the edge of the land, and strong warm
+    light around fires; dungeons are dark with bright pools around the torches, and the way forward can always be seen.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T3: A battlefield you can read**
+  - Files: `src/autoload/world_filter.gd`, `src/scenes/combat/battle_grid_view.gd`, `src/scenes/combat/deployment_view.gd`,
+    `src/scenes/overworld/overworld_view.gd` (path preview only)
+  - Acceptance: grid, reach, targets, base rings and the path preview are drawn over the filter without covering the units; every
+    unit has an outline in its side's color that shows with all four ready-made looks. The unit whose turn it is stands out.
+  - Model: **Opus 5.6 / high**. Deps: PR #133.
+- **M27-T4: Units**
+  - Files: `data/visuals/units/`, `src/scenes/common/primitive_models.gd`, `built_beasts.gd`, `model_library.gd`,
+    `src/scenes/combat/unit_visual.gd`
+  - Acceptance: all units have dark, worn colors with one pale or glowing part each (eyes, blade, staff), told apart at battle
+    distance with "Wet ink". Set by the look files, so a model of camilo's replaces one by changing its path.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T5: Spells, hits and status effects**
+  - Files: `src/scenes/combat/effects/`, `data/visuals/spells/`, `data/visuals/projectiles/`
+  - Acceptance: few large glowing square particles in the palette's magic colors, with trails the filter can smear; each kind
+    (fire, frost, healing, buff, debuff) is recognised at a glance. Timing and rules stay the same.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T6: Menus and font**
+  - Files: `art/ui/theme.tres`, `art/fonts/`, `src/scenes/ui/floating_panel.*`, `src/scenes/ui/transition.*`, other
+    `src/scenes/ui/` files only for colors that are not in the theme
+  - Acceptance: every menu and HUD uses the pixel font (CC0 or OFL, with é, ñ and the symbols in use) and square pixel frames
+    from one picture file; texts fit at 1280x720 and are sharp at 1920x1080. The change of scene smears to black.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T7: Cards, portraits and icons**
+  - Files: `src/scenes/ui/card_face.gd`, `src/scenes/ui/unit_face.gd`, `tools/make_portraits.py`, `art/portraits/`, `art/ui/icons/`,
+    `art/cards/`
+  - Acceptance: cards have a place for a pixel picture (`art/cards/<card id>.png`, a plain sign by kind of spell when missing);
+    portraits and icons are redrawn as simple pixel pictures in the palette. One file replaces one picture.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T8: Battlefields and dungeons**
+  - Files: `src/scenes/combat/arena.gd`, `arena_*.tscn`, `src/scenes/dungeon/`
+  - Acceptance: grounds, walls and props take the palette and coarse pixel textures from `art/textures/`; every battlefield and
+    both dungeons are still told apart, and the field in the middle is calm so units stand out.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T9: The map**
+  - Files: `src/scenes/overworld/terrain_view.gd`, `terrain_dressing.gd`, `water.gdshader`, `src/scenes/overworld/places/`,
+    `data/visuals/objects/`, `data/visuals/landmarks/`, `data/visuals/encounters/`
+  - Acceptance: every region has its own dark colors, the pale mountains and the empty land around them included; the road and the
+    places to visit are the brightest things on the map and can be found with "Wet ink".
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1, M22-T9 (it changes the map now).
+- **M27-T10: The whole game in one style**
+  - Acceptance: every screen looked at once with the chosen look and with the filter off; what sticks out is fixed. Frame rate
+    measured on camilo's computer. One contact sheet.
+  - Model: **Opus 5.6 / high**. Deps: M27-T2 to M27-T9.
+
+Side by side: T1 and T3 can start right away. After T1: T2, T4, T5, T6, T7 and T8 at the same time, since they share no files.
 
 ---
 
