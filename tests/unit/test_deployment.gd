@@ -79,6 +79,17 @@ func test_army_sizes_survive_a_save() -> void:
 	DirAccess.remove_absolute(SaveSystem.slot_path(1, dir))
 
 
+## A commander as a run has it at this level: with its Spell Power, its Knowledge and an ability from every offer that has
+## one, since the level alone adds no power.
+func _reach_level(level: int) -> void:
+	HeroProgression.add_xp(_game.commander, HeroProgression.xp_for_level(level, _content.rules), _content.cards, _game.rng,
+		_content.rules, _content.skills)
+	while not _game.commander.get_offer().is_empty():
+		var offer := _game.commander.get_offer()
+		var skills := offer.filter(func(id: StringName) -> bool: return _content.skills.has_id(id))
+		assert_true(_game.choose_offer((skills + offer)[0], _content))
+
+
 ## Enemy power / the power of the best layout a new army can field there.
 func _ratio(group: Dictionary, arena: StringName) -> float:
 	var ids := EnemyArmy.ids_from(group)
@@ -108,8 +119,9 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	# the last stretch (docs/balance.md).
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
-	_game.commander.level = 9
+	_reach_level(9)
 	for type_id: StringName in [&"swordsman", &"bowman"]:
+		_game.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 15, _content.rules)
 		for path: UpgradePathData in _content.upgrades.get_all():
 			_game.commander.upgrades.set_level(type_id, path, 3)
 	var groups: Array[Dictionary] = []
@@ -134,9 +146,9 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:
 	# After the Green Fields and the guard behind them (docs/balance.md): level 5, and the gold of that spent on recruits.
-	_game.commander.level = 5
-	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 20, _content.rules)
-	_game.army.add_creatures(_content.units.get_by_id(&"bowman") as UnitTypeData, 10, _content.rules)
+	_reach_level(5)
+	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 12, _content.rules)
+	_game.army.add_creatures(_content.units.get_by_id(&"bowman") as UnitTypeData, 5, _content.rules)
 	var layout := DungeonData.load_file(DUNGEON_PATH)
 	assert_true(layout.is_valid())
 	var last := _content.rules.threat_weak_below

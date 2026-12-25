@@ -5,7 +5,7 @@ extends RefCounted
 ## illegal action: moves come from BattleState.get_reachable_anchors(), attacks and abilities follow the rules check_action() applies, measured
 ## from the place the unit moves to.
 ##
-## Everything is compared in one unit, power (PowerRating.creature_power per HP), using average damage:
+## Everything is compared in one unit, power (PowerRating.stat_power per HP), using average damage:
 ##   attack   = power of the HP the target loses - power of the HP its retaliation costs the attacker;
 ##   damage   = power of the HP enemies lose - power of the HP friends and the user lose (areas hit both);
 ##   heal     = power of the HP restored;
@@ -308,7 +308,7 @@ class View:
 	## Power of `amount` HP taken off (or given back to) a stack.
 	func hp_value(stack: StackState, amount: float) -> float:
 		if not _power_per_hp.has(stack.type):
-			_power_per_hp[stack.type] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
+			_power_per_hp[stack.type] = PowerRating.stat_power(stack.type, battle.rules) / float(stack.type.hp)
 		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type]
 
 	## One attack of the user on `foe` from `distance` after walking this many tiles, retaliation and special traits

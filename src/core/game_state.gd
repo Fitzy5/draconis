@@ -201,7 +201,7 @@ func move_party(point: Vector2, content: Content) -> ActionResult:
 	var march := overworld.marches[object_id]
 	if not battle["is_target"] or march.meter.is_full():
 		return result
-	var power := PowerRating.army_power(army, commander, 1.0, collection.get_slot_counts(), content.rules, Ids.ARENA_OVERWORLD)
+	var power := PowerRating.army_power(army, commander, collection.get_average_tier(content.cards), collection.get_slot_counts(), content.rules, Ids.ARENA_OVERWORLD)
 	var enemy_ids := get_enemy_army(object_id)
 	var whole: Array[StringName] = []
 	if march.is_guard:
@@ -235,7 +235,7 @@ func strike_dungeon_group(encounter_id: StringName, layout: DungeonData, content
 	if location != Location.DUNGEON or dungeon == null or is_battle_pending() or encounter.is_empty() \
 			or layout.id != dungeon.dungeon_id or dungeon.is_encounter_defeated(encounter_id):
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	var power := PowerRating.army_power(army, commander, 1.0, collection.get_slot_counts(), content.rules, Ids.ARENA_DUNGEON)
+	var power := PowerRating.army_power(army, commander, collection.get_average_tier(content.cards), collection.get_slot_counts(), content.rules, Ids.ARENA_DUNGEON)
 	var strength: float = FirstStrike.strength(power, Ids.ARENA_DUNGEON, content.rules) + dungeon.strike_leftover.get(encounter_id, 0.0)
 	var whole: Array[StringName] = []
 	if encounter.has("boss"):

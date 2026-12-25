@@ -4,12 +4,17 @@ extends RefCounted
 ## and XP (4b.4.11). Stateless; every weight comes from RulesConfig (data/rules/default_rules.tres).
 ##   offense        = avg(DMG) * (1 + atk_w * ATK) * (INI / ini_divisor) * ranged_f * trait_f
 ##   defense        = HP * (1 + def_w * DEF)
-##   creature_power = round(scale * sqrt(offense * defense) * (1 + ability_w * abilities))
+##   stat_power     = scale * sqrt(offense * defense) * (1 + ability_w * abilities)
+##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
 ##   stack_power    = creature_power * total_HP / HP                   (wounded stacks count less)
 ##   champion_power = stack_power of the champion (count 1) * (1 + slot_w * slotted cards)
-##   commander      = creature_power of its stat block * current_hp / type.hp     (ATK, DEF, INI and HP gear included)
-##   hero_bonus     = sp_kn_w * (SP + KN) + level_w * level + tier_w * (average card tier - 1)
-##   army_power     = (sum stack_power + sum champion_power) * (1 + hero_bonus) + commander unit power
+##   commander      = creature_power of its stat block with its maximum HP * current_hp / maximum HP     (gear included)
+##   hero_bonus     = sp_kn_w * (SP + KN) + skill_w * learned abilities + tier_w * (average card tier - 1)
+##   combine(p...)  = (p1^c + p2^c + ...)^(1/c)                        (c = combine exponent, a little above 1)
+##   army_power     = combine(stack powers, champion powers) * (1 + hero_bonus) + commander unit power
+##   group_power    = combine(stack powers)                            (an enemy group)
+## combine: the same creatures in one big stack win more often than spread over many small ones, which fall one by one.
+## The numbers were fitted to about 15,000 simulated battles so that equal powers win half of the time (docs/balance.md).
 ## Items, banner and passives count: army_power rates the player's units with their raised stats (BaseStats), and in a
 ## battle they already have them. Of the champions only the strongest that fit the hero places count (4d.6).
 
@@ -21,9 +26,15 @@ const THREAT_DEADLY := &"deadly"
 
 ## Power of one creature of this type at full HP (base stats, no battle modifiers).
 static func creature_power(definition: UnitTypeData, rules: RulesConfig) -> int:
+	var power := stat_power(definition, rules)
+	return roundi(power * definition.power_factor) if definition != null else 0
+
+
+## What the stats alone say one creature is worth, without its measured power_factor. BattleAI compares hits with it.
+static func stat_power(definition: UnitTypeData, rules: RulesConfig) -> float:
 	if definition == null or rules == null:
-		push_error("PowerRating.creature_power: needs a unit type and rules")
-		return 0
+		push_error("PowerRating.stat_power: needs a unit type and rules")
+		return 0.0
 	var avg_dmg := (definition.dmg_min + definition.dmg_max) / 2.0
 	var offense := avg_dmg * (1.0 + rules.power_atk_weight * definition.atk) \
 		* (definition.ini / rules.power_ini_divisor)
@@ -33,7 +44,7 @@ static func creature_power(definition: UnitTypeData, rules: RulesConfig) -> int:
 		offense *= float(rules.power_trait_factors.get(trait_id, 1.0))
 	var defense := definition.hp * (1.0 + rules.power_def_weight * definition.def)
 	var ability_f := 1.0 + rules.power_ability_weight * definition.abilities.size()
-	return roundi(rules.power_scale * sqrt(offense * defense) * ability_f)
+	return rules.power_scale * sqrt(offense * defense) * ability_f
 
 
 ## Power of a stack as it is, scaled by its total HP (so a wounded stack counts less). 0 when dead.
@@ -57,8 +68,8 @@ static func champion_power(champion: StackState, slotted_cards: int, rules: Rule
 	return stack_power(champion, rules) * (1.0 + rules.power_champion_slot_weight * slotted_cards)
 
 
-## The commander's own unit power: creature formula on its stat block, scaled by current_hp / type.hp
-## (so levels and gear that raise max HP add power once healed, and a hurt commander counts less). 0 at 0 HP.
+## The commander's own unit power: creature formula with its real maximum HP (levels and gear raise it), scaled by the
+## share of it that is left, so a hurt commander counts less. 0 at 0 HP.
 ## `hp` replaces current_hp during a battle, where the commander's HP is in its stack.
 static func commander_power(commander: CommanderState, rules: RulesConfig, hp: int = -1) -> float:
 	if commander == null or commander.type == null:
@@ -68,8 +79,9 @@ static func commander_power(commander: CommanderState, rules: RulesConfig, hp: i
 		hp = commander.current_hp
 	if hp <= 0:
 		return 0.0
+	var max_hp := commander.get_max_hp(rules)
 	return creature_power(BaseStats.raise(commander.type, commander), rules) \
-		* float(hp) / float(commander.type.hp)
+		* sqrt(float(max_hp) / commander.type.hp) * hp / max_hp
 
 
 ## The multiplier bonus the commander's skills and deck give the army. A tier below 1 (an empty deck)
@@ -79,7 +91,6 @@ static func hero_bonus(commander: CommanderState, average_card_tier: float, rule
 		push_error("PowerRating.hero_bonus: needs a commander and rules")
 		return 0.0
 	return rules.hero_bonus_sp_kn_weight * (commander.get_spell_power() + commander.get_knowledge()) \
-		+ rules.hero_bonus_level_weight * commander.level \
 		+ rules.hero_bonus_skill_weight * commander.skills.learned.size() \
 		+ rules.hero_bonus_tier_weight * maxf(0.0, average_card_tier - 1.0)
 
@@ -93,21 +104,36 @@ static func army_power(army: Army, commander: CommanderState, average_card_tier:
 	if army == null or commander == null or rules == null:
 		push_error("PowerRating.army_power: needs an army, a commander and rules")
 		return 0.0
-	var units := 0.0
+	var units: Array[float] = []
 	for stack: StackState in army.stacks + allies:
-		units += stack_power(BaseStats.make_unit(stack, commander), rules)
+		units.append(stack_power(BaseStats.make_unit(stack, commander), rules))
 	var heroes: Array[float] = []
 	for champion in army.champions:
 		heroes.append(champion_power(BaseStats.make_unit(champion, commander),
 			int(slotted_by_champion.get(champion.type.id, 0)), rules))
 	heroes.sort()
 	heroes.reverse()
-	for power: float in heroes.slice(0, commander.get_hero_places(arena, rules)):
-		units += power
-	return units * (1.0 + hero_bonus(commander, average_card_tier, rules)) + commander_power(commander, rules)
+	units.append_array(heroes.slice(0, commander.get_hero_places(arena, rules)))
+	return combine(units, rules) * (1.0 + hero_bonus(commander, average_card_tier, rules)) + commander_power(commander, rules)
 
 
-## Sum of stack_power for a list of stacks (an enemy group has no commander).
+## Power of units that fight together: a little less than their sum, the more so the more units share it.
+static func combine(powers: Array[float], rules: RulesConfig) -> float:
+	var total := 0.0
+	for power in powers:
+		total += pow(power, rules.power_combine_exponent)
+	return pow(total, 1.0 / rules.power_combine_exponent)
+
+
+## Power of an enemy group as one side of a battle (it has no commander).
+static func group_power(stacks: Array[StackState], rules: RulesConfig) -> float:
+	var powers: Array[float] = []
+	for stack in stacks:
+		powers.append(stack_power(stack, rules))
+	return combine(powers, rules)
+
+
+## Plain sum of stack_power, for shares and for creatures that are killed one by one. For who wins, see group_power.
 static func stacks_power(stacks: Array[StackState], rules: RulesConfig) -> float:
 	var total := 0.0
 	for stack in stacks:

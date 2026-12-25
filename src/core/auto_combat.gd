@@ -65,14 +65,15 @@ static func winner_loss_fraction(winner_power: float, loser_power: float, rules:
 	return clampf(rules.auto_loss_scale * pow(ratio, rules.auto_loss_exponent), rules.auto_loss_min, rules.auto_loss_max)
 
 
-## Power of the player's living units: (stacks + champions) * (1 + hero bonus) + commander (4b.4.8).
+## Power of the player's living units: combine(stacks, champions) * (1 + hero bonus) + commander (4b.4.8).
 ## A champion counts with its slotted cards, also after the commander has fallen: it can still play them.
 static func player_power(battle: BattleState) -> float:
 	if not _is_usable(battle, "player_power"):
 		return 0.0
-	var units := 0.0
+	var powers: Array[float] = []
 	for unit in _army_units(battle, Ids.SIDE_HERO):
-		units += PowerRating.champion_power(unit, battle.get_champion_cards(unit.unit_id).size(), battle.rules)
+		powers.append(PowerRating.champion_power(unit, battle.get_champion_cards(unit.unit_id).size(), battle.rules))
+	var units := PowerRating.combine(powers, battle.rules)
 	if battle.is_commander_down():
 		return units
 	# The commander's HP during a battle is in its stack; CommanderState keeps the HP from before it.
@@ -85,7 +86,7 @@ static func player_power(battle: BattleState) -> float:
 static func enemy_power(battle: BattleState) -> float:
 	if not _is_usable(battle, "enemy_power"):
 		return 0.0
-	return PowerRating.stacks_power(_army_units(battle, Ids.SIDE_ENEMY), battle.rules)
+	return PowerRating.group_power(_army_units(battle, Ids.SIDE_ENEMY), battle.rules)
 
 
 ## The odds for the battle as it stands, without rolling.

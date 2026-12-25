@@ -24,6 +24,7 @@ mag = 0
 special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
 tier = 3
+power_factor = 1.05
 gold_cost = 300
 weekly_growth = 3
 portrait = "res://art/portraits/griffin.png"

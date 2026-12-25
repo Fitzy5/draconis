@@ -345,10 +345,10 @@ static func threat_of(enemy_ids: Array, content: Content, game: GameState,
 		allies: Array[StackState] = []) -> StringName:
 	if game == null or game.commander == null:
 		return &""
-	var power := 0.0
-	for enemy_id: StringName in enemy_ids:
-		power += PowerRating.creature_power(content.units.get_by_id(enemy_id) as UnitTypeData, content.rules)
-	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules,
+	var ids: Array[StringName] = []
+	ids.assign(enemy_ids)
+	var power := PowerRating.group_power(GameState.make_enemy_stacks(ids, content), content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, game.collection.get_average_tier(content.cards), game.collection.get_slot_counts(), content.rules,
 		Ids.ARENA_OVERWORLD, allies)
 	return PowerRating.threat_label(power, own, content.rules)
 

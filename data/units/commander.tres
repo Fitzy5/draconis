@@ -23,6 +23,7 @@ damage_type = &"physical"
 mag = 0
 special = ExtResource("9_special")
 tier = 1
+power_factor = 1.45
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/commander.png"
