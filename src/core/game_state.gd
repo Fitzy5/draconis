@@ -184,6 +184,62 @@ func open_chest(layout: DungeonData, content: Content) -> Loot:
 	return loot
 
 
+## Walks the party toward a point (OverworldState.move_party_to) while the enemy groups notice, chase and go home. When the
+## party reaches the group that was clicked before its meter is full, it strikes first (4j.1): a share of the army's power
+## taken off the group, and group_struck comes before the enemy_zone_entered that starts the battle with those left.
+## When nobody is left there is no battle: the victory is already written into the game, and group_destroyed with its loot
+## ends the events.
+func move_party(point: Vector2, content: Content) -> ActionResult:
+	if location != Location.OVERWORLD or is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var result := overworld.move_party_to(point, get_march_party(content))
+	if not result.ok or result.events[-1]["type"] != OverworldState.EVENT_ENEMY_ZONE_ENTERED:
+		return result
+	var battle: Dictionary = result.events[-1]
+	var object_id: int = battle["object_id"]
+	var march := overworld.marches[object_id]
+	if not battle["is_target"] or march.meter.is_full():
+		return result
+	var power := PowerRating.army_power(army, commander, 1.0, collection.get_slot_counts(), content.rules, Ids.ARENA_OVERWORLD)
+	var enemy_ids := get_enemy_army(object_id)
+	var whole: Array[StringName] = []
+	if march.is_guard:
+		whole = enemy_ids + EnemyArmy.ids_from({EnemyArmy.KEY: march.killed})
+	var strike := FirstStrike.strike(enemy_ids, FirstStrike.strength(power, Ids.ARENA_OVERWORLD, content.rules), content, whole)
+	if strike == null or strike.killed.is_empty():
+		return result
+	overworld.apply_strike(object_id, strike)
+	var killed: Dictionary[StringName, int] = {}
+	for unit_id in strike.killed:
+		killed[unit_id] = killed.get(unit_id, 0) + 1
+	result.events.pop_back()
+	result.events.append({"type": OverworldState.EVENT_GROUP_STRUCK, "object_id": object_id, "killed": killed,
+		"left": strike.left.size()})
+	if strike.left.is_empty():
+		var all_killed := EnemyArmy.ids_from({EnemyArmy.KEY: march.killed})
+		pending_encounter = {"source": SOURCE_OVERWORLD, "id": object_id}
+		var loot := apply_battle_result(FirstStrike.won_outright(all_killed, commander, content), content)
+		result.events.append({"type": OverworldState.EVENT_GROUP_DESTROYED, "object_id": object_id, "loot": loot})
+	else:
+		result.events.append(battle)
+	return result
+
+
+## Ends the day (OverworldState.end_day) with the enemy groups' part of it. on_new_day comes after it.
+func end_day(content: Content) -> ActionResult:
+	return overworld.end_day(army, content.rules, commander, get_march_party(content))
+
+
+## What the enemy groups on the map see of this army.
+func get_march_party(content: Content) -> EnemyMarch.Party:
+	var party := EnemyMarch.Party.new()
+	party.stealth = army.get_stealth(commander, Ids.ARENA_OVERWORLD, content.rules)
+	party.slowest_mov = army.get_slowest_mov()
+	party.units = content.units
+	party.rules = content.rules
+	return party
+
+
 ## Object id of the base (the `town` object, 4b.4.12) the party is standing on, or -1. Only on the overworld.
 func get_base_at_party() -> int:
 	if location != Location.OVERWORLD:
@@ -318,6 +374,8 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	config.enemies = make_enemy_stacks(enemy_ids, content)
 	if config.enemies.is_empty() and not enemy_ids.is_empty():
 		return null
+	if source == SOURCE_OVERWORLD and overworld.marches.has(source_id):
+		config.killed_before = make_enemy_stacks(EnemyArmy.ids_from({EnemyArmy.KEY: overworld.marches[source_id].killed}), content)
 	config.commander = commander
 	config.commander_anchor = commander_anchor
 	config.placements = placements

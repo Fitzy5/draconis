@@ -16,6 +16,8 @@ extends Node3D
 signal state_changed
 ## The party walked into an enemy group's zone (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
+## Strikes killed a whole enemy group, so there is no battle (sent when the walk ends). GameManager shows the reward.
+signal enemy_group_destroyed(loot: GameState.Loot)
 ## The party stopped on an encounter (sent when the walk ends, or on a click on the one it stands on). GameManager opens
 ## its panel (M22-T7).
 signal encounter_reached(object_id: int)
@@ -366,7 +368,7 @@ func play_events(events: Array[Dictionary]) -> void:
 		_move_tween.kill()
 	var path := PackedVector2Array()
 	var reached := Signal() ## Sent with reached_id when the walk ends; null when it ends at nothing.
-	var reached_id := -1
+	var reached_id: Variant = -1 ## Or the loot of a destroyed group.
 	var stopped_short := false ## Out of stamina: heard when the walk ends.
 	for event in events:
 		match event["type"]:
@@ -377,6 +379,9 @@ func play_events(events: Array[Dictionary]) -> void:
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 				reached = enemy_group_reached
 				reached_id = event["object_id"]
+			OverworldState.EVENT_GROUP_DESTROYED:
+				reached = enemy_group_destroyed
+				reached_id = event["loot"]
 			OverworldState.EVENT_OBJECT_REACHED:
 				reached = arrival_signal(event["object_type"])
 				reached_id = event["object_id"]
@@ -398,6 +403,11 @@ func play_events(events: Array[Dictionary]) -> void:
 				reached.emit(reached_id))
 		elif _crosses_regions(points):
 			_move_tween.finished.connect(region_crossed.emit)
+	elif not reached.is_null(): # a battle on End Day: nobody walks, and the button's own work ends first
+		_arriving = true
+		(func() -> void:
+			_arriving = false
+			reached.emit(reached_id)).call_deferred()
 	refresh_objects()
 	state_changed.emit()
 
@@ -440,14 +450,31 @@ func is_arriving() -> bool:
 	return _arriving
 
 
-## Ends the day (new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
+## Ends the day (new day, full stamina) and refreshes the HUD; a group that was chasing the party may catch it. Fails like
+## OverworldState.end_day, and while the party walks into a battle.
 func end_day() -> ActionResult:
-	var result := state.end_day(army, rules, commander)
+	if _arriving:
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var result := GameManager.game.end_day(GameManager.get_content()) if _is_running_game() else state.end_day(army, rules, commander)
 	if result.ok:
 		mouse_input.clear_preview()
 		day_started.emit(state.day)
-		state_changed.emit()
+		if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
+			play_events(result.events)
+		else: # a walk that is still being shown goes on
+			refresh_objects()
+			state_changed.emit()
 	return result
+
+
+## Moves the party: in the running game the enemy groups move too (GameState.move_party).
+func move_party(target: Vector2) -> ActionResult:
+	return GameManager.game.move_party(target, GameManager.get_content()) if _is_running_game() else state.move_party_to(target)
+
+
+## False for a map shown without a game (the demo scene, tests).
+func _is_running_game() -> bool:
+	return GameManager.game != null and state == GameManager.game.overworld
 
 
 ## Draws the path preview of an OverworldInput preview: a line along the path, green as far as today's

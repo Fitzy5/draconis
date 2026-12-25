@@ -24,11 +24,29 @@ const EVENT_PARTY_MOVED := &"party_moved"
 ## The move stopped short for lack of stamina. {"type", "stopped_at": Vector2, "target": Vector2,
 ## "stamina_left": float}
 const EVENT_MOVE_STOPPED := &"move_stopped"
-## The path entered an enemy group's zone and stopped there (the battle starts).
-## {"type", "object_id": int, "point": Vector2}
+## The battle with an enemy group starts. Always the last event of a walk.
+## {"type", "object_id": int, "cause": one of the CAUSE_ ids, "is_target": bool (the player clicked this group)}
 const EVENT_ENEMY_ZONE_ENTERED := &"enemy_zone_entered"
+const CAUSE_ZONE := &"zone" ## The party walked into the zone of a group that was not chasing it.
+const CAUSE_CHASE := &"chase" ## A chasing group reached it.
+const CAUSE_SEEN := &"seen" ## The group's notice meter is full, wherever it stands.
+## What the groups did while the party walked. "walked" says when: units the party had walked by then (0 on End Day).
+## An enemy group walked. {"type", "object_id": int, "path": PackedVector2Array, "walked": PackedFloat32Array (one per point)}
+const EVENT_GROUP_MOVED := &"group_moved"
+## A group's notice meter changed. {"type", "object_id": int, "meters": PackedFloat32Array (from the old value on),
+## "walked": PackedFloat32Array (one per value)}
+const EVENT_GROUP_NOTICED := &"group_noticed"
+## A group began to chase the party, or gave up. {"type", "object_id": int, "walked": float}
+const EVENT_CHASE_STARTED := &"chase_started"
+const EVENT_CHASE_ENDED := &"chase_ended"
+## The party struck a group before the battle (GameState.move_party). {"type", "object_id": int, "killed": {unit id: count},
+## "left": int (creatures still standing)}
+const EVENT_GROUP_STRUCK := &"group_struck"
+## Strikes killed a whole group: no battle, and the group is gone. {"type", "object_id": int, "loot": GameState.Loot}
+const EVENT_GROUP_DESTROYED := &"group_destroyed"
 
 const _EPSILON := 0.000001
+const _WALK_STEP := 0.25 ## World units the party walks between two looks at the enemy groups.
 const _VISIT_STEP := 0.25 ## World units between the points of a walk that are checked for a new region.
 
 ## Id of the map file the terrain came from (OverworldMapData.apply_to sets it). A save stores the map by
@@ -55,6 +73,10 @@ var objects: Dictionary[int, Dictionary] = {}
 ## Float position of each object in `objects`, inside its tile (the tile centre unless given). Kept apart
 ## from the object entries; add_object / remove_object keep both in step.
 var object_positions: Dictionary[int, Vector2] = {}
+## The notice meter, movement points, home and losses of each enemy_group in `objects`, by object id. While a group is away
+## from home its position and tile above follow it, and it may share a tile with another object.
+var marches: Dictionary[int, EnemyMarch] = {}
+var is_sneaking := false ## The party sneaks: groups notice it less, and walking costs more stamina.
 var party_pos := Vector2(0.5, 0.5) ## World units; get_party_tile() is the tile under it.
 var stamina: float = 0.0
 var day: int = 1
@@ -197,6 +219,8 @@ func restore_object(object_id: int, object_type: StringName, tile: Vector2i, fie
 	entry.erase("pos")
 	objects[object_id] = entry
 	object_positions[object_id] = fields.get("pos", tile_centre(tile))
+	if object_type == Ids.OBJECT_ENEMY_GROUP:
+		marches[object_id] = EnemyMarch.create(object_positions[object_id], fields.has("guard"))
 	return true
 
 
@@ -204,6 +228,7 @@ func restore_object(object_id: int, object_type: StringName, tile: Vector2i, fie
 func clear_objects() -> void:
 	objects.clear()
 	object_positions.clear()
+	marches.clear()
 
 
 ## The float position of an object, or Vector2.INF when there is no such object.
@@ -247,21 +272,23 @@ func preview_path_to(point: Vector2) -> Dictionary:
 	var stop := nav.stop_at_zone(path, zones, _nav_rules)
 	path = stop["path"]
 	preview["path"] = path
-	preview["cost"] = nav.path_cost(path)
+	preview["cost"] = nav.path_cost(path) * _stamina_factor()
 	preview["zone_object_id"] = zone_ids[stop["index"]] if stop["index"] != -1 else -1
-	var affordable := nav.cut_path(path, stamina)
+	var affordable := nav.cut_path(path, stamina / _stamina_factor())
 	preview["affordable"] = affordable
-	preview["affordable_cost"] = nav.path_cost(affordable)
+	preview["affordable_cost"] = nav.path_cost(affordable) * _stamina_factor()
 	return preview
 
 
 ## Walks the party toward a point along preview_path_to's path, spending stamina, and stops at the last
-## affordable point, where the path enters an enemy zone, or on the target. Clicking an object walks onto it:
-## object_reached follows. Events: party_moved, then move_stopped (cut for stamina), enemy_zone_entered (the battle
-## starts), or object_reached.
+## affordable point, where a battle starts, or on the target. Clicking an object walks onto it: object_reached follows.
+## With `party` (GameState.move_party gives it) the enemy groups notice, chase and go home meanwhile (EnemyMarch);
+## without it they stand still.
+## Events: party_moved, what the groups did (group_noticed, chase_started, chase_ended, group_moved), then move_stopped
+## (cut for stamina), enemy_zone_entered (the battle starts), or object_reached.
 ## Fails and changes nothing when the point is where the party stands (ERR_INVALID_ACTION), has no path
 ## (ERR_TILE_UNREACHABLE), or the stamina left pays for no distance (ERR_NOT_ENOUGH_STAMINA).
-func move_party_to(point: Vector2) -> ActionResult:
+func move_party_to(point: Vector2, party: EnemyMarch.Party = null) -> ActionResult:
 	if nav == null:
 		push_error("OverworldState.move_party_to: no map")
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
@@ -271,27 +298,199 @@ func move_party_to(point: Vector2) -> ActionResult:
 		return ActionResult.failure(ActionResult.ERR_TILE_UNREACHABLE)
 	if path.size() < 2:
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	var walked: PackedVector2Array = preview["affordable"]
-	if walked.size() < 2:
+	if (preview["affordable"] as PackedVector2Array).size() < 2:
 		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_STAMINA)
-	var cost: float = preview["affordable_cost"]
+	var target_id: int = preview["object_id"]
 	var from := party_pos
+	var group_events: Array[Dictionary] = []
+	var battle := _walk(preview["affordable"], target_id, party, group_events)
+	var walked: PackedVector2Array = battle["path"]
+	var cost := nav.path_cost(walked) * _stamina_factor()
 	stamina = _tidy(stamina - cost)
-	party_pos = walked[walked.size() - 1]
 	_visit_regions_along(walked)
 	var events: Array[Dictionary] = [{"type": EVENT_PARTY_MOVED, "from": from, "to": party_pos, "path": walked,
 		"cost": cost, "stamina_left": stamina}]
-	if walked.size() < path.size() or walked[walked.size() - 1].distance_to(path[path.size() - 1]) > _EPSILON:
+	events.append_array(group_events)
+	if battle["object_id"] != -1:
+		events.append(_battle_event(battle["object_id"], battle["cause"], battle["object_id"] == target_id))
+	elif party_pos.distance_to(path[-1]) > _EPSILON:
 		events.append({"type": EVENT_MOVE_STOPPED, "stopped_at": party_pos, "target": preview["target"],
 			"stamina_left": stamina})
-	elif preview["zone_object_id"] != -1:
-		events.append({"type": EVENT_ENEMY_ZONE_ENTERED, "object_id": preview["zone_object_id"],
-			"point": party_pos})
-	elif preview["object_id"] != -1:
-		var object_id: int = preview["object_id"]
-		events.append({"type": EVENT_OBJECT_REACHED, "object_id": object_id,
-			"object_type": objects[object_id]["type"], "tile": get_party_tile()})
+	elif target_id != -1 and party_pos.distance_to(object_positions[target_id]) <= _EPSILON:
+		events.append({"type": EVENT_OBJECT_REACHED, "object_id": target_id,
+			"object_type": objects[target_id]["type"], "tile": get_party_tile()})
 	return ActionResult.success(events)
+
+
+## Moves the party along an affordable path in short steps, and the groups with it, until a battle starts.
+## Returns {"path": the part walked, "object_id": the group the battle is with or -1, "cause": a CAUSE_ id}.
+func _walk(path: PackedVector2Array, target_id: int, party: EnemyMarch.Party, events: Array[Dictionary]) -> Dictionary:
+	var watch := _GroupWatch.new(self, party)
+	# A group whose zone already holds the party does not stop it, so that it can walk out.
+	var inside: Array[int] = []
+	for object_id in marches:
+		if marches[object_id].is_touching(party_pos, _nav_rules):
+			inside.append(object_id)
+	var walked := PackedVector2Array([path[0]])
+	var distance := 0.0
+	for i in range(1, path.size()):
+		var start := path[i - 1]
+		var length := start.distance_to(path[i])
+		var steps := maxi(1, ceili(length / _WALK_STEP))
+		for step in range(1, steps + 1):
+			var before := party_pos
+			party_pos = path[i] if step == steps else start.lerp(path[i], float(step) / steps)
+			distance += length / steps
+			watch.advance(length / steps, maxf(0.0, nav.segment_cost(before, party_pos)) * _stamina_factor(), distance)
+			var battle := _find_battle(target_id, inside)
+			if battle["object_id"] != -1:
+				walked.append(party_pos)
+				events.append_array(watch.get_events())
+				battle["path"] = walked
+				return battle
+		walked.append(path[i])
+	events.append_array(watch.get_events())
+	return {"path": walked, "object_id": -1, "cause": &""}
+
+
+## The group a battle starts with where everybody stands now: one that has seen the party (full meter) or whose zone the
+## party is in. The clicked one comes first, then the nearest. `inside`: groups whose zone the party has been in since
+## the walk began; they count only once they chase it. Groups it has left are taken out.
+func _find_battle(target_id: int, inside: Array[int] = []) -> Dictionary:
+	var best := {"object_id": -1, "cause": &""}
+	var best_distance := INF
+	for object_id in marches:
+		var march := marches[object_id]
+		var is_chasing := march.mode == EnemyMarch.Mode.CHASING
+		var is_touching := march.is_touching(party_pos, _nav_rules)
+		if not is_touching:
+			inside.erase(object_id)
+		var cause := &""
+		if is_touching and (is_chasing or not inside.has(object_id)):
+			cause = CAUSE_CHASE if is_chasing else CAUSE_ZONE
+		elif march.meter.is_full():
+			cause = CAUSE_SEEN
+		var distance := -1.0 if object_id == target_id else march.pos.distance_to(party_pos)
+		if cause != &"" and distance < best_distance:
+			best = {"object_id": object_id, "cause": cause}
+			best_distance = distance
+	return best
+
+
+static func _battle_event(object_id: int, cause: StringName, is_target: bool) -> Dictionary:
+	return {"type": EVENT_ENEMY_ZONE_ENTERED, "object_id": object_id, "cause": cause, "is_target": is_target}
+
+
+## Stamina per unit of terrain cost: more while sneaking.
+func _stamina_factor() -> float:
+	return _nav_rules.sneak_stamina_factor if is_sneaking else 1.0
+
+
+## Moves the groups on step by step and turns what they did into events.
+class _GroupWatch:
+	extends RefCounted
+	var _world: OverworldState
+	var _party: EnemyMarch.Party
+	var _movs: Dictionary[int, int] = {} ## Slowest MOV of each group.
+	var _obstacles := PackedVector2Array()
+	var _events: Array[Dictionary] = [] ## Chases, in the order they started and ended.
+	var _moved: Dictionary[int, Dictionary] = {} ## Object id -> its group_moved event so far.
+	var _noticed: Dictionary[int, Dictionary] = {} ## Object id -> its group_noticed event so far.
+
+
+	## Without a party every method does nothing.
+	func _init(world: OverworldState, party: EnemyMarch.Party) -> void:
+		_world = world
+		_party = party
+		if party == null:
+			return
+		for object_id in world.objects:
+			if world.marches.has(object_id):
+				_movs[object_id] = EnemyMarch.slowest_mov(EnemyArmy.ids_from(world.objects[object_id]), party.units)
+			else:
+				_obstacles.append(world.object_positions[object_id])
+
+
+	## The party has walked `length` more units, for `spent` stamina; `distance` is the whole walk so far.
+	func advance(length: float, spent: float, distance: float) -> void:
+		_each_group(distance, func(march: EnemyMarch, mov: int) -> void:
+			march.advance(length, spent, _world.party_pos, _world.is_sneaking, mov, _party, _world.nav, _obstacles))
+
+
+	func chase_at_night() -> void:
+		_each_group(0.0, func(march: EnemyMarch, mov: int) -> void:
+			march.chase_at_night(_world.party_pos, mov, _party, _world.nav, _obstacles))
+
+
+	func start_day() -> void:
+		_each_group(0.0, func(march: EnemyMarch, _mov: int) -> void: march.start_day())
+
+
+	func get_events() -> Array[Dictionary]:
+		var all: Array[Dictionary] = []
+		all.append_array(_noticed.values())
+		all.append_array(_events)
+		all.append_array(_moved.values())
+		return all
+
+
+	func _each_group(distance: float, act: Callable) -> void:
+		for object_id in _movs:
+			var march := _world.marches[object_id]
+			var pos := march.pos
+			var meter := march.meter.value
+			var was_chasing := march.mode == EnemyMarch.Mode.CHASING
+			act.call(march, _movs[object_id])
+			var is_chasing := march.mode == EnemyMarch.Mode.CHASING
+			if is_chasing != was_chasing:
+				_events.append({"type": EVENT_CHASE_STARTED if is_chasing else EVENT_CHASE_ENDED, "object_id": object_id,
+					"walked": distance})
+			if march.meter.value != meter:
+				if not _noticed.has(object_id):
+					_noticed[object_id] = {"type": EVENT_GROUP_NOTICED, "object_id": object_id,
+						"meters": PackedFloat32Array([meter]), "walked": PackedFloat32Array([distance])}
+				_noticed[object_id]["meters"].append(march.meter.value)
+				_noticed[object_id]["walked"].append(distance)
+			if march.pos != pos:
+				if not _moved.has(object_id):
+					_moved[object_id] = {"type": EVENT_GROUP_MOVED, "object_id": object_id,
+						"path": PackedVector2Array([pos]), "walked": PackedFloat32Array([distance])}
+				_moved[object_id]["path"].append(march.pos)
+				_moved[object_id]["walked"].append(distance)
+				_world._sync_group(object_id)
+
+
+## Puts an enemy group somewhere on its way (loading a save).
+func put_group(object_id: int, pos: Vector2, mode: EnemyMarch.Mode) -> void:
+	marches[object_id].pos = pos
+	marches[object_id].mode = mode
+	_sync_group(object_id)
+
+
+## Object entries and positions follow the group's march.
+func _sync_group(object_id: int) -> void:
+	object_positions[object_id] = marches[object_id].pos
+	objects[object_id]["tile"] = tile_of(marches[object_id].pos)
+
+
+## True when a battle with this enemy group can start where everybody stands: the party is in its zone, or it has seen it.
+func is_caught_by(object_id: int) -> bool:
+	return marches.has(object_id) and (marches[object_id].meter.is_full()
+		or marches[object_id].is_touching(party_pos, _nav_rules))
+
+
+## Takes the creatures a strike killed off a group. Figures on the map of a kind that is gone go too.
+func apply_strike(object_id: int, strike: FirstStrike.Outcome) -> void:
+	var army: Dictionary = {}
+	for unit_id in strike.left:
+		army[String(unit_id)] = int(army.get(String(unit_id), 0)) + 1
+	var entry := objects[object_id]
+	var figures: Array = (entry["enemies"] as Array).filter(func(unit_id: Variant) -> bool: return army.has(str(unit_id)))
+	entry["enemies"] = figures if not figures.is_empty() else army.keys().map(func(unit_id: String) -> StringName: return StringName(unit_id))
+	entry[EnemyArmy.KEY] = army
+	var killed := marches[object_id].killed
+	for unit_id in strike.killed:
+		killed[unit_id] = killed.get(unit_id, 0) + 1
 
 
 func _visit_regions_along(path: PackedVector2Array) -> void:
@@ -314,15 +513,28 @@ func object_near(point: Vector2, radius: float) -> int:
 
 
 ## Ends the day: the day number goes up and stamina is set to the army's daily amount, with the commander's passives.
-## Event: day_started.
-func end_day(army: Army, rules: RulesConfig, commander: CommanderState = null) -> ActionResult:
+## With `party` (as in move_party_to) the groups that are chasing first use up the points they have left; then all of them
+## get their full points and those on their way home are there. Events: what the groups did, day_started, and
+## enemy_zone_entered when a group has reached the party: that battle is fought on the new day.
+func end_day(army: Army, rules: RulesConfig, commander: CommanderState = null, party: EnemyMarch.Party = null) -> ActionResult:
 	if army == null or rules == null:
 		push_error("OverworldState.end_day: needs an army and a RulesConfig")
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var watch := _GroupWatch.new(self, party)
+	watch.chase_at_night()
+	watch.start_day()
 	day += 1
 	var daily := OverworldNav.daily_stamina(army, rules, commander)
 	stamina = daily
-	return ActionResult.success([{"type": EVENT_DAY_STARTED, "day": day, "stamina": daily}])
+	var events := watch.get_events()
+	events.append({"type": EVENT_DAY_STARTED, "day": day, "stamina": daily})
+	if party != null:
+		var in_zones: Array[int] = []
+		in_zones.assign(marches.keys())
+		var battle := _find_battle(-1, in_zones) # only a group that came here, not one the party camps next to
+		if battle["cause"] == CAUSE_CHASE:
+			events.append(_battle_event(battle["object_id"], battle["cause"], false))
+	return ActionResult.success(events)
 
 
 func get_resource(resource: StringName) -> int:
@@ -348,10 +560,10 @@ static func _tidy(value: float) -> float:
 	return maxf(value, 0.0)
 
 
-## Object id on a tile, or -1.
+## Object id on a tile, or -1. An enemy group away from its home is only passing and does not count.
 func get_object_at(tile: Vector2i) -> int:
 	for object_id: int in objects:
-		if objects[object_id]["tile"] == tile:
+		if objects[object_id]["tile"] == tile and not (marches.has(object_id) and marches[object_id].pos != marches[object_id].home):
 			return object_id
 	return -1
 
@@ -359,6 +571,7 @@ func get_object_at(tile: Vector2i) -> int:
 ## Removes an object (a beaten enemy group or encounter). Returns false if it was not there.
 func remove_object(object_id: int) -> bool:
 	object_positions.erase(object_id)
+	marches.erase(object_id)
 	return objects.erase(object_id)
 
 

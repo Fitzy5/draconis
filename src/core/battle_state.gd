@@ -132,6 +132,7 @@ class Setup:
 	var commander_anchor := AUTO_ANCHOR
 	var placements: Array[Placement] = [] ## Deployed stacks and champions, each kind within its own places.
 	var enemies: Array[StackState] = [] ## Enemy stacks (copied); placed on the right by BattleState.
+	var killed_before: Array[StackState] = [] ## Enemies that strikes killed before the battle; the result counts them.
 	var blocked_tiles: Array[Vector2i] = []
 	var rng: Rng ## The game's Rng (shared).
 	var rules: RulesConfig
@@ -154,6 +155,7 @@ class Result:
 var arena: StringName = Ids.ARENA_OVERWORLD
 var grid: Grid
 var stacks: Dictionary[int, StackState] = {} ## Every unit in the battle by unit id (copies).
+var killed_before: Array[StackState] = [] ## Setup.killed_before: they never enter the battle.
 var timeline := Timeline.new()
 var commander: CommanderState ## The player's hero, read only here (SP, KN, level). Its battle HP is in `stacks`.
 var commander_unit_id: int = -1
@@ -220,6 +222,7 @@ func setup(config: Setup) -> bool:
 	rng = config.rng
 	rules = config.rules
 	commander = config.commander
+	killed_before = config.killed_before
 	commander_unit_id = COMMANDER_UNIT_ID
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
@@ -621,6 +624,7 @@ func get_result() -> Result:
 		return null
 	var result := Result.new()
 	result.outcome = outcome
+	FirstStrike.count_kills(result, killed_before, rules)
 	for id in _unit_ids():
 		if stacks[id].split_from != -1:
 			continue # counted with the stack it split from

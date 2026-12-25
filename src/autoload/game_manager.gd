@@ -91,22 +91,31 @@ func is_fighting() -> bool:
 ## Called by the overworld view when the party walks into an enemy group's zone: opens the deployment screen
 ## against that group's army; Fight (or Auto) there begins the battle.
 ## Returns the screen, or null (nothing changes) when there is no game, a battle is running, the party is
-## not within that group's zone (RulesConfig.enemy_zone_radius), or no battle could be set up.
+## not within that group's zone and has not been seen by it (OverworldState.is_caught_by), or no battle could be set up.
 func start_overworld_battle(object_id: int) -> DeploymentView:
 	if game == null or is_fighting():
 		push_error("GameManager.start_overworld_battle: no game, or a battle is already running")
 		return null
 	var enemy_ids := game.get_enemy_army(object_id, get_content())
-	var reach := get_content().rules.enemy_zone_radius + 0.001
 	var in_reach := not enemy_ids.is_empty()
 	if in_reach and game.get_encounter(object_id, get_content()) != null:
 		in_reach = game.overworld.get_object_at(game.overworld.get_party_tile()) == object_id # it has no zone (4d.4)
+	elif in_reach and not game.is_castle_ready(object_id):
+		in_reach = game.overworld.is_caught_by(object_id)
 	elif in_reach:
-		in_reach = game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) <= reach
+		in_reach = game.overworld.party_pos.distance_to(game.overworld.get_object_pos(object_id)) <= get_content().rules.enemy_zone_radius + 0.001
 	if not in_reach:
 		push_error("GameManager.start_overworld_battle: the party is not on enemy group %d (or in its zone)" % object_id)
 		return null
 	return _open_deployment(object_id, enemy_ids)
+
+
+## Called by the overworld view when strikes killed a whole enemy group: the victory is already in the game
+## (GameState.move_party), so only its message and reward are shown.
+func show_strike_victory(view: OverworldView, loot: GameState.Loot) -> void:
+	view.hud.show_message(describe_loot(loot))
+	_reward = loot
+	show_next_panel()
 
 
 ## Called by the overworld view when the party stops on an encounter (4d.4): the panel with its story, and its battle when
@@ -401,6 +410,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.army = game.army
 	view.commander = game.commander
 	view.enemy_group_reached.connect(start_overworld_battle)
+	view.enemy_group_destroyed.connect(func(loot: GameState.Loot) -> void: show_strike_victory(view, loot))
 	view.encounter_reached.connect(meet_encounter)
 	view.region_crossed.connect(show_next_panel)
 	view.dungeon_entrance_reached.connect(enter_dungeon)
