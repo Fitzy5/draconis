@@ -21,6 +21,7 @@ const MAX_TIER := 5
 @export var dmg_max: int = 0 ## Highest damage of one creature's attack (at least dmg_min).
 @export var ini: int = 0 ## Initiative: interval on the timeline = timeline_scale / INI (at least 1).
 @export var mov: int = 0 ## Tiles per turn.
+@export var stealth: int = 0 ## 0 to 100: how well it hides outside battle (Army.get_stealth, 4j.1).
 @export var attack_range: int = 1 ## RNG: 1 = melee; above 1 = ranged, full damage up to this many tiles.
 @export var shots: int = 0 ## Ranged attacks per battle (0 for melee units).
 @export var size: int = 1 ## Footprint side in tiles: 1 (1x1), 2 (2x2) or 3 (3x3).
@@ -82,6 +83,8 @@ func validate() -> PackedStringArray:
 	for field in ["atk", "def", "mov", "mag", "gold_cost", "weekly_growth"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	if stealth < 0 or stealth > 100:
+		problems.append("stealth must be 0 to 100 (got %d)" % stealth)
 	if dmg_min < 1:
 		problems.append("dmg_min must be at least 1 (got %d)" % dmg_min)
 	if dmg_max < dmg_min:

@@ -63,6 +63,25 @@ extends Resource
 @export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
 @export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
 
+@export_group("Stealth and first strikes")
+## 4j.1. Dictionaries by arena (Ids.ARENAS): the map counts per unit the party walks, a dungeon per second.
+@export var stealth_hero_weight: int = 0 ## The commander and each champion count as this many creatures in the army's average.
+@export var stealth_army_size: Dictionary[StringName, float] = {} ## Army stealth = average * this / (this + creatures and heroes).
+@export var notice_range: Dictionary[StringName, float] = {} ## A group notices the party this far away: map units, meters.
+@export var notice_fill: Dictionary[StringName, float] = {} ## What the notice meter (0 to 1) gains, before closeness and stealth.
+@export var notice_fall: Dictionary[StringName, float] = {} ## What it loses while the party is out of range or not seen.
+@export var notice_closeness_near: float = 0.0 ## Factor on the fill right next to the group.
+@export var notice_closeness_far: float = 0.0 ## Factor on the fill at the edge of the range.
+@export var notice_chase_at: float = 0.0 ## Meter at which a group starts to chase.
+@export var sneak_notice_factor: Dictionary[StringName, float] = {} ## Factor on the fill while sneaking.
+@export var sneak_stamina_factor: float = 0.0 ## Factor on the stamina walking costs while sneaking on the map.
+@export var sneak_speed_factor: float = 0.0 ## Factor on the walking speed while sneaking in a dungeon.
+@export var strike_power_share: Dictionary[StringName, float] = {} ## Strength of one strike = this * the army's power.
+@export var strike_guard_share: float = 0.0 ## Strikes leave guards, bosses and the castle at least this share of their power.
+@export var strike_notice_fill: float = 0.0 ## What each hit in a dungeon adds to the meter.
+@export var strike_reach: float = 0.0 ## Meters the sword reaches in a dungeon.
+@export var strike_interval: float = 0.0 ## Seconds between two hits in a dungeon.
+
 @export_group("New game")
 ## Card ids of a new game's collection, all equipped (one entry per copy; starter_card_count entries).
 @export var starter_cards: Array[StringName] = []
@@ -263,6 +282,20 @@ func validate() -> PackedStringArray:
 	for field in ["object_radius", "enemy_zone_radius"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	for field in ["stealth_army_size", "notice_range", "notice_fill", "notice_fall", "sneak_notice_factor", "strike_power_share"]:
+		var by_arena: Dictionary[StringName, float] = get(field)
+		for arena in Ids.ARENAS:
+			if by_arena.get(arena, 0.0) <= 0.0:
+				problems.append("%s: %s must be above 0" % [field, arena])
+	if stealth_hero_weight < 1:
+		problems.append("stealth_hero_weight must be at least 1 (got %d)" % stealth_hero_weight)
+	for field in ["notice_closeness_near", "notice_closeness_far", "sneak_stamina_factor", "sneak_speed_factor",
+			"strike_notice_fill", "strike_reach", "strike_interval"]:
+		if float(get(field)) <= 0.0:
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if notice_chase_at <= 0.0 or notice_chase_at > 1.0:
+		problems.append("notice_chase_at must be above 0 and at most 1 (got %s)" % notice_chase_at)
+	_check_probability(problems, "strike_guard_share")
 	if move_costs.is_empty():
 		problems.append("move_costs is empty")
 	for terrain: StringName in move_costs:

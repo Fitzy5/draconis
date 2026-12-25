@@ -17,6 +17,7 @@ dmg_min = 10
 dmg_max = 14
 ini = 8
 mov = 4
+stealth = 15
 attack_range = 1
 shots = 0
 size = 1
