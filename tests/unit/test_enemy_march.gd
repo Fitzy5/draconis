@@ -37,7 +37,7 @@ func _types(result: ActionResult) -> Array:
 func test_a_group_chases_gives_up_and_walks_home():
 	var game := _game()
 	var world := game.overworld
-	var id := _group(game, 12.5, {&"skeleton": 40}) # MOV 3 against the army's slowest
+	var id := _group(game, 12.5, {&"skeleton": 40}) # Speed 3, a slow group
 	var march := world.marches[id]
 	var rules := content.rules
 	assert_eq(EnemyMarch.full_points(3, rules), 6.0)
@@ -51,7 +51,7 @@ func test_a_group_chases_gives_up_and_walks_home():
 	assert_has(_types(result), OverworldState.EVENT_CHASE_STARTED)
 	assert_eq(march.mode, EnemyMarch.Mode.CHASING)
 	var spent := 6.0 - march.get_points(3, rules)
-	assert_almost_eq(spent, result.events[0]["cost"] * 3.0 / game.army.get_slowest_mov(), 0.3, "its pace")
+	assert_almost_eq(spent, result.events[0]["cost"] * 3.0 / 4.0, 0.3, "its pace")
 	assert_almost_eq(march.pos.distance_to(march.home), spent, 0.01, "grass costs 1")
 	assert_eq(world.get_object_pos(id), march.pos)
 	result = game.move_party(Vector2(45.5, 4.5), content)
@@ -65,7 +65,7 @@ func test_a_group_chases_gives_up_and_walks_home():
 
 func test_the_party_can_outrun_a_group_that_is_no_faster():
 	var game := _game()
-	var id := _group(game, 12.5, {&"goblin": 9}) # as fast as the army
+	var id := _group(game, 12.5, {&"goblin": 9}) # a group of the usual Speed 4
 	var march := game.overworld.marches[id]
 	march.meter.value = content.rules.notice_chase_at
 	game.overworld.place_party_at(Vector2(16.0, 4.5))

@@ -132,7 +132,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	world.add_resource(Ids.RESOURCE_GOLD, 180)
 	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
 	# A day passes, then some stamina is spent and dice are rolled.
-	assert_true(world.end_day(game.army, _content.rules).ok)
+	assert_true(world.end_day(_content.rules, game.commander).ok)
 	world.add_resource(Ids.RESOURCE_GOLD, 9)
 	assert_true(world.move_party_to(world.party_pos + Vector2(1.0, 0.0)).ok, "a step")
 	world.stamina = 13.25
@@ -601,7 +601,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	var fresh := _new_game()
 	assert_eq(loaded.overworld.party_pos, fresh.overworld.party_pos, "missing position: the map's start")
 	assert_eq(loaded.dungeon.entrance_tile, fresh.overworld.get_party_tile(), "missing entrance: where the party is")
-	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(game.army, _content.rules)),
+	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(_content.rules, game.commander)),
 		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
 	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")

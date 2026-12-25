@@ -91,15 +91,6 @@ func find_unit(type_id: StringName) -> StackState:
 	return stack if stack != null else get_champion(type_id)
 
 
-## Lowest base MOV among creature stacks (for daily stamina, 4b.4.10). -1 when there are none.
-func get_slowest_mov() -> int:
-	var slowest := -1
-	for stack in stacks:
-		if slowest < 0 or stack.type.mov < slowest:
-			slowest = stack.type.mov
-	return slowest
-
-
 ## Average stealth of the army (4j.1): every creature counts once, the commander and each champion as
 ## rules.stealth_hero_weight creatures.
 func get_average_stealth(commander: CommanderState, rules: RulesConfig) -> float:

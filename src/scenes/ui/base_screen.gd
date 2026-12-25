@@ -11,7 +11,7 @@ signal bought
 const PIP_SIZE := Vector2(12, 8)
 const STAT_NAMES: Dictionary[StringName, String] = {
 	Ids.STAT_ATK: "+%d ATK", Ids.STAT_DEF: "+%d DEF", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
-	Ids.STAT_MOV: "+%d MOV"}
+	Ids.STAT_MOV: "+%d Speed"}
 
 var game: GameState
 var content: Content

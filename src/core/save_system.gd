@@ -732,7 +732,7 @@ class _Reader:
 				else:
 					world.visited_regions.append(region)
 		world.mark_region_visited(world.party_pos)
-		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules, state.commander), 0.0, "overworld")
+		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(_content.rules, state.commander), 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")
 		for key: Variant in resources:
