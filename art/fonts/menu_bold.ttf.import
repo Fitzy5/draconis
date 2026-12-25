@@ -2,18 +2,18 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://cv8g4em5rs57e"
-path="res://.godot/imported/aileron-bold.woff-bf56e1bc75bff9fd9da6757bd3aa6bdc.fontdata"
+uid="uid://cavk8l0ey28hh"
+path="res://.godot/imported/menu_bold.ttf-8ad9adbbf4688ba8669b14e64ae1df0e.fontdata"
 
 [deps]
 
-source_file="res://art/fonts/aileron-bold.woff"
-dest_files=["res://.godot/imported/aileron-bold.woff-bf56e1bc75bff9fd9da6757bd3aa6bdc.fontdata"]
+source_file="res://art/fonts/menu_bold.ttf"
+dest_files=["res://.godot/imported/menu_bold.ttf-8ad9adbbf4688ba8669b14e64ae1df0e.fontdata"]
 
 [params]
 
 Rendering=null
-antialiasing=1
+antialiasing=0
 generate_mipmaps=false
 disable_embedded_bitmaps=true
 multichannel_signed_distance_field=false
@@ -22,8 +22,8 @@ msdf_size=48
 allow_system_fallback=true
 force_autohinter=false
 modulate_color_glyphs=false
-hinting=3
-subpixel_positioning=4
+hinting=0
+subpixel_positioning=0
 keep_rounding_remainders=true
 oversampling=0.0
 Fallbacks=null

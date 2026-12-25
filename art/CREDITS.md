@@ -1,10 +1,11 @@
 # Art credits
 
-Only CC0 assets and art made by camilo. Record pack, author, link and licence for everything imported.
+Only CC0 assets and art made by camilo, and one OFL font. Record pack, author, link and licence for everything imported.
 
 | Files | Pack | Author | Link | Licence |
 |---|---|---|---|---|
-| `fonts/aileron-regular.woff`, `fonts/aileron-bold.woff` (Latin set) | Aileron | Sora Sagano (dotcolon) | https://dotcolon.net/ (files from the npm package `@fontsource/aileron` 5.3.1) | CC0 1.0, see `fonts/LICENSE-aileron.txt` |
+| `fonts/menu.ttf`, `fonts/menu_bold.ttf` ("Menu Pixel") | Made from Fusion Pixel 8px Proportional: only the letters the game needs, some redrawn, new spacing, and a bold version | TakWolf | https://github.com/TakWolf/fusion-pixel-font (file from the npm package `@fontsource/fusion-pixel-8px-proportional-sc`) | SIL Open Font License 1.1, see `fonts/LICENSE-menu.txt` |
+| `ui/frames.png`, `ui/slider.png`, `ui/check_on.png`, `ui/check_off.png` | Drawn by `tools/make_frames.py` | this project | | own |
 | `models/nature/*.glb` (23 files: trees, rocks, cave, logs, crops, tents, campfire, canoe, fences, sign, pot) | Nature Kit 2.1 | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0, see `models/nature/License.txt` |
 | `models/castle/*.glb`, `models/castle/Textures/colormap.png` (7 models: towers, wall, flag) | Castle Kit | Kenney | https://kenney.nl/assets/castle-kit | CC0 1.0, see `models/castle/License.txt` |
 | `models/characters/{Knight,Ranger,Rogue,Rogue_Hooded,Mage,Barbarian}.glb` and their textures; `weapons/` (sword, shield, bow, dagger, staff, axe); `mage_white.png` and `goblin_green.png` are recoloured from the pack's textures | Adventurers 2.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-adventurers | CC0 1.0, see `models/characters/License-adventurers.txt` |
