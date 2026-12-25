@@ -1,6 +1,6 @@
 class_name BattleHand
 extends Control
-## The commander's hand in a battle (M11-T4): a slim fan of cards showing cost and name (M20-T4). The card under
+## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7). The card under
 ## the mouse, or the one being aimed, lifts and grows to show its text. EnergyPanel shows the energy.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
@@ -10,11 +10,11 @@ extends Control
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
 ## It only calls BattleState's queries and play_card().
 
-const CARD_SIZE := Vector2(128, 84)
-const LIFTED_HEIGHT := 200.0 ## A lifted card grows upwards to fit its text.
+const CARD_SIZE := Vector2(136, 116)
+const LIFTED_HEIGHT := 260.0 ## A lifted card grows upwards to fit its text.
 const FAN_WIDTH := 720.0 ## More cards overlap to stay within this.
 const CARD_GAP := 4.0
-const FAN_DEGREES := 3.0 ## Tilt between neighbours.
+const FAN_DEGREES := 0.0 ## Tilt between neighbours. Pixel pictures and letters break up when tilted.
 const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
 const LIFT := 8.0
 const COST_COLOR := Color(1.0, 0.85, 0.3)
@@ -329,12 +329,25 @@ func _make_card(instance_id: int) -> Button:
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	if not reason.is_empty():
 		rows.modulate = GREYED_MODULATE
 	button.add_child(rows)
 	rows.add_theme_constant_override("separation", 0)
-	rows.add_child(_label("Cost", str(card.cost), 18, COST_COLOR))
+	var picture := CardArt.picture(card, 2)
+	rows.add_child(picture)
+	# The cost sits on the corner of the picture.
+	var badge := ColorRect.new()
+	badge.name = "Badge"
+	badge.color = Palette.shared().menu_back
+	badge.size = Vector2(24, 24)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.add_child(badge)
+	var cost := _label("Cost", str(card.cost), 16, COST_COLOR)
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	badge.add_child(cost)
 	var name_label := _label("Name", card.display_name, 16, Color.WHITE)
 	name_label.clip_text = true
 	rows.add_child(name_label)

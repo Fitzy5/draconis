@@ -95,7 +95,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	var hand := _view.battle_hand
 	assert_eq(hand.get_shown_ids(), _state.deck.hand)
 	var button := hand.get_card_button(_card(&"fire_bolt"))
-	assert_eq((button.get_node("Rows/Cost") as Label).text, "2")
+	assert_eq((button.get_node("Rows/Picture/Badge/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
 	assert_string_contains(_view.energy_panel.energy_label.text, "Energy %d / " % _state.deck.energy)
 	await wait_seconds(1.0)

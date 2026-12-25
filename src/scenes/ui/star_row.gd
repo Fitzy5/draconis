@@ -3,7 +3,7 @@ extends HBoxContainer
 ## The stars of an encounter (ROADMAP 4d.4): one gold star per tier, the missing ones dark. Used by the encounter panel
 ## and the map tooltip.
 
-const STAR: Texture2D = preload("res://art/ui/icons/star.svg")
+const STAR: Texture2D = preload("res://art/ui/icons/star.png")
 const EMPTY_COLOR := Color(0.35, 0.35, 0.4) ## Tint of a star the encounter does not have.
 
 

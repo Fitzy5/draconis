@@ -38,7 +38,7 @@ What menus change to with M27-T6 and M27-T7; until then the theme below holds.
   Code takes them from `Palette.shared()`; a theme file cannot, so `theme.tres` repeats them and changes together with the palette.
 - Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
 - Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
-  32x32 is shown at 32 or 64, not at 40.
+  32x32 is shown at 32 or 64, not at 40. Nearest is the default filter of the project.
 - Text sizes are multiples of 8: 16 for text, 24 for titles.
 
 Sizes and export settings for each picture are in `docs/art_guide.md`.
@@ -56,7 +56,7 @@ panel set `theme` to the same file.
 | `AccentLabel` (Label) | A gold line in a HUD piece (the dungeon's loot line) |
 | `HintLabel` (Label) | A hint written straight on the 3D view: outlined so it reads on any ground |
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
-| `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`) |
+| `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`). Its picture comes from `CardArt` (`card_art.gd`) and can be beside the texts, above them or left out |
 
 A unit is shown with `UnitFace.create`, an army stack with `UnitFace.chip` (`unit_face.gd`).
 

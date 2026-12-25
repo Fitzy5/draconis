@@ -6,9 +6,9 @@ extends FloatingPanel
 ## Equip was pressed on an item of the commander.
 signal equip_pressed(item: GearData)
 
-const ICON_SIZE := Vector2(40, 40)
-const PASSIVE_ICON: Texture2D = preload("res://art/ui/icons/star.svg")
-const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.svg")
+const ICON_SIZE := Vector2(32, 32) ## Icons are 16x16, portraits 32x32.
+const PASSIVE_ICON: Texture2D = preload("res://art/ui/icons/star.png")
+const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.png")
 ## Least width of wrapped text: a label measured before its first layout wraps at every letter and stretches the panel.
 const TEXT_WIDTH := 400.0
 

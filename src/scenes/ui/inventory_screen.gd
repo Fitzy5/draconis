@@ -14,7 +14,7 @@ signal inventory_changed
 
 const COMMANDER := &"" ## The owner id of the commander; a hero's is its unit type id.
 const GEAR_KEY := "gear_item" ## Key of the drag data of a gear item: its id.
-const ICON_SIZE := Vector2(28, 28)
+const ICON_SIZE := Vector2(32, 32)
 const OWNER_PORTRAIT := 32
 ## Least widths of wrapped text: without one, a label measured before its first layout wraps at every letter and
 ## stretches the panel.
@@ -24,10 +24,10 @@ const SLOT_NAMES: Dictionary[StringName, String] = {
 	Ids.GEAR_WEAPON: "Weapon", Ids.GEAR_ARMOR: "Armor", Ids.GEAR_BANNER: "Banner", Ids.GEAR_RELIC: "Relic",
 }
 const SLOT_ICONS: Dictionary[StringName, String] = {
-	Ids.GEAR_WEAPON: "res://art/ui/icons/gear.svg",
-	Ids.GEAR_ARMOR: "res://art/ui/icons/army.svg",
-	Ids.GEAR_BANNER: "res://art/ui/icons/banner.svg",
-	Ids.GEAR_RELIC: "res://art/ui/icons/relic.svg",
+	Ids.GEAR_WEAPON: "res://art/ui/icons/gear.png",
+	Ids.GEAR_ARMOR: "res://art/ui/icons/army.png",
+	Ids.GEAR_BANNER: "res://art/ui/icons/banner.png",
+	Ids.GEAR_RELIC: "res://art/ui/icons/relic.png",
 }
 const STAT_NAMES: Dictionary[StringName, String] = {
 	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "MOV",

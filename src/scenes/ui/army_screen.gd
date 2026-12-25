@@ -126,7 +126,7 @@ func _make_slot(champion_id: StringName, index: int, instance_id: int) -> PanelC
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(label)
 	else:
-		var face := CardFace.create(_card_of(instance_id), _card_name(instance_id), "Card")
+		var face := CardFace.create(_card_of(instance_id), _card_name(instance_id), "Card", CardFace.Picture.NONE)
 		face.name_label.clip_text = true
 		face.tooltip_text = _card_text(instance_id)
 		var remove := Button.new()
