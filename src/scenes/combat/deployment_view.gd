@@ -269,7 +269,10 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if deployment != null and event is InputEventMouseMotion:
 		var pointed := _unit_at(event.position)
-		grid_view.named = [] as Array[int] if pointed == BattleGridView.NO_UNIT else [pointed] as Array[int]
+		var pointed_units: Array[int] = []
+		if pointed != BattleGridView.NO_UNIT:
+			pointed_units.append(pointed)
+		grid_view.named = pointed_units
 	if deployment == null or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:

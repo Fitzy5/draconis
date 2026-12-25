@@ -357,6 +357,7 @@ card_played or ability_used → status_added / healed / damaged ... (every targe
 Over the dark filter (M27-T3): `WorldFilter.draw_over(mesh)` keeps a mark on the ground sharp and under the units,
 `outline_unit(model, is_enemy)` outlines a finished model in its side's color, `set_active()` doubles the outline of the
 unit whose turn it is, and `show_only_with_filter(node)` hides a node while the filter is off.
+In a dungeon, `hide_outline_behind_walls(model)` keeps the outline from showing through a wall.
 
 How the queue works, for the tasks that add looks:
 
