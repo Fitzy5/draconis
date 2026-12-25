@@ -4,23 +4,23 @@ extends GutTest
 #   - unknown units, champions, factions, stats, effects and tiers are refused.
 # That the new state is saved is tested in test_save.gd.
 
-## Id -> [stars, army, champions, faction] (4d.4).
+## Id -> [stars, army, champions, faction] (4d.4), with the armies of docs/balance.md.
 const ENCOUNTERS: Dictionary[StringName, Array] = {
-	&"wolves_at_the_farm": [1, {&"wolf": 12}, [], &""],
-	&"goblin_toll": [1, {&"goblin": 20}, [], &""],
-	&"chapel_bell": [2, {&"skeleton": 20}, [&"rogue"], &""],
-	&"meadow_bear": [3, {&"cave_bear": 4, &"wolf": 6}, [], &""],
-	&"uncles_stand": [2, {&"swordsman": 13, &"bowman": 14}, [&"knight"], &""],
-	&"great_oak": [2, {&"cultist": 20, &"skeleton": 10}, [&"archer"], Ids.FACTION_FOREST_PEOPLE],
-	&"griffin_nest": [3, {&"skirmisher": 18, &"bowman": 22}, [], &""],
-	&"sisters_ferry": [2, {&"skirmisher": 16, &"cultist": 13}, [&"mage"], &""],
-	&"stone_circle": [2, {&"cultist": 23, &"skeleton": 12}, [&"shaman"], Ids.FACTION_MARSH_PEOPLE],
-	&"thing_in_the_reeds": [3, {&"hydra": 2, &"goblin": 24}, [], &""],
-	&"buried_miners": [2, {&"goblin": 50, &"storm_shaman": 12}, [], Ids.FACTION_MINERS],
-	&"old_captain": [2, {&"swordsman": 28, &"battle_mage": 16}, [], &""],
-	&"dragons_doorstep": [3, {&"dragon": 2, &"goblin": 15}, [], &""],
-	&"prison_wagon": [2, {&"swordsman": 30, &"bowman": 30}, [&"knight", &"mage"], &""],
-	&"deserters": [3, {&"hydra": 2, &"skeleton": 40, &"battle_mage": 14}, [], &""],
+	&"wolves_at_the_farm": [1, {&"wolf": 13}, [], &""],
+	&"goblin_toll": [1, {&"goblin": 27}, [], &""],
+	&"chapel_bell": [2, {&"skeleton": 26}, [&"rogue"], &""],
+	&"meadow_bear": [3, {&"cave_bear": 4, &"wolf": 7}, [], &""],
+	&"uncles_stand": [2, {&"swordsman": 18, &"bowman": 19}, [&"knight"], &""],
+	&"great_oak": [2, {&"cultist": 35, &"skeleton": 18}, [&"archer"], Ids.FACTION_FOREST_PEOPLE],
+	&"griffin_nest": [3, {&"skirmisher": 23, &"bowman": 29}, [], &""],
+	&"sisters_ferry": [2, {&"skirmisher": 20, &"cultist": 16}, [&"mage"], &""],
+	&"stone_circle": [2, {&"cultist": 33, &"skeleton": 17}, [&"shaman"], Ids.FACTION_MARSH_PEOPLE],
+	&"thing_in_the_reeds": [3, {&"hydra": 1, &"goblin": 34}, [], &""],
+	&"buried_miners": [2, {&"goblin": 45, &"storm_shaman": 11}, [], Ids.FACTION_MINERS],
+	&"old_captain": [2, {&"swordsman": 24, &"battle_mage": 14}, [], &""],
+	&"dragons_doorstep": [3, {&"dragon": 1, &"goblin": 37}, [], &""],
+	&"prison_wagon": [2, {&"swordsman": 55, &"bowman": 55}, [&"knight", &"mage"], &""],
+	&"deserters": [3, {&"hydra": 2, &"skeleton": 83, &"battle_mage": 29}, [], &""],
 }
 ## Trigger and trigger id of each story moment, in story order (4d.3).
 const BEATS: Array[Array] = [

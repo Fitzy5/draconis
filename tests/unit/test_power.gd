@@ -6,7 +6,7 @@ extends GutTest
 #   stack_power    = creature_power * total_HP / HP
 #   champion_power = stack_power * (1 + 0.1 * slotted cards)
 #   commander      = creature_power * current_hp / type.hp
-#   hero_bonus     = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (avg card tier - 1)
+#   hero_bonus     = 0.01 * (SP + KN) + 0.15 * level + 0.05 * (avg card tier - 1)
 #   army_power     = (sum stacks + sum champions) * (1 + hero_bonus) + commander
 # Stat blocks are the 4b.5 roster numbers (the data files come in M9-T5, so the types are built here).
 # All weights come from data/rules/default_rules.tres; the last tests change them to prove it.
@@ -125,8 +125,8 @@ func test_weights_load_from_data():
 	assert_false(rules.power_trait_factors.has(Ids.TRAIT_NO_RETALIATION), "no_retaliation has no factor in 4b.4.8")
 	assert_almost_eq(rules.power_ability_weight, 0.1, EPS)
 	assert_almost_eq(rules.power_champion_slot_weight, 0.1, EPS)
-	assert_almost_eq(rules.hero_bonus_sp_kn_weight, 0.03, EPS)
-	assert_almost_eq(rules.hero_bonus_level_weight, 0.02, EPS)
+	assert_almost_eq(rules.hero_bonus_sp_kn_weight, 0.01, EPS)
+	assert_almost_eq(rules.hero_bonus_level_weight, 0.15, EPS)
 	assert_almost_eq(rules.hero_bonus_tier_weight, 0.05, EPS)
 	assert_almost_eq(rules.threat_weak_below, 0.5, EPS)
 	assert_almost_eq(rules.threat_even_below, 0.9, EPS)
@@ -247,36 +247,36 @@ func test_commander_power_scales_with_current_hp():
 
 
 func test_hero_bonus():
-	# SP 2, KN 2, level 1, tier 1.5: 0.03 * 4 + 0.02 * 1 + 0.05 * 0.5 = 0.165
-	assert_almost_eq(PowerRating.hero_bonus(_commander(), 1.5, rules), 0.165, EPS)
-	# SP 5, KN 4, level 6, tier 2.0: 0.27 + 0.12 + 0.05 = 0.44
-	assert_almost_eq(PowerRating.hero_bonus(_commander(250, 6, 5, 4), 2.0, rules), 0.44, EPS)
-	# An empty deck (tier 0) adds nothing for cards: 0.12 + 0.02 = 0.14
-	assert_almost_eq(PowerRating.hero_bonus(_commander(), 0.0, rules), 0.14, EPS)
+	# SP 2, KN 2, level 1, tier 1.5: 0.01 * 4 + 0.15 * 1 + 0.05 * 0.5 = 0.215
+	assert_almost_eq(PowerRating.hero_bonus(_commander(), 1.5, rules), 0.215, EPS)
+	# SP 5, KN 4, level 6, tier 2.0: 0.09 + 0.9 + 0.05 = 1.04
+	assert_almost_eq(PowerRating.hero_bonus(_commander(250, 6, 5, 4), 2.0, rules), 1.04, EPS)
+	# An empty deck (tier 0) adds nothing for cards: 0.04 + 0.15 = 0.19
+	assert_almost_eq(PowerRating.hero_bonus(_commander(), 0.0, rules), 0.19, EPS)
 
 
 # --- Army -----------------------------------------------------------------------------------------
 
 func test_army_power_hand_calculated():
 	# 30 Swordsmen (2310) + 20 Bowmen (1220) + Knight with 2 cards (708) = 4238
-	# * (1 + 0.165) = 4937.27, + commander 441 = 5378.27
+	# * (1 + 0.215) = 5149.17, + commander 441 = 5590.17
 	var army := Army.new()
 	assert_true(army.add_creatures(_swordsman(), 30, rules))
 	assert_true(army.add_creatures(_bowman(), 20, rules))
 	assert_true(army.add_champion(_knight()))
 	var slots: Dictionary[StringName, int] = {&"knight": 2}
-	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, slots, rules), 5378.27, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, slots, rules), 5590.17, EPS)
 
 
 func test_army_power_counts_wounds_and_missing_slots_as_zero():
 	# Swordsmen down to 340 HP (2181.667) + Knight, no slots entry (590) = 2771.667
-	# * 1.165 = 3228.992, + commander at 125 HP (220.5) = 3449.492
+	# * 1.215 = 3367.575, + commander at 125 HP (220.5) = 3588.075
 	var army := Army.new()
 	army.add_creatures(_swordsman(), 30, rules)
 	army.add_champion(_knight())
 	army.find_stack(&"swordsman").take_damage(20)
 	var slots: Dictionary[StringName, int] = {}
-	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, slots, rules), 3449.492, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, slots, rules), 3588.075, EPS)
 
 
 func test_29_swordsmen_about_one_dragon():

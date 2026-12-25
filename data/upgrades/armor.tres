@@ -8,7 +8,7 @@ id = &"armor"
 display_name = "Armor"
 description = "Better armor: more defense and health"
 order = 2
-level_prices = Array[int]([60, 150, 350, 800, 1800])
+level_prices = Array[int]([100, 250, 550, 1200, 2500])
 level_bonuses = Array[Dictionary]([{
 &"def": 1,
 &"hp_pct": 6

@@ -10,8 +10,8 @@
     {"name": "Inner Vault", "rect": [13, 1, 7, 5]}
   ],
   "encounters": [
-    {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 29}, "radius": 1.6},
-    {"id": "vault_cultists", "cell": [16, 3], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 23, "skeleton": 15}, "radius": 1.6, "boss": {"card": "war_song"}}
+    {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 42}, "radius": 1.6},
+    {"id": "vault_cultists", "cell": [16, 3], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 30, "skeleton": 19}, "radius": 1.6, "boss": {"card": "war_song"}}
   ],
   "rows": [
     "#####################",

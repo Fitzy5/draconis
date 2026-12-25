@@ -32,7 +32,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 "unit": &"bowman"
 },
 &"marsh_people": {
-"count": 16,
+"count": 22,
 "name": "Reed Clans",
 "unit": &"storm_shaman"
 },
@@ -42,7 +42,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 "unit": &"swordsman"
 }
 })
-battle_gold_fraction = 0.20
+battle_gold_fraction = 0.10
 starter_card_count = 20
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
@@ -94,14 +94,14 @@ power_trait_factors = Dictionary[StringName, float]({
 })
 power_ability_weight = 0.1
 power_champion_slot_weight = 0.1
-hero_bonus_sp_kn_weight = 0.03
-hero_bonus_level_weight = 0.02
+hero_bonus_sp_kn_weight = 0.01
+hero_bonus_level_weight = 0.15
 hero_bonus_tier_weight = 0.05
 hero_bonus_skill_weight = 0.03
 threat_weak_below = 0.5
 threat_even_below = 0.9
 threat_strong_below = 1.3
-auto_win_exponent = 2.0
+auto_win_exponent = 6.0
 auto_loss_scale = 0.5
 auto_loss_exponent = 1.5
 auto_loss_min = 0.02
@@ -119,7 +119,7 @@ offer_rarity_weights = Dictionary[StringName, int]({
 &"uncommon": 30
 })
 growth_interval_days = 7
-income_per_day = 100
+income_per_day = 150
 income_days_per_victory = 3
 upgrade_tier_price_factors = Dictionary[int, float]({
 1: 1.0,

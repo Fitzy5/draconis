@@ -11,5 +11,5 @@ closing_text = "\"You are late,\" says the hunter, and then shows Leo how to liv
 stars = 3
 army = Dictionary[StringName, int]({
 &"cave_bear": 4,
-&"wolf": 6
+&"wolf": 7
 })
