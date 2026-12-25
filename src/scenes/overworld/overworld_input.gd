@@ -39,8 +39,8 @@ func click_point(point: Vector2) -> void:
 	if view.is_arriving():
 		return
 	var state := view.state
-	# The party already stands on the base, the castle, an encounter, a chest or a pedestal (a loaded save)
-	# and it is clicked: visit, attack, meet or take it, there is nowhere to walk.
+	# The party already stands on the base, the castle, or an encounter (a loaded save)
+	# and it is clicked: visit, attack or meet it, there is nowhere to walk.
 	var clicked := state.object_near(point, state.nav.object_radius)
 	if clicked != -1 and state.objects[clicked]["tile"] == state.get_party_tile():
 		var type: StringName = state.objects[clicked]["type"]
@@ -117,5 +117,3 @@ func _move(target: Vector2) -> void:
 		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED \
 				or (event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP):
 			message.emit("Enemies! To battle...")
-		elif event["type"] == OverworldState.EVENT_RESOURCE_COLLECTED:
-			message.emit("Collected %d %s" % [event["amount"], event["resource"]])

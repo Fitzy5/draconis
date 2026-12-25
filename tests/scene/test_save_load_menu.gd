@@ -214,11 +214,11 @@ func test_format_timestamp() -> void:
 func test_save_move_load_puts_party_back_with_same_resources() -> void:
 	await _start_overworld()
 	var game := GameManager.game
-	game.overworld.add_resource(Ids.RESOURCE_WOOD, 7)
+	game.overworld.add_resource(Ids.RESOURCE_GOLD, 7)
 	game.army.get_champion(&"cleric").take_damage(5)
 	var tile_before := game.overworld.get_party_tile()
 	var resources_before := {}
-	for resource in [Ids.RESOURCE_GOLD, Ids.RESOURCE_FOOD, Ids.RESOURCE_WOOD]:
+	for resource in Ids.RESOURCES:
 		resources_before[resource] = game.overworld.get_resource(resource)
 	var stamina_before := game.overworld.stamina
 	var hp_before: Array[int] = []

@@ -41,7 +41,7 @@ src/scenes/ (Nodes)          draw state, play animations, turn input into action
 | The commander: level, XP, SP, KN, HP, pending card offers | `GameState.commander` (`CommanderState`) | Yes | |
 | Owned cards, the equipped list, which champion a card is slotted on | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
 | Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | |
-| Map, party position (float), stamina, day, Gold/Food/Wood, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
+| Map, party position (float), stamina, day, gold, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
 | Gear found, what the commander and each army unit wear | `CommanderState.gear` (`GearState`) | Yes | Sections 7 and 8. |
 | Permanent passives found | `CommanderState.passives` (`PassiveState`) | Yes | Section 8. |
 | Dungeons cleared, battles won, game won, friendly factions, story moments shown | `GameState.progress` (`RoadProgress`) | Yes | Sections 7 and 8. |
@@ -129,7 +129,7 @@ There is no `ChampionState`: a champion's HP lives in its `StackState` inside `A
 | `Grid` | `grid.gd` | Size, blocked tiles, tile costs (at least 1; default 1). `in_bounds`, `set_blocked`/`is_blocked` (off-grid counts as blocked), `set_cost`/`get_cost`, `neighbors` (4 sides, blocked included), `distance` (Manhattan, ignores walls), `is_in_range` (1..N steps, never the own tile), `tiles_in_range`, and for units of 2x2 and 3x3 `footprint_tiles`, `footprint_fits`, `footprint_distance`, `footprint_in_bounds`, `is_footprint_in_range`. Battle size comes from `RulesConfig.get_battle_grid_size` (16x13 overworld, 10x8 dungeon). Only `neighbors` and `distance` know the grid is square, so a hex grid can replace it. |
 | `Pathfinding` | `pathfinding.gd` | Stateless paths on a `Grid`: `find_path_sized` and `reachable_anchors` (footprints and flying, used by battles), `costs_to_goals` (distance to the nearest of several goals from everywhere, for the AI), and the one-tile versions `find_path` (A*, same tie-breaks every time), `path_cost`, `reachable_tiles`. A path may cross `no_stop` tiles (allies) but never ends there, and never enters `impassable` ones (enemies) or walls. |
 | `OverworldNav` | `overworld_nav.gd` | Free movement (4b.4.10): terrain cost field from `RulesConfig.move_costs`, paths by 8-direction A* (Godot `AStarGrid2D`, 2 cells per unit) then string pulling that only takes a straight shortcut when it is clear and not dearer, around object circles, `path_cost` / `segment_cost` (length × terrain, split at tile edges), `cut_path` (last affordable point), `stop_at_zone` (enemy zones), `daily_stamina(army)` (from `Army.get_slowest_mov`). |
-| `OverworldState` | `overworld_state.gd` | The map in play: terrain, `nav`, objects and their float positions, `party_pos`, stamina, day, Gold/Food/Wood. `setup_map` (every tile needs a known terrain), `place_party` / `place_party_at`, `get_party_tile`, `add_object` (checks type fields), `restore_object` (same checks, keeps a saved id), `get_object_pos`, `object_near`, `preview_path_to(point)` and `move_party_to(point)` (paths go around objects, stop at enemy zones and are cut at the last affordable point; walking onto a pile collects it), `end_day(army, rules)` (each creature stack eats `food_per_stack_per_day` while food lasts, running out costs nothing [PROPOSAL 4c.5.3]; day + 1; stamina = `OverworldNav.daily_stamina`), `pick_up`, `get_object_at`, `remove_object`, `get_resource`/`add_resource` (never below 0). `map_id` says which file the map came from. |
+| `OverworldState` | `overworld_state.gd` | The map in play: terrain, `nav`, objects and their float positions, `party_pos`, stamina, day, gold. `setup_map` (every tile needs a known terrain), `place_party` / `place_party_at`, `get_party_tile`, `add_object` (checks type fields), `restore_object` (same checks, keeps a saved id), `get_object_pos`, `object_near`, `preview_path_to(point)` and `move_party_to(point)` (paths go around objects, stop at enemy zones and are cut at the last affordable point), `end_day(army, rules)` (day + 1; stamina = `OverworldNav.daily_stamina`), `get_object_at`, `remove_object`, `get_resource`/`add_resource` (never below 0). `map_id` says which file the map came from. |
 | `OverworldMapData` | `overworld_map_data.gd` | Reads `data/maps/<id>.json`: terrain rows, party start, objects (`tile` plus an optional float `pos` inside it). `apply_to(state, rules)`. A bad file fills `errors`. |
 | `DungeonState` | `dungeon_state.gd` | Dungeon id, entrance, player position/yaw, defeated encounters. `enter`, `set_player_pose` (written every physics frame by the dungeon scene), `mark_encounter_defeated`, `is_encounter_defeated`. `boss` comes from the layout. [PLACEHOLDER] dropped on leaving, so a dungeon entered again starts fresh unless it was cleared. |
 | `DungeonData` | `dungeon_data.gd` | Read-only layout from `data/dungeons/<id>.json` (never saved): walls, start, exits, rooms, encounters (id, cell, enemies, zone radius). `load_file`/`parse` (bad files fill `errors`, never crash), `is_wall` (outside = wall), `is_exit`, `cell_to_world`/`world_to_cell`, `start_position`, `room_at`, `reachable_cells`, `get_encounter`, `encounter_position`. |
@@ -208,8 +208,8 @@ its new-game value; a corrupt file (bad JSON, wrong type, unknown id, newer vers
 fit the map) returns `LoadResult.ok = false` with a message and never calls `push_error`. A pending battle is never
 saved (`save_to_slot` returns `ERR_BUSY`).
 
-The format is **version 2** (`SAVE_VERSION`), documented field by field at the top of `save_system.gd`. A version 1 file (the
-six-hero party) is refused before anything else in it is read: `LoadResult.is_old_save` is true, `error` is
+The format is **version 3** (`SAVE_VERSION`), documented field by field at the top of `save_system.gd`. A version 1 file (the
+six-hero party) or version 2 file (the road before the story, M22-T9) is refused before anything else in it is read: `LoadResult.is_old_save` is true, `error` is
 `OLD_SAVE_ERROR`, and the menus say "Old save". There is no conversion (ROADMAP 4b.7 #14). Adding an optional field
 needs no version bump, because a missing one gets its new-game value. **Every task that adds state to `GameState`
 also saves it**: `test_save.gd` lists every saved field and fails when a new one is neither saved nor listed as not saved.
@@ -250,8 +250,8 @@ battle system now.
 | `Deck.start_round`, `hand_size`; `StatusEffects.apply_for_rounds`, `on_round_end`; `duration_rounds` | `Deck.deal_hand`, `commander_start_hand_size`; durations in the unit's own turns (`duration_turns`) |
 | `EffectData.battle_amount`, `works_in_v1`; stats `mag`, `res`, `spd`, `max_hp` | `amount`; `Ids.STACK_STATS` |
 | `GameState.party`, `begin_encounter`, `apply_combat_result`, `is_party_wiped` | `army` and `commander`, `begin_battle`, `apply_battle_result`, `is_defeated` |
-| `OverworldState.party_tile`, `move_party`, `preview_path`, starvation | `party_pos` / `get_party_tile()`, `move_party_to`, `preview_path_to`, food per stack with no penalty |
-| `RulesConfig`: hit chances, variance, `initiative_die`, `combat_grid_*`, `energy_per_round`, `max_party_size`, `stamina_per_day`, `terrain_costs`, food and starvation per hero | `battle_grid_*`, `energy_base`, `army_max_stacks`, `stamina_base` and its group, `move_costs`, `food_per_stack_per_day` |
+| `OverworldState.party_tile`, `move_party`, `preview_path`, starvation | `party_pos` / `get_party_tile()`, `move_party_to`, `preview_path_to`; there is no food any more (M22-T9) |
+| `RulesConfig`: hit chances, variance, `initiative_die`, `combat_grid_*`, `energy_per_round`, `max_party_size`, `stamina_per_day`, `terrain_costs`, food and starvation per hero | `battle_grid_*`, `energy_base`, `army_max_stacks`, `stamina_base` and its group, `move_costs` |
 | Save format 1 (`party`, `party_tile`) | Save format 2 (`army`, `commander`, `party_pos`) |
 
 `test_core_architecture.gd` fails if one of the deleted classes comes back.
@@ -276,7 +276,7 @@ have their phase 3 fields, save blocks and ids, so the tasks that run side by si
 | Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
 | Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
 | Game won | `GameState.progress.won` | `progress.won` | M17-T1 (set), M17-T5 (shown) |
-| Guards, last stretch, chests, the castle | `OverworldState.objects` | `overworld.objects` (as before) | M16-T1 (map), M17-T1 (rules) |
+| Guards, last stretch, the castle | `OverworldState.objects` | `overworld.objects` (as before) | M16-T1 (map), M17-T1 (rules) |
 | Regions and their names | `OverworldState.regions`, `region_names` | none: rebuilt from the map file | M16-T1 |
 | Looks: models, clips, effects | `Visuals` (static data, `data/visuals/`) | none: display only | M15-T2, M16-T2, M18 |
 
@@ -301,13 +301,13 @@ The save stays version 2: every new field is optional and a missing one gets its
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
 Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red_castle`, for the arena's look),
-`OverworldState.region_at(tile)`, `DungeonData.get_boss()`, `Content.gear`, and the map object types `gear_chest` and
-`red_castle` with their field checks. `enemy_group` may have `guard` and `stretch`. Formats are in `data/README.md`.
+`OverworldState.region_at(tile)`, `DungeonData.get_boss()`, `Content.gear`, and the map object type
+`red_castle` with its field checks. `enemy_group` may have `guard` and `stretch`. Formats are in `data/README.md`.
 
 ### 7.3 What each task fills in
 
-**M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards, chests and castle;
-how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on a chest or the castle does
+**M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards and castle;
+how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on the castle does
 nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
 
 **M17-T1 (castle, dungeon rewards, winning), done:**
@@ -330,7 +330,6 @@ nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) t
   through `BaseStats` (8.3), so battle, timeline, AI and power need nothing else.
 - Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP.
   Neither knows about a battle, so the inventory screen (`InventoryScreen`, was `GearScreen`) must not open during one.
-- `GameState.open_chest(object_id, content)` returns the item found, also when it was already owned.
 
 **M17-T5 (victory screen):** stopping on the castle must call `start_overworld_battle` when `is_castle_ready`. `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
 true. The load list reads `LoadResult.state.progress.won`.
@@ -439,15 +438,15 @@ After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time
 | M15-T2 | `art/models/`, `art/CREDITS.md`, `model_library.gd`, `data/visuals/units/`, `data/visuals/objects/` | none |
 | M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
 | M16-T1 | `overworld_02.json`, `overworld_map_data.gd`, `overworld_state.gd`, stamina and terrain rules numbers | `game_state.gd` (the default map path only) |
-| M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` (`open_chest` only) |
+| M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` |
 | M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |
 
 M17-T1 follows M16-T1 and may overlap with M17-T3: they meet only in `game_state.gd`, in different functions.
 
 ## 8. Phase 4: the story of act 1 (M22)
 
-Set up by M22-T1 for ROADMAP 4d: the data formats, the files and the saved fields. Until the tasks below fill the parts in,
-nothing changes in play. Formats are in `data/README.md`.
+Set up by M22-T1 for ROADMAP 4d: the data formats, the files and the saved fields. Since M22-T9
+all of it is in play. Formats are in `data/README.md`.
 
 ### 8.1 New state: one owner each
 
@@ -463,14 +462,16 @@ nothing changes in play. Formats are in `data/README.md`.
 | Encounters and landmarks on the map | `OverworldState.objects` | `overworld.objects` (as before) | M22-T2 (fight), M22-T5 (models), M22-T9 (map) |
 
 A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
-with none found. The save stays version 2 until M22-T9.
+with none found. The save became version 3 in M22-T9.
+
+**M22-T9 (the story on the map), done:** `overworld_02` holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the
+landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone.
 
 **M22-T2 (encounter fights and rewards), done:**
 
 - `GameState.get_encounter(object_id, content)` is the definition behind a map object, and `get_enemy_army(object_id, content)`
   its army. `begin_battle` accepts an encounter only while the party stands on its tile: it has no zone.
-- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1; the
-  guards get theirs on the map in M22-T9). The castle gives nothing. Dungeons give
+- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1). The castle gives nothing. Dungeons give
   spells only: `EncounterRewards.give_card` for a fight, the card in the layout for the boss.
 - Only the commander's items are found. The army has upgrades instead (8.3).
 - `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
@@ -492,7 +493,6 @@ with none found. The save stays version 2 until M22-T9.
 
 - `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
 - `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.
-- The HUD tooltip has no text for the object type `landmark` yet (M22-T9).
 - Ids of factions say who they are, not what they are called: names may still change.
 - `war_band` (effect `hero_places`) is the "hero size" passive. The three limits it works within (places at the start, at
   most, and at most in a dungeon) are rules numbers (8.3).

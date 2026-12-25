@@ -108,21 +108,6 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 5, "the definitions are untouched")
 
 
-func test_a_chest_gives_its_item_once():
-	var game := GameState.new_game(_content, [], 1)
-	var here := game.overworld.get_party_tile()
-	var there := here + Vector2i.RIGHT
-	for tile in [here, there]:
-		game.overworld.remove_object(game.overworld.get_object_at(tile))
-	var chest := game.overworld.add_object(Ids.OBJECT_GEAR_CHEST, here, {"gear_id": "fire_orb"})
-	var far := game.overworld.add_object(Ids.OBJECT_GEAR_CHEST, there, {"gear_id": "old_tome"})
-	assert_null(game.open_chest(far, _content), "the party is not on it")
-	assert_eq(game.open_chest(chest, _content).id, &"fire_orb")
-	assert_null(game.open_chest(chest, _content), "gone from the map")
-	assert_eq(game.commander.gear.owned.size(), 1)
-	assert_true(game.overworld.objects.has(far))
-
-
 func test_worn_gear_and_its_hp_survive_save_and_load():
 	var game := GameState.new_game(_content, [], 1)
 	for item_id: StringName in [&"red_aegis", &"rune_blade", &"iron_sword", &"banner_of_iron"]:
@@ -136,14 +121,3 @@ func test_worn_gear_and_its_hp_survive_save_and_load():
 	assert_eq(_stats(loaded.state.commander), _stats(game.commander))
 	assert_eq(loaded.state.commander.gear.equipped, game.commander.gear.equipped)
 	assert_eq(loaded.state.commander.gear.get_bag(), game.commander.gear.get_bag())
-
-
-func test_a_card_pedestal_gives_its_card_once():
-	var game := GameState.new_game(_content, [], 1)
-	var here := game.overworld.get_party_tile()
-	game.overworld.remove_object(game.overworld.get_object_at(here))
-	var pedestal := game.overworld.add_object(Ids.OBJECT_CARD_PICKUP, here, {"card_id": "haste"})
-	var before := game.collection.get_instance_ids().size()
-	assert_eq(game.collect_card(pedestal, _content).id, &"haste")
-	assert_null(game.collect_card(pedestal, _content), "gone from the map")
-	assert_eq(game.collection.get_instance_ids().size(), before + 1)

@@ -254,7 +254,6 @@ that added them:
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
-| M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
 | M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
 
@@ -391,8 +390,8 @@ documented in the class files in `src/scenes/common/visuals/`.
   `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
 - `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
-- `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
-  before `dungeon_entrance`. An enemy group shows its strongest unit.
+- `objects`: the most specific id wins, so `dungeon_entrance_dungeon_02` before
+  `dungeon_entrance`. An enemy group shows its strongest unit.
   `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
   nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
 - `encounters`, `landmarks`: who and what stands in the small scene, at most about 2 units wide, +z towards the camera. A piece is a
@@ -437,12 +436,12 @@ under a jingle or the pause menu and background noise in a battle.
 Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
 
 ```
-{"id": "overworld_01", "width": 40, "height": 40,
+{"id": "overworld_02", "width": 120, "height": 40,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34], "party_start_pos": [5.5, 34.5],
- "start_resources": {"gold": 0, "food": 18, "wood": 0},
+ "start_resources": {"gold": 400},
  "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
- "objects": [{"type": "resource_pile", "tile": [8, 33], "resource": "gold", "amount": 200}, ...]}
+ "objects": [{"type": "encounter", "tile": [14, 24], "encounter_id": "wolves_at_the_farm"}, ...]}
 ```
 
 Movement is free, not tile by tile. Each object may add `"pos": [x, y]` (floats, world units; tile (x, y) covers
@@ -450,12 +449,12 @@ x..x+1, y..y+1) and the map may add `"party_start_pos"`. A missing `pos` is the 
 `tile`, and `party_start_pos` inside `party_start`. Saves store `party_pos` and each object's `pos` the same way.
 Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
-Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
+Object fields are the ones `OverworldState.add_object` checks:
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
-group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
-`gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
-`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at). The last two
-are not on a map yet (M22-T9).
+group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `town` (none),
+`red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
+`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at).
+Gold is the only resource, and nothing lies around on the map (4d.1).
 
 An `enemy_group` that guards a narrow pass may add `guard` (its name, `"g1"`), and on the last stretch `stretch`: 1 for the
 first guard, then 2, 3, 4. The castle opens when no group with a `stretch` is left (ROADMAP 4c.4).
@@ -474,7 +473,7 @@ looks and names, never movement: that is the terrain's job. They are not saved.
 
 ### The road map: `overworld_02.json` (M16-T1, ROADMAP 4c.4)
 
-A new game starts here; `overworld_01` stays for older saves and tests. `tests/unit/test_road_map.gd` checks what must stay
+A new game starts here. `tests/unit/test_road_map.gd` checks what must stay
 true when the map is edited:
 
 - **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while

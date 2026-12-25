@@ -160,7 +160,7 @@ func test_continue_is_hidden_without_a_save() -> void:
 func test_continue_is_hidden_when_the_only_save_is_damaged() -> void:
 	DirAccess.make_dir_recursive_absolute(TEST_SAVE_DIR)
 	var file := FileAccess.open(SaveSystem.slot_path(2, TEST_SAVE_DIR), FileAccess.WRITE)
-	file.store_string("{\"version\": 2, \"army\": ")
+	file.store_string("{\"version\": 3, \"army\": ")
 	file.close()
 	var menu := await _main_menu()
 	assert_true(GameManager.slot_exists(2))
@@ -187,7 +187,7 @@ func test_continue_says_when_the_only_saves_are_from_an_older_version() -> void:
 func test_continue_loads_the_newest_save_not_the_last_slot() -> void:
 	var older := _game(2, Vector2i(6, 34))
 	var newest := _game(5, Vector2i(5, 33))
-	newest.overworld.add_resource(Ids.RESOURCE_WOOD, 9)
+	newest.overworld.add_resource(Ids.RESOURCE_GOLD, 9)
 	_write_save(older, 3, 1797000000)
 	_write_save(newest, 1, 1797500000)
 	var damaged := FileAccess.open(SaveSystem.slot_path(2, TEST_SAVE_DIR), FileAccess.WRITE)
@@ -205,7 +205,7 @@ func test_continue_loads_the_newest_save_not_the_last_slot() -> void:
 	var game := GameManager.game
 	assert_eq(game.overworld.day, 5)
 	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 33))
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_WOOD), newest.overworld.get_resource(Ids.RESOURCE_WOOD))
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), newest.overworld.get_resource(Ids.RESOURCE_GOLD))
 	assert_same((SceneRouter.current as OverworldView).state, game.overworld)
 
 

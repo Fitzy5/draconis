@@ -68,9 +68,7 @@ const CARD_TARGETS: Array[StringName] = [
 
 # Overworld resources.
 const RESOURCE_GOLD := &"gold"
-const RESOURCE_FOOD := &"food"
-const RESOURCE_WOOD := &"wood"
-const RESOURCES: Array[StringName] = [RESOURCE_GOLD, RESOURCE_FOOD, RESOURCE_WOOD]
+const RESOURCES: Array[StringName] = [RESOURCE_GOLD]
 
 # Overworld terrain.
 const TERRAIN_GRASS := &"grass"
@@ -84,18 +82,14 @@ const TERRAINS: Array[StringName] = [
 ]
 
 # Overworld map object types.
-const OBJECT_RESOURCE_PILE := &"resource_pile"
 const OBJECT_ENEMY_GROUP := &"enemy_group"
 const OBJECT_DUNGEON_ENTRANCE := &"dungeon_entrance"
-const OBJECT_CARD_PICKUP := &"card_pickup"
 const OBJECT_TOWN := &"town"
-const OBJECT_GEAR_CHEST := &"gear_chest" # holds one gear item (4c.5.4)
 const OBJECT_RED_CASTLE := &"red_castle" # the red castle: the final battle (4c.5.1)
 const OBJECT_ENCOUNTER := &"encounter" # a small scene with a fight and a reward (4d.4)
 const OBJECT_LANDMARK := &"landmark" # something to look at, with a name and a line of text (4d.3)
 const MAP_OBJECT_TYPES: Array[StringName] = [
-	OBJECT_RESOURCE_PILE, OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_CARD_PICKUP, OBJECT_TOWN,
-	OBJECT_GEAR_CHEST, OBJECT_RED_CASTLE, OBJECT_ENCOUNTER, OBJECT_LANDMARK,
+	OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_TOWN, OBJECT_RED_CASTLE, OBJECT_ENCOUNTER, OBJECT_LANDMARK,
 ]
 
 # Regions of the road map (4c.4). Every tile of a map with regions belongs to one.

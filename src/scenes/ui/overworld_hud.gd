@@ -1,12 +1,12 @@
 class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display (M20-T3, layout in ROADMAP 4c.8), small pieces in the corners: the commander's
-## portrait with level, HP and stamina (top left), Gold / Food / Wood (top right), the Spells, Army and Menu buttons
+## portrait with level, HP and stamina (top left), Gold (top right), the Spells, Army and Menu buttons
 ## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
 ## The Spells button (or C) opens and closes the Spells screen: the pool and the heroes' spells (4f). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
-## The Inventory button (or I, or G) does the same for the inventory screen, which also opens on a chest.
+## The Inventory button (or I, or G) does the same for the inventory screen.
 ## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
 ## camera shows the base while it is open; walking on closes it.
 ## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
@@ -33,8 +33,6 @@ var _banner_tween: Tween
 @onready var stamina_label: Label = %StaminaLabel
 @onready var resources_panel: PanelContainer = %Resources
 @onready var gold_label: Label = %GoldLabel
-@onready var food_label: Label = %FoodLabel
-@onready var wood_label: Label = %WoodLabel
 @onready var message_box: PanelContainer = %Message
 @onready var message_label: Label = %MessageLabel
 @onready var menu_button: Button = %MenuButton
@@ -103,13 +101,12 @@ func toggle_army() -> void:
 		open_army()
 
 
-## Opens the inventory screen on the running game (nothing when there is no game or in a battle). `found` is the item a
-## chest just gave.
-func open_inventory(found: GearData = null) -> void:
+## Opens the inventory screen on the running game (nothing when there is no game or in a battle).
+func open_inventory() -> void:
 	if GameManager.game == null or GameManager.is_fighting():
 		show_message("No inventory: no game is running")
 		return
-	inventory_screen.open(GameManager.game, GameManager.get_content(), found)
+	inventory_screen.open(GameManager.game, GameManager.get_content())
 
 
 func toggle_inventory() -> void:
@@ -273,10 +270,6 @@ func hide_tooltip() -> void:
 static func describe_object(entry: Dictionary, content: Content, game: GameState) -> Dictionary:
 	var info := {"name": "", "threat": "", "gives": "", "stars": 0}
 	match entry["type"]:
-		Ids.OBJECT_RESOURCE_PILE:
-			var resource := String(entry["resource"]).capitalize()
-			info["name"] = "%s pile" % resource
-			info["gives"] = "Gives %d %s" % [entry["amount"], resource]
 		Ids.OBJECT_ENEMY_GROUP:
 			var names: PackedStringArray = []
 			var enemy_ids := EnemyArmy.ids_from(entry)
@@ -300,16 +293,12 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
 			info["name"] = layout.display_name
 			info["gives"] = "A dungeon to explore on foot"
-		Ids.OBJECT_CARD_PICKUP:
-			var card := content.cards.get_by_id(StringName(entry["card_id"])) as CardData
-			info["name"] = "Card pedestal"
-			info["gives"] = "Holds the card %s" % card.display_name
 		Ids.OBJECT_TOWN:
 			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
 			info["gives"] = "Recruit, upgrade and heal"
-		Ids.OBJECT_GEAR_CHEST:
-			info["name"] = "Gear chest"
-			info["gives"] = "Holds the %s" % (content.gear.get_by_id(StringName(entry["gear_id"])) as GearData).display_name
+		Ids.OBJECT_LANDMARK:
+			info["name"] = entry["name"]
+			info["gives"] = entry["text"]
 		Ids.OBJECT_RED_CASTLE:
 			info["name"] = Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 			var allies: Array[StackState] = []
@@ -360,8 +349,6 @@ func refresh() -> void:
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
 	resources_panel.tooltip_text = "" if GameManager.game == null or view.rules == null \
 		else "Gold: %s" % BaseScreen.describe_income(GameManager.game, view.rules)
-	food_label.text = "Food %d" % state.get_resource(Ids.RESOURCE_FOOD)
-	wood_label.text = "Wood %d" % state.get_resource(Ids.RESOURCE_WOOD)
 	var goal := "" if GameManager.game == null else describe_goal(GameManager.game.progress, state)
 	goal_label.text = goal
 	goal_panel.visible = goal != ""
@@ -414,16 +401,11 @@ static func format_stamina(value: float) -> String:
 	return "%d" % roundi(rounded) if is_equal_approx(rounded, roundf(rounded)) else "%.1f" % rounded
 
 
-## One line about an End Day: the new day, food eaten and who went hungry.
+## One line about an End Day: the new day.
 static func describe_day_events(events: Array[Dictionary]) -> String:
 	var parts: PackedStringArray = []
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_DAY_STARTED:
 				parts.append("Day %d begins" % event["day"])
-			OverworldState.EVENT_FOOD_EATEN:
-				parts.append("ate %d food" % event["eaten"])
-				var hungry: Array = event["hungry_stacks"]
-				if not hungry.is_empty():
-					parts.append("%d %s went hungry" % [hungry.size(), "stack" if hungry.size() == 1 else "stacks"])
 	return ", ".join(parts)

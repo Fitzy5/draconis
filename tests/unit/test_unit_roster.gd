@@ -75,9 +75,9 @@ const RESISTANCES := {
 const DISPLAY_NAMES := {
 	&"swordsman": "Swordsman", &"bowman": "Bowman", &"skirmisher": "Skirmisher", &"acolyte": "Acolyte",
 	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
-	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Knight", &"archer": "Archer",
-	&"mage": "Mage", &"cleric": "Cleric", &"rogue": "Rogue", &"shaman": "Shaman", &"goblin": "Goblin",
-	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Commander", &"castle_lord": "Castle Lord",
+	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Bastian", &"archer": "Wren",
+	&"mage": "Iria", &"cleric": "Odell", &"rogue": "Pim", &"shaman": "Oru", &"goblin": "Goblin",
+	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Leo", &"castle_lord": "Lord Corvane",
 }
 
 

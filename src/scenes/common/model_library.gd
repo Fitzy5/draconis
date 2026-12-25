@@ -131,14 +131,8 @@ static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
 
 static func _fallback_object(entry: Dictionary) -> Node3D:
 	match entry["type"]:
-		Ids.OBJECT_RESOURCE_PILE:
-			return PrimitiveModels.pile(entry["resource"])
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			return PrimitiveModels.cave()
-		Ids.OBJECT_CARD_PICKUP:
-			return PrimitiveModels.card_pedestal()
-		Ids.OBJECT_GEAR_CHEST:
-			return PrimitiveModels.chest()
 		Ids.OBJECT_ENEMY_GROUP:
 			var group := PrimitiveModels.unit(&"")
 			group.name = "EnemyGroup"
