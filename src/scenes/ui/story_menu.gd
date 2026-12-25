@@ -77,6 +77,7 @@ func _on_closed() -> void:
 func _open_inventory(item: GearData) -> void:
 	reward_panel.hide() # not close(): the reward is not read yet
 	inventory_screen.open(reward_panel.game, reward_panel.content, item)
+	_fit(inventory_screen)
 
 
 func _back_to_reward() -> void:

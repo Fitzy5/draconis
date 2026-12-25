@@ -17,6 +17,7 @@ signal auto_finished(battle: BattleState)
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const TILE := BattleGridView.TILE
 const DRAG_THRESHOLD := 8.0 ## Pixels the mouse moves before a press counts as a drag.
+const EDGE_ROOM := 1.15 ## The camera stands this much farther back, so units in the first column are not cut by the window.
 const GHOST_OFFSET := Vector2(14, 14)
 ## [PLACEHOLDER] look of the footprint under a dragged unit.
 const DROP_OK_COLOR := Color(0.3, 1.0, 0.35, 0.65)
@@ -369,6 +370,7 @@ func _start() -> void:
 	PlaceSound.deployment(grid_view.place)
 	_redraw()
 	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
+	camera_rig.set_home_distance(camera_rig.distance * EDGE_ROOM)
 	_clear_the_panel()
 	hint_label.text = "Deploy your army, then press Fight. Point at a unit for its name. WASD moves the view, right-drag turns it, R resets."
 

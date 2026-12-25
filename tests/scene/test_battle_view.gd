@@ -124,6 +124,23 @@ func test_real_mouse_click_moves_the_unit() -> void:
 	assert_eq(swords.anchor, target)
 
 
+## In the battle for Veyra an enemy mage starts behind the hydra (found in the full playthrough, M19-T2).
+func test_a_small_unit_hidden_behind_a_big_one_can_be_pointed_at() -> void:
+	_open()
+	var hydra := _find(&"hydra", Ids.SIDE_ENEMY)
+	var goblin := _find(&"goblin", Ids.SIDE_ENEMY)
+	hydra.anchor = Vector2i(11, 5)
+	goblin.anchor = Vector2i(12, 4)
+	_view.grid_view.build(_state)
+	await wait_process_frames(2)
+	var at := _view.camera.unproject_position(BattleGridView.footprint_center(goblin.anchor, 1))
+	var in_front := _view.grid_view.unit_at_ray(_view.camera.project_ray_origin(at), _view.camera.project_ray_normal(at))
+	assert_eq(in_front, hydra.unit_id, "the hydra covers the goblin's tile")
+	assert_eq(_view.battle_input.pointed_unit(at), goblin.unit_id)
+	var on_hydra := _view.camera.unproject_position(BattleGridView.footprint_center(hydra.anchor, 3))
+	assert_eq(_view.battle_input.pointed_unit(on_hydra), hydra.unit_id)
+
+
 func test_walk_animation_ends_on_the_new_footprint() -> void:
 	_open()
 	_view.grid_view.animate = true
