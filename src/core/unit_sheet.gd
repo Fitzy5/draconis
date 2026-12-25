@@ -105,11 +105,11 @@ static func commander_brief(commander: StackState) -> String:
 
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.special == null else "%s\n%s" % [first_line, wrap(special_line(type))]
+	return first_line if type.special == null else "%s\n%s" % [first_line, break_lines(special_line(type))]
 
 
 ## Tooltips do not wrap by themselves.
-static func wrap(text: String, width := TOOLTIP_WIDTH) -> String:
+static func break_lines(text: String, width := TOOLTIP_WIDTH) -> String:
 	var lines: PackedStringArray = [""]
 	for word in text.split(" "):
 		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= width:

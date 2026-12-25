@@ -341,7 +341,7 @@ static func describe_leader(enemy_ids: Array[StringName], content: Content) -> S
 		lines.append("Led by: %s" % type.display_name)
 		var leader := StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1)
 		for line in UnitSheet.passive_lines(type) + UnitSheet.spell_lines(leader, content.rules, false):
-			lines.append(UnitSheet.wrap(line, LEADER_WIDTH))
+			lines.append(UnitSheet.break_lines(line, LEADER_WIDTH))
 	return "\n".join(lines)
 
 
