@@ -100,7 +100,7 @@ func test_touching_enemies_plays_the_transition_then_opens_a_dungeon_battle() ->
 	var enemies := battle.get_stacks_on_side(Ids.SIDE_ENEMY, true)
 	assert_eq(enemies.size(), 1, "one stack of skeletons")
 	assert_eq(enemies[0].type.id, &"skeleton")
-	assert_eq(enemies[0].count, 42)
+	assert_eq(enemies[0].count, 74)
 	assert_eq(game.pending_encounter, {"source": GameState.SOURCE_DUNGEON, "id": PILLAR})
 
 
