@@ -225,6 +225,37 @@ func move_party(point: Vector2, content: Content) -> ActionResult:
 	return result
 
 
+## One hit of the sword on a group in the dungeon (4j.1): a share of the army's power taken off it. What is too little for
+## the next creature counts for the next hit. A boss keeps half of its army. Events: group_struck {"encounter_id",
+## "killed": {unit id: int}, "left": int}, and when nobody is left group_destroyed {"encounter_id", "loot"}: the victory is
+## then already written into the game. Fails when no such group stands here or a battle is pending.
+func strike_dungeon_group(encounter_id: StringName, layout: DungeonData, content: Content) -> ActionResult:
+	var encounter := layout.get_encounter(encounter_id) if layout != null else {}
+	if location != Location.DUNGEON or dungeon == null or is_battle_pending() or encounter.is_empty() \
+			or layout.id != dungeon.dungeon_id or dungeon.is_encounter_defeated(encounter_id):
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var power := PowerRating.army_power(army, commander, 1.0, collection.get_slot_counts(), content.rules, Ids.ARENA_DUNGEON)
+	var strength: float = FirstStrike.strength(power, Ids.ARENA_DUNGEON, content.rules) + dungeon.strike_leftover.get(encounter_id, 0.0)
+	var whole: Array[StringName] = []
+	if encounter.has("boss"):
+		whole = EnemyArmy.ids_from(encounter)
+	var strike := FirstStrike.strike(dungeon.get_army(encounter), strength, content, whole)
+	if strike == null:
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	dungeon.apply_strike(encounter_id, strike)
+	var killed: Dictionary[StringName, int] = {}
+	for unit_id in strike.killed:
+		killed[unit_id] = killed.get(unit_id, 0) + 1
+	var events: Array[Dictionary] = [{"type": OverworldState.EVENT_GROUP_STRUCK, "encounter_id": encounter_id,
+		"killed": killed, "left": strike.left.size()}]
+	if strike.left.is_empty():
+		pending_encounter = {"source": SOURCE_DUNGEON, "id": encounter_id}
+		var result := FirstStrike.won_outright(dungeon.get_killed(encounter_id), commander, content)
+		events.append({"type": OverworldState.EVENT_GROUP_DESTROYED, "encounter_id": encounter_id,
+			"loot": apply_battle_result(result, content)})
+	return ActionResult.success(events)
+
+
 ## Ends the day (OverworldState.end_day) with the enemy groups' part of it. on_new_day comes after it.
 func end_day(content: Content) -> ActionResult:
 	return overworld.end_day(army, content.rules, commander, get_march_party(content))
@@ -376,6 +407,8 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 		return null
 	if source == SOURCE_OVERWORLD and overworld.marches.has(source_id):
 		config.killed_before = make_enemy_stacks(EnemyArmy.ids_from({EnemyArmy.KEY: overworld.marches[source_id].killed}), content)
+	elif source == SOURCE_DUNGEON:
+		config.killed_before = make_enemy_stacks(dungeon.get_killed(source_id), content)
 	config.commander = commander
 	config.commander_anchor = commander_anchor
 	config.placements = placements

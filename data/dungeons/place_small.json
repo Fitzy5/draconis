@@ -23,8 +23,8 @@
   "chest": {"cell": [15, 10], "card": "greater_mend"},
   "shortcut": {"cell": [7, 8]},
   "encounters": [
-    {"id": "passage_goblins", "cell": [9, 2], "enemies": ["goblin", "goblin"], "army": {"goblin": 10}, "radius": 1.6},
-    {"id": "guard_skeletons", "cell": [15, 2], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 12, "goblin": 8}, "radius": 1.6}
+    {"id": "passage_goblins", "cell": [9, 2], "enemies": ["goblin", "goblin"], "army": {"goblin": 10}, "radius": 1.6, "round": [[11, 2]]},
+    {"id": "guard_skeletons", "cell": [15, 2], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 12, "goblin": 8}, "radius": 1.6, "round": [[18, 2], [18, 4], [15, 4]]}
   ],
   "rows": [
     "#####################",
