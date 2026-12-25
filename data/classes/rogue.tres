@@ -14,20 +14,20 @@ rank_bonuses = Array[Dictionary]([{}, {
 &"dmg_pct": 20,
 &"atk": 2,
 &"ini": 1,
-&"def": 1
+&"resist": 2
 }, {
 &"hp_pct": 20,
 &"dmg_pct": 40,
 &"atk": 4,
 &"ini": 1,
-&"def": 1
+&"resist": 2
 }, {
 &"hp_pct": 35,
 &"dmg_pct": 70,
 &"atk": 6,
 &"ini": 2,
 &"mag": 1,
-&"def": 2
+&"resist": 4
 }, {
 &"hp_pct": 50,
 &"dmg_pct": 100,
@@ -35,7 +35,7 @@ rank_bonuses = Array[Dictionary]([{}, {
 &"ini": 3,
 &"mov": 1,
 &"mag": 1,
-&"def": 3
+&"resist": 6
 }])
 power = ExtResource("2_power")
 ultimate = ExtResource("3_ultimate")

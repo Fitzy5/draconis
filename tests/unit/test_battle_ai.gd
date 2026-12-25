@@ -38,7 +38,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -320,7 +320,7 @@ func test_shield_wall_goes_to_the_ally_in_danger():
 	var battle := _battle([[Vector2i(4, 5), 20]], [[Vector2i(14, 5), 10, _knows(&"shield_wall_lesser")],
 		[Vector2i(5, 5), 10], [Vector2i(14, 9), 10]], 3)
 	assert_eq(_choice(battle), "shield_wall_lesser 4")
-	battle.stacks[4].statuses.apply(battle.stacks[4], &"def_up", Ids.STAT_DEF, 4, 1.0, 2)
+	battle.stacks[4].statuses.apply(battle.stacks[4], &"resist_up", Ids.STAT_RESIST, 15, 1.0, 2)
 	assert_eq(_choice(battle), "move (11, 4)", "it already has one")
 
 
@@ -548,7 +548,7 @@ func _random_battle(rng: Rng) -> BattleState:
 
 
 func _random_stack(rng: Rng, id: StringName, side: StringName, arena: StringName) -> StackState:
-	var fields := {"hp": rng.roll(1, 60), "atk": rng.roll(0, 20), "def": rng.roll(0, 20), "dmg_min": rng.roll(1, 5),
+	var fields := {"hp": rng.roll(1, 60), "atk": rng.roll(0, 20), "dmg_min": rng.roll(1, 5),
 		"dmg_max": rng.roll(5, 9), "ini": rng.roll(4, 14), "mov": rng.roll(0, 9),
 		"size": rng.roll(1, 3 if arena == Ids.ARENA_OVERWORLD else 2)}
 	if rng.chance(0.35):

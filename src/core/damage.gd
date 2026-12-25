@@ -5,12 +5,13 @@ extends RefCounted
 ## per attack, then the crit roll.
 ##   roll   = random in [DMG_MIN, DMG_MAX]  (Rng.roll)
 ##   base   = count * roll
-##   mod    = clamp(1 + stack_atk_weight * (ATK - target DEF), stack_mod_min, stack_mod_max)
-##   damage = max(min_damage, round(base * mod * resist * ranged_mult * pct_mods * crit))
-## ATK and DEF are read with StackState.get_stat, so modifiers count. resist is the target's multiplier for the attacker's
-## physical type, plus the element's share times its multiplier for the attacker's element if it has one (type_multiplier). round() is Godot's roundi (halves away from zero).
+##   mod    = clamp(1 + stack_atk_weight * (ATK - stack_atk_average), stack_mod_min, stack_mod_max)
+##   damage = max(min_damage, round(base * mod * types * ranged_mult * pct_mods * crit)), or 0 for an immune target
+## ATK is read with StackState.get_stat and resistances with get_resistance, so modifiers count. types is what gets through
+## of the attacker's physical type, plus the element's share times what gets through of its element (type_multiplier).
+## round() is Godot's roundi (halves away from zero).
 ##
-## A concentrated attack (AttackShape) does more damage and ignores part of the DEF; a retaliation never has a shape.
+## A concentrated attack (AttackShape) does more damage and ignores part of the resistance; a retaliation never has a shape.
 ##
 ## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot
 ## spends one shot and is never struck back. Every other attack is melee:
@@ -28,7 +29,8 @@ class Result:
 	extends RefCounted
 	var hit: bool = false ## False only when the attack was refused (bad input).
 	var crit: bool = false
-	var amount: int = 0 ## HP the target should lose (0 when refused).
+	var amount: int = 0 ## HP the target should lose (0 when refused, and for an immune target).
+	var unresisted: float = 0.0 ## The hit before the target's resistances: what a cone shares out.
 
 
 ## What resolve_stack_attack did: the attack, the creatures it killed, and the retaliation if any.
@@ -61,32 +63,54 @@ static func roll_stack_attack(attacker: StackState, target: StackState, shooter_
 
 
 ## Average damage with no rolls, for previews (no crit): the roll is the middle of
-## the damage range. Not rounded, but never below min_damage. Returns 0.0 (and reports an error) on bad input.
+## the damage range. Not rounded, but never below min_damage unless
+## the target is immune. `extra_resistance`: physical resistance added to the target's, for "what if". Returns 0.0 (and reports an error) on bad input.
 static func expected_stack_damage(attacker: StackState, target: StackState, shooter_is_adjacent: bool,
-		pct_mods: float, rules: RulesConfig, is_retaliation := false) -> float:
+		pct_mods: float, rules: RulesConfig, is_retaliation := false,
+		extra_resistance := 0) -> float:
 	var problem := _check_stack_input(attacker, target, pct_mods, rules)
 	if not problem.is_empty():
 		push_error("Damage.expected_stack_damage: " + problem)
 		return 0.0
-	var average_roll := (attacker.type.dmg_min + attacker.type.dmg_max) / 2.0
-	var scaled := _stack_scaled(attacker, target, average_roll,
+	var through := type_multiplier(attacker, target, rules, not is_retaliation, extra_resistance)
+	if through <= 0.0:
+		return 0.0
+	return maxf(float(rules.min_damage), through * expected_unresisted(attacker, shooter_is_adjacent, pct_mods, rules,
+		is_retaliation))
+
+
+## The same before the resistances of whoever is hit.
+static func expected_unresisted(attacker: StackState, shooter_is_adjacent: bool, pct_mods: float, rules: RulesConfig,
+		is_retaliation := false) -> float:
+	return _unresisted(attacker, (attacker.type.dmg_min + attacker.type.dmg_max) / 2.0,
 		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), pct_mods, not is_retaliation, rules)
-	return maxf(float(rules.min_damage), scaled)
 
 
-## clamp(1 + stack_atk_weight * (ATK - DEF), stack_mod_min, stack_mod_max).
-static func stack_attack_mod(atk: int, def: int, rules: RulesConfig) -> float:
-	return clampf(1.0 + rules.stack_atk_weight * (atk - def), rules.stack_mod_min, rules.stack_mod_max)
+## clamp(1 + stack_atk_weight * (ATK - stack_atk_average), stack_mod_min, stack_mod_max).
+static func stack_attack_mod(atk: int, rules: RulesConfig) -> float:
+	return clampf(1.0 + rules.stack_atk_weight * (atk - rules.stack_atk_average), rules.stack_mod_min, rules.stack_mod_max)
 
 
-## What the damage types of an attack make of it: the target's weakness or resistance to the physical type, and the
-## element's extra damage with its own weakness or resistance.
-static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig) -> float:
-	var multiplier := target.type.get_resistance(attacker.type.damage_type)
+## What gets through of the damage types of an attack: the physical type, and the element's extra damage. 1.0 for a plain
+## physical hit without any resistance, 0.0 for a target immune to all of it. `is_shaped`: false for a retaliation.
+static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig, is_shaped := true,
+		extra_resistance := 0) -> float:
+	var ignored := 0.0
+	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
+		ignored = rules.concentrated_resist_ignored
+	var multiplier := part_through(target.get_resistance(attacker.type.damage_type, rules) + extra_resistance, ignored)
 	var element := attacker.get_element(rules)
 	if element != &"":
-		multiplier += attacker.get_element_share(rules) * target.type.get_resistance(element)
+		multiplier += attacker.get_element_share(rules) * part_through(target.get_resistance(element, rules), ignored)
 	return multiplier
+
+
+## The part of a damage type that gets through a resistance: 0.8 for 20, 0.0 from IMMUNE on, 1.5 for -50. `ignored` is the
+## part of a resistance that does not count; a weakness and an immunity always do.
+static func part_through(resistance: int, ignored := 0.0) -> float:
+	if resistance >= UnitTypeData.IMMUNE:
+		return 0.0
+	return 1.0 - resistance / 100.0 * (1.0 - ignored if resistance > 0 else 1.0)
 
 
 ## For a shot while an enemy is next to the shooter: shooter_adjacent_multiplier. 1.0 for any other shot and for melee
@@ -155,21 +179,19 @@ static func _roll_stack(attacker: StackState, target: StackState, ranged_mult: f
 	var damage_roll := rng.roll(attacker.type.dmg_min, attacker.type.dmg_max)
 	result.crit = rng.chance(rules.crit_chance)
 	var crit_mult := rules.crit_multiplier if result.crit else 1.0
-	var scaled := _stack_scaled(attacker, target, float(damage_roll), ranged_mult, pct_mods, is_shaped, rules)
-	result.amount = maxi(rules.min_damage, roundi(scaled * crit_mult))
+	result.unresisted = _unresisted(attacker, float(damage_roll), ranged_mult, pct_mods, is_shaped, rules) * crit_mult
+	var through := type_multiplier(attacker, target, rules, is_shaped)
+	if through > 0.0:
+		result.amount = maxi(rules.min_damage, roundi(result.unresisted * through))
 	return result
 
 
-## count * roll * mod * resist * ranged_mult * pct_mods (no crit, not rounded).
-static func _stack_scaled(attacker: StackState, target: StackState, damage_roll: float, ranged_mult: float,
-		pct_mods: float, is_shaped: bool, rules: RulesConfig) -> float:
-	var def := target.get_stat(Ids.STAT_DEF)
+## count * roll * mod * ranged_mult * pct_mods (no crit, not rounded).
+static func _unresisted(attacker: StackState, damage_roll: float, ranged_mult: float, pct_mods: float, is_shaped: bool,
+		rules: RulesConfig) -> float:
 	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
-		def = roundi(def * (1.0 - rules.concentrated_def_ignored))
 		pct_mods *= 1.0 + rules.concentrated_bonus
-	var mod := stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), def, rules)
-	return attacker.count * damage_roll * mod * type_multiplier(attacker, target, rules) \
-		* ranged_mult * pct_mods
+	return attacker.count * damage_roll * stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), rules) * ranged_mult * pct_mods
 
 
 ## Empty when the input is usable, else a description of the problem.

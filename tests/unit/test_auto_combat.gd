@@ -5,10 +5,10 @@ extends GutTest
 #   - the winner loses clamp(0.5 * (loser / winner)^1.5, 0.02, 0.9) of its HP, spread by power, whole creatures;
 #   - works on a fresh battle and on one in progress, and the result goes through GameState like a played battle.
 #
-# Hand-worked powers of the made-up types (_type): ATK 5, DEF 5, damage 3, INI 10 give offense 3 * 1.25 = 3.75.
-#   hp 10:  round(10 * sqrt(3.75 * 12.5))  = round(68.47)  = 68
-#   hp 40:  round(10 * sqrt(3.75 * 50))    = round(136.93) = 137
-#   hp 10, damage 100: round(10 * sqrt(125 * 12.5)) = round(395.28) = 395
+# Hand-worked powers of the made-up types (_type): ATK 5, no resistance, damage 3, INI 10 give offense 3 * 1.25 = 3.75.
+#   hp 10:  round(10 * sqrt(3.75 * 10))  = round(61.24)  = 61
+#   hp 40:  round(10 * sqrt(3.75 * 40))  = round(122.47) = 122
+#   hp 10, damage 100: round(10 * sqrt(125 * 10)) = round(353.55) = 354
 # Tests about the spread fix the share lost by setting auto_loss_min = auto_loss_max.
 
 const HERO := Ids.SIDE_HERO
@@ -38,7 +38,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -157,7 +157,7 @@ func test_fresh_battle_power_equals_the_army_power_formula() -> void:
 	var battle := _battle(army.stacks + army.champions, [_made(&"foe", 10, ENEMY)], 1, commander)
 	var none: Dictionary[StringName, int] = {}
 	assert_almost_eq(AutoCombat.player_power(battle), PowerRating.army_power(army, commander, 0.0, none, _rules), EPS)
-	assert_almost_eq(AutoCombat.enemy_power(battle), 680.0, EPS, "10 * 68")
+	assert_almost_eq(AutoCombat.enemy_power(battle), 610.0, EPS, "10 * 61")
 
 
 func test_power_of_a_battle_in_progress_uses_the_units_as_they_stand() -> void:
@@ -170,10 +170,10 @@ func test_power_of_a_battle_in_progress_uses_the_units_as_they_stand() -> void:
 	battle.stacks[5].take_damage(60) # 20 of 80 HP
 	var rider := PowerRating.creature_power(battle.commander.type, _rules)
 	# hero bonus = 0.01 * (2 + 2) = 0.04
-	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0 * 1.04 + rider * 0.5, EPS)
-	assert_almost_eq(AutoCombat.enemy_power(battle), 680.0 + 137.0 * 20.0 / 40.0, EPS)
+	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 61.0 * 1.04 + rider * 0.5, EPS)
+	assert_almost_eq(AutoCombat.enemy_power(battle), 610.0 + 122.0 * 20.0 / 40.0, EPS)
 	battle.stacks[1].take_damage(1000)
-	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0, EPS, "a fallen commander gives no bonus")
+	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 61.0, EPS, "a fallen commander gives no bonus")
 
 
 ## CardData with a `tier` value whether or not the class declares one yet (M10-T4 adds it).
@@ -201,7 +201,7 @@ func test_card_tiers_raise_the_hero_bonus() -> void:
 	battle.deck.draw_pile = [0]
 	battle.deck.hand = [1]
 	battle.deck.discard_pile = [2]
-	assert_almost_eq(AutoCombat.player_power(battle), without_deck + 680.0 * 0.05, EPS)
+	assert_almost_eq(AutoCombat.player_power(battle), without_deck + 610.0 * 0.05, EPS)
 
 
 # --- The roll -------------------------------------------------------------------------------
@@ -265,7 +265,7 @@ func test_same_seed_same_result() -> void:
 # --- Losses ---------------------------------------------------------------------------------
 
 func test_losses_are_spread_by_power_in_whole_creatures() -> void:
-	# 20 x 10 HP (power 1360) and 5 x 40 HP (power 685): 400 HP, 30% = 120 HP.
+	# 20 x 10 HP (power 1220) and 5 x 40 HP (power 610): 400 HP, 30% = 120 HP.
 	# Shares 120 * 1360 / 2045 = 79.8 and 40.2: 7 creatures (70 HP) and 1 (40 HP). The 10 HP left over buy an 8th.
 	_fix_loss(0.3)
 	var battle := _battle([_made(&"men", 20, HERO), _made(&"big", 5, HERO, {"hp": 40})], [_made(&"foe", 10, ENEMY)])
@@ -432,7 +432,7 @@ func test_creatures_lost_before_the_auto_button_are_not_counted_again() -> void:
 	battle.stacks[3].take_damage(40)
 	var result := _resolve_won_by(battle, HERO)
 	assert_eq(result.losses[3], 6, "4 of the 10 were already gone")
-	assert_almost_eq(battle.get_result().killed_enemy_power, 680.0, EPS, "XP still counts all 10")
+	assert_almost_eq(battle.get_result().killed_enemy_power, 610.0, EPS, "XP still counts all 10")
 
 
 func test_a_fresh_battle_cannot_be_started_after_it_was_resolved() -> void:

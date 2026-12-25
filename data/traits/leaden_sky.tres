@@ -6,9 +6,9 @@
 script = ExtResource("1_trait")
 id = &"leaden_sky"
 display_name = "Leaden Sky"
-description = "All your units have -{amount} DEF while it lives."
+description = "All your units have -{amount} physical resistance while it lives."
 effect = &"aura"
-amount = -2
+amount = -5
 radius = 99
-stat = &"def"
+stat = &"resist"
 on_enemies = true

@@ -48,7 +48,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -127,7 +127,7 @@ func _started(config: BattleState.Setup) -> BattleState:
 func _battle(cards: Array, seed_value: int = 1) -> BattleState:
 	var battle := _started(_config(cards,
 		[_at(_made(&"a", 10, HERO), Vector2i(2, 0)), _at(_made(&"b", 10, HERO), Vector2i(2, 2))],
-		[_made(&"x", 10, ENEMY), _made(&"y", 10, ENEMY, {"resistances": {&"fire": 1.5} as Dictionary[StringName, float]}),
+		[_made(&"x", 10, ENEMY), _made(&"y", 10, ENEMY, {"resistances": {&"fire": -50} as Dictionary[StringName, int]}),
 			_made(&"z", 10, ENEMY)], seed_value))
 	_run_to(battle, COMMANDER)
 	return battle
@@ -582,7 +582,7 @@ func test_modify_stat_lasts_the_units_own_turns():
 	var battle := _battle([_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY,
 		{"stat": Ids.STAT_ATK, "amount": 4, "duration_turns": 2}),
 		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ENEMIES,
-			{"id": &"sunder_all", "stat": Ids.STAT_DEF, "amount": -4, "duration_turns": 3})])
+			{"id": &"sunder_all", "stat": Ids.STAT_RESIST, "amount": -4, "duration_turns": 3})])
 	var events := _play(battle, 1, 2)
 	assert_eq(events, [
 		{"type": &"card_played", "unit_id": 1, "instance_id": 1, "card_id": &"modify_stat", "cost": 0, "mana": 4,
@@ -593,7 +593,7 @@ func test_modify_stat_lasts_the_units_own_turns():
 	_play(battle, 2)
 	for id in [4, 5, 6]:
 		battle.stacks[id].statuses.remove(battle.stacks[id], StatusEffects.DEFEND) # from the wait for this turn
-		assert_eq(battle.stacks[id].get_stat(Ids.STAT_DEF), 1)
+		assert_eq(battle.stacks[id].get_stat(Ids.STAT_RESIST), -4)
 	for turn in 2:
 		_run_to(battle, 2)
 		assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 9, "own turn %d" % (turn + 1))
@@ -707,8 +707,8 @@ func _play_and_check_damage(battle: BattleState, row: Array) -> void:
 func test_card_damage_ignores_stats_and_percentages_and_is_at_least_one():
 	var battle := _battle([_bolt({"amount": 1, "per_sp": 0}), _card(Ids.EFFECT_DAMAGE_PCT, Ids.TARGET_ALL_ALLIES,
 		{"amount": 100, "duration_turns": 2}), _bolt({"id": &"ten", "per_sp": 0})])
-	battle.stacks[4].type.resistances[Ids.DAMAGE_FIRE] = 0.1
-	battle.stacks[6].type.def = 50
+	battle.stacks[4].type.resistances[Ids.DAMAGE_FIRE] = 90
+	battle.stacks[6].type.add_physical_resistance(50)
 	_play(battle, 2)
 	assert_eq(_play(battle, 1, 4)[1]["amount"], 1, "1 x 0.1 still hurts")
 	assert_eq(_play(battle, 3, 6)[1]["amount"], 10)

@@ -82,13 +82,12 @@ func test_a_spell_uses_the_whole_mag_and_its_casts_run_out() -> void:
 
 func test_passives_reach_the_whole_army_and_end_with_the_commander() -> void:
 	var battle := _battle(&"red_captain")
-	var def: int = battle.stacks[4].type.def
-	assert_eq(battle.stacks[4].get_stat(Ids.STAT_DEF), def + 2, "Drilled Ranks")
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), def, "not the player's")
+	assert_eq(battle.stacks[4].get_stat(Ids.STAT_RESIST), 5, "Drilled Ranks")
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 0, "not the player's")
 	assert_true(TraitRules.has(battle.stacks[3], Ids.SPECIAL_ALWAYS_RETALIATES), "its second passive counts too")
 	battle.deal_damage(battle.stacks[3], 10000)
 	battle.apply_action(CombatAction.end_turn(battle.active_unit_id))
-	assert_eq(battle.stacks[4].get_stat(Ids.STAT_DEF), def)
+	assert_eq(battle.stacks[4].get_stat(Ids.STAT_RESIST), 0)
 	assert_false(battle.is_battle_over, "the army fights on")
 
 

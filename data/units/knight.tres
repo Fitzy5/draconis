@@ -14,7 +14,6 @@ display_name = "Bastian"
 kind = &"champion"
 hp = 110
 atk = 12
-def = 14
 dmg_min = 10
 dmg_max = 14
 ini = 8
@@ -26,13 +25,16 @@ size = 1
 damage_type = &"slash"
 mag = 1
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"energy": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 30,
+&"slash": 30,
+&"blunt": 30,
+&"energy": -50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall")])
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
-power_factor = 1.65
+power_factor = 1.800
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/knight.png"

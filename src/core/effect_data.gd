@@ -93,6 +93,8 @@ func _validate_effect_fields(problems: PackedStringArray) -> void:
 				problems.append("modify_stat needs a non-zero amount")
 			if duration_turns < 1:
 				problems.append("modify_stat needs duration_turns of at least 1 (got %d)" % duration_turns)
+			if is_percent and stat == Ids.STAT_RESIST:
+				problems.append("resistance changes by points: is_percent must be false")
 			if is_percent and amount <= -100:
 				problems.append("a percentage must stay above -100 (got %d)" % amount)
 		Ids.EFFECT_MODIFY_INITIATIVE, Ids.EFFECT_DAMAGE_PCT:

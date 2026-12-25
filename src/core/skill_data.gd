@@ -15,7 +15,7 @@ const PATHS: Array[StringName] = [PATH_LIGHT, PATH_DARK]
 
 const GROUP_BUFF := &"buff" ## Cards that change a stat of the player's own troops for some turns.
 const GROUP_BUFF_ATK := &"buff_atk" ## Those of them that change ATK.
-const GROUP_BUFF_DEF := &"buff_def" ## Those of them that change DEF.
+const GROUP_BUFF_DEF := &"buff_def" ## Those of them that change resistance.
 const GROUP_HEAL := &"heal"
 const GROUP_WHOLE_ARMY := &"whole_army" ## Cards that reach every one of the player's troops.
 const GROUP_DAMAGE := &"damage"
@@ -51,7 +51,7 @@ func changes_card(card: CardData) -> bool:
 		GROUP_BUFF_ATK:
 			return is_buff and card.stat == Ids.STAT_ATK
 		GROUP_BUFF_DEF:
-			return is_buff and card.stat == Ids.STAT_DEF
+			return is_buff and card.stat == Ids.STAT_RESIST
 		GROUP_HEAL:
 			return card.effect == Ids.EFFECT_HEAL
 		GROUP_WHOLE_ARMY:

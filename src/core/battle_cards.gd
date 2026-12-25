@@ -14,8 +14,8 @@ extends RefCounted
 ## - act_now: the target's next turn is now. It cannot aim at the unit whose turn it is.
 ## - delay: the target waits one full interval longer. It cannot aim at a unit that was delayed and has not taken a
 ##   turn since [PLACEHOLDER].
-## - damage: round((X + per_sp * power) * resistance), at least min_damage, off the total HP. No roll, crit,
-##   ATK, DEF or % damage. With chain_count it then hits that many other enemies, nearest to the first one
+## - damage: round((X + per_sp * power) * what the resistance lets through), at least min_damage unless immune, off the total HP. No roll, crit,
+##   ATK, resistance or % damage. With chain_count it then hits that many other enemies, nearest to the first one
 ##   first (ties: lower unit id), for chain_percent of the damage.
 ## - heal: X + per_sp * power HP, more for the player with passives (heal_amount); brings back creatures lost in this battle (StackState.heal).
 ## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
@@ -344,8 +344,10 @@ static func _targets(battle: BattleState, definition: EffectData, side: StringNa
 
 
 static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData, power: int, share: float) -> int:
-	var resistance := battle.stacks[unit_id].type.get_resistance(definition.damage_type)
-	return maxi(battle.rules.min_damage, roundi(scaled_amount(definition, power) * share * resistance))
+	var through := Damage.part_through(battle.stacks[unit_id].get_resistance(definition.damage_type, battle.rules))
+	if through <= 0.0:
+		return 0
+	return maxi(battle.rules.min_damage, roundi(scaled_amount(definition, power) * share * through))
 
 
 ## The other living units on this unit's side, nearest first (ties: lower id).

@@ -52,7 +52,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	hp_bar.value = stack.top_hp
 	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
 	var lines: PackedStringArray = [
-		"ATK %d   DEF %d" % [stack.get_stat(Ids.STAT_ATK), stack.get_stat(Ids.STAT_DEF)],
+		"ATK %d" % stack.get_stat(Ids.STAT_ATK),
 		"DMG %d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type],
 		"INI %d   Speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)],
 	]
@@ -65,7 +65,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	if commander:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	for weak: bool in [true, false]:
-		var names := UnitSheet.weakness_names(type, weak)
+		var names := UnitSheet.resistance_text(stack, state.rules, weak)
 		if not names.is_empty():
 			lines.append("%s %s" % ["Weak:" if weak else "Resists:", names])
 	stats_label.text = "\n".join(lines)

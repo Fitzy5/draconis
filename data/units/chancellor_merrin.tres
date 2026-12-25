@@ -15,7 +15,6 @@ display_name = "Chancellor Merrin"
 kind = &"enemy_commander"
 hp = 160
 atk = 9
-def = 7
 dmg_min = 12
 dmg_max = 18
 ini = 9
@@ -29,15 +28,18 @@ element = &"fire"
 mag = 5
 special = ExtResource("9_keeper_of_the_keys")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_dark_mending")])
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"cold": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"cold": -50,
+&"fire": 50
 })
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_wizard"), ExtResource("10_cleric")])
 class_ranks = Array[int]([5, 3])
 ai_profile = &"ranged"
 tier = 5
-power_factor = 4.2
+power_factor = 4.499
 gold_cost = 1600
 weekly_growth = 0
 portrait = "res://art/portraits/chancellor_merrin.png"

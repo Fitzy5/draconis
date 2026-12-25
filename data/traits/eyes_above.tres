@@ -6,9 +6,9 @@
 script = ExtResource("1_trait")
 id = &"eyes_above"
 display_name = "Eyes Above"
-description = "All your units have -{amount} DEF while it lives."
+description = "All your units have -{amount} physical resistance while it lives."
 effect = &"aura"
-amount = -3
+amount = -10
 radius = 99
-stat = &"def"
+stat = &"resist"
 on_enemies = true

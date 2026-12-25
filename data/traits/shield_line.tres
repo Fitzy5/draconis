@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"shield_line"
 display_name = "Shield Line"
-description = "Friends right next to it get +{amount} DEF."
+description = "Friends right next to it get +{amount} physical resistance."
 effect = &"aura"
-amount = 2
+amount = 5
 radius = 1
-stat = &"def"
+stat = &"resist"

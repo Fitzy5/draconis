@@ -91,7 +91,7 @@ func test_abilities_change_only_the_cards_of_their_group() -> void:
 		assert_true(skills.learn(_skill(id)))
 	# card -> [amount, per SP, turns, cost]
 	var expected := {
-		&"battle_cry": [50, 0, 4, 1], &"iron_hide": [40, 0, 4, 1], &"war_song": [100, 0, 3, 3],
+		&"battle_cry": [50, 0, 4, 1], &"iron_hide": [15, 0, 4, 1], &"war_song": [100, 0, 3, 3],
 		&"mend": [15, 5, 0, 1], &"greater_mend": [40, 15, 0, 2], &"healing_rain": [20, 8, 0, 3],
 		&"weaken": [-40, 0, 4, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
@@ -121,9 +121,9 @@ func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -
 	assert_true(battle.setup(config))
 	var own := battle.stacks[2]
 	var enemy := battle.stacks[3]
-	assert_eq(own.get_stat(Ids.STAT_DEF), roundi(swords.type.def * 1.2))
+	assert_eq(own.get_stat(Ids.STAT_RESIST), 5)
 	assert_eq(own.get_stat(Ids.STAT_INI), swords.type.ini + 1)
-	assert_eq([enemy.get_stat(Ids.STAT_DEF), enemy.get_stat(Ids.STAT_INI)], [swords.type.def, swords.type.ini])
+	assert_eq([enemy.get_stat(Ids.STAT_RESIST), enemy.get_stat(Ids.STAT_INI)], [0, swords.type.ini])
 	for instance_id in game.collection.get_equipped_ids():
 		if game.collection.get_card_id(instance_id) == &"battle_cry":
 			assert_eq(battle.deck.get_card(instance_id).amount, 50)

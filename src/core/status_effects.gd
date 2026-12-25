@@ -18,7 +18,7 @@ extends RefCounted
 ## Placeholder rule: applying a kind that is already active refreshes it instead of stacking.
 ## The new values replace the old ones, and the duration becomes the longer of the two, so a
 ## refresh never shortens an effect [PLACEHOLDER].
-## Defend is the effect kind DEFEND: DEF times RulesConfig.defend_multiplier until the next turn.
+## Defend is the effect kind DEFEND: RulesConfig.defend_resist more physical resistance until the next turn.
 ## BattleState calls on_owner_turn_start() at the start of the owner's turn.
 
 const DEFEND := &"defend"
@@ -72,7 +72,7 @@ func apply(owner: StackState, kind: StringName, stat: StringName, add: int, mult
 	return true
 
 
-## Puts the owner in Defend (DEF multiplied by rules.defend_multiplier) until its next turn starts.
+## Puts the owner in Defend (rules.defend_resist more physical resistance) until its next turn starts.
 ## Defending again before then refreshes it (never stacks). Returns false, changing nothing, on bad input.
 func apply_defend(owner: StackState, rules: RulesConfig) -> bool:
 	if not _check_owner(owner, "apply_defend"):
@@ -80,11 +80,11 @@ func apply_defend(owner: StackState, rules: RulesConfig) -> bool:
 	if rules == null:
 		push_error("StatusEffects.apply_defend: rules is null")
 		return false
-	if rules.defend_multiplier <= 0.0:
-		push_error("StatusEffects.apply_defend: defend_multiplier must be above 0 (got %s)" % rules.defend_multiplier)
+	if rules.defend_resist < 1:
+		push_error("StatusEffects.apply_defend: defend_resist must be above 0 (got %d)" % rules.defend_resist)
 		return false
-	var stats: Array[StringName] = [Ids.STAT_DEF]
-	_put(owner, DEFEND, stats, 0, rules.defend_multiplier, 0)
+	var stats: Array[StringName] = [Ids.STAT_RESIST]
+	_put(owner, DEFEND, stats, rules.defend_resist, 1.0, 0)
 	return true
 
 
