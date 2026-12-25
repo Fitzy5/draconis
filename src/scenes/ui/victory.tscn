@@ -5,8 +5,8 @@
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
 [ext_resource type="Script" path="res://src/scenes/ui/map_backdrop.gd" id="backdrop"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="slots"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/save.svg" id="save"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/save.png" id="save"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.png" id="home"]
 
 [node name="Victory" type="Control"]
 layout_mode = 3

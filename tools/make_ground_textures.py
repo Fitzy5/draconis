@@ -5,10 +5,10 @@
 - wall_blocks.png, wall_rock.png: 32x32, pale gray, multiplied with the color of walls and rocks.
 - dungeon_<crypt|mine>.png: the color sheet of the KayKit dungeon pieces (8x4 swatches) in the palette's colors.
 
-Colors are read from data/visuals/palette.tres, so run it again after changing one. It overwrites every picture it made: leave
-out what you have painted yourself by naming the ones to make.
+Colors are read from data/visuals/palette.tres. A picture that exists is kept, since it may be painted by hand; --force makes it
+again, for example after changing a color.
 
-Usage: python3 tools/make_ground_textures.py [name ...]      for example: ground_old_crypt wall_blocks
+Usage: python3 tools/make_ground_textures.py [--force] [name ...]      for example: --force ground_old_crypt wall_blocks
 """
 import random
 import re
@@ -153,9 +153,13 @@ pictures = {f"ground_{name}": (ground, name) for name in GROUNDS}
 pictures |= {f"wall_{name}": (wall, name) for name in ("blocks", "rock")}
 pictures |= {f"dungeon_{name}": (sheet, name) for name in SHEETS}
 OUT.mkdir(exist_ok=True)
-for wanted in sys.argv[1:] or pictures:
+force = "--force" in sys.argv
+for wanted in [name for name in sys.argv[1:] if name != "--force"] or pictures:
     if wanted not in pictures:
         sys.exit(f"There is no picture '{wanted}'. Choose from: {', '.join(pictures)}")
+    if (OUT / f"{wanted}.png").exists() and not force:
+        print(f"{wanted}.png exists, kept")
+        continue
     make, argument = pictures[wanted]
     make(argument).save(OUT / f"{wanted}.png")
     print(f"{wanted}.png")

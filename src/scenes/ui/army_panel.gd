@@ -11,7 +11,7 @@ signal fight_pressed
 signal auto_pressed
 
 const CARD_SIZE := Vector2(190, 56)
-const PORTRAIT_SIZE := Vector2(40, 40)
+const PORTRAIT_SIZE := Vector2(32, 32)
 const UNAVAILABLE_TINT := Color(1.0, 1.0, 1.0, 0.4)
 
 var deployment: Deployment

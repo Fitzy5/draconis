@@ -259,7 +259,7 @@ func _make_upgrade_row(definition: UnitTypeData) -> PanelContainer:
 		lines.add_child(pips)
 		row.add_child(lines)
 		var button := _button("Buy_%s" % path.id, "", buy_upgrade.bind(definition.id, path))
-		button.icon = preload("res://art/ui/icons/gold.svg")
+		button.icon = preload("res://art/ui/icons/gold.png")
 		button.custom_minimum_size.x = 86
 		row.add_child(button)
 	return panel
@@ -283,7 +283,7 @@ func _make_row(definition: UnitTypeData) -> PanelContainer:
 	row.add_child(_button("More", "+", func() -> void: set_amount(type_id, get_amount(type_id) + 1)))
 	row.add_child(_button("Max", "Max", func() -> void: set_amount(type_id, get_max_amount(type_id))))
 	var buy_button := _button("Buy", "Buy", func() -> void: buy(type_id))
-	buy_button.icon = preload("res://art/ui/icons/plus.svg")
+	buy_button.icon = preload("res://art/ui/icons/plus.png")
 	row.add_child(buy_button)
 	return panel
 

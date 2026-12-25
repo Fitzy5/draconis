@@ -4,7 +4,7 @@ extends HBoxContainer
 ## champion rows of the army panel and the rows of the Recruit panel use it as it is; chip() is the small
 ## version for an army stack, shown by both panels.
 
-const PORTRAIT_SIZE := Vector2(40, 40)
+const PORTRAIT_SIZE := Vector2(32, 32) ## Portraits are drawn at 32x32: show them at 32 or 64, never between.
 const CHIP_PORTRAIT_SIZE := Vector2(32, 32)
 
 

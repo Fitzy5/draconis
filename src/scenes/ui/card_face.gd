@@ -1,9 +1,17 @@
 class_name CardFace
 extends PanelContainer
-## The one look of a card outside battle (M20-T5): the energy cost in gold, the name and, under them, the rules
-## text. The Spells screen, the army panel's card list and the champions' slots all use it. It also holds the
+## The one look of a card outside battle (M20-T5): its picture (CardArt), the energy cost in gold, the name and, under
+## them, the rules text. The Spells screen, the army panel's card list and the champions' slots all use it. It also holds the
 ## drag data of a card, so a card dragged out of any panel can be dropped on any other.
 
+## Where the picture goes.
+enum Picture {
+	BESIDE, ## Small, left of the texts: rows in a list.
+	ABOVE, ## Large, over the texts: a choice between cards.
+	NONE, ## No room for one.
+}
+
+const LARGE := 3 ## How many times its size the picture is ABOVE the texts.
 const DRAG_KEY := "army_card" ## Key of the drag data: the card's instance id.
 
 var head: HBoxContainer ## Cost and name; callers add counts and buttons here.
@@ -12,9 +20,10 @@ var _lines: VBoxContainer
 
 
 ## `data` may be null (a card id missing from the catalog): the name is shown without a cost.
-static func create(data: CardData, display_name: String, name_node := "Name") -> CardFace:
+static func create(data: CardData, display_name: String, name_node := "Name",
+		picture := Picture.BESIDE) -> CardFace:
 	var face := CardFace.new()
-	face._build(data, display_name, name_node)
+	face._build(data, display_name, name_node, picture)
 	return face
 
 
@@ -73,11 +82,23 @@ func add_text(text: String) -> Label:
 	return label
 
 
-func _build(data: CardData, display_name: String, name_node: String) -> void:
+func _build(data: CardData, display_name: String, name_node: String, picture: Picture) -> void:
 	theme_type_variation = &"CardFace"
 	_lines = VBoxContainer.new()
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_lines)
+	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if picture == Picture.BESIDE:
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 8)
+		add_child(row)
+		row.add_child(CardArt.picture(data))
+		_lines.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(_lines)
+	else:
+		add_child(_lines)
+		if picture == Picture.ABOVE:
+			_lines.add_child(CardArt.picture(data, LARGE))
 	head = HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_theme_constant_override("separation", 8)

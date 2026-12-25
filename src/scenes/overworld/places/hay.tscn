@@ -1,7 +1,10 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
 [sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.87, 0.71, 0.3, 1)
+script = ExtResource("30_palette")
+color_name = &"straw"
 
 [sub_resource type="SphereMesh" id="g1"]
 material = SubResource("m1")
@@ -18,7 +21,8 @@ radial_segments = 10
 rings = 5
 
 [sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.8, 0.64, 0.25, 1)
+script = ExtResource("30_palette")
+color_name = &"straw"
 
 [sub_resource type="SphereMesh" id="g3"]
 material = SubResource("m2")

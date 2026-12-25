@@ -1,7 +1,10 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
 [sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.33, 0.21, 0.13, 1)
+script = ExtResource("30_palette")
+color_name = &"bark"
 
 [sub_resource type="TorusMesh" id="g1"]
 material = SubResource("m1")
@@ -11,7 +14,8 @@ rings = 20
 ring_segments = 5
 
 [sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.72, 0.58, 0.3, 1)
+script = ExtResource("30_palette")
+color_name = &"straw"
 
 [sub_resource type="CylinderMesh" id="g2"]
 material = SubResource("m2")
@@ -22,7 +26,8 @@ radial_segments = 12
 rings = 0
 
 [sub_resource type="StandardMaterial3D" id="m3"]
-albedo_color = Color(0.93, 0.9, 0.8, 1)
+script = ExtResource("30_palette")
+color_name = &"bone"
 
 [sub_resource type="SphereMesh" id="g3"]
 material = SubResource("m3")

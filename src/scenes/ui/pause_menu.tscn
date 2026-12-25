@@ -6,12 +6,12 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="slots"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/sound_panel.tscn" id="sound_panel"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/look_panel.tscn" id="look_panel"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/look.svg" id="look"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/sound.svg" id="sound"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/play.svg" id="play"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/save.svg" id="save"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/load.svg" id="load"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/look.png" id="look"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/sound.png" id="sound"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/play.png" id="play"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/save.png" id="save"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/load.png" id="load"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.png" id="home"]
 
 [node name="PauseMenu" type="CanvasLayer"]
 process_mode = 3

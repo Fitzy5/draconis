@@ -1,23 +1,25 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
 [ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
 
 [sub_resource type="StandardMaterial3D" id="wood"]
-albedo_color = Color(0.45, 0.29, 0.15, 1)
+script = ExtResource("30_palette")
+color_name = &"wood"
 
 [sub_resource type="StandardMaterial3D" id="cloth"]
-albedo_color = Color(0.16, 0.36, 0.8, 1)
+script = ExtResource("30_palette")
+color_name = &"player"
 
 [sub_resource type="StandardMaterial3D" id="gold"]
-albedo_color = Color(0.98, 0.79, 0.22, 1)
+script = ExtResource("30_palette")
+color_name = &"gold"
 metallic = 0.3
-roughness = 0.5
 
 [sub_resource type="StandardMaterial3D" id="glow"]
-albedo_color = Color(1, 0.85, 0.45, 1)
-emission_enabled = true
-emission = Color(1, 0.7, 0.25, 1)
-emission_energy_multiplier = 1.6
+script = ExtResource("30_palette")
+color_name = &"fire_core"
+glows = true
 
 [sub_resource type="CylinderMesh" id="pole"]
 material = SubResource("wood")

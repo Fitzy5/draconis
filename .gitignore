@@ -9,3 +9,5 @@ mono_crash.*.json
 Thumbs.db
 .vscode/
 .idea/
+# Python
+__pycache__/

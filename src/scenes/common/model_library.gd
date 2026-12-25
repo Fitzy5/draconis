@@ -96,7 +96,7 @@ static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
 	if look == null:
 		return root
 	if look.ground_size != Vector2.ZERO:
-		root.add_child(PrimitiveModels.ground_patch(look.ground_color, look.ground_size))
+		root.add_child(PrimitiveModels.ground_patch(Palette.color(look.ground_color), look.ground_size))
 	for piece in look.pieces:
 		var node := _piece(piece, visuals)
 		if node == null:
@@ -128,6 +128,8 @@ static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
 		return _unit_from(&"", person)
 	var prop := _instance(piece.model)
 	if prop != null:
+		if piece.model.begins_with(PrimitiveModels.NATURE):
+			PrimitiveModels.paint_nature(prop)
 		_recolour(prop, piece.tint)
 	return prop
 

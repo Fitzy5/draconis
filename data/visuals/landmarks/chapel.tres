@@ -41,4 +41,4 @@ script = ExtResource("1")
 id = &"chapel"
 pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
 ground_size = Vector2(2, 1.8)
-ground_color = Color(0.42, 0.5, 0.22, 1)
+ground_color = &"grass_tuft"
