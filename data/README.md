@@ -404,7 +404,7 @@ documented in the class files in `src/scenes/common/visuals/`.
   unit, a person (a KayKit character with an `animation`) or a prop. An encounter's enemy is not a piece: the map adds the strongest
   unit of its army, with ring and flag, at `enemy_position`; without a look only that is shown. Landmark ids: `village`, `chapel`,
   `farm`, `great_oak`, `watch_platform`, `jetty`, `stilt_houses`, `stone_circle`, `mining_village`, `refugees`, `burnt_farm`,
-  `red_banners`. `ground_color` is the name of a palette color; keep it pale, since the road and the places are the brightest
+  `red_banners`, `windmill`, `graves`, `old_camp`, `old_walls`, `fishing_spot`, `woodcutters`, `wayside_well`, `supply_carts`. `ground_color` is the name of a palette color; keep it pale, since the road and the places are the brightest
   things on the map (M27-T9). Nature Kit props are colored by the names of their materials (`PrimitiveModels.NATURE_COLORS`), and
   simple shapes in the scenes use a `PaletteMaterial`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
@@ -497,12 +497,12 @@ A map may divide its tiles into regions. With `regions` and `region_rows` (both 
 Region ids are `Ids.REGIONS`: `green_fields`, `old_forest`, `river_marsh`, `ash_mountains`, `red_lands`. Regions change only
 looks and names, never movement: that is the terrain's job. They are not saved.
 
-### The big map: `overworld_03.json` (M28-T6, ROADMAP 4c.4, 4j.3)
+### The big map: `overworld_03.json` (M28-T6, M28-T10, ROADMAP 4c.4, 4j.3)
 
 A new game starts here. **The file is written by `tools/make_overworld.py`: change the plan at the top of that script and run
 it, do not edit the rows by hand.** The plan holds the walls, passes, roads, water, hedges and every map object. The script
 fills in woods from a fixed seed, checks the rules below, and writes nothing when one is broken. `--picture out.png` draws the
-map flat. It also lists `PLACE_SITES`: the ends of side roads kept free for the 15 places of 4j.4, most still empty.
+map flat. It also lists `PLACE_SITES`: the ends of side roads where the 15 places of 4j.4 stand. Append new objects at the end of `OBJECTS`.
 `overworld_02.json` (120x40) stays only for saves made on it.
 
 `tests/unit/test_road_map.gd` checks what must stay true when the map is changed:
@@ -510,11 +510,13 @@ map flat. It also lists `PLACE_SITES`: the ends of side roads kept free for the 
 - **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
   a path still fits beside its 0.6 unit circle, so a click behind a guard walks up to it and starts the battle.
 - **No other group's zone overlaps a guard's**, because a zone that already holds the party does not stop it.
-- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 10 to 12 days of 15
+- **A group stands on every crossroads** (`CROSSROADS_GROUPS`) but the one next to the base. The other groups (`ROAMING`) stay
+  clear of the road, and none of those can chase the party into a guard's pass. No group can chase it to the base. The walk from the start to the castle costs 10 to 12 days of 15
   stamina on each route.
-- **At least 3 crossroads in each region** (19 in all), 7.5 units or more from the guards, so a group can stand on each.
+- **At least 3 crossroads in each region** (19 in all), 7.5 units or more from the guards.
 - **At least 70% can be walked on** (80% now) **and no bare grass is wider than 8 tiles**: small woods, hedges and ponds stand
   in between.
+- **No walkable point is more than 8 units from a place, group or landmark** (checked by the script only).
 - **The fork lies in the Green Fields**, so that taking one route never sets foot in the region of the other.
 
 - **Mountains are walls, not filler** (camilo, 2026-12-25: less land that cannot be walked on). Keep them two tiles thick

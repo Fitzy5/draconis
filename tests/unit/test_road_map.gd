@@ -1,10 +1,11 @@
 extends GutTest
-# M16-T1, M28-T6: the big map, data/maps/overworld_03.json (ROADMAP 4c.4, 4j.3). Acceptance, in seven tests:
+# M16-T1, M28-T6, M28-T10: the big map, data/maps/overworld_03.json (ROADMAP 4c.4, 4j.3). Acceptance, in eight tests:
 #   - the map reads, every tile is in one of the 5 regions, and bad region data is refused;
-#   - a new game starts on it, it holds the story of act 1 (4d.3, 4d.4) and nothing else, and all of it can be reached;
+#   - a new game starts on it, it holds the story of act 1 (4d.3, 4d.4) and the 15 places of 4j.4, and all of it can be reached;
 #   - no way leads past a living guard, and the castle is reachable once the guards are gone;
 #   - both routes reach the second dungeon on their own, and the walk to the castle takes 10 to 12 days on each;
 #   - at least 70% of the land can be walked on, no field is bare for long, and every region has 3 crossroads;
+#   - a group stands on every crossroads but the one next to the base, and none can chase the party home;
 #   - the guards of the last stretch, and then the castle, get stronger one by one.
 #
 # "No way" is checked on the ground itself, not on the paths the game suggests, because a player can walk anywhere in
@@ -52,6 +53,16 @@ func _dungeon(dungeon_id: StringName) -> Vector2:
 		if _game.get_dungeon_entrance(object_id) == dungeon_id:
 			return _world.get_object_pos(object_id)
 	return Vector2.INF
+
+
+## Three or more road tiles beside a road tile.
+func _is_crossroads(tile: Vector2i) -> bool:
+	return _world.terrain[tile] == Ids.TERRAIN_ROAD and [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].filter(
+		func(way: Vector2i) -> bool: return _world.terrain.get(tile + way, &"") == Ids.TERRAIN_ROAD).size() >= 3
+
+
+func _is_on_crossroads(object_id: int) -> bool:
+	return _world.terrain[_world.objects[object_id]["tile"]] == Ids.TERRAIN_ROAD
 
 
 ## Every point the party can walk to from its start without entering the zone of a guard in `alive` or a tile of
@@ -134,22 +145,28 @@ func test_every_object_is_real_and_can_be_reached() -> void:
 	assert_ne(_dungeon(&"dungeon_02"), Vector2.INF)
 
 
-func test_the_map_holds_act_1_and_nothing_else() -> void:
+func test_the_map_holds_act_1_and_all_15_places() -> void:
 	var counts: Dictionary[StringName, int] = {}
 	for object_id: int in _world.objects:
 		counts[_world.objects[object_id]["type"]] = counts.get(_world.objects[object_id]["type"], 0) + 1
+	assert_gte(counts[Ids.OBJECT_LANDMARK], 40, "landmarks")
 	counts.erase(Ids.OBJECT_LANDMARK)
-	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 4, Ids.OBJECT_ENEMY_GROUP: 7,
+	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 15, Ids.OBJECT_ENEMY_GROUP: 41,
 		Ids.OBJECT_RED_CASTLE: 1, Ids.OBJECT_ENCOUNTER: 15} as Dictionary[StringName, int])
 	var met: Array = _ids_of(Ids.OBJECT_ENCOUNTER).map(func(id: int) -> StringName:
 		return StringName(_world.objects[id]["encounter_id"]))
 	for encounter_id in _content.encounters.get_ids():
 		assert_eq(met.count(encounter_id), 1, "%s stands on the map once" % encounter_id)
+	var places: Dictionary[StringName, bool] = {}
+	for object_id in _ids_of(Ids.OBJECT_DUNGEON_ENTRANCE):
+		places[_game.get_dungeon_entrance(object_id)] = true
+		assert_not_null(DungeonData.load_file(DungeonData.path_for(_game.get_dungeon_entrance(object_id))))
+	assert_eq(places.size(), 15, "every place has one entrance")
 	for object_id in _ids_of(Ids.OBJECT_LANDMARK):
 		assert_true(Visuals.shared().landmarks.has_id(StringName(_world.objects[object_id]["landmark_id"])),
 			"%s has a look" % _world.objects[object_id]["name"])
 	for object_id in _ids_of(Ids.OBJECT_ENEMY_GROUP):
-		var guard: String = _world.objects[object_id]["guard"]
+		var guard: String = _world.objects[object_id].get("guard", "g1") # groups that guard nothing give what g1 gives
 		assert_eq(_world.objects[object_id].get("reward_tier", EncounterRewards.DEFAULT_TIER), 1 if guard == "g1" else 2, guard)
 
 
@@ -180,8 +197,11 @@ func test_both_routes_lead_on_and_take_ten_to_twelve_days() -> void:
 	var circles := PackedVector2Array()
 	var zones := PackedVector2Array()
 	for object_id: int in _world.objects:
-		if _world.objects[object_id].has("guard") or _world.objects[object_id]["type"] == Ids.OBJECT_RED_CASTLE:
+		var entry := _world.objects[object_id]
+		if entry.has("guard") or entry["type"] == Ids.OBJECT_RED_CASTLE:
 			continue
+		if entry["type"] == Ids.OBJECT_ENEMY_GROUP and _is_on_crossroads(object_id):
+			continue # beaten on the way, like a guard
 		circles.append(_world.get_object_pos(object_id))
 		if _world.objects[object_id]["type"] == Ids.OBJECT_ENEMY_GROUP:
 			zones.append(_world.get_object_pos(object_id))
@@ -197,7 +217,7 @@ func test_both_routes_lead_on_and_take_ten_to_twelve_days() -> void:
 		var cost := nav.path_cost(path)
 		gut.p("walk by the %s: %.1f stamina, %.2f days" % [route[0], cost, cost / day])
 		assert_between(cost / day, 10.0, 12.0, "days by the %s" % route[0])
-		assert_eq(nav.stop_at_zone(path, zones, _content.rules)["index"], -1, "the other fights are beside the road")
+		assert_eq(nav.stop_at_zone(path, zones, _content.rules)["index"], -1, "the fights between the crossroads are beside the road")
 
 
 func test_the_land_is_open_and_full_of_crossroads() -> void:
@@ -215,15 +235,35 @@ func test_the_land_is_open_and_full_of_crossroads() -> void:
 					mini(bare.get(tile - Vector2i(0, 1), 0), bare.get(tile - Vector2i(1, 1), 0)))
 				widest = maxi(widest, bare[tile])
 			elif _world.terrain[tile] == Ids.TERRAIN_ROAD:
-				var ways := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].filter(func(way: Vector2i) -> bool:
-					return _world.terrain.get(tile + way, &"") == Ids.TERRAIN_ROAD)
 				var here: Array = crossroads.get_or_add(_world.region_at(tile), [])
-				if ways.size() >= 3 and here.all(func(other: Vector2i) -> bool: return tile.distance_to(other) > 3.0):
+				if _is_crossroads(tile) and here.all(func(other: Vector2i) -> bool: return tile.distance_to(other) > 3.0):
 					here.append(tile)
 	assert_gt(float(walkable) / _world.terrain.size(), 0.7, "share that can be walked on")
 	assert_lte(widest, 8, "no bare grass wider than 8 tiles")
 	for region_id in Ids.REGIONS:
 		assert_gte(crossroads[region_id].size(), 3, "crossroads in %s" % region_id)
+
+
+func test_a_group_waits_at_every_crossroads_and_none_follows_the_party_home() -> void:
+	var base := _world.get_object_pos(_ids_of(Ids.OBJECT_TOWN)[0])
+	var rules := _content.rules
+	var groups := _ids_of(Ids.OBJECT_ENEMY_GROUP)
+	for tile: Vector2i in _world.terrain:
+		var point := OverworldState.tile_centre(tile)
+		if _is_crossroads(tile) and point.distance_to(base) > rules.march_home_distance:
+			assert_true(groups.any(func(id: int) -> bool: return _world.get_object_pos(id).distance_to(point) < 3.0),
+				"a group at the crossroads %s" % tile)
+	for object_id in groups:
+		if _world.objects[object_id].has("guard"):
+			continue
+		# As far as a day's points last on a straight road, and no further than it leaves its home.
+		var mov := EnemyMarch.slowest_mov(EnemyArmy.ids_from(_world.objects[object_id]), _content.units)
+		var reach := minf(EnemyMarch.full_points(mov, rules) / rules.move_costs[Ids.TERRAIN_ROAD], rules.march_home_distance)
+		var pos := _world.get_object_pos(object_id)
+		assert_gt(pos.distance_to(base), reach + rules.enemy_zone_radius, "the group at %s stays away from the base" % pos)
+		if not _is_on_crossroads(object_id):
+			for guard in _guards:
+				assert_gt(pos.distance_to(_guards[guard]), reach + rules.enemy_zone_radius, "the group at %s and %s" % [pos, guard])
 
 
 func test_the_last_stretch_gets_harder_up_to_the_castle() -> void:
