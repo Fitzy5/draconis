@@ -40,7 +40,7 @@ WALLS = [
     [(38, 0), (36, 9), (38, 19), (37, 27), (38, 37), (36, 46), (38, 55)],  # Green Fields | the fork
     [(88, 0), (89, 12), (87, 22), (89, 31), (88, 41), (89, 55)],  # forest and marsh | Ash Mountains
     [(127, 0), (129, 13), (127, 24), (127, 38), (129, 48), (128, 55)],  # Ash Mountains | Red Lands
-    [(147, 30), (146, 38), (147, 45), (148, 55)],  # first | second stretch
+    [(147, 30), (146, 36), (147, 42), (148, 55)],  # first | second stretch
     [(127, 30), (138, 28), (147, 30), (158, 29), (167, 30)],  # second | third stretch
     [(128, 14), (142, 14), (155, 15), (167, 14)],  # third stretch | Veyra
 ]
@@ -50,27 +50,27 @@ SPINES = [[(103, 17), (106, 24)], [(116, 5), (119, 12)], [(105, 42), (111, 40)],
 
 # Guards: name -> (tile, direction of the road through the pass).
 PASSES = {"g1": ((37, 27), "east"), "g2": ((88, 12), "east"), "g3": ((88, 41), "east"), "l1": ((127, 38), "east"),
-          "l2": ((147, 45), "east"), "l3": ((158, 29), "north"), "l4": ((142, 14), "north")}
+          "l2": ((147, 42), "east"), "l3": ((158, 29), "north"), "l4": ((148, 14), "north")}
 
 # The road net. Three or more roads meet at a crossroads (CROSSROADS); a road is a chain of points.
 CROSSROADS = {
-    "camp_cross": (15, 30), "north_cross": (17, 15), "ford_cross": (26, 32), "mill_cross": (21, 44), "fork": (45, 26),
+    "camp_cross": (15, 30), "north_cross": (17, 15), "ford_cross": (26, 30), "mill_cross": (21, 44), "fork": (45, 26),
     "nest_cross": (55, 13), "oak_cross": (68, 14), "ruin_cross": (80, 11),
     "stilt_cross": (54, 40), "ferry_cross": (67, 41), "chapel_cross": (79, 38),
     "tower_cross": (97, 14), "mine_cross": (98, 32), "cinder_cross": (112, 22), "gate_cross": (118, 36),
-    "outpost_cross": (135, 40), "abbey_cross": (155, 46), "gallows_cross": (155, 21), "burnt_cross": (141, 22),
+    "outpost_cross": (135, 40), "abbey_cross": (155, 43), "gallows_cross": (158, 21), "burnt_cross": (147, 22),
 }
 ROADS = [
     # the main road, and both ways round the fork
-    ["camp:8,32", "11,32", "camp_cross", "20,29", "ford_cross", "30,30", "33,27", "g1", "41,27", "fork"],
-    ["fork", "46,20", "49,15", "nest_cross", "60,17", "64,16", "oak_cross", "73,18", "77,14", "ruin_cross", "84,12", "g2",
+    ["camp:8,32", "11,32", "camp_cross", "20,29", "ford_cross", "30,28", "33,27", "g1", "41,27", "fork"],
+    ["fork", "47,20", "50,16", "nest_cross", "60,15", "oak_cross", "73,15", "76,13", "ruin_cross", "84,12", "g2",
      "92,12", "tower_cross"],
     ["fork", "46,33", "49,38", "stilt_cross", "59,37", "63,38", "ferry_cross", "71,43", "75,41", "chapel_cross", "83,40",
      "g3", "92,41", "95,37", "mine_cross"],
     ["tower_cross", "95,20", "97,26", "mine_cross", "103,33", "107,28", "cinder_cross", "117,25", "120,30", "gate_cross",
-     "122,38", "l1", "131,38", "outpost_cross", "139,44", "143,45", "l2", "151,45", "abbey_cross", "160,42", "161,36",
-     "158,33", "l3", "158,25", "gallows_cross", "150,19", "146,22", "burnt_cross", "142,18", "l4", "143,10", "148,7",
-     "152,9", "castle:157,10"],
+     "122,38", "l1", "131,38", "outpost_cross", "140,42", "l2", "151,42", "abbey_cross", "159,40", "160,36",
+     "158,33", "l3", "158,25", "gallows_cross", "153,20", "burnt_cross", "148,18", "l4", "148,10", "151,8",
+     "castle:157,10"],
     # side roads, to every place of 4j.4 and round in loops
     ["camp_cross", "13,24", "15,19", "north_cross", "13,11", "8,11"],
     ["north_cross", "22,11", "28,8"],
@@ -88,9 +88,9 @@ ROADS = [
     ["gate_cross", "115,42", "113,47"],
     ["outpost_cross", "136,36", "135,33"],
     ["outpost_cross", "134,46", "138,50"],
-    ["abbey_cross", "156,50", "160,52"],
-    ["gallows_cross", "160,19", "164,20"],
-    ["burnt_cross", "136,20", "133,21"],
+    ["abbey_cross", "156,48", "160,52"],
+    ["gallows_cross", "161,19", "164,20"],
+    ["burnt_cross", "140,20", "133,21"],
 ]
 # The road ends for places that come later (M28-T9, M28-T10): name in 4j.4 -> tile. Kept free of woods and water.
 PLACE_SITES = {
@@ -150,11 +150,9 @@ OBJECTS = [
     landmark(30.5, 33.3, "farm", "A roadside farm", "The scarecrow wears an old Company coat."),
     landmark(6.5, 26.6, "farm", "Westfield farm", "Good soil, a bad fence and a dog that knows it."),
     landmark(19.4, 17.5, "chapel", "The wayside chapel", "Travellers leave a candle here. Somebody else collects them."),
-    entrance(33.5, 48.4, "place_small"),
-    entrance(28.5, 8.4, "place_big"),
     guard("g1", {"skeleton": 22, "goblin": 15, "wolf": 7}),
     entrance(43.5, 20.4, "dungeon_01"),
-    encounter(59.4, 14.0, "uncles_stand"),
+    encounter(60.5, 12.4, "uncles_stand"),
     encounter(70.4, 20.6, "great_oak"),
     encounter(62.6, 4.4, "griffin_nest"),
     landmark(51.4, 18.4, "watch_platform", "An Oakwarden lookout", "Whoever stands up there saw you an hour ago."),
@@ -180,16 +178,19 @@ OBJECTS = [
     guard("l2", {"griffin": 11, "skirmisher": 26, "storm_shaman": 19}, 2, stretch=2),
     guard("l3", {"hydra": 2, "swordsman": 52, "battle_mage": 26}, 2, stretch=3),
     guard("l4", {"griffin": 8, "swordsman": 53, "battle_mage": 29}, 2, stretch=4),
-    encounter(141.5, 40.5, "prison_wagon"),
-    encounter(150.5, 22.5, "deserters"),
+    encounter(140.5, 45.0, "prison_wagon"),
+    encounter(153.5, 23.5, "deserters"),
     landmark(132.5, 42.5, "burnt_farm", "A burnt farm", "The gate is still locked."),
     landmark(138.5, 51.0, "burnt_farm", "What is left of Southfield", "The tax collector came first, and then the soldiers."),
-    landmark(150.5, 42.6, "red_banners", "Banners of House Corvane", "New cloth on old poles."),
+    landmark(151.5, 39.6, "red_banners", "Banners of House Corvane", "New cloth on old poles."),
     landmark(164.5, 18.4, "red_banners", "Red banners",
              "Somebody has thrown mud at them, as high as an arm can throw."),
-    landmark(146.5, 10.5, "red_banners", "The city's welcome", "The paint on the new coat of arms has not dried yet."),
+    landmark(146.5, 9.5, "red_banners", "The city's welcome", "The paint on the new coat of arms has not dried yet."),
     {"type": "red_castle", "pos": (157.5, 7.6), "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"],
      "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}},
+    # Two places to try the switch puzzles in (M28-T4), where M28-T9 will put real ones.
+    entrance(33.5, 48.4, "place_small"),
+    entrance(28.5, 8.4, "place_big"),
 ]
 PARTY_START = (5.5, 34.5)
 # Free ground around each kind of object, in tiles from its centre.
@@ -301,8 +302,8 @@ def _still_joined(placed, tile):
 
 
 def region_letter(x, y):
-    bend = (Noise(SEED + 1, 7).at(x, y) - 0.5) * 9
-    if x + 0.5 < 48 + bend:
+    bend = (Noise(SEED + 1, 7).at(x, y) - 0.5) * 6
+    if x + 0.5 < 50 + bend:  # The fork is still in the Green Fields: whoever takes one way must not set foot in the other.
         return "1"
     if distance_side(x, y, WALLS[1]):
         return "2" if y + 0.5 < 28 + (Noise(SEED + 2, 8).at(x, y) - 0.5) * 9 else "3"

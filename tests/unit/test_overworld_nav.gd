@@ -500,9 +500,9 @@ func test_object_positions_must_lie_inside_their_tile() -> void:
 # --- Map format v2 ------------------------------------------------------------------------------------------
 
 func test_real_map_keeps_its_terrain_rows_and_gives_every_object_a_float_position() -> void:
-	var map_data := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02"))
+	var map_data := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_03"))
 	assert_true(map_data.is_valid(), "; ".join(map_data.errors))
-	assert_eq(map_data.terrain.size(), 120 * 40, "40 rows of 120 letters")
+	assert_eq(map_data.terrain.size(), 168 * 56, "56 rows of 168 letters")
 	assert_eq(map_data.party_start, Vector2i(5, 34))
 	assert_eq(map_data.party_start_pos, Vector2(5.5, 34.5))
 	var roads := 0
