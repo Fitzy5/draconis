@@ -217,14 +217,14 @@ func test_end_day_sets_the_daily_stamina_and_counts_the_day():
 	var army := _army([&"swordsman"] as Array[StringName]) # MOV 4: 20 + 10
 	var result := world.end_day(army, _rules)
 	assert_true(result.ok)
-	assert_eq(world.stamina, 30.0, "set, not 7 + 30")
+	assert_eq(world.stamina, 15.0, "set, not 7 + 15")
 	assert_eq(world.day, 2)
 	var started := _events_of(result, OverworldState.EVENT_DAY_STARTED)
-	assert_eq(started, [{"type": OverworldState.EVENT_DAY_STARTED, "day": 2, "stamina": 30}] as Array[Dictionary])
+	assert_eq(started, [{"type": OverworldState.EVENT_DAY_STARTED, "day": 2, "stamina": 15}] as Array[Dictionary])
 	assert_eq(result.events.back()["type"], OverworldState.EVENT_DAY_STARTED, "the new day comes last")
 	world.stamina = 0
 	world.end_day(army, _rules)
-	assert_eq([world.stamina, world.day], [30.0, 3])
+	assert_eq([world.stamina, world.day], [15.0, 3])
 
 
 func test_the_slowest_stack_sets_the_next_days_stamina():
@@ -233,7 +233,7 @@ func test_the_slowest_stack_sets_the_next_days_stamina():
 	var fast := world.stamina
 	world.end_day(_army([&"griffin", &"skeleton"] as Array[StringName]), _rules)
 	assert_lt(world.stamina, fast, "a slow stack joined")
-	assert_eq(world.stamina, 28.0, "MOV 3: 30 - 2")
+	assert_eq(world.stamina, 14.0, "MOV 3: 15 - 1")
 
 
 func test_a_long_trip_finishes_on_the_next_day():
@@ -252,7 +252,7 @@ func test_end_day_numbers_come_from_rules_data():
 	rules.stamina_base = 12
 	var world := _world(["g"], Vector2i.ZERO, 3, rules)
 	world.end_day(_army([&"swordsman", &"bowman", &"acolyte"] as Array[StringName]), rules)
-	assert_eq(world.stamina, 22.0, "12 + 10")
+	assert_eq(world.stamina, 17.0, "12 + 5")
 
 
 func test_end_day_rejects_missing_rules_or_army():

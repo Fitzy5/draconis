@@ -690,7 +690,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Paths: any-angle search (straight lines in any direction) on a nav grid 2 cells per unit, then smoothed. Objects
   are circles (radius 0.6) the path goes around, except the one clicked.
 - Enemy groups have a 1.5 unit zone: a path that enters it stops there and starts the battle.
-- `daily stamina = 20 base + 10 horse + 2 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
+- `daily stamina = 10 base + 5 horse + 1 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
 - End Day: each creature stack eats 1 food per day [PROPOSAL]; running out costs nothing (4c.5.3).
 
 #### 4b.4.11 Levels
@@ -1091,8 +1091,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
 - Size 120x40 tiles, same v2 map format. Mountains, water and cliffs form the edges, so there is no visible void.
 - **Guards** stand in passes narrower than their 1.5 unit zone, so the road cannot be crossed without fighting them.
 - **Pace:** troops come only from the home base, so walking home has to stay possible: the straight walk to the castle
-  takes 4 to 5 days on either route. A normal run with one route, its loot, both dungeons and one trip home takes 14
-  to 18. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
+  takes 8 to 10 days on either route (camilo halved the stamina). A normal run was 14 to 18 days before that. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
 - **Difficulty** rises along the road. Guard army power against the player's expected power there: G1 0.5, G2 0.7, G3
   0.6, then the last stretch 0.75, 0.8, 0.85, 0.9, and 1.0 for the castle.
 - Troop losses carry over between the last stretch's fights. The player may walk back to the base to recruit, at the
@@ -1193,7 +1192,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: the map in 4c.4 loads and a new game starts on it. Tests check that the castle is reachable once the
     guards are gone; that no path reaches it past any living guard; that each last-stretch army is stronger than the
     one before; that both routes reach the second dungeon on their own; that every chest and dungeon is reachable;
-    that the straight walk costs 4 to 5 days of stamina on each route; and that every tile belongs to one of the 5
+    that the straight walk costs 8 to 10 days of stamina on each route; and that every tile belongs to one of the 5
     regions.
   - Model: **Opus 5.6 / high**. Deps: M15-T1.
 - **M16-T2: Terrain that looks like land**
@@ -2215,7 +2214,7 @@ meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneak
 | Roaming groups near roads and places | 0 | 15 |
 | Landmarks (villages, farms, ruins) | 17 | 40 |
 
-- **Trip:** the straight walk to the castle takes 5 to 6 days. Daily stamina is raised for that, not the terrain costs.
+- **Trip:** the straight walk to the castle takes 10 to 12 days. Daily stamina stays at the 15 camilo asked for; it is not raised for the bigger map.
 
 ### 4j.4 Dungeons, towns and other places
 
