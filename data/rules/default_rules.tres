@@ -189,6 +189,7 @@ notice_fall = Dictionary[StringName, float]({
 notice_closeness_near = 1.5
 notice_closeness_far = 0.5
 notice_chase_at = 0.5
+notice_chasing_factor = 0.2
 sneak_notice_factor = Dictionary[StringName, float]({
 &"dungeon": 0.4,
 &"overworld": 0.6

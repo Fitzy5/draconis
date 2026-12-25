@@ -5,6 +5,7 @@ extends RefCounted
 ##   AT_HOME    it stands on its home point; its meter fills and falls (NoticeMeter). At notice_chase_at it starts to chase.
 ##   CHASING    it walks to the party by the cheapest way and pays movement points for the terrain like the party pays
 ##              stamina. For each stamina point the party spends it walks up to its slowest MOV / the army's slowest MOV.
+##              Its meter fills more slowly meanwhile (notice_chasing_factor): it has to catch the party.
 ##   GOING_HOME it gave up: the party is march_lose_distance away, it is march_home_distance from home, its points are used
 ##              up or there is no way. It notices nothing, its meter empties and the way home costs no points.
 ## Guards of passes ("guard" on the map object) notice the party but never leave their place.
@@ -75,7 +76,8 @@ func has_changed() -> bool:
 ## `obstacles`: centres of the map objects to walk around.
 func advance(walked: float, spent: float, party_pos: Vector2, is_sneaking: bool, group_mov: int, party: Party,
 		nav: OverworldNav, obstacles: PackedVector2Array) -> void:
-	meter.advance(walked, pos.distance_to(party_pos), party.stealth, is_sneaking, MAP, party.rules, mode != Mode.GOING_HOME)
+	var noticed := walked * (party.rules.notice_chasing_factor if mode == Mode.CHASING else 1.0)
+	meter.advance(noticed, pos.distance_to(party_pos), party.stealth, is_sneaking, MAP, party.rules, mode != Mode.GOING_HOME)
 	if mode == Mode.AT_HOME and _wants_to_chase(party_pos, group_mov, party.rules):
 		mode = Mode.CHASING
 		_path.clear()
