@@ -39,7 +39,7 @@ const REGIONS_ON_THE_WAY: Array[StringName] = [&"green_fields", &"ash_mountains"
 const ROUTE_GUARDS: Dictionary[String, String] = {"forest": "g2", "marsh": "g3"}
 const LAST_STRETCH: Array[String] = ["l1", "l2", "l3", "l4"]
 const OPTIONAL_RATIO := 0.7 ## Enemy / own power below which a fight beside the road is taken.
-const GUARD_RATIO := 0.8 ## The same for a guard or a dungeon fight; above it (odds below half) it looks for more troops first.
+const GUARD_RATIO := 0.8 ## The same for a guard or a dungeon fight; above it (odds below 85%) it looks for more troops first.
 const PLACE_RATIO := 0.65 ## The same for the hardest fight of a place on going in: the fights before it cost troops too.
 const PLACE_CHANCE := 0.6 ## With --places=mix, how likely each place is one of those the player visits.
 const PLACE_AGAIN := 1.25 ## A place it had to leave is tried again once the army is this many times as strong.
