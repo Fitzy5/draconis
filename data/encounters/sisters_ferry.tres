@@ -10,7 +10,7 @@ text = "A ferry is caught in the reeds, and Corvane's hired blades are wading to
 closing_text = "\"You came for me,\" says Iria. \"Of course,\" says Leo."
 stars = 2
 army = Dictionary[StringName, int]({
-&"skirmisher": 39,
-&"cultist": 31
+&"skirmisher": 43,
+&"cultist": 34
 })
 champions = Array[StringName]([&"mage"])

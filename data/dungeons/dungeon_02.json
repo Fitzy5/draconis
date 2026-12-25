@@ -30,11 +30,11 @@
   "chest": {"cell": [3, 28], "card": "healing_rain"},
   "shortcut": {"cell": [5, 15]},
   "encounters": [
-    {"id": "gallery_goblins", "cell": [3, 3], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 52, "wolf": 21}, "radius": 1.6},
-    {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 8, "cultist": 42}, "radius": 1.6},
-    {"id": "smelter_shamans", "cell": [28, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 34, "storm_shaman": 12, "cultist": 22}, "radius": 1.6},
-    {"id": "flooded_goblins", "cell": [31, 22], "enemies": ["goblin", "storm_shaman"], "army": {"goblin": 66, "storm_shaman": 11}, "radius": 1.6, "round": [[31, 24], [37, 24], [37, 22]]},
-    {"id": "seam_warden", "cell": [15, 24], "enemies": ["bone_caller", "cave_bear", "battle_mage", "skeleton"], "army": {"bone_caller": 1, "cave_bear": 6, "battle_mage": 8, "skeleton": 18}, "radius": 2.0, "boss": true}
+    {"id": "gallery_goblins", "cell": [3, 3], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 57, "wolf": 23}, "radius": 1.6},
+    {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 9, "cultist": 46}, "radius": 1.6},
+    {"id": "smelter_shamans", "cell": [28, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 37, "storm_shaman": 13, "cultist": 24}, "radius": 1.6},
+    {"id": "flooded_goblins", "cell": [31, 22], "enemies": ["goblin", "storm_shaman"], "army": {"goblin": 73, "storm_shaman": 12}, "radius": 1.6, "round": [[31, 24], [37, 24], [37, 22]]},
+    {"id": "seam_warden", "cell": [15, 24], "enemies": ["bone_caller", "cave_bear", "battle_mage", "skeleton"], "army": {"bone_caller": 1, "cave_bear": 7, "battle_mage": 9, "skeleton": 20}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

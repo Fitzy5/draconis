@@ -23,8 +23,8 @@
   "chest": {"cell": [9, 15], "card": "stone_skin"},
   "shortcut": {"cell": [3, 14]},
   "encounters": [
-    {"id": "hall_skeletons", "cell": [16, 6], "enemies": ["skeleton", "skeleton", "skeleton"], "army": {"skeleton": 70}, "radius": 1.6, "round": [[11, 6]]},
-    {"id": "garden_cultists", "cell": [15, 3], "enemies": ["cultist", "skeleton"], "army": {"cultist": 40, "skeleton": 36}, "radius": 1.6, "round": [[10, 3]]}
+    {"id": "hall_skeletons", "cell": [16, 6], "enemies": ["skeleton", "skeleton", "skeleton"], "army": {"skeleton": 77}, "radius": 1.6, "round": [[11, 6]]},
+    {"id": "garden_cultists", "cell": [15, 3], "enemies": ["cultist", "skeleton"], "army": {"cultist": 44, "skeleton": 40}, "radius": 1.6, "round": [[10, 3]]}
   ],
   "rows": [
     "#######################",

@@ -10,7 +10,7 @@ text = "Miners are knocking behind a rockslide. The goblins who caused it are wa
 closing_text = "The miners come out blinking. \"Three lords have owned this mountain,\" says the eldest, \"and you are the first one who has seen it from inside.\" Leo says he is no lord."
 stars = 2
 army = Dictionary[StringName, int]({
-&"goblin": 61,
-&"storm_shaman": 15
+&"goblin": 67,
+&"storm_shaman": 17
 })
 faction = &"miners"

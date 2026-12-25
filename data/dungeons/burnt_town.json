@@ -30,11 +30,11 @@
   "chest": {"cell": [2, 29], "card": "firestorm"},
   "shortcut": {"cell": [3, 19]},
   "encounters": [
-    {"id": "market_raiders", "cell": [15, 11], "enemies": ["skirmisher", "bowman"], "army": {"skirmisher": 68, "bowman": 60}, "radius": 1.6, "round": [[25, 11], [25, 19], [15, 19]]},
-    {"id": "smithy_swordsmen", "cell": [16, 6], "enemies": ["swordsman", "swordsman"], "army": {"swordsman": 113}, "radius": 1.6},
-    {"id": "barracks_soldiers", "cell": [34, 10], "enemies": ["swordsman", "bowman"], "army": {"swordsman": 71, "bowman": 59}, "radius": 1.6, "round": [[38, 10], [38, 14], [34, 14]]},
-    {"id": "temple_mages", "cell": [22, 25], "enemies": ["battle_mage", "skeleton"], "army": {"battle_mage": 40, "skeleton": 88}, "radius": 1.6, "round": [[27, 25], [27, 28], [22, 28]]},
-    {"id": "ash_captain", "cell": [9, 27], "enemies": ["red_captain", "griffin", "battle_mage", "swordsman"], "army": {"red_captain": 1, "griffin": 11, "battle_mage": 25, "swordsman": 46}, "radius": 2.0, "boss": true}
+    {"id": "market_raiders", "cell": [15, 11], "enemies": ["skirmisher", "bowman"], "army": {"skirmisher": 75, "bowman": 66}, "radius": 1.6, "round": [[25, 11], [25, 19], [15, 19]]},
+    {"id": "smithy_swordsmen", "cell": [16, 6], "enemies": ["swordsman", "swordsman"], "army": {"swordsman": 124}, "radius": 1.6},
+    {"id": "barracks_soldiers", "cell": [34, 10], "enemies": ["swordsman", "bowman"], "army": {"swordsman": 78, "bowman": 65}, "radius": 1.6, "round": [[38, 10], [38, 14], [34, 14]]},
+    {"id": "temple_mages", "cell": [22, 25], "enemies": ["battle_mage", "skeleton"], "army": {"battle_mage": 44, "skeleton": 97}, "radius": 1.6, "round": [[27, 25], [27, 28], [22, 28]]},
+    {"id": "ash_captain", "cell": [9, 27], "enemies": ["red_captain", "griffin", "battle_mage", "swordsman"], "army": {"red_captain": 1, "griffin": 12, "battle_mage": 28, "swordsman": 51}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

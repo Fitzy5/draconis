@@ -23,8 +23,8 @@
   "chest": {"cell": [18, 11], "card": "greater_mend"},
   "shortcut": {"cell": [7, 10]},
   "encounters": [
-    {"id": "tunnel_goblins", "cell": [8, 3], "enemies": ["goblin", "goblin"], "army": {"goblin": 30}, "radius": 1.6, "round": [[12, 3]]},
-    {"id": "cave_skeletons", "cell": [16, 3], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 19, "goblin": 11}, "radius": 1.6, "round": [[18, 3], [18, 1], [16, 1]]}
+    {"id": "tunnel_goblins", "cell": [8, 3], "enemies": ["goblin", "goblin"], "army": {"goblin": 33}, "radius": 1.6, "round": [[12, 3]]},
+    {"id": "cave_skeletons", "cell": [16, 3], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 21, "goblin": 12}, "radius": 1.6, "round": [[18, 3], [18, 1], [16, 1]]}
   ],
   "rows": [
     "#####################",

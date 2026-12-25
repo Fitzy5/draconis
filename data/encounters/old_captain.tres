@@ -10,6 +10,6 @@ text = "Captain Harl waits at a ruined tower with the men who took red gold. \"I
 closing_text = "Harl's last contract is on the table. The line for the name is still empty. Leo takes it with him."
 stars = 2
 army = Dictionary[StringName, int]({
-&"swordsman": 31,
-&"battle_mage": 18
+&"swordsman": 34,
+&"battle_mage": 20
 })
