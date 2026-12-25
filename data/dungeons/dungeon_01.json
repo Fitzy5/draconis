@@ -30,10 +30,10 @@
   "chest": {"cell": [8, 29], "card": "war_song"},
   "shortcut": {"cell": [1, 12]},
   "encounters": [
-    {"id": "ossuary_skeletons", "cell": [5, 15], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 38}, "radius": 1.6},
-    {"id": "vault_guards", "cell": [16, 3], "enemies": ["skeleton", "cultist"], "army": {"skeleton": 20, "cultist": 20}, "radius": 1.6},
-    {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 42}, "radius": 1.6},
-    {"id": "vault_cultists", "cell": [18, 26], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 30, "skeleton": 19}, "radius": 2.0, "boss": true}
+    {"id": "ossuary_skeletons", "cell": [5, 15], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 68}, "radius": 1.6},
+    {"id": "vault_guards", "cell": [16, 3], "enemies": ["skeleton", "cultist"], "army": {"skeleton": 35, "cultist": 35}, "radius": 1.6},
+    {"id": "pillar_skeletons", "cell": [16, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 74}, "radius": 1.6},
+    {"id": "vault_cultists", "cell": [18, 26], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 58, "skeleton": 37}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

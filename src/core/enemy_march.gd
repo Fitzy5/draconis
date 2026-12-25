@@ -5,7 +5,7 @@ extends RefCounted
 ##   AT_HOME    it stands on its home point; its meter fills and falls (NoticeMeter). At notice_chase_at it starts to chase.
 ##   CHASING    it walks to the party by the cheapest way and pays movement points for the terrain like the party pays
 ##              stamina. For each stamina point the party spends it walks up to its slowest MOV / the army's slowest MOV.
-##              Its meter fills more slowly meanwhile (notice_chasing_factor): it has to catch the party.
+##              While the party walks away from it its meter fills slowly (notice_fleeing_factor): it has to catch them.
 ##   GOING_HOME it gave up: the party is march_lose_distance away, it is march_home_distance from home, its points are used
 ##              up or there is no way. It notices nothing, its meter empties and the way home costs no points.
 ## Guards of passes ("guard" on the map object) notice the party but never leave their place.
@@ -36,6 +36,7 @@ var mode := Mode.AT_HOME
 var meter := NoticeMeter.new()
 var points: float = FULL_POINTS ## Movement points left today. Read it with get_points.
 var killed: Dictionary[StringName, int] = {} ## Creatures the player's strikes have killed so far, by unit id.
+var _gap := INF ## Distance to the party after the last step. Not saved.
 var _path := PackedVector2Array() ## The way it is on, from `pos`. Not saved: it is found again.
 
 
@@ -76,8 +77,9 @@ func has_changed() -> bool:
 ## `obstacles`: centres of the map objects to walk around.
 func advance(walked: float, spent: float, party_pos: Vector2, is_sneaking: bool, group_mov: int, party: Party,
 		nav: OverworldNav, obstacles: PackedVector2Array) -> void:
-	var noticed := walked * (party.rules.notice_chasing_factor if mode == Mode.CHASING else 1.0)
-	meter.advance(noticed, pos.distance_to(party_pos), party.stealth, is_sneaking, MAP, party.rules, mode != Mode.GOING_HOME)
+	var is_fleeing := mode == Mode.CHASING and pos.distance_to(party_pos) > _gap
+	meter.advance(walked * (party.rules.notice_fleeing_factor if is_fleeing else 1.0), pos.distance_to(party_pos), party.stealth,
+		is_sneaking, MAP, party.rules, mode != Mode.GOING_HOME)
 	if mode == Mode.AT_HOME and _wants_to_chase(party_pos, group_mov, party.rules):
 		mode = Mode.CHASING
 		_path.clear()
@@ -86,6 +88,7 @@ func advance(walked: float, spent: float, party_pos: Vector2, is_sneaking: bool,
 		_chase(budget, party_pos, group_mov, party.rules, nav, obstacles)
 	elif mode == Mode.GOING_HOME:
 		_go_home(budget, nav, obstacles)
+	_gap = pos.distance_to(party_pos)
 
 
 ## End Day, before the new day: a chasing group walks on with the points it has left, until it reaches the party or gives up.

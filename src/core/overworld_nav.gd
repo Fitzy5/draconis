@@ -92,6 +92,11 @@ func find_path(from: Vector2, to: Vector2, obstacles: PackedVector2Array) -> Pac
 		_astar.set_point_solid(cell, true)
 	for cell in [start_cell, end_cell]: # free of terrain (checked above); may be near an obstacle
 		_astar.set_point_solid(cell, false)
+	for cell in marked: # an end in the corner of an obstacle's cells: open the ones beside it that it can walk to
+		for point: Vector2 in [from, to]:
+			var step := (cell - _cell_of(point)).abs()
+			if step.x + step.y == 1 and _circles_clear(point, _cell_centre(cell), circles):
+				_astar.set_point_solid(cell, false)
 	var cells := _astar.get_id_path(start_cell, end_cell)
 	for cell in marked:
 		_astar.set_point_solid(cell, false)

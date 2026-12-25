@@ -222,6 +222,17 @@ func test_paths_go_around_objects_except_the_target() -> void:
 	assert_eq(away, PackedVector2Array([rock + Vector2(0.2, 0.0), to]), "walking off an object you stand on")
 
 
+func test_the_party_can_always_walk_on_from_beside_an_object() -> void:
+	var nav := _nav(_grass(12, 12))
+	var stone := Vector2(6.5, 6.0)
+	for turn in 72:
+		var beside := stone + Vector2.from_angle(TAU * turn / 72.0) * 0.65
+		for corner: Vector2 in [Vector2(1.2, 1.2), Vector2(10.8, 1.2), Vector2(1.2, 10.8), Vector2(10.8, 10.8)]:
+			var path := nav.find_path(beside, corner, PackedVector2Array([stone]))
+			assert_false(path.is_empty(), "from %s to %s" % [beside, corner])
+			assert_true(_closest(path, stone) > _rules.object_radius - EPS, "round the stone from %s to %s" % [beside, corner])
+
+
 func test_path_threads_between_two_objects_two_units_apart() -> void:
 	var nav := _nav(_grass(9, 5))
 	var from := Vector2(4.5, 0.5)

@@ -246,7 +246,9 @@ func _nearest(wanted: Callable) -> int:
 		if _straight_cost(id) >= best_cost: # nor can any after it be nearer
 			break
 		var preview := _world.preview_path_to(_world.get_object_pos(id))
-		var blocked: bool = preview["zone_object_id"] not in [-1, id]
+		var in_the_way: int = preview["zone_object_id"]
+		var blocked := in_the_way not in [-1, id] and (_world.marches[in_the_way].is_guard \
+			or _enemy_power(_game.get_enemy_army(in_the_way)) >= OPTIONAL_RATIO * _own_power())
 		var is_far: bool = _world.objects[id]["type"] == Ids.OBJECT_ENEMY_GROUP and preview["cost"] > GROUP_DETOUR
 		if not (preview["path"] as PackedVector2Array).is_empty() and not blocked and not is_far and preview["cost"] < best_cost:
 			best = id

@@ -23,8 +23,8 @@
   "chest": {"cell": [10, 1], "card": "cripple"},
   "shortcut": {"cell": [10, 4]},
   "encounters": [
-    {"id": "bell_skeletons", "cell": [2, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 35}, "radius": 1.6, "round": [[4, 10]]},
-    {"id": "aisle_cultists", "cell": [14, 12], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 26, "skeleton": 16}, "radius": 1.6, "round": [[14, 5]]}
+    {"id": "bell_skeletons", "cell": [2, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 67}, "radius": 1.6, "round": [[4, 10]]},
+    {"id": "aisle_cultists", "cell": [14, 12], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 46, "skeleton": 28}, "radius": 1.6, "round": [[14, 5]]}
   ],
   "rows": [
     "#######################",

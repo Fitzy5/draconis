@@ -23,8 +23,8 @@
   "chest": {"cell": [19, 7], "card": "battle_hymn"},
   "shortcut": {"cell": [14, 8]},
   "encounters": [
-    {"id": "refectory_soldiers", "cell": [7, 14], "enemies": ["swordsman", "battle_mage", "swordsman"], "army": {"swordsman": 36, "battle_mage": 20, "storm_shaman": 12}, "radius": 1.6, "round": [[13, 14]]},
-    {"id": "chapter_mages", "cell": [11, 2], "enemies": ["battle_mage", "cultist"], "army": {"battle_mage": 20, "cultist": 48}, "radius": 1.6, "round": [[5, 2]]}
+    {"id": "refectory_soldiers", "cell": [7, 14], "enemies": ["swordsman", "battle_mage", "swordsman"], "army": {"swordsman": 49, "battle_mage": 27, "storm_shaman": 16}, "radius": 1.6, "round": [[13, 14]]},
+    {"id": "chapter_mages", "cell": [11, 2], "enemies": ["battle_mage", "cultist"], "army": {"battle_mage": 37, "cultist": 89}, "radius": 1.6, "round": [[5, 2]]}
   ],
   "rows": [
     "#######################",
