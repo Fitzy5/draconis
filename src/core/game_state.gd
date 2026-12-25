@@ -49,6 +49,7 @@ class Loot:
 	var gear_ids: Array[StringName] = [] ## Items found, already in commander.gear.
 	var passive_ids: Array[StringName] = [] ## Passives found, already in commander.passives.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
+	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
 	var champion_id: StringName = &"" ## The champion who joined the army. Empty when nobody did.
 	var faction: StringName = &"" ## The faction that became a friend (Ids.FACTIONS). Empty when none did.
 	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
@@ -116,7 +117,8 @@ func get_dungeon_entrance(object_id: int) -> StringName:
 ## Goes into the dungeon behind an overworld entrance (M6-T1): the party must be on the entrance tile, on
 ## the overworld, with no battle pending and not defeated, and `layout` must be that entrance's valid dungeon.
 ## Sets `dungeon` (player at the layout's start, facing its start_facing; entrance_tile = the tile the party is on)
-## and location = DUNGEON. A cleared dungeon (progress) is empty: every encounter counts as defeated.
+## and location = DUNGEON. A cleared dungeon (progress) is empty: every encounter counts as defeated. In one with a chest
+## only those beaten by the time the party left with the treasure stay away.
 ## The overworld is left as it is. Returns false and changes nothing otherwise.
 func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 	if location != Location.OVERWORLD or not pending_encounter.is_empty():
@@ -137,8 +139,11 @@ func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 		return false
 	dungeon = DungeonState.new()
 	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw,
-		layout.get_boss())
-	if progress.is_dungeon_cleared(dungeon_id):
+		layout.get_boss(), progress.get_place(dungeon_id))
+	if not layout.chest.is_empty():
+		for encounter_id in dungeon.place.beaten:
+			dungeon.mark_encounter_defeated(encounter_id)
+	elif progress.is_dungeon_cleared(dungeon_id):
 		for encounter in layout.encounters:
 			dungeon.mark_encounter_defeated(encounter["id"])
 	location = Location.DUNGEON
@@ -154,9 +159,29 @@ func leave_dungeon() -> bool:
 		return false
 	if not overworld.place_party(dungeon.entrance_tile):
 		return false
+	if dungeon.place.chest_taken:
+		dungeon.place.beaten = dungeon.defeated_encounters.duplicate()
 	dungeon = null
 	location = Location.OVERWORLD
 	return true
+
+
+## Takes the spell out of the chest of the dungeon the party is in, once, and clears the dungeon (4j.4). Null (nothing
+## changes) when there is no chest here, it is empty, or a battle is pending.
+func open_chest(layout: DungeonData, content: Content) -> Loot:
+	if location != Location.DUNGEON or dungeon == null or layout == null or layout.id != dungeon.dungeon_id \
+			or layout.chest.is_empty() or dungeon.place.chest_taken or not pending_encounter.is_empty():
+		return null
+	var card_id: StringName = layout.chest["card"]
+	if not content.cards.has_id(card_id):
+		push_error("GameState.open_chest: the chest of '%s' holds the unknown card '%s'" % [layout.id, card_id])
+		return null
+	dungeon.place.chest_taken = true
+	progress.mark_dungeon_cleared(layout.id)
+	var loot := Loot.new()
+	loot.from_chest = true
+	loot.add_card(card_id, collection)
+	return loot
 
 
 ## Object id of the base (the `town` object, 4b.4.12) the party is standing on, or -1. Only on the overworld.
@@ -452,9 +477,10 @@ func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
 
 
 ## Dungeons give spells and nothing else: a rolled one for each fight, and the boss, who clears the dungeon, its own.
+## Where there is a chest it holds that spell and clears the dungeon, and the boss is a fight like the others.
 func _collect_dungeon_victory(encounter_id: StringName, loot: Loot, content: Content) -> void:
 	dungeon.mark_encounter_defeated(encounter_id)
-	if dungeon.boss.get("id") != encounter_id:
+	if dungeon.boss.get("id") != encounter_id or not dungeon.boss["boss"].has("card"):
 		EncounterRewards.give_card(self, content, loot)
 	elif progress.mark_dungeon_cleared(dungeon.dungeon_id):
 		var card_id: StringName = dungeon.boss["boss"]["card"]

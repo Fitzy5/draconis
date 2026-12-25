@@ -29,7 +29,9 @@ extends RefCounted
 ##                               ...fields as in a map file}]},
 ##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
 ##                 "paid_days_left": int >= 0 (End Days that still bring gold),
-##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown]},
+##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown],
+##                 "places": {dungeon id: {"switches": [ids that are on], "shortcut": bool, "chest": bool (taken),
+##                                         "beaten": [encounter ids that stay away]}} only places where something was done},
 ##    "dungeon": null or {"id": dungeon id (data/dungeons/<id>.json), "entrance_tile": [x, y],
 ##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids]},
 ##    "rng": {"seed": int as a string, "state": int as a string}}
@@ -40,7 +42,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, no gear, no upgrades, no passives, no abilities, no progress on the road, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, no gear, no upgrades, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
 ## "cards" missing too, the starter champions keep the cards they start with);
@@ -166,6 +168,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"paid_days_left": state.progress.paid_days_left,
 			"factions": _to_json_value(state.progress.factions),
 			"seen_beats": _to_json_value(state.progress.seen_beats),
+			"places": _places_to_dict(state.progress.places),
 		},
 		"dungeon": null,
 		"rng": {"seed": str(state.rng.get_seed()), "state": str(state.rng.get_state())},
@@ -178,6 +181,16 @@ static func to_dict(state: GameState) -> Dictionary:
 			"yaw": state.dungeon.player_yaw,
 			"defeated": _to_json_value(state.dungeon.defeated_encounters),
 		}
+	return data
+
+
+static func _places_to_dict(places: Dictionary[StringName, RoadProgress.Place]) -> Dictionary:
+	var data: Dictionary = {}
+	for dungeon_id in places:
+		var place := places[dungeon_id]
+		if not place.is_untouched():
+			data[String(dungeon_id)] = {"switches": _to_json_value(place.switches), "shortcut": place.shortcut_open,
+				"chest": place.chest_taken, "beaten": _to_json_value(place.beaten)}
 	return data
 
 
@@ -488,6 +501,40 @@ class _Reader:
 			var beat_id := StringName(str(value))
 			if not _content.story.has_id(beat_id) or not state.progress.mark_beat_seen(beat_id):
 				errors.append("progress.seen_beats: '%s' is not a known story moment listed once" % [value])
+		_read_places(_block(data, "places", "progress"), state.progress)
+
+	## What was done in each place. Every id must be in its layout.
+	func _read_places(data: Dictionary, progress: RoadProgress) -> void:
+		for key: String in data:
+			var where := "progress.places.%s" % key
+			var layout := DungeonData.load_file(DungeonData.path_for(StringName(key)))
+			if not layout.is_valid():
+				errors.append("%s is not a known dungeon" % where)
+				continue
+			var entry := _block(data, key, "progress.places")
+			var place := progress.get_place(StringName(key))
+			place.switches = _read_known_ids(entry, "switches", where, layout.switches)
+			place.beaten = _read_known_ids(entry, "beaten", where, layout.encounters)
+			place.shortcut_open = _bool(entry, "shortcut", where)
+			place.chest_taken = _bool(entry, "chest", where)
+
+	## A list of ids, each of them the "id" of an entry of `known`, once.
+	func _read_known_ids(data: Dictionary, key: String, where: String, known: Array[Dictionary]) -> Array[StringName]:
+		var ids: Array[StringName] = []
+		for value: Variant in _list(data, key, where) if data.has(key) else []:
+			var id := StringName(str(value))
+			if ids.has(id) or not known.any(func(entry: Dictionary) -> bool: return entry["id"] == id):
+				errors.append("%s.%s: '%s' is not known here, or listed twice" % [where, key, value])
+			else:
+				ids.append(id)
+		return ids
+
+	## True or false; false when missing.
+	func _bool(data: Dictionary, key: String, where: String) -> bool:
+		if typeof(data.get(key, false)) != TYPE_BOOL:
+			errors.append("%s must be true or false" % _name(key, where))
+			return false
+		return data.get(key, false)
 
 	## Level-up offers: each a list of different known card or ability ids, at least one.
 	func _read_offers(entries: Array) -> Array[Array]:
@@ -755,7 +802,8 @@ class _Reader:
 		if not errors.is_empty():
 			return null
 		var dungeon := DungeonState.new()
-		dungeon.enter(dungeon_id, entrance, layout.start_position(), layout.start_yaw, layout.get_boss())
+		dungeon.enter(dungeon_id, entrance, layout.start_position(), layout.start_yaw, layout.get_boss(),
+			state.progress.get_place(dungeon_id))
 		dungeon.player_position = position
 		dungeon.player_yaw = yaw # set directly: set_player_pose would wrap PI to -PI
 		for encounter_id in defeated:

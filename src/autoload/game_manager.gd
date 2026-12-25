@@ -482,6 +482,20 @@ func _connect_dungeon(view: DungeonView) -> void:
 	view.encounter_started.connect(func(encounter_id: StringName) -> void:
 		if start_dungeon_battle(encounter_id) == null and is_instance_valid(view):
 			view.cancel_encounter(), CONNECT_ONE_SHOT)
+	view.chest_opened.connect(open_chest)
+
+
+## Called when the player opens the chest of a dungeon: the spell in it is added to the collection and shown. Returns null
+## (nothing changes) when there is nothing to take.
+func open_chest() -> GameState.Loot:
+	if game == null or is_fighting():
+		return null
+	var loot := game.open_chest(dungeon_layout, get_content())
+	if loot != null:
+		Audio.play(&"dungeon_cleared")
+		_reward = loot
+		show_next_panel()
+	return loot
 
 
 ## Called when the player steps on a dungeon exit: the party goes back to the entrance tile on the
