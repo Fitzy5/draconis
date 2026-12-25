@@ -4,7 +4,6 @@ extends HBoxContainer
 ## and the map tooltip.
 
 const STAR: Texture2D = preload("res://art/ui/icons/star.png")
-const EMPTY_COLOR := Color(0.35, 0.35, 0.4) ## Tint of a star the encounter does not have.
 
 
 func _init() -> void:
@@ -20,4 +19,4 @@ func _init() -> void:
 
 func show_stars(count: int) -> void:
 	for index in get_child_count():
-		(get_child(index) as TextureRect).modulate = Color.WHITE if index < count else EMPTY_COLOR
+		(get_child(index) as TextureRect).modulate = Color.WHITE if index < count else Palette.shared().menu_line

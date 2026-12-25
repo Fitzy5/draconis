@@ -33,7 +33,7 @@ layout_mode = 2
 tooltip_text = "Close (Esc)"
 focus_mode = 0
 mouse_default_cursor_shape = 2
-text = "×"
+text = "X"
 
 [node name="Body" type="VBoxContainer" parent="VBox"]
 unique_name_in_owner = true

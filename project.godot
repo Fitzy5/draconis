@@ -30,6 +30,10 @@ StoryMenu="*res://src/scenes/ui/story_menu.tscn"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 
+[gui]
+
+theme/custom="res://art/ui/theme.tres"
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0

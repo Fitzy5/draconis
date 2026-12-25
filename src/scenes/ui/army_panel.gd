@@ -12,7 +12,6 @@ signal auto_pressed
 
 const CARD_SIZE := Vector2(190, 56)
 const PORTRAIT_SIZE := Vector2(32, 32)
-const DEPLOYED_TINT := Color(1.0, 0.85, 0.45)
 const UNAVAILABLE_TINT := Color(1.0, 1.0, 1.0, 0.4)
 
 var deployment: Deployment
@@ -71,7 +70,7 @@ func refresh() -> void:
 		card.tooltip_text = UnitSheet.tooltip(unit.type,
 			"%s\n%d HP" % [FactionAllies.unit_label(unit, deployment.rules), unit_hp])
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
-		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
+		card.self_modulate = Palette.shared().menu_accent if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0
 	fight_button.disabled = not deployment.can_fight()
 	auto_button.disabled = fight_button.disabled
