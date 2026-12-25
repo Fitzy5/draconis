@@ -7,6 +7,7 @@
 custom_minimum_size = Vector2(600, 0)
 script = ExtResource("2_story")
 modal = true
+open_sound = &"story_open"
 title = "Story"
 panel_id = &"story"
 

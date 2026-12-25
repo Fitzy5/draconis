@@ -7,5 +7,5 @@ script = ExtResource("1_sound")
 id = &"base"
 takes = Array[String](["res://audio/music/base.ogg"])
 bus = &"Music"
-volume_db = -8.0
+volume_db = -7.0
 resumes = true

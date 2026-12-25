@@ -28,6 +28,14 @@ const SOUND_SPLIT := &"wolf_split"
 const SOUND_CAST_PLAYER := &"cast_player" ## Any card or ability, before the sounds of its SpellLook.
 const SOUND_CAST_ENEMY := &"cast_enemy"
 const SOUND_STATUS_ENDS := &"status_ends"
+const SOUND_TURN_PLAYER := &"turn_player"
+const SOUND_TURN_ENEMY := &"turn_enemy"
+## What a special trait does -> its sound. The others only change numbers and are heard as the blow itself.
+const TRAIT_SOUNDS: Dictionary[StringName, StringName] = {
+	Ids.SPECIAL_MULTIPLY: &"wolf_split", Ids.SPECIAL_REGENERATE: &"trait_heal", Ids.SPECIAL_TEND: &"trait_heal",
+	Ids.SPECIAL_DRAIN: &"trait_heal", Ids.SPECIAL_HIT_STATUS: &"trait_weaken", Ids.SPECIAL_SPLASH: &"hit_fire",
+	Ids.SPECIAL_THORNS: &"hit_sparks",
+}
 ## Look [PLACEHOLDER].
 const PLAYER_COLOR := Color(0.2, 0.4, 0.95)
 const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
@@ -352,6 +360,16 @@ func clear_statuses(unit_id: int) -> void:
 ## A buff or debuff ran out.
 func play_status_end() -> void:
 	_play_sound(SOUND_STATUS_ENDS)
+
+
+## The turn of a unit starts.
+func play_turn_start(unit_id: int) -> void:
+	_play_sound(SOUND_TURN_PLAYER if state.stacks[unit_id].side == Ids.SIDE_HERO else SOUND_TURN_ENEMY)
+
+
+## A special trait does something of its own, such as healing.
+func play_trait(special: TraitData) -> void:
+	_play_sound(TRAIT_SOUNDS.get(special.effect, &""))
 
 
 ## The block of a defending unit, where its pack has one, and its sound.

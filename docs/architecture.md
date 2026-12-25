@@ -423,13 +423,16 @@ no path or volume is in code.
   `SoundSettings` in `user://settings.cfg`, not in the save slots); playing sounds changes only the players.
 - **An unknown id or a missing file** is silent with one warning. For a track, what was playing fades out.
 - **Menu, card, overworld and dungeon sounds** (M21-T6): the `UiSounds` autoload gives every button and slider its
-  sounds (a button's own sound is its metadata, or its name in `UiSounds.CLICKS`) and `FloatingPanel` sounds opening and
-  closing, so a new screen needs no code. Everything else is one `Audio.play` where the thing happens.
+  sounds (a button's own sound is its metadata, or its name in `UiSounds.CLICKS`) and `FloatingPanel` sounds opening (`open_sound`)
+  and closing, so a new screen needs no code. Everything else is one `Audio.play` where the thing happens.
 - **Battle sounds** start in the `play_*` looks of `BattleGridView` and the steps of `BattlePlayback` (7.4), never from
   `BattleState.event_added`. With `animate` off or during `flush()` no step plays a look, so none sounds.
   A card or ability (M21-T5) sounds three times: `cast_player` or `cast_enemy`, then the `launch_sound` and `land_sound` of its
   `SpellLook`, once for all its targets (a chain lands at every jump). `status_ends` plays at most once per turn start, not for
-  Defend and not when the battle ends.
+  Defend and not when the battle ends. Every turn starts with `turn_player` or `turn_enemy`, and a special trait that does
+  something of its own (heals, weakens, burns neighbours) has its sound in `BattleGridView.TRAIT_SOUNDS`.
+- **Loudness** (M21-T7): targets per kind of sound are in `data/README.md` ("How loud"); a limiter on Master keeps the total
+  below -1 dB.
 
 ### 7.5b The look of the 3D view
 

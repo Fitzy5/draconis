@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"enemy_growl"
 takes = Array[String](["res://audio/dungeon/enemy_growl_1.ogg", "res://audio/dungeon/enemy_growl_2.ogg"])
-volume_db = -10.0
+volume_db = -7.0
 pitch_spread = 0.03

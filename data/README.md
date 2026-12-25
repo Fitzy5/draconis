@@ -410,7 +410,8 @@ documented in the class files in `src/scenes/common/visuals/`.
 
 One `SoundLook` file per id, in the same groups as the sound files in `audio/`. `music/` and `ambience/` hold tracks, played with
 `Audio.play_music` and `Audio.play_ambience`; every other folder holds sounds for `Audio.play`, whose ids must differ across
-folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
+folders. How to use them is in `docs/architecture.md` 7.5.
+How loud each kind of sound should be is in the table below.
 
 A battle's sounds are named by the looks in `data/visuals/`: `step_sound`, `attack_sound`, `attack_voice`, `hurt_sound` and
 `death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile;
@@ -431,6 +432,23 @@ of its hit effect (`src/scenes/combat/effects/hit_*.tscn`).
 | `loops` | bool | the file loops without a seam; other tracks crossfade into their next take or start | |
 | `resumes` | bool | tracks: go on from where they stopped | |
 | `hearing_distance` | float | sounds for `Audio.attach_loop`: silent beyond this many metres | 0 or more |
+
+**How loud** (M21-T7, [PLACEHOLDER] until somebody has listened to them all): the loudest 0.4 seconds of a sound as it is played, so the file's own
+loudness plus `volume_db`, in LUFS (momentary, for example with `ffmpeg -i x.ogg -af ebur128 -f null -`). Music and background
+noise are measured over the whole track. No sound peaks above about -4 dB, so very short ones stay quieter than their target,
+and the takes of one sound are at most about 2 dB apart. After swapping a file, change `volume_db` until it is back on target.
+
+| Kind | LUFS |
+|---|---|
+| Jingles, critical hit | -18 to -19 |
+| Big spells, end of the day, a fight begins | -19 to -21 |
+| Hits, other spells, buffs and debuffs, deaths, cries | -21 to -24 |
+| Swings, shots, casting, gear, coins | -23 to -26 |
+| Units hurt, traits, start of a turn, music (-25) | -25 to -29 |
+| Steps, buttons, panels, cards, background noise (-32) | -26 to -35 |
+| Pointing at a button, sliders | -39 to -41 |
+
+A limiter on the Master bus (`default_bus_layout.tres`) keeps the total below -1 dB when many sounds meet.
 
 `mix.tres` (`AudioMix`) has the numbers for all of them: how many sounds at once, fade times, and how much quieter music gets
 under a jingle or the pause menu and background noise in a battle.

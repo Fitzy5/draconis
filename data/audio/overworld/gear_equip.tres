@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"gear_equip"
 takes = Array[String](["res://audio/overworld/gear_equip.ogg"])
-volume_db = -6.0
+volume_db = -5.5
 pitch_spread = 0.03

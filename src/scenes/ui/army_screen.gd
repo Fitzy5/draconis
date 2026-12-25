@@ -89,6 +89,7 @@ func _describe_heroes() -> String:
 
 
 func _changed() -> void:
+	Audio.play(&"card_play")
 	refresh() # the old controls are only queued for deletion, so this is safe from their own signals
 	slots_changed.emit()
 
