@@ -190,6 +190,15 @@ func get_slot_owner(instance_id: int) -> StringName:
 	return _slots.get(instance_id, &"")
 
 
+## Average tier of the cards in the commander's deck, for PowerRating.army_power. 0 without cards.
+func get_average_tier(cards: DataCatalog) -> float:
+	var deck := get_equipped_ids()
+	var total := 0.0
+	for instance_id in deck:
+		total += (cards.get_by_id(_cards[instance_id]) as CardData).tier
+	return total / maxi(deck.size(), 1)
+
+
 ## Slotted cards per champion (champion id -> count, champions without any left out), for PowerRating.army_power.
 func get_slot_counts() -> Dictionary[StringName, int]:
 	var counts: Dictionary[StringName, int] = {}

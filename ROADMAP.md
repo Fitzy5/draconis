@@ -658,22 +658,25 @@ could be played in a turn.
 ```
 offense         = avg(DMG) * (1 + 0.05 * ATK) * (INI / 10) * ranged_f * trait_f
 defense         = HP * (1 + 0.05 * DEF)
-creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities))
+creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities) * power_factor)
 stack_power     = creature_power * total_HP / HP          (wounded stacks count less)
-hero_bonus      = 0.01 * (SP + KN) + 0.15 * level + 0.05 * (average card tier - 1)   (fitted in M19-T1, docs/balance.md)
-army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
+hero_bonus      = 0.02 * (SP + KN) + 0.12 * learned abilities + 0.5 * (average card tier - 1)
+combine(p...)   = (p1^1.15 + p2^1.15 + ...)^(1 / 1.15)    (one big stack beats the same power in many small ones)
+army_power      = combine(stack_power, champion_power) * (1 + hero_bonus) + commander unit power
+group_power     = combine(stack_power)                    (an enemy group)
 ```
-`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. Worked examples with the roster below:
-Swordsman about 70, Bowman about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
-So roughly 32 Swordsmen = 1 Dragon.
+`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. `power_factor` is per unit (`data/units/`):
+what it proved to be worth in simulated battles beyond its stats. The numbers are fitted to about 24,000 of them; fit them again
+after a change of the battle rules (docs/balance.md, "The strength rating, fitted again"). Examples: Swordsman 65, Bowman 76, Cave Bear 262,
+Hydra 1,479, Dragon 3,357.
 
-Overworld threat label from `enemy_power / player_power`: under 0.5 Weak, under 0.9 Even-ish, under 1.3 Strong, else Deadly.
+Overworld threat label from `enemy_power / player_power`: under 0.6 Weak, under 0.95 Even-ish, under 1.25 Strong, else Deadly.
 
 #### 4b.4.9 Auto combat
 
 ```
 r       = player_power / enemy_power
-p_win   = r^6 / (r^6 + 1)        (equal = 50%, a quarter stronger = 79%, double = 98%; fitted in M19-T1, docs/balance.md)
+p_win   = r^8 / (r^8 + 1)        (equal = 50%, a tenth stronger = 68%, a quarter = 86%, half = 96%)
 winner  = roll Rng.chance(p_win)
 winner loses   clamp(0.5 * (loser_power / winner_power)^1.5, 0.02, 0.9) of its total HP,
                spread over its stacks in proportion to their power, whole creatures removed;

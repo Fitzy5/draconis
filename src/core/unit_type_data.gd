@@ -41,6 +41,7 @@ const MAX_TIER := 5
 
 @export_group("Recruiting")
 @export var tier: int = 1 ## 1 to MAX_TIER. Level-up offers and recruiting use it.
+@export var power_factor: float = 1.0 ## What PowerRating.creature_power is multiplied by: what the unit proved to be worth in simulated battles (tools/measure_power.gd) beyond its stats.
 @export var gold_cost: int = 0 ## Gold per creature at the base.
 @export var weekly_growth: int = 0 ## Creatures added to the base's availability every 7 days.
 
@@ -105,6 +106,8 @@ func validate() -> PackedStringArray:
 		problems.append("mag must be 0 unless the unit is a champion (got %d)" % mag)
 	if tier < 1 or tier > MAX_TIER:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
+	if power_factor <= 0.0:
+		problems.append("power_factor must be above 0 (got %s)" % power_factor)
 	if kind == Ids.UNIT_KIND_CREATURE and gold_cost < 1:
 		problems.append("gold_cost must be above 0 for a creature (got %d)" % gold_cost)
 	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):

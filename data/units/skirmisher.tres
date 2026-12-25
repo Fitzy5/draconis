@@ -26,6 +26,7 @@ resistances = Dictionary[StringName, float]({
 &"fire": 1.5
 })
 tier = 1
+power_factor = 0.95
 gold_cost = 45
 weekly_growth = 10
 portrait = "res://art/portraits/skirmisher.png"

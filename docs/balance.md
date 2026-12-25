@@ -89,6 +89,68 @@ to leave behind; wolves are not.
 place sneaks up to each group with the real `EnemyWatch` rules. It does not sneak on the map. `--places=mix|all|none` picks
 the places and `--new-game` tests the starting army against the Green Fields. A run takes about 9 seconds of one core.
 
+## The strength rating, fitted again
+
+The rating behind the flags and the auto combat odds was checked with mixed armies: levels 1 to 14, 1 to 5 kinds of
+creatures, 0 to 3 heroes, gear, passives and allies on the player's side, against the armies of the game and random ones. With the
+numbers of M19-T1 the odds were far too kind: a battle shown as 85% was won 55% of the time. They had been fitted only to
+the armies of simulated runs, and there they were right (table in "The first balance").
+
+11,931 new battles, none of them used for the first new numbers:
+
+| Odds shown before | Really won | Odds shown now | Really won |
+|---|---|---|---|
+| 4% | 7% | 4% | 5% |
+| 15% | 12% | 15% | 15% |
+| 25% | 21% | 25% | 26% |
+| 35% | 24% | 35% | 32% |
+| 45% | 27% | 45% | 40% |
+| 55% | 30% | 55% | 50% |
+| 65% | 38% | 65% | 62% |
+| 75% | 44% | 75% | 69% |
+| 85% | 55% | 85% | 83% |
+| 98% | 88% | 98% | 97% |
+
+The average gap went from 14 points to 1.5. In 100 whole runs the odds promised 5,971 wins in 6,050 battles and the player won
+6,026.
+
+What the battles said:
+
+1. **The level itself is worth nothing.** What it brings is: each learned ability about 12%, a point of Spell Power or Knowledge 2%, a
+   deck one tier better 50%. `hero_bonus_level_weight` (0.15) is gone.
+2. **Some units are worth more than their stats.** Hydras 1.75 times, the Castle Lord 1.7, dragons 1.5, Bowmen 1.25; Swordsmen
+   only 0.85, Skeletons, Goblins and Acolytes 0.9. Heroes who cast are worth 2.4 to 2.7 times, the Rogue 0.8. That is `power_factor` in `data/units/`.
+3. **One big stack beats the same power in small ones**: five equal stacks count about 19% less than one (`power_combine_exponent`).
+4. **The stronger side wins more reliably**: `auto_win_exponent` 8, was 6.
+
+The losses of the winner in auto combat fit as they were. `BattleAI` does not read `power_factor`, so battles are fought as
+before. The factors are scaled so that the enemies of the game keep their power on average: XP stays, and the player's own power
+number is about 10 to 15% lower than before. Flags and first strikes now also count the tier of the deck, as the odds always did.
+
+L2 and L4 got a few more units (17 Griffins, 40 Skirmishers, 30 Storm Shamans; 10 Griffins, 67 Swordsmen, 39 Battle Mages), because by the
+new rating they were a little weaker than the guard before them. 
+100 simulated runs with all of
+this: 75% won (69% of 200 before, the same within the error of 9 points), Veyra on day 43.9 (44.2).
+
+Still off: battles near even, where the odds are about 5 points too kind. Both sides are played by `BattleAI`; a person who plays
+well does better than the odds.
+
+### Fitting it again
+
+Do this after every change of the battle rules or of unit stats (hexes and attack ranges, for example). About 15 minutes on 4 cores;
+start each line of a batch at once, one process per core, with another `--first`.
+
+```
+godot --headless --path . -s tools/measure_power.gd -- --battles=3000 --first=1 --out=/tmp/power-0.jsonl
+godot --headless --path . -s tools/simulate_run.gd -- --seeds=10 --first=1 --probe --out=/tmp/runs-0.jsonl
+godot --headless --path . -s tools/measure_power.gd -- --report /tmp/power-*.jsonl /tmp/runs-*.jsonl
+python3 tools/fit_power.py /tmp/power-*.jsonl /tmp/runs-*.jsonl
+```
+
+`--report` shows how good the numbers in `data/` are now; when shown and won agree, stop there. `fit_power.py` (needs numpy and scipy)
+prints better ones. Copy them into `data/`, run `--report` on the same files again, then on a new batch. The tests of the formulas
+use numbers of their own and do not change; the ones about the order of guards may ask for other army sizes.
+
 # The first balance (M19-T1, small map)
 
 Measured on 2026-12-25 with the rules of that day: actions per turn, the spell pool, heroes' spells, light and dark

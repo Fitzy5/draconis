@@ -29,6 +29,7 @@ resistances = Dictionary[StringName, float]({
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_prayer_lesser")])
 tier = 2
+power_factor = 0.9
 gold_cost = 70
 weekly_growth = 6
 portrait = "res://art/portraits/acolyte.png"
