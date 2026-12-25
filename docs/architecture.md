@@ -444,7 +444,7 @@ After M15-T1, M15-T2, M15-T3, M16-T1, M17-T3 and M18-T5 can run at the same time
 | Task | Its files | Shared files it may touch |
 |---|---|---|
 | M15-T2 | `art/models/`, `art/CREDITS.md`, `model_library.gd`, `data/visuals/units/`, `data/visuals/objects/` | none |
-| M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
+| M15-T3 | `world_light.tscn` and `world_light.gd` (the one light setup), `fog_bank.gdshader`, `fire_light.gd` (every fire's light, M27-T2), `environment_*.tres`, the light nodes in the scenes | `battle.tscn` (light only) |
 | M16-T1 | `overworld_02.json`, `overworld_map_data.gd`, `overworld_state.gd`, stamina and terrain rules numbers | `game_state.gd` (the default map path only) |
 | M17-T3 | `gear_*.gd`, `commander_state.gd`, `data/gear/`, power and battle files listed in 7.3 | `game_state.gd` |
 | M18-T5 | `battle_playback.gd`, `battle_view.gd`, `battle_grid_view.gd`, `data/visuals/battle_timing.tres` | none |

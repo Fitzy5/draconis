@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
+
 [sub_resource type="StandardMaterial3D" id="m1"]
 albedo_color = Color(1, 0.45, 0.08, 1)
 emission_enabled = true
@@ -63,3 +65,9 @@ mesh = SubResource("g3")
 [node name="Core" type="MeshInstance3D" parent="."]
 position = Vector3(0.01, 0.1, 0.09)
 mesh = SubResource("g4")
+
+[node name="Firelight" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.45, 0.15)
+script = ExtResource("20_fire")
+light_energy = 4.0
+omni_range = 3.5

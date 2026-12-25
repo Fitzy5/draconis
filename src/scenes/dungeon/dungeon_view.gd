@@ -272,7 +272,7 @@ func _build_lights() -> void:
 		var light := OmniLight3D.new()
 		light.light_color = look["light"]
 		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
-		light.light_energy = 1.1
+		light.light_energy = 0.9
 		light.shadow_enabled = true
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 		light.position = Vector3(centre.x, layout.wall_height - 0.4, centre.y)
@@ -327,8 +327,8 @@ func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
 	Audio.attach_loop(&"torch_loop", flame)
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 1.8
-	light.omni_range = layout.cell_size * 2.5
+	light.light_energy = 4.5
+	light.omni_range = layout.cell_size * 2.2
 	light.position = flame_at + inward * 0.2
 	root.add_child(light)
 
