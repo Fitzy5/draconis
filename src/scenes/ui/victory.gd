@@ -1,5 +1,6 @@
 extends Control
-## Victory (M17-T5): shown once the city is taken, over the map. Days, battles won and the army that is left.
+## Victory (M17-T5): shown once the city is taken, over the map. The last story moment, days, battles won and
+## the army that is left.
 ## Save Game opens the slot list, so the won game can be kept (its slot is marked as won); Main Menu ends the game.
 ## It only shows GameManager's game; saving goes through SaveLoadMenu.
 
@@ -30,6 +31,10 @@ func refresh() -> void:
 	if game == null:
 		return
 	text_label.text = "%s is taken." % Visuals.place_name(Ids.OBJECT_RED_CASTLE)
+	for beat: StoryBeatData in GameManager.get_content().story.get_all():
+		if beat.trigger == Ids.BEAT_CASTLE_TAKEN:
+			text_label.text = beat.text
+			game.progress.mark_beat_seen(beat.id)
 	days_label.text = "Days: %d" % game.overworld.day
 	battles_label.text = "Battles won: %d" % game.progress.battles_won
 	for chip in army_box.get_children():

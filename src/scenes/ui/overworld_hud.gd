@@ -42,6 +42,7 @@ var _banner_tween: Tween
 @onready var tooltip_name: Label = %TooltipName
 @onready var tooltip_threat: Label = %TooltipThreat
 @onready var tooltip_gives: Label = %TooltipGives
+@onready var tooltip_stars: StarRow = %TooltipStars
 @onready var end_day_button: Button = %EndDayButton
 @onready var cards_button: Button = %CardsButton
 @onready var cards_screen: CardsScreen = %CardsScreen
@@ -247,6 +248,9 @@ func hover_at(screen_position: Vector2) -> void:
 		tooltip_threat.text = info["threat"]
 		tooltip_threat.visible = info["threat"] != ""
 		tooltip_gives.text = info["gives"]
+		tooltip_gives.visible = info["gives"] != ""
+		tooltip_stars.visible = info["stars"] > 0
+		tooltip_stars.show_stars(info["stars"])
 		tooltip.show()
 		tooltip.reset_size()
 	var window := get_viewport().get_visible_rect().size
@@ -264,9 +268,10 @@ func hide_tooltip() -> void:
 	tooltip.hide()
 
 
-## The tooltip's text for one map object: {"name", "threat" (enemy groups in a running game, else ""), "gives"}.
+## The tooltip's text for one map object: {"name", "threat" (enemy groups and encounters in a running game, else ""),
+## "gives", "stars" (encounters, else 0)}.
 static func describe_object(entry: Dictionary, content: Content, game: GameState) -> Dictionary:
-	var info := {"name": "", "threat": "", "gives": ""}
+	var info := {"name": "", "threat": "", "gives": "", "stars": 0}
 	match entry["type"]:
 		Ids.OBJECT_RESOURCE_PILE:
 			var resource := String(entry["resource"]).capitalize()
@@ -284,6 +289,13 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
 			info["gives"] = "Victory gives gold and a reward"
+		Ids.OBJECT_ENCOUNTER:
+			var encounter := content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
+			info["name"] = encounter.title
+			info["stars"] = encounter.stars
+			var threat := OverworldView.threat_of(EnemyArmy.ids_from({EnemyArmy.KEY: encounter.army}), content, game)
+			if threat != &"":
+				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
 			info["name"] = layout.display_name

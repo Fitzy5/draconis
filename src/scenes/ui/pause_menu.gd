@@ -44,13 +44,17 @@ func is_open() -> bool:
 
 
 ## True when there is a game scene to pause: a running game and an overworld, dungeon or battle on screen.
-## False while a level-up choice is up (M12-T2): it has to be made first.
+## False while a level-up choice, a reward or a story moment is up: it comes first.
 func can_open() -> bool:
-	if GameManager.game == null or LevelUpMenu.is_open():
+	if GameManager.game == null or _is_overlay_open():
 		return false
 	var scene := _game_scene()
 	return scene is OverworldView or scene is DungeonView \
 		or scene is DeploymentView or scene is BattleView
+
+
+func _is_overlay_open() -> bool:
+	return LevelUpMenu.is_open() or StoryMenu.is_open()
 
 
 ## The scene on screen: SceneRouter's last one, or the scene the game was started with (F6). Null if gone.
@@ -85,8 +89,8 @@ func close() -> void:
 	root.hide()
 	Audio.set_music_ducked(&"pause", false)
 	if pause_tree:
-		get_tree().paused = LevelUpMenu.is_open() # a loaded save may have a choice waiting
-	if SceneRouter.capture_mouse and _game_scene() is DungeonView and not LevelUpMenu.is_open():
+		get_tree().paused = _is_overlay_open() # a loaded save may have a choice waiting
+	if SceneRouter.capture_mouse and _game_scene() is DungeonView and not _is_overlay_open():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED # back to mouse look
 	closed.emit()
 

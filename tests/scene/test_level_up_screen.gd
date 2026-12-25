@@ -4,6 +4,8 @@ extends GutTest
 
 const SAVE_DIR := "user://test_level_up"
 
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
+
 var _content: Content
 var _host: Node
 
@@ -58,6 +60,8 @@ func _win_by_auto(xp_before: int) -> void:
 		"the seeded auto battle is a victory")
 	view.auto_panel.continued.emit()
 	await wait_process_frames(3)
+	assert_true(StoryMenu.reward_panel.visible, "the reward comes first")
+	PickLevelUp.close_story_panel()
 
 
 func _click(button: Button) -> void:
@@ -80,7 +84,7 @@ func _give_levels(amount: int) -> void:
 func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() -> void:
 	var game := GameManager.game
 	_give_levels(100)
-	GameManager.offer_level_up()
+	GameManager.show_next_panel()
 	await wait_process_frames(2)
 	assert_true(LevelUpMenu.is_open())
 	assert_true(get_tree().paused, "nothing moves behind the choice")
@@ -113,7 +117,7 @@ func _copies(card_id: StringName) -> int:
 func test_two_levels_are_picked_one_after_the_other() -> void:
 	var game := GameManager.game
 	_give_levels(400)
-	GameManager.offer_level_up()
+	GameManager.show_next_panel()
 	assert_eq(_screen().title, "Level 2!")
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_true(LevelUpMenu.is_open())
@@ -161,6 +165,8 @@ func test_a_victory_in_the_dungeon_opens_the_screen_over_the_dungeon() -> void:
 	view.auto_panel.confirmed.emit()
 	view.auto_panel.continued.emit()
 	await wait_process_frames(3)
+	assert_true(StoryMenu.reward_panel.visible, "the reward comes first")
+	PickLevelUp.close_story_panel()
 	assert_true(SceneRouter.current is DungeonView)
 	assert_true(LevelUpMenu.is_open())
 
@@ -168,7 +174,7 @@ func test_a_victory_in_the_dungeon_opens_the_screen_over_the_dungeon() -> void:
 func test_esc_neither_skips_the_choice_nor_opens_the_pause_menu() -> void:
 	_give_levels(100)
 	SceneRouter.go_to_overworld()
-	GameManager.offer_level_up()
+	GameManager.show_next_panel()
 	await wait_process_frames(2)
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE

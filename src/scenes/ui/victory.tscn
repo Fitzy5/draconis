@@ -33,7 +33,7 @@ script = ExtResource("layer")
 
 [node name="VictoryPanel" parent="Layer" instance=ExtResource("panel")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(600, 0)
 layout_mode = 0
 modal = true
 closable = false
@@ -42,8 +42,10 @@ panel_id = &"victory"
 
 [node name="Text" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(570, 0)
 layout_mode = 2
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
 
 [node name="Days" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
 unique_name_in_owner = true

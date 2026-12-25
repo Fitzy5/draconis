@@ -22,6 +22,7 @@ Audio="*res://src/autoload/audio.gd"
 UiSounds="*res://src/autoload/ui_sounds.gd"
 PauseMenu="*res://src/scenes/ui/pause_menu.tscn"
 LevelUpMenu="*res://src/scenes/ui/level_up_menu.tscn"
+StoryMenu="*res://src/scenes/ui/story_menu.tscn"
 
 [display]
 

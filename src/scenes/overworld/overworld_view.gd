@@ -16,6 +16,11 @@ extends Node3D
 signal state_changed
 ## The party walked into an enemy group's zone (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
+## The party stopped on an encounter (sent when the walk ends, or on a click on the one it stands on). GameManager opens
+## its panel (M22-T7).
+signal encounter_reached(object_id: int)
+## A walk led into another region and has ended without reaching anything: a story moment may be due.
+signal region_crossed
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
 ## The party stopped on the base (sent when the walk ends, or on a click on the base it stands on).
@@ -357,11 +362,8 @@ func play_events(events: Array[Dictionary]) -> void:
 	if _move_tween != null and _move_tween.is_valid():
 		_move_tween.kill()
 	var path := PackedVector2Array()
-	var reached_group := -1
-	var reached_entrance := -1
-	var reached_base := -1
-	var reached_find := -1
-	var reached_castle := -1
+	var reached := Signal() ## Sent with reached_id when the walk ends; null when it ends at nothing.
+	var reached_id := -1
 	var arrival_sounds: Array[StringName] = [] ## Heard when the walk ends.
 	for event in events:
 		match event["type"]:
@@ -372,18 +374,11 @@ func play_events(events: Array[Dictionary]) -> void:
 			OverworldState.EVENT_MOVE_STOPPED:
 				arrival_sounds.append(&"out_of_stamina")
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
-				reached_group = event["object_id"]
+				reached = enemy_group_reached
+				reached_id = event["object_id"]
 			OverworldState.EVENT_OBJECT_REACHED:
-				if event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
-					reached_group = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
-					reached_entrance = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_TOWN:
-					reached_base = event["object_id"]
-				elif event["object_type"] in [Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP]:
-					reached_find = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_RED_CASTLE:
-					reached_castle = event["object_id"]
+				reached = arrival_signal(event["object_type"])
+				reached_id = event["object_id"]
 	var points := _ground_points(path)
 	if points.size() >= 2:
 		_move_tween = create_tween()
@@ -395,33 +390,41 @@ func play_events(events: Array[Dictionary]) -> void:
 		camera_rig.follow(_party_marker)
 		for id in arrival_sounds:
 			_move_tween.finished.connect(Audio.play.bind(id))
-		if reached_group != -1:
+		if not reached.is_null():
 			_arriving = true
 			_move_tween.finished.connect(func() -> void:
 				_arriving = false
-				enemy_group_reached.emit(reached_group))
-		if reached_entrance != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				dungeon_entrance_reached.emit(reached_entrance))
-		if reached_base != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				base_reached.emit(reached_base))
-		if reached_find != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				find_reached.emit(reached_find))
-		if reached_castle != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				castle_reached.emit(reached_castle))
+				reached.emit(reached_id))
+		elif _crosses_regions(points):
+			_move_tween.finished.connect(region_crossed.emit)
 	refresh_objects()
 	state_changed.emit()
+
+
+## The signal for the party standing on an object of this type; a null Signal for one where nothing happens.
+func arrival_signal(object_type: StringName) -> Signal:
+	match object_type:
+		Ids.OBJECT_ENEMY_GROUP:
+			return enemy_group_reached
+		Ids.OBJECT_ENCOUNTER:
+			return encounter_reached
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			return dungeon_entrance_reached
+		Ids.OBJECT_TOWN:
+			return base_reached
+		Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP:
+			return find_reached
+		Ids.OBJECT_RED_CASTLE:
+			return castle_reached
+	return Signal()
+
+
+func _crosses_regions(points: PackedVector2Array) -> bool:
+	var first := state.region_at(OverworldState.tile_of(points[0]))
+	for point in points:
+		if state.region_at(OverworldState.tile_of(point)) != first:
+			return true
+	return false
 
 
 ## Glides the camera to the base for its screen, into the middle of what a panel on the left `covered` pixels wide leaves

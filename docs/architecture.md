@@ -484,8 +484,7 @@ with none found. The save stays version 2 until M22-T9.
 
 - `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
 - `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.
-- `OverworldView`, `ModelLibrary` and the HUD tooltip do not know the object types `encounter` and `landmark` yet (M22-T5, M22-T7),
-  so none may be put on a map before that.
+- The HUD tooltip has no text for the object type `landmark` yet (M22-T9).
 - Ids of factions say who they are, not what they are called: names may still change.
 - `war_band` (effect `hero_places`) is the "hero size" passive. The three limits it works within (places at the start, at
   most, and at most in a dungeon) are rules numbers (8.3).
@@ -523,6 +522,19 @@ with none found. The save stays version 2 until M22-T9.
   `StoryBeats.next_due`, call `progress.mark_beat_seen`, ask again. It leaves out the `castle_taken` moment, which belongs to
   the victory screen. A region counts as entered when the walked path crosses it.
 - `RoadProgress.get_goal` has a new first goal, `GOAL_FOLLOW_ROAD`, until guard `g1` is beaten.
+
+**M22-T7 (story and reward panels), done:**
+
+- `StoryMenu` (autoload, like `LevelUpMenu` a `MenuOverlay`: modal panels over the scene, tree paused) shows `EncounterPanel`,
+  `RewardPanel` and `StoryPanel`. It decides nothing; `GameManager` tells it what to show.
+- `GameManager.show_next_panel()` is the one queue after a battle, a load, a new game, a dungeon left or a walk into another
+  region: the reward, then level-up choices, then `StoryBeats.next_due`. Every panel calls it again when it closes, and a moment
+  is marked as seen when its panel closes.
+- Walking onto an encounter sends `OverworldView.encounter_reached`, `GameManager.meet_encounter` opens the panel, and only
+  Step in begins the battle. A click on the encounter the party stands on opens the panel again.
+- The victory screen shows the `castle_taken` moment and marks it.
+- In scene tests a won battle now opens the reward panel, which pauses the tree: `tests/fixtures/pick_level_up.gd` goes through
+  every panel. A test that crosses regions or uses New Game meets story moments too.
 
 ## 8b. Special traits (M26)
 
