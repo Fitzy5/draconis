@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = &"stone_skin"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
-color = Color(0.85, 0.85, 0.95, 1)
+color_name = &"magic_buff"
 land_sound = &"iron_hide"
 lasting_effect = "res://src/scenes/combat/effects/status_shields.tscn"

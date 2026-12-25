@@ -96,11 +96,18 @@ Then open `data/visuals/units/<unit id>.tres` in Godot and set:
 | `model` | your file |
 | `scale` | 1 (1.15 for a champion) |
 | `tint`, `texture` | white, empty |
+| `paint`, `glow`, `glow_points` | empty, or the game colors parts of your model that have the same names |
+| `gold_trim` | off |
 | `held` | empty, since the weapon is in the model |
 | `clip_sources` | empty, since the clips are in the model |
 | `clips` | the use on the left, the name of your Action on the right: `attack` = `Attack` |
 | `walk_metres_per_second` | how far the feet carry it in one second of the walk clip |
 | `strike_at` | when the blow lands: 0.4 = at 40% of the attack clip |
+
+To recolor a unit that uses one of the packs' models, change `paint` in its look file: the name of a part on the left, a palette
+color on the right. `glow` is the same for the one part that shines, such as `sword_1handed`; `glow_points` adds glowing balls to a
+bone (the head of a staff, a wolf's eyes). At battle distance a unit is only about 15 big pixels tall, so its head or hat and its
+glowing part are what tells it apart: a blade must be thick (`held_scale`) and an orb as large as a fist.
 
 ### Props
 

@@ -12,6 +12,7 @@ script = ExtResource("1_view")
 
 [node name="WorldLight" parent="." instance=ExtResource("20_light")]
 look = 1
+fog_to = 10.0
 
 [node name="OverworldCamera" type="Node3D" parent="."]
 script = ExtResource("2_cam")

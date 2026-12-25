@@ -376,7 +376,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 
 | Path | One file per | Class | Filled in by |
 |---|---|---|---|
-| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
+| `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group), M27-T4 (the Colors group) |
 | `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
 | `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
@@ -388,7 +388,8 @@ documented in the class files in `src/scenes/common/visuals/`.
 
 - `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an
   animation name. KayKit characters have no clips of their own: list the animation files in `clip_sources`. Weapons go in
-  `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
+  `held` by bone (`handslot.r`). `paint` and `glow` give parts of the model a palette color by the name of the mesh or material,
+  the first line that fits; `glow_points` adds glowing balls to a bone. More in `docs/art_guide.md`. `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
 - `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
 - `objects`: the most specific id wins, so `dungeon_entrance_dungeon_02` before

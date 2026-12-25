@@ -7,5 +7,5 @@ script = ExtResource("1")
 id = &"ambush_orders"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_streak.tscn"
-color = Color(1, 0.8, 0.2, 1)
+color_name = &"magic_buff"
 land_sound = &"ambush_orders"
