@@ -39,13 +39,16 @@ static func max_hp(type: UnitTypeData, commander: CommanderState) -> int:
 	return raise(type, commander).hp
 
 
-## A battle copy of a stack or champion of the army with its raised stats. A creature's extra HP is there at once;
+## A battle copy of a stack or champion of the army with its raised stats and the magic weapon of its type. A creature's extra HP is there at once;
 ## a champion keeps its current HP.
 static func make_unit(source: StackState, commander: CommanderState) -> StackState:
 	var unit := source.copy_for_battle()
 	unit.type = raise(source.type, commander, source.faction != &"")
 	unit.unraised_type = source.type
 	unit.shots_left = unit.type.shots
+	if source.faction == &"":
+		unit.weapon_element = commander.upgrades.get_weapon_element(source.type.id)
+		unit.weapon_level = commander.upgrades.get_weapon_level(source.type.id)
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE and not unit.is_dead():
 		unit.top_hp += unit.type.hp - source.type.hp
 	return unit

@@ -116,6 +116,26 @@ static func commander_brief(commander: StackState) -> String:
 	return "Passives: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
 
 
+## "Level 5 of 10, 3 more won battles to the next. Knows mass attacks." for a stack of the army.
+static func level_line(stack: StackState, rules: RulesConfig) -> String:
+	var level := stack.get_level(rules)
+	var line := "Level %d of %d" % [level, rules.unit_max_level]
+	if level < rules.unit_max_level:
+		var left := ceili(level * rules.unit_battles_per_level - stack.xp - 0.0001)
+		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
+	var shape := stack.get_shape(rules)
+	return line + "." if shape == &"" else "%s. %s." % [line, shape_text(shape, rules)]
+
+
+## What a shape does, for the player.
+static func shape_text(shape: StringName, rules: RulesConfig) -> String:
+	if shape == Ids.SHAPE_MASS:
+		return "Mass: other enemies in a cone up to %d tiles long take %d%%" % [
+			rules.cone_max_length, roundi(rules.cone_share * 100.0)]
+	return "Concentrated: +%d%% damage and ignores %d%% of the target's DEF" % [
+		roundi(rules.concentrated_bonus * 100.0), roundi(rules.concentrated_def_ignored * 100.0)]
+
+
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
 	return first_line if type.special == null else "%s\n%s" % [first_line, break_lines(special_line(type))]
@@ -143,11 +163,16 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
 	result.append(_stat_row("Defense", stack, Ids.STAT_DEF))
 	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
-	if stack.get_element() != &"":
-		damage += " +%d%% %s" % [roundi(battle.rules.element_share * 100.0), stack.get_element()]
+	var element := stack.get_element(battle.rules)
+	if element != &"":
+		damage += " +%d%% %s" % [roundi(stack.get_element_share(battle.rules) * 100.0), element]
 	if type.kind == Ids.UNIT_KIND_CREATURE:
 		damage += " each"
 	result.append(_row("Damage", damage))
+	if stack.get_shape(battle.rules) != &"":
+		result.append(_row("Attack shape", stack.get_shape(battle.rules)))
+	if type.kind == Ids.UNIT_KIND_CREATURE and stack.side == Ids.SIDE_HERO and stack.faction == &"":
+		result.append(_row("Unit level", str(stack.get_level(battle.rules))))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
 	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
 	result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE

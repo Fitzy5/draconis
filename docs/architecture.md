@@ -227,7 +227,8 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
   `push_error` is for programmer errors (unknown stat id, calling a stub). GUT fails any test that triggers one.
 - **Randomness**: only `Rng`. Never `randi()`, `randf()`, `Array.shuffle()` or `pick_random()` in `src/`.
   `Audio` has an `Rng` of its own for its takes, so a sound never moves the game's dice.
-- **Damage types**: an attack has a physical type (`UnitTypeData.damage_type`: piercing, slash, blunt) and may carry an element (`StackState.get_element()`), which adds `element_share` of the hit. `Damage.type_multiplier` puts both together with the target's weaknesses. A card or ability deals one type.
+- **Damage types**: an attack has a physical type (`UnitTypeData.damage_type`: piercing, slash, blunt) and may carry an element (`StackState.get_element(rules)`: its nature or a magic weapon), which adds `get_element_share(rules)` of the hit. `Damage.type_multiplier` puts both together with the target's weaknesses. A card or ability deals one type.
+- **Unit levels**: a creature stack gets 1 XP per won battle it survived (`StackState.xp`, the average over its creatures, so `Army.add_creatures` brings it down). `StackState.get_level(rules)` decides what counts: the magic weapon of its type (`UpgradeState.weapons`) from `unit_weapon_level`, its attack shape (`AttackShape`: mass or concentrated) from `unit_shape_level`. Below that both are kept but do nothing.
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Hex grid**: only `Hex`, the footprints in `Grid` and `OverworldNav.tile_centre` / `tile_of` know the shape of the tiles.

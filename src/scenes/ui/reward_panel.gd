@@ -75,9 +75,27 @@ func refresh() -> void:
 	for passive_id in loot.passive_ids:
 		var passive := content.passives.get_by_id(passive_id) as PassiveData
 		_add_row(PASSIVE_ICON, passive.display_name, "Permanent: %s" % passive.description)
+	for type_id: StringName in loot.stack_levels:
+		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
 	for type_id: StringName in loot.recovered:
 		var type := content.units.get_by_id(type_id) as UnitTypeData
 		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[type_id]), "Back on their feet")
+
+
+func _add_stack_level(stack: StackState, level: int) -> void:
+	var rules := content.rules
+	var news: String
+	if stack.can_pick_shape(rules):
+		news = "Can learn mass or concentrated attacks: pick one in the Army panel."
+	elif level >= rules.unit_shape_level:
+		news = "%s." % UnitSheet.shape_text(stack.get_shape(rules), rules)
+	elif level == rules.unit_weapon_level:
+		news = "Can use magic weapons. Mage towers in free settlements make them."
+	elif level < rules.unit_weapon_level:
+		news = "Can use magic weapons from level %d." % rules.unit_weapon_level
+	else:
+		news = "Learns mass or concentrated attacks at level %d." % rules.unit_shape_level
+	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
 
 
 func _add_card(card_id: StringName) -> void:

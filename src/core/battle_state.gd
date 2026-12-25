@@ -776,15 +776,20 @@ func _do_attack(attacker: StackState, target: StackState) -> void:
 		for id in get_attack_targets(attacker.unit_id):
 			if id != target.unit_id:
 				targets.append(id)
+	var cone: Array[StackState] = []
+	for other in AttackShape.cone_targets(self, attacker, attacker.anchor, target):
+		if not targets.has(other.unit_id): # it is struck itself
+			cone.append(other)
 	for id in targets:
 		if attacker.is_dead():
 			return
 		if not stacks[id].is_dead():
-			_strike(attacker, stacks[id])
+			_strike(attacker, stacks[id], cone)
+			cone = [] # one cone for the whole attack
 
 
-## One attack on one target, with its retaliation.
-func _strike(attacker: StackState, target: StackState) -> void:
+## One attack on one target, with its retaliation. `cone`: the others a mass attack also hits; they do not strike back.
+func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) -> void:
 	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
@@ -794,6 +799,10 @@ func _strike(attacker: StackState, target: StackState) -> void:
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
 	_report_damage(target, lost, hit.killed)
+	for other in cone:
+		var amount := AttackShape.cone_amount(attacker, target, other, hit.attack.amount, rules)
+		for event: Dictionary in deal_damage(other, maxi(rules.min_damage, roundi(amount))):
+			_emit(event)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})

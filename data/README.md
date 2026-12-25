@@ -341,6 +341,18 @@ The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. A
 The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
 and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
 
+Unit levels, magic weapons and attack shapes are in the rules file too, all [PLACEHOLDER]:
+
+| Field | Meaning |
+|---|---|
+| `unit_battles_per_level` (4), `unit_max_level` (10) | won battles for one level, and the last level |
+| `unit_weapon_level` (5), `unit_shape_level` (10) | levels for magic weapons and for mass or concentrated attacks |
+| `magic_weapon_shares` (25%, 35%, 50%), `magic_weapon_prices` (400, 900, 2,000) | each level of a magic weapon; the price goes by `upgrade_tier_price_factors` |
+| `settlement_elements` | look of a free settlement (landmark id) -> the element its mage tower teaches |
+| `cone_share` (50%), `cone_half_angle` (60), `cone_max_length` (3) | mass attacks |
+| `concentrated_bonus` (25%), `concentrated_def_ignored` (25%) | concentrated attacks |
+| `power_shape_factor` (1.15) | what a shape adds to the power of a stack |
+
 ## Encounters: `EncounterData` (`data/encounters/*.tres`)
 
 The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER].

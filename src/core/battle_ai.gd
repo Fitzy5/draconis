@@ -159,7 +159,7 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 			var distance := distances[foe.unit_id]
 			if not Damage.can_attack_at(stack, distance):
 				continue
-			var value := view.attack_value(foe, has_adjacent, walked)
+			var value := view.attack_value(foe, has_adjacent, walked) + view.cone_value(place, foe, has_adjacent, walked)
 			sum += value
 			if target_id == -1 or value > target_value:
 				target_id = foe.unit_id
@@ -320,6 +320,17 @@ class View:
 			_attack_values[key] = _work_out_attack(foe, enemy_adjacent, walked)
 		return _attack_values[key]
 
+	## What a mass attack on `foe` from this place takes from the others in its cone.
+	func cone_value(from: Vector2i, foe: StackState, enemy_adjacent: bool, walked: int) -> float:
+		var value := 0.0
+		var cone := AttackShape.cone_targets(battle, user, from, foe)
+		if cone.is_empty():
+			return value
+		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked), battle.rules)
+		for other in cone:
+			value += hp_value(other, AttackShape.cone_amount(user, foe, other, amount, battle.rules))
+		return value
+
 	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
 		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked),
 			battle.rules)
@@ -332,13 +343,14 @@ class View:
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
-		return value - hit_value(foe, user) * survivors / foe.count
+		return value - hit_value(foe, user, -1, -1, true) * survivors / foe.count
 
-	## What one hit of `attacker` on `target` takes at full strength, no retaliation.
+	## What one hit of `attacker` on `target` takes at full strength, no retaliation for it.
 	## ATK and DEF can be given to ask "what if"; -1 = as they are.
-	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1) -> float:
+	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1,
+			is_retaliation := false) -> float:
 		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0),
-			battle.rules)
+			battle.rules, is_retaliation)
 		if atk >= 0 or def >= 0:
 			var real_atk := attacker.get_stat(Ids.STAT_ATK)
 			var real_def := target.get_stat(Ids.STAT_DEF)

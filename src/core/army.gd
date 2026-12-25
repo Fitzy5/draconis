@@ -11,13 +11,14 @@ var champions: Array[StackState] = [] ## One per champion type, count 1. A champ
 
 
 ## Adds `amount` creatures of `definition` (a creature type): merges into the stack of that type, or
-## starts a new stack. Refuses (false, nothing changes) a new stack past the cap, a champion or
+## starts a new stack. The stack's XP becomes the average of old and new creatures, so it can lose levels. Refuses (false, nothing changes) a new stack past the cap, a champion or
 ## commander type, or amount below 1.
 func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) -> bool:
 	if definition == null or definition.kind != Ids.UNIT_KIND_CREATURE or amount < 1:
 		return false
 	var existing := find_stack(definition.id)
 	if existing != null:
+		existing.xp *= existing.count / float(existing.count + amount) # recruits have none
 		existing.count += amount
 		existing.start_count = existing.count
 		existing.top_hp = definition.hp
