@@ -8,6 +8,9 @@ extends RefCounted
 const LOOK_TRACKS: Dictionary[StringName, StringName] = {&"crypt": &"old_crypt", &"tower": &"old_crypt",
 	&"mine": &"ember_mine", &"cave": &"ember_mine", &"town_street": Ids.REGION_RIVER_MARSH, &"camp": Ids.REGION_GREEN_FIELDS,
 	&"ruin": Ids.REGION_OLD_FOREST, &"burnt_town": Ids.REGION_RED_LANDS}
+## Places under the open sky in another region than their look suggests: they sound, and their battles look, like that region.
+const REGION_OF: Dictionary[StringName, StringName] = {&"miners_camp": Ids.REGION_ASH_MOUNTAINS,
+	&"red_outpost": Ids.REGION_RED_LANDS, &"broken_abbey": Ids.REGION_RED_LANDS}
 
 
 ## Walking a region or a dungeon.
@@ -59,6 +62,8 @@ static func battle_music(game: GameState) -> StringName:
 static func _here(place: StringName) -> StringName:
 	if place == Ids.PLACE_RED_CASTLE:
 		return Ids.REGION_RED_LANDS
+	if REGION_OF.has(place):
+		return REGION_OF[place]
 	var look := DungeonData.look_of(place)
 	if LOOK_TRACKS.has(look):
 		return LOOK_TRACKS[look]

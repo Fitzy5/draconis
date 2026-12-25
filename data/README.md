@@ -562,6 +562,10 @@ does not count as closed, so put one that must be fought in a corridor (its zone
 Until the chest is taken, beaten enemies are back when the party returns. `place_small` and `place_big` are placeholders to try
 this out, before the first guard; a save that names a place or a switch needs its file, so do not rename them lightly.
 
+The 10 small places (ROADMAP 4j.4) are `millbrook_cellar`, `bandit_camp`, `oakwarden_ruin`, `wolf_cave`, `stilt_village`,
+`drowned_chapel`, `miners_camp`, `watchtower`, `red_outpost` and `broken_abbey`. A place whose look
+belongs to another region than it stands in gets a line in `PlaceSound.REGION_OF`, for its music and battle arena.
+
 The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
 In a place with a chest it is `"boss": true`: a fight like the others (a rolled spell), with the boss's music.

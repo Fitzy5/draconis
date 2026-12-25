@@ -95,6 +95,7 @@ var _placed: Dictionary[String, Array] = {} ## model -> transforms.
 
 ## The arena of a place. A place without a look of its own gets the fields, or the crypt underground.
 static func create(place: StringName, underground: bool) -> BattleArena:
+	place = PlaceSound.REGION_OF.get(place, place)
 	var path: String = PLACES.get(place, PLACES_BY_LOOK[&"crypt"] if underground else PLACES[Ids.REGION_GREEN_FIELDS])
 	path = PLACES_BY_LOOK.get(DungeonData.look_of(place), path)
 	var arena := (load(path) as PackedScene).instantiate() as BattleArena
