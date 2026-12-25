@@ -93,7 +93,7 @@ func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 		var card: CardData = _content.cards.get_by_id(card_id)
 		numbers[card_id] = [card.effect, card.target, card.amount]
 	assert_eq(numbers, {
-		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 40], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -40],
+		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 40], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -15],
 		&"mend": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 15], &"fire_bolt": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 10],
 		&"rally": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES, 1], &"quick_draw": [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
 	})

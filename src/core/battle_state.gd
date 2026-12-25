@@ -800,8 +800,8 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
 	_report_damage(target, lost, hit.killed)
 	for other in cone:
-		var amount := AttackShape.cone_amount(attacker, target, other, hit.attack.amount, rules)
-		for event: Dictionary in deal_damage(other, maxi(rules.min_damage, roundi(amount))):
+		var amount := AttackShape.cone_amount(attacker, other, hit.attack.unresisted, rules)
+		for event: Dictionary in deal_damage(other, maxi(rules.min_damage, roundi(amount)) if amount > 0.0 else 0):
 			_emit(event)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
@@ -888,9 +888,9 @@ func _do_hit_traits(attacker: StackState, target: StackState, hit: Damage.StackA
 			_emit(event)
 
 
-## `percent` of a number of HP, never below the smallest hit.
+## `percent` of a number of HP, never below the smallest hit; nothing of nothing (an immune target).
 func _share_of(amount: int, percent: int) -> int:
-	return maxi(rules.min_damage, roundi(amount * percent / 100.0))
+	return maxi(rules.min_damage, roundi(amount * percent / 100.0)) if amount > 0 else 0
 
 
 ## Heals `target` (null = nobody) through a trait of `source`. Says nothing when there was nothing to heal.

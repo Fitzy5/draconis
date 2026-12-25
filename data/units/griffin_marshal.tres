@@ -16,7 +16,6 @@ display_name = "Griffin Marshal"
 kind = &"enemy_commander"
 hp = 260
 atk = 15
-def = 13
 dmg_min = 24
 dmg_max = 34
 ini = 11
@@ -26,13 +25,18 @@ attack_range = 1
 shots = 0
 size = 1
 damage_type = &"slash"
+resistances = Dictionary[StringName, int]({
+&"piercing": 25,
+&"slash": 25,
+&"blunt": 25
+})
 mag = 5
 special = ExtResource("9_eyes_above")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_running_start")])
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_forced_march"), ExtResource("4_battle_hymn"), ExtResource("4_rain_of_arrows")])
 ai_profile = &"melee"
 tier = 4
-power_factor = 3.0
+power_factor = 3.337
 gold_cost = 1000
 weekly_growth = 0
 portrait = "res://art/portraits/griffin_marshal.png"

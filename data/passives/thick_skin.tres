@@ -6,9 +6,9 @@
 script = ExtResource("1_passive")
 id = &"thick_skin"
 display_name = "Thick Skin"
-description = "Army: +1 DEF"
+description = "Army: +3 physical resistance"
 rarity = &"common"
 max_times = 1
 effects = Dictionary[StringName, int]({
-&"army_def": 1
+&"army_resist": 3
 })

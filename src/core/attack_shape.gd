@@ -5,7 +5,7 @@ extends RefCounted
 ##   mass:         the target takes the whole hit, every other enemy in a cone behind and beside it cone_share of it.
 ##                 The cone opens from the attacker towards the target and is as long as its range, at most
 ##                 cone_max_length tiles. Friends in it are not hit.
-##   concentrated: more damage to the one target, and part of its DEF does not count (Damage).
+##   concentrated: more damage to the one target, and part of its resistance does not count (Damage).
 ## A retaliation never has a shape.
 
 const EDGE_TOLERANCE := 0.01 ## Radians: a tile exactly on the edge of the cone is in it.
@@ -41,13 +41,6 @@ static func cone_targets(battle: BattleState, attacker: StackState, from: Vector
 				return absf(aim.angle_to(Hex.center(tile) - origin)) <= half_angle))
 
 
-## What an enemy in the cone takes when the main target was hit for `amount`: its share, with its own DEF, weaknesses and
-## resistances in place of the target's.
-static func cone_amount(attacker: StackState, target: StackState, other: StackState, amount: float,
-		rules: RulesConfig) -> float:
-	return amount * rules.cone_share * _taken(attacker, other, rules) / _taken(attacker, target, rules)
-
-
-static func _taken(attacker: StackState, stack: StackState, rules: RulesConfig) -> float:
-	return Damage.stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), stack.get_stat(Ids.STAT_DEF), rules) \
-		* Damage.type_multiplier(attacker, stack, rules)
+## What an enemy in the cone takes of a hit (Damage.Result.unresisted): its share, less its own resistances. 0 if immune.
+static func cone_amount(attacker: StackState, other: StackState, unresisted: float, rules: RulesConfig) -> float:
+	return unresisted * rules.cone_share * Damage.type_multiplier(attacker, other, rules)

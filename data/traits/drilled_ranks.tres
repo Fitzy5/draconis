@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"drilled_ranks"
 display_name = "Drilled Ranks"
-description = "The whole army gets +{amount} DEF while it lives."
+description = "The whole army gets +{amount} physical resistance while it lives."
 effect = &"aura"
-amount = 2
+amount = 5
 radius = 99
-stat = &"def"
+stat = &"resist"

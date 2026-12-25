@@ -17,6 +17,7 @@ extends RefCounted
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
 ##                  "weapons": {creature type id: {"element": element, "level": 1 to 3}} magic weapons,
+##                  "armors": the same for magic armor,
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
@@ -157,7 +158,8 @@ static func to_dict(state: GameState) -> Dictionary:
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
 			"upgrades": _upgrades_to_dict(state.commander.upgrades),
-			"weapons": _weapons_to_dict(state.commander.upgrades),
+			"weapons": _magic_to_dict(state.commander.upgrades, Ids.MAGIC_WEAPON),
+			"armors": _magic_to_dict(state.commander.upgrades, Ids.MAGIC_ARMOR),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
@@ -241,11 +243,11 @@ static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
 	return by_type
 
 
-static func _weapons_to_dict(upgrades: UpgradeState) -> Dictionary:
+static func _magic_to_dict(upgrades: UpgradeState, item: StringName) -> Dictionary:
 	var by_type: Dictionary = {}
-	for type_id: StringName in upgrades.weapons:
-		by_type[String(type_id)] = {"element": String(upgrades.get_weapon_element(type_id)),
-			"level": upgrades.get_weapon_level(type_id)}
+	for type_id: StringName in upgrades.magic[item]:
+		by_type[String(type_id)] = {"element": String(upgrades.get_magic_element(item, type_id)),
+			"level": upgrades.get_magic_level(item, type_id)}
 	return by_type
 
 
@@ -466,7 +468,8 @@ class _Reader:
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
 		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
-		_read_weapons(_block(data, "weapons", "commander"), commander.upgrades)
+		_read_magic(_block(data, "weapons", "commander"), commander.upgrades, Ids.MAGIC_WEAPON)
+		_read_magic(_block(data, "armors", "commander"), commander.upgrades, Ids.MAGIC_ARMOR)
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
@@ -520,17 +523,17 @@ class _Reader:
 					upgrades.set_level(type_id, path, level)
 		return upgrades
 
-	func _read_weapons(data: Dictionary, upgrades: UpgradeState) -> void:
+	func _read_magic(data: Dictionary, upgrades: UpgradeState, item: StringName) -> void:
 		for key: Variant in data:
-			var where := "commander.weapons.%s" % key
-			var weapon := _block(data, key, "commander.weapons")
+			var where := "commander.%ss.%s" % [item, key]
+			var weapon := _block(data, key, "commander.%ss" % item)
 			var element := StringName(str(weapon.get("element", "")))
 			var level := _int(weapon, "level", 1, 1, where)
 			if not Recruiting.is_for_sale(_content.units.get_by_id(StringName(str(key))) as UnitTypeData) \
-					or not Ids.ELEMENTS.has(element) or level > _content.rules.magic_weapon_shares.size():
-				errors.append("%s is not a magic weapon of a unit the base sells" % where)
+					or not Ids.ELEMENTS.has(element) or level > _content.rules.magic_item_prices.size():
+				errors.append("%s is not a magic item of a unit the base sells" % where)
 			else:
-				upgrades.set_weapon(StringName(str(key)), element, level)
+				upgrades.set_magic(item, StringName(str(key)), element, level)
 
 	func _read_passives(data: Dictionary) -> PassiveState:
 		var passives := PassiveState.new()

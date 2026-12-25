@@ -14,7 +14,6 @@ display_name = "Wren"
 kind = &"champion"
 hp = 70
 atk = 13
-def = 7
 dmg_min = 8
 dmg_max = 12
 ini = 10
@@ -26,13 +25,16 @@ size = 1
 damage_type = &"piercing"
 mag = 1
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"cold": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"cold": -50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_volley")])
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
-power_factor = 2.2
+power_factor = 2.357
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/archer.png"

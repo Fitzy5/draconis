@@ -12,7 +12,6 @@ display_name = "Battle Mage"
 kind = &"creature"
 hp = 10
 atk = 7
-def = 3
 dmg_min = 4
 dmg_max = 6
 ini = 9
@@ -25,16 +24,16 @@ damage_type = &"blunt"
 element = &"fire"
 mag = 0
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"cold": 0.5,
-&"piercing": 1.5,
-&"slash": 1.5,
-&"blunt": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": -40,
+&"slash": -40,
+&"blunt": -40,
+&"cold": 50,
+&"fire": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_ember")])
 tier = 2
-power_factor = 1.1
+power_factor = 1.396
 gold_cost = 90
 weekly_growth = 5
 portrait = "res://art/portraits/battle_mage.png"

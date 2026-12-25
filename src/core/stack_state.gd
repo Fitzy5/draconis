@@ -25,6 +25,8 @@ var xp: float = 0.0 ## Won battles of a creature stack, the average over its cre
 var shape: StringName = &""
 var weapon_element: StringName = &"" ## Element of the magic weapon of its type. Battle only (BaseStats.make_unit).
 var weapon_level: int = 0 ## Level of that weapon, 0 without one.
+var armor_element: StringName = &"" ## The same for its magic armor.
+var armor_level: int = 0
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -86,6 +88,8 @@ func copy_for_battle() -> StackState:
 	copy.shape = shape
 	copy.weapon_element = weapon_element
 	copy.weapon_level = weapon_level
+	copy.armor_element = armor_element
+	copy.armor_level = armor_level
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
 	copy._refill_abilities()
@@ -209,6 +213,17 @@ func get_element_share(rules: RulesConfig) -> float:
 	return rules.element_share if type.element != &"" else 0.0
 
 
+## Resistance to one damage type now, in percent: its own (with upgrades and gear), what modifiers change for the physical
+## types, and its magic armor. 100 or more = immune.
+func get_resistance(damage_type: StringName, rules: RulesConfig) -> int:
+	var total := type.get_resistance(damage_type)
+	if Ids.PHYSICAL_TYPES.has(damage_type):
+		total += get_stat(Ids.STAT_RESIST)
+	if armor_level > 0 and damage_type == armor_element and get_level(rules) >= rules.unit_weapon_level:
+		total += rules.magic_armor_resists[armor_level - 1]
+	return total
+
+
 ## The shape of its attacks now, one of Ids.SHAPES, or empty: below unit_shape_level, and for a stack that still has to pick.
 func get_shape(rules: RulesConfig) -> StringName:
 	if get_level(rules) < rules.unit_shape_level:
@@ -256,8 +271,8 @@ func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 	match stat:
 		Ids.STAT_ATK:
 			return definition.atk
-		Ids.STAT_DEF:
-			return definition.def
+		Ids.STAT_RESIST:
+			return 0 # a unit has one number for each damage type instead (get_resistance)
 		Ids.STAT_INI:
 			return definition.ini
 		Ids.STAT_MOV:
@@ -268,7 +283,7 @@ func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 	return 0
 
 
-## Stat with modifiers: (base + adds) * mults, rounded, min 0.
+## Stat with modifiers: (base + adds) * mults, rounded, min 0. STAT_RESIST is only what the modifiers add, and may be negative.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
 	return _total(stat, &"", 0, 1.0)
@@ -331,7 +346,8 @@ func _total(stat: StringName, replaced_source: StringName, replacement_add: int,
 			if entry["stat"] == stat:
 				total_add += int(entry["add"])
 				total_mult *= float(entry["mult"])
-	return maxi(0, roundi((get_base_stat(stat) + total_add) * total_mult))
+	var total := roundi((get_base_stat(stat) + total_add) * total_mult)
+	return total if stat == Ids.STAT_RESIST else maxi(0, total)
 
 
 func _refill_abilities() -> void:

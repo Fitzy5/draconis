@@ -6,11 +6,13 @@
 script = ExtResource("1_skill")
 id = &"every_name_known"
 display_name = "Draconic Host"
-description = "Your troops have 20% more attack and 20% more defense in battle."
+description = "Your troops have 20% more attack and +5 physical resistance in battle."
 path = &"light"
 min_level = 6
 requires = Array[StringName]([&"one_banner", &"first_in_line"])
 troop_pct = Dictionary[StringName, int]({
-&"atk": 20,
-&"def": 20
+&"atk": 20
+})
+troop_flat = Dictionary[StringName, int]({
+&"resist": 5
 })

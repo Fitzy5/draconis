@@ -9,7 +9,7 @@ const RANKS := 5
 const POWER_RANK := 3 ## The rank that brings `power`. The last rank brings `ultimate`.
 const BONUS_HP_PCT := &"hp_pct" ## Percent more HP.
 const BONUS_DMG_PCT := &"dmg_pct" ## Percent more damage.
-const FLAT_BONUSES: Array[StringName] = [&"atk", &"def", &"ini", &"mov", &"mag"] ## Also names of UnitTypeData fields.
+const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also names of UnitTypeData fields.
 
 @export var id: StringName ## Unique across data/classes, e.g. &"wizard".
 @export var rank_names: PackedStringArray = [] ## RANKS names, lowest first: "Wizard" ... "Draconic Wizard".
@@ -59,6 +59,8 @@ static func raise(type: UnitTypeData, ranks: Array[int]) -> UnitTypeData:
 		raised.abilities.append_array(type.hero_classes[i].get_powers(ranks[i]))
 	for stat in FLAT_BONUSES:
 		raised.set(stat, int(type.get(stat)) + totals.get(stat, 0))
+	if totals.has(Ids.STAT_RESIST):
+		raised.add_physical_resistance(totals[Ids.STAT_RESIST])
 	raised.hp = roundi(type.hp * (1.0 + totals.get(BONUS_HP_PCT, 0) / 100.0))
 	for field: String in ["dmg_min", "dmg_max"]:
 		raised.set(field, roundi(int(type.get(field)) * (1.0 + totals.get(BONUS_DMG_PCT, 0) / 100.0)))
@@ -81,7 +83,8 @@ func validate() -> PackedStringArray:
 		problems.append("rank_bonuses needs %d entries, the first one empty" % RANKS)
 	for bonuses in rank_bonuses:
 		for bonus: Variant in bonuses:
-			if bonus != BONUS_HP_PCT and bonus != BONUS_DMG_PCT and not FLAT_BONUSES.has(bonus):
+			if bonus != BONUS_HP_PCT and bonus != BONUS_DMG_PCT and bonus != Ids.STAT_RESIST \
+					and not FLAT_BONUSES.has(bonus):
 				problems.append("rank_bonuses: unknown bonus '%s'" % bonus)
 			elif int(bonuses[bonus]) < 1:
 				problems.append("rank_bonuses: %s must be above 0 (got %s)" % [bonus, bonuses[bonus]])

@@ -64,16 +64,16 @@ func test_an_aura_follows_its_unit_and_ends_with_it() -> void:
 	var battle := _battle([_stack(&"swordsman", 20, HERO), _stack(&"bowman", 10, HERO)], [_stack(&"goblin", 5, ENEMY)],
 		{2: Vector2i(3, 3), 3: Vector2i(3, 4)})
 	var bowmen := battle.stacks[3]
-	assert_eq(bowmen.get_stat(Ids.STAT_DEF), 5, "3 + 2 next to the Swordsmen")
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 7, "not for themselves")
+	assert_eq(bowmen.get_stat(Ids.STAT_RESIST), 5, "next to the Swordsmen")
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 0, "not for themselves")
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(3, 1))).ok)
-	assert_eq(bowmen.get_stat(Ids.STAT_DEF), 3, "they walked away")
+	assert_eq(bowmen.get_stat(Ids.STAT_RESIST), 0, "they walked away")
 	_run_to(battle, 3)
 	assert_true(battle.apply_action(CombatAction.move(3, Vector2i(3, 2))).ok)
-	assert_eq(bowmen.get_stat(Ids.STAT_DEF), 5)
+	assert_eq(bowmen.get_stat(Ids.STAT_RESIST), 5)
 	battle.deal_damage(battle.stacks[2], 10000)
-	assert_eq(bowmen.get_stat(Ids.STAT_DEF), 3, "nobody left to hold the line")
+	assert_eq(bowmen.get_stat(Ids.STAT_RESIST), 0, "nobody left to hold the line")
 
 
 func test_wolves_multiply_for_the_battle_only() -> void:

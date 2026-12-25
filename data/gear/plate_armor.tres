@@ -10,5 +10,5 @@ slot = &"armor"
 tier = 2
 bonuses = Dictionary[StringName, int]({
 &"hp": 60,
-&"def": 3
+&"resist": 10
 })

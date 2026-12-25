@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"walls_of_veyra"
 display_name = "Walls of Veyra"
-description = "The whole army gets +{amount} DEF while he lives."
+description = "The whole army gets +{amount} physical resistance while he lives."
 effect = &"aura"
-amount = 3
+amount = 10
 radius = 99
-stat = &"def"
+stat = &"resist"

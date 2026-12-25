@@ -2,10 +2,10 @@ extends GutTest
 # M1-T6: status effects (buffs and debuffs), ROADMAP section 2 and the M1-T6 acceptance:
 #   - a +5 ATK for 2 turns buff applies, lasts exactly 2 of the owner's turns, then is gone;
 #   - stacking two buffs of the same kind refreshes duration instead of doubling [PLACEHOLDER rule];
-#   - Defend (+50% DEF, from RulesConfig.defend_multiplier) expires at the unit's next turn.
+#   - Defend (+15 physical resistance, from RulesConfig.defend_resist) expires at the unit's next turn.
 # Duration rule (src/core/status_effects.gd): an effect for N turns covers the owner's next N turns and
 # is removed when the owner's turn after those starts. Defend covers 0 turns: it ends at the next turn start.
-# The knight is one champion with ATK 12, DEF 10, INI 8, MOV 3; the goblins are a stack of 10 with ATK 8, DEF 4,
+# The knight is one champion with ATK 12, INI 8, MOV 3; the goblins are a stack of 10 with ATK 8,
 # INI 10 (made here, so balance changes do not move the numbers).
 
 const ATK_UP := &"atk_up"
@@ -31,11 +31,11 @@ func _stack(unit_id: int, id: StringName, side: StringName, count: int, stats: D
 
 
 func _knight() -> StackState:
-	return _stack(1, &"knight", Ids.SIDE_HERO, 1, {"atk": 12, "def": 10, "ini": 8, "mov": 3})
+	return _stack(1, &"knight", Ids.SIDE_HERO, 1, {"atk": 12, "ini": 8, "mov": 3})
 
 
 func _goblin() -> StackState:
-	return _stack(2, &"goblin", Ids.SIDE_ENEMY, 10, {"atk": 8, "def": 4, "ini": 10, "mov": 4})
+	return _stack(2, &"goblin", Ids.SIDE_ENEMY, 10, {"atk": 8, "ini": 10, "mov": 4})
 
 
 func _rng(seed_value: int) -> Rng:
@@ -128,17 +128,17 @@ func test_buff_applied_between_turns_still_covers_two_owner_turns():
 
 
 func test_atk_buff_raises_damage_only_while_active():
-	# Knight on goblins, damage 3 (Damage.expected_stack_damage, no randomness), 5% per point of ATK over DEF:
-	#   buffed:   3 * (1 + 0.05 * (17 - 4)) = 4.95
-	#   unbuffed: 3 * (1 + 0.05 * (12 - 4)) = 4.2
+	# Knight on goblins, damage 3 (Damage.expected_stack_damage, no randomness), 5% per point of ATK over 5:
+	#   buffed:   3 * (1 + 0.05 * (17 - 5)) = 4.8
+	#   unbuffed: 3 * (1 + 0.05 * (12 - 5)) = 4.05
 	var knight := _knight()
 	var goblin := _goblin()
 	_apply_atk_buff(knight)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.95, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.8, 0.0001)
 	knight.statuses.on_owner_turn_start(knight)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.2, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.05, 0.0001)
 
 
 func test_one_turn_effect_covers_only_the_next_turn():
@@ -199,9 +199,9 @@ func test_refresh_with_new_values_replaces_the_old_ones():
 func test_refresh_moving_a_kind_to_another_stat_removes_the_old_stat():
 	var knight := _knight()
 	knight.statuses.apply(knight, &"blessing", Ids.STAT_ATK, 5, 1.0, 2)
-	knight.statuses.apply(knight, &"blessing", Ids.STAT_DEF, 5, 1.0, 2)
+	knight.statuses.apply(knight, &"blessing", Ids.STAT_RESIST, 5, 1.0, 2)
 	assert_eq(knight.get_stat(Ids.STAT_ATK), 12, "old stat back to base")
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15, "DEF 10 + 5")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 5)
 
 
 func test_different_kinds_stack():
@@ -219,26 +219,26 @@ func test_different_kinds_stack():
 
 # --- Debuffs -------------------------------------------------------------------------------------------------
 
-func test_def_debuff_on_an_enemy_lowers_damage_taken_stat_and_expires():
-	# -3 DEF on the goblin for 2 of its turns: DEF 4 - 3 = 1.
-	# Knight on goblins: 3 * (1 + 0.05 * (12 - 1)) = 4.65 while debuffed, 3 * (1 + 0.05 * (12 - 4)) = 4.2 after.
+func test_resistance_debuff_on_an_enemy_lowers_damage_taken_stat_and_expires():
+	# -20 resistance on the goblin for 2 of its turns.
+	# Knight on goblins: 4.05 * 1.2 = 4.86 while debuffed, 3 * (1 + 0.05 * (12 - 5)) = 4.05 after.
 	var knight := _knight()
 	var goblin := _goblin()
-	assert_true(goblin.statuses.apply(goblin, DEF_DOWN, Ids.STAT_DEF, -3, 1.0, 2))
-	assert_eq(goblin.get_stat(Ids.STAT_DEF), 1)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.65, 0.0001)
+	assert_true(goblin.statuses.apply(goblin, DEF_DOWN, Ids.STAT_RESIST, -20, 1.0, 2))
+	assert_eq(goblin.get_stat(Ids.STAT_RESIST), -20)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.86, 0.0001)
 	goblin.statuses.on_owner_turn_start(goblin)
 	goblin.statuses.on_owner_turn_start(goblin)
-	assert_eq(goblin.get_stat(Ids.STAT_DEF), 1, "still on during the goblin's 2nd turn")
+	assert_eq(goblin.get_stat(Ids.STAT_RESIST), -20, "still on during the goblin's 2nd turn")
 	goblin.statuses.on_owner_turn_start(goblin)
-	assert_eq(goblin.get_stat(Ids.STAT_DEF), 4, "gone at its 3rd turn")
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.2, 0.0001)
+	assert_eq(goblin.get_stat(Ids.STAT_RESIST), 0, "gone at its 3rd turn")
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.05, 0.0001)
 
 
 func test_debuff_never_takes_a_stat_below_zero():
 	var goblin := _goblin()
-	goblin.statuses.apply(goblin, DEF_DOWN, Ids.STAT_DEF, -10, 1.0, 1)
-	assert_eq(goblin.get_stat(Ids.STAT_DEF), 0, "DEF 4 - 10 stops at 0")
+	goblin.statuses.apply(goblin, ATK_UP, Ids.STAT_ATK, -10, 1.0, 1)
+	assert_eq(goblin.get_stat(Ids.STAT_ATK), 0, "ATK 8 - 10 stops at 0")
 
 
 func test_multiplier_effect():
@@ -250,15 +250,14 @@ func test_multiplier_effect():
 
 # --- Defend ----------------------------------------------------------------------------------------------------
 
-func test_defend_multiplier_comes_from_the_rules_data():
-	assert_almost_eq(_rules.defend_multiplier, 1.5, 0.0001, "data/rules/default_rules.tres: +50%")
+func test_defend_resist_comes_from_the_rules_data():
+	assert_eq(_rules.defend_resist, 15, "data/rules/default_rules.tres")
 
 
-func test_defend_raises_def_by_half():
-	# Knight DEF 10 * 1.5 = 15. Other stats untouched.
+func test_defend_raises_physical_resistance():
 	var knight := _knight()
 	assert_true(knight.statuses.apply_defend(knight, _rules))
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15)
 	assert_eq(knight.get_stat(Ids.STAT_ATK), 12)
 	assert_true(knight.statuses.has_effect(StatusEffects.DEFEND))
 	assert_eq(knight.statuses.get_turns_left(StatusEffects.DEFEND), 0, "ends at the next turn start")
@@ -266,54 +265,53 @@ func test_defend_raises_def_by_half():
 
 func test_defend_lasts_through_enemy_turns_and_expires_at_the_units_next_turn():
 	# The knight defends on its turn. The goblin's turns in between do not touch it (each unit counts its
-	# own turns). 10 goblins with damage 3 on the knight: 30 * (1 + 0.05 * (8 - 15)) = 19.5 while defending,
-	# 30 * (1 + 0.05 * (8 - 10)) = 27 after.
+	# own turns). 10 goblins with damage 3 on the knight: 30 * (1 + 0.05 * (8 - 5)) = 34.5, of which
+	# 85% gets through while it defends.
 	var knight := _knight()
 	var goblin := _goblin()
 	knight.statuses.on_owner_turn_start(knight) # the knight's turn starts...
 	knight.statuses.apply_defend(knight, _rules) # ...and it defends
 	goblin.statuses.on_owner_turn_start(goblin) # goblin's turn
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15, "still defending during the goblin's turn")
-	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 19.5, 0.0001)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15, "still defending during the goblin's turn")
+	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 29.325, 0.0001)
 	goblin.statuses.on_owner_turn_start(goblin) # goblin acts again (before the knight)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15, "still defending")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15, "still defending")
 	var removed := knight.statuses.on_owner_turn_start(knight) # the knight's next turn
 	assert_eq(removed, [StatusEffects.DEFEND] as Array[StringName])
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 10, "Defend expired at the knight's next turn")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0, "Defend expired at the knight's next turn")
 	assert_false(knight.statuses.has_effect(StatusEffects.DEFEND))
-	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 27.0, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 34.5, 0.0001)
 
 
 func test_defend_twice_does_not_stack():
-	# 10 * 1.5 = 15, not 10 * 1.5 * 1.5 = 22.5.
 	var knight := _knight()
 	knight.statuses.apply_defend(knight, _rules)
 	knight.statuses.apply_defend(knight, _rules)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 10)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0)
 
 
-func test_defend_uses_the_rules_multiplier_not_a_fixed_number():
+func test_defend_uses_the_rules_not_a_fixed_number():
 	var rules: RulesConfig = _rules.duplicate()
-	rules.defend_multiplier = 2.0
+	rules.defend_resist = 20
 	var knight := _knight()
 	knight.statuses.apply_defend(knight, rules)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 20, "DEF 10 * 2")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 20)
 
 
-func test_defend_and_a_def_buff_combine():
-	# (DEF 10 + 5) * 1.5 = 22.5 -> round 23. Defend ends first, the buff stays its 2 turns.
+func test_defend_and_a_resistance_buff_combine():
+	# 5 + 15 = 20. Defend ends first, the buff stays its 2 turns.
 	var knight := _knight()
-	knight.statuses.apply(knight, &"def_up", Ids.STAT_DEF, 5, 1.0, 2)
+	knight.statuses.apply(knight, &"def_up", Ids.STAT_RESIST, 5, 1.0, 2)
 	knight.statuses.apply_defend(knight, _rules)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 23)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 20)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15, "Defend gone, +5 left")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 5, "Defend gone, +5 left")
 	knight.statuses.on_owner_turn_start(knight)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 5)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 10)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0)
 
 
 # --- Other units, other modifiers, clear, HUD copies -----------------------------------------------------------
@@ -350,7 +348,7 @@ func test_clear_removes_every_effect_and_restores_stats():
 	assert_eq(removed, [ATK_UP, StatusEffects.DEFEND] as Array[StringName], "in the order applied")
 	assert_true(knight.statuses.is_empty())
 	assert_eq(knight.get_stat(Ids.STAT_ATK), 13, "12 + 1 (equipment stays)")
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 10)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_remove_one_effect():
@@ -359,7 +357,7 @@ func test_remove_one_effect():
 	knight.statuses.apply_defend(knight, _rules)
 	assert_true(knight.statuses.remove(knight, ATK_UP))
 	assert_eq(knight.get_stat(Ids.STAT_ATK), 12)
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 15, "Defend stays")
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15, "Defend stays")
 	assert_false(knight.statuses.remove(knight, ATK_UP), "already gone")
 
 
@@ -374,8 +372,8 @@ func test_get_effects_returns_copies_in_apply_order():
 	assert_eq(effects[0].add, 5)
 	assert_eq(effects[0].turns_left, 2)
 	assert_eq(effects[1].kind, StatusEffects.DEFEND)
-	assert_eq(effects[1].stats, [Ids.STAT_DEF] as Array[StringName])
-	assert_almost_eq(effects[1].mult, 1.5, 0.0001)
+	assert_eq(effects[1].stats, [Ids.STAT_RESIST] as Array[StringName])
+	assert_eq(effects[1].add, 15)
 	effects[0].turns_left = 99
 	effects[0].stats.append(Ids.STAT_INI)
 	assert_eq(knight.statuses.get_turns_left(ATK_UP), 2, "changing a copy changes nothing")
@@ -423,7 +421,7 @@ func test_apply_rejects_a_negative_multiplier():
 
 func test_apply_refuses_the_defend_kind():
 	var knight := _knight()
-	assert_false(knight.statuses.apply(knight, StatusEffects.DEFEND, Ids.STAT_DEF, 0, 1.5, 1))
+	assert_false(knight.statuses.apply(knight, StatusEffects.DEFEND, Ids.STAT_RESIST, 0, 1.5, 1))
 	assert_push_error("use apply_defend()")
 	assert_true(knight.statuses.is_empty())
 
@@ -432,7 +430,7 @@ func test_apply_defend_without_rules_is_an_error():
 	var knight := _knight()
 	assert_false(knight.statuses.apply_defend(knight, null))
 	assert_push_error("rules is null")
-	assert_eq(knight.get_stat(Ids.STAT_DEF), 10)
+	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_another_units_statuses_are_refused():

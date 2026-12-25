@@ -5,7 +5,7 @@ extends Resource
 ## Read-only at runtime; everything that changes lives in StackState or CommanderState.
 ## Numbers are per creature: a stack of 20 has 20 times the damage, never 20 times the ATK.
 
-const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does not list.
+const IMMUNE := 100 ## Resistance from which a damage type does nothing.
 
 const MAX_TIER := 5
 const MAX_COMMANDER_SPELLS := 3 ## Spells an enemy commander knows at most (its `abilities`).
@@ -17,8 +17,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 
 @export_group("Stats")
 @export var hp: int = 0 ## HP of one creature (at least 1).
-@export var atk: int = 0 ## Attack skill, compared against the target's DEF (4b.4.2).
-@export var def: int = 0 ## Defense skill.
+@export var atk: int = 0 ## Attack skill: each point above or below RulesConfig.stack_atk_average changes the damage.
 @export var dmg_min: int = 0 ## Lowest damage of one creature's attack (at least 1).
 @export var dmg_max: int = 0 ## Highest damage of one creature's attack (at least dmg_min).
 @export var ini: int = 0 ## Initiative: interval on the timeline = timeline_scale / INI (at least 1).
@@ -38,8 +37,8 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
 @export var special: TraitData = null ## The special trait of this unit (4h). Every unit in data/units has one.
 @export var passives: Array[TraitData] = [] ## Enemy commanders only: what they have besides `special`.
-## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
-@export var resistances: Dictionary[StringName, float] = {}
+## Resistance to each damage type, in percent: 20 takes off a fifth, 100 = immune, below 0 = weak. Types not listed are 0.
+@export var resistances: Dictionary[StringName, int] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
@@ -55,9 +54,16 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var weekly_growth: int = 0 ## Creatures added to the base's availability every 7 days.
 
 
-## Multiplier for a damage type (NEUTRAL_RESISTANCE when not listed).
-func get_resistance(damage_type_id: StringName) -> float:
-	return float(resistances.get(damage_type_id, NEUTRAL_RESISTANCE))
+## Percent of a damage type that does nothing to the unit, below 0 for a weakness.
+func get_resistance(damage_type_id: StringName) -> int:
+	return resistances.get(damage_type_id, 0)
+
+
+## Adds points to the resistance to every physical type. Only for a copy: a definition is read-only.
+func add_physical_resistance(points: int) -> void:
+	resistances = resistances.duplicate()
+	for damage_type_id in Ids.PHYSICAL_TYPES:
+		resistances[damage_type_id] = get_resistance(damage_type_id) + points
 
 
 ## Every special trait of this unit: `special`, then `passives`.
@@ -115,7 +121,7 @@ func validate() -> PackedStringArray:
 		problems.append("kind '%s' is not one of %s" % [kind, Ids.UNIT_KINDS])
 	if hp < 1:
 		problems.append("hp must be at least 1 (got %d)" % hp)
-	for field in ["atk", "def", "mov", "mag", "gold_cost", "weekly_growth"]:
+	for field in ["atk", "mov", "mag", "gold_cost", "weekly_growth"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stealth < 0 or stealth > 100:
@@ -161,8 +167,6 @@ func validate() -> PackedStringArray:
 	for damage_type_id: StringName in resistances:
 		if not Ids.DAMAGE_TYPES.has(damage_type_id):
 			problems.append("resistances: unknown damage type '%s'" % damage_type_id)
-		elif resistances[damage_type_id] <= 0.0:
-			problems.append("resistances: %s must be above 0 (got %s)" % [damage_type_id, resistances[damage_type_id]])
 	if special != null:
 		for problem in special.validate():
 			problems.append("special: %s: %s" % [special.id, problem])

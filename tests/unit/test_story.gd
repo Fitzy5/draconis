@@ -112,7 +112,7 @@ func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 			else:
 				ally = unit
 	assert_eq([ours.count, ally.count], [own_count, _content.rules.faction_allies[Ids.FACTION_MINERS]["count"]])
-	assert_ne(ours.type.def * 1000 + ours.type.hp, ally.type.def * 1000 + ally.type.hp, "the upgrade is on our stack only")
+	assert_ne(ours.type.get_resistance(Ids.DAMAGE_SLASH) * 1000 + ours.type.hp, ally.type.get_resistance(Ids.DAMAGE_SLASH) * 1000 + ally.type.hp, "the upgrade is on our stack only")
 
 	battle.deal_damage(ally, (ally.count - 1) * ally.type.hp) # one miner is left, and we lose three
 	battle.deal_damage(ours, 3 * ours.type.hp)

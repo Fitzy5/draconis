@@ -24,7 +24,7 @@ const HARMLESS: Array[StringName] = [
 ]
 ## The lasting look of what a special trait does to a stat: the one of a card that lowers the same thing.
 const LOOK_OF_TRAIT_STATUS: Dictionary[StringName, StringName] = {
-	Ids.STAT_DEF: &"sunder", Ids.STAT_INI: &"slow", Ids.STAT_MOV: &"slow",
+	Ids.STAT_RESIST: &"sunder", Ids.STAT_INI: &"slow", Ids.STAT_MOV: &"slow",
 }
 const KIND_OF_EVENT: Dictionary[StringName, StringName] = {
 	BattleState.EVENT_MOVED: BattleTiming.WALK,
@@ -349,6 +349,9 @@ func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
 	var blow: Dictionary = _blows.get(unit_id, {})
 	_blows.erase(unit_id)
+	if event["amount"] == 0:
+		field.show_floating_text(unit_id, "Immune", BattleGridView.DAMAGE_COLOR)
+		return
 	if blow.get("crit", false):
 		field.show_floating_text(unit_id, "%d!" % event["amount"], BattleGridView.CRIT_COLOR,
 			BattleGridView.CRIT_FONT_SIZE)

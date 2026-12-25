@@ -6,22 +6,22 @@
 script = ExtResource("1_path")
 id = &"armor"
 display_name = "Armor"
-description = "Better armor: more defense and health"
+description = "Better armor: more physical resistance and health"
 order = 2
 level_prices = Array[int]([100, 250, 550, 1200, 2500])
 level_bonuses = Array[Dictionary]([{
-&"def": 1,
+&"resist": 3,
 &"hp_pct": 6
 }, {
-&"def": 2,
+&"resist": 6,
 &"hp_pct": 12
 }, {
-&"def": 3,
+&"resist": 9,
 &"hp_pct": 18
 }, {
-&"def": 4,
+&"resist": 12,
 &"hp_pct": 24
 }, {
-&"def": 5,
+&"resist": 15,
 &"hp_pct": 30
 }])

@@ -6,13 +6,12 @@
 script = ExtResource("1_card")
 id = &"ruin"
 display_name = "Draconic Ruin"
-description = "Lower all enemies' defense by 60% for 2 of their turns."
+description = "Lower all enemies' physical resistance by 20 for 2 of their turns."
 cost = 3
 tier = 3
 rarity = &"rare"
 effect = &"modify_stat"
 target = &"all_enemies"
-amount = -60
-stat = &"def"
-is_percent = true
+amount = -20
+stat = &"resist"
 duration_turns = 2

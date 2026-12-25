@@ -12,7 +12,6 @@ display_name = "Pim"
 kind = &"champion"
 hp = 70
 atk = 14
-def = 8
 dmg_min = 9
 dmg_max = 13
 ini = 14
@@ -24,12 +23,15 @@ size = 1
 damage_type = &"piercing"
 mag = 1
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"fire": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"fire": -50
 })
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
-power_factor = 0.8
+power_factor = 0.873
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/rogue.png"

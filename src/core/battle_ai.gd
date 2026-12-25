@@ -326,9 +326,9 @@ class View:
 		var cone := AttackShape.cone_targets(battle, user, from, foe)
 		if cone.is_empty():
 			return value
-		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked), battle.rules)
+		var hit := Damage.expected_unresisted(user, enemy_adjacent, _multiplier(user, foe, walked), battle.rules)
 		for other in cone:
-			value += hp_value(other, AttackShape.cone_amount(user, foe, other, amount, battle.rules))
+			value += hp_value(other, AttackShape.cone_amount(user, other, hit, battle.rules))
 		return value
 
 	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
@@ -343,19 +343,17 @@ class View:
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
-		return value - hit_value(foe, user, -1, -1, true) * survivors / foe.count
+		return value - hit_value(foe, user, -1, 0, true) * survivors / foe.count
 
 	## What one hit of `attacker` on `target` takes at full strength, no retaliation for it.
-	## ATK and DEF can be given to ask "what if"; -1 = as they are.
-	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1,
+	## ATK (-1 = as it is) and more physical resistance for the target can be given to ask "what if".
+	func hit_value(attacker: StackState, target: StackState, atk: int = -1, resistance: int = 0,
 			is_retaliation := false) -> float:
 		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0),
-			battle.rules, is_retaliation)
-		if atk >= 0 or def >= 0:
-			var real_atk := attacker.get_stat(Ids.STAT_ATK)
-			var real_def := target.get_stat(Ids.STAT_DEF)
-			amount *= Damage.stack_attack_mod(atk if atk >= 0 else real_atk, def if def >= 0 else real_def, battle.rules) \
-				/ Damage.stack_attack_mod(real_atk, real_def, battle.rules)
+			battle.rules, is_retaliation, resistance)
+		if atk >= 0:
+			amount *= Damage.stack_attack_mod(atk, battle.rules) \
+				/ Damage.stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), battle.rules)
 		return hp_value(target, amount)
 
 	## Damage effects and special traits together.
@@ -376,11 +374,11 @@ class View:
 		return best
 
 	## The worst hit a unit can take from one enemy that could get to it on its next turn.
-	func _worst_hit(stack: StackState, def: int) -> float:
+	func _worst_hit(stack: StackState, more_resistance: int) -> float:
 		var worst := 0.0
 		for enemy: StackState in _enemies_of(stack):
 			if _can_reach(enemy, stack):
-				worst = maxf(worst, hit_value(enemy, stack, -1, def))
+				worst = maxf(worst, hit_value(enemy, stack, -1, more_resistance))
 		return worst
 
 	## Rough check, ignoring walls and other units.
@@ -468,8 +466,8 @@ class View:
 		match stat:
 			Ids.STAT_ATK:
 				return turns * (_best_hit(stack, after) - threat(stack)) if _is_engaged(stack) else 0.0
-			Ids.STAT_DEF:
-				return turns * (_worst_hit(stack, -1) - _worst_hit(stack, after))
+			Ids.STAT_RESIST:
+				return turns * (_worst_hit(stack, 0) - _worst_hit(stack, after - stack.get_stat(stat)))
 			Ids.STAT_INI:
 				return turns * threat(stack) * (maxi(after, 1) / float(maxi(stack.get_stat(stat), 1)) - 1.0)
 			Ids.STAT_MOV: # The part of a turn's walk it saves, while there is a walk to make.

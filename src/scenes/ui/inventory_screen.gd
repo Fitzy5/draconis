@@ -30,7 +30,7 @@ const SLOT_ICONS: Dictionary[StringName, String] = {
 	Ids.GEAR_RELIC: "res://art/ui/icons/relic.png",
 }
 const STAT_NAMES: Dictionary[StringName, String] = {
-	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
+	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_RESIST: "RES", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
 	Ids.STAT_SPELL_POWER: "SP", Ids.STAT_KNOWLEDGE: "KN",
 }
 
@@ -162,7 +162,14 @@ func _commander_value(stat: StringName) -> int:
 		Ids.STAT_KNOWLEDGE:
 			return commander.get_knowledge()
 		_:
-			return int(BaseStats.raise(commander.type, commander).get(stat))
+			return _type_value(BaseStats.raise(commander.type, commander), stat)
+
+
+## A stat of a stat block. RES is the resistance to physical damage, the lowest of the three types.
+func _type_value(type: UnitTypeData, stat: StringName) -> int:
+	if stat != Ids.STAT_RESIST:
+		return int(type.get(stat))
+	return Ids.PHYSICAL_TYPES.map(func(physical: StringName) -> int: return type.get_resistance(physical)).min()
 
 
 func _finish(done: bool, sound: StringName) -> bool:
@@ -207,7 +214,7 @@ func _refresh_equipment() -> void:
 		var type := BaseStats.raise(hero.type, game.commander)
 		stats.append("HP %d / %d" % [hero.get_total_hp(), type.hp])
 		for stat in Ids.GEAR_ARMY_STATS:
-			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], type.get(stat)])
+			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _type_value(type, stat)])
 		stats.append("MAG %d" % type.mag)
 		var banner := game.commander.gear.get_equipped(Ids.GEAR_BANNER)
 		equipment_note.text = "Only the commander wears gear." if banner == null \

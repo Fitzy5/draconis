@@ -12,7 +12,6 @@ display_name = "Swordsman"
 kind = &"creature"
 hp = 12
 atk = 5
-def = 7
 dmg_min = 2
 dmg_max = 4
 ini = 8
@@ -24,14 +23,15 @@ size = 1
 damage_type = &"slash"
 mag = 0
 special = ExtResource("9_special")
-resistances = Dictionary[StringName, float]({
-&"energy": 1.5,
-&"blunt": 1.5,
-&"slash": 0.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 55,
+&"blunt": -30,
+&"energy": -50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall_lesser")])
 tier = 1
-power_factor = 0.85
+power_factor = 0.919
 gold_cost = 40
 weekly_growth = 12
 portrait = "res://art/portraits/swordsman.png"
