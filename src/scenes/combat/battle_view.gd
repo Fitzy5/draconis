@@ -127,6 +127,8 @@ func show_state(new_state: BattleState) -> void:
 		_start_count[unit_id] = state.stacks[unit_id].count
 	battle_hand.deal_pending = true
 	grid_view.place = _battle_place()
+	if GameManager.game != null and not GameManager.game.pending_encounter.is_empty():
+		grid_view.arena_seed = BattleGridView.seed_for(GameManager.game.pending_encounter["id"])
 	grid_view.build(state)
 	PlaceSound.battle(GameManager.game, grid_view.place)
 	var field := BattleGridView.field_size(state.grid)

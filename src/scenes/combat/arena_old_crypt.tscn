@@ -19,3 +19,14 @@ post_model = "dungeon/pillar.gltf"
 post_height = 3.0
 torch_model = "dungeon/torch_mounted.gltf"
 torch_color = &"torch_light_crypt"
+worn_ground = "cave"
+worn_patches = 0.4
+has_track = false
+rim = {
+"dungeon/rubble_half.gltf": [12, 0.25, 0.7],
+"dungeon/barrel_large.gltf": [4, 0.5, 0.6],
+"pebble": [70, 0.07, 0.18]
+}
+detail = {
+"pebble": [70, 0.04, 0.1]
+}

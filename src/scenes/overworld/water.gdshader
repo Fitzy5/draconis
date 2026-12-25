@@ -7,6 +7,7 @@ uniform vec4 deep : source_color;
 uniform vec4 shallow : source_color;
 uniform vec4 glint : source_color;
 uniform float cover = 0.94;
+uniform float shine = 0.0; // how much it glows by itself: embers in the battlefields
 
 varying vec3 world;
 
@@ -24,7 +25,7 @@ void fragment() {
 	vec3 color = mix(deep.rgb, shallow.rgb, smoothstep(-0.4, 0.6, swell));
 	float shining = smoothstep(0.62, 0.72, wave);
 	ALBEDO = mix(color, glint.rgb, shining);
-	EMISSION = glint.rgb * shining * 0.25;
+	EMISSION = glint.rgb * shining * 0.25 + color * shine;
 	ALPHA = cover;
 	ROUGHNESS = 0.35;
 }

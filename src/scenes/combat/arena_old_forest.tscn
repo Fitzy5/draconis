@@ -22,3 +22,18 @@ low = {
 "log_stack": [4, 0.3, 0.4]
 }
 obstacles = Array[String](["log_stack", "stone_largeA"])
+worn_ground = "camp"
+worn_patches = 0.42
+hill_height = 2.6
+liquid = 1
+rim = {
+"tuft": [130, 0.2, 0.45],
+"stone_largeA": [14, 0.25, 0.6],
+"stump_round": [10, 0.25, 0.4],
+"log": [7, 0.2, 0.3]
+}
+detail = {
+"tuft": [90, 0.1, 0.19],
+"flower": [30, 0.1, 0.16],
+"pebble": [20, 0.05, 0.1]
+}

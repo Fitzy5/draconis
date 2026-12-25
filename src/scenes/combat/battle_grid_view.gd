@@ -80,6 +80,7 @@ const FLOAT_RISE := 1.5
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
+const BLOCKED_ALPHA := 0.35 ## Lets the rocks show through.
 const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 ## Model size by footprint size (1.0: a figure about as tall as its footprint is wide). Low enough that units side by side
 ## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
@@ -114,6 +115,7 @@ var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
 var place: StringName = &"" ## Where the battle is (GameState.get_battle_place). Set before build().
 var arena: BattleArena
+var arena_seed := BattleArena.DEFAULT_SEED ## Moves the hills and scenery (seed_for). Set before build().
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
 var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
@@ -143,6 +145,12 @@ var _projectiles: Array[Node3D] = []
 var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
 var _outlines: Dictionary[int, StandardMaterial3D] = {} ## Unit id -> its outline (WorldFilter.outline_unit).
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
+
+
+## The land of the battle against this encounter (GameState.pending_encounter's id): the same at deployment, in the battle
+## and after loading, and another one for the next encounter.
+static func seed_for(source_id: Variant) -> int:
+	return hash(str(source_id))
 
 
 ## Ground position of a tile's centre.
@@ -1163,7 +1171,7 @@ func _build_arena() -> void:
 		for x in state.grid.width:
 			if state.grid.is_blocked(Vector2i(x, y)):
 				blocked.append(Vector2i(x, y))
-	var key := [place, state.grid.width, state.grid.height, blocked]
+	var key := [place, arena_seed, state.grid.width, state.grid.height, blocked]
 	if arena != null and key == _arena_key:
 		return
 	if arena != null:
@@ -1172,11 +1180,11 @@ func _build_arena() -> void:
 	_arena_key = key
 	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
 	add_child(arena)
-	arena.build(field_size(state.grid), TILE, blocked)
+	arena.build(field_size(state.grid), TILE, blocked, arena_seed)
 	_add_blocked_over_filter(blocked)
 
 
-## The rocks on blocked tiles are lost under the filter, so black tiles are drawn over it.
+## The rocks on blocked tiles are hard to see under some looks of the filter, so dark tiles are drawn over it.
 func _add_blocked_over_filter(blocked: Array[Vector2i]) -> void:
 	if blocked.is_empty():
 		return
@@ -1186,7 +1194,7 @@ func _add_blocked_over_filter(blocked: Array[Vector2i]) -> void:
 	var mark := MeshInstance3D.new()
 	mark.name = "BlockedOverFilter"
 	mark.mesh = HexMesh.tiles(centres, TILE)
-	mark.material_override = _flat_material(Palette.shared().blocked)
+	mark.material_override = _flat_material(Color(Palette.shared().blocked, BLOCKED_ALPHA))
 	mark.position.y = 0.008
 	WorldFilter.draw_over(mark)
 	arena.add_child(mark)
