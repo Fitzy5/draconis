@@ -15,7 +15,7 @@ func get_prompt() -> String:
 ## Outlines `model` over the dark filter, so that it is found, until _unmark().
 func _mark(model: Node3D) -> void:
 	collision_layer = SMALL_THINGS_LAYER
-	WorldFilter.outline_unit(model, false)
+	WorldFilter.outline_unit(model, false, false)
 	WorldFilter.hide_outline_behind_walls(model)
 
 
