@@ -30,8 +30,8 @@ static func create(definition: UnitTypeData, detail: String, detail_node := "Det
 	return face
 
 
-## Portrait and count of one stack; the name and the special trait are in the tooltip.
-static func chip(stack: StackState) -> PanelContainer:
+## Portrait, count and (with the rules, for the player's own army) level of one stack; the name and the special trait are in the tooltip.
+static func chip(stack: StackState, rules: RulesConfig = null) -> PanelContainer:
 	var box := PanelContainer.new()
 	box.name = "Stack_%s" % stack.type.id
 	box.theme_type_variation = &"PanelRow"
@@ -41,6 +41,11 @@ static func chip(stack: StackState) -> PanelContainer:
 	box.add_child(row)
 	row.add_child(_portrait(stack.type, CHIP_PORTRAIT_SIZE))
 	row.add_child(_label("Count", "× %d" % stack.count))
+	if rules != null:
+		var level := _label("Level", "Lv %d" % stack.get_level(rules))
+		level.theme_type_variation = &"MutedLabel"
+		row.add_child(level)
+		box.tooltip_text += "\n" + UnitSheet.break_lines(UnitSheet.level_line(stack, rules))
 	return box
 
 

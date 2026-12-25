@@ -56,6 +56,9 @@ class Loot:
 	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
 	var recovered: Dictionary[StringName, int] = {}
 
+	## Creature type id -> the level its stack reached with this battle.
+	var stack_levels: Dictionary[StringName, int] = {}
+
 
 	## Puts a found card into the collection.
 	func add_card(card_id: StringName, collection: CardCollection) -> void:
@@ -319,6 +322,24 @@ func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> 
 		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
 
 
+## Buys the next level of a magic weapon for a unit type (UpgradeState.buy_weapon), from anywhere. Refused during a battle
+## (ERR_INVALID_ACTION).
+func buy_weapon(type_id: StringName, element: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	return commander.upgrades.buy_weapon(content.units.get_by_id(type_id) as UnitTypeData, element, overworld, content.rules)
+
+
+## Picks the shape a piercing stack learns at its last level, once and for good. False when there is nothing to pick.
+func pick_shape(type_id: StringName, shape: StringName, content: Content) -> bool:
+	var stack := army.find_stack(type_id)
+	if is_battle_pending() or stack == null or not stack.can_pick_shape(content.rules) \
+			or not AttackShape.choices(stack.type).has(shape):
+		return false
+	stack.shape = shape
+	return true
+
+
 ## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
 ## bought from afar.
 func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
@@ -475,6 +496,8 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 				loot.recovered[type_id] = recovered
 				left += recovered
 		army.set_creature_count(type_id, left)
+		if victory and left > 0:
+			_train_stack(loot, stack, content.rules)
 	for type_id: StringName in result.champion_hp:
 		var champion := army.get_champion(type_id)
 		if champion == null:
@@ -559,6 +582,14 @@ func _collect_overworld_victory(object_id: int, loot: Loot, content: Content) ->
 		_:
 			EncounterRewards.give(entry.get("reward_tier", EncounterRewards.DEFAULT_TIER), self, content, loot)
 	overworld.remove_object(object_id)
+
+
+## A won battle for a creature stack that fought in it and has creatures left.
+func _train_stack(loot: Loot, stack: StackState, rules: RulesConfig) -> void:
+	var before := stack.get_level(rules)
+	stack.xp += 1.0
+	if stack.get_level(rules) > before:
+		loot.stack_levels[stack.type.id] = stack.get_level(rules)
 
 
 ## The XP of a victory for the heroes: all of it for those who fought, a share for the others. A new rank brings its extra HP

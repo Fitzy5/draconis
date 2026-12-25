@@ -41,7 +41,7 @@ func refresh() -> void:
 		army_box.remove_child(chip)
 		chip.queue_free()
 	for stack in game.army.stacks:
-		army_box.add_child(UnitFace.chip(stack))
+		army_box.add_child(UnitFace.chip(stack, GameManager.get_content().rules))
 	var names: PackedStringArray = [game.commander.type.display_name]
 	for champion in game.army.champions:
 		names.append(champion.type.display_name)

@@ -9,13 +9,14 @@ extends RefCounted
 ##   {"version": 3,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
-##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
+##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "shape": picked shape or ""}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
+##                  "weapons": {creature type id: {"element": element, "level": 1 to 3}} magic weapons,
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
@@ -119,7 +120,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			slots.append({"instance": instance_id, "champion": String(state.collection.get_slot_owner(instance_id))})
 	var stacks: Array = []
 	for stack: StackState in state.army.stacks:
-		stacks.append({"type": String(stack.type.id), "count": stack.count})
+		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp, "shape": String(stack.shape)})
 	var champions: Array = []
 	var hero_xp: Dictionary = {}
 	for champion: StackState in state.army.champions:
@@ -156,6 +157,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
 			"upgrades": _upgrades_to_dict(state.commander.upgrades),
+			"weapons": _weapons_to_dict(state.commander.upgrades),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
@@ -236,6 +238,14 @@ static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
 		for path: UpgradePathData in upgrades.levels[type_id]:
 			levels[String(path.id)] = upgrades.levels[type_id][path]
 		by_type[String(type_id)] = levels
+	return by_type
+
+
+static func _weapons_to_dict(upgrades: UpgradeState) -> Dictionary:
+	var by_type: Dictionary = {}
+	for type_id: StringName in upgrades.weapons:
+		by_type[String(type_id)] = {"element": String(upgrades.get_weapon_element(type_id)),
+			"level": upgrades.get_weapon_level(type_id)}
 	return by_type
 
 
@@ -417,6 +427,8 @@ class _Reader:
 				elif not army.add_creatures(entry["type"], _int(entry["raw"], "count", 1, 1, entry["where"]), _content.rules):
 					errors.append("army.stacks has more than %d stacks" % _content.rules.army_max_stacks)
 					break
+				else:
+					_read_training(entry, army.find_stack((entry["type"] as UnitTypeData).id))
 		else:
 			army.stacks = state.army.stacks
 		if data.has("champions"):
@@ -428,6 +440,16 @@ class _Reader:
 		else:
 			army.champions = state.army.champions
 		state.army = army
+
+	## XP and the picked shape of a creature stack; saves from before unit levels have neither.
+	func _read_training(entry: Dictionary, stack: StackState) -> void:
+		var raw: Dictionary = entry["raw"]
+		stack.xp = _number(raw, "xp", 0.0, 0.0, entry["where"])
+		var shape := StringName(str(raw.get("shape", "")))
+		if shape != &"" and not AttackShape.choices(stack.type).has(shape):
+			errors.append("%s: '%s' is not a shape of this unit" % [entry["where"], shape])
+		else:
+			stack.shape = shape
 
 	func _read_commander(data: Dictionary, state: GameState) -> void:
 		var type_id := _id(data, "type", state.commander.type.id, "commander")
@@ -444,6 +466,7 @@ class _Reader:
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
 		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
+		_read_weapons(_block(data, "weapons", "commander"), commander.upgrades)
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
@@ -496,6 +519,18 @@ class _Reader:
 				else:
 					upgrades.set_level(type_id, path, level)
 		return upgrades
+
+	func _read_weapons(data: Dictionary, upgrades: UpgradeState) -> void:
+		for key: Variant in data:
+			var where := "commander.weapons.%s" % key
+			var weapon := _block(data, key, "commander.weapons")
+			var element := StringName(str(weapon.get("element", "")))
+			var level := _int(weapon, "level", 1, 1, where)
+			if not Recruiting.is_for_sale(_content.units.get_by_id(StringName(str(key))) as UnitTypeData) \
+					or not Ids.ELEMENTS.has(element) or level > _content.rules.magic_weapon_shares.size():
+				errors.append("%s is not a magic weapon of a unit the base sells" % where)
+			else:
+				upgrades.set_weapon(StringName(str(key)), element, level)
 
 	func _read_passives(data: Dictionary) -> PassiveState:
 		var passives := PassiveState.new()

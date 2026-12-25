@@ -6,7 +6,7 @@ extends FloatingPanel
 ## takes it out. A slotted card is not in the commander's deck. Opened from the overworld HUD (Army button or
 ## T). The rules stay in CardCollection; this only shows the game and sends the order.
 
-## A card went into or out of a slot: the commander's deck and the army's power changed.
+## A card went into or out of a slot, or a stack picked its shape: the commander's deck and the army's power changed.
 signal slots_changed
 
 const SLOT_SIZE := Vector2(180, 40)
@@ -218,7 +218,27 @@ func _refresh_army() -> void:
 		roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
 		roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))]
 	for stack in game.army.stacks:
-		army_box.add_child(UnitFace.chip(stack))
+		var chip := UnitFace.chip(stack, content.rules)
+		army_box.add_child(chip)
+		if stack.can_pick_shape(content.rules):
+			for shape in AttackShape.choices(stack.type):
+				chip.get_child(0).add_child(_make_shape_button(stack.type.id, shape))
+
+
+## A piercing stack at its last level picks how it attacks, once.
+func _make_shape_button(type_id: StringName, shape: StringName) -> Button:
+	var button := Button.new()
+	button.name = "Shape_%s" % shape
+	button.text = String(shape).capitalize()
+	button.tooltip_text = UnitSheet.break_lines("Learn this for good. " + UnitSheet.shape_text(shape, content.rules))
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(pick_shape.bind(type_id, shape))
+	return button
+
+
+func pick_shape(type_id: StringName, shape: StringName) -> void:
+	if game.pick_shape(type_id, shape, content):
+		_changed()
 
 
 func _card_of(instance_id: int) -> CardData:

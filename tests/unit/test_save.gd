@@ -119,6 +119,11 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.upgrades.set_level(&"swordsman", weapons, 5)
 	game.commander.upgrades.set_level(&"swordsman", _content.upgrades.get_by_id(&"armor") as UpgradePathData, 2)
 	game.commander.upgrades.set_level(&"dragon", weapons, 1)
+	# Unit levels: XP that is not whole, a picked shape and a magic weapon.
+	game.commander.upgrades.set_weapon(&"swordsman", Ids.DAMAGE_COLD, 2)
+	game.army.find_stack(&"swordsman").xp = 17.375
+	for stack in game.army.stacks:
+		stack.shape = AttackShape.choices(stack.type).back()
 	game.progress.paid_days_left = 1
 	# Act 1 (M22-T1): passives, a friendly faction, story moments shown.
 	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
@@ -174,6 +179,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 			var b: StackState = pair[1][i]
 			assert_eq(a.type, b.type, "unit %d type" % i)
 			assert_eq([a.count, a.start_count, a.top_hp, a.side], [b.count, b.start_count, b.top_hp, b.side], "unit %d" % i)
+			assert_eq([a.xp, a.shape], [b.xp, b.shape], "unit %d XP and shape" % i)
 	assert_eq(loaded.commander.type, original.commander.type, "commander type")
 	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
@@ -182,6 +188,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
 	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
 	assert_eq(loaded.commander.upgrades.levels, original.commander.upgrades.levels, "upgrades")
+	assert_eq(loaded.commander.upgrades.weapons, original.commander.upgrades.weapons, "magic weapons")
 	assert_eq(loaded.progress.paid_days_left, original.progress.paid_days_left, "paid days")
 	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
 		"passives and times found")
@@ -457,12 +464,12 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var saved := {
 		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng"],
 		"Army": ["stacks", "champions"],
-		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
+		"StackState": ["type", "count", "top_hp", "xp", "shape"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
 			"upgrades", "passives", "skills", "hero_ranks"],
 		"HeroRanks": ["xp"],
 		"GearState": ["owned", "equipped"],
-		"UpgradeState": ["levels"],
+		"UpgradeState": ["levels", "weapons"],
 		"PassiveState": ["found"],
 		"SkillState": ["learned"],
 		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
@@ -477,7 +484,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var not_saved := {
 		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
 		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
-			"has_split", "split_from", "whole_start_count", "turns_taken", "born", "auras", "unraised_type", # traits and raised stats: battle only
+			"has_split", "split_from", "whole_start_count", "turns_taken", "born", "auras", "unraised_type", "weapon_element", "weapon_level", # traits and raised stats: battle only
 			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
