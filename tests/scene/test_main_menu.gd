@@ -344,7 +344,7 @@ func test_cards_screen_lists_the_collection() -> void:
 		assert_eq(entry["cost"], data.cost)
 	assert_eq(total, 20)
 	assert_eq(hud.cards_screen.rows.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_label.text, "20 spells. You draw 5 each turn in battle.")
+	assert_eq(hud.cards_screen.summary_label.text, "20 ability cards. You draw 5 each turn in battle.")
 	var jinx := hud.cards_screen.rows.get_node("Row_jinx")
 	assert_eq((jinx.find_child("Count", true, false) as Label).text, "5×")
 	assert_eq((jinx.find_child("Name", true, false) as Label).text, "Jinx")
@@ -369,7 +369,7 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 			break
 	assert_true(collection.unequip(first_jinx))
 	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_label.text, "20 spells. You draw 5 each turn in battle.")
+	assert_eq(view.hud.cards_screen.summary_label.text, "20 ability cards. You draw 5 each turn in battle.")
 	var soothe := view.hud.cards_screen.rows.get_node("Row_soothe")
 	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6×")
 	var jinx := view.hud.cards_screen.rows.get_node("Row_jinx")

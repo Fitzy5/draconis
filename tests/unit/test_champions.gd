@@ -118,7 +118,7 @@ func _snapshot(battle: BattleState) -> String:
 	var deck := battle.deck
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.is_battle_over, battle.event_log.size(),
 		battle.rng.get_state(), battle.timeline.now, battle.cycle, battle.get_cycle_waiting(),
-		deck.draw_pile, deck.hand, deck.discard_pile, deck.energy]
+		deck.draw_pile, deck.hand, deck.discard_pile, deck.mana]
 	for id: int in battle.stacks:
 		parts.append([id, battle.stacks[id].get_total_hp(), battle.stacks[id].statuses.get_effects().size(),
 			battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
@@ -309,19 +309,19 @@ func test_a_champion_plays_a_card_as_its_action_with_its_own_mag():
 		var battle := _battle(collection, [_champion(row[0]), _made(&"men", HERO)], [_made(&"foe", ENEMY)])
 		battle.commander.spell_power = 9 # must not matter
 		_run_to(battle, 2)
-		var energy := battle.deck.energy
+		var mana := battle.deck.mana
 		var hand := battle.deck.hand.duplicate()
 		var cycle := battle.cycle
 		var events := _play(battle, 2, 1, 4)
 		assert_eq(events[0], {"type": &"card_played", "unit_id": 2, "instance_id": 1, "card_id": &"fire_bolt", "cost": 0,
-			"energy": energy, "target_id": 4, "target_tile": NO_TILE})
+			"mana": mana, "target_id": 4, "target_tile": NO_TILE})
 		assert_eq([events[1]["type"], events[1]["unit_id"], events[1]["amount"]], [&"damaged", 4, row[1]], str(row[0]))
 		assert_eq(battle.stacks[4].get_total_hp(), 100 - row[1])
 		var ended := _of_type(events, BattleState.EVENT_TURN_ENDED)
 		assert_eq(ended.size(), 1, "one turn")
 		assert_eq(ended[0]["unit_id"], 2)
 		if battle.cycle == cycle:
-			assert_eq([battle.deck.energy, battle.deck.hand], [energy, hand], "no energy, no card of the commander")
+			assert_eq([battle.deck.mana, battle.deck.hand], [mana, hand], "no mana, no card of the commander")
 		assert_eq(battle.deck.total_cards(), 2)
 
 

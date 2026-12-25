@@ -1,6 +1,6 @@
 class_name CardFace
 extends PanelContainer
-## The one look of a card outside battle (M20-T5): its picture (CardArt), the energy cost in gold, the name and, under
+## The one look of a card outside battle (M20-T5): its picture (CardArt), the mana cost in gold, the name and, under
 ## them, the rules text. The Spells screen, the army panel's card list and the champions' slots all use it. It also holds the
 ## drag data of a card, so a card dragged out of any panel can be dropped on any other.
 

@@ -45,12 +45,12 @@ func refresh() -> void:
 	_clear(rows)
 	_clear(hero_rows)
 	var entries := describe_pool(game.collection, content, game.commander.skills)
-	summary_label.text = "%d spells. You draw %d each turn in battle." % [
+	summary_label.text = "%d ability cards. You draw %d each turn in battle." % [
 		game.collection.get_equipped_ids().size(), game.commander.get_hand_size(content.rules)]
 	for entry in entries:
 		rows.add_child(_make_row(entry))
 	hero_note.text = "No heroes yet." if heroes.is_empty() \
-		else "Heroes cast these on their own turns, without energy."
+		else "Heroes use these on their own turns, without mana."
 	for hero in heroes:
 		hero_rows.add_child(_make_hero(hero))
 
@@ -150,7 +150,7 @@ func _make_row(entry: Dictionary) -> Control:
 		var button := _button("Equip", "Equip on the %s" % hero.type.display_name, equip.bind(selected, copy))
 		button.disabled = not _can_equip(selected, copy)
 		if button.disabled:
-			button.tooltip_text = "Both slots are full: drag the spell onto one to swap"
+			button.tooltip_text = "Both slots are full: drag the card onto one to swap"
 		row.head.add_child(button)
 	row.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	row.set_drag_forwarding(

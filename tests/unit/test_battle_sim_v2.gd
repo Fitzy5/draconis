@@ -89,8 +89,8 @@ class BattleWatcher:
 				if covered.has(tile):
 					problems.append("%s: units %d and %d share %s" % [where, covered[tile], id, tile])
 				covered[tile] = id
-		if battle.deck != null and (battle.deck.energy < 0 or battle.deck.total_cards() != battle.deck.size()):
-			problems.append("%s: energy %d, %d of %d cards" % [where, battle.deck.energy, battle.deck.total_cards(),
+		if battle.deck != null and (battle.deck.mana < 0 or battle.deck.total_cards() != battle.deck.size()):
+			problems.append("%s: mana %d, %d of %d cards" % [where, battle.deck.mana, battle.deck.total_cards(),
 				battle.deck.size()])
 
 

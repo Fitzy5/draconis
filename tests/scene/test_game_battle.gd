@@ -97,7 +97,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	var button := hand.get_card_button(_card(&"fire_bolt"))
 	assert_eq((button.get_node("Rows/Picture/Badge/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
-	assert_string_contains(_view.energy_panel.energy_label.text, "Energy %d / " % _state.deck.energy)
+	assert_string_contains(_view.mana_panel.mana_label.text, "Mana %d / " % _state.deck.mana)
 	await wait_seconds(1.0)
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
@@ -119,25 +119,25 @@ func test_one_card_a_turn_from_a_hand_of_five() -> void:
 		false, _content.rules.commander_start_hand_size)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
-	var panel := _view.energy_panel
+	var panel := _view.mana_panel
 	for i in 20:
 		if _state.deck.hand.any(func(id: int) -> bool: return _state.deck.get_card(id).id == &"quick_draw"):
 			break
 		assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 		await _pass_to_commander()
 	assert_eq(hand.get_shown_ids().size(), 5)
-	assert_eq(panel.spell_label.text, "Can cast 1 spell")
+	assert_eq(panel.spell_label.text, "Can use 1 ability card")
 	hand.press_card(_card(&"quick_draw"))
 	await wait_process_frames(2)
 	assert_eq(hand.get_shown_ids().size(), 4, "the other cards stay in sight")
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
 	assert_true(left.disabled)
-	assert_string_contains(left.tooltip_text, "already cast a spell this turn")
-	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +2 energy", "5, and 2 from Quick Draw")
+	assert_string_contains(left.tooltip_text, "already used an ability card this turn")
+	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +2 mana", "5, and 2 from Quick Draw")
 	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _pass_to_commander()
 	assert_eq(hand.get_shown_ids().size(), 7)
-	assert_eq(panel.spell_label.text, "Can cast 1 spell")
+	assert_eq(panel.spell_label.text, "Can use 1 ability card")
 
 
 func test_an_area_card_shows_its_tiles_and_plays_on_the_clicked_tile() -> void:

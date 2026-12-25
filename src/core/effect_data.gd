@@ -1,7 +1,7 @@
 class_name EffectData
 extends Resource
 ## What a card or a unit ability does: one effect, its target and numbers, and the arenas it may be
-## used in. Base class of CardData (adds the energy cost) and AbilityData (an action a unit takes on
+## used in. Base class of CardData (adds the mana cost) and AbilityData (an action a unit takes on
 ## its turn). Read-only at runtime. BattleCards applies it.
 ## Format documented in data/README.md.
 ## One definition = one effect [PLACEHOLDER].

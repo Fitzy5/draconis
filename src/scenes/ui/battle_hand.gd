@@ -1,7 +1,7 @@
 class_name BattleHand
 extends Control
 ## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7). The card under
-## the mouse, or the one being aimed, lifts and grows to show its text. EnergyPanel shows the energy.
+## the mouse, or the one being aimed, lifts and grows to show its text. ManaPanel shows the mana.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
@@ -104,13 +104,13 @@ func unplayable_reason(instance_id: int) -> String:
 	var state := view.state
 	var locked := state.check_card_turn()
 	if locked == ActionResult.ERR_CARD_LIMIT:
-		return "already cast a spell this turn"
+		return "already used an ability card this turn"
 	if locked == ActionResult.ERR_NO_ACTIONS:
 		return "no actions left"
 	if locked != ActionResult.ERR_NONE or view.is_ai_turn():
 		return "only on the commander's turn"
 	if not state.deck.can_afford(instance_id):
-		return "not enough energy"
+		return "not enough mana"
 	var card := state.deck.get_card(instance_id)
 	if not card.is_allowed_in(state.arena):
 		return "not allowed here"

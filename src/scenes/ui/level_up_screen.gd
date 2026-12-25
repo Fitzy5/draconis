@@ -34,7 +34,7 @@ func get_card_button(card_id: StringName) -> Button:
 
 ## "+20 HP, +1 Knowledge": what reaching `level` added (4b.4.11).
 static func describe_gains(level: int, rules: RulesConfig) -> String:
-	var skill := "+%d Spell Power" % rules.spell_power_per_odd_level if level % 2 == 1 \
+	var skill := "+%d Ability Power" % rules.spell_power_per_odd_level if level % 2 == 1 \
 		else "+%d Knowledge" % rules.knowledge_per_even_level
 	return "+%d HP, %s" % [rules.commander_hp_per_level, skill]
 
@@ -93,4 +93,4 @@ func _make_card(card_id: StringName) -> Button:
 
 ## The line under an ability's name. It says nothing about the tree it comes from.
 static func _describe_kind(skill: SkillData) -> String:
-	return "New spell, %d copies" % skill.card_copies if skill.card_id != &"" else "Permanent ability"
+	return "New ability card, %d copies" % skill.card_copies if skill.card_id != &"" else "Permanent ability"

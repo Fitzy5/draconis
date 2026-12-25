@@ -6,7 +6,7 @@
 [node name="CardsScreen" instance=ExtResource("1_panel")]
 custom_minimum_size = Vector2(960, 560)
 script = ExtResource("2_cards")
-title = "Spells"
+title = "Ability cards"
 panel_id = &"cards"
 
 [node name="Sections" type="HBoxContainer" parent="VBox/Body" index="0"]

@@ -58,7 +58,7 @@ const MAX_DAYS := 90 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
 const PROBES_PER_BATTLE := 2
-## Spells for the heroes' slots, from best to worst. A hero pays no energy, but the spell comes back after as many cycles as
+## Spells for the heroes' slots, from best to worst. A hero pays no mana, but the spell comes back after as many cycles as
 ## it costs.
 const SLOT_RANK: Array[StringName] = [&"war_song", &"healing_rain", &"shield_chant", &"terror", &"ruin", &"firestorm",
 	&"rain_of_arrows", &"chain_lightning", &"war_fury", &"battle_hymn", &"dread", &"stone_skin", &"greater_mend",

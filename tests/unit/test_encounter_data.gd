@@ -44,7 +44,7 @@ const PASSIVES: Dictionary[StringName, Array] = {
 	&"healing_hands": [&"common", 1, {&"healing_pct": 20}],
 	&"wide_front": [&"rare", 1, {&"stack_places": 1}],
 	&"quick_mind": [&"rare", 1, {&"hand_size": 1}],
-	&"deep_focus": [&"rare", 1, {&"start_energy": 1}],
+	&"deep_focus": [&"rare", 1, {&"start_mana": 1}],
 	&"swift_heroes": [&"rare", 1, {&"hero_mov": 1, &"hero_ini": 1}],
 }
 

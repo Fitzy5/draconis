@@ -299,15 +299,15 @@ func _refresh_spells() -> void:
 		if lent > 0:
 			spell_note.text += ", %d with heroes" % lent
 		if not game.army.champions.is_empty():
-			spell_note.text += ". Pick a hero above to give them spells."
+			spell_note.text += ". Pick a hero above to give them cards."
 	else:
 		var slotted := cards.get_slotted(selected)
 		var slot_count := content.rules.champion_card_slots
 		has_room = slotted.size() < slot_count
 		for index in slot_count:
 			spell_slots.add_child(_make_spell_slot(index, slotted[index] if index < slotted.size() else -1))
-		spell_note.text = "The commander's spells" if has_room \
-			else "The commander's spells. Drag one onto a slot to swap."
+		spell_note.text = "The commander's ability cards" if has_room \
+			else "The commander's ability cards. Drag one onto a slot to swap."
 	for card_id in free:
 		spell_list.add_child(_make_spell(card_id, hero != null, has_room))
 

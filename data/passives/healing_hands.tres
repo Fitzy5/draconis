@@ -6,7 +6,7 @@
 script = ExtResource("1_passive")
 id = &"healing_hands"
 display_name = "Healing Hands"
-description = "Healing spells and abilities heal 20% more"
+description = "Healing abilities heal 20% more"
 rarity = &"common"
 max_times = 1
 effects = Dictionary[StringName, int]({
