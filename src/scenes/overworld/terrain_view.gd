@@ -10,7 +10,7 @@ extends Node3D
 const GROUND := 0.1 ## Height of every walkable tile.
 const BED_DEPTH := 0.3 ## How far a river bed lies below GROUND at most.
 const WATER_LEVEL := 0.0
-const MARGIN := 10 ## Tiles drawn past the map edge, copying the edge tile.
+const MARGIN := 5 ## Tiles drawn past the map edge, copying the edge tile.
 const EDGE_FADE := 3.0 ## The outer tiles of the margin sink to meet WorldLight's land.
 const EDGE_HEIGHT := -0.3
 const STEPS := 3 ## Mesh quads along one side of a tile.

@@ -504,6 +504,10 @@ true when the map is edited:
 - **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 4 to 5 days of 30
   stamina on each route.
 
+- **Mountains are walls, not filler** (camilo, 2026-12-25: less land that cannot be walked on). Keep them two tiles thick
+  around the guards' passes, between bends of the road that would become shortcuts, and as a thin uneven rim at the map's
+  edge. Everything else is open: 78% of the map.
+
 Guard armies are sized from simulated runs (BattleAI on both sides, buying troops on trips home, no gear). Power is
 `PowerRating`; "own" is the average army power on arriving there, with the losses of the fights before it. All [PLACEHOLDER].
 
