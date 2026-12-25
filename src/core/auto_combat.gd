@@ -2,7 +2,7 @@ class_name AutoCombat
 extends RefCounted
 ## Settles a battle from army power instead of playing it (ROADMAP 4b.4.9). Stateless.
 ##   r      = player_power / enemy_power
-##   p_win  = r^e / (r^e + 1)            (e = auto_win_exponent, 2)
+##   p_win  = r^e / (r^e + 1)            (e = auto_win_exponent)
 ##   winner = Rng.chance(p_win)
 ##   winner loses clamp(auto_loss_scale * (loser / winner)^auto_loss_exponent, auto_loss_min, auto_loss_max)
 ##   of its total HP, spread over its stacks in proportion to their power, whole creatures removed; the
