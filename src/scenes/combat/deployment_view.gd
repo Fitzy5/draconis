@@ -61,6 +61,7 @@ func _ready() -> void:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop_marker.material_override = material
+	WorldFilter.draw_over(_drop_marker)
 	_drop_marker.hide()
 	add_child(_drop_marker)
 	army_panel.unit_pressed.connect(press_unit)
