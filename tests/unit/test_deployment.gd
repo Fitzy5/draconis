@@ -104,9 +104,14 @@ func _road_to(entry: Dictionary) -> float:
 
 
 func test_guards_are_sized_and_get_harder_along_the_road() -> void:
-	# From the guard nearest the start to the farthest by walking cost, all against the same army.
+	# From the guard nearest the start to the farthest by walking cost, all against the same army: about what a run has at
+	# the last stretch (docs/balance.md).
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
+	_game.commander.level = 7
+	for type_id: StringName in [&"swordsman", &"bowman"]:
+		for path: UpgradePathData in _content.upgrades.get_all():
+			_game.commander.upgrades.set_level(type_id, path, 3)
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
@@ -127,6 +132,9 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:
+	# After the Green Fields: level 3, and the first gold spent on recruits.
+	_game.commander.level = 3
+	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 10, _content.rules)
 	var layout := DungeonData.load_file(DUNGEON_PATH)
 	assert_true(layout.is_valid())
 	var last := _content.rules.threat_weak_below

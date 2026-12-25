@@ -6,10 +6,10 @@
 script = ExtResource("1_encounter")
 id = &"thing_in_the_reeds"
 title = "The thing in the reeds"
-text = "Goblins feed a family of hydras with whoever crosses the marsh. Today it is a travelling cook."
+text = "Goblins feed a hydra with whoever crosses the marsh. Today it is a travelling cook."
 closing_text = "The cook makes soup of it. Everybody feels different afterwards."
 stars = 3
 army = Dictionary[StringName, int]({
-&"hydra": 2,
-&"goblin": 24
+&"hydra": 1,
+&"goblin": 34
 })
