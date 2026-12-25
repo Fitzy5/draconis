@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/canoe.glb"
+position = Vector3(-0.45, 0, -0.35)
+turn = Vector3(0, 60, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/props/barrel.gltf"
+position = Vector3(0.55, 0, -0.3)
+scale = Vector3(1.5, 1.5, 1.5)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/net.tscn"
+position = Vector3(0.55, 0, 0.4)
+turn = Vector3(0, 20, 0)
+scale = Vector3(0.6, 0.6, 0.6)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/characters/Rogue.glb"
+animation = &"Idle_B"
+position = Vector3(-0.05, 0, 0.3)
+turn = Vector3(0, -20, 0)
+scale = Vector3(0.36, 0.36, 0.36)
+tint = Color(1, 0.93, 0.8, 1)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.8, 0, 0.4)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[resource]
+script = ExtResource("1")
+id = &"fishing_spot"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(1.9, 1.6)
+ground_color = &"grass_tuft"

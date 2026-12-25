@@ -86,6 +86,19 @@ func test_a_touch_or_a_full_meter_starts_the_battle_and_guards_stay():
 	assert_true(world.is_caught_by(guard))
 
 
+func test_a_chase_into_a_pass_ends_at_the_guard():
+	var game := _game()
+	var world := game.overworld
+	var guard := _group(game, 12.5, {&"skeleton": 40}, {"guard": "g1"})
+	var chaser := _group(game, 9.4, {&"wolf": 5}, {}, 5.6)
+	world.place_party_at(Vector2(10.95, 4.5)) # the next step enters the pass, and the chaser is nearer than the guard
+	world.put_group(chaser, Vector2(10.95, 5.6), EnemyMarch.Mode.CHASING)
+	var result := game.move_party(Vector2(20.5, 4.5), content)
+	assert_eq(result.events[-1]["type"], OverworldState.EVENT_ENEMY_ZONE_ENTERED)
+	assert_eq(result.events[-1]["object_id"], guard, "the guard's battle is fought first, or the party would stand past it")
+	assert_lt(world.party_pos.distance_to(world.get_object_pos(chaser)), content.rules.enemy_zone_radius, "the chaser is there too")
+
+
 func test_end_day_finishes_the_chase_and_gives_new_points():
 	var game := _game()
 	var world := game.overworld

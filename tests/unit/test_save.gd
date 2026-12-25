@@ -793,10 +793,10 @@ func test_restore_object_keeps_the_id_and_checks_it() -> void:
 	var world := game.overworld
 	var free_tile := world.get_party_tile() + Vector2i(0, -1)
 	assert_true(world.is_passable(free_tile) and world.get_object_at(free_tile) == -1, "test tile is free")
-	assert_true(world.restore_object(77, Ids.OBJECT_TOWN, free_tile))
-	assert_eq(world.get_object_at(free_tile), 77)
-	assert_false(world.restore_object(77, Ids.OBJECT_TOWN, world.get_party_tile()))
-	assert_push_error("object id 77 is below 1 or taken")
+	assert_true(world.restore_object(777, Ids.OBJECT_TOWN, free_tile))
+	assert_eq(world.get_object_at(free_tile), 777)
+	assert_false(world.restore_object(777, Ids.OBJECT_TOWN, world.get_party_tile()))
+	assert_push_error("object id 777 is below 1 or taken")
 	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.get_party_tile()))
 	assert_push_error("object id 0 is below 1 or taken")
 

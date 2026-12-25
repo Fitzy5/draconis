@@ -360,8 +360,9 @@ func _walk(path: PackedVector2Array, target_id: int, party: EnemyMarch.Party, ev
 
 
 ## The group a battle starts with where everybody stands now: one that has seen the party (full meter) or whose zone the
-## party is in. The clicked one comes first, then the nearest. `inside`: groups whose zone the party has been in since
-## the walk began; they count only once they chase it. Groups it has left are taken out.
+## party is in. A guard whose pass the party walks into comes first, so that a chase does not carry it past the guard, then
+## the clicked one, then the nearest. `inside`: groups whose zone the party has been in since the walk began; they count only
+## once they chase it. Groups it has left are taken out.
 func _find_battle(target_id: int, inside: Array[int] = []) -> Dictionary:
 	var best := {"object_id": -1, "cause": &""}
 	var best_distance := INF
@@ -377,6 +378,8 @@ func _find_battle(target_id: int, inside: Array[int] = []) -> Dictionary:
 		elif march.meter.is_full():
 			cause = CAUSE_SEEN
 		var distance := -1.0 if object_id == target_id else march.pos.distance_to(party_pos)
+		if march.is_guard and cause == CAUSE_ZONE:
+			distance = -2.0
 		if cause != &"" and distance < best_distance:
 			best = {"object_id": object_id, "cause": cause}
 			best_distance = distance

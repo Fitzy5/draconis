@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the land of the bigger map (M28-T6, ROADMAP 4j.3) and writes data/maps/overworld_03.json.
+"""Draws the bigger map (M28-T6, M28-T10, ROADMAP 4j.3) and writes data/maps/overworld_03.json.
 
     python3 tools/make_overworld.py                      write the map
     python3 tools/make_overworld.py --check              only check the file that is there against the plan below
@@ -11,14 +11,17 @@ file by hand. The script stops without writing when a rule of data/README.md ("T
 Everything here is in tiles: x to the east, y to the south, tile (x, y) covers x..x+1, y..y+1. All [PLACEHOLDER].
 """
 import argparse
+import heapq
 import json
 import math
 import random
+import re
 import sys
 from collections import deque
 from pathlib import Path
 
-PATH = Path(__file__).resolve().parent.parent / "data" / "maps" / "overworld_03.json"
+DATA = Path(__file__).resolve().parent.parent / "data"
+PATH = DATA / "maps" / "overworld_03.json"
 WIDTH, HEIGHT = 168, 56
 SEED = 2806
 GRASS, FOREST, SWAMP, WATER, MOUNTAIN, ROAD = "gfswmr"
@@ -28,9 +31,12 @@ BLOCKED = WATER + MOUNTAIN
 MIN_WALKABLE = 0.70
 MAX_BARE = 8  # Bare grass is at most this many tiles wide: no square one tile larger is all grass.
 MIN_CROSSROADS = 3  # In each region.
+MAX_EMPTY = 8  # No walkable point is further than this from a place, group or landmark.
+MIN_ROAMING, MIN_LANDMARKS = 15, 40
 ZONE = 1.5  # RulesConfig.enemy_zone_radius
-OBJECT_RADIUS = 0.6  # RulesConfig.object_radius
-GROUP_CLEARANCE = 7.5  # A crossroads this close to a guard has no room for a group of its own (M28-T10).
+GROUP_CLEARANCE = 7.5  # A crossroads this close to a guard has no room for a group of its own.
+GROUP_SPACING = 6  # Between the homes of two groups, so that the party does not wake both at once.
+ROAD_SPACING = 2.2  # From a roaming group to the middle of a road tile: its zone does not close the road.
 
 REGIONS = [("1", "green_fields", "Green Fields"), ("2", "old_forest", "Old Forest"), ("3", "river_marsh", "River Marsh"),
            ("4", "ash_mountains", "Ash Mountains"), ("5", "red_lands", "Red Lands")]
@@ -92,7 +98,7 @@ ROADS = [
     ["gallows_cross", "161,19", "164,20"],
     ["burnt_cross", "140,20", "133,21"],
 ]
-# The road ends for places that come later (M28-T9, M28-T10): name in 4j.4 -> tile. Kept free of woods and water.
+# The road ends where the places stand: name in 4j.4 -> tile. Kept free of woods and water.
 PLACE_SITES = {
     "green_fields": {"Old Crypt": (43, 20), "Millbrook mill cellar": (33, 48), "Bandit camp": (28, 8)},
     "old_forest": {"The hollow tower": (71, 5), "Oakwarden ruin": (79, 23), "Wolf cave": (55, 5)},
@@ -140,6 +146,11 @@ def guard(name, army, tier=1, figures=None, stretch=0):
     return entry
 
 
+def group(x, y, army):
+    return {"type": "enemy_group", "pos": (x, y), "enemies": list(army), "army": army}
+
+
+# Append at the end: tests and older saves count on the order.
 OBJECTS = [
     {"type": "town", "pos": (7.5, 33.4)},
     encounter(19.6, 26.4, "wolves_at_the_farm"),
@@ -190,6 +201,90 @@ OBJECTS = [
      "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}},
     entrance(33.5, 48.4, "millbrook_cellar"),
     entrance(28.5, 8.4, "bandit_camp"),
+    entrance(71.5, 5.4, "hollow_tower"),
+    entrance(79.5, 23.4, "oakwarden_ruin"),
+    entrance(55.5, 5.4, "wolf_cave"),
+    entrance(68.5, 51.4, "sunken_town"),
+    entrance(51.5, 50.4, "stilt_village"),
+    entrance(80.5, 50.4, "drowned_chapel"),
+    entrance(113.5, 47.4, "miners_camp"),
+    entrance(98.5, 5.4, "watchtower"),
+    entrance(133.5, 21.4, "burnt_town"),
+    entrance(135.5, 33.4, "red_outpost"),
+    entrance(160.5, 52.4, "broken_abbey"),
+]
+# A group on every crossroads but the one next to the base. Power about 700 in the Green Fields, 1,300 to 1,700 from the
+# fork to the passes, 2,200 to 2,500 in the mountains, 3,200 to 3,500 in the Red Lands: about half of a region's guard.
+CROSSROADS_GROUPS = {
+    "ford_cross": {"goblin": 9, "wolf": 3}, "north_cross": {"skeleton": 12}, "mill_cross": {"goblin": 14},
+    "fork": {"swordsman": 10, "bowman": 8},
+    "nest_cross": {"skirmisher": 10, "bowman": 10}, "oak_cross": {"cultist": 16, "skeleton": 10},
+    "ruin_cross": {"swordsman": 12, "bowman": 12},
+    "stilt_cross": {"cultist": 14, "goblin": 12}, "ferry_cross": {"storm_shaman": 6, "goblin": 18},
+    "chapel_cross": {"swordsman": 10, "storm_shaman": 8},
+    "tower_cross": {"goblin": 30, "wolf": 8}, "mine_cross": {"goblin": 28, "storm_shaman": 8},
+    "cinder_cross": {"swordsman": 18, "battle_mage": 8}, "gate_cross": {"swordsman": 20, "bowman": 16},
+    "outpost_cross": {"swordsman": 24, "bowman": 22}, "abbey_cross": {"swordsman": 24, "battle_mage": 14},
+    "gallows_cross": {"griffin": 7, "skirmisher": 18}, "burnt_cross": {"swordsman": 26, "storm_shaman": 14},
+}
+NO_GROUP = ["camp_cross"]
+# Groups beside the roads and near the places, a little weaker than those on the crossroads.
+ROAMING = [
+    group(31.5, 16.4, {"goblin": 11}),
+    group(19.5, 52.4, {"wolf": 6}),
+    group(12.5, 5.5, {"skeleton": 9}),
+    group(51.5, 8.5, {"wolf": 13}),
+    group(59.5, 19.5, {"cave_bear": 4, "wolf": 2}),
+    group(75.5, 21.5, {"skirmisher": 9, "bowman": 9}),
+    group(56.5, 46.6, {"cultist": 21}),
+    group(70.5, 48.5, {"hydra": 1, "goblin": 7}),
+    group(83.5, 49.5, {"skeleton": 14, "storm_shaman": 4}),
+    group(93.5, 25.5, {"wolf": 20}),
+    group(117.5, 46.5, {"goblin": 24, "cave_bear": 3}),
+    group(115.5, 8.5, {"griffin": 6}),
+    group(138.5, 47.0, {"skeleton": 34, "battle_mage": 8}),
+    group(163.5, 48.5, {"hydra": 2, "cultist": 20}),
+    group(136.5, 25.5, {"swordsman": 24, "acolyte": 12}),
+    group(135.8, 9.6, {"griffin": 6, "bowman": 20}),
+]
+OBJECTS += [group(*(c + 0.5 for c in CROSSROADS[name]), army) for name, army in CROSSROADS_GROUPS.items()] + ROAMING
+OBJECTS += [
+    landmark(6.5, 48.5, "windmill", "Miller's Hill", "The sails turn all night. Nobody has asked the miller why."),
+    landmark(4.5, 12.5, "graves", "The old graveyard", "The newest stone has no name yet, and the hole is still open."),
+    landmark(5.5, 5.5, "old_camp", "A cold camp", "The ashes are a week old. The boots by the fire are not."),
+    landmark(6.5, 38.5, "fishing_spot", "The quiet pond",
+             "He has sat here since morning. The bucket is empty, and he is content."),
+    landmark(16.5, 36.5, "farm", "Lantern field", "The Company's own pumpkins. Nobody in the Company admits to liking pumpkin."),
+    landmark(40.6, 5.0, "fishing_spot", "Heron water", "Two fishermen share the bank and have not spoken in nine years."),
+    landmark(44.5, 40.5, "supply_carts", "A stopped wagon train",
+             "Red paint on the wheels. The horses were worth more than the load."),
+    landmark(40.5, 51.4, "old_walls", "The first watchtower", "It guarded a border that has moved three times since."),
+    landmark(32.5, 21.5, "wayside_well", "The coin well", "Every traveller throws one in. The bottom is clean."),
+    landmark(35.0, 42.5, "woodcutters", "The hedge cutters", "The hedge grows faster than they do. They are paid by the day."),
+    landmark(57.2, 28.2, "woodcutters", "The last woodcutters",
+             "They cut only what has fallen. The Oakwardens count the stumps."),
+    landmark(74.5, 28.5, "graves", "Graves under the pines",
+             "Oakwarden graves have no stones, so these belong to somebody else."),
+    landmark(84.5, 20.5, "old_walls", "A wall in the wood", "The trees have been taking it apart for a hundred years, politely."),
+    landmark(51.5, 35.5, "wayside_well", "The last dry ground",
+             "The sign points into the marsh. Somebody has scratched out the distance."),
+    landmark(75.5, 35.8, "fishing_spot", "The eel catcher", "The eels fetch a good price in Veyra, or they did a month ago."),
+    landmark(91.6, 4.5, "old_camp", "Smugglers' hollow", "Empty crates, and a list of guards who can be paid."),
+    landmark(96.8, 48.0, "mining_village", "Lower Cinder", "The shaft is shut. The tavern is not."),
+    landmark(102.5, 52.5, "old_camp", "The prospector's tent", "He left a note: back by noon. It does not say which day."),
+    landmark(124.5, 7.5, "old_walls", "The broken customs house", "The scales still stand. Something has eaten the ledger."),
+    landmark(123.5, 19.8, "fishing_spot", "The warm lake", "The water steams in winter. Nothing in it is worth cooking."),
+    landmark(107.4, 22.2, "graves", "Miners' rest", "The names are on the lamps, and the lamps are lit every evening."),
+    landmark(123.5, 52.5, "woodcutters", "Pit prop yard", "Every beam holds up a mountain, says the foreman, and spits."),
+    landmark(113.5, 28.0, "supply_carts", "Carts from the south", "The harness is cut. They left in a hurry, and on foot."),
+    landmark(165.6, 35.2, "old_walls", "The hermit's wall", "He moved out when the soldiers moved in."),
+    landmark(152.5, 49.5, "burnt_farm", "Hallam's farm", "Somebody has come back to water the one field that did not burn."),
+    landmark(147.4, 4.4, "wayside_well", "The pilgrims' well", "The last water before the city, sold by the cup."),
+    landmark(163.5, 4.5, "red_banners", "Banners under the wall", "The wind has torn them to the length of a flag of truce."),
+    landmark(138.2, 3.4, "old_camp", "A camp of the city guard", "They wait for an order from a lord who is gone."),
+    landmark(142.5, 31.8, "supply_carts", "Tax carts",
+             "Three carts of grain, and nobody in sight who is thin enough to need it."),
+    landmark(141.5, 17.8, "graves", "The gallows field", "The Red Lands bury their judges and their thieves side by side."),
 ]
 PARTY_START = (5.5, 34.5)
 # Free ground around each kind of object, in tiles from its centre.
@@ -511,10 +606,78 @@ def check(land, regions):
     for shut in "23":
         if castle not in _flood(land, [], regions, shut):
             problems.append(f"no way to the castle with region {shut} shut")
-    # Not a rule yet: M28-T10 fills these.
-    empty = [t for t in everything if min(math.dist(centre(t), e["pos"]) for e in OBJECTS) > 8]
-    print(f"{len(empty) / len(everything):.0%} of the walkable land is more than 8 from anything (M28-T10 fills it)")
+    empty = [t for t in everything if min(math.dist(centre(t), e["pos"]) for e in OBJECTS) > MAX_EMPTY]
+    if empty:
+        problems.append(f"{len(empty)} tiles are more than {MAX_EMPTY} from anything, such as {sorted(empty)[::40]}")
+    return problems + check_groups(land)
+
+
+def check_groups(land):
+    """Problems of what stands on the crossroads and roams beside the roads."""
+    problems = []
+    landmarks = [e for e in OBJECTS if e["type"] == "landmark"]
+    entrances = [e["pos"] for e in OBJECTS if e["type"] == "dungeon_entrance"]
+    print(f"{len(entrances)} places, {len(CROSSROADS_GROUPS)} groups at crossroads, {len(ROAMING)} roaming, "
+          f"{len(landmarks)} landmarks")
+    for sites in PLACE_SITES.values():
+        for name, tile in sites.items():
+            if tile not in map(tile_of, entrances):
+                problems.append(f"{name} has no entrance")
+    if set(CROSSROADS_GROUPS) | set(NO_GROUP) != set(CROSSROADS):
+        problems.append(f"crossroads without a group: {set(CROSSROADS) - set(CROSSROADS_GROUPS) - set(NO_GROUP)}")
+    if len(ROAMING) < MIN_ROAMING or len(landmarks) < MIN_LANDMARKS:
+        problems.append("too few roaming groups or landmarks")
+    if len({e["name"] for e in landmarks}) < len(landmarks):
+        problems.append("two landmarks share a name")
+    groups = [e for e in OBJECTS if e["type"] == "enemy_group"]
+    for i, one in enumerate(groups):
+        for other in groups[:i]:
+            if math.dist(one["pos"], other["pos"]) < GROUP_SPACING:
+                problems.append(f"the groups at {one['pos']} and {other['pos']} stand too close")
+    road = [centre(tile) for tile in tiles() if land[tile] == ROAD]
+    town = next(e["pos"] for e in OBJECTS if e["type"] == "town")
+    guards = [e["pos"] for e in groups if "guard" in e]
+    for entry in groups:
+        if "guard" in entry:
+            continue
+        # Two zones away is where the party, stopped by a guard, could be touched by this group too.
+        targets = [town] + (guards if entry in ROAMING else [])
+        for target in targets:
+            if any(math.dist(centre(tile), target) <= 2 * ZONE for tile in _chase_reach(land, entry)):
+                problems.append(f"the group at {entry['pos']} can chase as far as {target}")
+        if entry in ROAMING and min(math.dist(entry["pos"], point) for point in road) < ROAD_SPACING:
+            problems.append(f"the roaming group at {entry['pos']} stands on the road")
     return problems
+
+
+def _number(path, name):
+    return float(re.search(rf"^{name} = ([\d.]+)", (DATA / path).read_text(), re.M).group(1))
+
+
+def _chase_reach(land, entry):
+    """Tiles a group can chase the party to with a day's movement points (EnemyMarch, ROADMAP 4j.2)."""
+    rules = "rules/default_rules.tres"
+    costs = {letter: float(re.search(rf'&"{name}": ([\d.]+)', (DATA / rules).read_text().split("move_costs", 1)[1]).group(1))
+             for letter, name in LEGEND.items() if letter not in BLOCKED}
+    pivot, clamp = _number(rules, "stamina_mov_pivot"), _number(rules, "stamina_mov_clamp")
+    slowest = min(_number(f"units/{unit}.tres", "mov") for unit in entry["army"])
+    faster = max(-clamp, min(clamp, slowest - pivot))
+    points = _number(rules, "march_points_base") + _number(rules, "march_points_per_mov") * faster
+    leash = _number(rules, "march_home_distance") + 1  # It turns back at the first step beyond.
+    start = tile_of(entry["pos"])
+    spent, todo = {start: 0.0}, [(0.0, start)]
+    while todo:
+        cost, (x, y) = heapq.heappop(todo)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                tile = x + i, y + j
+                if not inside(*tile) or land[tile] in BLOCKED or math.dist(centre(tile), entry["pos"]) > leash:
+                    continue
+                total = cost + math.hypot(i, j) * (costs[land[x, y]] + costs[land[tile]]) / 2
+                if total <= points and total < spent.get(tile, math.inf):
+                    spent[tile] = total
+                    heapq.heappush(todo, (total, tile))
+    return spent
 
 
 def write(land, regions):
