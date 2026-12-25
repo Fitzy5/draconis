@@ -542,7 +542,7 @@ func has_adjacent_enemy(stack: StackState) -> bool:
 	return false
 
 
-## Anchors the unit can move to with its MOV -> cost. Allies can be passed but not ended on; enemies and walls
+## Anchors the unit can move to with its Speed -> cost. Allies can be passed but not ended on; enemies and walls
 ## block, except for flyers. Empty for an unknown or dead unit, once the battle is over, and for the active unit
 ## once it moved or has no action left. For a unit that is not active this is the range it would have on its turn (for previews).
 func get_reachable_anchors(unit_id: int) -> Dictionary[Vector2i, int]:

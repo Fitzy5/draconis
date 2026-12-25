@@ -39,14 +39,6 @@ func _world(rows: Array[String], start := Vector2i.ZERO, stamina := 20, rules: R
 	return world
 
 
-## An army with one stack of 10 per type id, in order (no champions).
-func _army(type_ids: Array[StringName]) -> Army:
-	var army := Army.new()
-	for type_id in type_ids:
-		assert_true(army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 10, _rules))
-	return army
-
-
 func _events_of(result: ActionResult, type: StringName) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for event in result.events:
@@ -214,8 +206,7 @@ func test_add_resource_never_goes_below_zero():
 
 func test_end_day_sets_the_daily_stamina_and_counts_the_day():
 	var world := _world(["g"], Vector2i.ZERO, 7)
-	var army := _army([&"swordsman"] as Array[StringName]) # MOV 4: 20 + 10
-	var result := world.end_day(army, _rules)
+	var result := world.end_day(_rules)
 	assert_true(result.ok)
 	assert_eq(world.stamina, 15.0, "set, not 7 + 15")
 	assert_eq(world.day, 2)
@@ -223,17 +214,8 @@ func test_end_day_sets_the_daily_stamina_and_counts_the_day():
 	assert_eq(started, [{"type": OverworldState.EVENT_DAY_STARTED, "day": 2, "stamina": 15}] as Array[Dictionary])
 	assert_eq(result.events.back()["type"], OverworldState.EVENT_DAY_STARTED, "the new day comes last")
 	world.stamina = 0
-	world.end_day(army, _rules)
+	world.end_day(_rules)
 	assert_eq([world.stamina, world.day], [15.0, 3])
-
-
-func test_the_slowest_stack_sets_the_next_days_stamina():
-	var world := _world(["g"])
-	world.end_day(_army([&"griffin"] as Array[StringName]), _rules)
-	var fast := world.stamina
-	world.end_day(_army([&"griffin", &"skeleton"] as Array[StringName]), _rules)
-	assert_lt(world.stamina, fast, "a slow stack joined")
-	assert_eq(world.stamina, 14.0, "MOV 3: 15 - 1")
 
 
 func test_a_long_trip_finishes_on_the_next_day():
@@ -242,7 +224,7 @@ func test_a_long_trip_finishes_on_the_next_day():
 	assert_true(world.move_party_to(target).ok)
 	assert_almost_eq(world.party_pos.x, 30.5, 0.001, "30 units today")
 	assert_eq(world.move_party_to(target).error, ActionResult.ERR_NOT_ENOUGH_STAMINA)
-	world.end_day(_army([&"swordsman"] as Array[StringName]), _rules)
+	world.end_day(_rules)
 	assert_true(world.move_party_to(target).ok)
 	assert_eq(world.party_pos, target)
 
@@ -251,15 +233,13 @@ func test_end_day_numbers_come_from_rules_data():
 	var rules: RulesConfig = _rules.duplicate()
 	rules.stamina_base = 12
 	var world := _world(["g"], Vector2i.ZERO, 3, rules)
-	world.end_day(_army([&"swordsman", &"bowman", &"acolyte"] as Array[StringName]), rules)
-	assert_eq(world.stamina, 17.0, "12 + 5")
+	world.end_day(rules)
+	assert_eq(world.stamina, 12.0)
 
 
-func test_end_day_rejects_missing_rules_or_army():
+func test_end_day_rejects_missing_rules():
 	var world := _world(["g"], Vector2i.ZERO, 5)
 	var before := _snapshot(world)
-	assert_false(world.end_day(Army.new(), null).ok)
-	assert_push_error("needs an army and a RulesConfig")
-	assert_false(world.end_day(null, _rules).ok)
-	assert_push_error("needs an army and a RulesConfig")
+	assert_false(world.end_day(null).ok)
+	assert_push_error("needs a RulesConfig")
 	assert_eq(_snapshot(world), before, "nothing changed")

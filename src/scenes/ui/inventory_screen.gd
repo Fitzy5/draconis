@@ -30,7 +30,7 @@ const SLOT_ICONS: Dictionary[StringName, String] = {
 	Ids.GEAR_RELIC: "res://art/ui/icons/relic.png",
 }
 const STAT_NAMES: Dictionary[StringName, String] = {
-	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "MOV",
+	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
 	Ids.STAT_SPELL_POWER: "SP", Ids.STAT_KNOWLEDGE: "KN",
 }
 
@@ -199,7 +199,7 @@ func _refresh_equipment() -> void:
 	_clear(slot_box)
 	if hero == null:
 		for stat in Ids.GEAR_COMMANDER_STATS:
-			stats.append("%s %d" % [STAT_NAMES[stat], _commander_value(stat)])
+			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _commander_value(stat)])
 		for slot in Ids.GEAR_SLOTS:
 			slot_box.add_child(_make_gear_slot(slot))
 		equipment_note.text = "A banner helps the whole army."
@@ -207,7 +207,7 @@ func _refresh_equipment() -> void:
 		var type := BaseStats.raise(hero.type, game.commander)
 		stats.append("HP %d / %d" % [hero.get_total_hp(), type.hp])
 		for stat in Ids.GEAR_ARMY_STATS:
-			stats.append("%s %d" % [STAT_NAMES[stat], type.get(stat)])
+			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], type.get(stat)])
 		stats.append("MAG %d" % type.mag)
 		var banner := game.commander.gear.get_equipped(Ids.GEAR_BANNER)
 		equipment_note.text = "Only the commander wears gear." if banner == null \

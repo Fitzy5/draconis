@@ -90,7 +90,7 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		game.overworld.add_resource(resource, map_data.start_resources[resource])
 	if not game._add_starter_army(content):
 		return null
-	game.overworld.stamina = OverworldNav.daily_stamina(game.army, content.rules, game.commander)
+	game.overworld.stamina = OverworldNav.daily_stamina(content.rules, game.commander)
 	game.recruiting.setup(content.units)
 	game.progress.paid_days_left = content.rules.income_days_per_victory
 	for card_id in starter_card_ids:
@@ -260,14 +260,14 @@ func strike_dungeon_group(encounter_id: StringName, layout: DungeonData, content
 
 ## Ends the day (OverworldState.end_day) with the enemy groups' part of it. on_new_day comes after it.
 func end_day(content: Content) -> ActionResult:
-	return overworld.end_day(army, content.rules, commander, get_march_party(content))
+	return overworld.end_day(content.rules, commander, get_march_party(content))
 
 
 ## What the enemy groups on the map see of this army.
 func get_march_party(content: Content) -> EnemyMarch.Party:
 	var party := EnemyMarch.Party.new()
 	party.stealth = army.get_stealth(commander, Ids.ARENA_OVERWORLD, content.rules)
-	party.slowest_mov = army.get_slowest_mov()
+	party.speed = commander.get_speed()
 	party.units = content.units
 	party.rules = content.rules
 	return party

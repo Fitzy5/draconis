@@ -675,7 +675,7 @@ func is_arriving() -> bool:
 func end_day() -> ActionResult:
 	if _arriving:
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	var result := GameManager.game.end_day(GameManager.get_content()) if _is_running_game() else state.end_day(army, rules, commander)
+	var result := GameManager.game.end_day(GameManager.get_content()) if _is_running_game() else state.end_day(rules, commander)
 	if result.ok:
 		mouse_input.clear_preview()
 		_end_group_walks()

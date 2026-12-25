@@ -430,13 +430,3 @@ func test_remove_stack_and_find_stack():
 	assert_null(army.find_stack(&"b"))
 	assert_eq(army.stacks.map(func(s: StackState) -> StringName: return s.type.id), [&"a", &"c"],
 		"others keep their order")
-
-
-func test_slowest_mov():
-	var army := Army.new()
-	assert_eq(army.get_slowest_mov(), -1, "no stacks")
-	army.add_creatures(_type(&"cavalry", 10, Ids.UNIT_KIND_CREATURE, 7), 3, _rules(7))
-	army.add_creatures(_type(&"pikeman", 10, Ids.UNIT_KIND_CREATURE, 4), 3, _rules(7))
-	army.add_creatures(_type(&"archer_unit", 10, Ids.UNIT_KIND_CREATURE, 5), 3, _rules(7))
-	army.add_champion(_type(&"knight", 110, Ids.UNIT_KIND_CHAMPION, 2))
-	assert_eq(army.get_slowest_mov(), 4, "champions do not count")

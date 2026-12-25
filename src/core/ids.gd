@@ -14,7 +14,7 @@ const SIDES: Array[StringName] = [SIDE_HERO, SIDE_ENEMY]
 const STAT_ATK := &"atk" # ATK
 const STAT_DEF := &"def" # DEF
 const STAT_INI := &"ini" # INI: how often a stack acts on the timeline
-const STAT_MOV := &"mov" # MOV
+const STAT_MOV := &"mov" # Speed: tiles per move; the commander's also sets the daily stamina on the map
 const STAT_ATTACK_RANGE := &"attack_range" # range: how many tiles away it can attack (1 = melee)
 const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
 ## Not a stat with a base value: only modifiers use it. Their multipliers are the stack's "+/- % damage" (4b.4.2).
@@ -116,7 +116,7 @@ const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
 const STAT_KNOWLEDGE := &"knowledge" # KN
 const GEAR_COMMANDER_STATS: Array[StringName] = [
-	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_SPELL_POWER, STAT_KNOWLEDGE,
+	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
 # HP as a percentage of one creature's HP: army upgrades raise it (4g).

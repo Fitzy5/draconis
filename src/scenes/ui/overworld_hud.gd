@@ -313,7 +313,7 @@ static func describe_march(march: EnemyMarch, entry: Dictionary, content: Conten
 		lines.append("Guards this place and does not chase")
 	else:
 		var mov := EnemyMarch.slowest_mov(EnemyArmy.ids_from(entry), content.units)
-		lines.append("Movement %s / %s" % [format_stamina(march.get_points(mov, content.rules)),
+		lines.append("Speed %d, can walk %s / %s today" % [mov, format_stamina(march.get_points(mov, content.rules)),
 			format_stamina(EnemyMarch.full_points(mov, content.rules))])
 		match march.mode:
 			EnemyMarch.Mode.CHASING:
@@ -430,7 +430,7 @@ func refresh() -> void:
 	if view == null or view.state == null:
 		return
 	var state := view.state
-	var per_day: int = OverworldNav.daily_stamina(view.army, view.rules, view.commander) if view.rules != null else int(state.stamina)
+	var per_day: int = OverworldNav.daily_stamina(view.rules, view.commander) if view.rules != null else int(state.stamina)
 	stamina_label.text = "Stamina %s / %d" % [format_stamina(state.stamina), per_day]
 	end_day_button.text = "Day %d: End Day" % state.day
 	gold_label.text = "Gold %d" % state.get_resource(Ids.RESOURCE_GOLD)
@@ -459,7 +459,7 @@ func _refresh_commander() -> void:
 	var commander := game.commander
 	commander_portrait.texture = Portraits.load_for(commander.type.portrait)
 	commander_portrait.tooltip_text = commander.type.display_name
-	commander_level_label.text = "Level %d" % commander.level
+	commander_level_label.text = "Level %d   Speed %d" % [commander.level, commander.get_speed()]
 	commander_hp_label.text = "HP %d / %d" % [commander.current_hp, commander.get_max_hp(GameManager.get_content().rules)]
 
 

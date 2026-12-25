@@ -56,16 +56,16 @@ extends Resource
 @export var move_costs: Dictionary[StringName, float] = {}
 @export var object_radius: float = 0.0 ## A click this close to a map object means the object.
 @export var enemy_zone_radius: float = 0.0 ## A path that comes this close to an enemy group stops there.
-@export var stamina_base: int = 0 ## Daily stamina before the horse and the army's speed.
-@export var stamina_horse: int = 0 ## Daily stamina the commander's horse adds.
-@export var stamina_per_mov: int = 0 ## Daily stamina per point of the slowest stack's MOV above the pivot.
-@export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
-@export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
+@export var stamina_base: int = 0 ## Daily stamina of a commander with the normal Speed.
+@export var stamina_normal_speed: int = 0 ## Speed of the commander that neither adds nor removes stamina.
+@export var stamina_per_speed: int = 0 ## Daily stamina per point of the commander's Speed above the normal one.
 
 @export_group("Enemy groups on the move")
-## 4j.2. The slowest MOV of a group counts from stamina_mov_pivot and at most stamina_mov_clamp either way.
+## 4j.2. The slowest Speed of a group counts from march_mov_pivot and at most march_mov_clamp either way.
 @export var march_points_base: float = 0.0 ## Movement points a group has per day; terrain costs them as move_costs says.
-@export var march_points_per_mov: float = 0.0 ## Points per point of the group's slowest MOV above the pivot.
+@export var march_points_per_mov: float = 0.0 ## Points per point of the group's slowest Speed above the pivot.
+@export var march_mov_pivot: int = 0 ## Slowest Speed that neither adds nor removes points.
+@export var march_mov_clamp: int = 0 ## The difference counts at most this much either way.
 @export var march_lose_distance: float = 0.0 ## A chasing group gives up when the party is this far away.
 @export var march_home_distance: float = 0.0 ## And when it is this far from its home.
 
@@ -290,10 +290,10 @@ func validate() -> PackedStringArray:
 		if starter_champion_cards[champion_id].size() > champion_card_slots:
 			problems.append("starter_champion_cards: '%s' has %d cards for champion_card_slots (%d)"
 				% [champion_id, starter_champion_cards[champion_id].size(), champion_card_slots])
-	for field in ["stamina_base"]:
+	for field in ["stamina_base", "stamina_normal_speed", "march_mov_pivot"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:
+	for field in ["stamina_per_speed", "march_mov_clamp"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	for field in ["object_radius", "enemy_zone_radius", "march_lose_distance", "march_home_distance"]:
@@ -315,8 +315,8 @@ func validate() -> PackedStringArray:
 		problems.append("notice_chase_at must be above 0 and at most 1 (got %s)" % notice_chase_at)
 	_check_probability(problems, "notice_fleeing_factor")
 	_check_probability(problems, "strike_guard_share")
-	if march_points_per_mov < 0.0 or march_points_base <= march_points_per_mov * stamina_mov_clamp:
-		problems.append("march_points_base must leave the slowest group some points (got %s and %s per MOV)" % [
+	if march_points_per_mov < 0.0 or march_points_base <= march_points_per_mov * march_mov_clamp:
+		problems.append("march_points_base must leave the slowest group some points (got %s and %s per Speed)" % [
 			march_points_base, march_points_per_mov])
 	if move_costs.is_empty():
 		problems.append("move_costs is empty")

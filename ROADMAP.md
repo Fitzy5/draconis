@@ -693,7 +693,8 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Paths: any-angle search (straight lines in any direction) on a nav grid 2 cells per unit, then smoothed. Objects
   are circles (radius 0.6) the path goes around, except the one clicked.
 - Enemy groups have a 1.5 unit zone: a path that enters it stops there and starts the battle.
-- `daily stamina = 10 base + 5 horse + 1 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
+- `daily stamina = 15 + 3 * (the commander's Speed - 5)`, with gear and passives; the army does not slow it. Speed is the
+  stat called MOV in this file and `mov` in the data: tiles per move in battle.
 - End Day: each creature stack eats 1 food per day [PROPOSAL]; running out costs nothing (4c.5.3).
 
 #### 4b.4.11 Levels

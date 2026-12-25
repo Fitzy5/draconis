@@ -355,7 +355,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_false(StoryMenu.is_open(), "each read once")
 	var game := GameManager.game
 	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
-	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
+	var full_day := OverworldNav.daily_stamina(GameManager.get_content().rules, game.commander)
 	assert_eq(game.collection.size(), 20)
 	assert_eq(game.rng.get_seed(), SEED)
 	var start_tile := game.overworld.get_party_tile()

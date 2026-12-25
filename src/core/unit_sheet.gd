@@ -147,7 +147,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		damage += " each"
 	result.append(_row("Damage", damage))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
-	result.append(_stat_row("Movement", stack, Ids.STAT_MOV))
+	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
 	result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
 		else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 	if type.is_ranged():
@@ -224,6 +224,8 @@ static func _short(stat: StringName) -> String:
 	match stat:
 		Ids.STAT_ATTACK_RANGE:
 			return "Range"
+		Ids.STAT_MOV:
+			return "Speed"
 	return String(stat).to_upper()
 
 

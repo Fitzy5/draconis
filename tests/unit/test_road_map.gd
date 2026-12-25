@@ -174,7 +174,7 @@ func test_no_way_leads_past_a_living_guard() -> void:
 func test_both_routes_lead_on_and_take_ten_to_twelve_days() -> void:
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_RIVER_MARSH), "by the forest alone")
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_OLD_FOREST), "by the marsh alone")
-	var day := OverworldNav.daily_stamina(_game.army, _content.rules)
+	var day := OverworldNav.daily_stamina(_content.rules, _game.commander)
 	var circles := PackedVector2Array()
 	var zones := PackedVector2Array()
 	for object_id: int in _world.objects:
