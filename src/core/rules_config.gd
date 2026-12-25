@@ -88,6 +88,14 @@ extends Resource
 @export var strike_notice_fill: float = 0.0 ## What each hit in a dungeon adds to the meter.
 @export var strike_reach: float = 0.0 ## Meters the sword reaches in a dungeon.
 @export var strike_interval: float = 0.0 ## Seconds between two hits in a dungeon.
+@export var strike_angle: float = 0.0 ## Degrees in front of the player that the sword sweeps.
+@export var strike_stagger: float = 0.0 ## Seconds a hit keeps a group on the spot. Longer than strike_interval, so that it does not run into the player who goes on hitting it.
+@export var watch_view_angle: float = 0.0 ## Degrees in front of a dungeon group in which it sees the player.
+@export var watch_walk_speed: float = 0.0 ## Meters per second on its round and on the way back.
+@export var watch_chase_speed: float = 0.0
+@export var watch_turn_speed: float = 0.0 ## Degrees per second.
+@export var watch_look_seconds: float = 0.0 ## How long a group without a round looks the same way.
+@export var watch_lose_seconds: float = 0.0 ## A chasing group gives up when it has not seen the player for this long.
 
 @export_group("New game")
 ## Card ids of a new game's collection, all equipped (one entry per copy; starter_card_count entries).
@@ -297,7 +305,8 @@ func validate() -> PackedStringArray:
 	if stealth_hero_weight < 1:
 		problems.append("stealth_hero_weight must be at least 1 (got %d)" % stealth_hero_weight)
 	for field in ["notice_closeness_near", "notice_closeness_far", "sneak_stamina_factor", "sneak_speed_factor",
-			"strike_notice_fill", "strike_reach", "strike_interval"]:
+			"strike_notice_fill", "strike_reach", "strike_interval", "strike_angle", "strike_stagger", "watch_view_angle",
+			"watch_walk_speed", "watch_chase_speed", "watch_turn_speed", "watch_look_seconds", "watch_lose_seconds"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if notice_chase_at <= 0.0 or notice_chase_at > 1.0:

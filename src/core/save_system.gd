@@ -38,7 +38,8 @@ extends RefCounted
 ##                 "places": {dungeon id: {"switches": [ids that are on], "shortcut": bool, "chest": bool (taken),
 ##                                         "beaten": [encounter ids that stay away]}} only places where something was done},
 ##    "dungeon": null or {"id": dungeon id (data/dungeons/<id>.json), "entrance_tile": [x, y],
-##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids]},
+##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids],
+##                        "killed": {encounter id: {unit id: int >= 1}} (by strikes, in groups that still stand)},
 ##    "rng": {"seed": int as a string, "state": int as a string}}
 ## The Rng seed and state are 64-bit, so they are strings: JSON numbers are doubles and would lose digits.
 ## Floats are written at full precision, so a load gives back exactly the saved position and yaw.
@@ -53,7 +54,8 @@ extends RefCounted
 ## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
 ## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an enemy
-## group without "march" (every save from before M28-T2) is at home and has noticed nothing; "sneaking" missing = false; an
+## group without "march" (every save from before M28-T2) is at home and has noticed nothing; "sneaking" missing = false; a
+## dungeon without "killed" (before M28-T5) has lost nobody; an
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
@@ -194,6 +196,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"position": _to_json_value(state.dungeon.player_position),
 			"yaw": state.dungeon.player_yaw,
 			"defeated": _to_json_value(state.dungeon.defeated_encounters),
+			"killed": _to_json_value(state.dungeon.killed),
 		}
 	return data
 
@@ -846,6 +849,23 @@ class _Reader:
 					errors.append("dungeon.defeated: '%s' is not an encounter of '%s'" % [value, dungeon_id])
 				elif not defeated.has(encounter_id):
 					defeated.append(encounter_id)
+		var killed: Dictionary[StringName, Dictionary] = {}
+		var groups := _block(data, "killed", "dungeon")
+		for key: Variant in groups:
+			var encounter := layout.get_encounter(StringName(str(key)))
+			var losses := _block(groups, key, "dungeon.killed")
+			var counts: Dictionary[StringName, int] = {}
+			for unit_id: Variant in losses:
+				counts[StringName(str(unit_id))] = _int(losses, unit_id, 1, 1, "dungeon.killed.%s" % key)
+			var whole := EnemyArmy.ids_from(encounter)
+			var lost := 0
+			for count: int in counts.values():
+				lost += count
+			if encounter.is_empty() or defeated.has(encounter["id"]) or lost >= whole.size() \
+					or counts.keys().any(func(unit_id: StringName) -> bool: return counts[unit_id] > whole.count(unit_id)):
+				errors.append("dungeon.killed: '%s' does not fit a group that still stands in '%s'" % [key, dungeon_id])
+			elif not counts.is_empty():
+				killed[encounter["id"]] = counts
 		if not errors.is_empty():
 			return null
 		var dungeon := DungeonState.new()
@@ -855,6 +875,7 @@ class _Reader:
 		dungeon.player_yaw = yaw # set directly: set_player_pose would wrap PI to -PI
 		for encounter_id in defeated:
 			dungeon.mark_encounter_defeated(encounter_id)
+		dungeon.killed = killed
 		return dungeon
 
 	func _read_rng(data: Dictionary, state: GameState) -> void:

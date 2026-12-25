@@ -69,6 +69,12 @@ func clear_preview() -> void:
 	preview_changed.emit(preview)
 
 
+## Sneaking was switched on or off: the same path costs something else now.
+func refresh_preview() -> void:
+	if not preview.is_empty():
+		_show_preview(preview["target"], view.state)
+
+
 func _confirms(point: Vector2) -> bool:
 	var object_id: int = preview["object_id"]
 	if object_id != -1:
@@ -93,6 +99,8 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 	var cost_text := OverworldHud.format_stamina(cost)
 	if result["reachable"]:
 		var battle := " Enemies are in the way: this starts a battle." if result["zone_object_id"] != -1 else ""
+		if battle == "" and not (result["notice_points"] as PackedVector2Array).is_empty():
+			battle = " Enemies can notice you from the \"?\" on."
 		message.emit("Cost %s. Click again to move.%s" % [cost_text, battle])
 	elif affordable.size() < 2:
 		Audio.play(&"out_of_stamina")
@@ -114,14 +122,3 @@ func _move(target: Vector2) -> void:
 	for event in result.events:
 		if event["type"] == OverworldState.EVENT_MOVE_STOPPED:
 			message.emit("Out of stamina, stopped short of the target")
-		elif event["type"] == OverworldState.EVENT_GROUP_STRUCK:
-			var fallen := 0
-			for count: int in event["killed"].values():
-				fallen += count
-			message.emit("You strike first: %d fall" % fallen)
-			return
-		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED and event["cause"] != OverworldState.CAUSE_ZONE:
-			message.emit("They have seen you! To battle..." if event["cause"] == OverworldState.CAUSE_SEEN else "They caught you! To battle...")
-		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED \
-				or (event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP):
-			message.emit("Enemies! To battle...")

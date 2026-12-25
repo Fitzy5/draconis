@@ -5,7 +5,15 @@ extends CharacterBody3D
 ## The body turns left/right (yaw = rotation.y); the Head child tilts up/down (pitch), with the Camera3D on it.
 ## The mouse is captured while in the dungeon: Esc frees it, a left click captures it again. Mouse look only
 ## works while the mouse is captured (tests turn `look_needs_capture` off).
+## Holding Ctrl sneaks: slower, and the head is lower. With the mouse captured a left click swings the sword
+## (`strike_pressed`; what it hits is up to DungeonView).
 ## Tuning numbers are placeholders set on the scene, like the overworld camera's.
+
+signal strike_pressed
+
+const HEAD_HEIGHT := 1.6
+const SNEAK_HEAD_HEIGHT := 1.15
+const CROUCH_SPEED := 3.0 ## Metres per second the head moves down and up.
 
 @export var move_speed := 5.0 ## Metres per second.
 @export var mouse_sensitivity := 0.0025 ## Radians per pixel of mouse movement.
@@ -18,6 +26,8 @@ var look_needs_capture := true
 var frozen := false
 ## Used instead of the keys when not zero (tests): x right, y forward, each -1..1.
 var scripted_move := Vector2.ZERO
+var scripted_sneak := false ## Used instead of holding Ctrl (tests).
+var sneak_speed_factor := 1.0 ## Factor on move_speed while sneaking; DungeonView sets it from the rules.
 
 @onready var head: Node3D = $Head
 @onready var camera: Camera3D = $Head/Camera3D
@@ -58,6 +68,10 @@ func look(relative: Vector2) -> void:
 	head.rotation.x = clampf(head.rotation.x - relative.y * mouse_sensitivity, -limit, limit)
 
 
+func is_sneaking() -> bool:
+	return not frozen and (scripted_sneak or Input.is_physical_key_pressed(KEY_CTRL))
+
+
 ## Walking direction from the keys (or scripted_move): x right, y forward, length at most 1.
 func get_move_input() -> Vector2:
 	if frozen:
@@ -85,16 +99,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and (event as InputEventKey).physical_keycode == KEY_ESCAPE:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed \
-			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and capture_mouse:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if captured or not look_needs_capture:
+			strike_pressed.emit()
+		elif capture_mouse:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _physics_process(delta: float) -> void:
 	var input := get_move_input()
 	# Forward is -z of the body; right is +x.
 	var direction := transform.basis * Vector3(input.x, 0.0, -input.y)
-	velocity.x = direction.x * move_speed
-	velocity.z = direction.z * move_speed
+	var speed := move_speed * (sneak_speed_factor if is_sneaking() else 1.0)
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	head.position.y = move_toward(head.position.y, SNEAK_HEAD_HEIGHT if is_sneaking() else HEAD_HEIGHT, CROUCH_SPEED * delta)
 	if is_on_floor():
 		velocity.y = 0.0
 	else:

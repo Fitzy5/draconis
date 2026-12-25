@@ -323,6 +323,17 @@ func _circles_clear(a: Vector2, b: Vector2, circles: PackedVector2Array) -> bool
 	return true
 
 
+## The first point of a path that is within `radius` of `centre`; Vector2.INF when it never comes that close or starts there.
+func entry_point(path: PackedVector2Array, centre: Vector2, radius: float) -> Vector2:
+	if path.is_empty() or path[0].distance_to(centre) <= radius:
+		return Vector2.INF
+	for i in range(1, path.size()):
+		var t := _circle_entry(path[i - 1], path[i], centre, radius)
+		if t >= 0.0:
+			return path[i - 1].lerp(path[i], t)
+	return Vector2.INF
+
+
 ## Parameter t in 0..1 where segment a-b first comes within `radius` of `centre`, or -1.
 func _circle_entry(a: Vector2, b: Vector2, centre: Vector2, radius: float) -> float:
 	if a.distance_to(centre) <= radius:
