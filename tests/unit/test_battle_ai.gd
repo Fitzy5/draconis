@@ -129,7 +129,7 @@ func _snapshot(battle: BattleState) -> String:
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.event_log.size(), battle.rng.get_state(),
 		battle.timeline.preview_turns(30, _rules)]
 	if battle.deck != null:
-		parts.append_array([battle.deck.hand, battle.deck.draw_pile, battle.deck.discard_pile, battle.deck.energy])
+		parts.append_array([battle.deck.hand, battle.deck.draw_pile, battle.deck.discard_pile, battle.deck.mana])
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.anchor, stack.get_total_hp(), stack.shots_left, stack.has_retaliated, stack.ability_uses,
@@ -378,11 +378,11 @@ func test_a_card_is_chosen_with_its_best_target_one_a_turn():
 
 
 func test_the_strongest_card_is_chosen_whatever_it_costs():
-	# Chain Lightning (3 energy, 20 damage and half to the other) gives more, Fire Bolt (2 energy, 18) gives more per energy.
+	# Chain Lightning (3 mana, 20 damage and half to the other) gives more, Fire Bolt (2 mana, 18) gives more per mana.
 	var battle := _battle([[Vector2i(0, 0), 10]], [[Vector2i(12, 5), 10], [Vector2i(12, 7), 1]], COMMANDER, [],
 		[&"fire_bolt", &"chain_lightning"])
 	assert_eq(BattleAI.choose_card(battle)["instance_id"], 2)
-	# The same damage for less energy.
+	# The same damage for less mana.
 	var dear: CardData = _content.cards.get_by_id(&"fire_bolt").duplicate()
 	dear.id = &"dear_bolt"
 	dear.cost = 3
@@ -404,7 +404,7 @@ func test_every_card_of_the_pool_finds_a_use():
 		var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(15 if far else 6, 5), 10], [Vector2i(9, 5), 10]], COMMANDER, [],
 			[id, id, id, id, id, id])
 		battle.deal_damage(battle.stacks[2], 30)
-		battle.deck.energy = 9 # enough for any card
+		battle.deck.mana = 9 # enough for any card
 		var choice := BattleAI.choose_card(battle)
 		assert_false(choice.is_empty(), String(id))
 		if not choice.is_empty():

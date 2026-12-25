@@ -36,9 +36,9 @@ const _TIMED_EFFECTS: Array[StringName] = [Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MO
 @export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
 @export var troop_flat: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> points more for the same units.
 @export var card_group: StringName = &"" ## One of CARD_GROUPS, or empty.
-@export var card_amount_pct: int = 0 ## The group's amount (and its part per Spell Power) is this % higher. Not for hexes.
+@export var card_amount_pct: int = 0 ## The group's amount (and its part per Ability Power) is this % higher. Not for hexes.
 @export var card_extra_turns: int = 0 ## The group's timed effects last this many turns longer.
-@export var card_cost_cut: int = 0 ## The group costs this much less energy, but never below 1.
+@export var card_cost_cut: int = 0 ## The group costs this much less mana, but never below 1.
 
 
 ## True when this ability changes the card.

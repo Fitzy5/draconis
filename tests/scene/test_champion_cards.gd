@@ -182,7 +182,7 @@ func test_spells_move_between_the_pool_and_the_heroes_on_the_spells_screen() -> 
 	var window := Rect2(Vector2.ZERO, Vector2(WINDOW))
 	assert_true(window.encloses(screen.get_global_rect()), "it fits: %s" % screen.get_global_rect())
 	assert_eq(screen.hero_rows.get_child_count(), 6, "every hero")
-	assert_eq(screen.summary_label.text, "22 spells. You draw 5 each turn in battle.")
+	assert_eq(screen.summary_label.text, "22 ability cards. You draw 5 each turn in battle.")
 
 	var cards := GameManager.game.collection
 	var first := GameManager.game.army.champions[0].type.id
@@ -190,7 +190,7 @@ func test_spells_move_between_the_pool_and_the_heroes_on_the_spells_screen() -> 
 	var bolt := cards.get_slotted(first)[0]
 	assert_eq(cards.get_card_id(bolt), &"fire_bolt", "the drag equipped it")
 	assert_false(cards.is_equipped(bolt), "it left the pool")
-	assert_eq(screen.summary_label.text, "21 spells. You draw 5 each turn in battle.")
+	assert_eq(screen.summary_label.text, "21 ability cards. You draw 5 each turn in battle.")
 	assert_signal_emitted(screen, "slots_changed")
 	(screen.rows.get_node("Row_fire_bolt").find_child("Equip", true, false) as Button).pressed.emit()
 	assert_eq(cards.get_slotted(first).size(), 2, "the button equips the hero picked")
@@ -278,7 +278,7 @@ func test_fire_bolt_in_the_mages_slot_is_played_on_the_mages_turn() -> void:
 	var expected: int = BattleCards.damage_by_unit(state, card, mage.type.mag, Ids.SIDE_HERO, goblin.unit_id,
 		BattleCards.NO_TILE)[goblin.unit_id]
 	var hp := goblin.get_total_hp()
-	var energy := state.deck.energy
+	var mana := state.deck.mana
 
 	button.pressed.emit()
 	assert_eq(view.abilities.selected_card, bolt)
@@ -288,7 +288,7 @@ func test_fire_bolt_in_the_mages_slot_is_played_on_the_mages_turn() -> void:
 	view.battle_input.unit_picked.emit(goblin.unit_id)
 
 	assert_eq(goblin.get_total_hp(), hp - expected, "with the Mage's MAG")
-	assert_eq(state.deck.energy, energy, "no energy")
+	assert_eq(state.deck.mana, mana, "no mana")
 	assert_eq(state.get_actions_left(), 1, "it cost one of the Mage's two actions")
 	assert_true(state.is_champion_card_played(bolt))
 	assert_eq(view.abilities.selected_card, -1)

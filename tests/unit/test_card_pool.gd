@@ -1,5 +1,5 @@
 extends GutTest
-# M10-T8: the card pool of ROADMAP 4b.5. Every card is checked against the table: tier, energy cost and what it
+# M10-T8: the card pool of ROADMAP 4b.5. Every card is checked against the table: tier, mana cost and what it
 # does in battle. The four cards of BASIC make up the starting pool and are never found (4f).
 
 const ALLY := Ids.TARGET_ALLY

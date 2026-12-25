@@ -82,7 +82,7 @@ func _ready() -> void:
 ## Opens the Spells screen on the running game (nothing when there is no game).
 func open_cards() -> void:
 	if GameManager.game == null:
-		show_message("No spells: no game is running")
+		show_message("No ability cards: no game is running")
 		return
 	cards_screen.open(GameManager.game, GameManager.get_content())
 

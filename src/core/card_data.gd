@@ -3,11 +3,11 @@ extends EffectData
 ## Definition of a card type, loaded from data/cards/*.tres. Read-only at runtime:
 ## the party owns card instances (CardCollection) that point at a CardData by id.
 ## The effect fields (what it does, target, amount, arenas) come from EffectData;
-## a card adds the energy cost, its tier, its rarity and whether it can be found. Which fields an effect uses is in data/README.md.
+## a card adds the mana cost, its tier, its rarity and whether it can be found. Which fields an effect uses is in data/README.md.
 
 const MAX_TIER := 3
 
-@export var cost: int = 0 ## Energy needed to play it.
+@export var cost: int = 0 ## Mana needed to play it.
 @export var tier: int = 1 ## 1..MAX_TIER: which level-up offers it can be in (4b.4.11) and the army's power (4b.4.8).
 @export var rarity: StringName = Ids.RARITY_COMMON ## One of Ids.RARITIES: how often level-up offers show it (4b.4.11).
 

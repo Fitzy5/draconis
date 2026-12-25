@@ -151,8 +151,8 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Your spells and your heroes' spells (C)"
-text = "Spells"
+tooltip_text = "Your ability cards and your heroes' cards (C)"
+text = "Abilities"
 icon = ExtResource("icon_cards")
 
 [node name="ArmyButton" type="Button" parent="Buttons"]
@@ -169,7 +169,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Equipment, inventory and spells (I)"
+tooltip_text = "Equipment, inventory and ability cards (I)"
 text = "Inventory"
 icon = ExtResource("icon_bag")
 

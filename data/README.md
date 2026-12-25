@@ -175,7 +175,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `id` | StringName | unique id | not empty |
 | `display_name` | String | card title | not empty |
 | `description` | String | rules text shown on the card | |
-| `cost` | int | energy to play | 0 or more |
+| `cost` | int | mana to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
 | `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
@@ -241,7 +241,7 @@ A draw card makes the commander's next hand bigger, so it is refused once the co
 A unit ability costs one action of a unit's turn (`actions_per_turn`), at most once a turn. It uses the effect
 fields of a card with the same rules, plus:
 
-- no `cost`, `tier`, `rarity` or `is_obtainable`: abilities need no energy;
+- no `cost`, `tier`, `rarity` or `is_obtainable`: abilities need no mana;
 - `effect = draw` is not allowed (only the commander's cards draw cards);
 - `ally` / `enemy` are seen from the user's side, so an enemy can use the same ability against the player;
 - no range: an ability reaches any unit on the grid [PLACEHOLDER];
@@ -258,7 +258,7 @@ An ability is a lesser version of a card. Its file repeats that card's numbers (
   `amount`, so Static is -1 INI per Storm Shaman down to -4. `per_sp` only sets the cap;
 - a champion's ability (`per_creature` 0) has X = `amount + per_sp x MAG`, MAG counting up to `ability_sp_cap`.
 
-It is the unit's action, needs no energy, and each stack has its own `uses_per_battle`, full again in the next battle.
+It is the unit's action, needs no mana, and each stack has its own `uses_per_battle`, full again in the next battle.
 Numbers below are [PLACEHOLDER]; `tests/unit/test_abilities_v2.gd` checks them.
 
 | File | Used by | Lesser | X | Cap | Uses |
@@ -287,7 +287,7 @@ that added them:
 | M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (5), `energy_per_turn` (2), `energy_per_knowledge` (2) (energy builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_base` (5), `mana_per_turn` (2), `mana_per_knowledge` (2) (mana builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
@@ -319,7 +319,7 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names 
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
 Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
-one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` (energy at the start of a
+one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` (mana at the start of a
 battle, and the most that can be saved up) is legal but no item uses it yet.
 
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
@@ -383,7 +383,7 @@ The permanent passives of ROADMAP 4d.6: `id`, `display_name`, `description` (wha
 Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "Hero" is the commander and the champions, "army"
 every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stamina` (a day), `xp_pct`,
 `gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
-that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
+that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_mana`.
 
 ## Special traits: `TraitData` (`data/traits/*.tres`)
 
@@ -419,7 +419,7 @@ The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` 
 | `card_id`, `card_copies` | A card it gives, and how many |
 | `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
 | `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
-| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |
+| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, mana less (never below 1) |
 
 ## Visuals: `data/visuals/`
 

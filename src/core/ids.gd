@@ -143,11 +143,11 @@ const PASSIVE_HEALING_PCT := &"healing_pct" # healing spells and abilities
 const PASSIVE_HERO_PLACES := &"hero_places" # champions that can be deployed
 const PASSIVE_STACK_PLACES := &"stack_places" # creature stacks that can be deployed
 const PASSIVE_HAND_SIZE := &"hand_size"
-const PASSIVE_START_ENERGY := &"start_energy" # at the start of a battle
+const PASSIVE_START_MANA := &"start_mana" # at the start of a battle
 const PASSIVE_EFFECTS: Array[StringName] = [
 	PASSIVE_HERO_MOV, PASSIVE_HERO_INI, PASSIVE_ARMY_ATK, PASSIVE_ARMY_DEF, PASSIVE_STAMINA, PASSIVE_XP_PCT,
 	PASSIVE_GOLD_PCT, PASSIVE_RECOVER_PCT, PASSIVE_HEALING_PCT, PASSIVE_HERO_PLACES, PASSIVE_STACK_PLACES,
-	PASSIVE_HAND_SIZE, PASSIVE_START_ENERGY,
+	PASSIVE_HAND_SIZE, PASSIVE_START_MANA,
 ]
 
 # Friendly factions (4d.3). The ids say where they live, so their names can change without touching a save.

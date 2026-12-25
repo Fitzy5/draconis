@@ -6,9 +6,9 @@
 script = ExtResource("1_passive")
 id = &"deep_focus"
 display_name = "Deep Focus"
-description = "+1 energy at the start of a battle"
+description = "+1 mana at the start of a battle"
 rarity = &"rare"
 max_times = 1
 effects = Dictionary[StringName, int]({
-&"start_energy": 1
+&"start_mana": 1
 })

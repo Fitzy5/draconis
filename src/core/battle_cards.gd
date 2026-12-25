@@ -31,7 +31,7 @@ const NO_TILE := Vector2i(-1, -1) ## Tile to pass when the definition is not aim
 
 
 ## Why a commander card cannot be played now (&"" = it can): not the commander's turn, commander down,
-## no card left to play this turn, not in hand, wrong arena, bad target, not enough energy (the order is in BattleState.check_card).
+## no card left to play this turn, not in hand, wrong arena, bad target, not enough mana (the order is in BattleState.check_card).
 static func check_card(battle: BattleState, instance_id: int, target_id: int, target_tile: Vector2i) -> StringName:
 	var locked := battle.check_card_turn()
 	if locked != ActionResult.ERR_NONE:
@@ -41,7 +41,7 @@ static func check_card(battle: BattleState, instance_id: int, target_id: int, ta
 	var error := check_use(battle, battle.deck.get_card(instance_id), Ids.SIDE_HERO, target_id, target_tile)
 	if error != ActionResult.ERR_NONE:
 		return error
-	return ActionResult.ERR_NONE if battle.deck.can_afford(instance_id) else ActionResult.ERR_NOT_ENOUGH_ENERGY
+	return ActionResult.ERR_NONE if battle.deck.can_afford(instance_id) else ActionResult.ERR_NOT_ENOUGH_MANA
 
 
 ## Why `side` cannot use this definition on this target now (&"" = it can), whoever's turn it is:
@@ -76,7 +76,7 @@ static func valid_targets(battle: BattleState, definition: EffectData, side: Str
 	return result
 
 
-## Applies a definition used by `side` with this power (energy is Deck's, logging BattleState's). Returns the
+## Applies a definition used by `side` with this power (mana is Deck's, logging BattleState's). Returns the
 ## events. The caller has checked it: a use check_use() refuses is an error that changes nothing.
 static func apply_card(battle: BattleState, definition: EffectData, power: int, target_id: int,
 		target_tile: Vector2i, side: StringName = Ids.SIDE_HERO) -> Array[Dictionary]:
@@ -255,7 +255,7 @@ static func check_ability(battle: BattleState, unit_id: int, ability_id: StringN
 ## ERR_BATTLE_OVER; ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT;
 ## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_ACTED (it played a card
 ## this turn); ERR_NO_ACTIONS; ERR_ALREADY_PLAYED (not back yet); ERR_COMMANDER_DOWN (a draw card:
-## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Energy does not matter.
+## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Mana does not matter.
 static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
 		target_tile: Vector2i = NO_TILE) -> StringName:
 	var locked := battle.check_unit_turn(unit_id)

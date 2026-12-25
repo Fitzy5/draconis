@@ -65,7 +65,7 @@ func improve_card(card: CardData) -> CardData:
 		if card.is_percent or card.effect == Ids.EFFECT_DAMAGE_PCT:
 			number += "%"
 		if improved.per_sp > 0:
-			number += " plus %d per Spell Power" % improved.per_sp
+			number += " plus %d per Ability Power" % improved.per_sp
 		notes.append(number)
 	if improved.duration_turns != card.duration_turns:
 		notes.append("%d turns" % improved.duration_turns)

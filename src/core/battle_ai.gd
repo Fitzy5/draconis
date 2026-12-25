@@ -97,7 +97,7 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 ## arguments of BattleState.play_card(). {} when no card is worth playing or none can be played (not the
 ## commander's turn, no card left to play this turn, commander down, battle over). One card at a time, because each
 ## one changes the battle: play it and ask again. It takes the card with the most value it can pay for and never saves
-## energy for a later turn [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
+## mana for a later turn [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
 ## and only while the deck has cards the next hand would not hold anyway.
 static func choose_card(battle: BattleState) -> Dictionary:
 	if battle == null:

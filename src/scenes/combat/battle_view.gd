@@ -11,7 +11,7 @@ extends Node3D
 ## Every event of the state goes through BattlePlayback (M18-T5), which plays them on the field one after another.
 ## Orders, the enemy's next order and the HUD wait for it (is_busy).
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
-## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
+## active unit and the mana; the card fan in the middle; bottom right the active unit's abilities over the
 ## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
 ## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
 ## Alt + right click on a unit opens its stat sheet.
@@ -61,7 +61,7 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var timeline_bar: TimelineBar = $Hud/TimelineBar
 @onready var battle_hand: BattleHand = $Hud/BattleHand
 @onready var unit_panel: UnitInfoPanel = $Hud/Corner/UnitPanel
-@onready var energy_panel: EnergyPanel = $Hud/Corner/EnergyPanel
+@onready var mana_panel: ManaPanel = $Hud/Corner/ManaPanel
 @onready var turn_label: Label = unit_panel.turn_label
 @onready var wait_button: Button = $Hud/Orders/Wait
 @onready var defend_button: Button = $Hud/Orders/Defend
@@ -479,7 +479,7 @@ func _refresh_hud() -> void:
 
 func _refresh_hand() -> void:
 	battle_hand.refresh()
-	energy_panel.show_state(state)
+	mana_panel.show_state(state)
 
 
 func _on_playback_finished() -> void:

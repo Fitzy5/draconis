@@ -25,9 +25,9 @@ extends RefCounted
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
 ## draw card) and ends with the hand discarded. Between its turns the hand is empty.
-## Energy (4b.4.4) builds up: a battle starts with CommanderState.get_start_energy(), each commander turn adds
-## RulesConfig.energy_per_turn up to get_max_energy(), and what is not spent stays.
-## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new energy, so
+## Mana (4b.4.4) builds up: a battle starts with CommanderState.get_start_mana(), each commander turn adds
+## RulesConfig.mana_per_turn up to get_max_mana(), and what is not spent stays.
+## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new mana, so
 ## a card played before waiting still counts.
 ## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
@@ -36,7 +36,7 @@ extends RefCounted
 ## cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is the only player
 ## unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the cycle began starts a new one.
 ## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
-## they are never in the commander's deck. play_champion_card() costs an action and no energy, its MAG in place of
+## they are never in the commander's deck. play_champion_card() costs an action and no mana, its MAG in place of
 ## SP, and a card that costs N comes back when the Nth cycle from now ends. They keep working after the commander
 ## has fallen.
 ## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
@@ -69,7 +69,7 @@ signal event_added(event: Dictionary)
 ## An attack and its retaliation are resolved together, so a listener should show the numbers in the events:
 ## the stacks already hold the final values. A card gives card_played, then its effects (status_added, healed,
 ## damaged, next_hand_raised, timeline_changed). A champion's card gives the same card_played event with its own unit_id,
-## cost 0 and the commander's energy as it was. An ability gives ability_used, then the same effect events.
+## cost 0 and the commander's mana as it was. An ability gives ability_used, then the same effect events.
 const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], ascending)
 const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
@@ -81,10 +81,10 @@ const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
 ## unit_id, ability_id, target_id and target_tile (-1 / (-1, -1) when not chosen), amount (X for this stack), uses_left
 const EVENT_ABILITY_USED := &"ability_used"
-## instance_ids (the new hand in draw order), energy (with this turn's added). Just before the turn_started of a commander's
+## instance_ids (the new hand in draw order), mana (with this turn's added). Just before the turn_started of a commander's
 ## turn that did not come from waiting.
 const EVENT_HAND_DRAWN := &"hand_drawn"
-## unit_id, instance_id, card_id, cost, energy (left after paying), target_id and target_tile (-1 / (-1, -1) when not
+## unit_id, instance_id, card_id, cost, mana (left after paying), target_id and target_tile (-1 / (-1, -1) when not
 ## chosen). Comes before the card's effect events.
 const EVENT_CARD_PLAYED := &"card_played"
 const EVENT_STATUS_ADDED := &"status_added" # unit_id, kind, turns; for card and ability effects also stat, add, mult
@@ -181,7 +181,7 @@ var _is_started: bool = false
 var _walked: int = 0 ## Tiles the active unit moved this turn.
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
 var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
-var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, energy and cards played.
+var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, mana and cards played.
 var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
 var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
 var _champion_cards_played: Dictionary[int, int] = {} ## Instance id -> cycles that must end before it is back.
@@ -236,7 +236,7 @@ func setup(config: Setup) -> bool:
 	if config.collection != null:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng, commander.skills)
-		deck.energy = commander.get_start_energy(rules)
+		deck.mana = commander.get_start_mana(rules)
 		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
 	return true
@@ -435,7 +435,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 
 ## Error a play_card() call would get now (ERR_NONE when it would be played), the first that applies:
 ## check_card_turn()'s; ERR_NOT_IN_HAND; ERR_INVALID_ACTION (no such card);
-## ERR_ARENA_BLOCKED; ERR_INVALID_TARGET; ERR_NOT_ENOUGH_ENERGY. Reads state only.
+## ERR_ARENA_BLOCKED; ERR_INVALID_TARGET; ERR_NOT_ENOUGH_MANA. Reads state only.
 func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
 	return BattleCards.check_card(self, instance_id, target_id, target_tile)
@@ -446,7 +446,7 @@ func get_tiles_walked() -> int:
 	return _walked
 
 
-## The active champion plays a card from its slots as one of its actions, one a turn: no energy, its MAG as the
+## The active champion plays a card from its slots as one of its actions, one a turn: no mana, its MAG as the
 ## power. The card is back after as many cycles as it costs, at least 1 (get_champion_card_wait). Targets as in
 ## play_card(). Rejected with
 ## check_champion_card()'s error, changing nothing.
@@ -726,14 +726,14 @@ func _end_cycle() -> void:
 			_champion_cards_played.erase(instance_id)
 
 
-## The hand, energy and card plays of a new commander turn. Nothing without a deck.
+## The hand, mana and card plays of a new commander turn. Nothing without a deck.
 func _deal_hand() -> void:
 	_cards_played = 0
 	if deck == null:
 		return
 	deck.deal_hand(commander.get_hand_size(rules), rng)
-	deck.gain_energy(rules.energy_per_turn, commander.get_max_energy(rules))
-	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "energy": deck.energy})
+	deck.gain_mana(rules.mana_per_turn, commander.get_max_mana(rules))
+	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "mana": deck.mana})
 
 
 ## The commander's turn is over: what it did not play goes to the discard pile.
@@ -964,7 +964,7 @@ func _find_split_anchor(stack: StackState) -> Vector2i:
 ## Reports a card the active unit plays (already checked and paid), then applies it with this power.
 func _do_card(card: CardData, instance_id: int, cost: int, power: int, target_id: int, target_tile: Vector2i) -> void:
 	_emit({"type": EVENT_CARD_PLAYED, "unit_id": active_unit_id, "instance_id": instance_id,
-		"card_id": card.id, "cost": cost, "energy": deck.energy,
+		"card_id": card.id, "cost": cost, "mana": deck.mana,
 		"target_id": target_id if card.needs_target_choice() else BattleCards.NO_TARGET,
 		"target_tile": target_tile if card.needs_tile_choice() else BattleCards.NO_TILE})
 	for event: Dictionary in BattleCards.apply_card(self, card, power, target_id, target_tile):

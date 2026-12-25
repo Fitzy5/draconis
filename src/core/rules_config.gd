@@ -120,9 +120,9 @@ extends Resource
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
 @export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
-@export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
-@export var energy_per_turn: int = 0 ## Energy each commander turn adds, up to the maximum (4b.4.4).
-@export var energy_per_knowledge: int = 0 ## Points of KN for 1 more max energy and 1 more at the start of a battle.
+@export var mana_base: int = 0 ## Max mana = this + floor(KN / mana_per_knowledge) (4b.4.4).
+@export var mana_per_turn: int = 0 ## Mana each commander turn adds, up to the maximum (4b.4.4).
+@export var mana_per_knowledge: int = 0 ## Points of KN for 1 more max mana and 1 more at the start of a battle.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -225,13 +225,13 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
-			"max_dungeon_unit_size", "energy_per_knowledge", "energy_per_turn", "ability_sp_cap", "champion_card_slots",
+			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap", "champion_card_slots",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"energy_base", "income_per_day", "income_days_per_victory"]:
+			"mana_base", "income_per_day", "income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:

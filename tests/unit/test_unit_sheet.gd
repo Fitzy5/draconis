@@ -44,7 +44,7 @@ func test_champion_and_commander_have_their_own_rows() -> void:
 	assert_eq(_value(knight, "Magic").value, str(knight.type.mag))
 	var commander := _find(&"commander")
 	assert_eq(_value(commander, "Level").value, "1")
-	assert_eq(_value(commander, "Spell power").value, str(_state.commander.spell_power))
+	assert_eq(_value(commander, "Ability power").value, str(_state.commander.spell_power))
 	assert_eq(UnitSheet.subtitle(commander), "Your commander")
 	assert_eq(UnitSheet.subtitle(_find(&"goblin")), "Enemy creature stack")
 

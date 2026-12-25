@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"shared_bread"
 display_name = "Shared Bread"
-description = "Healing cards cost 1 less energy, but at least 1."
+description = "Healing cards cost 1 less mana, but at least 1."
 path = &"light"
 min_level = 2
 card_group = &"heal"
