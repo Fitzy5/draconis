@@ -132,7 +132,7 @@ func show_state(new_state: OverworldState) -> void:
 	_rider.scale = Vector3.ONE * GROUP_UNIT_SCALE
 	_party_marker.add_child(_rider)
 	WorldFilter.outline_unit(_rider, false) # the path preview starts here and must not cover it
-	_party_marker.add_child(PrimitiveModels.base_ring(PrimitiveModels.PLAYER_BLUE, 0.48))
+	_party_marker.add_child(PrimitiveModels.base_ring(Palette.shared().player, 0.48))
 	_party_marker.position = _stand_at(state.party_pos)
 	_last_marker_pos = _party_marker.position
 	refresh_objects()
@@ -286,8 +286,8 @@ func _make_enemy(enemy_ids: Array, figure_scale: float) -> Node3D:
 	var figure := ModelLibrary.unit(_strongest_of(enemy_ids))
 	figure.scale *= figure_scale
 	enemy.add_child(figure)
-	enemy.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
-	var flag := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat])
+	enemy.add_child(PrimitiveModels.base_ring(Palette.shared().enemy))
+	var flag := PrimitiveModels.flag(Palette.shared().enemy if threat == &"" else THREAT_COLORS[threat])
 	flag.position = Vector3(-0.38, 0.0, -0.2)
 	enemy.add_child(flag)
 	return enemy
