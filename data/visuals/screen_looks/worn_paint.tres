@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ScreenLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/screen_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"worn_paint"
+display_name = "Worn paint"
+order = 1
+pixel_size = 3.0
+smear = 30.0
+darkness = 35.0
+colors = 12.0
