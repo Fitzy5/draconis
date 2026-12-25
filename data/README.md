@@ -255,7 +255,7 @@ that added them:
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
-| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (10), `stamina_horse` (5), `stamina_per_mov` (1), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
+| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (10), `stamina_horse` (5), `stamina_per_mov` (1), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest MOV - `stamina_mov_pivot`, -`stamina_mov_clamp`, `stamina_mov_clamp`); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
 | M28-T1 | Stealth, the notice meter and first strikes (4j.1), by arena as map / dungeon: `stealth_army_size` (40 / 400), `notice_range` (5 units / 9 m), `notice_fill` (0.40 per unit walked / 0.35 per second), `notice_fall` (0.15 / 0.15), `sneak_notice_factor` (0.6 / 0.4), `strike_power_share` (0.08 / 0.08). For both: `stealth_hero_weight` (5), `notice_closeness_near` (1.5), `notice_closeness_far` (0.5), `notice_chase_at` (0.5), `strike_guard_share` (0.5: guards, bosses and the castle keep at least this share of their power). Map only: `sneak_stamina_factor` (1.5). Dungeon only: `sneak_speed_factor` (0.5), `strike_notice_fill` (0.12), `strike_reach` (2.5 m), `strike_interval` (0.7 s) |
 | M28-T5 | How dungeon groups look out and how the sword hits (4j.1): `watch_view_angle` (120 degrees), `watch_walk_speed` (1.5 m/s), `watch_chase_speed` (4 m/s), `watch_turn_speed` (240 degrees/s), `watch_look_seconds` (4: a group without a round then looks another way), `watch_lose_seconds` (3: unseen this long, the player is lost), `strike_angle` (100 degrees), `strike_stagger` (1.0 s: a hit keeps the group on the spot; longer than `strike_interval`) |
@@ -465,15 +465,16 @@ Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list
 ```
 {"id": "overworld_03", "width": 168, "height": 56,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
- "party_start": [5, 34], "party_start_pos": [5.5, 34.5],
+ "party_start": [5, 34],
  "start_resources": {"gold": 400},
  "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
  "objects": [{"type": "encounter", "tile": [14, 24], "encounter_id": "wolves_at_the_farm"}, ...]}
 ```
 
-Movement is free, not tile by tile. Each object may add `"pos": [x, y]` (floats, world units; tile (x, y) covers
-x..x+1, y..y+1) and the map may add `"party_start_pos"`. A missing `pos` is the centre of `tile`. `pos` must lie inside
-`tile`, and `party_start_pos` inside `party_start`. Saves store `party_pos` and each object's `pos` the same way.
+The tiles are hexes (`src/core/hex.gd`): x counts along a row, y counts the rows, and every odd row lies half a tile further east.
+Rows are 1 unit apart, so tile (x, y) has its centre at (x + 0.5, y + 0.5) in even rows and (x + 1, y + 0.5) in odd ones. The
+party and all objects stand on tile centres; a step to any of the 6 neighbours costs half of what each of the two tiles costs. The
+`pos` that older maps and saves give an object is ignored, and an older save's `party_pos` moves to the centre of its tile.
 Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
 Object fields are the ones `OverworldState.add_object` checks:
@@ -508,8 +509,8 @@ map flat. It also lists `PLACE_SITES`: the ends of side roads where the 15 place
 
 `tests/unit/test_road_map.gd` checks what must stay true when the map is changed:
 
-- **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
-  a path still fits beside its 0.6 unit circle, so a click behind a guard walks up to it and starts the battle.
+- **Passes are two tiles wide, and the guard stands on one of the two.** Its 1.5 unit zone is the 6 tiles around it, which close
+  the pass, while a path still fits beside it, so a click behind a guard walks up to it and starts the battle.
 - **No other group's zone overlaps a guard's**, because a zone that already holds the party does not stop it.
 - **A group stands on every crossroads** (`CROSSROADS_GROUPS`) but the one next to the base. The other groups (`ROAMING`) stay
   clear of the road, and none of those can chase the party into a guard's pass. No group can chase it to the base. The walk from the start to the castle costs 10 to 12 days of 15
@@ -517,7 +518,7 @@ map flat. It also lists `PLACE_SITES`: the ends of side roads where the 15 place
 - **At least 3 crossroads in each region** (19 in all), 7.5 units or more from the guards.
 - **At least 70% can be walked on** (80% now) **and no bare grass is wider than 8 tiles**: small woods, hedges and ponds stand
   in between.
-- **No walkable point is more than 8 units from a place, group or landmark** (checked by the script only).
+- **No walkable point is more than 8.5 units from a place, group or landmark** (checked by the script only).
 - **The fork lies in the Green Fields**, so that taking one route never sets foot in the region of the other.
 
 - **Mountains are walls, not filler** (camilo, 2026-12-25: less land that cannot be walked on). Keep them two tiles thick

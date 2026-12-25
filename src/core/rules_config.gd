@@ -50,12 +50,11 @@ extends Resource
 
 @export_group("Overworld")
 
-@export_group("Overworld free movement")
+@export_group("Overworld movement")
 ## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
-## grass 1, forest 2, swamp 3). Terrain not listed here is impassable for free movement.
+## grass 1, forest 2, swamp 3). Terrain not listed here is impassable.
 @export var move_costs: Dictionary[StringName, float] = {}
-@export var nav_cells_per_unit: int = 0 ## Path search cells per world unit (one old tile).
-@export var object_radius: float = 0.0 ## Map objects are circles of this radius that paths go around.
+@export var object_radius: float = 0.0 ## A click this close to a map object means the object.
 @export var enemy_zone_radius: float = 0.0 ## A path that comes this close to an enemy group stops there.
 @export var stamina_base: int = 0 ## Daily stamina before the horse and the army's speed.
 @export var stamina_horse: int = 0 ## Daily stamina the commander's horse adds.
@@ -289,7 +288,7 @@ func validate() -> PackedStringArray:
 		if starter_champion_cards[champion_id].size() > champion_card_slots:
 			problems.append("starter_champion_cards: '%s' has %d cards for champion_card_slots (%d)"
 				% [champion_id, starter_champion_cards[champion_id].size(), champion_card_slots])
-	for field in ["nav_cells_per_unit", "stamina_base"]:
+	for field in ["stamina_base"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:

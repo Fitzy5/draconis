@@ -3,11 +3,11 @@ extends RefCounted
 ## The overworld: terrain map, map objects, party position, stamina, day and resources.
 ## Part of GameState (saved). The overworld scene reads it and sends moves; it never edits it.
 ##
-## Free movement (ROADMAP 4b.4.10): `party_pos` is a float point (world units, tile (x, y) covers x..x+1,
-## y..y+1) and every object has a float position inside its tile. `preview_path_to` and `move_party_to` walk a
-## straight-line path from `nav` (OverworldNav): cost = length x terrain cost (RulesConfig.move_costs; terrain
-## without a cost is impassable), around object circles except the clicked one, stopped where it enters an enemy
-## group's zone, and cut at the last point today's stamina pays for.
+## The map is made of hexes (OverworldNav). `party_pos` is the centre of the tile the party stands on, in world units, and
+## every object stands on the centre of its tile (only enemy groups on their way are in between). `preview_path_to` and
+## `move_party_to` walk from tile to tile by the cheapest way from `nav`: a step costs what the terrain does
+## (RulesConfig.move_costs; terrain without a cost is impassable). The path goes around objects except the clicked one, stops
+## next to an enemy group (its zone), and is cut at the last tile today's stamina pays for.
 ## End Day: the day number goes up and stamina is set to the army's daily amount (OverworldNav.daily_stamina; unused is
 ## lost). Waiting costs nothing (4c.5.3).
 ## Map format: OverworldMapData.
@@ -70,14 +70,14 @@ var region_names: Dictionary[StringName, String] = {} ## Region id -> name shown
 ## "stretch" (1 for the first guard, going up).
 ## Add objects with add_object so they are checked.
 var objects: Dictionary[int, Dictionary] = {}
-## Float position of each object in `objects`, inside its tile (the tile centre unless given). Kept apart
+## World position of each object in `objects`: the centre of its tile. Kept apart
 ## from the object entries; add_object / remove_object keep both in step.
 var object_positions: Dictionary[int, Vector2] = {}
 ## The notice meter, movement points, home and losses of each enemy_group in `objects`, by object id. While a group is away
 ## from home its position and tile above follow it, and it may share a tile with another object.
 var marches: Dictionary[int, EnemyMarch] = {}
 var is_sneaking := false ## The party sneaks: groups notice it less, and walking costs more stamina.
-var party_pos := Vector2(0.5, 0.5) ## World units; get_party_tile() is the tile under it.
+var party_pos := Vector2(0.5, 0.5) ## World units, the centre of get_party_tile().
 var stamina: float = 0.0
 var day: int = 1
 var resources: Dictionary[StringName, int] = {} ## Ids.RESOURCES -> amount. Every resource is listed.
@@ -89,7 +89,7 @@ func _init() -> void:
 
 
 ## Builds the map from terrain. Every tile of width x height must have a known terrain and no tile may
-## be outside it. The cost field (`nav`) comes from rules.move_costs and the free movement numbers.
+## be outside it. The cost field (`nav`) comes from rules.move_costs and the movement numbers.
 ## Clears the map objects (they belong to the old map). Party position, stamina, day and resources are
 ## left as they are.
 ## Returns false (and changes nothing) when the map or rules are invalid.
@@ -149,12 +149,12 @@ func place_party(tile: Vector2i) -> bool:
 	return true
 
 
-## Puts the party on a float point (new game, load). The point must be on passable terrain of the map.
+## Puts the party on the centre of the tile under a point (load). It must be on passable terrain of the map.
 func place_party_at(point: Vector2) -> bool:
 	if nav == null or nav.cost_at(point) < 0.0:
 		push_error("OverworldState.place_party_at: %s is not on passable terrain of the map" % point)
 		return false
-	party_pos = point
+	party_pos = tile_centre(tile_of(point))
 	mark_region_visited(party_pos)
 	return true
 
@@ -173,16 +173,15 @@ func get_party_tile() -> Vector2i:
 
 ## Centre of a tile in world units.
 static func tile_centre(tile: Vector2i) -> Vector2:
-	return Vector2(tile) + Vector2(0.5, 0.5)
+	return OverworldNav.tile_centre(tile)
 
 
 ## The tile a point is on.
 static func tile_of(point: Vector2) -> Vector2i:
-	return Vector2i(floori(point.x), floori(point.y))
+	return OverworldNav.tile_of(point)
 
 
-## Adds a map object on a passable tile with no other object. `fields` are the type fields listed at
-## `objects`, plus an optional "pos" (Vector2 inside the tile; the tile centre when missing).
+## Adds a map object on a passable tile with no other object. `fields` are the type fields listed at `objects`.
 ## Returns the new object id, or -1 (and adds nothing) when anything is invalid.
 func add_object(object_type: StringName, tile: Vector2i, fields: Dictionary = {}) -> int:
 	var object_id := 1
@@ -207,18 +206,14 @@ func restore_object(object_id: int, object_type: StringName, tile: Vector2i, fie
 		push_error("OverworldState.add_object: tile %s already has object %d" % [tile, get_object_at(tile)])
 		return false
 	var problem := check_object_fields(object_type, fields)
-	if problem == "" and fields.has("pos"):
-		if typeof(fields["pos"]) != TYPE_VECTOR2 or tile_of(fields["pos"]) != tile:
-			problem = "'pos' must be a Vector2 inside tile %s (got %s)" % [tile, fields["pos"]]
 	if problem != "":
 		push_error("OverworldState.add_object: %s %s" % [object_type, problem])
 		return false
 	var entry := fields.duplicate(true)
 	entry["type"] = object_type
 	entry["tile"] = tile
-	entry.erase("pos")
 	objects[object_id] = entry
-	object_positions[object_id] = fields.get("pos", tile_centre(tile))
+	object_positions[object_id] = tile_centre(tile)
 	if object_type == Ids.OBJECT_ENEMY_GROUP:
 		marches[object_id] = EnemyMarch.create(object_positions[object_id], fields.has("guard"))
 	return true
@@ -231,20 +226,20 @@ func clear_objects() -> void:
 	marches.clear()
 
 
-## The float position of an object, or Vector2.INF when there is no such object.
+## The position of an object, or Vector2.INF when there is no such object.
 func get_object_pos(object_id: int) -> Vector2:
 	return object_positions[object_id] if objects.has(object_id) else Vector2.INF
 
 
-## The free path to a point and what it costs, for the path preview (M13-T2):
-## {"target": Vector2 (the point, or the clicked object's pos), "object_id": the object clicked (the point
+## The path to the tile under a point and what it costs, for the path preview (M13-T2):
+## {"target": Vector2 (the centre of that tile, or the clicked object's pos), "object_id": the object clicked (the point
 ##  is within object_radius of its pos; the nearest one) or -1,
-##  "path": PackedVector2Array (party_pos first; stopped at the first enemy zone it enters; empty when
+##  "path": PackedVector2Array (party_pos first, then every tile centre; stopped at the first enemy zone it enters; empty when
 ##  there is no path), "cost": float (the whole path),
-##  "affordable": PackedVector2Array (the path cut at the last point today's stamina pays for),
+##  "affordable": PackedVector2Array (the path cut at the last tile today's stamina pays for),
 ##  "affordable_cost": float, "zone_object_id": the enemy group whose zone stops the path, or -1,
 ##  "notice_points": PackedVector2Array (where the path enters the notice range of a group, as they stand now)}.
-## Paths go around every object circle except the clicked object's.
+## Paths go around the tile of every object except the clicked one.
 func preview_path_to(point: Vector2) -> Dictionary:
 	var preview := {"target": point, "object_id": -1, "path": PackedVector2Array(), "cost": 0.0,
 		"affordable": PackedVector2Array(), "affordable_cost": 0.0, "zone_object_id": -1,
@@ -253,7 +248,7 @@ func preview_path_to(point: Vector2) -> Dictionary:
 		push_error("OverworldState.preview_path_to: no map")
 		return preview
 	var target_id := object_near(point, nav.object_radius)
-	var target := point
+	var target := tile_centre(tile_of(point))
 	if target_id != -1:
 		target = object_positions[target_id]
 	preview["target"] = target
@@ -280,20 +275,20 @@ func preview_path_to(point: Vector2) -> Dictionary:
 		var entry := nav.entry_point(path, marches[object_id].pos, _nav_rules.notice_range[EnemyMarch.MAP])
 		if entry != Vector2.INF and marches[object_id].mode != EnemyMarch.Mode.GOING_HOME: # those notice nothing
 			preview["notice_points"].append(entry)
-	var affordable := nav.cut_path(path, stamina / _stamina_factor())
+	var affordable := nav.whole_steps(path, stamina / _stamina_factor())
 	preview["affordable"] = affordable
 	preview["affordable_cost"] = nav.path_cost(affordable) * _stamina_factor()
 	return preview
 
 
 ## Walks the party toward a point along preview_path_to's path, spending stamina, and stops at the last
-## affordable point, where a battle starts, or on the target. Clicking an object walks onto it: object_reached follows.
+## affordable tile, where a battle starts, or on the target. Clicking an object walks onto it: object_reached follows.
 ## With `party` (GameState.move_party gives it) the enemy groups notice, chase and go home meanwhile (EnemyMarch);
 ## without it they stand still.
 ## Events: party_moved, what the groups did (group_noticed, chase_started, chase_ended, group_moved), then move_stopped
 ## (cut for stamina), enemy_zone_entered (the battle starts), or object_reached.
 ## Fails and changes nothing when the point is where the party stands (ERR_INVALID_ACTION), has no path
-## (ERR_TILE_UNREACHABLE), or the stamina left pays for no distance (ERR_NOT_ENOUGH_STAMINA).
+## (ERR_TILE_UNREACHABLE), or the stamina left pays for no step (ERR_NOT_ENOUGH_STAMINA).
 func move_party_to(point: Vector2, party: EnemyMarch.Party = null) -> ActionResult:
 	if nav == null:
 		push_error("OverworldState.move_party_to: no map")
@@ -328,7 +323,8 @@ func move_party_to(point: Vector2, party: EnemyMarch.Party = null) -> ActionResu
 	return ActionResult.success(events)
 
 
-## Moves the party along an affordable path in short steps, and the groups with it, until a battle starts.
+## Moves the party along an affordable path in short moves, and the groups with it. Whether a battle starts is looked at on
+## every tile centre, so the party never ends between two tiles.
 ## Returns {"path": the part walked, "object_id": the group the battle is with or -1, "cause": a CAUSE_ id}.
 func _walk(path: PackedVector2Array, target_id: int, party: EnemyMarch.Party, events: Array[Dictionary]) -> Dictionary:
 	var watch := _GroupWatch.new(self, party)
@@ -348,13 +344,12 @@ func _walk(path: PackedVector2Array, target_id: int, party: EnemyMarch.Party, ev
 			party_pos = path[i] if step == steps else start.lerp(path[i], float(step) / steps)
 			distance += length / steps
 			watch.advance(length / steps, maxf(0.0, nav.segment_cost(before, party_pos)) * _stamina_factor(), distance)
-			var battle := _find_battle(target_id, inside)
-			if battle["object_id"] != -1:
-				walked.append(party_pos)
-				events.append_array(watch.get_events())
-				battle["path"] = walked
-				return battle
 		walked.append(path[i])
+		var battle := _find_battle(target_id, inside)
+		if battle["object_id"] != -1:
+			events.append_array(watch.get_events())
+			battle["path"] = walked
+			return battle
 	events.append_array(watch.get_events())
 	return {"path": walked, "object_id": -1, "cause": &""}
 
@@ -509,13 +504,13 @@ func _visit_regions_along(path: PackedVector2Array) -> void:
 			mark_region_visited(path[i - 1].lerp(path[i], float(step) / steps))
 
 
-## The object whose pos is within `radius` of a point (the nearest), or -1.
+## The object whose pos is within `radius` of a point or on the same tile (the nearest), or -1.
 func object_near(point: Vector2, radius: float) -> int:
 	var best := -1
-	var best_distance := radius
+	var best_distance := INF
 	for object_id: int in objects:
 		var distance := point.distance_to(object_positions[object_id])
-		if distance <= best_distance:
+		if distance < best_distance and (distance <= radius or tile_of(object_positions[object_id]) == tile_of(point)):
 			best = object_id
 			best_distance = distance
 	return best
