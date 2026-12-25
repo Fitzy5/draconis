@@ -9,6 +9,8 @@ extends CanvasLayer
 ## The Inventory button (or I, or G) does the same for the inventory screen.
 ## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
 ## camera shows the base while it is open; walking on closes it.
+## The Sneak button (or X) makes the party sneak: walking costs more stamina and enemies notice it less (4j.1). The army's
+## stealth stands under the stamina.
 ## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
 ## party walks into it (M16-T3).
 
@@ -39,6 +41,7 @@ var _banner_tween: Tween
 @onready var tooltip: PanelContainer = %Tooltip
 @onready var tooltip_name: Label = %TooltipName
 @onready var tooltip_threat: Label = %TooltipThreat
+@onready var tooltip_march: Label = %TooltipMarch
 @onready var tooltip_gives: Label = %TooltipGives
 @onready var tooltip_stars: StarRow = %TooltipStars
 @onready var end_day_button: Button = %EndDayButton
@@ -48,6 +51,8 @@ var _banner_tween: Tween
 @onready var army_screen: ArmyScreen = %ArmyScreen
 @onready var base_button: Button = %BaseButton
 @onready var base_screen: BaseScreen = %BaseScreen
+@onready var sneak_button: Button = %SneakButton
+@onready var stealth_label: Label = %StealthLabel
 @onready var inventory_button: Button = %InventoryButton
 @onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
@@ -68,6 +73,7 @@ func _ready() -> void:
 	army_button.pressed.connect(toggle_army)
 	army_screen.slots_changed.connect(_on_slots_changed)
 	inventory_button.pressed.connect(toggle_inventory)
+	sneak_button.pressed.connect(toggle_sneaking)
 	inventory_screen.inventory_changed.connect(_on_inventory_changed)
 
 
@@ -114,6 +120,29 @@ func toggle_inventory() -> void:
 		inventory_screen.close()
 	else:
 		open_inventory()
+
+
+## The path on screen is worked out again: it costs more or less now.
+func toggle_sneaking() -> void:
+	if view.state == null or view.is_arriving():
+		_refresh_sneaking() # the button has switched itself
+		return
+	view.state.is_sneaking = not view.state.is_sneaking
+	_refresh_sneaking()
+	if view.mouse_input.preview.is_empty():
+		show_message("Sneaking: enemies notice you less, walking costs more" if view.state.is_sneaking else "No longer sneaking")
+	else:
+		view.mouse_input.refresh_preview()
+
+
+func _refresh_sneaking() -> void:
+	var is_sneaking := view.state != null and view.state.is_sneaking
+	sneak_button.set_pressed_no_signal(is_sneaking)
+	stealth_label.visible = view.commander != null and view.rules != null
+	if not stealth_label.visible:
+		return
+	stealth_label.text = "Stealth %d%s" % [roundi(view.army.get_stealth(view.commander, Ids.ARENA_OVERWORLD, view.rules)),
+		", sneaking" if is_sneaking else ""]
 
 
 ## Gear or spells changed the army's power: the HUD, the open panels and the threat flags follow.
@@ -238,12 +267,17 @@ func hover_at(screen_position: Vector2) -> void:
 	if object_id == -1:
 		hide_tooltip()
 		return
+	view.point_at_group(object_id)
 	if object_id != _hovered_id:
 		_hovered_id = object_id
 		var info := describe_object(view.state.objects[object_id], GameManager.get_content(), GameManager.game)
 		tooltip_name.text = info["name"]
 		tooltip_threat.text = info["threat"]
 		tooltip_threat.visible = info["threat"] != ""
+		tooltip_march.text = ""
+		if view.state.marches.has(object_id):
+			tooltip_march.text = describe_march(view.state.marches[object_id], view.state.objects[object_id], GameManager.get_content())
+		tooltip_march.visible = tooltip_march.text != ""
 		tooltip_gives.text = info["gives"]
 		tooltip_gives.visible = info["gives"] != ""
 		tooltip_stars.visible = info["stars"] > 0
@@ -263,6 +297,30 @@ func hover_at(screen_position: Vector2) -> void:
 func hide_tooltip() -> void:
 	_hovered_id = -1
 	tooltip.hide()
+	if view != null:
+		view.point_at_group(-1)
+
+
+## The tooltip's lines about how an enemy group moves and what it has noticed (4j.2).
+static func describe_march(march: EnemyMarch, entry: Dictionary, content: Content) -> String:
+	var lines: PackedStringArray = []
+	if march.is_guard:
+		lines.append("Guards this place and does not chase")
+	else:
+		var mov := EnemyMarch.slowest_mov(EnemyArmy.ids_from(entry), content.units)
+		lines.append("Movement %s / %s" % [format_stamina(march.get_points(mov, content.rules)),
+			format_stamina(EnemyMarch.full_points(mov, content.rules))])
+		match march.mode:
+			EnemyMarch.Mode.CHASING:
+				lines.append("Chasing you, %s from home" % format_stamina(march.pos.distance_to(march.home)))
+			EnemyMarch.Mode.GOING_HOME:
+				lines.append("Going home, %s away" % format_stamina(march.pos.distance_to(march.home)))
+			_:
+				lines.append("Home: here")
+	lines.append("Notices you within %s" % format_stamina(content.rules.notice_range[EnemyMarch.MAP]))
+	if march.meter.value > 0.0:
+		lines.append("Has noticed you: %d%%" % roundi(march.meter.value * 100.0))
+	return "\n".join(lines)
 
 
 ## The tooltip's text for one map object: {"name", "threat" (enemy groups and encounters in a running game, else ""),
@@ -324,6 +382,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_B:
 			toggle_base()
 			get_viewport().set_input_as_handled()
+		KEY_X:
+			toggle_sneaking()
+			get_viewport().set_input_as_handled()
 		KEY_T:
 			toggle_army()
 			get_viewport().set_input_as_handled()
@@ -335,6 +396,7 @@ func bind(new_view: OverworldView) -> void:
 	view.state_changed.connect(refresh)
 	view.state_changed.connect(hide_tooltip) # the object or its threat may have changed
 	view.mouse_input.message.connect(show_message)
+	view.said.connect(show_message)
 	refresh()
 
 
@@ -353,6 +415,7 @@ func refresh() -> void:
 	goal_label.text = goal
 	goal_panel.visible = goal != ""
 	_refresh_commander()
+	_refresh_sneaking()
 	_refresh_base()
 	if army_screen.visible:
 		army_screen.refresh()
@@ -401,11 +464,13 @@ static func format_stamina(value: float) -> String:
 	return "%d" % roundi(rounded) if is_equal_approx(rounded, roundf(rounded)) else "%.1f" % rounded
 
 
-## One line about an End Day: the new day.
+## One line about an End Day: the new day, and the chases that ended in the night.
 static func describe_day_events(events: Array[Dictionary]) -> String:
 	var parts: PackedStringArray = []
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_DAY_STARTED:
 				parts.append("Day %d begins" % event["day"])
+	if events.any(func(event: Dictionary) -> bool: return event["type"] == OverworldState.EVENT_CHASE_ENDED):
+		parts.append("the enemies after you went home")
 	return ", ".join(parts)
