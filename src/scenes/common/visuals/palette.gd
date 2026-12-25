@@ -91,6 +91,11 @@ const MISSING := Color.MAGENTA ## Shown for a name that is not here, so that a t
 @export var active: Color ## The unit whose turn it is.
 
 @export_group("Marks over the filter")
+@export var outline_player: Color ## Around the units, brighter than the side's own color.
+@export var outline_enemy: Color
+@export var outline_active: Color
+@export var grid: Color ## The lines over the filter; the arena draws its own under it.
+@export var blocked: Color ## A tile nobody can enter.
 @export var reach: Color ## Tiles the unit can walk to, steps of a path.
 @export var target: Color ## What an attack can hit.
 @export var spell_target: Color ## What a card can hit.

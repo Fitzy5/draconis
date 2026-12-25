@@ -39,9 +39,7 @@ const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
-const GRID_COLOR := Color(0.85, 0.88, 0.8, 0.4) ## The grid over the dark filter; the arena draws its own under it.
 const GRID_WIDTH := 0.07
-const BLOCKED_COLOR := Color(0.02, 0.02, 0.03, 0.7) ## A tile nobody can enter, over the dark filter.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
@@ -1150,7 +1148,7 @@ func _build_arena() -> void:
 
 ## The arena's thin dark lines and its rocks are lost under the filter, so pale lines and black tiles are drawn over it.
 func _add_grid_over_filter(blocked: Array[Vector2i]) -> void:
-	var material := _flat_material(GRID_COLOR)
+	var material := _flat_material(Palette.shared().grid)
 	var grid := Node3D.new()
 	grid.name = "GridOverFilter"
 	arena.add_child(grid)
@@ -1160,7 +1158,7 @@ func _add_grid_over_filter(blocked: Array[Vector2i]) -> void:
 		_add_ground_mark(grid, Vector2(x * TILE, depth * 0.5), Vector2(GRID_WIDTH, depth), material)
 	for y in state.grid.height + 1:
 		_add_ground_mark(grid, Vector2(width * 0.5, y * TILE), Vector2(width, GRID_WIDTH), material)
-	var black := _flat_material(BLOCKED_COLOR)
+	var black := _flat_material(Palette.shared().blocked)
 	for tile in blocked:
 		_add_ground_mark(grid, (Vector2(tile) + Vector2.ONE * 0.5) * TILE, Vector2.ONE * (TILE - GRID_WIDTH), black)
 	WorldFilter.show_only_with_filter(grid)

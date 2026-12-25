@@ -67,6 +67,11 @@ Columns: 8
 240  58  48	enemy
 255 138 112	enemy_light
 255 224 112	active
+ 92 173 255	outline_player
+255  69  51	outline_enemy
+255 237 153	outline_active
+217 224 204	grid
+  5   5   8	blocked
  88 160 255	reach
 255  64  48	target
 200  96 255	spell_target

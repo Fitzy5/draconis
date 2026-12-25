@@ -24,9 +24,6 @@ const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
 ## Look [PLACEHOLDER]: brighter than the sides' own colors, to stand out on dark ground.
-const PLAYER_OUTLINE := Color(0.36, 0.68, 1.0)
-const ENEMY_OUTLINE := Color(1.0, 0.27, 0.2)
-const ACTIVE_OUTLINE := Color(1.0, 0.93, 0.6)
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
@@ -175,9 +172,9 @@ func _build() -> void:
 	var marks := _add_overlay(MARKS_LAYER)
 	marks.msaa_3d = Viewport.MSAA_4X # thin grid lines
 	marks_material.set_shader_parameter(&"marks", marks.get_texture())
-	marks_material.set_shader_parameter(&"player_color", PLAYER_OUTLINE)
-	marks_material.set_shader_parameter(&"enemy_color", ENEMY_OUTLINE)
-	marks_material.set_shader_parameter(&"active_color", ACTIVE_OUTLINE)
+	marks_material.set_shader_parameter(&"player_color", Palette.shared().outline_player)
+	marks_material.set_shader_parameter(&"enemy_color", Palette.shared().outline_enemy)
+	marks_material.set_shader_parameter(&"active_color", Palette.shared().outline_active)
 
 	var texts_shown := TextureRect.new()
 	texts_shown.texture = _add_overlay(TEXT_LAYER).get_texture()
