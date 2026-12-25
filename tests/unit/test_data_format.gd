@@ -99,8 +99,8 @@ func test_fixture_unit_loads_with_its_fields():
 		[40, 12, 10, 6, 9, 11, 4, 2])
 	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
 	assert_eq(archer.shots, 12)
-	assert_eq(archer.damage_type, Ids.DAMAGE_ICE)
-	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_LIGHTNING), 1.5, 0.0001, "listed weakness")
+	assert_eq([archer.damage_type, archer.element], [Ids.DAMAGE_PIERCING, Ids.DAMAGE_COLD])
+	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_ENERGY), 1.5, 0.0001, "listed weakness")
 	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 1.0, 0.0001, "unlisted type is neutral")
 	assert_eq(archer.get_ability(&"fixture_war_chant").amount, 2)
 

@@ -27,7 +27,8 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var attack_range: int = 1 ## Range: how many tiles away it can attack. 1 = melee, above 1 = ranged.
 @export var shots: int = 0 ## Ranged attacks per battle (0 for melee units).
 @export var size: int = 1 ## Footprint: 1 (one tile), 2 (three tiles) or 3 (seven tiles). See Grid.footprint_tiles.
-@export var damage_type: StringName = Ids.DAMAGE_PHYSICAL ## One of Ids.DAMAGE_TYPES.
+@export var damage_type: StringName = Ids.DAMAGE_SLASH ## The physical type of its attack, one of Ids.PHYSICAL_TYPES.
+@export var element: StringName = &"" ## Extra damage of its attack by nature (RulesConfig.element_share): one of Ids.ELEMENTS, or empty.
 @export var mag: int = 0 ## Champions: replaces the commander's SP in their slotted card formulas. Enemy commanders: the power of their spells.
 
 ## PNG shown in the UI. Empty or missing = the generic one (Portraits).
@@ -133,8 +134,10 @@ func validate() -> PackedStringArray:
 		problems.append("shots must be 0 for a melee unit (got %d)" % shots)
 	if size < 1 or size > 3:
 		problems.append("size must be 1, 2 or 3 (got %d)" % size)
-	if not Ids.DAMAGE_TYPES.has(damage_type):
-		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.DAMAGE_TYPES])
+	if not Ids.PHYSICAL_TYPES.has(damage_type):
+		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.PHYSICAL_TYPES])
+	if element != &"" and not Ids.ELEMENTS.has(element):
+		problems.append("element '%s' is not empty or one of %s" % [element, Ids.ELEMENTS])
 	if kind not in [Ids.UNIT_KIND_CHAMPION, Ids.UNIT_KIND_ENEMY_COMMANDER] and mag != 0:
 		problems.append("mag must be 0 unless the unit is a champion or an enemy commander (got %d)" % mag)
 	if tier < 1 or tier > MAX_TIER:

@@ -19,10 +19,14 @@ stealth = 5
 attack_range = 1
 shots = 0
 size = 3
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 0
 special = ExtResource("9_special")
 traits = Array[StringName]([&"multi_strike", &"no_retaliation"])
+resistances = Dictionary[StringName, float]({
+&"fire": 1.5,
+&"blunt": 0.5
+})
 tier = 4
 power_factor = 1.75
 gold_cost = 1200

@@ -175,6 +175,11 @@ func can_shoot() -> bool:
 	return type != null and type.is_ranged() and shots_left > 0
 
 
+## The element its attack carries now, one of Ids.ELEMENTS, or empty.
+func get_element() -> StringName:
+	return type.element
+
+
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
 ## the special trait long_shot.
 func get_reach() -> int:

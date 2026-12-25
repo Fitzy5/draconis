@@ -21,13 +21,16 @@ stealth = 35
 attack_range = 7
 shots = 12
 size = 1
-damage_type = &"fire"
+damage_type = &"blunt"
+element = &"fire"
 mag = 4
 special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5,
-&"ice": 0.5,
-&"physical": 1.5
+&"cold": 0.5,
+&"piercing": 1.5,
+&"slash": 1.5,
+&"blunt": 1.5
 })
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1

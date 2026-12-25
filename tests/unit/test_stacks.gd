@@ -273,7 +273,7 @@ func test_type_helpers():
 	assert_true(t.has_trait(Ids.TRAIT_NO_RETALIATION))
 	assert_false(t.has_trait(Ids.TRAIT_FLYING))
 	assert_eq(t.get_resistance(Ids.DAMAGE_FIRE), 0.5)
-	assert_eq(t.get_resistance(Ids.DAMAGE_ICE), UnitTypeData.NEUTRAL_RESISTANCE)
+	assert_eq(t.get_resistance(Ids.DAMAGE_COLD), UnitTypeData.NEUTRAL_RESISTANCE)
 
 
 func test_valid_types_have_no_problems():
@@ -282,7 +282,8 @@ func test_valid_types_have_no_problems():
 	champion.mag = 4
 	champion.attack_range = 7
 	champion.shots = 12
-	champion.damage_type = Ids.DAMAGE_FIRE
+	champion.damage_type = Ids.DAMAGE_BLUNT
+	champion.element = Ids.DAMAGE_FIRE
 	assert_eq(champion.validate(), PackedStringArray())
 
 
@@ -301,7 +302,8 @@ func test_validate_reports_each_broken_rule():
 	t.dmg_max = -1
 	t.ini = 0
 	t.size = 4
-	t.damage_type = &"poison"
+	t.damage_type = Ids.DAMAGE_FIRE
+	t.element = Ids.DAMAGE_SLASH
 	t.tier = 6
 	t.ai_profile = &"coward"
 	t.traits.assign([&"glowing", Ids.TRAIT_FLYING, Ids.TRAIT_FLYING])
@@ -316,7 +318,8 @@ func test_validate_reports_each_broken_rule():
 	_problems_contain(t, "dmg_max (-1) is below dmg_min (0)")
 	_problems_contain(t, "ini must be at least 1")
 	_problems_contain(t, "size must be 1, 2 or 3")
-	_problems_contain(t, "damage_type 'poison'")
+	_problems_contain(t, "damage_type 'fire'")
+	_problems_contain(t, "element 'slash'")
 	_problems_contain(t, "tier must be 1 to 5")
 	_problems_contain(t, "ai_profile 'coward'")
 	_problems_contain(t, "unknown trait 'glowing'")

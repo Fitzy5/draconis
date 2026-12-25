@@ -25,13 +25,14 @@ stealth = 25
 attack_range = 6
 shots = 8
 size = 1
-damage_type = &"fire"
+damage_type = &"blunt"
+element = &"fire"
 mag = 8
 special = ExtResource("9_burning_zeal")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_spreading_fire")])
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5,
-&"ice": 1.5
+&"cold": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_fire_bolt"), ExtResource("4_sunder"), ExtResource("4_dread")])
 ai_profile = &"ranged"

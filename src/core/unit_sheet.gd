@@ -143,6 +143,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
 	result.append(_stat_row("Defense", stack, Ids.STAT_DEF))
 	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
+	if stack.get_element() != &"":
+		damage += " +%d%% %s" % [roundi(battle.rules.element_share * 100.0), stack.get_element()]
 	if type.kind == Ids.UNIT_KIND_CREATURE:
 		damage += " each"
 	result.append(_row("Damage", damage))
@@ -170,17 +172,30 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	if type.has_trait(Ids.TRAIT_SPLIT):
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
-	var resistances: PackedStringArray = []
-	for damage_type: StringName in type.resistances:
-		resistances.append("%s %d%%" % [damage_type, roundi(type.resistances[damage_type] * 100.0)])
-	if not resistances.is_empty():
-		result.append(_row("Damage taken", ", ".join(resistances)))
+	for weak: bool in [true, false]:
+		var names := weakness_names(type, weak)
+		if not names.is_empty():
+			result.append(_row("Weak to" if weak else "Resists", names))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 		return result # its spells have their own part of the sheet
 	for ability: AbilityData in type.abilities:
 		result.append(_row(ability.display_name,
 			"%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
 	return result
+
+
+## The damage types a unit is weak to, or those it resists: "fire, blunt". All three physical types are "physical".
+static func weakness_names(type: UnitTypeData, weak: bool) -> String:
+	var names: PackedStringArray = []
+	for damage_type: StringName in type.resistances:
+		var factor := type.resistances[damage_type]
+		if factor > UnitTypeData.NEUTRAL_RESISTANCE if weak else factor < UnitTypeData.NEUTRAL_RESISTANCE:
+			names.append(damage_type)
+	if Ids.PHYSICAL_TYPES.all(func(physical: StringName) -> bool: return names.has(physical)):
+		for physical in Ids.PHYSICAL_TYPES:
+			names.remove_at(names.find(physical))
+		names.append("physical")
+	return ", ".join(names)
 
 
 ## Statuses, then the auras that reach the unit.

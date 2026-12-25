@@ -25,12 +25,12 @@ stealth = 10
 attack_range = 1
 shots = 0
 size = 1
-damage_type = &"physical"
+damage_type = &"blunt"
 mag = 3
 special = ExtResource("9_iron_discipline")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_eyes_above"), ExtResource("9_running_start")])
 resistances = Dictionary[StringName, float]({
-&"lightning": 1.5
+&"energy": 1.5
 })
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_knight"), ExtResource("10_ranger")])
 class_ranks = Array[int]([4, 4])

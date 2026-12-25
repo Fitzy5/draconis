@@ -150,17 +150,17 @@ func test_case_10_percent_mods_multiply():
 	assert_eq(_amount(swordsmen, _enemy(), false, 1.2 * 0.8), 29)
 
 
-func test_case_11_resistance_and_weakness():
+func test_case_11_physical_type_and_element():
+	# 10 * 3 = 30 blunt, and the element adds 25% of it; each part meets its own weakness or resistance.
 	var mages_type := _type(&"battle_mage", 5, 5, 3)
-	mages_type.damage_type = Ids.DAMAGE_FIRE
+	mages_type.damage_type = Ids.DAMAGE_BLUNT
+	mages_type.element = Ids.DAMAGE_FIRE
 	var mages := _stack(mages_type, 10)
-	var resists := _enemy()
-	resists.type.resistances = {Ids.DAMAGE_FIRE: 0.5}
-	var weak := _enemy()
-	weak.type = _type(&"mummy")
-	weak.type.resistances = {Ids.DAMAGE_FIRE: 1.5, Ids.DAMAGE_PHYSICAL: 0.5}
-	assert_eq(_amount(mages, resists), 15, "10 * 3 * 0.5")
-	assert_eq(_amount(mages, weak), 45, "10 * 3 * 1.5; the physical resistance does not count for fire")
+	assert_eq(_amount(mages, _enemy()), 38, "30 + 7.5")
+	var target := _enemy()
+	target.type.resistances = {Ids.DAMAGE_FIRE: 1.5, Ids.DAMAGE_BLUNT: 0.5, Ids.DAMAGE_SLASH: 1.5}
+	assert_eq(_amount(mages, target), 26, "30 * 0.5 + 7.5 * 1.5 = 26.25; the slash weakness does not count")
+	assert_eq(_amount(_stack(_type(&"swordsman"), 10), target), 45, "30 * 1.5, no element")
 
 
 func test_case_12_never_below_one():
@@ -175,7 +175,7 @@ func test_case_13_everything_together():
 	var bowman_type := _ranged_type(&"bowman", 8, 10, 2)
 	bowman_type.atk = 9
 	var target := _enemy(50, 3)
-	target.type.resistances = {Ids.DAMAGE_PHYSICAL: 1.5}
+	target.type.resistances = {Ids.DAMAGE_SLASH: 1.5}
 	var result := Damage.roll_stack_attack(_stack(bowman_type, 20), target, true, 1.2, _rng(), _crit_rules)
 	assert_eq(result.amount, 70)
 

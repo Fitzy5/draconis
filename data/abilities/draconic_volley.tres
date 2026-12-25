@@ -6,11 +6,11 @@
 script = ExtResource("1_ability")
 id = &"draconic_volley"
 display_name = "Draconic Volley"
-description = "Deal {amount} physical damage to every foe."
+description = "Deal {amount} piercing damage to every foe."
 effect = &"damage"
 target = &"all_enemies"
 amount = 60
 per_sp = 8
-damage_type = &"physical"
+damage_type = &"piercing"
 uses_per_battle = 1
 is_class_power = true
