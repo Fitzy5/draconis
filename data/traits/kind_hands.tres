@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"kind_hands"
+display_name = "Kind Hands"
+description = "At the start of its turn it heals the most hurt friend right next to it: {amount} HP per Acolyte."
+effect = &"tend"
+amount = 1
+radius = 1
+per_creature = true

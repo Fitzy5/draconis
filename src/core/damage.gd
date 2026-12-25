@@ -81,7 +81,7 @@ static func stack_ranged_multiplier(attacker: StackState, distance: int, shooter
 	if not attacker.can_shoot():
 		return 1.0
 	var mult := 1.0
-	if distance > attacker.get_stat(Ids.STAT_ATTACK_RANGE):
+	if distance > attacker.get_stat(Ids.STAT_ATTACK_RANGE) and not TraitRules.has(attacker, Ids.SPECIAL_LONG_SHOT):
 		mult *= rules.long_range_multiplier
 	if shooter_is_adjacent:
 		mult *= rules.shooter_adjacent_multiplier
@@ -89,11 +89,12 @@ static func stack_ranged_multiplier(attacker: StackState, distance: int, shooter
 
 
 ## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
-## last turn, and the attacker is not no_retaliation.
+## last turn (or its special trait lets it do so every time), and the attacker is not no_retaliation.
 static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
 	if defender == null or attacker == null or attacker.type == null:
 		return false
-	return not defender.is_dead() and not defender.has_retaliated \
+	return not defender.is_dead() \
+		and (not defender.has_retaliated or TraitRules.has(defender, Ids.SPECIAL_ALWAYS_RETALIATES)) \
 		and not attacker.type.has_trait(Ids.TRAIT_NO_RETALIATION)
 
 

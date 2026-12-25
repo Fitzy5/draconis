@@ -100,6 +100,7 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 		var item := _content.gear.get_by_id(banner_id) as GearData
 		var stat := stat_of[banner_id]
 		for stack: StackState in battle.stacks.values():
+			stack.set_auras({}) # only the banner here, not the traits of the units beside it (4h)
 			var raised := stack.side == Ids.SIDE_HERO and stack.unit_id != battle.commander_unit_id
 			assert_eq(stack.get_stat(stat) - stack.get_unraised_stat(stat), item.get_bonus(stat) if raised else 0,
 				"%s on %s, %s" % [banner_id, stack.type.id, stack.side])

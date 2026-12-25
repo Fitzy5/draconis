@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"dragon_fear"
+display_name = "Dragon Fear"
+description = "Enemies within {radius} tiles have -{amount} ATK."
+effect = &"aura"
+amount = -3
+radius = 2
+stat = &"atk"
+on_enemies = true

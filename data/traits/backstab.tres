@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"backstab"
+display_name = "Backstab"
+description = "+{amount}% damage for each friend next to the target, up to +{limit}%."
+effect = &"gang_up"
+amount = 25
+limit = 50

@@ -67,8 +67,9 @@ func refresh() -> void:
 			status.text = "Hero"
 		else:
 			status.text = "× %d" % unit.count
-		card.tooltip_text = "%s\n%d HP" % [
-			FactionAllies.unit_label(unit, deployment.rules), BaseStats.make_unit(unit, deployment.commander).get_total_hp()]
+		var unit_hp := BaseStats.make_unit(unit, deployment.commander).get_total_hp()
+		card.tooltip_text = UnitSheet.tooltip(unit.type,
+			"%s\n%d HP" % [FactionAllies.unit_label(unit, deployment.rules), unit_hp])
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0

@@ -25,6 +25,9 @@ var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left th
 var has_split: bool = false ## Trait split: this stack is one of the two halves, so it never splits again.
 var split_from: int = -1 ## Unit id of the stack this one split off, -1 for any other stack.
 var whole_start_count: int = 0 ## Set on the stack that split: its start_count before that.
+var turns_taken: int = 0 ## Own turns started in this battle; a turn that goes on after waiting counts once.
+var born: int = 0 ## Creatures the special trait `multiply` added. They are in start_count and leave after the battle.
+var auras: Dictionary[StringName, TraitData] = {} ## Auras on this stack now, by modifier source (set_auras).
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
 ## Stat modifiers by source id, {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
@@ -83,7 +86,8 @@ func copy_for_battle() -> StackState:
 ## The wounded top creature stays here; the new half's is at full HP. Shots, ability uses, a retaliation already
 ## made and every status are the same on both.
 func split_off(share: float) -> StackState:
-	whole_start_count = start_count
+	whole_start_count = start_count - born
+	born = 0
 	count = maxi(1, roundi(share * count))
 	start_count = maxi(count, roundi(share * start_count))
 	has_split = true
@@ -96,6 +100,8 @@ func split_off(share: float) -> StackState:
 	half.shots_left = shots_left
 	half.ability_uses = ability_uses.duplicate()
 	half.has_retaliated = has_retaliated
+	half.turns_taken = turns_taken
+	half.auras = auras.duplicate()
 	half.statuses = statuses.duplicate_effects()
 	half._modifiers = _modifiers.duplicate(true)
 	return half
@@ -139,6 +145,26 @@ func heal(amount: int) -> int:
 	if restored > 0:
 		_set_total_hp(total + restored)
 	return restored
+
+
+## `amount` new creatures at full HP join the stack for this battle (special trait `multiply`).
+func add_newborn(amount: int) -> void:
+	if amount <= 0 or is_dead():
+		return
+	count += amount
+	start_count += amount
+	born += amount
+
+
+## Puts exactly these auras on the stack (TraitRules.auras_on), as modifiers that go when the aura no longer reaches it.
+func set_auras(by_trait: Dictionary[StringName, TraitData]) -> void:
+	for source: StringName in auras:
+		remove_modifier(source)
+	auras.clear()
+	for trait_id: StringName in by_trait:
+		var source := StringName("aura_%s" % trait_id)
+		auras[source] = by_trait[trait_id]
+		set_modifier(source, by_trait[trait_id].stat, by_trait[trait_id].amount)
 
 
 ## True when this stack's attack now is a shot: a ranged type with shots left (4b.4.2). With 0 shots
