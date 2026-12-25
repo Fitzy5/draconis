@@ -57,6 +57,18 @@ func get_place(dungeon_id: StringName) -> Place:
 	return places[dungeon_id]
 
 
+## A dungeon cleared before it had a chest (a save from before M28-T8, when its boss gave the spell) counts as done: the
+## chest is empty and nobody stands there.
+func settle_cleared_place(layout: DungeonData) -> void:
+	var place := get_place(layout.id)
+	if layout.chest.is_empty() or place.chest_taken or not is_dungeon_cleared(layout.id):
+		return
+	place.chest_taken = true
+	place.beaten.clear()
+	for encounter in layout.encounters:
+		place.beaten.append(encounter["id"])
+
+
 ## Records a beaten dungeon boss or a taken chest. True only the first time, so the boss's rewards are given once.
 func mark_dungeon_cleared(dungeon_id: StringName) -> bool:
 	if dungeon_id == &"" or is_dungeon_cleared(dungeon_id):

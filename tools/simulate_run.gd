@@ -264,6 +264,8 @@ func _clear_dungeon(dungeon_id: StringName) -> void:
 			break
 		if not _battle(encounter["id"], encounter["id"], ids):
 			return
+	if layout.encounters.all(func(encounter: Dictionary) -> bool: return _game.dungeon.is_encounter_defeated(encounter["id"])):
+		_game.open_chest(layout, _content)
 	_game.leave_dungeon()
 	_wear_best_gear()
 

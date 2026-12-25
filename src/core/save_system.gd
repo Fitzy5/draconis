@@ -868,6 +868,7 @@ class _Reader:
 				killed[encounter["id"]] = counts
 		if not errors.is_empty():
 			return null
+		state.progress.settle_cleared_place(layout)
 		var dungeon := DungeonState.new()
 		dungeon.enter(dungeon_id, entrance, layout.start_position(), layout.start_yaw, layout.get_boss(),
 			state.progress.get_place(dungeon_id))

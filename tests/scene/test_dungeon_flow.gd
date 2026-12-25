@@ -80,7 +80,7 @@ func test_walking_onto_the_entrance_opens_the_dungeon_at_its_start() -> void:
 	assert_eq(game.dungeon.dungeon_id, &"dungeon_01")
 	assert_eq(game.dungeon.entrance_tile, got[1])
 	assert_same(view.state, game.dungeon, "the scene shows the game's dungeon")
-	assert_eq(view.layout.rooms.size(), 3)
+	assert_eq(view.layout.rooms.size(), 10)
 	assert_eq(view.get_player_cell(), view.layout.start_cell, "player stands on the start")
 	assert_almost_eq(view.player.get_yaw(), view.layout.start_yaw, 0.001, "facing the start direction")
 	assert_true(view.player.camera.current, "first-person camera is the active one")

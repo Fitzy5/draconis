@@ -84,6 +84,13 @@ static func path_for(dungeon_id: StringName) -> String:
 	return "%s/%s.json" % [DUNGEON_DIR, dungeon_id]
 
 
+## The look of a dungeon, or empty when `dungeon_id` is not one (a region, the castle).
+static func look_of(dungeon_id: StringName) -> StringName:
+	if dungeon_id == &"" or not FileAccess.file_exists(path_for(dungeon_id)):
+		return &""
+	return load_file(path_for(dungeon_id)).look
+
+
 ## Reads a dungeon file. Check is_valid() afterwards: a bad file never crashes, it fills `errors`.
 static func load_file(path: String) -> DungeonData:
 	if not FileAccess.file_exists(path):

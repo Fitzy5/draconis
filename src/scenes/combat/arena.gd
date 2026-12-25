@@ -15,10 +15,18 @@ const PLACES: Dictionary[StringName, String] = {
 	Ids.REGION_RIVER_MARSH: "res://src/scenes/combat/arena_river_marsh.tscn",
 	Ids.REGION_ASH_MOUNTAINS: "res://src/scenes/combat/arena_ash_mountains.tscn",
 	Ids.REGION_RED_LANDS: "res://src/scenes/combat/arena_red_lands.tscn",
-	&"dungeon_01": "res://src/scenes/combat/arena_old_crypt.tscn",
-	&"dungeon_02": "res://src/scenes/combat/arena_ember_mine.tscn",
-	&"place_big": "res://src/scenes/combat/arena_ember_mine.tscn",
 	Ids.PLACE_RED_CASTLE: "res://src/scenes/combat/arena_red_castle.tscn",
+}
+## Look of a dungeon, town or other place entered on foot (DungeonData.LOOKS) -> arena scene.
+const PLACES_BY_LOOK: Dictionary[StringName, String] = {
+	&"crypt": "res://src/scenes/combat/arena_old_crypt.tscn",
+	&"tower": "res://src/scenes/combat/arena_old_crypt.tscn",
+	&"mine": "res://src/scenes/combat/arena_ember_mine.tscn",
+	&"cave": "res://src/scenes/combat/arena_ember_mine.tscn",
+	&"town_street": "res://src/scenes/combat/arena_river_marsh.tscn",
+	&"camp": "res://src/scenes/combat/arena_green_fields.tscn",
+	&"ruin": "res://src/scenes/combat/arena_old_forest.tscn",
+	&"burnt_town": "res://src/scenes/combat/arena_red_lands.tscn",
 }
 const SEED := 1802
 const SOUTH_HEIGHT := 0.45
@@ -87,7 +95,8 @@ var _placed: Dictionary[String, Array] = {} ## model -> transforms.
 
 ## The arena of a place. A place without a look of its own gets the fields, or the crypt underground.
 static func create(place: StringName, underground: bool) -> BattleArena:
-	var path: String = PLACES.get(place, PLACES[&"dungeon_01" if underground else Ids.REGION_GREEN_FIELDS])
+	var path: String = PLACES.get(place, PLACES_BY_LOOK[&"crypt"] if underground else PLACES[Ids.REGION_GREEN_FIELDS])
+	path = PLACES_BY_LOOK.get(DungeonData.look_of(place), path)
 	var arena := (load(path) as PackedScene).instantiate() as BattleArena
 	arena.name = "Arena"
 	return arena
