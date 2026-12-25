@@ -103,7 +103,7 @@ const DISPLAY_NAMES := {
 	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
 	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Bastian", &"archer": "Wren",
 	&"mage": "Iria", &"cleric": "Odell", &"rogue": "Pim", &"shaman": "Oru", &"goblin": "Goblin",
-	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Leo", &"castle_lord": "Lord Corvane",
+	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Jan", &"castle_lord": "Lord Corvane",
 	&"goblin_chief": "Goblin Chief", &"bone_caller": "Bone Caller", &"red_captain": "Red Captain", &"storm_caller": "Storm Caller", &"red_magister": "Red Magister", &"griffin_marshal": "Griffin Marshal",
 }
 

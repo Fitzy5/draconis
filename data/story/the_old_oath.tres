@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_old_oath"
 title = "The old oath"
-text = "The oath of the first Company is cut into the wall: \"Where it is dark, go.\" Two crests stand over it, side by side: Draconis and Corvane. Somebody has taken a chisel to the second one, a long time ago, and was not thorough. Odell asks if they should clean the wall. \"Leave it,\" says Leo."
+text = "The oath of the first Company is cut into the wall: \"Where it is dark, go.\" Jan swore it eleven years ago and has never seen it written down. Two crests stand over it, side by side: Draconis and Corvane. Somebody has taken a chisel to the second one, a long time ago, and was not thorough. Odell asks if they should clean the wall. \"Leave it,\" says Leo. Jan cleans the oath, and leaves the crests."
 order = 6
 trigger = &"dungeon_cleared"
 trigger_id = &"dungeon_01"
