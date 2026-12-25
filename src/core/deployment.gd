@@ -13,7 +13,7 @@ var rules: RulesConfig
 var enemies: Array[StackState] = []
 var allies: Array[StackState] = [] ## Sent by friendly factions (GameState.get_allies). They take no place.
 var commander_anchor := BattleState.AUTO_ANCHOR
-var _anchors: Dictionary[StringName, Vector2i] = {} ## Deploy id of a deployed unit -> top-left tile.
+var _anchors: Dictionary[StringName, Vector2i] = {} ## Deploy id of a deployed unit -> anchor of its footprint.
 
 
 ## An empty layout with the commander on the free place closest to the left edge and the middle row.
@@ -30,20 +30,10 @@ static func create(new_arena: StringName, new_army: Army, new_commander: Command
 	deployment.rules = new_rules
 	deployment.enemies = new_enemies
 	deployment.allies = new_allies
-	var grid_size := new_rules.get_battle_grid_size(new_arena)
-	var size := new_commander.type.size
-	var rows := range(grid_size.y - size + 1)
-	rows.sort_custom(func(a: int, b: int) -> bool:
-		var from_a := absi(2 * a - (grid_size.y - size))
-		var from_b := absi(2 * b - (grid_size.y - size))
-		return from_a < from_b if from_a != from_b else a < b)
-	var problem := "no room in the deployment zone"
-	for x in new_rules.deploy_columns - size + 1:
-		for y: int in rows:
-			deployment.commander_anchor = Vector2i(x, y)
-			problem = BattleState.check_setup(deployment.make_setup())
-			if problem.is_empty():
-				return deployment
+	deployment.commander_anchor = BattleState.find_commander_anchor(deployment.make_setup())
+	var problem := BattleState.check_setup(deployment.make_setup())
+	if problem.is_empty():
+		return deployment
 	push_error("Deployment.create: " + problem)
 	return null
 
@@ -88,7 +78,7 @@ func is_deployed(unit: StackState) -> bool:
 	return unit != null and _anchors.has(unit.get_deploy_id())
 
 
-## Top-left tile of a deployed unit, or BattleState.AUTO_ANCHOR.
+## Anchor of a deployed unit, or BattleState.AUTO_ANCHOR.
 func get_anchor(unit: StackState) -> Vector2i:
 	return _anchors[unit.get_deploy_id()] if is_deployed(unit) else BattleState.AUTO_ANCHOR
 

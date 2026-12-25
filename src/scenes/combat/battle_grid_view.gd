@@ -6,19 +6,19 @@ extends Node3D
 ## (place_unit, show_total_hp, split_unit, ...), because the state is already ahead; the play_* functions are the
 ## looks that go with it. They return a tween to wait for and never change what the field shows.
 ##
-## One tile is TILE world units. Tile (x, y) has its centre at
-## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
-## The ground, grid lines and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
+## The tiles are hexes (Hex), TILE world units wide: +x is east (enemy side), +y is south. No lines are drawn between
+## them (camilo, 2026-12-25); only marked tiles can be told apart from the ground.
+## The ground and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
 ## holding "Base" (a plate over the footprint in the side's colour), "Body" (the unit's model from ModelLibrary,
 ## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (the top creature's HP) and, for creature stacks,
 ## "Badge" (the creature count). A dead unit keeps its node but is hidden.
 ## For picking and label heights a unit counts as a capsule UNIT_FILL of its footprint wide.
 
-const TILE := 2.0 ## World units per grid tile.
+const TILE := 2.0 ## World units a tile is wide.
 const UNIT_FILL := 0.6 ## Capsule width as a share of the footprint's width.
 const CAPSULE_ASPECT := 1.35 ## Capsule height / width.
-const BASE_FILL := 0.92 ## Footprint plate width as a share of the footprint's width.
+const BASE_FILL := 0.92 ## Size of the plate under a unit as a share of its footprint.
 const PICK_MARGIN := 1.15 ## A click this close (in capsule radii) to a capsule picks the unit.
 const NO_UNIT := -1
 ## Battle sounds that are not tied to one unit's look (M21-T4).
@@ -47,14 +47,15 @@ const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
-const GRID_WIDTH := 0.07
+const IN_RANGE_COLOR := Color(0.25, 0.95, 0.35, 0.45) ## The tiles a unit can attack, while it points at an enemy there.
+const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.45) ## The same tiles, while it points at an enemy beyond them.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
 const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
 const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
 const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
-const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
+const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
@@ -79,7 +80,7 @@ const FLOAT_RISE := 1.5
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
-const HIGHLIGHT_HEIGHT := 0.02
+const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 ## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
 const MODEL_BOOST: Dictionary[int, float] = {1: 1.6, 2: 1.1}
 const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 88} ## The count of a small unit would hide it at the size of the others.
@@ -149,15 +150,21 @@ static func tile_to_world(tile: Vector2i) -> Vector3:
 
 
 static func world_to_tile(point: Vector3) -> Vector2i:
-	return Vector2i(floori(point.x / TILE), floori(point.z / TILE))
+	return Hex.tile_at(Vector2(point.x, point.z) / TILE)
 
 
-## Ground position of the centre of a size x size footprint whose top-left tile is `anchor`.
+## Ground position of the middle of a footprint (Grid.footprint_tiles) with this anchor.
 static func footprint_center(anchor: Vector2i, size: int) -> Vector3:
-	return Vector3((anchor.x + size * 0.5) * TILE, 0.0, (anchor.y + size * 0.5) * TILE)
+	var middle := Grid.footprint_center(anchor, size) * TILE
+	return Vector3(middle.x, 0.0, middle.y)
 
 
-## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a size x size footprint.
+## Width and depth of a whole battlefield.
+static func field_size(grid: Grid) -> Vector2:
+	return Hex.grid_size(grid.width, grid.height) * TILE
+
+
+## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a footprint of this size.
 static func model_scale(size: int) -> float:
 	return size * TILE * MODEL_BOOST.get(size, 1.0)
 
@@ -171,10 +178,11 @@ static func capsule_diameter(size: int) -> float:
 ## Vector2i(-1, -1) when none covers it.
 static func anchor_for_point(point: Vector3, anchors: Array[Vector2i], size: int) -> Vector2i:
 	var tile := world_to_tile(point)
+	var grid := Grid.new()
 	var best := Vector2i(-1, -1)
 	var best_distance := INF
 	for anchor in anchors:
-		if not Rect2i(anchor, Vector2i.ONE * size).has_point(tile):
+		if not grid.footprint_tiles(anchor, size).has(tile):
 			continue
 		var distance := footprint_center(anchor, size).distance_squared_to(point)
 		if distance < best_distance:
@@ -470,7 +478,7 @@ func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float) ->
 	return Rect2(centre - text_size * 0.5, text_size)
 
 
-## Overlays while a card or ability is aimed: the units that may be picked, the square of an area (`centre`,
+## Overlays while a card or ability is aimed: the units that may be picked, the tiles of an area (`centre`,
 ## `area_size`; none when centre is off the grid) and the units it would hit. Replaces earlier overlays.
 func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE, area_size := 0) -> void:
 	clear_highlights()
@@ -478,20 +486,13 @@ func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE,
 		if not hit.has(unit_id):
 			_add_unit_highlight("Valid_%d" % unit_id, state.stacks[unit_id], VALID_COLOR)
 	if centre != BattleCards.NO_TILE:
-		@warning_ignore("integer_division")
-		var corner := centre - Vector2i.ONE * (area_size / 2)
-		for y in area_size:
-			for x in area_size:
-				var tile := corner + Vector2i(x, y)
-				if state.grid.in_bounds(tile):
-					_add_highlight("Area_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, AREA_COLOR, 0.02)
+		_add_tiles("Area", BattleCards.area_tiles(state, centre, area_size), AREA_COLOR, 0.02)
 	for unit_id in hit:
 		_add_unit_highlight("Hit_%d" % unit_id, state.stacks[unit_id], HIT_COLOR)
 
 
 func _add_unit_highlight(node_name: String, stack: StackState, color: Color) -> void:
-	_add_highlight(node_name, footprint_center(stack.anchor, stack.type.size), 0.96 * stack.type.size * TILE,
-		color, 0.04)
+	_add_footprint(node_name, stack.anchor, stack.type.size, 0.96, color, 0.04)
 
 
 # --- Looks ----------------------------------------------------------------------------------
@@ -813,18 +814,13 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 						FALL_SECONDS)
 					land_sound = &""
 		SpellLook.DELIVERY_AREA, SpellLook.DELIVERY_CONE:
-			@warning_ignore("integer_division")
-			var corner := target_tile - Vector2i.ONE * (area_size / 2)
-			for i in area_size * area_size:
-				@warning_ignore("integer_division")
-				var tile := corner + Vector2i(i % area_size, i / area_size)
-				if not state.grid.in_bounds(tile):
-					continue
-				var at := tile_to_world(tile) + Vector3(0.0, 0.4, 0.0)
+			var tiles := BattleCards.area_tiles(state, target_tile, area_size)
+			for i in tiles.size():
+				var at := tile_to_world(tiles[i]) + Vector3(0.0, 0.4, 0.0)
 				if look.delivery == SpellLook.DELIVERY_CONE:
 					_spell_shot(shot, look, from, at, land_sound, 0.015 * i)
 				else:
-					_spell_shot(shot, look, at + SKY, at, land_sound, 0.04 * ((i * 4) % (area_size * area_size)),
+					_spell_shot(shot, look, at + SKY, at, land_sound, 0.04 * ((i * 4) % tiles.size()),
 						FALL_SECONDS)
 				land_sound = &""
 
@@ -1028,26 +1024,33 @@ func _chest(unit_id: int) -> Vector3:
 		+ Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.65, 0.0)
 
 
-## Overlays for a turn: a plate under the active unit, one per tile in `reachable`, one under each
+## Overlays for a turn: a plate under the active unit, one over all tiles in `reachable`, one under each
 ## attackable footprint, and the hovered move (a marker per step plus the footprint it would end on).
 ## Replaces earlier overlays. `active` may be null.
 func show_highlights(active: StackState, reachable: Array[Vector2i], attackable: Array[StackState],
 		path: Array[Vector2i] = []) -> void:
 	clear_highlights()
 	if active != null:
-		for tile in state.grid.footprint_tiles(active.anchor, active.type.size):
-			_add_highlight("Active_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, ACTIVE_COLOR)
-	for tile in reachable:
-		_add_highlight("Reach_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, REACHABLE_COLOR)
+		_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
+	_add_tiles("Reach", reachable, REACHABLE_COLOR)
 	for target in attackable:
-		_add_highlight("Target_%d" % target.unit_id, footprint_center(target.anchor, target.type.size),
-			0.96 * target.type.size * TILE, ATTACKABLE_COLOR)
+		_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, ATTACKABLE_COLOR, 0.004)
 	if active != null and path.size() > 1:
 		var size := active.type.size
-		_add_highlight("Preview", footprint_center(path[path.size() - 1], size), 0.9 * size * TILE,
-			PREVIEW_COLOR, 0.01)
+		_add_footprint("Preview", path[path.size() - 1], size, 0.94, PREVIEW_COLOR, 0.01)
 		for i in range(1, path.size()):
-			_add_highlight("Path_%d" % i, footprint_center(path[i], size), 0.3 * TILE, PATH_COLOR, 0.02)
+			_add_highlight("Path_%d" % i, HexMesh.footprint(1, TILE, 0.3), footprint_center(path[i], size), PATH_COLOR, 0.02)
+
+
+## Overlays while the mouse is on an enemy that `active` might attack: every tile within its range, green when `target`
+## is in range and red when it is not. Replaces earlier overlays.
+func show_attack_range(active: StackState, target: StackState) -> void:
+	clear_highlights()
+	var in_range := Damage.can_attack_at(active, state.get_distance(active, target))
+	var color := IN_RANGE_COLOR if in_range else OUT_OF_RANGE_COLOR
+	_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
+	_add_tiles("Range", state.grid.tiles_around(active.anchor, active.type.size, active.get_reach()), color)
+	_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, Color(color, 0.75), 0.01)
 
 
 func clear_highlights() -> void:
@@ -1105,16 +1108,28 @@ func _add_root(root_name: String) -> Node3D:
 	return root
 
 
-func _add_highlight(node_name: String, at: Vector3, width: float, color: Color, lift: float = 0.0) -> void:
+func _add_footprint(node_name: String, anchor: Vector2i, size: int, fill: float, color: Color, lift: float) -> void:
+	_add_highlight(node_name, HexMesh.footprint(size, TILE, fill), footprint_center(anchor, size), color, lift)
+
+
+## One mark over all of these tiles.
+func _add_tiles(node_name: String, tiles: Array[Vector2i], color: Color, lift := 0.0) -> void:
+	if tiles.is_empty():
+		return
+	var centres := PackedVector2Array()
+	for tile in tiles:
+		centres.append(Hex.center(tile) * TILE)
+	_add_highlight(node_name, HexMesh.tiles(centres, TILE), Vector3.ZERO, color, lift)
+
+
+func _add_highlight(node_name: String, mesh: Mesh, at: Vector3, color: Color, lift := 0.0) -> void:
 	var node := MeshInstance3D.new()
 	node.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(width, HIGHLIGHT_HEIGHT, width)
 	node.mesh = mesh
 	if not _highlight_materials.has(color):
 		_highlight_materials[color] = _flat_material(color)
 	node.material_override = _highlight_materials[color]
-	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT * 0.5 + 0.02 + lift, 0.0)
+	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT + lift, 0.0)
 	WorldFilter.draw_over(node)
 	_highlights_root.add_child(node)
 
@@ -1139,7 +1154,7 @@ func _stop_walk(unit_id: int) -> void:
 		animations_finished.emit()
 
 
-## The ground, scenery, grid lines and obstacles (M18-T2). Kept while the place and the obstacles stay the same,
+## The ground, scenery and obstacles (M18-T2). Kept while the place and the obstacles stay the same,
 ## so rebuilding the units (every change in deployment) does not rebuild it.
 func _build_arena() -> void:
 	var blocked: Array[Vector2i] = []
@@ -1156,37 +1171,25 @@ func _build_arena() -> void:
 	_arena_key = key
 	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
 	add_child(arena)
-	arena.build(state.grid.width, state.grid.height, TILE, blocked)
-	_add_grid_over_filter(blocked)
+	arena.build(field_size(state.grid), TILE, blocked)
+	_add_blocked_over_filter(blocked)
 
 
-## The arena's thin dark lines and its rocks are lost under the filter, so pale lines and black tiles are drawn over it.
-func _add_grid_over_filter(blocked: Array[Vector2i]) -> void:
-	var material := _flat_material(Palette.shared().grid)
-	var grid := Node3D.new()
-	grid.name = "GridOverFilter"
-	arena.add_child(grid)
-	var width := state.grid.width * TILE
-	var depth := state.grid.height * TILE
-	for x in state.grid.width + 1:
-		_add_ground_mark(grid, Vector2(x * TILE, depth * 0.5), Vector2(GRID_WIDTH, depth), material)
-	for y in state.grid.height + 1:
-		_add_ground_mark(grid, Vector2(width * 0.5, y * TILE), Vector2(width, GRID_WIDTH), material)
-	var black := _flat_material(Palette.shared().blocked)
+## The rocks on blocked tiles are lost under the filter, so black tiles are drawn over it.
+func _add_blocked_over_filter(blocked: Array[Vector2i]) -> void:
+	if blocked.is_empty():
+		return
+	var centres := PackedVector2Array()
 	for tile in blocked:
-		_add_ground_mark(grid, (Vector2(tile) + Vector2.ONE * 0.5) * TILE, Vector2.ONE * (TILE - GRID_WIDTH), black)
-	WorldFilter.show_only_with_filter(grid)
-
-
-func _add_ground_mark(grid: Node3D, at: Vector2, size: Vector2, material: Material) -> void:
+		centres.append(Hex.center(tile) * TILE)
 	var mark := MeshInstance3D.new()
-	var mesh := PlaneMesh.new()
-	mesh.size = size
-	mark.mesh = mesh
-	mark.material_override = material
-	mark.position = Vector3(at.x, 0.008, at.y)
+	mark.name = "BlockedOverFilter"
+	mark.mesh = HexMesh.tiles(centres, TILE)
+	mark.material_override = _flat_material(Palette.shared().blocked)
+	mark.position.y = 0.008
 	WorldFilter.draw_over(mark)
-	grid.add_child(mark)
+	arena.add_child(mark)
+	WorldFilter.show_only_with_filter(mark)
 
 
 func _build_units() -> void:
@@ -1210,11 +1213,9 @@ func _add_unit_node(unit_id: int) -> void:
 
 	var plate := MeshInstance3D.new()
 	plate.name = "Base"
-	var plate_mesh := BoxMesh.new()
-	plate_mesh.size = Vector3(BASE_FILL * size * TILE, 0.02, BASE_FILL * size * TILE)
-	plate.mesh = plate_mesh
+	plate.mesh = HexMesh.footprint(size, TILE, BASE_FILL)
 	plate.material_override = _flat_material(Color(color, 0.4))
-	plate.position = Vector3(0.0, 0.011, 0.0)
+	plate.position = Vector3(0.0, 0.021, 0.0)
 	WorldFilter.draw_over(plate)
 	visual.add_child(plate)
 

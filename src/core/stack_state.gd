@@ -10,6 +10,8 @@ extends RefCounted
 ## start_count, the count when the battle copy was made.
 ## Between battles (inside Army) a stack has full top_hp and start_count == count.
 
+const ANY_RANGE := 1000 ## get_reach() of a stack that shoots across any battlefield.
+
 var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outside a battle.
 var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
 var unraised_type: UnitTypeData ## The definition before upgrades, banner and passives raised it, null when nothing could.
@@ -18,7 +20,7 @@ var faction: StringName = &"" ## The friendly faction that sent this stack (Fact
 var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
 var start_count: int = 0 ## Count at the start of this battle; healing never goes above it.
-var anchor := Vector2i.ZERO ## Top-left tile of the footprint (type.size x type.size). Battle only.
+var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
 var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5). Refilled by copy_for_battle.
@@ -171,6 +173,16 @@ func set_auras(by_trait: Dictionary[StringName, TraitData]) -> void:
 ## a ranged stack can only fight in melee.
 func can_shoot() -> bool:
 	return type != null and type.is_ranged() and shots_left > 0
+
+
+## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
+## the special trait long_shot.
+func get_reach() -> int:
+	if type.is_ranged() and not can_shoot():
+		return 1
+	if TraitRules.has(self, Ids.SPECIAL_LONG_SHOT):
+		return ANY_RANGE
+	return maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))
 
 
 ## Times this stack can still use the ability in this battle; 0 for one it does not know.

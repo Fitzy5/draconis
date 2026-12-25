@@ -19,7 +19,8 @@ extends RefCounted
 ## - WAIT needs an action left and puts the rest of the turn half an interval later on the timeline: what the unit
 ##   already did still counts then.
 ## - The turn ends by itself once no action is left and no melee attack can be made.
-## Melee reaches every tile around a unit, corners too (Grid.attack_distance). Walking still goes in 4 directions.
+## The grid is made of hexes (Hex). An attack reaches as many tiles as the unit's range (StackState.get_reach); melee
+## units have range 1, the tiles right around them.
 ## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
@@ -119,7 +120,7 @@ const CARD_USE := &"card"
 class Placement:
 	extends RefCounted
 	var source: StackState ## A stack or champion from Army, or an ally (BattleState copies it).
-	var anchor := Vector2i.ZERO ## Top-left tile of its footprint, inside the deployment zone.
+	var anchor := Vector2i.ZERO ## Of its footprint (Grid.footprint_tiles), inside the deployment zone.
 
 
 ## Everything needed to start a battle. Built by GameState.begin_battle() (M10-T3) or a test.
@@ -127,7 +128,7 @@ class Setup:
 	extends RefCounted
 	var arena: StringName = Ids.ARENA_OVERWORLD ## Grid size, deployment slots, which cards are allowed.
 	var commander: CommanderState ## Always fights (make_battle_stack), on top of the deployment slots.
-	## Top-left tile of the commander inside the deployment zone. AUTO_ANCHOR = the free place closest to the
+	## The commander's anchor inside the deployment zone. AUTO_ANCHOR = the free place closest to the
 	## left edge, then to the middle row, that the placements leave.
 	var commander_anchor := AUTO_ANCHOR
 	var placements: Array[Placement] = [] ## Deployed stacks and champions, each kind within its own places.
@@ -416,7 +417,7 @@ func get_next_hand_size() -> int:
 
 ## Plays a card from the commander's hand on the commander's turn, as one of its actions: pays its cost, moves it to the discard pile,
 ## then applies its effect with the commander's SP. `target_id` is for cards aimed at one unit, `target_tile`
-## (the centre of the square) for area cards; both are ignored by cards that do not need them.
+## (the centre of the area) for area cards; both are ignored by cards that do not need them.
 ## Rejected with check_card()'s error, changing nothing.
 func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
@@ -523,14 +524,14 @@ func get_stacks_on_side(side: StringName, include_dead: bool = false) -> Array[S
 ## The living unit whose footprint covers `tile`, or null.
 func get_stack_at(tile: Vector2i) -> StackState:
 	for stack: StackState in stacks.values():
-		if not stack.is_dead() and Rect2i(stack.anchor, Vector2i.ONE * stack.type.size).has_point(tile):
+		if not stack.is_dead() and grid.footprint_tiles(stack.anchor, stack.type.size).has(tile):
 			return stack
 	return null
 
 
-## Tiles between two units' footprints (Grid.attack_distance): 1 = adjacent, corners included.
+## Steps between two units' footprints: 1 = adjacent.
 func get_distance(a: StackState, b: StackState) -> int:
-	return grid.attack_distance(a.anchor, a.type.size, b.anchor, b.type.size)
+	return grid.footprint_distance(a.anchor, a.type.size, b.anchor, b.type.size)
 
 
 ## True when a living enemy of this unit is adjacent to it (a shooter then deals half damage).
@@ -564,8 +565,8 @@ func get_move_path(unit_id: int, anchor: Vector2i) -> Array[Vector2i]:
 		stack.type.has_trait(Ids.TRAIT_FLYING), _tiles_of_others(stack, false), _tiles_of_others(stack, true))
 
 
-## Living enemies this unit can attack from where it stands, ascending (ranged: every enemy while it has
-## shots; otherwise the adjacent ones). Empty for an unknown or dead unit, once the battle is over, and for the
+## Living enemies this unit can attack from where it stands, ascending: those within its range.
+## Empty for an unknown or dead unit, once the battle is over, and for the
 ## active unit once it attacked or has no action left for a shot.
 func get_attack_targets(unit_id: int) -> Array[int]:
 	var result: Array[int] = []
@@ -936,8 +937,8 @@ func _try_split(stack: StackState) -> Array[Dictionary]:
 	return events
 
 
-## Free place for the new half, touching the old one: beside it first, corner to corner if need be, and among
-## equals the one closest to its own army's edge, then the lowest row. AUTO_ANCHOR when there is none.
+## Free place for the new half, right next to the old one: the one closest to its own army's edge, then the lowest row.
+## AUTO_ANCHOR when there is none.
 func _find_split_anchor(stack: StackState) -> Vector2i:
 	var size := stack.type.size
 	var taken := _tiles_of_others(stack, true)
@@ -946,13 +947,12 @@ func _find_split_anchor(stack: StackState) -> Vector2i:
 	var best := AUTO_ANCHOR
 	var best_key: Array = []
 	for y in range(-size, size + 1):
-		for x in range(-size, size + 1):
-			if maxi(absi(x), absi(y)) != size: # it would overlap the old one
-				continue
+		for x in range(-size - 1, size + 2):
 			var anchor := stack.anchor + Vector2i(x, y)
-			if not grid.footprint_fits(anchor, size) or _overlaps(grid, anchor, size, taken):
+			if grid.footprint_distance(anchor, size, stack.anchor, size) != 1 \
+					or not grid.footprint_fits(anchor, size) or _overlaps(grid, anchor, size, taken):
 				continue
-			var key: Array = [absi(x) + absi(y), x * own_edge, anchor.y]
+			var key: Array = [(Hex.center(anchor).x - Hex.center(stack.anchor).x) * own_edge, anchor.y]
 			if best_key.is_empty() or key < best_key:
 				best = anchor
 				best_key = key
@@ -1063,7 +1063,7 @@ static func _make_plan(config: Setup) -> Plan:
 	var rider := config.commander.type
 	plan.commander_anchor = config.commander_anchor
 	if plan.commander_anchor == AUTO_ANCHOR:
-		plan.commander_anchor = _find_anchor(plan.grid, rider.size, 0, config.rules.deploy_columns - rider.size, 1, used)
+		plan.commander_anchor = _find_anchor(plan.grid, rider.size, 0, config.rules.deploy_columns - 1, 1, used)
 		if plan.commander_anchor == AUTO_ANCHOR:
 			plan.problem = "the deployed units leave no room for the commander in the deployment zone"
 			return plan
@@ -1081,7 +1081,7 @@ static func _make_plan(config: Setup) -> Plan:
 	plan.enemy_anchors.resize(config.enemies.size())
 	for i: int in order:
 		var unit := config.enemies[i].type
-		var anchor := _find_anchor(plan.grid, unit.size, size.x - unit.size, config.rules.deploy_columns, -1, used)
+		var anchor := _find_anchor(plan.grid, unit.size, size.x - 1, config.rules.deploy_columns, -1, used)
 		if anchor == AUTO_ANCHOR:
 			plan.problem = "no room for the enemy %s on the %d x %d grid" % [unit.id, size.x, size.y]
 			return plan
@@ -1163,7 +1163,8 @@ static func _check_unit(stack: StackState, side: StringName, config: Setup) -> S
 ## Why a player unit cannot start at `anchor` (empty = it can).
 static func _check_anchor(on_grid: Grid, unit: UnitTypeData, anchor: Vector2i, used: Dictionary[Vector2i, bool],
 		with_rules: RulesConfig) -> String:
-	if not on_grid.footprint_in_bounds(anchor, unit.size) or anchor.x + unit.size > with_rules.deploy_columns:
+	if not on_grid.footprint_in_bounds(anchor, unit.size) \
+			or not _is_in_columns(on_grid, anchor, unit.size, 0, with_rules.deploy_columns - 1):
 		return "%s at %s is outside the deployment zone (the left %d columns)" % [
 			unit.id, anchor, with_rules.deploy_columns]
 	if not on_grid.footprint_fits(anchor, unit.size):
@@ -1173,24 +1174,35 @@ static func _check_anchor(on_grid: Grid, unit: UnitTypeData, anchor: Vector2i, u
 	return ""
 
 
-## First free anchor for a footprint: columns from `from_x` to `to_x` (both included) going by `step` (1 or
-## -1), each from the middle row outward. AUTO_ANCHOR when there is none.
+## Where setup() puts the commander for this Setup when its anchor is AUTO_ANCHOR. AUTO_ANCHOR = nowhere.
+static func find_commander_anchor(config: Setup) -> Vector2i:
+	return _make_plan(config).commander_anchor
+
+
+## First free anchor for a footprint that lies in the columns from `from_x` to `to_x` (both included), going by `step`
+## (1 or -1), each from the middle row outward. AUTO_ANCHOR when there is none.
 static func _find_anchor(on_grid: Grid, size: int, from_x: int, to_x: int, step: int,
 		used: Dictionary[Vector2i, bool]) -> Vector2i:
-	var rows := range(on_grid.height - size + 1)
-	var middle_twice := on_grid.height - size
+	var middle := Hex.grid_size(on_grid.width, on_grid.height).y * 0.5
+	var rows := range(on_grid.height)
 	rows.sort_custom(func(a: int, b: int) -> bool:
-		var from_middle_a := absi(2 * a - middle_twice)
-		var from_middle_b := absi(2 * b - middle_twice)
-		return from_middle_a < from_middle_b if from_middle_a != from_middle_b else a < b)
+		var from_middle_a := absf(Grid.footprint_center(Vector2i(0, a), size).y - middle)
+		var from_middle_b := absf(Grid.footprint_center(Vector2i(0, b), size).y - middle)
+		return a < b if is_equal_approx(from_middle_a, from_middle_b) else from_middle_a < from_middle_b)
 	var x := from_x
 	while (to_x - x) * step >= 0:
 		for y: int in rows:
 			var anchor := Vector2i(x, y)
-			if on_grid.footprint_fits(anchor, size) and not _overlaps(on_grid, anchor, size, used):
+			if on_grid.footprint_fits(anchor, size) and not _overlaps(on_grid, anchor, size, used) \
+					and _is_in_columns(on_grid, anchor, size, mini(from_x, to_x), maxi(from_x, to_x)):
 				return anchor
 		x += step
 	return AUTO_ANCHOR
+
+
+## True when no tile of the footprint lies outside these columns.
+static func _is_in_columns(on_grid: Grid, anchor: Vector2i, size: int, first: int, last: int) -> bool:
+	return on_grid.footprint_tiles(anchor, size).all(func(tile: Vector2i) -> bool: return tile.x >= first and tile.x <= last)
 
 
 static func _overlaps(on_grid: Grid, anchor: Vector2i, size: int, used: Dictionary[Vector2i, bool]) -> bool:

@@ -135,7 +135,7 @@ func _setup_for_seed(seed_value: int, arena: StringName) -> BattleState.Setup:
 		var placement := BattleState.Placement.new()
 		placement.source = _stack_worth(type, chooser.roll(STACK_POWER.x, STACK_POWER.y), HERO) \
 			if type.kind == Ids.UNIT_KIND_CREATURE else StackState.from_type(-1, type, HERO, 1)
-		placement.anchor = Vector2i(_rules.deploy_columns - type.size, next_row)
+		placement.anchor = Vector2i(_rules.deploy_columns - mini(type.size, 2), next_row + int(type.size == 3))
 		next_row += type.size
 		player_power += PowerRating.stack_power(placement.source, _rules)
 		config.placements.append(placement)

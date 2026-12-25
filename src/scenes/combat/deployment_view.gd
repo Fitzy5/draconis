@@ -58,7 +58,6 @@ func _ready() -> void:
 	grid_view.compact_labels = true # the names would cover the small units, so only the unit pointed at has one
 	_drop_marker = MeshInstance3D.new()
 	_drop_marker.name = "DropMarker"
-	_drop_marker.mesh = BoxMesh.new()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -87,15 +86,21 @@ func open(new_game: GameState, new_source_id: Variant, new_enemy_ids: Array[Stri
 		_start()
 
 
-## The top-left tile a unit of this size would take if dropped at a screen position (the footprint centred
-## under the mouse, kept on the grid), or BattleState.AUTO_ANCHOR off the grid.
+## The anchor a unit of this size would take if dropped at a screen position (the footprint centred nearest
+## to the mouse that is on the grid), or BattleState.AUTO_ANCHOR off the grid.
 func anchor_at(screen_position: Vector2, size: int) -> Vector2i:
 	var point: Variant = ground_point(screen_position)
 	if point == null:
 		return BattleState.AUTO_ANCHOR
-	var corner := Vector2(point.x, point.z) / TILE - Vector2.ONE * (size * 0.5 - 0.5)
-	return Vector2i(corner.floor()).clamp(Vector2i.ZERO,
-		Vector2i(preview.grid.width - size, preview.grid.height - size))
+	var best := BattleState.AUTO_ANCHOR
+	var best_distance := INF
+	for y in preview.grid.height:
+		for x in preview.grid.width:
+			var distance := BattleGridView.footprint_center(Vector2i(x, y), size).distance_squared_to(point)
+			if distance < best_distance and preview.grid.footprint_in_bounds(Vector2i(x, y), size):
+				best = Vector2i(x, y)
+				best_distance = distance
+	return best
 
 
 ## The point of the floor under a screen position (Vector3), or null when it is off the grid.
@@ -137,7 +142,7 @@ func drag_to(screen_position: Vector2) -> void:
 		return
 	var problem := deployment.check_commander(anchor) if _held_commander \
 		else deployment.check_place(_held, anchor)
-	(_drop_marker.mesh as BoxMesh).size = Vector3(size * TILE * 0.95, 0.04, size * TILE * 0.95)
+	_drop_marker.mesh = HexMesh.footprint(size, TILE, 0.95)
 	(_drop_marker.material_override as StandardMaterial3D).albedo_color = \
 		DROP_OK_COLOR if problem.is_empty() else DROP_REFUSED_COLOR
 	_drop_marker.position = BattleGridView.footprint_center(anchor, size) + Vector3(0.0, 0.08, 0.0)
@@ -369,7 +374,8 @@ func _start() -> void:
 	grid_view.place = game.get_battle_place(source_id)
 	PlaceSound.deployment(grid_view.place)
 	_redraw()
-	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
+	var field := BattleGridView.field_size(preview.grid)
+	camera_rig.frame_grid(ceili(field.x), ceili(field.y))
 	camera_rig.set_home_distance(camera_rig.distance * EDGE_ROOM)
 	_clear_the_panel()
 	hint_label.text = "Deploy your army, then press Fight. Point at a unit for its name. WASD moves the view, right-drag turns it, R resets."

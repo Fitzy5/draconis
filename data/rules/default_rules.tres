@@ -149,7 +149,6 @@ energy_per_knowledge = 2
 stack_atk_weight = 0.05
 stack_mod_min = 0.3
 stack_mod_max = 3.0
-long_range_multiplier = 0.5
 shooter_adjacent_multiplier = 0.5
 move_costs = Dictionary[StringName, float]({
 &"forest": 2.0,

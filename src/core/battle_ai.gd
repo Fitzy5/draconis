@@ -13,9 +13,9 @@ extends RefCounted
 ## So a big hit on dear creatures beats a small one, and nothing is gained by hitting for more than a stack has.
 ##
 ## A turn [PLACEHOLDER], within the unit's actions (BattleState):
-##   1. Can it attack from any place it can reach and still pay for? It takes the best attack; equal ones go to the
+##   1. Can it attack somebody in its range from any place it can reach and still pay for? It takes the best attack; equal ones go to the
 ##      shortest move, so a unit already well placed does not move. Melee is free, so a creature walks and strikes. A
-##      shooter with one action shoots from where it stands; one with two may first step into full damage range or
+##      shooter with one action shoots from where it stands; one with two may first step into range or
 ##      away from an adjacent enemy.
 ##   2. An ability is used too when an action is left for it: before an attack from where the unit stands, else after. When the attack needs that action, it replaces the
 ##      attack only if it is worth more, together with a free attack from where the unit stands. A heal waits until
@@ -151,8 +151,6 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 		for foe: StackState in view.foes:
 			distances[foe.unit_id] = view.distance_from(place, foe)
 			has_adjacent = has_adjacent or distances[foe.unit_id] == 1
-		if not shoots and not has_adjacent:
-			continue
 		var target_id := -1
 		var target_value := 0.0
 		var sum := 0.0
@@ -160,11 +158,13 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 			var distance := distances[foe.unit_id]
 			if not Damage.can_attack_at(stack, distance):
 				continue
-			var value := view.attack_value(foe, distance, has_adjacent, walked)
+			var value := view.attack_value(foe, has_adjacent, walked)
 			sum += value
 			if target_id == -1 or value > target_value:
 				target_id = foe.unit_id
 				target_value = value
+		if target_id == -1:
+			continue
 		var key: Array = [-(sum if sweeps else target_value), places[place], place.y, place.x]
 		if best == null or key < best_key:
 			best_key = key
@@ -184,10 +184,10 @@ static func _approach(view: View, places: Dictionary[Vector2i, int]) -> Vector2i
 	var flying := stack.type.has_trait(Ids.TRAIT_FLYING)
 	var goals: Array[Vector2i] = []
 	for foe: StackState in view.foes:
-		for y in range(foe.anchor.y - stack.type.size, foe.anchor.y + foe.type.size + 1):
-			for x in range(foe.anchor.x - stack.type.size, foe.anchor.x + foe.type.size + 1):
-				if view.distance_from(Vector2i(x, y), foe) == 1:
-					goals.append(Vector2i(x, y))
+		for tile in grid.tiles_around(foe.anchor, foe.type.size, stack.get_reach() + stack.type.size - 1):
+			var steps := view.distance_from(tile, foe)
+			if steps >= 1 and Damage.can_attack_at(stack, steps):
+				goals.append(tile)
 	var foe_tiles := view.tiles_of(view.foes)
 	var ally_tiles := view.tiles_of(view.friends)
 	var way_left: Dictionary[Vector2i, int] = Pathfinding.costs_to_goals(grid, goals, stack.anchor, stack.type.size,
@@ -279,7 +279,7 @@ class View:
 	var place := Vector2i.ZERO ## Where the user will stand when it finishes its turn.
 	var friends: Array[StackState] = [] ## Living units on the user's side, the user included.
 	var foes: Array[StackState] = []
-	var _attack_values: Dictionary[Vector4i, float] = {}
+	var _attack_values: Dictionary[Vector3i, float] = {}
 	var _threats: Dictionary[int, float] = {}
 	var _power_per_hp: Dictionary[UnitTypeData, float] = {} ## By stat block: the player's may be raised.
 
@@ -291,7 +291,7 @@ class View:
 		foes = battle.get_stacks_on_side(_other_side(user.side))
 
 	func distance_from(from: Vector2i, other: StackState) -> int:
-		return battle.grid.attack_distance(from, user.type.size, other.anchor, other.type.size)
+		return battle.grid.footprint_distance(from, user.type.size, other.anchor, other.type.size)
 
 	func nearest_foe_distance(from: Vector2i) -> int:
 		var distances := foes.map(func(foe: StackState) -> int: return distance_from(from, foe))
@@ -311,16 +311,16 @@ class View:
 			_power_per_hp[stack.type] = PowerRating.stat_power(stack.type, battle.rules) / float(stack.type.hp)
 		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type]
 
-	## One attack of the user on `foe` from `distance` after walking this many tiles, retaliation and special traits
+	## One attack of the user on `foe` after walking this many tiles, retaliation and special traits
 	## included. `walked` only matters to a unit that charges.
-	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
-		var key := Vector4i(foe.unit_id, distance, int(enemy_adjacent), walked)
+	func attack_value(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
+		var key := Vector3i(foe.unit_id, int(enemy_adjacent), walked)
 		if not _attack_values.has(key):
-			_attack_values[key] = _work_out_attack(foe, distance, enemy_adjacent, walked)
+			_attack_values[key] = _work_out_attack(foe, enemy_adjacent, walked)
 		return _attack_values[key]
 
-	func _work_out_attack(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
-		var amount := Damage.expected_stack_damage(user, foe, distance, enemy_adjacent, _multiplier(user, foe, walked),
+	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
+		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked),
 			battle.rules)
 		var value := hp_value(foe, amount)
 		if TraitRules.has(user, Ids.SPECIAL_SPLASH):
@@ -333,10 +333,10 @@ class View:
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
 		return value - hit_value(foe, user) * survivors / foe.count
 
-	## What one hit of `attacker` on `target` takes at full strength (adjacent or in range), no retaliation.
+	## What one hit of `attacker` on `target` takes at full strength, no retaliation.
 	## ATK and DEF can be given to ask "what if"; -1 = as they are.
 	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1) -> float:
-		var amount := Damage.expected_stack_damage(attacker, target, 1, false, _multiplier(attacker, target, 0),
+		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0),
 			battle.rules)
 		if atk >= 0 or def >= 0:
 			var real_atk := attacker.get_stat(Ids.STAT_ATK)
@@ -372,7 +372,7 @@ class View:
 
 	## Rough check, ignoring walls and other units.
 	func _can_reach(stack: StackState, enemy: StackState) -> bool:
-		return stack.can_shoot() or battle.get_distance(stack, enemy) <= stack.get_stat(Ids.STAT_MOV) + 1
+		return battle.get_distance(stack, enemy) <= stack.get_stat(Ids.STAT_MOV) + stack.get_reach()
 
 	func _is_engaged(stack: StackState) -> bool:
 		return _enemies_of(stack).any(func(enemy: StackState) -> bool: return _can_reach(stack, enemy))
@@ -382,13 +382,11 @@ class View:
 
 	## Tiles an area could be centred on to touch at least one foe.
 	func area_centres(area_size: int) -> Array[Vector2i]:
-		@warning_ignore("integer_division")
-		var reach := area_size / 2
 		var found: Dictionary[Vector2i, bool] = {}
 		for foe: StackState in foes:
-			for tile: Vector2i in battle.grid.footprint_tiles(foe.anchor - Vector2i.ONE * reach, foe.type.size + 2 * reach):
-				if battle.grid.in_bounds(tile):
-					found[tile] = true
+			for tile: Vector2i in battle.grid.footprint_tiles(foe.anchor, foe.type.size) \
+					+ battle.grid.tiles_around(foe.anchor, foe.type.size, BattleCards.area_reach(area_size)):
+				found[tile] = true
 		var centres: Array[Vector2i] = []
 		centres.assign(found.keys())
 		return centres
@@ -428,9 +426,7 @@ class View:
 		var damages := BattleCards.damage_by_unit(battle, definition, power, user.side, target_id, tile)
 		if definition.needs_tile_choice() and place != user.anchor:
 			damages.erase(user.unit_id)
-			@warning_ignore("integer_division")
-			var square := Rect2i(tile - Vector2i.ONE * (definition.area_size / 2), Vector2i.ONE * definition.area_size)
-			if square.intersects(Rect2i(place, Vector2i.ONE * user.type.size)):
+			if battle.grid.footprint_distance(tile, 1, place, user.type.size) <= BattleCards.area_reach(definition.area_size):
 				damages[user.unit_id] = BattleCards.damage_by_unit(battle, definition, power, user.side, target_id,
 					user.anchor)[user.unit_id]
 		if damages.get(user.unit_id, 0) >= user.get_total_hp():

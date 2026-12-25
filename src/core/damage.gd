@@ -10,10 +10,12 @@ extends RefCounted
 ## ATK and DEF are read with StackState.get_stat, so modifiers count. resist is the target's multiplier for
 ## the attacker's damage type. round() is Godot's roundi (halves away from zero).
 ##
-## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot may target any
-## distance, spends one shot and is never struck back. Every other attack is melee: distance 1 only,
+## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot
+## spends one shot and is never struck back. Every other attack is melee:
 ## ranged_mult 1.0, and the target may retaliate (once until its own next turn, never against
 ## no_retaliation). Retaliation is always melee, even from a ranged stack, and spends no shot.
+##
+## Range: no attack reaches further than StackState.get_reach() tiles. Within it every shot does full damage.
 ##
 ## Roll order (fixed, so seeds are reproducible): attack damage, attack crit, then (if it happens)
 ## retaliation damage, retaliation crit. Every attack uses exactly two rolls.
@@ -30,7 +32,7 @@ class Result:
 ## What resolve_stack_attack did: the attack, the creatures it killed, and the retaliation if any.
 class StackAttackOutcome:
 	extends RefCounted
-	var valid: bool = false ## False when the attack was refused (bad input or melee out of reach); nothing changed.
+	var valid: bool = false ## False when the attack was refused (bad input or out of range); nothing changed.
 	var was_shot: bool = false ## True when the attack was a shot (one shot spent).
 	var attack := Result.new() ## The attacker's hit on the target.
 	var killed: int = 0 ## Target creatures killed by the attack.
@@ -43,7 +45,7 @@ class StackAttackOutcome:
 ## can_shoot(), else melee. `pct_mods` is the product of active "+/- % damage" effects. Returns a Result
 ## with hit = true. Does not change either stack. Bad input is reported with push_error and returns a
 ## Result with hit = false and amount 0, without using any roll.
-static func roll_stack_attack(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
+static func roll_stack_attack(attacker: StackState, target: StackState, shooter_is_adjacent: bool,
 		pct_mods: float, rng: Rng, rules: RulesConfig) -> Result:
 	if rng == null:
 		push_error("Damage.roll_stack_attack: rng is missing")
@@ -52,13 +54,13 @@ static func roll_stack_attack(attacker: StackState, target: StackState, distance
 	if not problem.is_empty():
 		push_error("Damage.roll_stack_attack: " + problem)
 		return Result.new()
-	return _roll_stack(attacker, target, stack_ranged_multiplier(attacker, distance, shooter_is_adjacent, rules),
+	return _roll_stack(attacker, target, stack_ranged_multiplier(attacker, shooter_is_adjacent, rules),
 		pct_mods, rng, rules)
 
 
-## Average damage with no rolls, for previews and the range cursor (no crit): the roll is the middle of
+## Average damage with no rolls, for previews (no crit): the roll is the middle of
 ## the damage range. Not rounded, but never below min_damage. Returns 0.0 (and reports an error) on bad input.
-static func expected_stack_damage(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
+static func expected_stack_damage(attacker: StackState, target: StackState, shooter_is_adjacent: bool,
 		pct_mods: float, rules: RulesConfig) -> float:
 	var problem := _check_stack_input(attacker, target, pct_mods, rules)
 	if not problem.is_empty():
@@ -66,7 +68,7 @@ static func expected_stack_damage(attacker: StackState, target: StackState, dist
 		return 0.0
 	var average_roll := (attacker.type.dmg_min + attacker.type.dmg_max) / 2.0
 	var scaled := _stack_scaled(attacker, target, average_roll,
-		stack_ranged_multiplier(attacker, distance, shooter_is_adjacent, rules), pct_mods, rules)
+		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), pct_mods, rules)
 	return maxf(float(rules.min_damage), scaled)
 
 
@@ -75,17 +77,12 @@ static func stack_attack_mod(atk: int, def: int, rules: RulesConfig) -> float:
 	return clampf(1.0 + rules.stack_atk_weight * (atk - def), rules.stack_mod_min, rules.stack_mod_max)
 
 
-## For a shot: 1.0 within RNG, long_range_multiplier beyond it, times shooter_adjacent_multiplier when an
-## enemy is next to the shooter (both can apply). 1.0 for melee attacks (attacker cannot shoot).
-static func stack_ranged_multiplier(attacker: StackState, distance: int, shooter_is_adjacent: bool, rules: RulesConfig) -> float:
+## For a shot while an enemy is next to the shooter: shooter_adjacent_multiplier. 1.0 for any other shot and for melee
+## attacks (attacker cannot shoot).
+static func stack_ranged_multiplier(attacker: StackState, shooter_is_adjacent: bool, rules: RulesConfig) -> float:
 	if not attacker.can_shoot():
 		return 1.0
-	var mult := 1.0
-	if distance > attacker.get_stat(Ids.STAT_ATTACK_RANGE) and not TraitRules.has(attacker, Ids.SPECIAL_LONG_SHOT):
-		mult *= rules.long_range_multiplier
-	if shooter_is_adjacent:
-		mult *= rules.shooter_adjacent_multiplier
-	return mult
+	return rules.shooter_adjacent_multiplier if shooter_is_adjacent else 1.0
 
 
 ## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
@@ -98,16 +95,15 @@ static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
 		and not attacker.type.has_trait(Ids.TRAIT_NO_RETALIATION)
 
 
-## True when `attacker` may attack a target `distance` tiles away (footprint distance, M10-T1): a shot
-## reaches any distance, melee only distance 1.
+## True when `attacker` may attack a target `distance` tiles away (footprint distance).
 static func can_attack_at(attacker: StackState, distance: int) -> bool:
-	return attacker.can_shoot() or distance <= 1
+	return distance <= attacker.get_reach()
 
 
 ## Resolves one full attack and changes both stacks: rolls the attack, spends a shot if it is one, applies
 ## the damage, then lets the target strike back if it is melee and can_retaliate (with the creatures it has
 ## left, marking has_retaliated). `attacker_pct` and `defender_pct` are each side's "% damage" product.
-## Refuses (valid = false, nothing changed, no roll used) bad input, a dead stack, or melee beyond distance 1.
+## Refuses (valid = false, nothing changed, no roll used) bad input, a dead stack, or a target out of range.
 static func resolve_stack_attack(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
 		attacker_pct: float, defender_pct: float, rng: Rng, rules: RulesConfig) -> StackAttackOutcome:
 	var outcome := StackAttackOutcome.new()
@@ -118,7 +114,7 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	if problem.is_empty() and defender_pct < 0.0:
 		problem = "pct_mods must not be negative (got %s)" % defender_pct
 	if problem.is_empty() and not can_attack_at(attacker, distance):
-		problem = "a melee attack needs distance 1 (got %d)" % distance
+		problem = "the target is %d tiles away, out of range (%d)" % [distance, attacker.get_reach()]
 	if not problem.is_empty():
 		push_error("Damage.resolve_stack_attack: " + problem)
 		return outcome
@@ -126,7 +122,7 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	outcome.valid = true
 	outcome.was_shot = attacker.can_shoot()
 	outcome.attack = _roll_stack(attacker, target,
-		stack_ranged_multiplier(attacker, distance, shooter_is_adjacent, rules), attacker_pct, rng, rules)
+		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), attacker_pct, rng, rules)
 	if outcome.was_shot:
 		attacker.shots_left -= 1
 	outcome.killed = target.take_damage(outcome.attack.amount)
