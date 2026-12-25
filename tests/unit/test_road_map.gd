@@ -1,9 +1,10 @@
 extends GutTest
-# M16-T1: the road map, data/maps/overworld_02.json (ROADMAP 4c.4). Acceptance, in six tests:
+# M16-T1, M28-T6: the big map, data/maps/overworld_03.json (ROADMAP 4c.4, 4j.3). Acceptance, in seven tests:
 #   - the map reads, every tile is in one of the 5 regions, and bad region data is refused;
 #   - a new game starts on it, it holds the story of act 1 (4d.3, 4d.4) and nothing else, and all of it can be reached;
 #   - no way leads past a living guard, and the castle is reachable once the guards are gone;
-#   - both routes reach the second dungeon on their own, and the walk to the castle takes 4 to 5 days on each;
+#   - both routes reach the second dungeon on their own, and the walk to the castle takes 10 to 12 days on each;
+#   - at least 70% of the land can be walked on, no field is bare for long, and every region has 3 crossroads;
 #   - the guards of the last stretch, and then the castle, get stronger one by one.
 #
 # "No way" is checked on the ground itself, not on the paths the game suggests, because a player can walk anywhere in
@@ -93,8 +94,8 @@ func _can_walk(goal: Vector2, alive: Array[String], closed_region: StringName = 
 
 
 func test_every_tile_belongs_to_a_region_and_bad_regions_are_refused() -> void:
-	assert_eq(_world.map_id, &"overworld_02", "a new game starts on the road map")
-	assert_eq(Vector2i(_world.grid.width, _world.grid.height), Vector2i(120, 40))
+	assert_eq(_world.map_id, &"overworld_03", "a new game starts on the big map")
+	assert_eq(Vector2i(_world.grid.width, _world.grid.height), Vector2i(168, 56))
 	var tiles: Dictionary[StringName, int] = {}
 	for tile: Vector2i in _world.terrain:
 		tiles[_world.region_at(tile)] = tiles.get(_world.region_at(tile), 0) + 1
@@ -172,7 +173,7 @@ func test_no_way_leads_past_a_living_guard() -> void:
 				"no zone overlaps the one of %s" % guard)
 
 
-func test_both_routes_lead_on_and_take_eight_to_ten_days() -> void:
+func test_both_routes_lead_on_and_take_ten_to_twelve_days() -> void:
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_RIVER_MARSH), "by the forest alone")
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_OLD_FOREST), "by the marsh alone")
 	var day := OverworldNav.daily_stamina(_game.army, _content.rules)
@@ -195,8 +196,34 @@ func test_both_routes_lead_on_and_take_eight_to_ten_days() -> void:
 		var path := nav.find_path(_world.party_pos, _castle(), circles)
 		var cost := nav.path_cost(path)
 		gut.p("walk by the %s: %.1f stamina, %.2f days" % [route[0], cost, cost / day])
-		assert_between(cost / day, 8.0, 10.0, "days by the %s" % route[0])
+		assert_between(cost / day, 10.0, 12.0, "days by the %s" % route[0])
 		assert_eq(nav.stop_at_zone(path, zones, _content.rules)["index"], -1, "the other fights are beside the road")
+
+
+func test_the_land_is_open_and_full_of_crossroads() -> void:
+	var walkable := 0
+	var crossroads: Dictionary[StringName, Array] = {}
+	var bare: Dictionary[Vector2i, int] = {} # tile -> side of the largest all-grass square that ends there
+	var widest := 0
+	for y in _world.grid.height:
+		for x in _world.grid.width:
+			var tile := Vector2i(x, y)
+			walkable += int(_world.is_passable(tile))
+			bare[tile] = 0
+			if _world.terrain[tile] == Ids.TERRAIN_GRASS:
+				bare[tile] = 1 + mini(bare.get(tile - Vector2i(1, 0), 0),
+					mini(bare.get(tile - Vector2i(0, 1), 0), bare.get(tile - Vector2i(1, 1), 0)))
+				widest = maxi(widest, bare[tile])
+			elif _world.terrain[tile] == Ids.TERRAIN_ROAD:
+				var ways := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].filter(func(way: Vector2i) -> bool:
+					return _world.terrain.get(tile + way, &"") == Ids.TERRAIN_ROAD)
+				var here: Array = crossroads.get_or_add(_world.region_at(tile), [])
+				if ways.size() >= 3 and here.all(func(other: Vector2i) -> bool: return tile.distance_to(other) > 3.0):
+					here.append(tile)
+	assert_gt(float(walkable) / _world.terrain.size(), 0.7, "share that can be walked on")
+	assert_lte(widest, 8, "no bare grass wider than 8 tiles")
+	for region_id in Ids.REGIONS:
+		assert_gte(crossroads[region_id].size(), 3, "crossroads in %s" % region_id)
 
 
 func test_the_last_stretch_gets_harder_up_to_the_castle() -> void:

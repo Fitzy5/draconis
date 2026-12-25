@@ -462,7 +462,7 @@ under a jingle or the pause menu and background noise in a battle.
 Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
 
 ```
-{"id": "overworld_02", "width": 120, "height": 40,
+{"id": "overworld_03", "width": 168, "height": 56,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34], "party_start_pos": [5.5, 34.5],
  "start_resources": {"gold": 400},
@@ -497,20 +497,29 @@ A map may divide its tiles into regions. With `regions` and `region_rows` (both 
 Region ids are `Ids.REGIONS`: `green_fields`, `old_forest`, `river_marsh`, `ash_mountains`, `red_lands`. Regions change only
 looks and names, never movement: that is the terrain's job. They are not saved.
 
-### The road map: `overworld_02.json` (M16-T1, ROADMAP 4c.4)
+### The big map: `overworld_03.json` (M28-T6, ROADMAP 4c.4, 4j.3)
 
-A new game starts here. `tests/unit/test_road_map.gd` checks what must stay
-true when the map is edited:
+A new game starts here. **The file is written by `tools/make_overworld.py`: change the plan at the top of that script and run
+it, do not edit the rows by hand.** The plan holds the walls, passes, roads, water, hedges and every map object. The script
+fills in woods from a fixed seed, checks the rules below, and writes nothing when one is broken. `--picture out.png` draws the
+map flat. It also lists `PLACE_SITES`: the ends of side roads kept free for the 15 places of 4j.4, most still empty.
+`overworld_02.json` (120x40) stays only for saves made on it.
+
+`tests/unit/test_road_map.gd` checks what must stay true when the map is changed:
 
 - **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
   a path still fits beside its 0.6 unit circle, so a click behind a guard walks up to it and starts the battle.
 - **No other group's zone overlaps a guard's**, because a zone that already holds the party does not stop it.
-- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 8 to 10 days of 15
+- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 10 to 12 days of 15
   stamina on each route.
+- **At least 3 crossroads in each region** (19 in all), 7.5 units or more from the guards, so a group can stand on each.
+- **At least 70% can be walked on** (80% now) **and no bare grass is wider than 8 tiles**: small woods, hedges and ponds stand
+  in between.
+- **The fork lies in the Green Fields**, so that taking one route never sets foot in the region of the other.
 
 - **Mountains are walls, not filler** (camilo, 2026-12-25: less land that cannot be walked on). Keep them two tiles thick
   around the guards' passes, between bends of the road that would become shortcuts, and as a thin uneven rim at the map's
-  edge. Everything else is open: 78% of the map.
+  edge. Everything else is open.
 
 Guard armies are sized from simulated runs (BattleAI on both sides, buying troops on trips home, no gear). Power is
 `PowerRating`; "own" is the average army power on arriving there, with the losses of the fights before it. All [PLACEHOLDER].
@@ -551,7 +560,7 @@ A file loads only when the puzzle can be solved: the check walks from the start,
 doors until nothing new opens, and then every switch, the chest and the inside of the shortcut must have been reached. A fight
 does not count as closed, so put one that must be fought in a corridor (its zone then fills the width).
 Until the chest is taken, beaten enemies are back when the party returns. `place_small` and `place_big` are placeholders to try
-this out, near the camp on `overworld_02`; a save that names a place or a switch needs its file, so do not rename them lightly.
+this out, before the first guard; a save that names a place or a switch needs its file, so do not rename them lightly.
 
 The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).

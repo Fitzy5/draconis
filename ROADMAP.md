@@ -2195,8 +2195,8 @@ meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneak
 
 ### 4j.3 The bigger map
 
-- **Size:** 168 x 56 tiles, twice the land of today's 120 x 40, as `overworld_03`. *Open question for camilo: twice the land, or twice
-  as wide and tall (240 x 80)?* With 240 x 80 every number of places below is doubled, dungeons and encounters aside.
+- **Size:** 168 x 56 tiles, twice the land of today's 120 x 40, as `overworld_03`. Chosen by camilo on
+  2026-12-25 (not 240 x 80).
 - The story, the five regions, the fork, the guards and the castle stay (4d.3). Saves made on `overworld_02` keep playing on it.
 - **Crossroads:** the road is no longer one line. Each region gets side roads and at least 3 crossroads, 15 or more in all. **An enemy
   group stands at each,** except at those next to the base.
@@ -2289,7 +2289,7 @@ Names are `[PLACEHOLDER]`. Big spells are rare ones, lesser spells uncommon ones
     to where the story needs them. The passes still cannot be walked around. The path preview follows the mouse without
     stutter (under 10 ms per path) and the map opens in under 3 seconds more than today. Old saves load on their old map. The tests of
     the road map check the new one. One picture of the whole map for camilo.
-  - Model: **Opus 5.6 / high**. Deps: none, but camilo's answer about the size (twice the land until then).
+  - Model: **Opus 5.6 / high**. Deps: none. The size is settled: 168 x 56.
 - **M28-T7: Looks for towns, towers, camps and caves**
   - Files: `src/scenes/dungeon/dungeon_look.gd`, `dungeon_view.gd` (ceiling and light only), `data/visuals/landmarks/`,
     `data/visuals/objects/` (entrances), `src/scenes/overworld/places/`

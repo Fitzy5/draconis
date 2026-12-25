@@ -18,6 +18,12 @@ const EPSILON := 0.000001
 ## tile corners, and points are 32-bit: cutting such a path moves its line by up to about 0.00001.
 const CORNER_SLACK := 0.001
 
+## Smoothing looks this many units ahead along a path for a straight line, and at the very end of it. Trying every point up
+## to the end made long paths slow, and lines this long are rare: something always stands in the way.
+const MAX_STRAIGHT := 40
+
+const PROBES: Array[float] = [0.5, 0.25, 0.75] ## Where a line is tried first, as shares of its length.
+
 var map_size := Vector2i.ZERO
 var cells_per_unit: int = 0
 var object_radius: float = 0.0
@@ -140,6 +146,60 @@ func segment_cost(a: Vector2, b: Vector2) -> float:
 			line_y += step_y
 		t = t_next
 	return total
+
+
+## True when a segment crosses nothing impassable and segment_cost() is at most `limit`. Gives up as soon as the rest of the
+## way could not bring it under the limit even on the cheapest ground: smoothing tries far more segments than it keeps.
+func _costs_at_most(a: Vector2, b: Vector2, limit: float) -> bool:
+	var length := a.distance_to(b)
+	if length < EPSILON:
+		return limit >= 0.0
+	# What may be spent over the cheapest price of the whole segment. Dearer ground uses it up.
+	var spare := limit - length * _min_cost
+	if spare < 0.0:
+		return false
+	for t: float in PROBES:
+		var probe := a.lerp(b, t)
+		var inside := (probe - probe.floor() - Vector2(0.5, 0.5)).abs()
+		if maxf(inside.x, inside.y) < 0.5 - CORNER_SLACK and _costs[int(probe.y) * map_size.x + int(probe.x)] < 0.0:
+			return false # through a mountain or water (not only its corner), found without walking there
+	# The same walk from tile to tile as in segment_cost(), with the tile's index kept in step instead of looked up.
+	var delta := b - a
+	var step_x := signf(delta.x) if absf(delta.x) >= EPSILON else 0.0
+	var step_y := signf(delta.y) if absf(delta.y) >= EPSILON else 0.0
+	var gap_x := absf(length / delta.x) if step_x != 0.0 else INF # length walked from one tile edge to the next
+	var gap_y := absf(length / delta.y) if step_y != 0.0 else INF
+	var next_x := INF
+	var next_y := INF
+	if step_x != 0.0:
+		next_x = ((floorf(a.x) + 1.0 if step_x > 0.0 else ceilf(a.x) - 1.0) - a.x) / delta.x * length
+	if step_y != 0.0:
+		next_y = ((floorf(a.y) + 1.0 if step_y > 0.0 else ceilf(a.y) - 1.0) - a.y) / delta.y * length
+	var first := a + delta * (minf(minf(next_x, next_y), length) * 0.5 / length) # inside the first tile
+	var index := floori(first.y) * map_size.x + floori(first.x)
+	var index_step_y := int(step_y) * map_size.x
+	var walked := 0.0
+	while walked < length:
+		var next := minf(minf(next_x, next_y), length)
+		var piece := next - walked
+		if piece >= EPSILON:
+			var cost := _costs[index]
+			if cost >= 0.0:
+				spare -= piece * (cost - _min_cost)
+				if spare < 0.0:
+					return false
+			elif piece >= CORNER_SLACK:
+				return false
+			else:
+				spare += piece * _min_cost # a touched corner costs nothing
+		if next_x <= next:
+			next_x += gap_x
+			index += int(step_x)
+		if next_y <= next:
+			next_y += gap_y
+			index += index_step_y
+		walked = next
+	return true
 
 
 ## The path cut at the last point `budget` stamina reaches (a point inside a segment if needed). The whole
@@ -347,11 +407,15 @@ func _smooth(raw: PackedVector2Array, circles: PackedVector2Array) -> PackedVect
 	var result := PackedVector2Array([raw[0]])
 	var i := 0
 	var last := raw.size() - 1
+	var reach := MAX_STRAIGHT * cells_per_unit
 	while i < last:
 		var next := i + 1
-		for j in range(last, i + 1, -1):
-			var cost := segment_cost(raw[i], raw[j])
-			if cost >= 0.0 and cost <= run_cost[j] - run_cost[i] + EPSILON and _circles_clear(raw[i], raw[j], circles):
+		var ahead := range(mini(last, i + reach), i + 1, -1)
+		if i + reach < last:
+			ahead.push_front(last) # straight to the end, however far: open ground stays one line
+		for j: int in ahead:
+			var limit := run_cost[j] - run_cost[i] + EPSILON
+			if _costs_at_most(raw[i], raw[j], limit) and _circles_clear(raw[i], raw[j], circles):
 				next = j
 				break
 		if raw[next].distance_to(result[result.size() - 1]) > EPSILON:

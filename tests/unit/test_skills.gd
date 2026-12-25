@@ -19,7 +19,7 @@ func _rng(seed_value: int) -> Rng:
 
 
 func _new_game() -> GameState:
-	var map := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02"))
+	var map := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_03"))
 	return GameState.new_game(_content, GameState.default_starter_cards(_content), 5, map)
 
 
