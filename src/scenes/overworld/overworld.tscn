@@ -12,14 +12,15 @@ script = ExtResource("1_view")
 
 [node name="WorldLight" parent="." instance=ExtResource("20_light")]
 look = 1
-fog_to = 10.0
+fog_from = 0.0
+fog_to = 5.0
 
 [node name="OverworldCamera" type="Node3D" parent="."]
 script = ExtResource("2_cam")
 
 [node name="Pitch" type="Node3D" parent="OverworldCamera"]
 
-[node name="Camera3D" type="Camera3D" parent="OverworldCamera/Pitch"]
+[node name="Camera3D" type="Camera3D" parent="OverworldCamera/Pitch" groups=["soft_filter"]]
 current = true
 far = 200.0
 

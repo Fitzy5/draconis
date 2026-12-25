@@ -15,6 +15,8 @@ const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
 const MARKS_SHADER := preload("res://src/scenes/common/field_marks.gdshader")
+const MAP_SOFTENING := "res://data/visuals/map_softening.tres"
+const SOFT_CAMERA := &"soft_filter" ## Group of the cameras that see the look softened: the one of the map.
 const UNDER_THE_HUD := -1 ## Canvas layer: over the 3D view, under the main menu (0) and the HUDs (1).
 const TEXT_LAYER := 1 << 19 ## Visual layer of the 3D texts while they are drawn on top.
 const MARKS_LAYER := 1 << 18 ## Visual layer of the marks on the ground.
@@ -27,6 +29,7 @@ const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers sta
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
+var softening: FilterSoftening ## What is left of the look on the map.
 var enabled := true ## On in a new install; a player who switched it off keeps it off.
 
 var _filter := ColorRect.new()
@@ -51,6 +54,7 @@ func _ready() -> void:
 	for preset in presets:
 		if preset.id == DEFAULT_PRESET:
 			look.copy_values(preset)
+	softening = load(MAP_SOFTENING)
 	_build()
 	_load_settings()
 	get_tree().node_added.connect(_on_node_added)
@@ -136,6 +140,7 @@ func _process(_delta: float) -> void:
 		if _camera != null:
 			_camera.cull_mask &= ~OVER_LAYERS
 		get_tree().set_group(ONLY_WITH_FILTER, &"visible", _camera != null)
+		_apply()
 		for overlay in _overlays:
 			overlay.render_target_update_mode = \
 					SubViewport.UPDATE_ALWAYS if _camera != null else SubViewport.UPDATE_DISABLED
@@ -235,8 +240,13 @@ func _add_overlay(visual_layer: int) -> SubViewport:
 
 func _apply() -> void:
 	for value in ScreenLook.VALUES:
-		(_filter.material as ShaderMaterial).set_shader_parameter(value, look.get(value))
-	(_marks.material as ShaderMaterial).set_shader_parameter(&"pixel_size", look.pixel_size)
+		(_filter.material as ShaderMaterial).set_shader_parameter(value, _shown_value(value))
+	(_marks.material as ShaderMaterial).set_shader_parameter(&"pixel_size", _shown_value(&"pixel_size"))
+
+
+func _shown_value(value: StringName) -> float:
+	var soft := is_instance_valid(_camera) and _camera.is_in_group(SOFT_CAMERA)
+	return softening.apply_to(look, value) if soft else look.get(value)
 
 
 func _keep() -> void:
