@@ -465,7 +465,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"UpgradeState": ["levels"],
 		"PassiveState": ["found"],
 		"SkillState": ["learned"],
-		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats"],
+		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
@@ -480,7 +480,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss"], # read from the layout again
+		"DungeonState": ["boss", "place"], # read from the layout again; saved in RoadProgress.places
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],

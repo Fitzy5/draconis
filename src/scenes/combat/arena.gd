@@ -17,6 +17,7 @@ const PLACES: Dictionary[StringName, String] = {
 	Ids.REGION_RED_LANDS: "res://src/scenes/combat/arena_red_lands.tscn",
 	&"dungeon_01": "res://src/scenes/combat/arena_old_crypt.tscn",
 	&"dungeon_02": "res://src/scenes/combat/arena_ember_mine.tscn",
+	&"place_big": "res://src/scenes/combat/arena_ember_mine.tscn",
 	Ids.PLACE_RED_CASTLE: "res://src/scenes/combat/arena_red_castle.tscn",
 }
 const SEED := 1802

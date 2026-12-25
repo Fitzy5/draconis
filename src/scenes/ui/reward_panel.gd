@@ -1,6 +1,6 @@
 class_name RewardPanel
 extends FloatingPanel
-## What a won battle gave (ROADMAP 4d.4, 4d.5): the encounter's closing text, gold and XP, and each find shown as itself.
+## What a won battle or a dungeon's chest gave (ROADMAP 4d.4, 4d.5): the encounter's closing text, gold and XP, and each find shown as itself.
 ## Everything in it is already in the game; the panel only shows it. StoryMenu puts it on screen.
 
 ## Equip was pressed on an item of the commander.
@@ -44,10 +44,11 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 ## Rebuilds everything from the loot.
 func refresh() -> void:
 	var encounter := content.encounters.get_by_id(loot.encounter_id) as EncounterData if loot.encounter_id != &"" else null
-	title = encounter.title if encounter != null else "Victory"
+	title = encounter.title if encounter != null else "Treasure" if loot.from_chest else "Victory"
 	text_label.visible = encounter != null
 	if encounter != null:
 		text_label.text = encounter.get_closing_text(loot.champion_id)
+	gains_label.visible = not loot.from_chest
 	gains_label.text = "+%d gold" % loot.gold
 	if loot.xp > 0:
 		gains_label.text += "    +%d XP" % loot.xp

@@ -5,7 +5,8 @@ extends RefCounted
 ## region id, a dungeon id or Ids.PLACE_RED_CASTLE (GameState.get_battle_place), or &"" on a map without regions.
 
 ## Dungeon id -> the name of its tracks.
-const DUNGEON_TRACKS: Dictionary[StringName, StringName] = {&"dungeon_01": &"old_crypt", &"dungeon_02": &"ember_mine"}
+const DUNGEON_TRACKS: Dictionary[StringName, StringName] = {&"dungeon_01": &"old_crypt", &"dungeon_02": &"ember_mine",
+	&"place_small": &"old_crypt", &"place_big": &"ember_mine"}
 
 
 ## Walking a region or a dungeon.

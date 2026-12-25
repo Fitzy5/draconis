@@ -10,6 +10,8 @@ extends Node3D
 ## mark defeated. Walking into one freezes the player, records the exact pose in the state, plays the
 ## battle transition (src/scenes/ui/transition.tscn) and then emits encounter_started; GameManager opens the
 ## battle and, after a victory, opens this scene again at that pose without the beaten enemies.
+## Switches, doors, the shortcut and the chest (M28-T4) are DungeonUsable bodies: the one the player looks at from
+## close by shows its line under the crosshair, and E uses it. What is on, open and taken comes from the DungeonState.
 ## I or G opens the inventory screen: the player stands still with a free mouse until it closes.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game's dungeon (a game
 ## on the overworld is first walked into the first dungeon entrance on its map).
@@ -18,10 +20,13 @@ extends Node3D
 signal exit_reached
 ## The player walked into an encounter and the transition has finished: time to open the battle.
 signal encounter_started(encounter_id: StringName)
+## The player opened the treasure chest: GameManager gives what is in it.
+signal chest_opened
 
 const ROOM_LIGHT := 3.0 ## Strong enough that the dark filter leaves the floor between the torches in sight.
 const TORCH_LIGHT := 8.0
 const FLOOR_THICKNESS := 0.5
+const USE_RANGE := 3.0 ## Metres from the eyes to what E can use.
 const STEP_SOUND_EVERY := 2.0 ## Metres walked from one step sound to the next.
 const CORRIDOR_TORCH_EVERY := 4 ## One corridor cell in this many has a torch.
 
@@ -36,11 +41,14 @@ var _left := false
 var _message := ""
 var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
 var inventory_screen: InventoryScreen
+var looked_at: DungeonUsable ## What E would use now, or null.
 
 @onready var player: FpController = $Player
 @onready var hud_title: Label = %TitleLabel
 @onready var hud_room: Label = %RoomLabel
+@onready var hud_switches: Label = %SwitchLabel
 @onready var hud_message: Label = %MessageLabel
+@onready var hud_prompt: Label = %PromptLabel
 @onready var transition: BattleTransition = $Transition
 
 
@@ -83,6 +91,44 @@ func _unhandled_input(event: InputEvent) -> void:
 			and (event as InputEventKey).keycode in [KEY_I, KEY_G]:
 		toggle_inventory()
 		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_E:
+		use_looked_at()
+		get_viewport().set_input_as_handled()
+
+
+## Uses the switch, door or chest the player looks at (E).
+func use_looked_at() -> void:
+	if player.frozen or _left or not is_instance_valid(looked_at):
+		return
+	if looked_at is DungeonSwitch:
+		_use_switch(looked_at as DungeonSwitch)
+	elif looked_at is TreasureChest and not state.place.chest_taken:
+		chest_opened.emit()
+		if state.place.chest_taken:
+			(looked_at as TreasureChest).open()
+			_update_switch_label()
+	elif looked_at is DungeonDoor and state.open_shortcut(player.position, layout):
+		(looked_at as DungeonDoor).open()
+		Audio.play(&"door_exit")
+		show_message("The way back to the entrance is open.")
+
+
+func _use_switch(lever: DungeonSwitch) -> void:
+	if not state.press_switch(lever.switch_id, layout):
+		return
+	lever.turn_on()
+	Audio.play(&"toggle")
+	_update_switch_label()
+	show_message("")
+	for entry in layout.doors:
+		var door := get_node_or_null("Puzzle/Door_%s" % entry["id"]) as DungeonDoor
+		if door == null or door.is_open:
+			continue
+		door.show_switches(state.place.switches)
+		if state.is_door_open(entry):
+			door.open()
+			Audio.play(&"door_exit")
+			show_message("Somewhere a door grinds open.")
 
 
 ## Builds the dungeon and puts the player where the state says.
@@ -101,6 +147,7 @@ func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	_build_exits()
 	_build_lights()
 	_build_encounters()
+	_build_puzzle()
 	player.place(state.player_position, state.player_yaw)
 	_stepped_from = player.position
 	_on_exit = layout.is_exit(layout.world_to_cell(state.player_position))
@@ -109,6 +156,7 @@ func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	player.frozen = false
 	hud_title.text = layout.display_name
 	_update_room_label()
+	_update_switch_label()
 	PlaceSound.explore(layout.id)
 
 
@@ -141,6 +189,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	state.set_player_pose(player.position, player.get_yaw())
 	_update_room_label()
+	_look_for_usable()
 	_since_step += Vector2(player.position.x - _stepped_from.x, player.position.z - _stepped_from.z).length()
 	_stepped_from = player.position
 	if _since_step >= STEP_SOUND_EVERY:
@@ -180,6 +229,62 @@ func _update_room_label() -> void:
 	hud_room.text = layout.rooms[room]["name"] if room != -1 else "Corridor"
 
 
+## "2 of 3 switches", in places that have any.
+func _update_switch_label() -> void:
+	hud_switches.visible = not layout.switches.is_empty()
+	hud_switches.text = "%d of %d switches" % [state.place.switches.size(), layout.switches.size()]
+	if state.place.chest_taken:
+		hud_switches.text = "The treasure is yours"
+
+
+## Finds what the player looks at from close by, and shows its line.
+func _look_for_usable() -> void:
+	var eyes := player.camera.global_transform
+	var ray := PhysicsRayQueryParameters3D.create(eyes.origin, eyes.origin - eyes.basis.z * USE_RANGE)
+	ray.exclude = [player.get_rid()]
+	looked_at = get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as DungeonUsable
+	if looked_at is DungeonDoor and (looked_at as DungeonDoor).door_id == &"":
+		(looked_at as DungeonDoor).barred_from = not layout.is_inside_shortcut(player.position)
+	hud_prompt.text = looked_at.get_prompt() if looked_at != null else ""
+
+
+## Levers, the doors that are still closed, and the chest.
+func _build_puzzle() -> void:
+	var root := Node3D.new()
+	root.name = "Puzzle"
+	add_child(root)
+	_built.append(root)
+	for entry in layout.switches:
+		var side: Vector2i = entry["side"]
+		var lever := DungeonSwitch.new()
+		lever.setup(entry["id"], state.place.switches.has(entry["id"]))
+		lever.position = layout.cell_to_world(entry["cell"]) + Vector3(side.x, 0.0, side.y) * layout.cell_size * 0.5
+		lever.rotation.y = DungeonLook.yaw_from_wall(side)
+		root.add_child(lever)
+	for entry in layout.doors:
+		if state.is_door_open(entry):
+			continue
+		var door := DungeonDoor.new()
+		door.setup(entry["id"], entry["switches"], layout.cell_size, layout.wall_height)
+		door.show_switches(state.place.switches)
+		door.position = layout.cell_to_world(entry["cell"])
+		door.rotation.y = 0.0 if layout.is_wall(entry["cell"] + Vector2i.LEFT) else PI / 2.0
+		root.add_child(door)
+	if not layout.shortcut.is_empty() and not state.place.shortcut_open:
+		var cell: Vector2i = layout.shortcut["cell"]
+		var door := DungeonDoor.new()
+		door.setup(&"", [], layout.cell_size, layout.wall_height)
+		door.position = layout.cell_to_world(cell)
+		door.rotation.y = DungeonLook.yaw_from_wall(cell - (layout.shortcut["inside"] as Vector2i))
+		root.add_child(door)
+	if not layout.chest.is_empty():
+		var chest := TreasureChest.new()
+		chest.setup(DungeonLook.theme(layout.look), state.place.chest_taken)
+		chest.position = layout.cell_to_world(layout.chest["cell"])
+		chest.rotation.y = DungeonLook.yaw_from_wall(DungeonLook.door_side(layout, layout.chest["cell"]))
+		root.add_child(chest)
+
+
 func _add_built(node: Node) -> void:
 	add_child(node)
 	_built.append(node)
@@ -191,7 +296,7 @@ func _build_floor_and_ceiling() -> void:
 	var floor_body := _static_box("Floor", size)
 	floor_body.position = middle
 	_add_built(floor_body)
-	var ceiling := _box_mesh(size, Palette.color(DungeonLook.theme(layout.id)["ceiling"]))
+	var ceiling := _box_mesh(size, Palette.color(DungeonLook.theme(layout.look)["ceiling"]))
 	ceiling.name = "Ceiling"
 	ceiling.position = Vector3(middle.x, layout.wall_height + FLOOR_THICKNESS / 2.0, middle.z)
 	_add_built(ceiling)
@@ -267,7 +372,7 @@ func _build_lights() -> void:
 	var root := Node3D.new()
 	root.name = "Lights"
 	_add_built(root)
-	var look := DungeonLook.theme(layout.id)
+	var look := DungeonLook.theme(layout.look)
 	for room in layout.rooms:
 		var rect: Rect2i = room["rect"]
 		var light := OmniLight3D.new()
@@ -282,11 +387,11 @@ func _build_lights() -> void:
 	for y in layout.height:
 		for x in layout.width:
 			var cell := Vector2i(x, y)
-			if layout.is_wall(cell) or layout.is_exit(cell) or layout.room_at(cell) != -1 \
+			if layout.is_wall(cell) or layout.is_exit(cell) or layout.is_filled(cell) or layout.room_at(cell) != -1 \
 					or (x + y) % CORRIDOR_TORCH_EVERY != 0:
 				continue
 			for side in DungeonLook.SIDES:
-				if layout.is_wall(cell + side):
+				if layout.is_wall(cell + side) and not layout.has_switch_on(cell, side):
 					_add_torch(root, cell, side)
 					break
 
@@ -301,12 +406,13 @@ func _build_room_torches(root: Node3D, rect: Rect2i) -> void:
 	for spot: Array in spots:
 		var cell: Vector2i = spot[0]
 		var side: Vector2i = spot[1]
-		if layout.is_wall(cell + side) and not layout.is_wall(cell) and not layout.is_exit(cell):
+		if layout.is_wall(cell + side) and not layout.is_wall(cell) and not layout.is_exit(cell) \
+				and not layout.has_switch_on(cell, side):
 			_add_torch(root, cell, side)
 
 
 func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
-	var look := DungeonLook.theme(layout.id)
+	var look := DungeonLook.theme(layout.look)
 	var color := Palette.color(look["torch"])
 	var inward := -Vector3(side.x, 0.0, side.y)
 	var torch := DungeonLook.piece(look, "torch_mounted", 0.8)

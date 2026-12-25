@@ -1,6 +1,7 @@
 {
   "id": "dungeon_01",
   "display_name": "Old Crypt",
+  "look": "crypt",
   "cell_size": 3.0,
   "wall_height": 3.0,
   "start_facing": "east",

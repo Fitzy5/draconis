@@ -1,6 +1,7 @@
 {
   "id": "dungeon_02",
   "display_name": "Ember Mine",
+  "look": "mine",
   "cell_size": 3.0,
   "wall_height": 3.0,
   "start_facing": "north",

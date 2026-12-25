@@ -24,6 +24,7 @@ const SILHOUETTE_LAYER := 1 << 17 ## Visual layer of the flat copies of the unit
 const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the scene's camera leaves out.
 const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
+const WALLS_MASK := 1 ## Collision layer of what can hide a figure.
 const CHEST_HEIGHT := 1.0 ## Where a figure is looked at to know whether a wall hides it.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
 
@@ -171,7 +172,7 @@ func _is_in_sight(label: Label3D) -> bool:
 
 ## No wall between the camera and the point.
 func is_in_sight(point: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, point)
+	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, point, WALLS_MASK)
 	return _camera.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 

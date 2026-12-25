@@ -5,6 +5,8 @@ extends RefCounted
 ## how many more days the base pays (4g). Owned by GameState (`progress`), saved as
 ## "progress". Only GameState changes it.
 ##
+## Places with a puzzle (ROADMAP 4j.4) keep what was done in them for good: a Place each, saved as "progress.places".
+##
 ## Beaten guards are not kept here: a beaten group leaves OverworldState.objects, which is saved. So "how far along
 ## the last stretch" and "is the castle open" are read from the map objects and can never disagree with it.
 ## Days are OverworldState.day; the army left is GameState.army.
@@ -19,7 +21,24 @@ const GOAL_WON := &"won"
 ## `guard` name of the group whose defeat brings the news from the city (4d.3).
 const FIRST_GUARD := &"g1"
 
-var cleared_dungeons: Array[StringName] = [] ## Dungeon ids whose boss is beaten, in the order it happened.
+
+## What stays done in a dungeon, town or other place that is entered on foot.
+class Place:
+	extends RefCounted
+	var switches: Array[StringName] = [] ## Ids of the switches that are on. Open doors follow from them.
+	var shortcut_open := false
+	var chest_taken := false
+	var beaten: Array[StringName] = [] ## Encounters that stay away, once the chest is taken.
+
+
+	## True when nothing was done here yet, so there is nothing to save.
+	func is_untouched() -> bool:
+		return switches.is_empty() and not shortcut_open and not chest_taken
+
+
+var places: Dictionary[StringName, Place] = {} ## By dungeon id. Use get_place().
+## Dungeon ids whose boss is beaten, or whose chest is taken where there is one, in the order it happened.
+var cleared_dungeons: Array[StringName] = []
 var battles_won: int = 0 ## Played or auto-resolved, the final battle included. For the victory screen.
 var won: bool = false ## The red castle has fallen. Never goes back to false.
 var paid_days_left: int = 0 ## End Days that still bring the daily gold (4g). Every victory fills it up again.
@@ -31,7 +50,14 @@ func is_dungeon_cleared(dungeon_id: StringName) -> bool:
 	return cleared_dungeons.has(dungeon_id)
 
 
-## Records a beaten dungeon boss. True only the first time, so the boss's rewards are given once.
+## What was done in a place so far. The same object every time, so a change to it is kept.
+func get_place(dungeon_id: StringName) -> Place:
+	if not places.has(dungeon_id):
+		places[dungeon_id] = Place.new()
+	return places[dungeon_id]
+
+
+## Records a beaten dungeon boss or a taken chest. True only the first time, so the boss's rewards are given once.
 func mark_dungeon_cleared(dungeon_id: StringName) -> bool:
 	if dungeon_id == &"" or is_dungeon_cleared(dungeon_id):
 		return false

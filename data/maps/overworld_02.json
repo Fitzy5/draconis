@@ -140,6 +140,8 @@
     {"type": "landmark", "tile": [98, 33], "pos": [98.5, 33.6], "landmark_id": "red_banners", "name": "Banners of House Corvane", "text": "New cloth on old poles."},
     {"type": "landmark", "tile": [108, 20], "pos": [108.4, 20.4], "landmark_id": "red_banners", "name": "Red banners", "text": "Somebody has thrown mud at them, as high as an arm can throw."},
     {"type": "landmark", "tile": [105, 10], "pos": [105.5, 10.5], "landmark_id": "red_banners", "name": "The city's welcome", "text": "The paint on the new coat of arms has not dried yet."},
-    {"type": "red_castle", "tile": [113, 8], "pos": [113.5, 8.6], "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"], "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}}
+    {"type": "red_castle", "tile": [113, 8], "pos": [113.5, 8.6], "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"], "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}},
+    {"type": "dungeon_entrance", "tile": [4, 29], "pos": [4.5, 29.4], "dungeon_id": "place_small"},
+    {"type": "dungeon_entrance", "tile": [22, 27], "pos": [22.5, 27.4], "dungeon_id": "place_big"}
   ]
 }

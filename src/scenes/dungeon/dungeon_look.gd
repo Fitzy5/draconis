@@ -10,11 +10,11 @@ const WALL_DEPTH := 1.0 ## Thickness of a plain wall piece, unscaled.
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const STONEWORK: Array[String] = ["wall", "pillar"] ## Pieces that begin like this get the theme's wall picture.
 
-## Per dungeon id. Repeating a piece in a list makes it more common. `props` are [piece, scale] and fill the
+## By `look` of the layout file (DungeonData.LOOKS); one that is not here yet looks like the crypt. Repeating a piece in a list makes it more common. `props` are [piece, scale] and fill the
 ## room corners in turn; `boss_prop` stands in the boss's room. `sheet`, `ground` and `rough` name pictures in art/textures/
 ## (PlaceMaterials); `light`, `torch` and `ceiling` are colors of the Palette.
 const THEMES: Dictionary = {
-	&"dungeon_01": { # Old Crypt: cut stone, banners and candles
+	&"crypt": { # Old Crypt: cut stone, banners and candles
 		"floors": ["floor_tile_large"],
 		"walls": ["wall", "wall", "wall", "wall_cracked", "wall", "wall_arched"],
 		"pillar": "pillar",
@@ -29,7 +29,7 @@ const THEMES: Dictionary = {
 		"ceiling": &"stone_dark",
 		"beams": false,
 	},
-	&"dungeon_02": { # Ember Mine: bare earth, timber, stores and a red glow
+	&"mine": { # Ember Mine: bare earth, timber, stores and a red glow
 		"floors": ["floor_dirt_large", "floor_dirt_large", "floor_dirt_large_rocky"],
 		"walls": ["wall_scaffold", "wall_cracked", "wall_scaffold", "wall"],
 		"pillar": "pillar",
@@ -51,8 +51,8 @@ const THEMES: Dictionary = {
 static var _materials: Dictionary[String, StandardMaterial3D] = {}
 
 
-static func theme(dungeon_id: StringName) -> Dictionary:
-	return THEMES.get(dungeon_id, THEMES[&"dungeon_01"])
+static func theme(look: StringName) -> Dictionary:
+	return THEMES.get(look, THEMES[&"crypt"])
 
 
 ## A wall cell with floor on all four sides.
@@ -110,7 +110,7 @@ static func wall_position(layout: DungeonData, cell: Vector2i, side: Vector2i) -
 static func build_stonework(layout: DungeonData) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Stonework"
-	var look := theme(layout.id)
+	var look := theme(layout.look)
 	var floors: Array = look["floors"]
 	var walls: Array = look["walls"]
 	var unit := layout.cell_size / MODEL_CELL
@@ -147,7 +147,7 @@ static func build_stonework(layout: DungeonData) -> Node3D:
 
 ## The wall with a closed door in it, for an exit cell.
 static func door(layout: DungeonData, cell: Vector2i) -> Node3D:
-	var look := theme(layout.id)
+	var look := theme(layout.look)
 	var side := door_side(layout, cell)
 	var node := piece(look, "wall_doorway", layout.cell_size / MODEL_CELL)
 	node.name = "Door"
@@ -161,13 +161,13 @@ static func door(layout: DungeonData, cell: Vector2i) -> Node3D:
 static func build_props(layout: DungeonData) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Props"
-	var look := theme(layout.id)
+	var look := theme(layout.look)
 	var props: Array = look["props"]
 	var banners: Array = look["banners"]
 	var next := 0
 	for room in layout.rooms:
 		var rect: Rect2i = room["rect"]
-		var boss_room := layout.encounters.any(func(encounter: Dictionary) -> bool:
+		var boss_room := layout.chest.is_empty() and layout.encounters.any(func(encounter: Dictionary) -> bool:
 			return encounter.has("boss") and rect.has_point(encounter["cell"]))
 		var last := rect.end - Vector2i.ONE
 		var corners := {
@@ -194,7 +194,8 @@ static func build_props(layout: DungeonData) -> Node3D:
 				[Vector2i(middle.x - 1, last.y), Vector2i.DOWN], [Vector2i(middle.x + 1, last.y), Vector2i.DOWN]]:
 			var cell: Vector2i = spot[0]
 			var side: Vector2i = spot[1]
-			if layout.is_wall(cell) or not layout.is_wall(cell + side) or layout.is_exit(cell):
+			if layout.is_wall(cell) or not layout.is_wall(cell + side) or layout.is_exit(cell) \
+					or layout.has_switch_on(cell, side):
 				continue
 			var banner := piece(look, banners[layout.rooms.find(room) % banners.size()], layout.cell_size / MODEL_CELL)
 			# A banner hangs off the front of a wall piece; a little further out, so no wall style swallows it.
@@ -206,7 +207,8 @@ static func build_props(layout: DungeonData) -> Node3D:
 
 
 static func _free_corner(layout: DungeonData, cell: Vector2i, out: Vector2i) -> bool:
-	if layout.is_wall(cell) or layout.is_exit(cell) or cell == layout.start_cell:
+	if layout.is_wall(cell) or layout.is_exit(cell) or cell == layout.start_cell or layout.is_filled(cell) \
+			or layout.has_switch_on(cell, Vector2i(out.x, 0)) or layout.has_switch_on(cell, Vector2i(0, out.y)):
 		return false
 	if layout.encounters.any(func(encounter: Dictionary) -> bool: return encounter["cell"] == cell):
 		return false
@@ -215,7 +217,7 @@ static func _free_corner(layout: DungeonData, cell: Vector2i, out: Vector2i) -> 
 
 ## A prop pushed into a corner, solid so the player does not walk through it.
 static func _corner_prop(layout: DungeonData, cell: Vector2i, out: Vector2, choice: Array) -> StaticBody3D:
-	var look := theme(layout.id)
+	var look := theme(layout.look)
 	var body := StaticBody3D.new()
 	body.position = layout.cell_to_world(cell) + Vector3(out.x, 0.0, out.y) * (layout.cell_size * 0.5 - 0.65)
 	var shape := CollisionShape3D.new()

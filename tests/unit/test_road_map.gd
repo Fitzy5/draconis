@@ -138,7 +138,7 @@ func test_the_map_holds_act_1_and_nothing_else() -> void:
 	for object_id: int in _world.objects:
 		counts[_world.objects[object_id]["type"]] = counts.get(_world.objects[object_id]["type"], 0) + 1
 	counts.erase(Ids.OBJECT_LANDMARK)
-	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 2, Ids.OBJECT_ENEMY_GROUP: 7,
+	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 4, Ids.OBJECT_ENEMY_GROUP: 7,
 		Ids.OBJECT_RED_CASTLE: 1, Ids.OBJECT_ENCOUNTER: 15} as Dictionary[StringName, int])
 	var met: Array = _ids_of(Ids.OBJECT_ENCOUNTER).map(func(id: int) -> StringName:
 		return StringName(_world.objects[id]["encounter_id"]))

@@ -535,8 +535,26 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
 | `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
 
+The puzzle (M28-T4, ROADMAP 4j.4). All optional, but switches, doors and a shortcut need a chest:
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `look` | String | what the place is made of (`DungeonLook.THEMES`; one without a theme yet looks like the crypt) | `crypt` (default), `mine`, `cave`, `town_street`, `tower`, `camp`, `ruin` or `burnt_town` |
+| `size` | String | small places give a lesser spell, big ones a big spell | `small` (default) or `big` |
+| `switches` | list of `{"id", "cell", "side"}` | levers on the wall at that side of the cell; on for good | `side` is a facing with a wall; each opens at least one door |
+| `doors` | list of `{"id", "cell", "switches": [ids]}` | open for good when all of their switches are on | the cell is floor between two walls |
+| `chest` | `{"cell", "card"}` | the treasure: the spell, once. Taking it clears the dungeon | behind a door; the player cannot walk through its cell |
+| `shortcut` | `{"cell"}` | a door that opens by hand, only from the side that is closed off at first | joins the way in with a part behind a door |
+
+A file loads only when the puzzle can be solved: the check walks from the start, uses every switch it can reach and opens
+doors until nothing new opens, and then every switch, the chest and the inside of the shortcut must have been reached. A fight
+does not count as closed, so put one that must be fought in a corridor (its zone then fills the width).
+Until the chest is taken, beaten enemies are back when the party returns. `place_small` and `place_big` are placeholders to try
+this out, near the camp on `overworld_02`; a save that names a place or a switch needs its file, so do not rename them lightly.
+
 The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
+In a place with a chest it is `"boss": true`: a fight like the others (a rolled spell), with the boss's music.
 The Old Crypt's boss gives `war_song`, the Ember Mine's `healing_rain`. The
 red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
 
