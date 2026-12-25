@@ -459,7 +459,8 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Army": ["stacks", "champions"],
 		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
-			"upgrades", "passives", "skills"],
+			"upgrades", "passives", "skills", "hero_ranks"],
+		"HeroRanks": ["xp"],
 		"GearState": ["owned", "equipped"],
 		"UpgradeState": ["levels"],
 		"PassiveState": ["found"],
@@ -486,7 +487,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
 		"CommanderState": game.commander, "GearState": game.commander.gear,
 		"UpgradeState": game.commander.upgrades,
-		"PassiveState": game.commander.passives, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
+		"PassiveState": game.commander.passives, "HeroRanks": game.commander.hero_ranks, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
 	for name_: String in objects:
 		var fields: Array[String] = []

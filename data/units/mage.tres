@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/traits/melting_fire.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -27,6 +29,7 @@ resistances = Dictionary[StringName, float]({
 &"ice": 0.5,
 &"physical": 1.5
 })
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
 power_factor = 2.4
 gold_cost = 0

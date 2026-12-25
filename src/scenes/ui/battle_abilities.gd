@@ -44,7 +44,9 @@ func refresh() -> void:
 			var filled := _filled(unit, ability)
 			var uses := unit.get_uses_left(ability.id)
 			filled.display_name = "%s  (%d left)" % [ability.display_name, uses]
-			if ability.amount != 0:
+			if ability.is_class_power:
+				filled.description = ability.description.format({"amount": _shown_amount(unit, filled)})
+			elif ability.amount != 0:
 				filled.description = "Now %d%s. %s" % [_shown_amount(unit, filled), "%" if ability.is_percent else "",
 					ability.description]
 			abilities.append(filled)

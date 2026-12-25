@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"draconic_bulwark"
+display_name = "Draconic Bulwark"
+description = "Raise the defense of the user's whole side by {amount}% for 3 of their turns."
+effect = &"modify_stat"
+target = &"all_allies"
+amount = 100
+stat = &"def"
+is_percent = true
+duration_turns = 3
+uses_per_battle = 1
+is_class_power = true

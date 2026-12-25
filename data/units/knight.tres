@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/shield_wall.tres" id="3_shield_wall"]
 [ext_resource type="Resource" path="res://data/traits/heavy_plate.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/knight.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -28,6 +30,7 @@ resistances = Dictionary[StringName, float]({
 &"lightning": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall")])
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
 power_factor = 1.65
 gold_cost = 0

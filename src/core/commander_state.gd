@@ -18,6 +18,7 @@ var pending_offers: Array[Array] = []
 var gear := GearState.new() ## Items found and worn (4c.5.4). They count in every getter below, never in the fields.
 var passives := PassiveState.new() ## Permanent passives found (4d.6).
 var upgrades := UpgradeState.new() ## Upgrades of the army's units, paid for at the base (4g).
+var hero_ranks := HeroRanks.new() ## XP and rank of each champion in its class.
 var skills := SkillState.new() ## Abilities learned from the hidden skill tree (4e).
 
 

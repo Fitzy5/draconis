@@ -61,6 +61,10 @@ const ROSTER := {
 		[&"forced_march", &"battle_hymn", &"rain_of_arrows"], &"melee"],
 	&"castle_lord": [E, 5, 2, 240, 20, 18, 30, 45, 9, 4, 1, 0, PHY, [], 2000, 0, 10,
 		[&"fire_bolt", &"dread", &"shield_chant"], &"melee"],
+	# 4k minibosses, without the ranks of their classes (HeroClassData.raise).
+	&"captain_harl": [E, 3, 1, 160, 9, 8, 12, 18, 9, 4, 1, 0, PHY, [], 900, 0, 2, [], &"melee"],
+	&"general_varga": [E, 4, 1, 180, 10, 9, 14, 20, 9, 5, 1, 0, PHY, [], 1300, 0, 3, [], &"melee"],
+	&"chancellor_merrin": [E, 5, 1, 160, 9, 7, 12, 18, 9, 4, 7, 10, FIRE, [], 1600, 0, 5, [], &"ranged"],
 	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, ATK 4, DEF 4, DMG 4-8, INI 9, MOV 5.
 	&"commander": [K, 1, 2, 250, 4, 4, 4, 8, 9, 5, 1, 0, PHY, [], 0, 0, 0, [], &""],
 }
@@ -87,6 +91,8 @@ const RESISTANCES := {
 	&"storm_caller": {&"lightning": 0.5},
 	&"red_magister": {&"fire": 0.5, &"ice": 1.5},
 	&"cultist": {&"fire": 0.5, &"lightning": 1.5},
+	&"general_varga": {&"lightning": 1.5},
+	&"chancellor_merrin": {&"fire": 0.5, &"ice": 1.5},
 }
 
 # 4j.1; the last five are enemy-only units, not in the roadmap [PLACEHOLDER].
@@ -96,6 +102,7 @@ const STEALTH := {
 	&"knight": 15, &"cave_bear": 20, &"hydra": 5, &"dragon": 5,
 	&"goblin": 50, &"wolf": 60, &"skeleton": 25, &"cultist": 40, &"castle_lord": 10,
 	&"goblin_chief": 40, &"bone_caller": 25, &"red_captain": 15, &"storm_caller": 25, &"red_magister": 25, &"griffin_marshal": 15,
+	&"captain_harl": 30, &"general_varga": 10, &"chancellor_merrin": 25,
 }
 
 const DISPLAY_NAMES := {
@@ -105,6 +112,7 @@ const DISPLAY_NAMES := {
 	&"mage": "Iria", &"cleric": "Odell", &"rogue": "Pim", &"shaman": "Oru", &"goblin": "Goblin",
 	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Leo", &"castle_lord": "Lord Corvane",
 	&"goblin_chief": "Goblin Chief", &"bone_caller": "Bone Caller", &"red_captain": "Red Captain", &"storm_caller": "Storm Caller", &"red_magister": "Red Magister", &"griffin_marshal": "Griffin Marshal",
+	&"captain_harl": "Captain Harl", &"general_varga": "General Varga", &"chancellor_merrin": "Chancellor Merrin",
 }
 
 
@@ -134,7 +142,7 @@ func test_roster_counts_by_kind():
 	var catalog := _catalog()
 	var creatures := _ids_of_kind(catalog, C)
 	assert_eq(creatures.size(), 14, "10 roster types + 4 converted enemies")
-	assert_eq(_ids_of_kind(catalog, E).size(), 7)
+	assert_eq(_ids_of_kind(catalog, E).size(), 10, "7 commanders and 3 minibosses")
 	assert_eq(_ids_of_kind(catalog, H),
 		[&"archer", &"cleric", &"knight", &"mage", &"rogue", &"shaman"] as Array[StringName])
 	assert_eq(_ids_of_kind(catalog, K), [&"commander"] as Array[StringName])
@@ -174,7 +182,7 @@ func test_ranged_units_and_shots_follow_the_table():
 	for id in catalog.get_ids():
 		if (catalog.get_by_id(id) as UnitTypeData).is_ranged():
 			ranged.append(id)
-	assert_eq(ranged, [&"archer", &"battle_mage", &"bone_caller", &"bowman", &"cultist", &"mage", &"red_magister", &"shaman",
+	assert_eq(ranged, [&"archer", &"battle_mage", &"bone_caller", &"bowman", &"chancellor_merrin", &"cultist", &"mage", &"red_magister", &"shaman",
 		&"storm_caller", &"storm_shaman"] as Array[StringName])
 
 

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"draconic_volley"
+display_name = "Draconic Volley"
+description = "Deal {amount} physical damage to every foe."
+effect = &"damage"
+target = &"all_enemies"
+amount = 90
+per_sp = 10
+damage_type = &"physical"
+uses_per_battle = 1
+is_class_power = true

@@ -230,6 +230,26 @@ def griffin_marshal(c):
     sword(c, 27, "glow_eyes")
 
 
+def captain_harl(c):
+    shoulders(c, "leather", "gold")
+    face(c)
+    c.poly([(11, 17), (20, 17), (19, 22), (16, 23), (12, 22)], "steel")  # a grey beard
+    c.box(14, 18, 17, 18, "skin")
+    c.poly([(9, 13), (9, 8), (22, 8), (22, 13), (20, 10), (11, 10)], "steel")
+    daggers(c, "fire_core")
+
+
+def general_varga(c):
+    shoulders(c, "steel", "leaf_red")
+    helm(c, "steel", "fire")
+    c.poly([(9, 7), (13, 0), (18, 0), (22, 7)], "leaf_red")
+    sword(c, 27, "fire_core")
+
+
+def chancellor_merrin(c):
+    mage_shape(c, "cloth_dark", "cloth_dark", "cloth_pale", "magic_fire", "gold")
+
+
 def cultist(c):
     shoulders(c, "cloth_dark")
     hood(c, "leaf_red", eyes="fire")
@@ -340,6 +360,8 @@ PICTURES = {
     "skeleton": (skeleton, "magic_frost"), "wolf": (wolf, "steel"), "cave_bear": (cave_bear, "wood"),
     "griffin": (griffin, "straw"), "hydra": (hydra, "hide"), "dragon": (dragon, "ember"),
     "goblin_chief": (goblin_chief, "gold"), "bone_caller": (bone_caller, "ember"), "red_captain": (red_captain, "ember"),
+    "captain_harl": (captain_harl, "ember"), "general_varga": (general_varga, "ember"),
+    "chancellor_merrin": (chancellor_merrin, "magic_fire"),
     "storm_caller": (storm_caller, "magic_lightning"), "red_magister": (red_magister, "magic_fire"),
     "griffin_marshal": (griffin_marshal, "straw"), "generic": (generic, "stone"),
 }

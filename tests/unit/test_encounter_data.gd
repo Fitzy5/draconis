@@ -17,7 +17,7 @@ const ENCOUNTERS: Dictionary[StringName, Array] = {
 	&"stone_circle": [2, {&"cultist": 66, &"skeleton": 34}, [&"shaman"], Ids.FACTION_MARSH_PEOPLE],
 	&"thing_in_the_reeds": [3, {&"hydra": 1, &"goblin": 101}, [], &""],
 	&"buried_miners": [2, {&"goblin": 67, &"storm_shaman": 17}, [], Ids.FACTION_MINERS],
-	&"old_captain": [2, {&"swordsman": 34, &"battle_mage": 20}, [], &""],
+	&"old_captain": [2, {&"captain_harl": 1, &"swordsman": 19, &"battle_mage": 11}, [], &""],
 	&"dragons_doorstep": [3, {&"dragon": 1, &"goblin": 48}, [], &""],
 	&"prison_wagon": [2, {&"swordsman": 83, &"bowman": 83}, [&"knight", &"mage"], &""],
 	&"deserters": [3, {&"hydra": 2, &"skeleton": 103, &"battle_mage": 36}, [], &""],

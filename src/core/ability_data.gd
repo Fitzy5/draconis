@@ -15,6 +15,8 @@ extends EffectData
 ## Size of the effect per living creature: X = per_creature * count, up to the cap, with the sign of `amount`.
 ## 0 = not a stack ability (champions): X is the full `amount + per_sp * MAG`, with the same cap.
 @export var per_creature: int = 0
+## A power of a hero class (HeroClassData): MAG counts without the cap, and `{amount}` in the description is filled in.
+@export var is_class_power: bool = false
 
 
 func _validate_own_fields(problems: PackedStringArray) -> void:

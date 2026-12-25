@@ -214,6 +214,18 @@ func _refresh_equipment() -> void:
 			else "Only the commander wears gear. The %s (%s) is counted here." % [
 				banner.display_name, describe_bonuses(banner)]
 	stats_label.text = "  ".join(stats)
+	if hero != null:
+		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
+
+
+## "High Wizard, 420 of 3000 XP", then the powers of the class.
+func _describe_class(type: UnitTypeData) -> String:
+	var ranks := game.commander.hero_ranks
+	var raised := BaseStats.raise(type, game.commander)
+	var text := raised.get_class_title()
+	if not type.hero_classes.is_empty() and ranks.get_rank(type) < HeroClassData.RANKS:
+		text += ", %d of %d XP" % [ranks.xp.get(type.id, 0), type.hero_classes[0].rank_xp[ranks.get_rank(type)]]
+	return "\n".join(PackedStringArray([text]) + UnitSheet.class_power_lines(raised, content.rules))
 
 
 func _make_gear_slot(slot: StringName) -> PanelContainer:

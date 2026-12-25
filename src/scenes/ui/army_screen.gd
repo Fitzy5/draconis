@@ -102,14 +102,14 @@ func _can_slot(champion_id: StringName, instance_id: int, replacing: int) -> boo
 
 
 func _make_champion_row(champion: StackState) -> PanelContainer:
-	var type := champion.type
+	var type := BaseStats.raise(champion.type, game.commander)
 	var panel := PanelContainer.new()
 	panel.name = "Champion_%s" % type.id
 	panel.theme_type_variation = &"PanelRow"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
-	row.add_child(UnitFace.create(type, "HP %d · MAG %d" % [champion.get_total_hp(), type.mag], "Stats", NAME_WIDTH))
+	row.add_child(UnitFace.create(type, "%s\nHP %d · MAG %d" % [type.get_class_title(), champion.top_hp, type.mag], "Stats", NAME_WIDTH))
 	var slotted := game.collection.get_slotted(type.id)
 	for index in content.rules.champion_card_slots:
 		row.add_child(_make_slot(type.id, index, slotted[index] if index < slotted.size() else -1))
