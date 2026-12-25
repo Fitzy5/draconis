@@ -470,7 +470,8 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
 			"visited_regions", "marches", "is_sneaking"],
-		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
+		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters",
+			"killed"],
 		"Rng": ["_rng"],
 	}
 	var not_saved := {
@@ -480,7 +481,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss", "place"], # read from the layout again; saved in RoadProgress.places
+		"DungeonState": ["boss", "place", "strike_leftover"], # read from the layout again; saved in RoadProgress.places; less than one creature
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],

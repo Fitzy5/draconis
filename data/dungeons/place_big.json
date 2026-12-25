@@ -30,10 +30,10 @@
   "shortcut": {"cell": [10, 28]},
   "encounters": [
     {"id": "barracks_goblins", "cell": [5, 9], "enemies": ["goblin", "wolf"], "army": {"goblin": 12, "wolf": 4}, "radius": 1.6},
-    {"id": "kitchen_skeletons", "cell": [18, 24], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 16}, "radius": 1.6},
-    {"id": "hall_cultists", "cell": [19, 15], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 12, "skeleton": 10}, "radius": 1.6},
-    {"id": "vault_wolves", "cell": [34, 4], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 14}, "radius": 1.6},
-    {"id": "warden", "cell": [34, 17], "enemies": ["cave_bear", "skeleton", "cultist"], "army": {"cave_bear": 4, "skeleton": 18, "cultist": 8}, "radius": 3.5, "boss": true}
+    {"id": "kitchen_skeletons", "cell": [18, 24], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 16}, "radius": 1.6, "round": [[21, 24]]},
+    {"id": "hall_cultists", "cell": [19, 15], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 12, "skeleton": 10}, "radius": 1.6, "round": [[23, 15], [23, 18], [19, 18]]},
+    {"id": "vault_wolves", "cell": [34, 4], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 14}, "radius": 1.6, "round": [[38, 4], [38, 6], [34, 6]]},
+    {"id": "warden", "cell": [34, 17], "enemies": ["cave_bear", "skeleton", "cultist"], "army": {"cave_bear": 4, "skeleton": 18, "cultist": 8}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

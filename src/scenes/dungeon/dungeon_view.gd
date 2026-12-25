@@ -10,6 +10,9 @@ extends Node3D
 ## mark defeated. Walking into one freezes the player, records the exact pose in the state, plays the
 ## battle transition (src/scenes/ui/transition.tscn) and then emits encounter_started; GameManager opens the
 ## battle and, after a victory, opens this scene again at that pose without the beaten enemies.
+## The groups look out for the player in real time (EnemyWatch, M28-T5): a full meter starts the same battle as a touch.
+## A left click swings the sword; when it reaches a group, strike_landed asks GameManager to take its losses
+## (GameState.strike_dungeon_group), and show_strike shows them. While the player stands frozen the enemies stand still too.
 ## Switches, doors, the shortcut and the chest (M28-T4) are DungeonUsable bodies: the one the player looks at from
 ## close by shows its line under the crosshair, and E uses it. What is on, open and taken comes from the DungeonState.
 ## I or G opens the inventory screen: the player stands still with a free mouse until it closes.
@@ -22,6 +25,8 @@ signal exit_reached
 signal encounter_started(encounter_id: StringName)
 ## The player opened the treasure chest: GameManager gives what is in it.
 signal chest_opened
+## The sword hit a group: GameManager takes the losses and calls show_strike.
+signal strike_landed(encounter_id: StringName)
 
 const ROOM_LIGHT := 3.0 ## Strong enough that the dark filter leaves the floor between the torches in sight.
 const TORCH_LIGHT := 8.0
@@ -41,12 +46,15 @@ var _left := false
 var _message := ""
 var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
 var inventory_screen: InventoryScreen
+var watches: Dictionary[StringName, EnemyWatch] = {} ## The groups still standing, by encounter id.
+var sword := DungeonSword.new()
 var looked_at: DungeonUsable ## What E would use now, or null.
 
 @onready var player: FpController = $Player
 @onready var hud_title: Label = %TitleLabel
 @onready var hud_room: Label = %RoomLabel
 @onready var hud_switches: Label = %SwitchLabel
+@onready var hud_stealth: Label = %StealthLabel
 @onready var hud_message: Label = %MessageLabel
 @onready var hud_prompt: Label = %PromptLabel
 @onready var transition: BattleTransition = $Transition
@@ -55,6 +63,13 @@ var looked_at: DungeonUsable ## What E would use now, or null.
 func _ready() -> void:
 	show_message(_message)
 	_add_inventory_screen()
+	player.camera.add_child(sword)
+	player.strike_pressed.connect(strike)
+	player.sneak_speed_factor = GameManager.get_content().rules.sneak_speed_factor
+	var bars := NoticeBars.new()
+	bars.view = self
+	$Hud.add_child(bars)
+	$Hud.move_child(bars, 0)
 	if state == null:
 		GameManager.attach_dungeon(self)
 	elif layout != null:
@@ -131,6 +146,84 @@ func _use_switch(lever: DungeonSwitch) -> void:
 			show_message("Somewhere a door grinds open.")
 
 
+## Swings the sword (left click) and hits the nearest group in front that it reaches.
+func strike() -> void:
+	var rules := GameManager.get_content().rules
+	if player.frozen or _left or _fighting or layout == null or not sword.swing(rules.strike_interval):
+		return
+	Audio.play(&"swing_sword")
+	var closed := state.get_closed_cells(layout)
+	var target := &""
+	for encounter_id in watches:
+		var watch := watches[encounter_id]
+		if watch.is_in_reach(player.position, player.get_yaw(), closed, rules) and (target == &""
+				or player.position.distance_to(watch.pos) < player.position.distance_to(watches[target].pos)):
+			target = encounter_id
+	if target != &"":
+		strike_landed.emit(target)
+
+
+## Shows what a strike did (the events of GameState.strike_dungeon_group). A group that is left has heard it.
+func show_strike(event: Dictionary) -> void:
+	var encounter_id: StringName = event["encounter_id"]
+	var trigger := get_encounter_trigger(encounter_id)
+	var killed: Dictionary[StringName, int] = event["killed"]
+	var fallen := 0
+	for unit_id in killed:
+		fallen += killed[unit_id]
+	Audio.play(&"hit_slash")
+	if fallen > 0:
+		var look := Visuals.shared().units.get_by_id(killed.keys()[0]) as UnitLook
+		if look != null and look.death_sound != &"":
+			Audio.play(look.death_sound)
+		show_message("You strike: %d fall, %d left" % [fallen, event["left"]])
+	var encounter := layout.get_encounter(encounter_id)
+	if event["left"] == 0:
+		trigger.show_losses(EnemyArmy.ids_from(encounter), [], true)
+		trigger.queue_free()
+		watches.erase(encounter_id)
+		return
+	trigger.show_losses(EnemyArmy.ids_from(encounter), state.get_army(encounter), true)
+	watches[encounter_id].take_hit(player.position, GameManager.get_content().rules)
+	_start_if_noticed(encounter_id)
+
+
+## Moves the enemies on and starts the battle with a group whose meter is full.
+func _advance_watches(delta: float) -> void:
+	var rules := GameManager.get_content().rules
+	var game := GameManager.game
+	var stealth := game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, rules) if game != null else 0.0
+	var closed := state.get_closed_cells(layout)
+	var highest := 0.0
+	for encounter_id in watches:
+		var trigger := get_encounter_trigger(encounter_id)
+		if trigger.fired:
+			continue # its battle could not be opened
+		var watch := watches[encounter_id]
+		var was_chasing := watch.mode == EnemyWatch.Mode.CHASING
+		watch.advance(delta, player.position, stealth, player.is_sneaking(), closed, rules)
+		var is_chasing := watch.mode == EnemyWatch.Mode.CHASING
+		trigger.follow(watch, rules.watch_chase_speed if is_chasing else rules.watch_walk_speed)
+		if is_chasing and not was_chasing:
+			Audio.play(&"enemy_growl")
+		highest = maxf(highest, watch.meter.value)
+		if _start_if_noticed(encounter_id):
+			break
+	hud_stealth.text = "Stealth %d" % roundi(stealth)
+	if player.is_sneaking():
+		hud_stealth.text += ", sneaking"
+	if highest > 0.0:
+		hud_stealth.text += ", noticed %d%%" % roundi(highest * 100.0)
+
+
+func _start_if_noticed(encounter_id: StringName) -> bool:
+	if not watches[encounter_id].meter.is_full():
+		return false
+	get_encounter_trigger(encounter_id).fired = true
+	_on_encounter_touched(encounter_id)
+	return true
+
+
 ## Builds the dungeon and puts the player where the state says.
 func show_dungeon(new_layout: DungeonData, new_state: DungeonState) -> void:
 	layout = new_layout
@@ -184,17 +277,22 @@ func is_fighting() -> bool:
 	return _fighting
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if layout == null or state == null or _left or _fighting:
 		return
 	state.set_player_pose(player.position, player.get_yaw())
 	_update_room_label()
 	_look_for_usable()
+	if not player.frozen:
+		_advance_watches(delta)
+		if _fighting:
+			return
 	_since_step += Vector2(player.position.x - _stepped_from.x, player.position.z - _stepped_from.z).length()
 	_stepped_from = player.position
 	if _since_step >= STEP_SOUND_EVERY:
 		_since_step = 0.0
-		Audio.play(&"step_stone")
+		if not player.is_sneaking():
+			Audio.play(&"step_stone")
 	var on_exit := layout.is_exit(get_player_cell())
 	if on_exit and not _on_exit:
 		_left = true
@@ -349,6 +447,7 @@ func _build_encounters() -> void:
 	root.name = "Encounters"
 	add_child(root)
 	_built.append(root)
+	watches.clear()
 	for encounter in layout.encounters:
 		if state.is_encounter_defeated(encounter["id"]):
 			continue
@@ -357,9 +456,11 @@ func _build_encounters() -> void:
 			names.append(_enemy_name(enemy_id))
 		var trigger := EncounterTrigger.new()
 		trigger.setup(encounter["id"], names, encounter["radius"], layout.wall_height, encounter["enemies"])
-		trigger.position = layout.cell_to_world(encounter["cell"])
+		trigger.show_losses(EnemyArmy.ids_from(encounter), state.get_army(encounter), false)
 		trigger.touched.connect(_on_encounter_touched)
 		root.add_child(trigger)
+		watches[encounter["id"]] = EnemyWatch.create(encounter, layout)
+		trigger.follow(watches[encounter["id"]], 0.0)
 
 
 func _enemy_name(enemy_id: StringName) -> String:
