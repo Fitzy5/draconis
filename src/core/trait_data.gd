@@ -1,6 +1,6 @@
 class_name TraitData
 extends Resource
-## The special trait of a unit type (ROADMAP 4g): a passive it always has, for either side. One file per trait in
+## The special trait of a unit type (ROADMAP 4h): a passive it always has, for either side. One file per trait in
 ## `data/traits/<id>.tres`, set as UnitTypeData.special. Read-only at runtime. TraitRules works out what it does and
 ## BattleState applies it. The rules flags in UnitTypeData.traits (flying, split, ...) come on top.
 

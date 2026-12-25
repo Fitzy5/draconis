@@ -12,7 +12,7 @@ extends RefCounted
 
 var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outside a battle.
 var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
-var unraised_type: UnitTypeData ## The definition before items and passives raised it, null when nothing could.
+var unraised_type: UnitTypeData ## The definition before upgrades, banner and passives raised it, null when nothing could.
 var side: StringName = Ids.SIDE_HERO ## Ids.SIDE_HERO is the player's side.
 var faction: StringName = &"" ## The friendly faction that sent this stack (FactionAllies). Empty = no ally.
 var count: int = 0 ## Living creatures, top one included.

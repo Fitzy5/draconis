@@ -117,7 +117,6 @@ const GEAR_BANNER := &"banner" # for the army; the other slots are for the comma
 const GEAR_RELIC := &"relic"
 ## What the commander wears.
 const GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
-const GEAR_ARMY_ITEM := &"army_item" # worn by one creature stack or champion, never by the commander (4d.7)
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
@@ -126,12 +125,9 @@ const GEAR_COMMANDER_STATS: Array[StringName] = [
 	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
-# Army items also raise these two. HP is a percentage of one creature's HP.
+# HP as a percentage of one creature's HP: army upgrades raise it (4g).
 const STAT_HP_PCT := &"hp_pct"
-const STAT_SHOTS := &"shots"
-const GEAR_ITEM_STATS: Array[StringName] = [
-	STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_SHOTS,
-]
+const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
 
 # What a won fight can give besides gold and XP (4d.5).
 const REWARD_CARD := &"card"
@@ -195,7 +191,7 @@ const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
 const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit and survives
 const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]
 
-# What the special trait of a unit does (TraitData.effect, ROADMAP 4g). `amount` is a percentage unless it says otherwise.
+# What the special trait of a unit does (TraitData.effect, ROADMAP 4h). `amount` is a percentage unless it says otherwise.
 const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of `stat`
 const SPECIAL_MULTIPLY := &"multiply" # new creatures, a share of the stack, every few turns
 const SPECIAL_REGENERATE := &"regenerate" # heals a share of its full HP at the start of its turn

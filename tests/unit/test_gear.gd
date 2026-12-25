@@ -35,7 +35,7 @@ func test_the_12_items_have_their_values():
 		&"banner_of_haste": {&"ini": 1}, &"banner_of_iron": {&"def": 2}, &"banner_of_war": {&"atk": 3},
 		&"old_tome": {&"spell_power": 1}, &"fire_orb": {&"spell_power": 2}, &"crown_of_stars": {&"spell_power": 4},
 	}
-	var items := _content.gear.get_all().filter(func(item: GearData) -> bool: return not item.is_army_item())
+	var items := _content.gear.get_all()
 	assert_eq(items.size(), expected.size())
 	for item_id in expected:
 		assert_eq(Dictionary((_content.gear.get_by_id(item_id) as GearData).bonuses), expected[item_id], item_id)
@@ -100,7 +100,7 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 		var item := _content.gear.get_by_id(banner_id) as GearData
 		var stat := stat_of[banner_id]
 		for stack: StackState in battle.stacks.values():
-			stack.set_auras({}) # only the banner here, not the traits of the units beside it (4g)
+			stack.set_auras({}) # only the banner here, not the traits of the units beside it (4h)
 			var raised := stack.side == Ids.SIDE_HERO and stack.unit_id != battle.commander_unit_id
 			assert_eq(stack.get_stat(stat) - stack.get_unraised_stat(stat), item.get_bonus(stat) if raised else 0,
 				"%s on %s, %s" % [banner_id, stack.type.id, stack.side])

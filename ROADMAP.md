@@ -1601,7 +1601,7 @@ city, Veyra. He looks for his uncle and his sister, comes to lead the Company, w
 retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
 chests, no card pedestals. In their place stand **encounters**, small scenes with a few lines of story, such as wolves
 harassing a peasant. Winning one gives a random card, piece of equipment or permanent passive, and some bring a champion or
-a faction. Equipment can also be worn by the army's units and raises their base stats.
+a faction. The army's own equipment is bought at the base (4g).
 
 **The rule for every text (camilo):** Leo's real thoughts and goals stay hidden and ambiguous. Texts say what he does and says,
 never what he thinks or wants. Section 2 of the story file has the details. Its "for writers only" note never goes into the
@@ -1621,8 +1621,8 @@ game, its data files or their comments.
 | Champions | All 6 from the start | 1 from the start (camilo): the Cleric, Odell. The other 5 are met in encounters [PROPOSAL] |
 | Deployment | Up to 5 units on the overworld and 3 in dungeons; a champion takes one of these places | Those places are for stacks only. Heroes (champions) have their own **hero places**: 1 at the start, growing to 3, at most 2 in dungeons (camilo asked for few, growing over the game; the numbers are [PROPOSAL]). The commander always fights and takes none |
 | Permanent passives | none | 12, found by chance or by beating tough fights (camilo), see 4d.6 |
-| Equipment | 4 slots on the commander | The same, plus 1 slot on every stack and champion [PROPOSAL], see 4d.7 |
-| Gold | Piles and wins | Wins only [asked, see 4d.8]: `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
+| Equipment | 4 slots on the commander | The same. Soldiers get paid upgrades at the base instead of items (camilo), see 4g |
+| Gold | Piles and wins | Wins and a daily income that needs victories to go on (camilo; limit in 4g). `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
 | Food and wood | Piles; food is eaten, wood does nothing | Both removed from the game [PROPOSAL]: nothing gives them any more, and running out never cost anything |
 | Older saves | Version 2 | Version 3. Older saves show the "old save" message [PROPOSAL], as in 4b.7 #14 |
 
@@ -1754,41 +1754,18 @@ over the game:
 - **The first tough fight won always gives the first War Band.** The second comes from the rare passives as usual [PROPOSAL].
 - A hero place cannot be used for a stack, nor a stack place for a hero. The friendly factions at Veyra take neither.
 
-### 4d.7 Equipment for the army, and how it fits the commander's gear [PROPOSAL]
+### 4d.7 Base stats, and the army items that were dropped
 
-- **One collection, one bag.** Army items are the same kind of data as the commander's 12 items (`GearData`) with a new
-  slot, `army_item`. Items are found once per game, and nothing is sold.
-- **Who wears what.** The commander keeps weapon, armor, banner and relic. Every creature stack and every champion has
-  **one** army item slot. Neither can wear the other's items.
-- **The banner still helps the whole army a little; an army item helps one unit a lot.** They add up.
-- **They raise base stats.** Spells then multiply the raised value:
-  `base = unit type + army item + banner + passives`, `final = (base + flat effects) * spell multipliers`.
-  HP items are a percentage of one creature's HP, so they are worth the same on a Skirmisher and on a Dragon.
-- Items are changed outside battle only. A stack that is wiped out returns its item to the bag. HP on a champion follows
-  the commander's rule: putting it on raises only the maximum, and taking it off never brings the champion below 1.
-- **Screens.** The Inventory screen equips everybody: commander, champions and stacks. The Army screen only shows the
-  item each unit wears.
-
-| Army item | Tier | Bonus |
-|---|---|---|
-| Sharpened Blades | 1 | +2 ATK |
-| Oak Shields | 1 | +2 DEF |
-| Padded Coats | 1 | +15% HP |
-| Light Boots | 1 | +1 MOV |
-| Forged Weapons | 2 | +4 ATK |
-| Steel Shields | 2 | +4 DEF |
-| Field Kits | 2 | +30% HP |
-| War Drum | 2 | +2 INI |
-| Long Bows | 2 | +2 range, +4 shots (ranged units only) |
-| Dragonscale Coats | 3 | +5 DEF, +25% HP |
-| Runed Weapons | 3 | +6 ATK, +1 INI |
-| Wind Cloaks | 3 | +3 INI, +2 MOV |
+- **Dropped (camilo, 2026-12-24):** the 12 army items found on the road. Soldiers' equipment is paid for at the base instead: two
+  upgrade paths per unit, section 4g. The commander keeps weapon, armor, banner and relic (4c.5.4).
+- **What still holds:** spells multiply the raised value:
+  `base = unit type + upgrades + banner + passives`, `final = (base + flat effects) * spell multipliers`.
 
 ### 4d.8 Open questions only camilo can answer
 
 | # | Question | What the plan assumes meanwhile |
 |---|---|---|
-| 1 | With no resources on the map, does gold for recruiting come from winning fights? | Yes, a bit more per win than now, and 400 gold at the start |
+| 1 | With no resources on the map, does gold for recruiting come from winning fights? | **Answered (2026-12-24):** one resource, from every turn and every battle (4g) |
 | 2 | What does "hero size" mean: bigger, stronger heroes, more heroes, or a bigger hand? | **Answered (2026-12-24):** how many heroes can be deployed. Much fewer than the army, growing over the game (4d.6) |
 | 3 | Do the names and invented parts of the story fit? (list in section 7 of the story file) | **Answered (2026-12-24):** the names will do for now. They stay in data, so changing one is quick |
 
@@ -1910,7 +1887,7 @@ the starting spells with one champion.
     `data/README.md`, `docs/architecture.md`, the tests named below
   - Acceptance: the map holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the landmarks of 4d.3, and nothing else.
     Guards have the armies of 4d.3 and the reward tiers of 4d.5; dungeon armies stay as they are (cut to 50% and 75% on 2026-12-24). Champions and the commander
-    show their story names. Gold: 400 at the start and `battle_gold_fraction` 0.20. Food and wood are gone from rules, HUD and
+    show their story names. Gold: 400 at the start and `battle_gold_fraction` 0.20, on top of the daily gold of 4g (it stays). Food and wood are gone from rules, HUD and
     End Day. The object types `resource_pile`, `gear_chest` and `card_pickup`, `overworld_01`, and their code and looks are
     deleted. `SAVE_VERSION` is 3 and a version 2 file gives the "old save" message. The route checks of `test_road_map.gd`
     (guards, 4 to 5 days, everything reachable, last stretch stronger each time) pass unchanged. Tests of the removed rules are
@@ -1963,7 +1940,51 @@ the starting spells with one champion.
 
 ---
 
-## 4g. Special traits (M25)
+## 4g. The base screen and the army upgrades (M25)
+
+> Asked for by camilo on 2026-12-24: soldiers' equipment is made at the base with one single resource, earned every turn and
+> from every battle. Every unit has two upgrade paths, an offensive one (like swords) and a defensive one (armor), with 5
+> levels each. They are paid on the base screen from anywhere and count at once. Opening it zooms the camera in on the base,
+> with the panel on the left. This **replaces the army items of 4d.7**. The rest is **[PROPOSAL]**; numbers are
+> `[PLACEHOLDER]` and live in `data/upgrades/` and the rules file.
+
+- **One resource: gold.** It pays for upgrades and for recruiting.
+- **Every day:** +100 gold at End Day. **The limit:** the base only pays for 3 days after a victory; every victory makes it 3
+  again, and a new game starts with 3. So waiting never gives endless money, while 4c.5.3 (no deadline, enemies never grow) stays.
+- **Every battle:** gold as before (`battle_gold_fraction`).
+- **Upgrades** belong to a unit type the base sells, not to one stack: every stack of that type has them wherever it is, also
+  one bought later. They never get lost. Heroes and the commander have none: they have spells and gear.
+- They raise base stats, together with banner and passives; spells multiply the raised value (4d.7).
+
+| Level | Weapons (in total) | Armor (in total) | Price for a tier 1 unit |
+|---|---|---|---|
+| 1 | +2 ATK | +1 DEF, +6% HP | 60 |
+| 2 | +4 ATK | +2 DEF, +12% HP | 150 |
+| 3 | +6 ATK | +3 DEF, +18% HP | 350 |
+| 4 | +8 ATK | +4 DEF, +24% HP | 800 |
+| 5 | +10 ATK | +5 DEF, +30% HP | 1800 |
+
+Price factor by the unit's tier: 1, 1.5, 2, 3, 4.
+
+- **Base screen** (Base button or B, on the overworld): the camera glides to the base and back when it closes; the panel stands
+  on the left with two tabs, Upgrades and Recruit. Upgrades work from anywhere. Recruiting and healing still need the party at
+  the base (4c.5.2); walking there opens the screen on Recruit.
+
+#### M25: Base and upgrades
+
+- **M25-T1: Army upgrades, daily gold and the base screen**
+  - Files: `src/core/upgrade_path_data.gd`, `src/core/upgrade_state.gd`, `src/core/base_stats.gd`, `src/core/game_state.gd`,
+    `src/core/road_progress.gd`, `src/core/save_system.gd`, `src/core/rules_config.gd`, `src/core/gear_data.gd`,
+    `src/core/gear_state.gd`, `data/upgrades/*.tres`, `data/gear/` (army items deleted), `src/scenes/ui/base_screen.*` (was
+    `recruit_screen.*`), `src/scenes/ui/overworld_hud.*`, `src/scenes/overworld/overworld_camera.gd`, `tests/unit/test_upgrades.gd`
+  - Acceptance: everything above, exactly. The army items are gone from code and data, and older saves that hold some still
+    load without them. Tests (at most 5): prices and refusals, upgrades in a real battle with banner, passive and spell, the
+    daily gold and its limit, a save round trip. One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M22-T3.
+
+---
+
+## 4h. Special traits (M26)
 
 > Asked for by camilo on 2026-12-24: every unit has a special trait, for example a passive like a defense aura for the units
 > right next to a footman, or wolves that multiply every few turns. The traits below are **[PROPOSAL]**; names and numbers are
@@ -2002,14 +2023,14 @@ the starting spells with one champion.
 | Cultist | Blood Price | Heals itself for 10% of the damage it does. |
 | Castle Lord | Red Command | Friends within 3 tiles get +2 ATK. |
 
-#### M25: Special traits
+#### M26: Special traits
 
-- **M25-T1: A special trait for every unit**
+- **M26-T1: A special trait for every unit**
   - Files: `src/core/trait_data.gd`, `src/core/trait_rules.gd`, `src/core/battle_state.gd`, `src/core/damage.gd`,
     `src/core/stack_state.gd`, `src/core/battle_ai.gd`, `src/core/unit_sheet.gd`, `data/traits/*.tres`, `data/units/*.tres`,
     battle panels and tooltips, `tests/unit/test_special_traits.gd`
   - Acceptance: every unit in `data/units` has the trait of the table and it works for both sides; the player can read it in the
-    battle panel, the stat sheet and the tooltips of the army, recruit and deployment screens; the first three fights are still
+    battle panel, the stat sheet and the tooltips of the army, base and deployment screens; the first three fights are still
     won by a new game's army.
   - Model: **Opus 5.6 / high**. Deps: M22-T3.
 

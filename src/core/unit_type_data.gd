@@ -7,6 +7,8 @@ extends Resource
 
 const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does not list.
 
+const MAX_TIER := 5
+
 @export var id: StringName ## Unique across data/units, e.g. &"swordsman". Saves refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
 @export var kind: StringName = Ids.UNIT_KIND_CREATURE ## One of Ids.UNIT_KINDS.
@@ -30,14 +32,14 @@ const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does no
 
 @export_group("Traits and abilities")
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
-@export var special: TraitData = null ## The special trait of this unit (4g). Every unit in data/units has one.
+@export var special: TraitData = null ## The special trait of this unit (4h). Every unit in data/units has one.
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
 @export_group("Recruiting")
-@export var tier: int = 1 ## 1..5. Level-up offers and recruiting use it.
+@export var tier: int = 1 ## 1 to MAX_TIER. Level-up offers and recruiting use it.
 @export var gold_cost: int = 0 ## Gold per creature at the base.
 @export var weekly_growth: int = 0 ## Creatures added to the base's availability every 7 days.
 
@@ -98,8 +100,8 @@ func validate() -> PackedStringArray:
 		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.DAMAGE_TYPES])
 	if kind != Ids.UNIT_KIND_CHAMPION and mag != 0:
 		problems.append("mag must be 0 unless the unit is a champion (got %d)" % mag)
-	if tier < 1 or tier > 5:
-		problems.append("tier must be 1 to 5 (got %d)" % tier)
+	if tier < 1 or tier > MAX_TIER:
+		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if kind == Ids.UNIT_KIND_CREATURE and gold_cost < 1:
 		problems.append("gold_cost must be above 0 for a creature (got %d)" % gold_cost)
 	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):

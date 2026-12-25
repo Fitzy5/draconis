@@ -1,6 +1,6 @@
 class_name TraitRules
 extends RefCounted
-## What the special traits do in a battle (TraitData, ROADMAP 4g), worked out without changing anything: BattleState
+## What the special traits do in a battle (TraitData, ROADMAP 4h), worked out without changing anything: BattleState
 ## applies the answers and BattleAI uses the same numbers. Stateless, no dice.
 
 

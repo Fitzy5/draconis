@@ -54,7 +54,7 @@ extends RefCounted
 ## together, never above the creatures the stack started with, and that is what the result counts.
 
 ##
-## Special traits (4g, TraitData): every unit type has one, for both sides. TraitRules has the numbers.
+## Special traits (4h, TraitData): every unit type has one, for both sides. TraitRules has the numbers.
 ## - Auras are modifiers on the units in reach. They are worked out again whenever a unit moves, falls, splits or
 ##   joins, without events: read StackState.auras.
 ## - At the start of its turn, after its effects ran out, a unit multiplies, regenerates or tends a friend.

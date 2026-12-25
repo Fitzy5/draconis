@@ -97,8 +97,8 @@ func test_each_friend_sends_a_stack_to_the_final_battle_only() -> void:
 
 func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 	var game := _game_at_the_city([Ids.FACTION_MINERS] as Array[StringName])
-	assert_true(game.commander.gear.add_item(_content.gear.get_by_id(&"padded_coats") as GearData))
-	assert_true(game.equip_army_item(&"padded_coats", &"swordsman"))
+	var armor := _content.upgrades.get_by_id(&"armor") as UpgradePathData
+	game.commander.upgrades.set_level(&"swordsman", armor, 2)
 	var own := game.army.find_stack(&"swordsman")
 	var own_count := own.count
 	var city := _object(game, "type", Ids.OBJECT_RED_CASTLE)
@@ -112,7 +112,7 @@ func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 			else:
 				ally = unit
 	assert_eq([ours.count, ally.count], [own_count, _content.rules.faction_allies[Ids.FACTION_MINERS]["count"]])
-	assert_ne(ours.type.def * 1000 + ours.type.hp, ally.type.def * 1000 + ally.type.hp, "the item is on our stack only")
+	assert_ne(ours.type.def * 1000 + ours.type.hp, ally.type.def * 1000 + ally.type.hp, "the upgrade is on our stack only")
 
 	battle.deal_damage(ally, (ally.count - 1) * ally.type.hp) # one miner is left, and we lose three
 	battle.deal_damage(ours, 3 * ours.type.hp)
@@ -121,7 +121,7 @@ func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 	assert_eq(result.counts_left[&"swordsman"], own_count - 3)
 	assert_not_null(game.apply_battle_result(result, _content))
 	assert_eq(own.count, own_count - 3)
-	assert_eq(game.commander.gear.get_army_item(&"swordsman").id, &"padded_coats", "still worn")
+	assert_eq(game.commander.upgrades.get_level(&"swordsman", armor), 2, "still there")
 
 
 func test_story_moments_are_due_once_in_order_and_over_a_save() -> void:

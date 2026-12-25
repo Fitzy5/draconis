@@ -1,5 +1,5 @@
 extends GutTest
-# The special traits of the units (ROADMAP 4g). The battles use the real units, without crits. Unit ids: 1 = the
+# The special traits of the units (ROADMAP 4h). The battles use the real units, without crits. Unit ids: 1 = the
 # commander, then the placements, then the enemies.
 
 const HERO := Ids.SIDE_HERO

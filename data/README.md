@@ -256,17 +256,17 @@ that added them:
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
-| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found, never army items. Cards are rolled by `offer_rarity_weights` |
+| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
-The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier, and the army's 12 items (4d.7). All names and numbers are [PLACEHOLDER].
+The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `slot` | StringName | `weapon`, `armor`, `banner`, `relic` or `army_item` | listed |
+| `slot` | StringName | `weapon`, `armor`, `banner` or `relic` | listed |
 | `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
@@ -277,10 +277,20 @@ battle, and the most that can be saved up) is legal but no item uses it yet.
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
 
-An `army_item` is worn by one creature stack or champion and may change several of `hp_pct` (percent of one creature's HP), `atk`,
-`def`, `ini`, `mov`, `attack_range` and `shots`. One with `attack_range` or `shots` fits only units that shoot. Tier 1:
-`sharpened_blades`, `oak_shields`, `padded_coats`, `light_boots`; tier 2: `forged_weapons`, `steel_shields`, `field_kits`,
-`war_drum`, `long_bows`; tier 3: `dragonscale_coats`, `runed_weapons`, `wind_cloaks`.
+## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
+
+The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. All names and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `display_name`, `description` | String | shown on the base screen | not empty |
+| `order` | int | place on the base screen, lowest first | |
+| `level_prices` | Array[int] | gold for each level, for a tier 1 unit | 5, each above 0 |
+| `level_bonuses` | Array[Dictionary] | what each level gives **in total**: `atk`, `def`, `ini`, `mov`, `hp_pct` (percent of one creature's HP) -> bonus | 5, none empty, each above 0 |
+
+The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
+and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
 
 ## Encounters: `EncounterData` (`data/encounters/*.tres`)
 
@@ -325,7 +335,7 @@ that can be deployed: camilo's "hero size"), `stack_places` (the same for creatu
 
 ## Special traits: `TraitData` (`data/traits/*.tres`)
 
-The passive each unit type has (ROADMAP 4g), set as `special` in its unit file. `description` is what the player reads:
+The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. `description` is what the player reads:
 `{amount}`, `{limit}`, `{every}`, `{radius}` and `{turns}` are filled in from the fields, without a sign. `effect` is one of
 `Ids.SPECIAL_EFFECTS`; a field an effect does not use must stay 0.
 
