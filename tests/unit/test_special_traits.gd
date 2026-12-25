@@ -107,7 +107,7 @@ func test_traits_change_the_damage() -> void:
 
 func test_traits_after_an_attack() -> void:
 	# The Swordsmen strike the Storm Shamans, then the Battle Mages shoot them with Goblins next to them.
-	var battle := _battle([_stack(&"swordsman", 20, HERO), _stack(&"battle_mage", 5, HERO)],
+	var battle := _battle([_stack(&"swordsman", 40, HERO), _stack(&"battle_mage", 5, HERO)],
 		[_stack(&"storm_shaman", 50, ENEMY), _stack(&"goblin", 50, ENEMY)],
 		{2: Vector2i(7, 6), 3: Vector2i(3, 6), 4: Vector2i(8, 6), 5: Vector2i(8, 7)})
 	_run_to(battle, 2)

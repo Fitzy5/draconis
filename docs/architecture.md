@@ -227,6 +227,7 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
   `push_error` is for programmer errors (unknown stat id, calling a stub). GUT fails any test that triggers one.
 - **Randomness**: only `Rng`. Never `randi()`, `randf()`, `Array.shuffle()` or `pick_random()` in `src/`.
   `Audio` has an `Rng` of its own for its takes, so a sound never moves the game's dice.
+- **Damage types**: an attack has a physical type (`UnitTypeData.damage_type`: piercing, slash, blunt) and may carry an element (`StackState.get_element()`), which adds `element_share` of the hit. `Damage.type_multiplier` puts both together with the target's weaknesses. A card or ability deals one type.
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Hex grid**: only `Hex`, the footprints in `Grid` and `OverworldNav.tile_centre` / `tile_of` know the shape of the tiles.

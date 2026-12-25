@@ -21,12 +21,14 @@ stealth = 5
 attack_range = 1
 shots = 0
 size = 3
-damage_type = &"fire"
+damage_type = &"slash"
+element = &"fire"
 mag = 0
 special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
 resistances = Dictionary[StringName, float]({
-&"fire": 0.5
+&"fire": 0.5,
+&"cold": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_fire_breath")])
 tier = 5

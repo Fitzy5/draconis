@@ -123,6 +123,7 @@ extends Resource
 @export var mana_base: int = 0 ## Max mana = this + floor(KN / mana_per_knowledge) (4b.4.4).
 @export var mana_per_turn: int = 0 ## Mana each commander turn adds, up to the maximum (4b.4.4).
 @export var mana_per_knowledge: int = 0 ## Points of KN for 1 more max mana and 1 more at the start of a battle.
+@export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -219,7 +220,7 @@ func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
 	for field in ["crit_chance"]:
 		_check_probability(problems, field)
-	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "stack_atk_weight", "stack_mod_min",
+	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "element_share", "stack_atk_weight", "stack_mod_min",
 			"stack_mod_max", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])

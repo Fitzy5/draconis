@@ -56,7 +56,8 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `attack_range` | int | how many tiles away it can attack, never further: 1 = melee, above 1 = ranged | at least 1 |
 | `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
 | `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
-| `damage_type` | StringName | damage type of the attack | one of the damage types |
+| `damage_type` | StringName | physical type of the attack | `piercing`, `slash` or `blunt` |
+| `element` | StringName | extra damage the unit deals by nature: `element_share` (rules, 25%) of the hit, with its own weakness or resistance | `cold`, `earth`, `fire`, `energy` or empty |
 | `mag` | int | champions: replaces SP for their slotted cards; enemy commanders: the power of their spells | 0 or more; 0 for the others |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
 | `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion at most 1 (a test checks each has one); enemy commanders any; others none |
@@ -94,7 +95,7 @@ ini = 8
 mov = 4
 mag = 1
 resistances = Dictionary[StringName, float]({
-&"lightning": 1.5
+&"energy": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall")])
 portrait = "res://art/portraits/knight.png"
@@ -186,7 +187,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `stat` | StringName | stat changed | `modify_stat` only: `atk`, `def`, `mov`, `attack_range` or `ini` |
 | `is_percent` | bool | `amount` is a percentage of the stat, base plus gear: 40 = x1.4, -40 = x0.6 | `modify_stat` only; `amount` above -100 |
 | `duration_turns` | int | how many of the affected unit's own turns it lasts | `modify_stat`, `modify_initiative` and `damage_pct`: at least 1 |
-| `damage_type` | StringName | damage type | `damage` only: `physical`, `fire`, `ice` or `lightning` |
+| `damage_type` | StringName | damage type | `damage` only: `piercing`, `slash`, `blunt`, `cold`, `earth`, `fire` or `energy` |
 | `area_size` | int | width in tiles, for target `area` (3 = the chosen tile and the 6 around it) | odd; only with target `area` |
 | `chain_count`, `chain_percent` | int | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither |
 | `allowed_arenas` | Array[StringName] | where it can be used | not empty, each `overworld` or `dungeon`, no repeats; default both |

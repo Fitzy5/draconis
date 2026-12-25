@@ -24,12 +24,13 @@ stealth = 25
 attack_range = 6
 shots = 8
 size = 1
-damage_type = &"lightning"
+damage_type = &"blunt"
+element = &"energy"
 mag = 4
 special = ExtResource("9_leaden_sky")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_storm_skin")])
 resistances = Dictionary[StringName, float]({
-&"lightning": 0.5
+&"energy": 0.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("4_chain_lightning"), ExtResource("4_slow")])
 ai_profile = &"ranged"

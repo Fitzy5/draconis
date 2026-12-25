@@ -21,11 +21,13 @@ stealth = 30
 attack_range = 1
 shots = 0
 size = 1
-damage_type = &"physical"
+damage_type = &"slash"
 mag = 0
 special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
-&"lightning": 1.5
+&"energy": 1.5,
+&"blunt": 1.5,
+&"slash": 0.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_shield_wall_lesser")])
 tier = 1

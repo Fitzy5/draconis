@@ -19,12 +19,12 @@ stealth = 60
 attack_range = 1
 shots = 0
 size = 1
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 0
 special = ExtResource("9_special")
 traits = Array[StringName]([&"split"])
 resistances = Dictionary[StringName, float]({
-&"ice": 0.5,
+&"cold": 0.5,
 &"fire": 1.5
 })
 ai_profile = &"melee"

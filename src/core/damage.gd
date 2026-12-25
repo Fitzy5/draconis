@@ -7,8 +7,8 @@ extends RefCounted
 ##   base   = count * roll
 ##   mod    = clamp(1 + stack_atk_weight * (ATK - target DEF), stack_mod_min, stack_mod_max)
 ##   damage = max(min_damage, round(base * mod * resist * ranged_mult * pct_mods * crit))
-## ATK and DEF are read with StackState.get_stat, so modifiers count. resist is the target's multiplier for
-## the attacker's damage type. round() is Godot's roundi (halves away from zero).
+## ATK and DEF are read with StackState.get_stat, so modifiers count. resist is the target's multiplier for the attacker's
+## physical type, plus element_share times its multiplier for the attacker's element if it has one (type_multiplier). round() is Godot's roundi (halves away from zero).
 ##
 ## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot
 ## spends one shot and is never struck back. Every other attack is melee:
@@ -75,6 +75,16 @@ static func expected_stack_damage(attacker: StackState, target: StackState, shoo
 ## clamp(1 + stack_atk_weight * (ATK - DEF), stack_mod_min, stack_mod_max).
 static func stack_attack_mod(atk: int, def: int, rules: RulesConfig) -> float:
 	return clampf(1.0 + rules.stack_atk_weight * (atk - def), rules.stack_mod_min, rules.stack_mod_max)
+
+
+## What the damage types of an attack make of it: the target's weakness or resistance to the physical type, and the
+## element's extra damage with its own weakness or resistance.
+static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig) -> float:
+	var multiplier := target.type.get_resistance(attacker.type.damage_type)
+	var element := attacker.get_element()
+	if element != &"":
+		multiplier += rules.element_share * target.type.get_resistance(element)
+	return multiplier
 
 
 ## For a shot while an enemy is next to the shooter: shooter_adjacent_multiplier. 1.0 for any other shot and for melee
@@ -152,7 +162,7 @@ static func _roll_stack(attacker: StackState, target: StackState, ranged_mult: f
 static func _stack_scaled(attacker: StackState, target: StackState, damage_roll: float, ranged_mult: float,
 		pct_mods: float, rules: RulesConfig) -> float:
 	var mod := stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), target.get_stat(Ids.STAT_DEF), rules)
-	return attacker.count * damage_roll * mod * target.type.get_resistance(attacker.type.damage_type) \
+	return attacker.count * damage_roll * mod * type_multiplier(attacker, target, rules) \
 		* ranged_mult * pct_mods
 
 

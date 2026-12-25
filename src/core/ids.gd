@@ -24,12 +24,19 @@ const STACK_MODIFIERS: Array[StringName] = [
 	STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE, STAT_DAMAGE_PCT,
 ]
 
-# Damage types.
-const DAMAGE_PHYSICAL := &"physical"
+# Damage types. An attack has a physical type and may have an element on top; a card or ability has any one of them.
+const DAMAGE_PIERCING := &"piercing"
+const DAMAGE_SLASH := &"slash"
+const DAMAGE_BLUNT := &"blunt"
+const PHYSICAL_TYPES: Array[StringName] = [DAMAGE_PIERCING, DAMAGE_SLASH, DAMAGE_BLUNT]
+const DAMAGE_COLD := &"cold"
+const DAMAGE_EARTH := &"earth"
 const DAMAGE_FIRE := &"fire"
-const DAMAGE_ICE := &"ice"
-const DAMAGE_LIGHTNING := &"lightning"
-const DAMAGE_TYPES: Array[StringName] = [DAMAGE_PHYSICAL, DAMAGE_FIRE, DAMAGE_ICE, DAMAGE_LIGHTNING]
+const DAMAGE_ENERGY := &"energy" # casters only: no building sells it
+const ELEMENTS: Array[StringName] = [DAMAGE_COLD, DAMAGE_EARTH, DAMAGE_FIRE, DAMAGE_ENERGY]
+const DAMAGE_TYPES: Array[StringName] = [
+	DAMAGE_PIERCING, DAMAGE_SLASH, DAMAGE_BLUNT, DAMAGE_COLD, DAMAGE_EARTH, DAMAGE_FIRE, DAMAGE_ENERGY,
+]
 
 # Arenas: where a battle happens. Cards and abilities list the arenas they may be used in.
 const ARENA_OVERWORLD := &"overworld"

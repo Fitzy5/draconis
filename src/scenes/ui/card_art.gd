@@ -27,9 +27,9 @@ static func sign_for(card: CardData) -> StringName:
 			match card.damage_type:
 				Ids.DAMAGE_FIRE:
 					return &"fire"
-				Ids.DAMAGE_LIGHTNING:
+				Ids.DAMAGE_ENERGY:
 					return &"lightning"
-				Ids.DAMAGE_PHYSICAL:
+				Ids.DAMAGE_PIERCING, Ids.DAMAGE_SLASH, Ids.DAMAGE_BLUNT:
 					return &"arrows"
 		Ids.EFFECT_HEAL:
 			return &"heal"
