@@ -1,0 +1,589 @@
+#!/usr/bin/env python3
+"""Draws the land of the bigger map (M28-T6, ROADMAP 4j.3) and writes data/maps/overworld_03.json.
+
+    python3 tools/make_overworld.py                      write the map
+    python3 tools/make_overworld.py --check              only check the file that is there against the plan below
+    python3 tools/make_overworld.py --picture out.png    also draw a flat picture of it (needs Pillow)
+
+The plan below (walls, passes, roads, water, objects) is made by hand; woods, ponds and ragged edges are filled in from a
+fixed seed, so the same plan always gives the same map. Change the plan and run it again: do not edit the rows of the map
+file by hand. The script stops without writing when a rule of data/README.md ("The big map") is broken.
+Everything here is in tiles: x to the east, y to the south, tile (x, y) covers x..x+1, y..y+1. All [PLACEHOLDER].
+"""
+import argparse
+import json
+import math
+import random
+import sys
+from collections import deque
+from pathlib import Path
+
+PATH = Path(__file__).resolve().parent.parent / "data" / "maps" / "overworld_03.json"
+WIDTH, HEIGHT = 168, 56
+SEED = 2806
+GRASS, FOREST, SWAMP, WATER, MOUNTAIN, ROAD = "gfswmr"
+LEGEND = {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"}
+BLOCKED = WATER + MOUNTAIN
+
+MIN_WALKABLE = 0.70
+MAX_BARE = 8  # Bare grass is at most this many tiles wide: no square one tile larger is all grass.
+MIN_CROSSROADS = 3  # In each region.
+ZONE = 1.5  # RulesConfig.enemy_zone_radius
+OBJECT_RADIUS = 0.6  # RulesConfig.object_radius
+GROUP_CLEARANCE = 7.5  # A crossroads this close to a guard has no room for a group of its own (M28-T10).
+
+REGIONS = [("1", "green_fields", "Green Fields"), ("2", "old_forest", "Old Forest"), ("3", "river_marsh", "River Marsh"),
+           ("4", "ash_mountains", "Ash Mountains"), ("5", "red_lands", "Red Lands")]
+
+# Mountain walls between the parts of the road: where nobody may walk except through a guard's pass.
+WALLS = [
+    [(38, 0), (36, 9), (38, 19), (37, 27), (38, 37), (36, 46), (38, 55)],  # Green Fields | the fork
+    [(88, 0), (89, 12), (87, 22), (89, 31), (88, 41), (89, 55)],  # forest and marsh | Ash Mountains
+    [(127, 0), (129, 13), (127, 24), (127, 38), (129, 48), (128, 55)],  # Ash Mountains | Red Lands
+    [(147, 30), (146, 38), (147, 45), (148, 55)],  # first | second stretch
+    [(127, 30), (138, 28), (147, 30), (158, 29), (167, 30)],  # second | third stretch
+    [(128, 14), (142, 14), (155, 15), (167, 14)],  # third stretch | Veyra
+]
+# Rocky spines that are only something to walk around: they stand free on every side.
+SPINES = [[(103, 17), (106, 24)], [(116, 5), (119, 12)], [(105, 42), (111, 40)], [(121, 44), (120, 50)],
+          [(20, 4), (23, 6)], [(138, 5), (140, 7)], [(163, 40), (163, 45)], [(29, 23), (31, 26)]]
+
+# Guards: name -> (tile, direction of the road through the pass).
+PASSES = {"g1": ((37, 27), "east"), "g2": ((88, 12), "east"), "g3": ((88, 41), "east"), "l1": ((127, 38), "east"),
+          "l2": ((147, 45), "east"), "l3": ((158, 29), "north"), "l4": ((142, 14), "north")}
+
+# The road net. Three or more roads meet at a crossroads (CROSSROADS); a road is a chain of points.
+CROSSROADS = {
+    "camp_cross": (15, 30), "north_cross": (17, 15), "ford_cross": (26, 32), "mill_cross": (21, 44), "fork": (45, 26),
+    "nest_cross": (55, 13), "oak_cross": (68, 14), "ruin_cross": (80, 11),
+    "stilt_cross": (54, 40), "ferry_cross": (67, 41), "chapel_cross": (79, 38),
+    "tower_cross": (97, 14), "mine_cross": (98, 32), "cinder_cross": (112, 22), "gate_cross": (118, 36),
+    "outpost_cross": (135, 40), "abbey_cross": (155, 46), "gallows_cross": (155, 21), "burnt_cross": (141, 22),
+}
+ROADS = [
+    # the main road, and both ways round the fork
+    ["camp:8,32", "11,32", "camp_cross", "20,29", "ford_cross", "30,30", "33,27", "g1", "41,27", "fork"],
+    ["fork", "46,20", "49,15", "nest_cross", "60,17", "64,16", "oak_cross", "73,18", "77,14", "ruin_cross", "84,12", "g2",
+     "92,12", "tower_cross"],
+    ["fork", "46,33", "49,38", "stilt_cross", "59,37", "63,38", "ferry_cross", "71,43", "75,41", "chapel_cross", "83,40",
+     "g3", "92,41", "95,37", "mine_cross"],
+    ["tower_cross", "95,20", "97,26", "mine_cross", "103,33", "107,28", "cinder_cross", "117,25", "120,30", "gate_cross",
+     "122,38", "l1", "131,38", "outpost_cross", "139,44", "143,45", "l2", "151,45", "abbey_cross", "160,42", "161,36",
+     "158,33", "l3", "158,25", "gallows_cross", "150,19", "146,22", "burnt_cross", "142,18", "l4", "143,10", "148,7",
+     "152,9", "castle:157,10"],
+    # side roads, to every place of 4j.4 and round in loops
+    ["camp_cross", "13,24", "15,19", "north_cross", "13,11", "8,11"],
+    ["north_cross", "22,11", "28,8"],
+    ["ford_cross", "24,38", "mill_cross", "17,46", "12,46"],
+    ["mill_cross", "26,47", "33,48"],
+    ["nest_cross", "56,8", "55,5"],
+    ["oak_cross", "71,9", "71,5"],
+    ["oak_cross", "68,20", "65,26", "67,33", "ferry_cross", "66,46", "68,51"],
+    ["ruin_cross", "81,16", "79,23"],
+    ["stilt_cross", "51,45", "51,50"],
+    ["chapel_cross", "81,44", "80,50"],
+    ["tower_cross", "100,9", "98,5"],
+    ["tower_cross", "102,12", "108,9", "111,14", "cinder_cross"],
+    ["mine_cross", "102,38", "106,37"],
+    ["gate_cross", "115,42", "113,47"],
+    ["outpost_cross", "136,36", "135,33"],
+    ["outpost_cross", "134,46", "138,50"],
+    ["abbey_cross", "156,50", "160,52"],
+    ["gallows_cross", "160,19", "164,20"],
+    ["burnt_cross", "136,20", "133,21"],
+]
+# The road ends for places that come later (M28-T9, M28-T10): name in 4j.4 -> tile. Kept free of woods and water.
+PLACE_SITES = {
+    "green_fields": {"Old Crypt": (43, 20), "Millbrook mill cellar": (33, 48), "Bandit camp": (28, 8)},
+    "old_forest": {"The hollow tower": (71, 5), "Oakwarden ruin": (79, 23), "Wolf cave": (55, 5)},
+    "river_marsh": {"The sunken town": (68, 51), "Stilt village": (51, 50), "Drowned chapel": (80, 50)},
+    "ash_mountains": {"Ember Mine": (106, 37), "Miners' camp": (113, 47), "Watchtower": (98, 5)},
+    "red_lands": {"The burnt town": (133, 21), "Red outpost": (135, 33), "Broken abbey": (160, 52)},
+}
+
+# (points, half width) of rivers; a road across one is a ford. (x, y, radius) of lakes.
+RIVERS = [([(9, 20), (6, 17), (4, 15)], 0.8), ([(24, 17), (28, 19), (32, 17), (33, 12)], 0.8),
+          ([(60, 24), (59, 30), (62, 35), (61, 42), (63, 48), (60, 54)], 1.0), ([(62, 35), (71, 37), (74, 33)], 0.8),
+          ([(73, 48), (75, 52)], 1.0), ([(121, 14), (122, 19)], 0.9), ([(131, 7), (134, 10)], 0.7)]
+LAKES = [(10, 21, 2.6), (23, 17, 2.4), (9, 40, 1.8), (30, 41, 2.2), (41, 48, 2.0), (43, 8, 2.2), (60, 23, 2.0), (76, 6, 1.8),
+         (74, 32, 2.6), (57, 47, 2.0), (73, 47, 2.2), (47, 45, 1.7), (84, 47, 1.7), (121, 13, 1.8), (93, 48, 1.7),
+         (152, 36, 1.6), (164, 25, 1.4), (131, 51, 1.6)]
+# Hedges round fields, with gaps: (x, y, width, height).
+FIELDS = [(3, 24, 7, 5), (14, 34, 7, 5), (27, 34, 7, 5), (7, 48, 8, 5), (24, 50, 8, 4), (5, 4, 7, 4), (30, 11, 5, 5), (9, 13, 6, 5),
+          (137, 32, 7, 5), (149, 50, 6, 4), (130, 44, 5, 5)]
+
+# Share of open ground turned into woods and mud, region by region.
+WOODS = {"1": 0.13, "2": 0.50, "3": 0.10, "4": 0.13, "5": 0.16}
+MUD = {"3": 0.42}
+
+
+def landmark(x, y, look, name, text):
+    return {"type": "landmark", "pos": (x, y), "landmark_id": look, "name": name, "text": text}
+
+
+def encounter(x, y, encounter_id):
+    return {"type": "encounter", "pos": (x, y), "encounter_id": encounter_id}
+
+
+def entrance(x, y, dungeon_id):
+    return {"type": "dungeon_entrance", "pos": (x, y), "dungeon_id": dungeon_id}
+
+
+def guard(name, army, tier=1, figures=None, stretch=0):
+    (x, y), direction = PASSES[name]
+    pos = (x + 0.5, y + 0.4) if direction == "east" else (x + 0.4, y + 0.5)  # 0.4 off the middle of the pass
+    entry = {"type": "enemy_group", "pos": pos, "enemies": figures or list(army), "army": army, "guard": name}
+    if tier > 1:
+        entry["reward_tier"] = tier
+    if stretch:
+        entry["stretch"] = stretch
+    return entry
+
+
+OBJECTS = [
+    {"type": "town", "pos": (7.5, 33.4)},
+    encounter(19.6, 26.4, "wolves_at_the_farm"),
+    encounter(22.4, 39.5, "goblin_toll"),
+    encounter(8.4, 9.6, "chapel_bell"),
+    encounter(23.5, 7.6, "meadow_bear"),
+    landmark(11.6, 44.4, "village", "Millbrook", "The baker counts the soldiers twice, and then the loaves."),
+    landmark(30.5, 33.3, "farm", "A roadside farm", "The scarecrow wears an old Company coat."),
+    landmark(6.5, 26.6, "farm", "Westfield farm", "Good soil, a bad fence and a dog that knows it."),
+    landmark(19.4, 17.5, "chapel", "The wayside chapel", "Travellers leave a candle here. Somebody else collects them."),
+    entrance(33.5, 48.4, "place_small"),
+    entrance(28.5, 8.4, "place_big"),
+    guard("g1", {"skeleton": 22, "goblin": 15, "wolf": 7}),
+    entrance(43.5, 20.4, "dungeon_01"),
+    encounter(59.4, 14.0, "uncles_stand"),
+    encounter(70.4, 20.6, "great_oak"),
+    encounter(62.6, 4.4, "griffin_nest"),
+    landmark(51.4, 18.4, "watch_platform", "An Oakwarden lookout", "Whoever stands up there saw you an hour ago."),
+    landmark(73.5, 8.5, "great_oak", "The elder oak", "A green flag marks it. No axe has touched it in three hundred years."),
+    landmark(83.5, 4.6, "watch_platform", "The north lookout",
+             "From the top you can see the Ash Mountains, and on a clear day their smoke."),
+    guard("g2", {"swordsman": 18, "bowman": 12, "cave_bear": 4}, 2),
+    encounter(64.6, 43.5, "sisters_ferry"),
+    encounter(75.5, 44.5, "stone_circle"),
+    encounter(56.4, 51.4, "thing_in_the_reeds"),
+    landmark(53.5, 48.4, "stilt_houses", "Houses on stilts", "The ladders are pulled up. Supper smells of fish."),
+    landmark(82.4, 34.5, "stone_circle", "The sunken stones",
+             "Seven stand and one lies down. The Reed Clans say it is resting."),
+    landmark(70.6, 32.6, "jetty", "The long jetty", "The canoes are tied with a knot that only the Reed Clans can undo."),
+    guard("g3", {"swordsman": 16, "storm_shaman": 7, "cultist": 13}, 2),
+    entrance(106.5, 37.5, "dungeon_02"),
+    encounter(105.5, 6.5, "buried_miners"),
+    encounter(114.6, 17.6, "old_captain"),
+    encounter(108.5, 47.4, "dragons_doorstep"),
+    landmark(109.5, 6.5, "mining_village", "Cinder Row", "Everything here is grey except the lamps."),
+    landmark(122.5, 32.0, "refugees", "People from Veyra", "They left in one night with what fits on one cart."),
+    guard("l1", {"swordsman": 49, "bowman": 49}, 2, stretch=1),
+    guard("l2", {"griffin": 11, "skirmisher": 26, "storm_shaman": 19}, 2, stretch=2),
+    guard("l3", {"hydra": 2, "swordsman": 52, "battle_mage": 26}, 2, stretch=3),
+    guard("l4", {"griffin": 8, "swordsman": 53, "battle_mage": 29}, 2, stretch=4),
+    encounter(141.5, 40.5, "prison_wagon"),
+    encounter(150.5, 22.5, "deserters"),
+    landmark(132.5, 42.5, "burnt_farm", "A burnt farm", "The gate is still locked."),
+    landmark(138.5, 51.0, "burnt_farm", "What is left of Southfield", "The tax collector came first, and then the soldiers."),
+    landmark(150.5, 42.6, "red_banners", "Banners of House Corvane", "New cloth on old poles."),
+    landmark(164.5, 18.4, "red_banners", "Red banners",
+             "Somebody has thrown mud at them, as high as an arm can throw."),
+    landmark(146.5, 10.5, "red_banners", "The city's welcome", "The paint on the new coat of arms has not dried yet."),
+    {"type": "red_castle", "pos": (157.5, 7.6), "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"],
+     "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}},
+]
+PARTY_START = (5.5, 34.5)
+# Free ground around each kind of object, in tiles from its centre.
+CLEARING = {"town": 3.4, "red_castle": 5.6}
+
+
+class Noise:
+    """Smooth noise from a seed: about 0..1, with a lump every `scale` tiles."""
+
+    def __init__(self, seed, scale):
+        self.seed, self.scale = seed, scale
+
+    def _corner(self, x, y):
+        return random.Random(f"{self.seed}/{x}/{y}").random()
+
+    def at(self, x, y):
+        x, y = x / self.scale, y / self.scale
+        left, top = math.floor(x), math.floor(y)
+        fx, fy = (t * t * (3 - 2 * t) for t in (x - left, y - top))
+        upper = self._corner(left, top) * (1 - fx) + self._corner(left + 1, top) * fx
+        lower = self._corner(left, top + 1) * (1 - fx) + self._corner(left + 1, top + 1) * fx
+        return upper * (1 - fy) + lower * fy
+
+
+def tiles():
+    return ((x, y) for y in range(HEIGHT) for x in range(WIDTH))
+
+
+def inside(x, y):
+    return 0 <= x < WIDTH and 0 <= y < HEIGHT
+
+
+def centre(tile):
+    return tile[0] + 0.5, tile[1] + 0.5
+
+
+def distance_to_chain(point, chain):
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(chain, chain[1:]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((point[0] - ax) * dx + (point[1] - ay) * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(point[0] - ax - t * dx, point[1] - ay - t * dy))
+    return best
+
+
+def road_points(road):
+    points = []
+    for name in road:
+        if name in CROSSROADS:
+            points.append(CROSSROADS[name])
+        elif name in PASSES:
+            # Straight through the pass, or its walls would be cut.
+            (x, y), direction = PASSES[name]
+            ends = [(x - 3, y), (x + 3, y)] if direction == "east" else [(x, y + 3), (x, y - 3)]
+            points += ends
+        else:
+            x, y = name.split(":")[-1].split(",")
+            points.append((int(x), int(y)))
+    return points
+
+
+def curve(points):
+    """A smooth line through the points (Catmull-Rom), as many short steps."""
+    ends = [points[0]] + points + [points[-1]]
+    for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+        steps = max(1, int(math.dist(b, c) * 8))
+        for step in range(steps + 1):
+            t = step / steps
+            yield tuple(0.5 * (2 * b[i] + (c[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * c[i] - d[i]) * t * t
+                               + (3 * b[i] - a[i] - 3 * c[i] + d[i]) * t ** 3) for i in (0, 1))
+
+
+def road_tiles():
+    """Every road tile, joined side by side, one tile wide."""
+    placed = set()
+    for road in ROADS:
+        last = None
+        for x, y in curve([centre(p) for p in road_points(road)]):
+            tile = math.floor(x), math.floor(y)
+            if last is not None and tile[0] != last[0] and tile[1] != last[1]:
+                # Round a corner over a tile that is road already, if there is one.
+                corner = (last[0], tile[1])
+                placed.add(corner if corner in placed else (tile[0], last[1]))
+            placed.add(tile)
+            last = tile
+    # Where two roads run side by side, one of them goes: no block of 2 x 2 road tiles stays when the rest still joins up.
+    keep = {tuple(p) for p in CROSSROADS.values()} | {road_points(road)[i] for road in ROADS for i in (0, -1)}
+    for tile in sorted(placed):
+        x, y = tile
+        in_block = any(all((x + dx + i, y + dy + j) in placed for i in (0, 1) for j in (0, 1))
+                       for dx in (-1, 0) for dy in (-1, 0))
+        if in_block and tile not in keep and _still_joined(placed, tile):
+            placed.discard(tile)
+    return placed
+
+
+def _still_joined(placed, tile):
+    """True when the road neighbours of a tile stay joined within the 3 x 3 tiles around it."""
+    x, y = tile
+    near = {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & placed - {tile}
+    sides = {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} & placed
+    seen, todo = set(), [next(iter(sides))]
+    while todo:
+        at = todo.pop()
+        if at not in seen:
+            seen.add(at)
+            todo += [n for n in ((at[0] + 1, at[1]), (at[0] - 1, at[1]), (at[0], at[1] + 1), (at[0], at[1] - 1)) if n in near]
+    return sides <= seen
+
+
+def region_letter(x, y):
+    bend = (Noise(SEED + 1, 7).at(x, y) - 0.5) * 9
+    if x + 0.5 < 48 + bend:
+        return "1"
+    if distance_side(x, y, WALLS[1]):
+        return "2" if y + 0.5 < 28 + (Noise(SEED + 2, 8).at(x, y) - 0.5) * 9 else "3"
+    return "4" if distance_side(x, y, WALLS[2]) else "5"
+
+
+def distance_side(x, y, wall):
+    """True west of a wall that runs from north to south."""
+    for (ax, ay), (bx, by) in zip(wall, wall[1:]):
+        if ay <= y + 0.5 <= by or (by == HEIGHT - 1 and y + 0.5 > by):
+            return x + 0.5 < ax + (bx - ax) * (y + 0.5 - ay) / (by - ay) + 0.5
+    return False
+
+
+def build():
+    rng = random.Random(SEED)
+    regions = {tile: region_letter(*tile) for tile in tiles()}
+    land = {}
+    # 1. The open ground: woods and mud in lumps, as much of each as WOODS and MUD say.
+    lumps = Noise(SEED + 3, 4.5)
+    fine = Noise(SEED + 4, 1.7)
+    wet = Noise(SEED + 5, 5.5)
+    score = {tile: lumps.at(*tile) * 0.75 + fine.at(*tile) * 0.25 for tile in tiles()}
+    mud = {tile: wet.at(*tile) * 0.75 + fine.at(tile[0] + 500, tile[1]) * 0.25 for tile in tiles()}
+    for letter, _id, _name in REGIONS:
+        own = [tile for tile in tiles() if regions[tile] == letter]
+        for tile in own:
+            land[tile] = GRASS
+        for field, shares, kind in ((mud, MUD, SWAMP), (score, WOODS, FOREST)):
+            for tile in sorted(own, key=lambda t: (-field[t], t))[:int(len(own) * shares.get(letter, 0.0))]:
+                land[tile] = kind
+    # 2. Hedges round the fields, with a gap in the middle of each side and here and there.
+    for left, top, width, height in FIELDS:
+        for x in range(left, left + width):
+            for y in range(top, top + height):
+                on_side, on_end = y in (top, top + height - 1), x in (left, left + width - 1)
+                gap = (on_side and abs(x - left - width // 2) < 1) or (on_end and abs(y - top - height // 2) < 1)
+                land[x, y] = FOREST if (on_side or on_end) and not gap and rng.random() < 0.9 else GRASS
+    # 3. Water, 4. rock.
+    edge = Noise(SEED + 6, 2.2)
+    for tile in tiles():
+        point = centre(tile)
+        wobble = (edge.at(*tile) - 0.5) * 1.3
+        if any(math.dist(point, centre(lake[:2])) + wobble < lake[2] for lake in LAKES) \
+                or any(distance_to_chain(point, [centre(p) for p in chain]) + wobble * 0.4 < half for chain, half in RIVERS):
+            land[tile] = WATER
+        if any(distance_to_chain(point, [centre(p) for p in chain]) + wobble * 0.6 < 0.9 for chain in SPINES):
+            land[tile] = MOUNTAIN
+    # 5. The road, with firm ground beside it.
+    road = road_tiles()
+    for x, y in road:
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if land[x + i, y + j] == MOUNTAIN or (land[x + i, y + j] == WATER and (i == 0 and j == 0)):
+                    land[x + i, y + j] = GRASS
+    # 6. Room for everything that stands on the map.
+    for entry in OBJECTS:
+        _clear(land, entry["pos"], CLEARING.get(entry["type"], 1.6))
+    for sites in PLACE_SITES.values():
+        for tile in sites.values():
+            _clear(land, centre(tile), 1.8)
+    _clear(land, PARTY_START, 1.6)
+    for tile in road:
+        land[tile] = ROAD
+    _break_up_bare_grass(land, road, rng)
+    # 7. The walls and the rim go on top of all that, and last of all the passes through them.
+    for tile in tiles():
+        point = centre(tile)
+        wobble = (edge.at(tile[0] + 300, tile[1]) - 0.5) * 1.0
+        rim = min(point[0], point[1], WIDTH - point[0], HEIGHT - point[1])
+        if rim < 1 or rim < 1 + (edge.at(tile[0], tile[1] + 300) - 0.35) * 2.6 and land[tile] != ROAD:
+            if rim < 1 or all(math.dist(point, e["pos"]) > 2.2 for e in OBJECTS):
+                land[tile] = MOUNTAIN
+        if any(distance_to_chain(point, [centre(p) for p in wall]) + wobble < 1.45 for wall in WALLS):
+            land[tile] = MOUNTAIN
+    for (x, y), direction in PASSES.values():
+        for along in range(-3, 4):
+            for across in range(-3, 4):
+                tile = (x + along, y + across) if direction == "east" else (x + across, y + along)
+                if across in (-1, 0):  # the pass is the two tiles whose middle line is at y (or x)
+                    land[tile] = ROAD if across == 0 and tile in road else GRASS
+                elif abs(along) <= 2 and across in (-3, -2, 1, 2):
+                    land[tile] = MOUNTAIN
+    _fill_pockets(land)
+    return land, regions
+
+
+def _clear(land, point, radius):
+    for tile in tiles():
+        if math.dist(centre(tile), point) < radius and land[tile] in BLOCKED + FOREST:
+            land[tile] = GRASS
+
+
+def _bare_squares(land, size):
+    """(x, y) of every size x size square that is all grass, by the usual largest-square table."""
+    table = {}
+    for x, y in tiles():
+        table[x, y] = 0 if land[x, y] != GRASS else 1 + min(table.get((x - 1, y), 0), table.get((x, y - 1), 0),
+                                                            table.get((x - 1, y - 1), 0))
+        if table[x, y] >= size:
+            yield x - size + 1, y - size + 1
+
+
+def _break_up_bare_grass(land, road, rng):
+    """Puts a small wood in the middle of every meadow that is too wide. Runs a little under the limit, so there is
+    always something to walk around or between."""
+    size = MAX_BARE - 1
+    while True:
+        square = next(_bare_squares(land, size), None)
+        if square is None:
+            return
+        x, y = square[0] + rng.randint(2, size - 3), square[1] + rng.randint(2, size - 3)
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                if (i == 0 and j == 0) or rng.random() < (0.75 if i == 0 or j == 0 else 0.35):
+                    if land[x + i, y + j] == GRASS:
+                        land[x + i, y + j] = FOREST
+
+
+def _fill_pockets(land):
+    """Ground nobody can reach becomes rock."""
+    reached = _flood(land, [])
+    for tile in tiles():
+        if land[tile] not in BLOCKED and tile not in reached:
+            land[tile] = MOUNTAIN
+
+
+def _flood(land, closed, regions=None, shut=""):
+    """Tiles that can be walked to from the start. Corner to corner counts, so a gap of any width is found.
+    `closed`: names of guards whose pass is shut. `shut`: letters of regions that are shut."""
+    walls = {PASSES[name][0] for name in closed}
+    walls |= {(x, y - 1) if PASSES[name][1] == "east" else (x - 1, y) for name in closed for x, y in [PASSES[name][0]]}
+    start = tuple(math.floor(c) for c in PARTY_START)
+    seen, todo = {start}, deque([start])
+    while todo:
+        x, y = todo.popleft()
+        for i in (-1, 0, 1):
+            for j in (-1, 0, 1):
+                tile = x + i, y + j
+                if tile in seen or not inside(*tile) or land[tile] in BLOCKED or tile in walls:
+                    continue
+                if regions and regions[tile] in shut:
+                    continue
+                seen.add(tile)
+                todo.append(tile)
+    return seen
+
+
+def crossroads_in(land):
+    """Road tiles where three or more roads meet, one per meeting."""
+    found = []
+    for x, y in tiles():
+        if land[x, y] == ROAD and sum(land.get(n) == ROAD for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))) >= 3:
+            if all(math.dist((x, y), other) > 3 for other in found):
+                found.append((x, y))
+    return found
+
+
+def tile_of(point):
+    return math.floor(point[0]), math.floor(point[1])
+
+
+def check(land, regions):
+    """Problems of the map, and prints its numbers."""
+    problems = []
+    walkable = sum(land[tile] not in BLOCKED for tile in tiles()) / (WIDTH * HEIGHT)
+    print(f"walkable {walkable:.1%}, " + ", ".join(
+        f"{name} {sum(land[t] == letter for t in tiles()) / (WIDTH * HEIGHT):.1%}" for letter, name in LEGEND.items()))
+    if walkable < MIN_WALKABLE:
+        problems.append(f"only {walkable:.1%} can be walked on")
+    for square in _bare_squares(land, MAX_BARE + 1):
+        problems.append(f"bare grass more than {MAX_BARE} wide at {square}")
+    crossings = crossroads_in(land)
+    guards = {name: centre(tile) for name, (tile, _) in PASSES.items()}
+    for letter, _id, name in REGIONS:
+        own = [c for c in crossings if regions[c] == letter]
+        print(f"{name}: crossroads {own}")
+        if len(own) < MIN_CROSSROADS:
+            problems.append(f"{name} has {len(own)} crossroads")
+    for name, tile in CROSSROADS.items():
+        if min(math.dist(tile, c) for c in crossings) > 3:
+            problems.append(f"no crossroads at {name}")
+        for guard_name, pos in guards.items():
+            if math.dist(centre(tile), pos) < GROUP_CLEARANCE:
+                problems.append(f"{name} is too close to {guard_name}")
+    everything = _flood(land, [])
+    seen_tiles = set()
+    for entry in OBJECTS:
+        tile, what = tile_of(entry["pos"]), entry.get("name") or entry.get("encounter_id") or entry.get("guard") or entry["type"]
+        if tile in seen_tiles or tile not in everything:
+            problems.append(f"{what} at {tile} cannot be reached or shares its tile")
+        seen_tiles.add(tile)
+        if entry["type"] in ("encounter", "landmark") and land[tile] == ROAD:
+            problems.append(f"{what} stands on the road")
+    for region_id, sites in PLACE_SITES.items():
+        letter = next(r[0] for r in REGIONS if r[1] == region_id)
+        for name, tile in sites.items():
+            if tile not in everything or regions[tile] != letter:
+                problems.append(f"the site of {name} is not in {region_id} or cannot be reached")
+    # No way round a guard. tests/unit/test_road_map.gd looks closer, with the real zones.
+    castle = tile_of(next(e for e in OBJECTS if e["type"] == "red_castle")["pos"])
+    for closed, shut in (["g1"], ""), (["l1"], ""), (["l2"], ""), (["l3"], ""), (["l4"], ""), (["g2", "g3"], ""), \
+            (["g2"], "3"), (["g3"], "2"):
+        if castle in _flood(land, closed, regions, shut):
+            problems.append(f"a way leads past {closed}, with region {shut or 'none'} shut")
+    for shut in "23":
+        if castle not in _flood(land, [], regions, shut):
+            problems.append(f"no way to the castle with region {shut} shut")
+    # Not a rule yet: M28-T10 fills these.
+    empty = [t for t in everything if min(math.dist(centre(t), e["pos"]) for e in OBJECTS) > 8]
+    print(f"{len(empty) / len(everything):.0%} of the walkable land is more than 8 from anything (M28-T10 fills it)")
+    return problems
+
+
+def write(land, regions):
+    def quoted(rows):
+        return ",\n".join(f'    "{row}"' for row in rows)
+
+    def objects():
+        for entry in OBJECTS:
+            out = {"type": entry["type"], "tile": list(tile_of(entry["pos"])), "pos": [round(c, 2) for c in entry["pos"]]}
+            out.update({key: value for key, value in entry.items() if key not in out})
+            yield "    " + json.dumps(out)
+
+    lines = ["{", '  "id": "overworld_03",', f'  "width": {WIDTH},', f'  "height": {HEIGHT},',
+             f'  "legend": {json.dumps(LEGEND)},', f'  "party_start": {json.dumps(list(tile_of(PARTY_START)))},',
+             f'  "party_start_pos": {json.dumps(list(PARTY_START))},', '  "start_resources": {"gold": 400},', '  "rows": [',
+             quoted("".join(land[x, y] for x in range(WIDTH)) for y in range(HEIGHT)), "  ],", '  "regions": [',
+             ",\n".join("    " + json.dumps({"letter": letter, "id": region_id, "name": name})
+                        for letter, region_id, name in REGIONS), "  ],", '  "region_rows": [',
+             quoted("".join(regions[x, y] for x in range(WIDTH)) for y in range(HEIGHT)), "  ],", '  "objects": [',
+             ",\n".join(objects()), "  ]", "}"]
+    PATH.write_text("\n".join(lines) + "\n")
+
+
+def draw(land, regions, path):
+    from PIL import Image, ImageDraw
+    size = 11
+    ground = {"1": (86, 120, 60), "2": (52, 84, 56), "3": (84, 92, 58), "4": (92, 92, 108), "5": (120, 66, 54)}
+    fixed = {WATER: (60, 100, 160), MOUNTAIN: (45, 40, 44), ROAD: (205, 170, 110)}
+    image = Image.new("RGB", (WIDTH * size, HEIGHT * size))
+    pen = ImageDraw.Draw(image)
+    for (x, y), kind in land.items():
+        color = fixed.get(kind) or ground[regions[x, y]]
+        if kind == FOREST:
+            color = tuple(int(c * 0.62) for c in color)
+        elif kind == SWAMP:
+            color = tuple(int(c * 0.5 + d * 0.5) for c, d in zip(color, (62, 92, 96)))
+        pen.rectangle([x * size, y * size, x * size + size - 1, y * size + size - 1], fill=color)
+    marks = {"enemy_group": (230, 50, 40), "red_castle": (255, 0, 0), "encounter": (240, 150, 40), "town": (255, 255, 255),
+             "dungeon_entrance": (190, 110, 240), "landmark": (240, 230, 160)}
+    for entry in OBJECTS:
+        x, y = (c * size for c in entry["pos"])
+        pen.ellipse([x - 9, y - 9, x + 9, y + 9], fill=marks[entry["type"]], outline=(0, 0, 0))
+    for sites in PLACE_SITES.values():
+        for tile in sites.values():
+            x, y = (c * size for c in centre(tile))
+            pen.rectangle([x - 14, y - 14, x + 14, y + 14], outline=marks["dungeon_entrance"], width=2)
+    image.save(path)
+
+
+def main():
+    options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    options.add_argument("--check", action="store_true")
+    options.add_argument("--picture")
+    options = options.parse_args()
+    if options.check:
+        data = json.loads(PATH.read_text())
+        land = {(x, y): data["rows"][y][x] for x, y in tiles()}
+        regions = {(x, y): data["region_rows"][y][x] for x, y in tiles()}
+    else:
+        land, regions = build()
+    problems = check(land, regions)
+    if options.picture:
+        draw(land, regions, options.picture)
+    if problems:
+        sys.exit("\n".join(problems))
+    if not options.check:
+        write(land, regions)
+        print(f"wrote {PATH}")
+
+
+if __name__ == "__main__":
+    main()
