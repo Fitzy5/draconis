@@ -224,8 +224,8 @@ func _add_torch(point: Vector2, turn: float) -> void:
 	_collect(torch_model, Color.WHITE, Transform3D(basis, Vector3(point.x, wall_height * 0.55, point.y)))
 	var light := OmniLight3D.new()
 	light.light_color = torch_color
-	light.light_energy = 1.6
-	light.omni_range = 7.0
+	light.light_energy = 7.0
+	light.omni_range = 12.0
 	light.position = Vector3(point.x, wall_height * 0.85, point.y)
 	add_child(light)
 

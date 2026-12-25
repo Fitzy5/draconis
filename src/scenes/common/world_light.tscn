@@ -8,7 +8,7 @@ script = ExtResource("1_light")
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 0)
+transform = Transform3D(0.469, -0.401, 0.787, 0.000, 0.891, 0.454, -0.883, -0.213, 0.418, 0, 10, 0)
 shadow_enabled = true
 light_angular_distance = 1.5
 shadow_blur = 1.5
