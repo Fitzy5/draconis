@@ -549,6 +549,9 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
   `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.
 - Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`.
 
+**Held settlements (4d.3):** a landmark with `freed_by` changes look and text when that encounter is won
+(`OverworldState.free_settlements`, called by `GameState`); it is saved like any other field of a map object.
+
 **M22-T4 (friendly factions at Veyra, story moments), done:**
 
 - `GameState.get_allies(source_id, content)` gives one stack per friendly faction for the battle at the red castle, and none

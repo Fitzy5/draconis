@@ -128,6 +128,12 @@ def landmark(x, y, look, name, text):
     return {"type": "landmark", "pos": (x, y), "landmark_id": look, "name": name, "text": text}
 
 
+def settlement(x, y, look, name, text, freed_by, freed_text):
+    """A landmark that House Corvane holds until the encounter `freed_by` is won. Its looks are <look>_held and <look>_freed."""
+    return {**landmark(x, y, look + "_held", name, text),
+            "freed_by": freed_by, "freed_look": look + "_freed", "freed_text": freed_text}
+
+
 def encounter(x, y, encounter_id):
     return {"type": "encounter", "pos": (x, y), "encounter_id": encounter_id}
 
@@ -183,7 +189,8 @@ OBJECTS = [
     encounter(105.5, 6.5, "buried_miners"),
     encounter(114.6, 17.6, "old_captain"),
     encounter(108.5, 47.4, "dragons_doorstep"),
-    landmark(109.5, 6.5, "mining_village", "Cinder Row", "Everything here is grey except the lamps."),
+    settlement(109.5, 6.5, "mining_village", "Cinder Row", "House Corvane counts the carts of ore. Nobody counts the miners.",
+               "buried_miners", "Everything here is grey except the lamps, and tonight they are all lit."),
     landmark(122.5, 32.0, "refugees", "People from Veyra", "They left in one night with what fits on one cart."),
     guard("l1", {"red_captain": 1, "swordsman": 68, "bowman": 68}, 2, stretch=1),
     guard("l2", {"griffin_marshal": 1, "griffin": 9, "skirmisher": 22, "storm_shaman": 15}, 2, stretch=2),
@@ -285,6 +292,10 @@ OBJECTS += [
     landmark(142.5, 31.8, "supply_carts", "Tax carts",
              "Three carts of grain, and nobody in sight who is thin enough to need it."),
     landmark(141.5, 17.8, "graves", "The gallows field", "The Red Lands bury their judges and their thieves side by side."),
+    settlement(73.5, 18.5, "tree_village", "Highbough", "Every door has a red ribbon on it. Behind the doors nobody is home.",
+               "great_oak", "The Oakwardens have come down from the trees. Somebody is already arguing about the roof."),
+    settlement(78.5, 46.5, "stilt_houses", "Lowwater", "The boats are gone, and so are the people. The red banners stay dry.",
+               "stone_circle", "The Reed Clans are back, and every boat has a lamp."),
 ]
 PARTY_START = (5, 34)
 # Free ground around each kind of object, in tiles from its centre.

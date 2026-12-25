@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_gate"
 title = "The gate"
-text = "Veyra's gate stands open. Over it hangs a red banner, and under the red the old one still shows. A soldier offers to cut both down. Leo tells him to start with the red one."
-order = 8
+text = "Veyra's gate stands open. Over it hangs a red banner, and under the red the old one still shows. A soldier offers to cut both down. Leo tells him to start with the red one. The river gate, he says, is on the left, and nobody ever locks it."
+order = 15
 trigger = &"guard_beaten"
 trigger_id = &"l4"

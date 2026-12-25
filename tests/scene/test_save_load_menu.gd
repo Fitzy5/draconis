@@ -4,6 +4,7 @@ extends GutTest
 ## buttons are pressed by emitting their `pressed` signal. Saves go to a test folder, never the real one.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 4242
 const TEST_SAVE_DIR := "user://test_saves_m7_t2"
 
@@ -60,7 +61,7 @@ func _press_escape() -> void:
 
 
 func _start_overworld() -> OverworldView:
-	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	return view
@@ -133,7 +134,7 @@ func test_pause_menu_pauses_the_tree_when_asked() -> void:
 func test_esc_does_nothing_without_a_game_scene() -> void:
 	await _press_escape()
 	assert_false(PauseMenu.is_open(), "no game")
-	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	SceneRouter.go_to_main_menu()
 	await _settle()
 	await _press_escape()

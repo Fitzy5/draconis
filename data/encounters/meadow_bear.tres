@@ -6,7 +6,7 @@
 script = ExtResource("1_encounter")
 id = &"meadow_bear"
 title = "The bears of the north meadow"
-text = "A hunter sits in a tree above a torn camp. The village paid the Company in spring to drive out these bears. Nobody came."
+text = "A hunter sits in a tree above a torn camp. The village paid the Company last year to drive out these bears. Nobody came."
 closing_text = "\"You are late,\" says the hunter, and then shows Leo how to live through a winter up here."
 stars = 3
 army = Dictionary[StringName, int]({

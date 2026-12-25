@@ -45,6 +45,9 @@ const EVENT_GROUP_STRUCK := &"group_struck"
 ## Strikes killed a whole group: no battle, and the group is gone. {"type", "object_id": int, "loot": GameState.Loot}
 const EVENT_GROUP_DESTROYED := &"group_destroyed"
 
+## A settlement held by the enemy (4d.3): the encounter that frees it, and the look and text it takes then.
+const FREED_KEYS: Array[String] = ["freed_by", "freed_look", "freed_text"]
+
 const _EPSILON := 0.000001
 const _WALK_STEP := 0.25 ## World units the party walks between two looks at the enemy groups.
 const _VISIT_STEP := 0.25 ## World units between the points of a walk that are checked for a new region.
@@ -65,7 +68,7 @@ var region_names: Dictionary[StringName, String] = {} ## Region id -> name shown
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
 ## ...type fields}. enemy_group: "enemies" (Array of unit type ids: the figures shown), optional "army" (its real
 ## size, EnemyArmy) and "reward_tier". dungeon_entrance: "dungeon_id". town: none. encounter: "encounter_id".
-## landmark: "landmark_id" (its look), "name", "text". red_castle: "enemies" and "army" as in enemy_group.
+## landmark: "landmark_id" (its look), "name", "text"; a settlement held by the enemy also has the FREED_KEYS. red_castle: "enemies" and "army" as in enemy_group.
 ## An enemy_group that guards a pass (4c.4) also has "guard" (its name on the map, "g1") and, on the last stretch,
 ## "stretch" (1 for the first guard, going up).
 ## Add objects with add_object so they are checked.
@@ -579,6 +582,22 @@ func remove_object(object_id: int) -> bool:
 	return objects.erase(object_id)
 
 
+## Frees the settlements that waited for this encounter to be won: they take their free look and text, and are plain
+## landmarks from then on.
+func free_settlements(encounter_id: StringName) -> void:
+	for entry: Dictionary in objects.values():
+		if entry["type"] == Ids.OBJECT_LANDMARK and StringName(str(entry.get("freed_by", ""))) == encounter_id:
+			entry["landmark_id"] = entry["freed_look"]
+			entry["text"] = entry["freed_text"]
+			for key in FREED_KEYS:
+				entry.erase(key)
+
+
+## How many settlements on the map the enemy still holds.
+func count_held_settlements() -> int:
+	return objects.values().filter(func(entry: Dictionary) -> bool: return entry.has("freed_by")).size()
+
+
 ## Returns "" when the fields fit the object type, else what is wrong.
 static func check_object_fields(object_type: StringName, fields: Dictionary) -> String:
 	match object_type:
@@ -600,7 +619,10 @@ static func check_object_fields(object_type: StringName, fields: Dictionary) -> 
 		Ids.OBJECT_ENCOUNTER:
 			return _check_texts(fields, ["encounter_id"])
 		Ids.OBJECT_LANDMARK:
-			return _check_texts(fields, ["landmark_id", "name", "text"])
+			var keys: Array[String] = ["landmark_id", "name", "text"]
+			if FREED_KEYS.any(func(key: String) -> bool: return fields.has(key)):
+				keys.append_array(FREED_KEYS)
+			return _check_texts(fields, keys)
 	return ""
 
 

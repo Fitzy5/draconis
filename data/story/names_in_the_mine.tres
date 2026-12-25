@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"names_in_the_mine"
+title = "Names in the mine"
+text = "Behind the last gallery there are bunks, and names cut into the rock. After the treaty was broken, House Corvane worked here for thirty years, by order of Veyra. The smallest letters are at the height of a child: \"Edric Corvane, nine years old. I will remember.\" Lord Corvane's first name is Edric. Leo holds the lamp there until it needs oil."
+order = 12
+trigger = &"dungeon_cleared"
+trigger_id = &"dungeon_02"

@@ -1602,9 +1602,9 @@ camilo can swap any of them.
 
 ### 4d.1 What changes, in one paragraph
 
-The road gets a story. Leo Draconis serves in a private army, the Lantern Company, when a rival house takes his family's
-city, Veyra. He looks for his uncle and his sister, comes to lead the Company, wins three factions as friends and
-retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
+The road gets a story (order changed by camilo on 2026-12-25). A rival house takes Veyra from Leo Draconis' family in one night. He and
+his sister escape and hide, and he takes a job as a soldier in a private army, the Lantern Company. He comes to lead a small part of it, frees three
+settlements whose people become friends, learns what the two houses did to each other, and retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
 chests, no card pedestals. In their place stand **encounters**, small scenes with a few lines of story, such as wolves
 harassing a peasant. Winning one gives a random card, piece of equipment or permanent passive, and some bring a champion or
 a faction. The army's own equipment is bought at the base (4g).
@@ -1617,7 +1617,7 @@ game, its data files or their comments.
 
 | Topic | Before | Now |
 |---|---|---|
-| Story | none | Act 1, told in 9 short story moments and 15 encounters |
+| Story | none | Act 1, told in 16 short story moments and 15 encounters. A placeholder to play and balance with (camilo, 2026-12-25) |
 | Player | "Commander" | Leo Draconis; his army is the Lantern Company (camilo's draft, names are Claude's) |
 | Final battle | The red castle | The city of Veyra. Still a normal battle, but the friendly factions fight on the player's side (4d.3) |
 | Finds on the map | 20 resource piles, 7 gear chests, 2 card pedestals | None (camilo). 15 encounters instead |
@@ -1644,20 +1644,20 @@ shape of the story, and its walking times and passes are tested. What changes is
 
 ```
  1 GREEN FIELDS            2 OLD FOREST: the uncle, the Oakwardens        4 ASH MOUNTAINS          5 RED LANDS
- [Company camp]          +-------------- G2 ---------------------+        the Company chooses       the way home
-   |                     |                                       |        Leo; the Deep Guild
+ [Company camp]          +-------------- G2 ---------------------+        the two roads meet        the way home
+   |                     |                                       |        again; the Deep Guild
    +--- G1 --- Old Crypt + (the road splits: uncle or sister?)   +--- Ember Mine ------------ L1 - L2 - L3 - L4 [VEYRA]
         ^                |                                       |                                          gate
-        the news from    +-------------- G3 ---------------------+
-        Veyra            3 RIVER MARSH: the sister, the Reed Clans
+        Leo leads the    +-------------- G3 ---------------------+
+        Company          3 RIVER MARSH: the sister, the Reed Clans
 ```
 
 | Region | What the story does there | Guards (power) | New to look at |
 |---|---|---|---|
-| Green Fields | The Company's small jobs; people remember a better Company. After G1 comes the news that Veyra has fallen | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
+| Green Fields | Leo soldiers under a false name; people remember a better Company. After G1 Captain Harl has sold him, and the Company chooses Leo | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
 | Old Forest | The search for Bastian, the uncle | G2, red banner patrol: 16 Swordsmen, 11 Bowmen, 4 Cave Bears (2,951) | The great oak, watch platforms of the Oakwardens |
 | River Marsh | The search for Iria, the sister | G3, red banner patrol: 17 Swordsmen, 8 Storm Shamans, 14 Cultists (2,973) | Jetties, canoes, houses on stilts, the stone circle |
-| Ash Mountains | Captain Harl sells the Company, and Leo becomes its leader | none | A mining village, refugees from Veyra on the road |
+| Ash Mountains | Cinder Row digs iron for House Corvane; Captain Harl can be caught | none | A mining village, refugees from Veyra on the road |
 | Red Lands | Occupied land: four battles up to the city gate | L1 outpost: 26 Swordsmen, 26 Bowmen (3,588). L2 griffin riders: 6 Griffins, 14 Skirmishers, 10 Storm Shamans (3,912). L3 the beasts of House Corvane: 2 Hydras, 20 Swordsmen, 10 Battle Mages (4,320). L4 the gate: 4 Griffins, 26 Swordsmen, 14 Battle Mages (4,712) | Burnt farms, red banners along the road |
 | Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 11 Swordsmen, 10 Battle Mages (6,774) | Walls, gate, houses and the castle, seen from region 4 |
 
@@ -1670,9 +1670,12 @@ shape of the story, and its walking times and passes are tested. What changes is
 - **Friendly factions [PROPOSAL]:** each faction helped on the road sends one stack to the battle for Veyra: Oakwardens 30 Bowmen,
   Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen. The player places and leads them. They take no deployment slot, count
   in the odds, and go home afterwards. Without any friend the battle can still be fought with the Company alone.
-- **HUD goal:** "Follow the road east" until G1 falls, then "Take back Veyra", then "The road to Veyra 2 / 4".
-- **Story moments** are shown once each: new game, Old Crypt cleared, G1 beaten, first time in the Old Forest, the River Marsh,
-  the Ash Mountains and the Red Lands, L4 beaten, and Veyra taken (on the victory screen).
+- **Settlements:** Highbough (`great_oak`), Lowwater (`stone_circle`) and Cinder Row (`buried_miners`) stand under red banners
+  until that encounter is won, and under the Company's lantern afterwards.
+- **HUD goal:** "Earn your pay: follow the road east" until G1 falls, then "Take back Veyra" with the number of villages still held, then "The road to Veyra 2 / 4".
+- **Story moments** are shown once each: three for a new game (the night at the castle, the hiding, the job), two after G1, one on
+  entering each other region, L4 beaten, and Veyra taken (on the victory screen). The five big dungeons each tell a piece of what the houses
+  Draconis and Corvane did to each other: Old Crypt, hollow tower, sunken town, Ember Mine, burnt town.
 
 ### 4d.4 Encounters
 

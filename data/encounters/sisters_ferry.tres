@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"sisters_ferry"
 title = "The stuck ferry"
 text = "A ferry is caught in the reeds, and Corvane's hired blades are wading towards it. The mage on deck throws fire and insults at the same speed. Leo grew up with that voice."
-closing_text = "\"You came for me,\" says Iria. \"Of course,\" says Leo."
+closing_text = "\"You said one month,\" says Iria. \"The pay was late,\" says Leo. She laughs, and then she holds on to his sleeve until the ferry is on dry land."
 stars = 2
 army = Dictionary[StringName, int]({
 &"skirmisher": 43,
