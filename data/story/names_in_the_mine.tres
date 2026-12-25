@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"names_in_the_mine"
 title = "Names in the mine"
-text = "Behind the last gallery there are bunks, and names cut into the rock. After the treaty was broken, House Corvane worked here for thirty years, by order of Veyra. The smallest letters are at the height of a child: \"Edric Corvane, nine years old. I will remember.\" Lord Corvane's first name is Edric. Leo holds the lamp there until it needs oil."
+text = "Behind the last gallery there are bunks, and names cut into the rock. After the treaty was broken, House Corvane worked here for thirty years, by order of Veyra. The smallest letters are at the height of a child: \"Edric Corvane, nine years old. I will remember.\" Lord Corvane's first name is Edric. Leo holds the lamp there until it needs oil. Jan, whose father was a miner, waits with him."
 order = 12
 trigger = &"dungeon_cleared"
 trigger_id = &"dungeon_02"

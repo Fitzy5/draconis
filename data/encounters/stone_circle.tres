@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"stone_circle"
 title = "The stones of Lowwater"
 text = "The cultists who hold Lowwater have dragged its shaman out to the old stones. They want what sleeps below, and House Corvane has promised to look away."
-closing_text = "The storm moves on, and the boats come home to Lowwater. \"The old lords taxed our boats,\" says Oru. \"The new ones burn them. What will the next ones do?\" \"Ask first,\" says Leo."
+closing_text = "The storm moves on, and the boats come home to Lowwater. \"The old lords taxed our boats,\" says Oru. \"The new ones burn them. What will the next ones do?\" Jan says he only knows soldiers. \"Ask first,\" says Leo."
 stars = 2
 army = Dictionary[StringName, int]({
 &"cultist": 66,

@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"prison_wagon"
 title = "The prison wagon"
 text = "Corvane soldiers are taking a covered wagon to Veyra. A hand reaches through the bars. It wears a ring with the Draconis seal."
-closing_text = "A cousin climbs out, thanks the family at length and gives Leo everything they saved."
+closing_text = "A cousin climbs out, thanks Leo and the family at length, and gives Jan everything they saved."
 stars = 2
 army = Dictionary[StringName, int]({
 &"swordsman": 83,
@@ -15,6 +15,6 @@ army = Dictionary[StringName, int]({
 })
 champions = Array[StringName]([&"knight", &"mage"])
 champion_closing_texts = Dictionary[StringName, String]({
-&"knight": "\"I taught you better than to attack uphill,\" says Bastian. \"It worked,\" says Leo.",
-&"mage": "\"You went for Uncle first,\" says Iria. Leo cuts the rope around her hands. \"He was closer.\""
+&"knight": "\"I taught you better than to attack uphill,\" Bastian tells his nephew. \"That was me,\" says Jan. \"It worked,\" says Leo.",
+&"mage": "Jan cuts the rope around Iria's hands. \"You went for Uncle first,\" she says to her brother. \"He was closer,\" says Leo."
 })

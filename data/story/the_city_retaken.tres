@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_city_retaken"
 title = "Veyra"
-text = "The bells ring until somebody remembers how to stop them. In the great hall people cheer the name Draconis, and Leo lets them. The table is still laid for two hundred guests. Later the hall empties. He is the last to leave. On his way out he rests a hand on the back of the chair, for a moment, and then goes to see about bread for the city.
+text = "The bells ring until somebody remembers how to stop them. In the great hall people cheer the name Draconis, and Leo lets them. The soldiers cheer for Jan, who would rather have a chair that nobody fights over, and something to eat. Later the hall empties. When Jan comes back for his gloves, Leo is still there, with one hand on the back of the chair. \"Captain,\" he says, \"do we have bread for the city?\" They go to see about it.
 
 End of act 1"
 order = 16

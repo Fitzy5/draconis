@@ -102,15 +102,15 @@ def knight(c):
     sword(c, 27, "glow_eyes")
 
 
-def commander(c):
-    shoulders(c, "steel_dark", "gold")
+def commander(c):  # Jan, a sergeant: a plain iron hat, no crown
+    shoulders(c, "steel_dark", "leather")
     c.both(c.poly, [(4, 31), (3, 24), (10, 22), (9, 31)], "cloth_pale")  # the fur of a cloak
     face(c)
     c.poly([(11, 17), (20, 17), (19, 22), (16, 24), (12, 22)], "bark")
     c.box(14, 18, 17, 18, "skin")
-    c.poly([(9, 14), (9, 9), (22, 9), (22, 14), (20, 11), (11, 11)], "bark")
-    c.poly([(9, 9), (8, 2), (12, 6), (15, 1), (16, 1), (19, 6), (23, 2), (22, 9)], "gold")
-    c.dots([(15, 6), (16, 6), (15, 7), (16, 7)], "fire_core")
+    c.both(c.line, [(10, 11), (10, 14)], "bark")
+    c.poly([(9, 9), (10, 5), (13, 3), (18, 3), (21, 5), (22, 9)], "steel_dark")
+    c.box(6, 9, 25, 10, "steel")
 
 
 def bowman(c):

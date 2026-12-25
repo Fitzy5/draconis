@@ -6,6 +6,6 @@
 script = ExtResource("1_story")
 id = &"in_hiding"
 title = "In hiding"
-text = "They spend the winter in the loft of the mill at Millbrook, under the miller's name. Red riders ask about a brother and a sister, and the miller sells them flour. Iria burns every letter she writes. Leo mends the fence and learns the names of the neighbours. In spring the flour runs out, and so does the miller's courage."
+text = "Brother and sister spend the winter in the loft of the mill at Millbrook, under the miller's name. Red riders ask about them, and the miller sells the riders flour. Iria burns every letter she writes. Leo mends the fence and learns the names of the neighbours. In spring the flour runs out, and so does the miller's courage. Iria takes a ferry south, into the marsh, where red riders sink. Leo goes to look for work."
 order = 2
 trigger = &"new_game"

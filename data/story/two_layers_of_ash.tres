@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"two_layers_of_ash"
 title = "Two layers of ash"
-text = "There are two layers of ash in the cellars. The upper one is from this winter and has red buttons in it. The lower one is as old as Leo's father, and has buttons with a dragon. An old woman sweeps between the walls. \"Which are you?\" she asks. Leo gives her his bread and asks where the well was."
+text = "There are two layers of ash in the cellars. The upper one is from this winter and has red buttons in it. The lower one is as old as Leo's father, and has buttons with a dragon. An old woman sweeps between the walls. \"Which are you?\" she asks. \"Neither,\" says Jan. Leo gives her his bread and asks where the well was."
 order = 14
 trigger = &"dungeon_cleared"
 trigger_id = &"burnt_town"
