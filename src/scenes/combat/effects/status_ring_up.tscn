@@ -5,4 +5,4 @@
 [node name="StatusRingUp" type="Node3D"]
 script = ExtResource("1")
 style = 5
-color = Color(1, 0.8, 0.15, 1)
+color_name = &"magic_buff"

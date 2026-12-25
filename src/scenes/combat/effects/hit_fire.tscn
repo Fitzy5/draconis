@@ -5,6 +5,6 @@
 [node name="HitFire" type="Node3D"]
 script = ExtResource("1")
 style = 4
-color = Color(1, 0.45, 0.08, 0.95)
+color_name = &"magic_fire"
 seconds = 0.45
 sound = &"hit_fire"

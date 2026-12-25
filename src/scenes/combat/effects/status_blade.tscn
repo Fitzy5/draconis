@@ -5,4 +5,4 @@
 [node name="StatusBlade" type="Node3D"]
 script = ExtResource("1")
 style = 7
-color = Color(0.55, 0.2, 0.75, 1)
+color_name = &"magic_debuff"

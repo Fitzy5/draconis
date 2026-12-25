@@ -5,4 +5,4 @@
 [node name="StatusGlow" type="Node3D"]
 script = ExtResource("1")
 style = 0
-color = Color(1, 0.3, 0.12, 1)
+color_name = &"magic_buff"
