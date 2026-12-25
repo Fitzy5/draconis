@@ -40,7 +40,7 @@ power rating alone.
 A strike on the map keeps its 8%: it now takes about a third of a group. In a place the sword takes about half of a group
 before the battle, and all of it in 11% of the fights (weak groups).
 
-| Fight | Own power | Enemy power | Won | Day |
+| Fight | Enemy power | Enemy / own power | Won | Day |
 |---|---|---|---|---|
 | Wolves at the farm | 1170 | 0.36 | 100% | 1.0 |
 | Goblin toll | 1440 | 0.40 | 100% | 3.0 |

@@ -84,6 +84,7 @@ func test_touching_enemies_plays_the_transition_then_opens_a_dungeon_battle() ->
 	assert_eq(SceneRouter.current, view, "still in the dungeon while the transition plays")
 	assert_true(view.transition.visible and view.transition.playing, "transition playing")
 	assert_true(view.player.frozen)
+	assert_false(GameManager.can_save(), "no way out of the battle through a save and a load")
 	var touched_at := view.player.position
 	assert_eq(game.dungeon.player_position, touched_at, "pose recorded where the enemies were touched")
 	var distance := Vector2(touched_at.x, touched_at.z).distance_to(
