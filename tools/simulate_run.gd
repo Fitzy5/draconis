@@ -614,31 +614,32 @@ func _unit_power(unit: StackState) -> float:
 	return PowerRating.champion_power(raised, _game.collection.get_slotted(unit.type.id).size(), _content.rules)
 
 
-func _units_power(army: Army, in_dungeon: bool) -> float:
-	var total := 0.0
-	for unit in _best_units(army, in_dungeon):
-		total += _unit_power(unit)
-	return total
+func _units_power(army: Army, in_dungeon: bool, allies: Array[StackState] = []) -> float:
+	var powers: Array[float] = []
+	for unit in _best_units(army, in_dungeon) + allies:
+		powers.append(_unit_power(unit))
+	return PowerRating.combine(powers, _content.rules)
 
 
 func _bonus() -> float:
-	var tiers := 0.0
-	var deck := _game.collection.get_equipped_ids()
-	for instance_id in deck:
-		tiers += (_content.cards.get_by_id(_game.collection.get_card_id(instance_id)) as CardData).tier
-	return 1.0 + PowerRating.hero_bonus(_game.commander, tiers / maxi(deck.size(), 1), _content.rules)
+	return 1.0 + PowerRating.hero_bonus(_game.commander, _game.collection.get_average_tier(_content.cards), _content.rules)
 
 
 ## Power of what the player would put on the field, as the game's odds count it (AutoCombat.player_power).
 func _own_power(in_dungeon: bool = false, with_allies: bool = false) -> float:
-	var units := _units_power(_game.army, in_dungeon)
+	var allies: Array[StackState] = []
 	if with_allies:
-		units += PowerRating.stacks_power(FactionAllies.make_stacks(_game.progress.factions, _content), _content.rules)
-	return units * _bonus() + PowerRating.commander_power(_game.commander, _content.rules)
+		allies = _find_allies()
+	return _units_power(_game.army, in_dungeon, allies) * _bonus() + PowerRating.commander_power(_game.commander, _content.rules)
+
+
+## The friends who would come to the red castle.
+func _find_allies() -> Array[StackState]:
+	return FactionAllies.make_stacks(_game.progress.factions, _content)
 
 
 func _enemy_power(ids: Array[StringName]) -> float:
-	return PowerRating.stacks_power(GameState.make_enemy_stacks(ids, _content), _content.rules)
+	return PowerRating.group_power(GameState.make_enemy_stacks(ids, _content), _content.rules)
 
 
 # --- Gear and spells ---------------------------------------------------------------------------
@@ -730,8 +731,13 @@ func _deploy(source_id: Variant, in_dungeon: bool, enemy_ids: Array[StringName])
 	var allies := _game.get_allies(source_id, _content)
 	var deployment := Deployment.create(arena, _game.army, _game.commander, GameState.make_enemy_stacks(enemy_ids, _content),
 		_content.rules, allies)
-	var rows := _content.rules.get_battle_grid_size(arena).y
-	for unit in _best_units(_game.army, in_dungeon) + allies:
+	_place_units(deployment, _best_units(_game.army, in_dungeon) + allies)
+	return deployment
+
+
+func _place_units(deployment: Deployment, units: Array[StackState]) -> void:
+	var rows := _content.rules.get_battle_grid_size(deployment.arena).y
+	for unit in units:
 		var order := range(rows - unit.type.size + 1)
 		@warning_ignore("integer_division")
 		var middle := (rows - unit.type.size) / 2
@@ -745,7 +751,6 @@ func _deploy(source_id: Variant, in_dungeon: bool, enemy_ids: Array[StringName])
 			for y: int in order:
 				if not placed and deployment.place(unit, Vector2i(x, y)).is_empty():
 					placed = true
-	return deployment
 
 
 ## Plays a started battle to its end, BattleAI on both sides. False when it does not end.
@@ -802,25 +807,27 @@ func _probe_battle(name: String, deployment: Deployment, enemy_ids: Array[String
 			stack.start_count = stack.count
 		var battle := BattleState.new()
 		if battle.setup(setup) and battle.start().ok:
-			var own := AutoCombat.player_power(battle)
-			var units := own - PowerRating.commander_power(_game.commander, _content.rules)
-			var enemy := AutoCombat.enemy_power(battle)
-			var own_units := _power_by_type(battle, Ids.SIDE_HERO)
-			var enemy_units := _power_by_type(battle, Ids.SIDE_ENEMY)
+			var probe_fight := _describe_battle(battle)
 			if _fight_out(battle):
-				(_run["probes"] as Array).append({"name": name, "own": roundi(own), "units": roundi(units / _bonus()),
-					"enemy": roundi(enemy), "won": battle.outcome == Ids.SIDE_HERO, "level": _game.commander.level,
-					"sp": _game.commander.get_spell_power(), "kn": _game.commander.get_knowledge(), "skills": _game.commander.skills.learned.size(),
-					"heroes": deployment.get_deployed_heroes(), "chance": AutoCombat.win_chance(own, enemy, _content.rules),
-					"own_units": own_units, "enemy_units": enemy_units})
+				probe_fight.merge({"name": name, "won": battle.outcome == Ids.SIDE_HERO})
+				(_run["probes"] as Array).append(probe_fight)
 
 
-func _power_by_type(battle: BattleState, side: StringName) -> Dictionary:
-	var powers := {}
-	for stack in battle.get_stacks_on_side(side):
-		if stack.type.kind != Ids.UNIT_KIND_COMMANDER:
-			powers[stack.type.id] = powers.get(stack.type.id, 0) + roundi(PowerRating.stack_power(stack, _content.rules))
-	return powers
+## A battle before its first turn, for measuring the power rating (measure_power.gd): both powers, what the commander
+## brings, and for every unit its strength by its stats alone (PowerRating.stat_power, with its count and slotted cards).
+func _describe_battle(battle: BattleState) -> Dictionary:
+	var fight := {"arena": battle.arena, "own": AutoCombat.player_power(battle), "enemy": AutoCombat.enemy_power(battle),
+		"level": battle.commander.level, "sp": battle.commander.get_spell_power(), "kn": battle.commander.get_knowledge(),
+		"skills": battle.commander.skills.learned.size(), "tier": AutoCombat._average_card_tier(battle.deck)}
+	for side: StringName in Ids.SIDES:
+		var units: Array[Dictionary] = []
+		for stack in battle.get_stacks_on_side(side):
+			var type := stack.type
+			units.append({"id": type.id, "kind": type.kind,
+				"stats": PowerRating.stat_power(type, battle.rules) * stack.get_total_hp() / type.hp \
+					* (1.0 + battle.rules.power_champion_slot_weight * battle.get_champion_cards(stack.unit_id).size())})
+		fight["own_units" if side == Ids.SIDE_HERO else "enemy_units"] = units
+	return fight
 
 
 # --- A new game's army ------------------------------------------------------------------------

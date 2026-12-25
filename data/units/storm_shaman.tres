@@ -30,6 +30,7 @@ resistances = Dictionary[StringName, float]({
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_static")])
 tier = 2
+power_factor = 1.05
 gold_cost = 85
 weekly_growth = 5
 portrait = "res://art/portraits/storm_shaman.png"

@@ -29,6 +29,7 @@ resistances = Dictionary[StringName, float]({
 })
 ai_profile = &"melee"
 tier = 1
+power_factor = 1.1
 gold_cost = 40
 weekly_growth = 0
 portrait = "res://art/portraits/wolf.png"

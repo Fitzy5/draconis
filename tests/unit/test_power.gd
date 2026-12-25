@@ -5,11 +5,12 @@ extends GutTest
 #   creature_power = round(10 * sqrt(offense * defense) * (1 + 0.1 * abilities))
 #   stack_power    = creature_power * total_HP / HP
 #   champion_power = stack_power * (1 + 0.1 * slotted cards)
-#   commander      = creature_power * current_hp / type.hp
-#   hero_bonus     = 0.01 * (SP + KN) + 0.15 * level + 0.05 * (avg card tier - 1)
-#   army_power     = (sum stacks + sum champions) * (1 + hero_bonus) + commander
+#   commander      = creature_power * sqrt(max_hp / type.hp) * current_hp / max_hp
+#   hero_bonus     = 0.01 * (SP + KN) + 0.03 * abilities + 0.05 * (avg card tier - 1)
+#   army_power     = combine(stacks, champions) * (1 + hero_bonus) + commander
+#   combine        = plain sum with exponent 1, which all tests but its own use
 # Stat blocks are the 4b.5 roster numbers (the data files come in M9-T5, so the types are built here).
-# All weights come from data/rules/default_rules.tres; the last tests change them to prove it.
+# The weights are fixed in before_each, so that a new fit of the numbers in data/ (tools/fit_power.py) changes no test.
 
 const RULES_PATH := "res://data/rules/default_rules.tres"
 const EPS := 0.001
@@ -18,7 +19,14 @@ var rules: RulesConfig
 
 
 func before_each():
-	rules = load(RULES_PATH)
+	rules = load(RULES_PATH).duplicate()
+	rules.power_combine_exponent = 1.0
+	rules.hero_bonus_sp_kn_weight = 0.01
+	rules.hero_bonus_skill_weight = 0.03
+	rules.hero_bonus_tier_weight = 0.05
+	rules.threat_weak_below = 0.5
+	rules.threat_even_below = 0.9
+	rules.threat_strong_below = 1.3
 
 
 func _type(id: StringName, hp: int, atk: int, def: int, dmg_min: int, dmg_max: int, ini: int,
@@ -112,25 +120,8 @@ func _stack(t: UnitTypeData, count: int, side: StringName = Ids.SIDE_HERO) -> St
 
 # --- Data -----------------------------------------------------------------------------------------
 
-func test_weights_load_from_data():
-	assert_eq(rules.validate(), PackedStringArray(), "default_rules.tres is valid")
-	assert_almost_eq(rules.power_scale, 10.0, EPS)
-	assert_almost_eq(rules.power_atk_weight, 0.05, EPS)
-	assert_almost_eq(rules.power_def_weight, 0.05, EPS)
-	assert_almost_eq(rules.power_ini_divisor, 10.0, EPS)
-	assert_almost_eq(rules.power_ranged_factor, 1.4, EPS)
-	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_FLYING], 1.2, EPS)
-	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_MULTI_STRIKE], 1.3, EPS)
-	assert_almost_eq(rules.power_trait_factors[Ids.TRAIT_SPLIT], 1.2, EPS)
-	assert_false(rules.power_trait_factors.has(Ids.TRAIT_NO_RETALIATION), "no_retaliation has no factor in 4b.4.8")
-	assert_almost_eq(rules.power_ability_weight, 0.1, EPS)
-	assert_almost_eq(rules.power_champion_slot_weight, 0.1, EPS)
-	assert_almost_eq(rules.hero_bonus_sp_kn_weight, 0.01, EPS)
-	assert_almost_eq(rules.hero_bonus_level_weight, 0.15, EPS)
-	assert_almost_eq(rules.hero_bonus_tier_weight, 0.05, EPS)
-	assert_almost_eq(rules.threat_weak_below, 0.5, EPS)
-	assert_almost_eq(rules.threat_even_below, 0.9, EPS)
-	assert_almost_eq(rules.threat_strong_below, 1.3, EPS)
+func test_the_numbers_in_data_are_usable():
+	assert_eq((load(RULES_PATH) as RulesConfig).validate(), PackedStringArray(), "default_rules.tres is valid")
 
 
 func test_validate_reports_missing_and_bad_power_weights():
@@ -241,42 +232,63 @@ func test_commander_power_at_full_hp():
 
 func test_commander_power_scales_with_current_hp():
 	assert_almost_eq(PowerRating.commander_power(_commander(125), rules), 220.5, EPS, "441 * 125 / 250")
-	# A level-3 commander with 290 HP (more than the level-1 block): 441 * 290 / 250 = 511.56
-	assert_almost_eq(PowerRating.commander_power(_commander(290, 3), rules), 511.56, EPS)
+	# A level-3 commander has 290 HP at most: 441 * sqrt(290 / 250) = 474.971, and half of it at 145 HP.
+	assert_almost_eq(PowerRating.commander_power(_commander(290, 3), rules), 474.971, EPS)
+	assert_almost_eq(PowerRating.commander_power(_commander(145, 3), rules), 237.486, EPS)
 	assert_almost_eq(PowerRating.commander_power(_commander(0), rules), 0.0, EPS)
 
 
 func test_hero_bonus():
-	# SP 2, KN 2, level 1, tier 1.5: 0.01 * 4 + 0.15 * 1 + 0.05 * 0.5 = 0.215
-	assert_almost_eq(PowerRating.hero_bonus(_commander(), 1.5, rules), 0.215, EPS)
-	# SP 5, KN 4, level 6, tier 2.0: 0.09 + 0.9 + 0.05 = 1.04
-	assert_almost_eq(PowerRating.hero_bonus(_commander(250, 6, 5, 4), 2.0, rules), 1.04, EPS)
-	# An empty deck (tier 0) adds nothing for cards: 0.04 + 0.15 = 0.19
-	assert_almost_eq(PowerRating.hero_bonus(_commander(), 0.0, rules), 0.19, EPS)
+	# SP 2, KN 2, tier 1.5: 0.01 * 4 + 0.05 * 0.5 = 0.065
+	assert_almost_eq(PowerRating.hero_bonus(_commander(), 1.5, rules), 0.065, EPS)
+	# SP 5, KN 4, tier 2.0: 0.09 + 0.05 = 0.14. The level itself adds nothing.
+	assert_almost_eq(PowerRating.hero_bonus(_commander(250, 6, 5, 4), 2.0, rules), 0.14, EPS)
+	# An empty deck (tier 0) adds nothing for cards: 0.04
+	assert_almost_eq(PowerRating.hero_bonus(_commander(), 0.0, rules), 0.04, EPS)
 
 
 # --- Army -----------------------------------------------------------------------------------------
 
 func test_army_power_hand_calculated():
 	# 30 Swordsmen (2310) + 20 Bowmen (1220) + Knight with 2 cards (708) = 4238
-	# * (1 + 0.215) = 5149.17, + commander 441 = 5590.17
+	# * (1 + 0.065) = 4513.47, + commander 441 = 4954.47
 	var army := Army.new()
 	assert_true(army.add_creatures(_swordsman(), 30, rules))
 	assert_true(army.add_creatures(_bowman(), 20, rules))
 	assert_true(army.add_champion(_knight()))
 	var slots: Dictionary[StringName, int] = {&"knight": 2}
-	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, slots, rules), 5590.17, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, slots, rules), 4954.47, EPS)
 
 
 func test_army_power_counts_wounds_and_missing_slots_as_zero():
 	# Swordsmen down to 340 HP (2181.667) + Knight, no slots entry (590) = 2771.667
-	# * 1.215 = 3367.575, + commander at 125 HP (220.5) = 3588.075
+	# * 1.065 = 2951.825, + commander at 125 HP (220.5) = 3172.325
 	var army := Army.new()
 	army.add_creatures(_swordsman(), 30, rules)
 	army.add_champion(_knight())
 	army.find_stack(&"swordsman").take_damage(20)
 	var slots: Dictionary[StringName, int] = {}
-	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, slots, rules), 3588.075, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, slots, rules), 3172.325, EPS)
+
+
+func test_many_small_stacks_count_less_than_one_big_one():
+	# With exponent 2 the powers 770 and 845 make sqrt(770^2 + 845^2) = 1143.208; one stack alone keeps its power.
+	rules.power_combine_exponent = 2.0
+	var hydra := _stack(_hydra(), 1, Ids.SIDE_ENEMY)
+	assert_almost_eq(PowerRating.group_power([_stack(_swordsman(), 10, Ids.SIDE_ENEMY), hydra], rules), 1143.208, EPS)
+	assert_almost_eq(PowerRating.group_power([hydra], rules), 845.0, EPS)
+	var army := Army.new()
+	army.add_creatures(_swordsman(), 10, rules)
+	army.add_creatures(_hydra(), 1, rules)
+	var none: Dictionary[StringName, int] = {}
+	assert_almost_eq(PowerRating.army_power(army, _commander(0), 0.0, none, rules), 1143.208 * 1.04, EPS, "the army too")
+
+
+func test_the_measured_factor_changes_the_power_but_not_what_the_stats_say():
+	var bowman := _bowman()
+	bowman.power_factor = 2.0
+	assert_eq(PowerRating.creature_power(bowman, rules), 123, "round(61.379 * 2)")
+	assert_almost_eq(PowerRating.stat_power(bowman, rules), 61.379, EPS, "BattleAI goes by this")
 
 
 func test_29_swordsmen_about_one_dragon():

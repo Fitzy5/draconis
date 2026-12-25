@@ -139,8 +139,9 @@ extends Resource
 @export var power_trait_factors: Dictionary[StringName, float] = {}
 @export var power_ability_weight: float = 0.0 ## creature_power *= 1 + this * number of abilities.
 @export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
+## Powers of units that fight together: (sum of power^this)^(1/this). 1 = plain sum; above 1, many small units count less.
+@export var power_combine_exponent: float = 0.0
 @export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
-@export var hero_bonus_level_weight: float = 0.0 ## hero_bonus += this * level.
 @export var hero_bonus_skill_weight: float = 0.0 ## hero_bonus += this for every learned ability (4e).
 @export var hero_bonus_tier_weight: float = 0.0 ## hero_bonus += this * (average card tier - 1).
 ## Threat labels from enemy_power / player_power: below weak -> Weak, below even -> Even-ish,
@@ -329,13 +330,15 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
-			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight",
+			"hero_bonus_sp_kn_weight", "hero_bonus_tier_weight",
 			"hero_bonus_skill_weight"]:
 		if float(get(field)) < 0.0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if not (threat_weak_below < threat_even_below and threat_even_below < threat_strong_below):
 		problems.append("threat thresholds must rise: weak (%s) < even (%s) < strong (%s)"
 			% [threat_weak_below, threat_even_below, threat_strong_below])
+	if power_combine_exponent < 1.0:
+		problems.append("power_combine_exponent must be at least 1 (got %s)" % power_combine_exponent)
 	for trait_id: StringName in power_trait_factors:
 		if not Ids.TRAITS.has(trait_id):
 			problems.append("power_trait_factors: unknown trait '%s'" % trait_id)

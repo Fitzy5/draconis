@@ -235,7 +235,7 @@ func test_threat_flags_use_the_size_of_the_group() -> void:
 	for object_id: int in game.overworld.objects:
 		var entry: Dictionary = game.overworld.objects[object_id]
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
-			var power := PowerRating.stacks_power(
+			var power := PowerRating.group_power(
 				GameState.make_enemy_stacks(EnemyArmy.ids_from(entry), _content), _content.rules)
 			labels[PowerRating.threat_label(power, own, _content.rules)] = true
 	gut.p("threat labels on the map: %s" % [labels.keys()])

@@ -1,7 +1,7 @@
 extends GutTest
 # M10-T7: auto combat (src/core/auto_combat.gd, ROADMAP 4b.4.9). Acceptance:
-#   - p_win = r^2 / (r^2 + 1);
-#   - over 10,000 seeded battles at r = 2 the player wins 78% to 82%;
+#   - p_win = r^e / (r^e + 1);
+#   - over 10,000 seeded battles at r = 1.25 the player wins as often as the odds say;
 #   - the winner loses clamp(0.5 * (loser / winner)^1.5, 0.02, 0.9) of its HP, spread by power, whole creatures;
 #   - works on a fresh battle and on one in progress, and the result goes through GameState like a played battle.
 #
@@ -25,6 +25,11 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_rules = _content.rules.duplicate()
+	# Fixed here, so that a new fit of the numbers in data/ (tools/fit_power.py) changes no test.
+	_rules.power_combine_exponent = 1.0
+	_rules.hero_bonus_sp_kn_weight = 0.01
+	_rules.hero_bonus_tier_weight = 0.05
+	_rules.auto_win_exponent = 6.0
 
 
 # --- Helpers --------------------------------------------------------------------------------
@@ -164,8 +169,8 @@ func test_power_of_a_battle_in_progress_uses_the_units_as_they_stand() -> void:
 	battle.stacks[1].take_damage(125) # commander at 125 of 250 HP
 	battle.stacks[5].take_damage(60) # 20 of 80 HP
 	var rider := PowerRating.creature_power(battle.commander.type, _rules)
-	# hero bonus = 0.01 * (2 + 2) + 0.15 * 1 = 0.19
-	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0 * 1.19 + rider * 0.5, EPS)
+	# hero bonus = 0.01 * (2 + 2) = 0.04
+	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0 * 1.04 + rider * 0.5, EPS)
 	assert_almost_eq(AutoCombat.enemy_power(battle), 680.0 + 137.0 * 20.0 / 40.0, EPS)
 	battle.stacks[1].take_damage(1000)
 	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0, EPS, "a fallen commander gives no bonus")

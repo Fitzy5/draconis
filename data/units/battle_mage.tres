@@ -31,6 +31,7 @@ resistances = Dictionary[StringName, float]({
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_ember")])
 tier = 2
+power_factor = 1.1
 gold_cost = 90
 weekly_growth = 5
 portrait = "res://art/portraits/battle_mage.png"
