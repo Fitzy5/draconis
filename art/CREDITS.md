@@ -1,6 +1,6 @@
 # Art credits
 
-Only CC0 assets. Record pack, author, link and licence for everything imported.
+Only CC0 assets and art made by camilo. Record pack, author, link and licence for everything imported.
 
 | Files | Pack | Author | Link | Licence |
 |---|---|---|---|---|

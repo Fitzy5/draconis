@@ -28,6 +28,21 @@ the exceptions: their sections fill the width, because things are dragged betwee
 
 In a panel, give a wrapped label outside a scroll area a least width; otherwise it stretches the panel on opening.
 
+## The dark look (M27)
+
+What menus change to with M27-T6 and M27-T7; until then the theme below holds.
+
+- Pixel art without smear: hard square edges, no rounded corners, no soft shadows, no gradients. Menus are never under the filter.
+- Colours are the `menu_` ones of `data/visuals/palette.tres`: `menu_panel` for panels, `menu_raised` for buttons, rows and cards,
+  `menu_accent` (gold) as the only accent. `player` and `enemy` mark sides, `menu_good` and `menu_bad` numbers that go up or down.
+  Code takes them from `Palette.shared()`; a theme file cannot, so `theme.tres` repeats them and changes together with the palette.
+- Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
+- Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
+  32x32 is shown at 32 or 64, not at 40.
+- Text sizes are multiples of 8: 16 for text, 24 for titles.
+
+Sizes and export settings for each picture are in `docs/art_guide.md`.
+
 ## The theme (`art/ui/theme.tres`)
 
 Dark see-through panels, rounded, thin gold border, Aileron (see `art/CREDITS.md`), 16 px text or larger,

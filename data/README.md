@@ -383,6 +383,7 @@ documented in the class files in `src/scenes/common/visuals/`.
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
 | `screen_looks/<id>.tres` | ready-made setting of the filter over the 3D view | `ScreenLook` | the Look panel shows a button for each, by `order` |
+| `palette.tres` | (single file): every color of the dark look, by name | `Palette` | M27-T1; used by M27-T2 to M27-T9. How to change one: `docs/art_guide.md` |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 
 - `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an

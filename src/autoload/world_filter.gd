@@ -10,6 +10,7 @@ extends Node
 signal changed
 
 const PRESET_DIR := "res://data/visuals/screen_looks"
+const DEFAULT_PRESET := &"wet_ink" ## The look of a new install. Change it here when camilo picks another.
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
@@ -22,14 +23,10 @@ const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the sce
 const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
-## Look [PLACEHOLDER]: brighter than the sides' own colors, to stand out on dark ground.
-const PLAYER_OUTLINE := Color(0.36, 0.68, 1.0)
-const ENEMY_OUTLINE := Color(1.0, 0.27, 0.2)
-const ACTIVE_OUTLINE := Color(1.0, 0.93, 0.6)
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
-var enabled := false
+var enabled := true ## On in a new install; a player who switched it off keeps it off.
 
 var _filter := ColorRect.new()
 var _marks := ColorRect.new()
@@ -49,8 +46,9 @@ func _ready() -> void:
 		if preset != null:
 			presets.append(preset)
 	presets.sort_custom(func(a: ScreenLook, b: ScreenLook) -> bool: return a.order < b.order)
-	if not presets.is_empty():
-		look.copy_values(presets[0])
+	for preset in presets:
+		if preset.id == DEFAULT_PRESET:
+			look.copy_values(preset)
 	_build()
 	_load_settings()
 	get_tree().node_added.connect(_on_node_added)
@@ -173,9 +171,9 @@ func _build() -> void:
 	var marks := _add_overlay(MARKS_LAYER)
 	marks.msaa_3d = Viewport.MSAA_4X # thin grid lines
 	marks_material.set_shader_parameter(&"marks", marks.get_texture())
-	marks_material.set_shader_parameter(&"player_color", PLAYER_OUTLINE)
-	marks_material.set_shader_parameter(&"enemy_color", ENEMY_OUTLINE)
-	marks_material.set_shader_parameter(&"active_color", ACTIVE_OUTLINE)
+	marks_material.set_shader_parameter(&"player_color", Palette.shared().outline_player)
+	marks_material.set_shader_parameter(&"enemy_color", Palette.shared().outline_enemy)
+	marks_material.set_shader_parameter(&"active_color", Palette.shared().outline_active)
 
 	var texts_shown := TextureRect.new()
 	texts_shown.texture = _add_overlay(TEXT_LAYER).get_texture()
@@ -232,12 +230,12 @@ func _exit_tree() -> void:
 		_save_settings()
 
 
-## A missing file, or a value of the wrong kind, leaves the first preset.
+## A missing file, or a value of the wrong kind, leaves the look of a new install.
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if not FileAccess.file_exists(SETTINGS_PATH) or config.load(SETTINGS_PATH) != OK:
 		return
-	enabled = config.get_value(SECTION, "enabled", false) == true
+	enabled = config.get_value(SECTION, "enabled", true) == true
 	for value in ScreenLook.VALUES:
 		var number: Variant = config.get_value(SECTION, value, look.get(value))
 		if number is float or number is int:

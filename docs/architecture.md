@@ -431,7 +431,11 @@ The `WorldFilter` autoload (`src/autoload/world_filter.gd`, shader in `src/scene
 smeared, pixelated look over the 3D view of every scene; no scene needs to know about it. Its canvas layer is -1, so
 everything on a `Control` or a `CanvasLayer` of 0 or more stays sharp. Every `Label3D` is drawn again on top by a second
 camera while the filter is on; other things in the 3D world are smeared. The numbers are a `ScreenLook`, kept in the
-section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L.
+section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L. In a new
+install it is on, with the preset `WorldFilter.DEFAULT_PRESET`.
+
+Colors come from one `Palette` (`data/visuals/palette.tres`): `Palette.shared().fire` in code, `Palette.color(name)` for a name kept
+in data. They are the colors before the filter. Scenes move over to it with M27-T2 to M27-T9.
 
 ### 7.6 Which files belong to which task
 
