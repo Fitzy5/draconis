@@ -157,14 +157,14 @@ func ready_unit() -> StackState:
 	return view.state.get_active_stack()
 
 
-## A left click at a screen position: on a unit's capsule it means that unit (unless it is the active one,
-## whose own capsule may hide a tile it can step to), otherwise the ground under the mouse.
+## A left click at a screen position: on an enemy's capsule it means that enemy, otherwise the ground under the mouse.
+## The active unit and its friends may stand in front of a tile it can step to, and that tile is already marked there.
 func click_screen(screen_position: Vector2) -> bool:
 	var unit := ready_unit()
 	if unit == null:
 		return false
 	var unit_id := view.unit_at(screen_position)
-	if unit_id != BattleGridView.NO_UNIT and unit_id != unit.unit_id:
+	if unit_id != BattleGridView.NO_UNIT and view.state.stacks[unit_id].side != unit.side:
 		return click_unit(unit_id)
 	var point: Variant = view.ground_point(screen_position)
 	return point != null and click_point(point)

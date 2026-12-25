@@ -381,10 +381,19 @@ func _show_shot(unit_id: int, screen_position: Vector2) -> void:
 	shot_label.position = screen_position + Vector2(18, 10)
 
 
-## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT.
+## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT. A smaller unit whose own tiles are under
+## the mouse comes before a big one in front of it: behind a hydra it could not be pointed at anywhere else.
 func unit_at(screen_position: Vector2) -> int:
-	return grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
+	var unit_id := grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
 		camera.project_ray_normal(screen_position))
+	var point: Variant = ground_point(screen_position)
+	if unit_id == BattleGridView.NO_UNIT or point == null:
+		return unit_id
+	var behind := state.get_stack_at(BattleGridView.world_to_tile(point))
+	if behind != null and behind.type.size < state.stacks[unit_id].type.size \
+			and grid_view.unit_nodes.has(behind.unit_id): # not a new half that has not appeared yet
+		return behind.unit_id
+	return unit_id
 
 
 ## The point of the floor under a screen position (Vector3), or null when it is off the grid.

@@ -199,6 +199,7 @@ func _drop_panels() -> void:
 ## Shows what the player has to read or choose next, one panel at a time: the reward of the battle just won, then the
 ## level-up choices, then the story moments that are due. Each panel calls this again when it closes. It waits for the
 ## scene that is being opened, so the panel comes up over it (and the dungeon does not take the mouse back).
+## The victory screen gets none.
 func show_next_panel() -> void:
 	var scene := SceneRouter.current if is_instance_valid(SceneRouter.current) else null
 	if scene != null and not scene.is_node_ready():
@@ -206,6 +207,8 @@ func show_next_panel() -> void:
 		return
 	if game == null or is_fighting() or game.is_defeated() or StoryMenu.is_open() or LevelUpMenu.is_open():
 		return
+	if game.progress.won and not (scene is OverworldView or scene is DungeonView):
+		return # nothing covers the victory screen; a level-up choice waits in the save
 	if _reward != null:
 		var loot := _reward
 		_reward = null
