@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"soothe"
 display_name = "Soothe"
-description = "Heal an ally for 10 HP, plus 4 per Spell Power."
+description = "Heal an ally for 10 HP, plus 4 per Ability Power."
 cost = 1
 rarity = &"common"
 effect = &"heal"

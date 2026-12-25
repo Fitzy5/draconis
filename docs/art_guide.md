@@ -139,7 +139,7 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 - **Walls and rocks:** 32x32 in pale gray, edges meet; the game multiplies them with the color of the wall or rock.
 - **Colors of the dungeon pieces:** the models take each part's color from one of 8x4 fields of this sheet, so keep the fields where they are.
 - **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
-- **Card picture:** the top left corner is covered by the energy cost in battle (12x12 of your pixels). A card without a picture
+- **Card picture:** the top left corner is covered by the mana cost in battle (12x12 of your pixels). A card without a picture
   shows the sign of what it does: `fire`, `lightning`, `arrows`, `heal`, `attack_up`, `attack_down`, `defense_up`,
   `defense_down`, `haste`, `slow`, `draw`, or `spell` for any other. Signs have the same size.
 - **Icon:** the names are the files in `art/ui/icons/`. Gold (`menu_accent`) with a darker gold for the shadow side.

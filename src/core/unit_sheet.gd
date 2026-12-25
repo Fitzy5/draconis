@@ -82,11 +82,11 @@ static func passive_lines(type: UnitTypeData) -> PackedStringArray:
 
 
 ## The spells of an enemy commander with what they do at its MAG, one text each:
-## "Fire Bolt (2 casts): Deal 26 fire damage to one of your units." In battle, "(1 of 2 casts left)".
+## "Fire Bolt (2 uses): Deal 26 fire damage to one of your units." In battle, "(1 of 2 uses left)".
 static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bool) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
-		var casts := "%d cast%s" % [spell.uses_per_battle, "" if spell.uses_per_battle == 1 else "s"]
+		var casts := "%d use%s" % [spell.uses_per_battle, "" if spell.uses_per_battle == 1 else "s"]
 		if in_battle:
 			casts = "%d of %s left" % [commander.get_uses_left(spell.id), casts]
 		var amount := absi(BattleCards.ability_amount(spell, commander, rules))
@@ -113,7 +113,7 @@ static func commander_brief(commander: StackState) -> String:
 	var spells: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
 		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
-	return "Passives: %s\nSpells left: %s" % [", ".join(passives), ", ".join(spells)]
+	return "Passives: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
 
 
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
@@ -155,10 +155,10 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
 		result.append(_row("Magic", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
-		result.append(_row("Spell power", str(type.mag)))
+		result.append(_row("Ability power", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_COMMANDER and battle.commander != null:
 		result.append(_row("Level", str(battle.commander.level)))
-		result.append(_row("Spell power", str(battle.commander.get_spell_power())))
+		result.append(_row("Ability power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
 	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))

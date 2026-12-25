@@ -10,7 +10,7 @@ var type: UnitTypeData ## Base stat block (kind commander). hp is the level-1 ma
 var level: int = 1
 var xp: int = 0 ## Total XP earned; HeroProgression compares it with the level thresholds.
 var spell_power: int = 0 ## SP earned by levels: scales commander card damage and healing. Read get_spell_power().
-var knowledge: int = 0 ## KN earned by levels: raises the energy in battle. Read get_knowledge().
+var knowledge: int = 0 ## KN earned by levels: raises the mana in battle. Read get_knowledge().
 var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after a defeat.
 ## Level-up offers not picked yet, oldest first, each an Array[StringName] of card and ability ids (4e). One per level,
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
@@ -78,15 +78,15 @@ func get_hand_size(rules: RulesConfig) -> int:
 	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
 
 
-## The most energy the commander can save up in a battle (4b.4.4): energy_base + floor(KN / energy_per_knowledge).
-func get_max_energy(rules: RulesConfig) -> int:
-	return rules.energy_base + _knowledge_energy(rules)
+## The most mana the commander can save up in a battle (4b.4.4): mana_base + floor(KN / mana_per_knowledge).
+func get_max_mana(rules: RulesConfig) -> int:
+	return rules.mana_base + _knowledge_mana(rules)
 
 
-## Energy a battle starts with, before the first commander turn adds energy_per_turn: floor(KN / energy_per_knowledge), plus
-## passives (Deep Focus), at most get_max_energy().
-func get_start_energy(rules: RulesConfig) -> int:
-	return mini(_knowledge_energy(rules) + get_passive_bonus(Ids.PASSIVE_START_ENERGY), get_max_energy(rules))
+## Mana a battle starts with, before the first commander turn adds mana_per_turn: floor(KN / mana_per_knowledge), plus
+## passives (Deep Focus), at most get_max_mana().
+func get_start_mana(rules: RulesConfig) -> int:
+	return mini(_knowledge_mana(rules) + get_passive_bonus(Ids.PASSIVE_START_MANA), get_max_mana(rules))
 
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
@@ -94,7 +94,7 @@ func get_spell_power() -> int:
 	return spell_power + gear.get_commander_bonus(Ids.STAT_SPELL_POWER)
 
 
-## KN with gear: what energy, previews and the HUD use. `knowledge` stays the value earned by levels.
+## KN with gear: what mana, previews and the HUD use. `knowledge` stays the value earned by levels.
 func get_knowledge() -> int:
 	return knowledge + gear.get_commander_bonus(Ids.STAT_KNOWLEDGE)
 
@@ -140,5 +140,5 @@ func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
 	return stack
 
 
-func _knowledge_energy(rules: RulesConfig) -> int:
-	return floori(float(get_knowledge()) / rules.energy_per_knowledge)
+func _knowledge_mana(rules: RulesConfig) -> int:
+	return floori(float(get_knowledge()) / rules.mana_per_knowledge)

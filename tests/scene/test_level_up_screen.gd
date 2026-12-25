@@ -122,7 +122,7 @@ func test_two_levels_are_picked_one_after_the_other() -> void:
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_true(LevelUpMenu.is_open())
 	assert_eq(_screen().title, "Level 3!")
-	assert_eq(_screen().gains_label.text, "+20 HP, +1 Spell Power. Pick one:")
+	assert_eq(_screen().gains_label.text, "+20 HP, +1 Ability Power. Pick one:")
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_false(LevelUpMenu.is_open())
 

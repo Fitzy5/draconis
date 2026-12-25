@@ -133,7 +133,7 @@ func _snapshot() -> Dictionary:
 		"active": _state.active_unit_id, "cycle": _state.cycle, "log": var_to_str(_state.event_log),
 		"rng": _state.rng.get_state(), "units": rows,
 		"deck": [_state.deck.draw_pile.duplicate(), _state.deck.hand.duplicate(),
-			_state.deck.discard_pile.duplicate(), _state.deck.energy],
+			_state.deck.discard_pile.duplicate(), _state.deck.mana],
 	}
 
 
@@ -166,7 +166,7 @@ func test_overworld_only_cards_are_greyed_out_and_cannot_be_played_in_a_dungeon_
 	await _open(Ids.ARENA_DUNGEON)
 	await _turn_of(&"commander")
 	assert_eq(_state.deck.hand.size(), DECK.size(), "the whole test deck is in hand")
-	assert_gte(_state.deck.energy, 3, "full energy, so cost is not the reason")
+	assert_gte(_state.deck.mana, 3, "full mana, so cost is not the reason")
 	for card_id in OVERWORLD_ONLY_CARDS:
 		for instance_id in _cards_in_hand(card_id):
 			var button := _view.battle_hand.get_card_button(instance_id)

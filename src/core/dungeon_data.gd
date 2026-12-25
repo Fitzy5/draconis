@@ -495,7 +495,7 @@ func _read_boss(value: Variant, encounter: Dictionary) -> void:
 		return
 	if not chest.is_empty():
 		if typeof(value) != TYPE_BOOL or not value:
-			errors.append("encounter '%s': 'boss' must be true, the spell is in the chest" % encounter["id"])
+			errors.append("encounter '%s': 'boss' must be true, the ability card is in the chest" % encounter["id"])
 			return
 		encounter["boss"] = {}
 		return

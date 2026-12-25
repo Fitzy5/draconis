@@ -84,7 +84,7 @@ func _add_card(card_id: StringName) -> void:
 	var card := game.commander.skills.improve_card(content.cards.get_by_id(card_id) as CardData)
 	var face := CardFace.create(card, card.display_name)
 	face.name = "Card_%s" % card_id
-	face.add_note("Rarity", "%s spell" % String(card.rarity).capitalize())
+	face.add_note("Rarity", "%s ability card" % String(card.rarity).capitalize())
 	face.add_text(card.description).custom_minimum_size.x = TEXT_WIDTH
 	finds.add_child(face)
 

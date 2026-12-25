@@ -79,7 +79,7 @@ func test_army_sizes_survive_a_save() -> void:
 	DirAccess.remove_absolute(SaveSystem.slot_path(1, dir))
 
 
-## A commander as a run has it at this level: with its Spell Power, its Knowledge and an ability from every offer that has
+## A commander as a run has it at this level: with its Ability Power, its Knowledge and an ability from every offer that has
 ## one, since the level alone adds no power.
 func _reach_level(level: int) -> void:
 	HeroProgression.add_xp(_game.commander, HeroProgression.xp_for_level(level, _content.rules), _content.cards, _game.rng,
