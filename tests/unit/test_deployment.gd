@@ -116,14 +116,15 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
 			assert_true(entry.has("army"), "every group on the map is sized")
-			groups.append(entry)
+			assert_lt(_ratio(entry, Ids.ARENA_OVERWORLD), 0.9, "%s is winnable" % [entry["army"]])
+			if entry.has("guard"):
+				groups.append(entry)
 	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return _road_to(a) < _road_to(b))
 	assert_eq(groups.size(), 7)
 	var last := 0.0
 	for group in groups:
 		var ratio := _ratio(group, Ids.ARENA_OVERWORLD)
-		assert_lt(ratio, 0.9, "%s is winnable" % [group["army"]])
 		if group["guard"] == "g2":
 			assert_almost_eq(ratio, last, 0.05, "the forest (g2) is about as hard as the marsh (g3)")
 			continue
