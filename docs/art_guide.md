@@ -11,7 +11,9 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 | Prop, tree, rock, building | same name as the old file in `art/models/` | today |
 | Portrait | `art/portraits/<unit id>.png` | today; sharp pixels after M27-T7 |
 | Sound, music | same name as the old file in `audio/` | today |
-| Ground texture | `art/textures/ground_<place>.png` | after M27-T8 |
+| Ground texture | `art/textures/ground_<place>.png` | today; battlefields and dungeon floors |
+| Walls and rocks of battlefields and dungeons | `art/textures/wall_blocks.png`, `wall_rock.png` | today |
+| Colors of the dungeon pieces | `art/textures/dungeon_crypt.png`, `dungeon_mine.png` | today |
 | Card picture | `art/cards/<card id>.png` | after M27-T7 |
 | Icon | `art/ui/icons/<name>.png` | after M27-T7 (today they are `.svg`) |
 | Menu frames | `art/ui/frames.png` | after M27-T6 |
@@ -129,7 +131,13 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 | Menu frames | 24x24 each, in one row | 200% | 48x48 each | yes |
 
 - **Ground texture:** two or three close colors in patches of 3 pixels or more. Places: `green_fields`, `old_forest`, `river_marsh`,
-  `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`.
+  `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`. `old_crypt` and `ember_mine` are also the floors you walk on in
+  the dungeons. Keep the colors of one picture close in brightness, or the filter turns the field into streaks. If your picture is much
+  lighter or darker than the old one, change `ground_shade` and `field_light` in `src/scenes/combat/arena_<place>.tscn`.
+- **Walls and rocks:** 32x32 in pale gray, edges meet; the game multiplies them with the color of the wall or rock.
+- **Colors of the dungeon pieces:** the models take each part's color from one of 8x4 fields of this sheet, so keep the fields where they are.
+- `python3 tools/make_ground_textures.py <name>` makes the first version of one of these pictures again in the palette's colors. Without a name
+  it makes all of them, over yours as well.
 - **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
 - **Menu frames:** the outer 8 pixels of a frame are its border and corners and keep their size; the middle is stretched, so
   leave it plain. Order from the left: panel, row, card, button, button under the mouse, button pressed, button

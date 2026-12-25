@@ -19,7 +19,8 @@ signal exit_reached
 ## The player walked into an encounter and the transition has finished: time to open the battle.
 signal encounter_started(encounter_id: StringName)
 
-const EXIT_COLOR := Color(0.55, 1.0, 0.6)
+const ROOM_LIGHT := 3.0 ## Strong enough that the dark filter leaves the floor between the torches in sight.
+const TORCH_LIGHT := 8.0
 const FLOOR_THICKNESS := 0.5
 const STEP_SOUND_EVERY := 2.0 ## Metres walked from one step sound to the next.
 const CORRIDOR_TORCH_EVERY := 4 ## One corridor cell in this many has a torch.
@@ -190,7 +191,7 @@ func _build_floor_and_ceiling() -> void:
 	var floor_body := _static_box("Floor", size)
 	floor_body.position = middle
 	_add_built(floor_body)
-	var ceiling := _box_mesh(size, DungeonLook.theme(layout.id)["ceiling"])
+	var ceiling := _box_mesh(size, Palette.color(DungeonLook.theme(layout.id)["ceiling"]))
 	ceiling.name = "Ceiling"
 	ceiling.position = Vector3(middle.x, layout.wall_height + FLOOR_THICKNESS / 2.0, middle.z)
 	_add_built(ceiling)
@@ -224,13 +225,13 @@ func _build_exits() -> void:
 		var inward := -Vector3(side.x, 0.0, side.y)
 		var label := Label3D.new()
 		label.text = "Exit"
-		label.modulate = EXIT_COLOR
+		label.modulate = Palette.shared().allowed
 		label.pixel_size = 0.006
 		label.position = door.position + inward * 0.5 + Vector3(0.0, layout.wall_height - 0.55, 0.0)
 		label.rotation.y = door.rotation.y
 		exit.add_child(label)
 		var light := OmniLight3D.new()
-		light.light_color = EXIT_COLOR
+		light.light_color = Palette.shared().allowed
 		light.light_energy = 0.8
 		light.omni_range = layout.cell_size
 		light.position = door.position + inward * 1.0 + Vector3(0.0, 2.0, 0.0)
@@ -270,9 +271,9 @@ func _build_lights() -> void:
 	for room in layout.rooms:
 		var rect: Rect2i = room["rect"]
 		var light := OmniLight3D.new()
-		light.light_color = look["light"]
+		light.light_color = Palette.color(look["light"])
 		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
-		light.light_energy = 0.9
+		light.light_energy = ROOM_LIGHT
 		light.shadow_enabled = true
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 		light.position = Vector3(centre.x, layout.wall_height - 0.4, centre.y)
@@ -305,29 +306,22 @@ func _build_room_torches(root: Node3D, rect: Rect2i) -> void:
 
 
 func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
-	var color: Color = DungeonLook.theme(layout.id)["torch"]
+	var look := DungeonLook.theme(layout.id)
+	var color := Palette.color(look["torch"])
 	var inward := -Vector3(side.x, 0.0, side.y)
-	var torch := DungeonLook.piece("torch_mounted", 0.8)
+	var torch := DungeonLook.piece(look, "torch_mounted", 0.8)
 	torch.position = layout.cell_to_world(cell) - inward * (layout.cell_size * 0.5 - 0.05) \
 			+ Vector3(0.0, layout.wall_height * 0.55, 0.0)
 	torch.rotation.y = DungeonLook.yaw_from_wall(side)
 	root.add_child(torch)
 	var flame_at := torch.position + inward * 0.38 + Vector3(0.0, 0.62, 0.0)
-	var fire := SphereMesh.new()
-	fire.radius = 0.09
-	fire.height = 0.28
-	fire.radial_segments = 6
-	fire.rings = 3
-	var flame := MeshInstance3D.new()
-	flame.mesh = fire
-	flame.material_override = _material(color)
-	(flame.material_override as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var flame := PlaceMaterials.flame(color)
 	flame.position = flame_at
 	root.add_child(flame)
 	Audio.attach_loop(&"torch_loop", flame)
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 4.5
+	light.light_energy = TORCH_LIGHT
 	light.omni_range = layout.cell_size * 2.2
 	light.position = flame_at + inward * 0.2
 	root.add_child(light)
@@ -358,12 +352,5 @@ func _box_mesh(size: Vector3, color: Color) -> MeshInstance3D:
 	mesh.size = size
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
-	instance.material_override = _material(color)
+	instance.material_override = PrimitiveModels.matte(color)
 	return instance
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	return material
