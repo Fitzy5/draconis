@@ -9,11 +9,12 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 |---|---|---|
 | Unit model and its clips | `art/models/units/<unit id>.glb` | today, see "Units" |
 | Prop, tree, rock, building | same name as the old file in `art/models/` | today |
-| Portrait | `art/portraits/<unit id>.png` | today; sharp pixels after M27-T7 |
+| Portrait | `art/portraits/<unit id>.png` | today |
 | Sound, music | same name as the old file in `audio/` | today |
 | Ground texture | `art/textures/ground_<place>.png` | after M27-T8 |
-| Card picture | `art/cards/<card id>.png` | after M27-T7 |
-| Icon | `art/ui/icons/<name>.png` | after M27-T7 (today they are `.svg`) |
+| Card picture | `art/cards/<card id>.png` | today: add the file, there are none yet |
+| Sign of a card without a picture | `art/cards/signs/<kind>.png` | today |
+| Icon | `art/ui/icons/<name>.png` | today |
 | Menu frames | `art/ui/frames.png` | today |
 | Slider handle, tick boxes | `art/ui/slider.png`, `check_on.png`, `check_off.png` | today, 16x16 |
 | Font | `art/fonts/menu.ttf`, `menu_bold.ttf` | today |
@@ -124,7 +125,7 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 | Art | Draw at | Resize | File is | See-through |
 |---|---|---|---|---|
 | Ground texture | 32x32, edges meet on all sides | 100% | 32x32, covers one tile | no |
-| Card picture | 64x40 | 100% | 64x40, shown at double size | no |
+| Card picture | 64x40 | 100% | 64x40, shown at 1x in lists, 2x in battle, 3x at a level-up | no |
 | Portrait | 32x32 | 800% | 256x256 (a test checks this) | no |
 | Icon | 16x16, 1 pixel free around it | 100% | 16x16 | yes |
 | Menu frames | 24x24 each, in one row | 200% | 48x48 each | yes |
@@ -132,6 +133,12 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 - **Ground texture:** two or three close colors in patches of 3 pixels or more. Places: `green_fields`, `old_forest`, `river_marsh`,
   `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`.
 - **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
+- **Card picture:** the top left corner is covered by the energy cost in battle (12x12 of your pixels). A card without a picture
+  shows the sign of what it does: `fire`, `lightning`, `arrows`, `heal`, `attack_up`, `attack_down`, `defense_up`,
+  `defense_down`, `haste`, `slow`, `draw`, or `spell` for any other. Signs have the same size.
+- **Icon:** the names are the files in `art/ui/icons/`. Gold (`menu_accent`) with a darker gold for the shadow side.
+- The pictures that are there now were drawn by `tools/make_portraits.py` and `tools/make_pictures.py`. The scripts never
+  replace a file that exists, unless run with `--force`.
 - **Menu frames:** the outer 8 pixels of a frame are its border and corners and keep their size; the middle is stretched, so
   leave it plain. Order from the left: panel, row, card, button, button under the mouse, button pressed, button
   switched off, focus, tooltip, turn of the player, turn of the enemy. The frame of a pressed button is also that of the

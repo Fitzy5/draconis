@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://src/scenes/ui/save_load_menu.gd" id="script"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/back.svg" id="back"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/back.png" id="back"]
 
 [node name="SaveLoadMenu" instance=ExtResource("panel")]
 custom_minimum_size = Vector2(460, 0)

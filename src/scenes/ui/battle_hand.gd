@@ -1,6 +1,6 @@
 class_name BattleHand
 extends Control
-## The commander's hand in a battle (M11-T4): a slim fan of cards showing cost and name (M20-T4). The card under
+## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7). The card under
 ## the mouse, or the one being aimed, lifts and grows to show its text. EnergyPanel shows the energy.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
@@ -10,11 +10,13 @@ extends Control
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
 ## It only calls BattleState's queries and play_card().
 
-const CARD_SIZE := Vector2(128, 84)
-const LIFTED_HEIGHT := 200.0 ## A lifted card grows upwards to fit its text.
+const CARD_SIZE := Vector2(144, 116)
+const TEXT_LEFT := 12.0 ## Beside the gold strip.
+const PADDING := 4.0
+const LIFTED_HEIGHT := 260.0 ## A lifted card grows upwards at least to this, and more to fit a long text.
 const FAN_WIDTH := 720.0 ## More cards overlap to stay within this.
 const CARD_GAP := 4.0
-const FAN_DEGREES := 3.0 ## Tilt between neighbours.
+const FAN_DEGREES := 0.0 ## Tilt between neighbours. Pixel pictures and letters break up when tilted.
 const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
 const LIFT := 8.0
 const GREYED_MODULATE := Color(0.55, 0.55, 0.55, 0.95)
@@ -272,7 +274,7 @@ func _layout() -> void:
 		var instance_id: int = card.get_meta("instance_id")
 		var lifted := instance_id == _lifted or instance_id == selected
 		var from_middle := i - (count - 1) * 0.5
-		var height := LIFTED_HEIGHT if lifted else CARD_SIZE.y
+		var height := _lifted_height(card) if lifted else CARD_SIZE.y
 		card.size = Vector2(CARD_SIZE.x, height)
 		card.position = Vector2((size.x - width) * 0.5 + i * step,
 			size.y - height - (LIFT if lifted else maxf(0.0, LIFT - from_middle * from_middle * FAN_DROP)))
@@ -280,6 +282,13 @@ func _layout() -> void:
 		card.rotation_degrees = 0.0 if lifted else from_middle * FAN_DEGREES
 		card.z_index = 1 if lifted else 0
 		(card.get_node("Rows/Text") as Label).visible = lifted
+
+
+func _lifted_height(card: Button) -> float:
+	var text := card.get_node("Rows/Text") as Label
+	var text_size := text.get_theme_font("font").get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT,
+		CARD_SIZE.x - TEXT_LEFT - PADDING, text.get_theme_font_size("font_size"))
+	return maxf(LIFTED_HEIGHT, CARD_SIZE.y + text_size.y + PADDING)
 
 
 func _deal() -> void:
@@ -319,13 +328,26 @@ func _make_card(instance_id: int) -> Button:
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	rows.offset_left = 12.0 # beside the gold strip
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(PADDING))
+	rows.offset_left = TEXT_LEFT
 	if not reason.is_empty():
 		rows.modulate = GREYED_MODULATE
 	button.add_child(rows)
 	rows.add_theme_constant_override("separation", 0)
-	rows.add_child(_label("Cost", str(card.cost), &"CardCost"))
+	var picture := CardArt.picture(card, 2)
+	rows.add_child(picture)
+	# The cost sits on the corner of the picture.
+	var badge := ColorRect.new()
+	badge.name = "Badge"
+	badge.color = Palette.shared().menu_back
+	badge.size = Vector2(24, 24)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.add_child(badge)
+	var cost := _label("Cost", str(card.cost), &"CardCost")
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	badge.add_child(cost)
 	var name_label := _label("Name", card.display_name)
 	name_label.clip_text = true
 	rows.add_child(name_label)

@@ -97,7 +97,7 @@ portrait = "res://art/portraits/knight.png"
 
 Portraits are 256x256 PNGs in `art/portraits/`, named after the id, and always read through
 `Portraits.load_for(definition.portrait)`, which falls back to `generic.png`. The placeholders come from
-`python3 tools/make_portraits.py` (needs Pillow). It never overwrites a file that exists, so real art can
+`python3 tools/make_portraits.py` (needs Pillow), drawn at 32x32 and enlarged. It never overwrites a file that exists, so real art can
 replace any PNG; `--force` redraws them all. A new unit file needs a `portrait` line and a run of the script.
 
 `split` (the Wolf) is a passive: the first time the stack loses HP and survives, it becomes two stacks with

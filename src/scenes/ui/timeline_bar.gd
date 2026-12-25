@@ -9,7 +9,7 @@ signal unit_hovered(unit_id: int) ## The mouse is on a chip; NO_UNIT when it lea
 signal unit_clicked(unit_id: int)
 
 const TURNS := 12
-const CHIP := Vector2(54, 54)
+const CHIP := Vector2(70, 70) ## The portrait at 64x64 in its frame.
 const GAP := 4.0
 const MARK_HEIGHT := 26.0
 const SLIDE_SECONDS := 0.35
