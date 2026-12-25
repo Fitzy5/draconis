@@ -23,8 +23,8 @@
   "chest": {"cell": [22, 6], "card": "slow"},
   "shortcut": {"cell": [19, 7]},
   "encounters": [
-    {"id": "boardwalk_cultists", "cell": [12, 9], "enemies": ["skirmisher", "cultist"], "army": {"cultist": 45, "skirmisher": 25}, "radius": 1.6, "round": [[4, 9], [4, 8], [12, 8]]},
-    {"id": "reed_house_shamans", "cell": [12, 5], "enemies": ["storm_shaman", "cultist", "cultist"], "army": {"storm_shaman": 17, "cultist": 52}, "radius": 1.6}
+    {"id": "boardwalk_cultists", "cell": [12, 9], "enemies": ["skirmisher", "cultist"], "army": {"cultist": 50, "skirmisher": 28}, "radius": 1.6, "round": [[4, 9], [4, 8], [12, 8]]},
+    {"id": "reed_house_shamans", "cell": [12, 5], "enemies": ["storm_shaman", "cultist", "cultist"], "army": {"storm_shaman": 19, "cultist": 57}, "radius": 1.6}
   ],
   "rows": [
     "#########################",

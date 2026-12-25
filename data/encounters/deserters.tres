@@ -11,6 +11,6 @@ closing_text = "They swore an oath to Leo's father, and now they kneel to Leo. H
 stars = 3
 army = Dictionary[StringName, int]({
 &"hydra": 2,
-&"skeleton": 94,
-&"battle_mage": 33
+&"skeleton": 103,
+&"battle_mage": 36
 })

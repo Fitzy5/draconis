@@ -10,8 +10,8 @@ text = "A shaman stands alone between the old stones. The cultists around them w
 closing_text = "The storm moves on. \"The old lords taxed our boats,\" says Oru. \"The new ones burn them. What will the next ones do?\" \"Ask first,\" says Leo."
 stars = 2
 army = Dictionary[StringName, int]({
-&"cultist": 60,
-&"skeleton": 31
+&"cultist": 66,
+&"skeleton": 34
 })
 champions = Array[StringName]([&"shaman"])
 faction = &"marsh_people"

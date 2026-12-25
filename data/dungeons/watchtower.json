@@ -23,8 +23,8 @@
   "chest": {"cell": [8, 8], "card": "rally"},
   "shortcut": {"cell": [8, 11]},
   "encounters": [
-    {"id": "bow_floor_deserters", "cell": [7, 2], "enemies": ["bowman", "swordsman", "bowman"], "army": {"swordsman": 26, "bowman": 23}, "radius": 1.6, "round": [[13, 2]]},
-    {"id": "armory_mages", "cell": [14, 7], "enemies": ["battle_mage", "swordsman"], "army": {"battle_mage": 15, "swordsman": 28}, "radius": 1.6}
+    {"id": "bow_floor_deserters", "cell": [7, 2], "enemies": ["bowman", "swordsman", "bowman"], "army": {"swordsman": 29, "bowman": 25}, "radius": 1.6, "round": [[13, 2]]},
+    {"id": "armory_mages", "cell": [14, 7], "enemies": ["battle_mage", "swordsman"], "army": {"battle_mage": 17, "swordsman": 31}, "radius": 1.6}
   ],
   "rows": [
     "#################",
