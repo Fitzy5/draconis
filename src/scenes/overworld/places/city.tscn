@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+[ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="31_fire"]
 [ext_resource type="PackedScene" path="res://art/models/buildings/wall_straight.gltf" id="1"]
 [ext_resource type="PackedScene" path="res://art/models/buildings/building_tower_A_red.gltf" id="2"]
 [ext_resource type="PackedScene" path="res://art/models/buildings/wall_straight_gate.gltf" id="3"]
@@ -15,16 +17,16 @@
 [ext_resource type="PackedScene" path="res://art/models/dungeon/banner_patternA_red.gltf" id="13"]
 
 [sub_resource type="StandardMaterial3D" id="paving"]
-albedo_color = Color(0.6, 0.53, 0.45, 1)
-roughness = 1.0
+script = ExtResource("30_palette")
+color_name = &"ground_castle"
 
 [sub_resource type="StandardMaterial3D" id="street"]
-albedo_color = Color(0.78, 0.66, 0.5, 1)
-roughness = 1.0
+script = ExtResource("30_palette")
+color_name = &"road"
 
 [sub_resource type="StandardMaterial3D" id="stone"]
-albedo_color = Color(0.45, 0.42, 0.42, 1)
-roughness = 1.0
+script = ExtResource("30_palette")
+color_name = &"stone"
 
 [sub_resource type="CylinderMesh" id="ground"]
 material = SubResource("paving")
@@ -214,3 +216,15 @@ transform = Transform3D(0.1472, 0, 0.085, 0, 0.17, 0, -0.085, 0, 0.1472, 0.7004,
 
 [node name="Banner4" parent="." instance=ExtResource("13")]
 transform = Transform3D(0.1472, 0, 0.085, 0, 0.17, 0, -0.085, 0, 0.1472, 1.7396, 0.6, 1.8131)
+
+[node name="GateFire" type="OmniLight3D" parent="."]
+position = Vector3(-1.9, 0.8, 2.7)
+script = ExtResource("31_fire")
+light_energy = 6.0
+omni_range = 4.5
+
+[node name="SquareFire" type="OmniLight3D" parent="."]
+position = Vector3(0.4, 1.5, 0.5)
+script = ExtResource("31_fire")
+light_energy = 6.0
+omni_range = 4.5

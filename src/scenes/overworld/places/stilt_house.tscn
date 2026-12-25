@@ -1,28 +1,34 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
 [sub_resource type="StandardMaterial3D" id="m1"]
-albedo_color = Color(0.5, 0.33, 0.19, 1)
+script = ExtResource("30_palette")
+color_name = &"wood"
 
 [sub_resource type="BoxMesh" id="g1"]
 material = SubResource("m1")
 size = Vector3(0.8, 0.05, 0.75)
 
 [sub_resource type="StandardMaterial3D" id="m2"]
-albedo_color = Color(0.62, 0.46, 0.28, 1)
+script = ExtResource("30_palette")
+color_name = &"wood"
 
 [sub_resource type="BoxMesh" id="g2"]
 material = SubResource("m2")
 size = Vector3(0.55, 0.36, 0.46)
 
 [sub_resource type="StandardMaterial3D" id="m3"]
-albedo_color = Color(0.33, 0.21, 0.13, 1)
+script = ExtResource("30_palette")
+color_name = &"bark"
 
 [sub_resource type="BoxMesh" id="g3"]
 material = SubResource("m3")
 size = Vector3(0.13, 0.24, 0.02)
 
 [sub_resource type="StandardMaterial3D" id="m4"]
-albedo_color = Color(0.72, 0.58, 0.3, 1)
+script = ExtResource("30_palette")
+color_name = &"straw"
 
 [sub_resource type="BoxMesh" id="g4"]
 material = SubResource("m4")
