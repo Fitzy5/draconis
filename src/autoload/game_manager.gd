@@ -157,7 +157,7 @@ func start_dungeon_battle(encounter_id: StringName) -> DeploymentView:
 	if encounter.is_empty() or game.dungeon == null or game.dungeon.is_encounter_defeated(encounter_id):
 		push_error("GameManager.start_dungeon_battle: no undefeated encounter '%s' here" % encounter_id)
 		return null
-	return _open_deployment(encounter_id, EnemyArmy.ids_from(encounter))
+	return _open_deployment(encounter_id, game.dungeon.get_army(encounter))
 
 
 func _open_deployment(source_id: Variant, enemy_ids: Array[StringName]) -> DeploymentView:
@@ -493,6 +493,22 @@ func _connect_dungeon(view: DungeonView) -> void:
 		if start_dungeon_battle(encounter_id) == null and is_instance_valid(view):
 			view.cancel_encounter(), CONNECT_ONE_SHOT)
 	view.chest_opened.connect(open_chest)
+	view.strike_landed.connect(func(encounter_id: StringName) -> void: strike_dungeon_group(view, encounter_id))
+
+
+## Called when the player's sword hits a group in a dungeon: takes its losses (GameState.strike_dungeon_group) and shows
+## them. When nobody is left the victory is already in the game, so its message and reward are shown.
+func strike_dungeon_group(view: DungeonView, encounter_id: StringName) -> void:
+	if game == null or is_fighting():
+		return
+	var result := game.strike_dungeon_group(encounter_id, dungeon_layout, get_content())
+	for event in result.events:
+		if event["type"] == OverworldState.EVENT_GROUP_STRUCK:
+			view.show_strike(event)
+		else:
+			_reward = event["loot"]
+			view.show_message(describe_loot(_reward))
+			show_next_panel()
 
 
 ## Called when the player opens the chest of a dungeon: the spell in it is added to the collection and shown. Returns null

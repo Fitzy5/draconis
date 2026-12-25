@@ -309,7 +309,7 @@ Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red
 ### 7.3 What each task fills in
 
 **M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards and castle;
-how its passes work is in `data/README.md` ("The road map"). Until M17 fills them in, stopping on the castle does
+how its passes work is in `data/README.md` ("The big map"). Until M17 fills them in, stopping on the castle does
 nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
 
 **M17-T1 (castle, dungeon rewards, winning), done:**
@@ -483,6 +483,10 @@ all of it is in play. Formats are in `data/README.md`.
 
 A beaten encounter leaves the map objects, so nothing else records it. Every new field is optional: a save without them loads
 with none found. The save became version 3 in M22-T9.
+
+**M28-T6 (the bigger map), done:** a new game starts on `overworld_03`, written by `tools/make_overworld.py` (`data/README.md`,
+"The big map"). Saves name their map, so older ones go on on `overworld_02`. `OverworldNav` looks at most `MAX_STRAIGHT` units
+ahead when it smooths a path, and gives up on a line as soon as it is too dear.
 
 **M22-T9 (the story on the map), done:** `overworld_02` holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the
 landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone.

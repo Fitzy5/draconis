@@ -1,11 +1,11 @@
 extends GutTest
 # M5-T2: the overworld map file and the camera/view math (all headless).
-#   - data/maps/overworld_02.json is a valid 120x40 map, every object reachable from the party start;
+#   - data/maps/overworld_03.json is a valid 168x56 map, every object reachable from the party start;
 #   - OverworldMapData rejects bad files without crashing and fills an OverworldState;
 #   - OverworldCamera pan, rotate, zoom, bounds, edge scroll and follow behave as specified;
 #   - the overworld scene loads and draws one tile per map tile and one box per object.
 
-const MAP_PATH := "res://data/maps/overworld_02.json"
+const MAP_PATH := "res://data/maps/overworld_03.json"
 const SCENE_PATH := "res://src/scenes/overworld/overworld.tscn"
 
 var _content: Content
@@ -31,11 +31,11 @@ func _scene() -> OverworldView:
 
 # --- map data ---
 
-func test_map_file_is_120_by_40() -> void:
+func test_map_file_is_168_by_56() -> void:
 	var map_data := OverworldMapData.load_file(MAP_PATH)
-	assert_eq(map_data.width, 120)
-	assert_eq(map_data.height, 40)
-	assert_eq(map_data.terrain.size(), 4800)
+	assert_eq(map_data.width, 168)
+	assert_eq(map_data.height, 56)
+	assert_eq(map_data.terrain.size(), 168 * 56)
 
 
 func test_map_uses_every_terrain_and_object_type() -> void:
@@ -147,8 +147,8 @@ func test_pan_moves_along_screen_axes_and_stays_in_bounds() -> void:
 	rig.pan(Vector2(1, 0), 1000.0)
 	assert_true(rig.bounds.has_point(Vector2(rig.position.x, rig.position.z)) or rig.position.x == rig.bounds.end.x
 		or rig.position.z == rig.bounds.end.y or rig.position.x == 0.0 or rig.position.z == 0.0, "clamped")
-	assert_between(rig.position.x, 0.0, 120.0)
-	assert_between(rig.position.z, 0.0, 40.0)
+	assert_between(rig.position.x, 0.0, 168.0)
+	assert_between(rig.position.z, 0.0, 56.0)
 
 
 func test_zoom_is_clamped_and_changes_camera_distance() -> void:

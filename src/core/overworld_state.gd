@@ -242,11 +242,13 @@ func get_object_pos(object_id: int) -> Vector2:
 ##  "path": PackedVector2Array (party_pos first; stopped at the first enemy zone it enters; empty when
 ##  there is no path), "cost": float (the whole path),
 ##  "affordable": PackedVector2Array (the path cut at the last point today's stamina pays for),
-##  "affordable_cost": float, "zone_object_id": the enemy group whose zone stops the path, or -1}.
+##  "affordable_cost": float, "zone_object_id": the enemy group whose zone stops the path, or -1,
+##  "notice_points": PackedVector2Array (where the path enters the notice range of a group, as they stand now)}.
 ## Paths go around every object circle except the clicked object's.
 func preview_path_to(point: Vector2) -> Dictionary:
 	var preview := {"target": point, "object_id": -1, "path": PackedVector2Array(), "cost": 0.0,
-		"affordable": PackedVector2Array(), "affordable_cost": 0.0, "zone_object_id": -1}
+		"affordable": PackedVector2Array(), "affordable_cost": 0.0, "zone_object_id": -1,
+		"notice_points": PackedVector2Array()}
 	if nav == null:
 		push_error("OverworldState.preview_path_to: no map")
 		return preview
@@ -274,6 +276,10 @@ func preview_path_to(point: Vector2) -> Dictionary:
 	preview["path"] = path
 	preview["cost"] = nav.path_cost(path) * _stamina_factor()
 	preview["zone_object_id"] = zone_ids[stop["index"]] if stop["index"] != -1 else -1
+	for object_id in marches:
+		var entry := nav.entry_point(path, marches[object_id].pos, _nav_rules.notice_range[EnemyMarch.MAP])
+		if entry != Vector2.INF and marches[object_id].mode != EnemyMarch.Mode.GOING_HOME: # those notice nothing
+			preview["notice_points"].append(entry)
 	var affordable := nav.cut_path(path, stamina / _stamina_factor())
 	preview["affordable"] = affordable
 	preview["affordable_cost"] = nav.path_cost(affordable) * _stamina_factor()

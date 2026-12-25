@@ -1,11 +1,13 @@
 class_name EncounterTrigger
 extends Area3D
-## Enemies standing in a dungeon (M6-T2): their unit models, turned to watch the player, with their names over
+## Enemies standing in a dungeon (M6-T2): their unit models, looking where the group looks, with their names over
 ## them, a faint red
 ## ring on the floor showing the zone, and an Area3D cylinder of the encounter's radius. When the first-person
 ## player (FpController) enters the zone, `touched` fires once with the encounter id; DungeonView then plays
 ## the transition and GameManager opens the battle. Which encounters exist and which are beaten is data and
 ## DungeonState: this node is built by DungeonView only for encounters that are not defeated.
+## Where the group is and looks comes from its EnemyWatch: follow() shows it. show_losses() lets figures fall as their
+## share of the group dies.
 
 signal touched(encounter_id: StringName)
 
@@ -14,10 +16,14 @@ const ZONE_ALPHA := 0.16
 const MODEL_SCALE := 1.6
 const LARGE_MODEL_SCALE := 2.3 ## For units of size 2.
 const NAMES_HEIGHT := 2.4
+const MAX_WALK_RATE := 2.5 ## The walk clip is not hurried more than this.
+const FALLEN_SECONDS := 2.5 ## How long a fallen figure lies there.
 
 var encounter_id: StringName = &""
 var radius: float = 1.0
 var fired := false
+var _figures: Dictionary[StringName, Array] = {} ## Unit id -> the figures of that kind still standing.
+var _figures_at_first: Dictionary[StringName, int] = {}
 
 
 ## Builds the zone and the enemy figures: one model per id in `enemy_ids`, with `enemy_names` over the group.
@@ -47,17 +53,20 @@ func setup(new_id: StringName, enemy_names: PackedStringArray, zone_radius: floa
 	var ids := enemy_ids.duplicate()
 	ids.resize(enemy_names.size()) # a name without an id gets the plain stand-in figure
 	var count := ids.size()
-	var spread := minf(zone_radius * 0.6, 0.45 * count)
+	var spread := EnemyWatch.figure_spread(count, zone_radius)
 	for i in count:
 		var figure := Node3D.new()
 		figure.name = "Enemy_%d" % i
-		var model := ModelLibrary.unit(StringName(str(ids[i]) if ids[i] != null else ""))
-		var type := GameManager.get_content().units.get_by_id(StringName(str(ids[i]) if ids[i] != null else "")) as UnitTypeData
+		var unit_id := StringName(str(ids[i]) if ids[i] != null else "")
+		var model := ModelLibrary.unit(unit_id)
+		var type := GameManager.get_content().units.get_by_id(unit_id) as UnitTypeData
 		model.scale = Vector3.ONE * (LARGE_MODEL_SCALE if type != null and type.size > 1 else MODEL_SCALE)
 		figure.add_child(model)
 		var angle := PI / 2.0 + TAU * i / count # a pair stands side by side across an east-west corridor
-		figure.position = Vector3(cos(angle), 0.0, sin(angle)) * (spread if count > 1 else 0.0)
+		figure.position = Vector3(cos(angle), 0.0, sin(angle)) * spread
 		add_child(figure)
+		_figures.get_or_add(unit_id, []).append(figure)
+		_figures_at_first[unit_id] = _figures_at_first.get(unit_id, 0) + 1
 	var label := Label3D.new()
 	label.name = "Names"
 	label.text = ", ".join(enemy_names)
@@ -80,15 +89,48 @@ func _ready() -> void:
 			WorldFilter.hide_outline_behind_walls(child)
 
 
-## The figures turn to watch whoever is looking.
-func _process(_delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	for child in get_children():
-		if child is Node3D and child.name.begins_with("Enemy_"):
-			var to := camera.global_position - (child as Node3D).global_position
-			(child as Node3D).rotation.y = atan2(to.x, to.z) # unit models face +z
+## Puts the group where it is now and turns its figures the way it looks. `speed`: metres per second while it walks.
+func follow(watch: EnemyWatch, speed: float) -> void:
+	position = watch.pos
+	for unit_id in _figures:
+		for figure: Node3D in _figures[unit_id]:
+			figure.rotation.y = watch.yaw + PI # unit models face +z
+			var model := figure.get_child(0) as ModelLibrary.UnitModel
+			var clip := UnitLook.CLIP_WALK if watch.is_walking else UnitLook.CLIP_IDLE
+			if model.current != clip and not (model.current == UnitLook.CLIP_HIT and not watch.is_walking):
+				model.play(clip, _walk_rate(unit_id, model.scale.x, speed) if watch.is_walking else 1.0)
+
+
+## Lets figures fall until as many of each kind stand as the share of it that is `left` of the `whole` army, rounded up.
+## Without `is_seen` they are just gone. The others flinch.
+func show_losses(whole: Array[StringName], left: Array[StringName], is_seen: bool) -> void:
+	for unit_id in _figures:
+		var standing := _figures[unit_id]
+		var share := float(left.count(unit_id)) / maxi(1, whole.count(unit_id))
+		while standing.size() > ceili(share * _figures_at_first[unit_id]):
+			var figure: Node3D = standing.pop_back()
+			if is_seen:
+				_fall(figure)
+			else:
+				figure.free()
+		if is_seen:
+			for figure: Node3D in standing:
+				(figure.get_child(0) as ModelLibrary.UnitModel).play(UnitLook.CLIP_HIT)
+
+
+## The figure dies where it is, while the group may walk on or be gone.
+func _fall(figure: Node3D) -> void:
+	figure.name = "Fallen"
+	figure.reparent(get_parent())
+	(figure.get_child(0) as ModelLibrary.UnitModel).play(UnitLook.CLIP_DEATH)
+	figure.create_tween().tween_callback(figure.queue_free).set_delay(FALLEN_SECONDS)
+
+
+func _walk_rate(unit_id: StringName, model_scale: float, speed: float) -> float:
+	var look := Visuals.shared().units.get_by_id(unit_id) as UnitLook
+	if look == null or look.walk_metres_per_second <= 0.0:
+		return 1.0
+	return clampf(speed / (look.walk_metres_per_second * model_scale), 1.0, MAX_WALK_RATE)
 
 
 func _on_body_entered(body: Node3D) -> void:

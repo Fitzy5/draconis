@@ -32,6 +32,8 @@ extends RefCounted
 ## starts the battle. Each id is unique and not empty; the cell is floor, not the start or an exit; there is at
 ## least one enemy id (checked against the units catalog by the data tests);
 ## radius is above 0 and below 1.5 cells; the zone may not reach the start (so entering never starts a fight).
+## "round": optional [[x, y], ...], cells the enemies walk to in turn, starting and ending at their own (EnemyWatch). Each
+## leg is straight along a row or column over free floor, and as clear of the start as the zone. A boss has none.
 ## The puzzle: _check_solvable walks it, so a place that loads can always be finished.
 
 const WALL := "#"
@@ -66,7 +68,7 @@ var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
 ## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float}
-## and, when the file has them, "army" (EnemyArmy) and "boss" ({"card": StringName}), in file order.
+## and, when the file has them, "round" (Array[Vector2i]), "army" (EnemyArmy) and "boss" ({"card": StringName}), in file order.
 var encounters: Array[Dictionary] = []
 var look: StringName = LOOKS[0]
 var size: StringName = SIZES[0]
@@ -182,6 +184,60 @@ func reachable_cells(closed: Array[Vector2i] = []) -> Dictionary[Vector2i, bool]
 				seen[next] = true
 				queue.append(next)
 	return seen
+
+
+## The shortest way from cell to cell in steps north, south, east or west, both ends included. Empty when there is none
+## without entering a cell in `blocked`.
+func find_path(from: Vector2i, to: Vector2i, blocked: Array[Vector2i] = []) -> Array[Vector2i]:
+	var came_from: Dictionary[Vector2i, Vector2i] = {from: from}
+	var queue: Array[Vector2i] = [from]
+	var at := 0
+	while at < queue.size() and not came_from.has(to):
+		for step in STEPS:
+			var next := queue[at] + step
+			if not is_wall(next) and not blocked.has(next) and not came_from.has(next):
+				came_from[next] = queue[at]
+				queue.append(next)
+		at += 1
+	var path: Array[Vector2i] = []
+	if came_from.has(to):
+		path.append(to)
+		while path[-1] != from:
+			path.append(came_from[path[-1]])
+		path.reverse()
+	return path
+
+
+## True when no wall and no cell in `closed` lies on the straight line between two points on the floor. With a `width` the
+## same must hold for the lines along both sides of it.
+func is_line_clear(from: Vector3, to: Vector3, closed: Array[Vector2i] = [], width := 0.0) -> bool:
+	var a := Vector2(from.x, from.z) / cell_size
+	var b := Vector2(to.x, to.z) / cell_size
+	if width <= 0.0:
+		return _is_ray_clear(a, b, closed)
+	var side := (b - a).normalized().orthogonal() * (width / 2.0 / cell_size)
+	return _is_ray_clear(a + side, b + side, closed) and _is_ray_clear(a - side, b - side, closed)
+
+
+## Goes through the cells on the way in order. Points are in cells.
+func _is_ray_clear(a: Vector2, b: Vector2, closed: Array[Vector2i]) -> bool:
+	var cell := Vector2i(a.floor())
+	var last := Vector2i(b.floor())
+	var way := b - a
+	var step := Vector2i(1 if way.x > 0.0 else -1, 1 if way.y > 0.0 else -1)
+	# Share of the way (0 to 1) at which the next column and the next row begin, and from one to the next.
+	var next_x := INF if way.x == 0.0 else (cell.x + maxi(step.x, 0) - a.x) / way.x
+	var next_y := INF if way.y == 0.0 else (cell.y + maxi(step.y, 0) - a.y) / way.y
+	for i in absi(last.x - cell.x) + absi(last.y - cell.y) + 1:
+		if is_wall(cell) or closed.has(cell):
+			return false
+		if next_x < next_y:
+			cell.x += step.x
+			next_x += absf(1.0 / way.x)
+		else:
+			cell.y += step.y
+			next_y += absf(1.0 / way.y) if way.y != 0.0 else INF
+	return true
 
 
 ## The encounter with this id, or an empty Dictionary.
@@ -393,7 +449,36 @@ func _read_encounters(value: Variant) -> void:
 			encounter[EnemyArmy.KEY] = raw[EnemyArmy.KEY]
 		if raw.has("boss"):
 			_read_boss(raw["boss"], encounter)
+		if raw.has("round"):
+			_read_round(raw["round"], encounter)
 		encounters.append(encounter)
+
+
+## Checks an encounter's "round" and puts it into `encounter`; problems go to `errors`.
+func _read_round(value: Variant, encounter: Dictionary) -> void:
+	var where := "encounter '%s': 'round'" % encounter["id"]
+	if typeof(value) != TYPE_ARRAY or (value as Array).is_empty() or encounter.has("boss"):
+		errors.append("%s must be a list of cells [x, y], and a boss has none" % where)
+		return
+	var cells: Array[Vector2i] = []
+	for raw: Variant in value:
+		if typeof(raw) != TYPE_ARRAY or (raw as Array).size() != 2 \
+				or (raw as Array).any(func(part: Variant) -> bool: return typeof(part) not in [TYPE_INT, TYPE_FLOAT]):
+			errors.append("%s must be a list of cells [x, y]" % where)
+			return
+		cells.append(Vector2i(int(raw[0]), int(raw[1])))
+	var from: Vector2i = encounter["cell"]
+	for to: Vector2i in cells + [encounter["cell"]]:
+		if to == from or (to.x != from.x and to.y != from.y):
+			errors.append("%s must go along a row or a column from %s to %s" % [where, from, to])
+			return
+		while from != to:
+			from += (to - from).sign()
+			if is_wall(from) or is_exit(from) or is_filled(from) \
+					or cell_to_world(from).distance_to(start_position()) < encounter["radius"] + START_CLEARANCE:
+				errors.append("%s crosses %s, which is not free floor or too close to the start" % [where, from])
+				return
+	encounter["round"] = cells
 
 
 ## Checks an encounter's "boss" value and puts it into `encounter`; problems go to `errors`.

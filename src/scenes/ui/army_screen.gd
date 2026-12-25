@@ -211,7 +211,10 @@ func _drop_on_list(_at: Vector2, data: Variant) -> void:
 
 func _refresh_army() -> void:
 	_clear(army_box)
-	army_label.text = "Army (%d / %d stacks)" % [game.army.stacks.size(), content.rules.army_max_stacks]
+	army_label.text = "Army (%d / %d stacks). Stealth %d on the map, %d in dungeons" % [
+		game.army.stacks.size(), content.rules.army_max_stacks,
+		roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
+		roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))]
 	for stack in game.army.stacks:
 		army_box.add_child(UnitFace.chip(stack))
 

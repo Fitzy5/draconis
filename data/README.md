@@ -254,9 +254,10 @@ that added them:
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
-| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
+| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (10), `stamina_horse` (5), `stamina_per_mov` (1), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest MOV - `stamina_mov_pivot`, -`stamina_mov_clamp`, `stamina_mov_clamp`); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
 | M28-T1 | Stealth, the notice meter and first strikes (4j.1), by arena as map / dungeon: `stealth_army_size` (40 / 400), `notice_range` (5 units / 9 m), `notice_fill` (0.40 per unit walked / 0.35 per second), `notice_fall` (0.15 / 0.15), `sneak_notice_factor` (0.6 / 0.4), `strike_power_share` (0.08 / 0.08). For both: `stealth_hero_weight` (5), `notice_closeness_near` (1.5), `notice_closeness_far` (0.5), `notice_chase_at` (0.5), `strike_guard_share` (0.5: guards, bosses and the castle keep at least this share of their power). Map only: `sneak_stamina_factor` (1.5). Dungeon only: `sneak_speed_factor` (0.5), `strike_notice_fill` (0.12), `strike_reach` (2.5 m), `strike_interval` (0.7 s) |
+| M28-T5 | How dungeon groups look out and how the sword hits (4j.1): `watch_view_angle` (120 degrees), `watch_walk_speed` (1.5 m/s), `watch_chase_speed` (4 m/s), `watch_turn_speed` (240 degrees/s), `watch_look_seconds` (4: a group without a round then looks another way), `watch_lose_seconds` (3: unseen this long, the player is lost), `strike_angle` (100 degrees), `strike_stagger` (1.0 s: a hit keeps the group on the spot; longer than `strike_interval`) |
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
 | M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
 
@@ -461,7 +462,7 @@ under a jingle or the pause menu and background noise in a battle.
 Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
 
 ```
-{"id": "overworld_02", "width": 120, "height": 40,
+{"id": "overworld_03", "width": 168, "height": 56,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34], "party_start_pos": [5.5, 34.5],
  "start_resources": {"gold": 400},
@@ -496,20 +497,29 @@ A map may divide its tiles into regions. With `regions` and `region_rows` (both 
 Region ids are `Ids.REGIONS`: `green_fields`, `old_forest`, `river_marsh`, `ash_mountains`, `red_lands`. Regions change only
 looks and names, never movement: that is the terrain's job. They are not saved.
 
-### The road map: `overworld_02.json` (M16-T1, ROADMAP 4c.4)
+### The big map: `overworld_03.json` (M28-T6, ROADMAP 4c.4, 4j.3)
 
-A new game starts here. `tests/unit/test_road_map.gd` checks what must stay
-true when the map is edited:
+A new game starts here. **The file is written by `tools/make_overworld.py`: change the plan at the top of that script and run
+it, do not edit the rows by hand.** The plan holds the walls, passes, roads, water, hedges and every map object. The script
+fills in woods from a fixed seed, checks the rules below, and writes nothing when one is broken. `--picture out.png` draws the
+map flat. It also lists `PLACE_SITES`: the ends of side roads kept free for the 15 places of 4j.4, most still empty.
+`overworld_02.json` (120x40) stays only for saves made on it.
+
+`tests/unit/test_road_map.gd` checks what must stay true when the map is changed:
 
 - **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
   a path still fits beside its 0.6 unit circle, so a click behind a guard walks up to it and starts the battle.
 - **No other group's zone overlaps a guard's**, because a zone that already holds the party does not stop it.
-- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 4 to 5 days of 30
+- **Fights that are not guards stay clear of the road**, and the walk from the start to the castle costs 10 to 12 days of 15
   stamina on each route.
+- **At least 3 crossroads in each region** (19 in all), 7.5 units or more from the guards, so a group can stand on each.
+- **At least 70% can be walked on** (80% now) **and no bare grass is wider than 8 tiles**: small woods, hedges and ponds stand
+  in between.
+- **The fork lies in the Green Fields**, so that taking one route never sets foot in the region of the other.
 
 - **Mountains are walls, not filler** (camilo, 2026-12-25: less land that cannot be walked on). Keep them two tiles thick
   around the guards' passes, between bends of the road that would become shortcuts, and as a thin uneven rim at the map's
-  edge. Everything else is open: 78% of the map.
+  edge. Everything else is open.
 
 Guard armies are sized from simulated runs (BattleAI on both sides, buying troops on trips home, no gear). Power is
 `PowerRating`; "own" is the average army power on arriving there, with the losses of the fights before it. All [PLACEHOLDER].
@@ -533,7 +543,7 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. Optional `round` `[[x, y], ...]`: the cells the group walks to in turn, from its own cell and back to it; without it the group stands and looks another way every few seconds (M28-T5). The sword reaches 2.5 m past the figures, which stand at most 0.6 * `radius` from the middle, so keep `radius` at 2 or less, or the battle starts before a strike can land. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start; each leg of a round runs along a row or column over free floor, as clear of the start; a boss has no round |
 
 The puzzle (M28-T4, ROADMAP 4j.4). All optional, but switches, doors and a shortcut need a chest:
 
@@ -550,7 +560,7 @@ A file loads only when the puzzle can be solved: the check walks from the start,
 doors until nothing new opens, and then every switch, the chest and the inside of the shortcut must have been reached. A fight
 does not count as closed, so put one that must be fought in a corridor (its zone then fills the width).
 Until the chest is taken, beaten enemies are back when the party returns. `place_small` and `place_big` are placeholders to try
-this out, near the camp on `overworld_02`; a save that names a place or a switch needs its file, so do not rename them lightly.
+this out, before the first guard; a save that names a place or a switch needs its file, so do not rename them lightly.
 
 The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).

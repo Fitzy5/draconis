@@ -14,6 +14,8 @@ extends Node3D
 
 ## Sent after the state changed (a move, End Day, a new state shown) so the HUD can refresh.
 signal state_changed
+## A line for the HUD about what is being shown right now (a chase, a strike, a battle that starts).
+signal said(text: String)
 ## The party walked into an enemy group's zone (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
 ## Strikes killed a whole enemy group, so there is no battle (sent when the walk ends). GameManager shows the reward.
@@ -64,6 +66,12 @@ const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
 const BEACON_HEIGHT := 9.0 ## The red light over the city, seen from far off.
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
+const NOTICE_HEIGHT := 2.1 ## Of a group's NoticeMarker over the ground; more for a bigger figure [PLACEHOLDER].
+const RANGE_PIECES := 96
+const RANGE_WIDTH := 0.12
+const STRIKE_LUNGE := 0.8 ## World units the rider rides at the group it strikes.
+const STRIKE_SECONDS := 0.3 ## Until the blow lands.
+const FALLEN_SECONDS := 1.1 ## How long the number of the fallen stays before the battle.
 const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
 var state: OverworldState
@@ -81,6 +89,13 @@ var _walk_time := 0.0
 var _since_step := 0.0 ## World units walked since the last step sound.
 var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
+var _groups_tween: Tween ## Moves _walked on while _group_walks are shown.
+var _group_walks: Dictionary[int, GroupWalk] = {} ## What the enemy groups do during the walk being shown.
+var _walked := 0.0 ## World units of that walk shown so far.
+var _fallen_group: Node3D ## A group the party's strike will kill at the end of the walk: gone from the state already.
+var _striking := false ## The rider is striking a group.
+var _pointed_root: Node3D ## Notice range and home of the group under the mouse.
+var _pointed := [] ## Group and place _pointed_root was drawn for.
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
 var _heard: Array = [] ## Region and base screen the music was last set for.
@@ -114,7 +129,10 @@ func show_state(new_state: OverworldState) -> void:
 		if child == _terrain_root or child == _scenery_root or child == _objects_root or child == _party_marker or child == _preview_root:
 			child.queue_free()
 	mouse_input.clear_preview()
+	_end_group_walks()
+	point_at_group(-1)
 	_arriving = false
+	_striking = false
 	_terrain_root = TerrainView.build(state)
 	add_child(_terrain_root)
 	_objects_root = Node3D.new()
@@ -162,8 +180,11 @@ func refresh_objects() -> void:
 		_outline_enemy(node)
 		node.position = _stand_at(state.get_object_pos(object_id))
 		_object_nodes[object_id] = node
+		if state.marches.has(object_id):
+			_show_notice(object_id)
 	for node: Node3D in old.values():
 		node.queue_free()
+	_show_groups() # a walk that is still being shown goes on
 
 
 ## The enemy of a guard or an encounter has the red outline it has in battle, so it is found from afar.
@@ -268,6 +289,9 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 	var footprint: int = (GameManager.get_content().units.get_by_id(strongest) as UnitTypeData).size
 	var group := _make_enemy(enemy_ids, GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1)))
 	group.name = "EnemyGroup"
+	var marker := NoticeMarker.new(GameManager.get_content().rules)
+	marker.position.y = NOTICE_HEIGHT + 0.5 * (footprint - 1)
+	group.add_child(marker)
 	return group
 
 
@@ -331,7 +355,8 @@ static func threat_of(enemy_ids: Array, content: Content, game: GameState,
 
 func _process(delta: float) -> void:
 	_play_place_sound()
-	if _rider == null or not is_instance_valid(_rider):
+	_show_groups()
+	if _rider == null or not is_instance_valid(_rider) or _striking:
 		return
 	var walking := _move_tween != null and _move_tween.is_running()
 	var clip := UnitLook.CLIP_WALK if walking else UnitLook.CLIP_IDLE
@@ -366,6 +391,10 @@ func _sound_step(walked: float) -> void:
 func play_events(events: Array[Dictionary]) -> void:
 	if _move_tween != null and _move_tween.is_valid():
 		_move_tween.kill()
+	_end_group_walks()
+	_group_walks = GroupWalk.read(events, state)
+	var battle: Dictionary = {} ## Its enemy_zone_entered event.
+	var strike: Dictionary = {} ## The party's group_struck event.
 	var path := PackedVector2Array()
 	var reached := Signal() ## Sent with reached_id when the walk ends; null when it ends at nothing.
 	var reached_id: Variant = -1 ## Or the loot of a destroyed group.
@@ -379,7 +408,12 @@ func play_events(events: Array[Dictionary]) -> void:
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 				reached = enemy_group_reached
 				reached_id = event["object_id"]
+				battle = event
+			OverworldState.EVENT_GROUP_STRUCK:
+				strike = event
 			OverworldState.EVENT_GROUP_DESTROYED:
+				_fallen_group = _object_nodes.get(event["object_id"])
+				_object_nodes.erase(event["object_id"])
 				reached = enemy_group_destroyed
 				reached_id = event["loot"]
 			OverworldState.EVENT_OBJECT_REACHED:
@@ -394,22 +428,206 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i]),
 				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
+		_walk_groups(_length_of(points))
 		if stopped_short:
 			_move_tween.finished.connect(Audio.play.bind(&"out_of_stamina"))
 		if not reached.is_null():
 			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				reached.emit(reached_id))
+			_move_tween.finished.connect(_arrive.bind(reached, reached_id, battle, strike))
 		elif _crosses_regions(points):
 			_move_tween.finished.connect(region_crossed.emit)
 	elif not reached.is_null(): # a battle on End Day: nobody walks, and the button's own work ends first
 		_arriving = true
-		(func() -> void:
-			_arriving = false
-			reached.emit(reached_id)).call_deferred()
+		var chaser: GroupWalk = _group_walks.get(reached_id)
+		_group_walks.clear() # the others are where the new day finds them
+		if chaser != null and chaser.has_moved():
+			_group_walks[reached_id] = chaser
+			_walk_groups(chaser.use_own_length())
+			_groups_tween.finished.connect(_arrive.bind(reached, reached_id, battle, strike))
+		else:
+			_arrive.bind(reached, reached_id, battle, strike).call_deferred()
 	refresh_objects()
 	state_changed.emit()
+
+
+## The walk has ended at something: the strike is shown, if there was one, then the signal goes out.
+func _arrive(reached: Signal, reached_id: Variant, battle: Dictionary, strike: Dictionary) -> void:
+	_end_group_walks(strike.is_empty())
+	if not strike.is_empty():
+		await _show_strike(strike)
+	elif not battle.is_empty():
+		match battle["cause"]:
+			OverworldState.CAUSE_SEEN:
+				said.emit("They have seen you! To battle...")
+			OverworldState.CAUSE_CHASE:
+				said.emit("They caught you! To battle...")
+			_:
+				said.emit("Enemies! To battle...")
+	_arriving = false
+	reached.emit(reached_id)
+
+
+## The rider rides at the group and strikes, and the number of the fallen rises over it.
+func _show_strike(strike: Dictionary) -> void:
+	var fallen := 0
+	for count: int in strike["killed"].values():
+		fallen += count
+	var left: int = strike["left"]
+	var group := _fallen_group if _fallen_group != null else _object_nodes[strike["object_id"]]
+	var way := group.position - _party_marker.position
+	way.y = 0.0
+	_striking = true
+	_rider.position.y = 0.0
+	_turn(_rider, way)
+	(_rider as ModelLibrary.UnitModel).play(UnitLook.CLIP_ATTACK)
+	Audio.play(&"swing_sword")
+	var ride := create_tween()
+	ride.tween_property(_rider, "position", way.limit_length(STRIKE_LUNGE), STRIKE_SECONDS).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	await ride.finished
+	if not is_instance_valid(group): # drawn anew meanwhile (the threat flags follow the army)
+		group = _object_nodes[strike["object_id"]]
+	(group.get_node("Unit") as ModelLibrary.UnitModel).play(UnitLook.CLIP_HIT if left > 0 else UnitLook.CLIP_DEATH)
+	Audio.play(&"hit_slash")
+	said.emit("You strike first: %d fall, %d left. To battle..." % [fallen, left] if left > 0 else "You strike first: all %d fall" % fallen)
+	var number := _world_label("%d fall" % fallen, Palette.shared().menu_accent)
+	number.pixel_size *= 1.6
+	group.add_child(number)
+	group.get_node("Notice").hide() # the number takes its place
+	number.position.y = NOTICE_HEIGHT * 0.7
+	var back := create_tween().set_parallel()
+	back.tween_property(_rider, "position", Vector3.ZERO, STRIKE_SECONDS * 2.0)
+	back.tween_property(number, "position:y", NOTICE_HEIGHT * 1.4, FALLEN_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	await back.finished
+	if is_instance_valid(number):
+		number.queue_free()
+	_striking = false
+	_drop_fallen_group()
+
+
+## Shows _group_walks while the party walks `length` world units.
+func _walk_groups(length: float) -> void:
+	_walked = 0.0
+	_groups_tween = create_tween()
+	_groups_tween.tween_property(self, "_walked", length, STEP_SECONDS * length)
+	_groups_tween.finished.connect(_end_group_walks.bind(false))
+
+
+## Puts the groups where they are at this moment of the walk being shown.
+func _show_groups() -> void:
+	for object_id in _group_walks:
+		var walk := _group_walks[object_id]
+		var group: Node3D = _object_nodes.get(object_id, _fallen_group)
+		if group == null:
+			continue
+		var marker := group.get_node("Notice") as NoticeMarker
+		var march: EnemyMarch = state.marches.get(object_id)
+		var mode := walk.mode_at(_walked)
+		_announce_chase(group, mode)
+		marker.show_notice(walk.meter_at(_walked, march.meter.value if march != null else 0.0), mode)
+		if not walk.has_moved():
+			continue
+		var place := _stand_at(walk.position_at(_walked))
+		var figure := group.get_node("Unit") as ModelLibrary.UnitModel
+		_turn(figure, place - group.position)
+		group.position = place
+		var clip := UnitLook.CLIP_WALK if walk.is_moving(_walked) else UnitLook.CLIP_IDLE
+		if figure.current != clip:
+			figure.play(clip)
+
+
+## The marker of a group as the state has it now.
+func _show_notice(object_id: int) -> void:
+	var march := state.marches[object_id]
+	(_object_nodes[object_id].get_node("Notice") as NoticeMarker).show_notice(march.meter.value, march.mode)
+
+
+func _announce_chase(group: Node3D, mode: EnemyMarch.Mode) -> void:
+	var before: EnemyMarch.Mode = group.get_meta("mode", mode)
+	group.set_meta("mode", mode)
+	if mode == before:
+		return
+	if mode == EnemyMarch.Mode.CHASING:
+		Audio.play(&"turn_enemy")
+		said.emit("They are after you!")
+	elif before == EnemyMarch.Mode.CHASING:
+		said.emit("They gave up the chase")
+
+
+## The walk has been shown: the groups stand where the state has them.
+func _end_group_walks(drop_fallen := true) -> void:
+	if _groups_tween != null and _groups_tween.is_valid():
+		_groups_tween.kill()
+	_walked = INF
+	_show_groups()
+	for object_id in _group_walks:
+		if _object_nodes.has(object_id) and state.marches.has(object_id):
+			_show_notice(object_id)
+	_group_walks.clear()
+	if drop_fallen:
+		_drop_fallen_group()
+
+
+func _drop_fallen_group() -> void:
+	if _fallen_group != null:
+		_fallen_group.queue_free()
+		_fallen_group = null
+
+
+static func _turn(model: Node3D, way: Vector3) -> void:
+	if Vector2(way.x, way.z).length_squared() > 0.000001:
+		model.rotation.y = atan2(way.x, way.z)
+
+
+static func _length_of(points: PackedVector2Array) -> float:
+	var length := 0.0
+	for i in range(1, points.size()):
+		length += points[i - 1].distance_to(points[i])
+	return length
+
+
+## Shows how far the enemy group under the mouse notices the party, and its home while it is away from it. -1 for none.
+func point_at_group(object_id: int) -> void:
+	var march: EnemyMarch = state.marches.get(object_id) if state != null else null
+	var wanted := [object_id, _object_nodes[object_id].position] if march != null and _object_nodes.has(object_id) else []
+	if wanted == _pointed:
+		return
+	_pointed = wanted
+	if _pointed_root != null:
+		_pointed_root.queue_free()
+		_pointed_root = null
+	if wanted.is_empty():
+		return
+	_pointed_root = Node3D.new()
+	_pointed_root.name = "PointedGroup"
+	add_child(_pointed_root)
+	var centre := Vector2(wanted[1].x, wanted[1].z)
+	_pointed_root.add_child(_range_ring(centre, GameManager.get_content().rules.notice_range[EnemyMarch.MAP],
+		NoticeMarker.color_of(march.mode)))
+	if march.pos.distance_to(march.home) >= 1.5: # closer, the label would cover the group
+		var color := NoticeMarker.color_of(EnemyMarch.Mode.GOING_HOME)
+		_pointed_root.add_child(_range_ring(march.home, 0.5, color))
+		var label := _world_label("Home", color)
+		_pointed_root.add_child(label)
+		label.position = _stand_at(march.home) + Vector3(0.0, 0.8, 0.0)
+
+
+## A thin circle that follows the ground, over the filter.
+func _range_ring(centre: Vector2, radius: float, color: Color) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	var material := _preview_material(color)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, material)
+	for i in RANGE_PIECES + 1:
+		var out := Vector2.from_angle(TAU * i / RANGE_PIECES)
+		var height := _terrain_root.height_at(centre + out * radius) + 0.08
+		for edge: float in [radius - RANGE_WIDTH, radius]:
+			var point := centre + out * edge
+			mesh.surface_add_vertex(Vector3(point.x, height, point.y))
+	mesh.surface_end()
+	var ring := MeshInstance3D.new()
+	ring.mesh = mesh
+	WorldFilter.draw_over(ring)
+	return ring
 
 
 ## The signal for the party standing on an object of this type; a null Signal for one where nothing happens.
@@ -458,6 +676,7 @@ func end_day() -> ActionResult:
 	var result := GameManager.game.end_day(GameManager.get_content()) if _is_running_game() else state.end_day(army, rules, commander)
 	if result.ok:
 		mouse_input.clear_preview()
+		_end_group_walks()
 		day_started.emit(state.day)
 		if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 			play_events(result.events)
@@ -508,17 +727,28 @@ func show_preview(preview: Dictionary) -> void:
 	WorldFilter.draw_over(ring)
 	_preview_root.add_child(ring)
 	ring.position = _stand_at(end) + Vector3(0.0, 0.06, 0.0)
-	var label := Label3D.new()
+	var notice_color := NoticeMarker.color_of(EnemyMarch.Mode.AT_HOME)
+	for point: Vector2 in preview["notice_points"]:
+		_preview_root.add_child(_range_ring(point, 0.3, notice_color))
+		var sign := _world_label(NoticeMarker.SIGNS[EnemyMarch.Mode.AT_HOME], notice_color)
+		_preview_root.add_child(sign)
+		sign.position = _stand_at(point) + Vector3(0.0, 0.7, 0.0)
+	var label := _world_label("Cost %s" % OverworldHud.format_stamina(preview["cost"]), color)
 	label.name = "CostLabel"
-	label.text = "Cost %s" % OverworldHud.format_stamina(preview["cost"])
+	_preview_root.add_child(label)
+	label.position = _stand_at(end) + Vector3(0.0, 1.6, 0.0)
+
+
+func _world_label(text: String, color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 64
 	label.pixel_size = 0.01
 	label.outline_size = 16
 	label.modulate = color
-	_preview_root.add_child(label)
-	label.position = _stand_at(end) + Vector3(0.0, 1.6, 0.0)
+	return label
 
 
 ## Tile under a screen position, or (-1, -1) when the ray misses the ground or the map.

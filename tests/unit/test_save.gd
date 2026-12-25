@@ -262,7 +262,7 @@ func test_dict_has_version_and_every_section() -> void:
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
 	for key in ["location", "army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
-	assert_eq(data["overworld"]["map"], "overworld_02", "the map is saved by id, not tile by tile")
+	assert_eq(data["overworld"]["map"], "overworld_03", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
 	assert_eq(data["army"]["stacks"][0]["type"], String(game.army.stacks[0].type.id), "units are saved by id")
 	assert_false(data.has("party"), "the version 1 party is gone")
@@ -470,7 +470,8 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
 			"visited_regions", "marches", "is_sneaking"],
-		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
+		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters",
+			"killed"],
 		"Rng": ["_rng"],
 	}
 	var not_saved := {
@@ -480,7 +481,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss", "place"], # read from the layout again; saved in RoadProgress.places
+		"DungeonState": ["boss", "place", "strike_leftover"], # read from the layout again; saved in RoadProgress.places; less than one creature
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
@@ -759,8 +760,19 @@ func test_load_without_content_is_an_error() -> void:
 
 func test_map_apply_records_its_id_and_path_for_finds_it() -> void:
 	var game := _new_game()
-	assert_eq(game.overworld.map_id, &"overworld_02")
-	assert_eq(OverworldMapData.path_for(&"overworld_02"), GameState.DEFAULT_MAP_PATH)
+	assert_eq(game.overworld.map_id, &"overworld_03")
+	assert_eq(OverworldMapData.path_for(&"overworld_03"), GameState.DEFAULT_MAP_PATH)
+
+
+func test_a_save_from_before_the_bigger_map_goes_on_on_its_old_map() -> void:
+	var old_map := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02"))
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 7, old_map)
+	assert_true(game.overworld.place_party_at(Vector2(88.5, 20.5)), "open ground there, a mountain on the bigger map")
+	var loaded := SaveSystem.from_dict(SaveSystem.to_dict(game), _content)
+	assert_true(loaded.ok, loaded.error)
+	var world: OverworldState = loaded.state.overworld
+	assert_eq([world.map_id, Vector2i(world.grid.width, world.grid.height), world.party_pos, world.objects.size()],
+		[&"overworld_02", Vector2i(120, 40), Vector2(88.5, 20.5), old_map.objects.size()])
 
 
 func test_collection_restore_checks_its_input() -> void:
