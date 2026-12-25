@@ -33,7 +33,7 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 	content = new_content
 	refresh()
 	open_panel()
-	if not loot.gear_ids.is_empty():
+	if not loot.gear_ids.is_empty() or not loot.passive_ids.is_empty() or loot.champion_id != &"" or loot.faction != &"":
 		Audio.play(&"gear_found")
 	elif not loot.card_ids.is_empty():
 		Audio.play(&"card_gained")

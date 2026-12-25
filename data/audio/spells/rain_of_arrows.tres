@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"rain_of_arrows"
 takes = Array[String](["res://audio/spells/rain_of_arrows.ogg"])
-volume_db = -8.0
+volume_db = -11.5
 pitch_spread = 0.03

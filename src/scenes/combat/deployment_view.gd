@@ -113,6 +113,7 @@ func press_unit(unit: StackState, screen_position: Vector2) -> void:
 	var reason := deployment.unavailable_reason(unit)
 	if not reason.is_empty():
 		army_panel.set_message("%s: %s." % [unit.type.display_name, reason.to_lower()])
+		Audio.play(&"error")
 		return
 	_press(unit, false, screen_position)
 
@@ -160,6 +161,7 @@ func release(screen_position: Vector2) -> bool:
 	var anchor := anchor_at(screen_position, size)
 	if anchor == BattleState.AUTO_ANCHOR:
 		army_panel.set_message("Drop units on the blue tiles.")
+		Audio.play(&"error")
 		return false
 	return move_commander(anchor) if commander_held else place(unit, anchor)
 
@@ -187,6 +189,7 @@ func remove_unit(unit: StackState) -> bool:
 		return false
 	army_panel.set_message("")
 	_redraw()
+	Audio.play(&"back")
 	return true
 
 
@@ -331,9 +334,11 @@ func _over_panel(screen_position: Vector2) -> bool:
 func _apply(problem: String, type: UnitTypeData) -> bool:
 	if not problem.is_empty():
 		army_panel.set_message(_explain(problem, type))
+		Audio.play(&"error")
 		return false
 	army_panel.set_message("")
 	_redraw()
+	Audio.play(&"unit_place")
 	return true
 
 
