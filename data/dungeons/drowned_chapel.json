@@ -1,0 +1,48 @@
+{
+  "id": "drowned_chapel",
+  "display_name": "Drowned Chapel",
+  "look": "crypt",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "north",
+  "rooms": [
+    {"name": "Nave", "rect": [6, 5, 9, 11]},
+    {"name": "Bell Chapel", "rect": [1, 6, 4, 5]},
+    {"name": "Reed Chapel", "rect": [16, 6, 4, 5]},
+    {"name": "Bishop's Crypt", "rect": [6, 1, 9, 3]}
+  ],
+  "switches": [
+    {"id": "bell_chapel", "cell": [1, 6], "side": "west"},
+    {"id": "reed_chapel", "cell": [19, 6], "side": "east"},
+    {"id": "nave", "cell": [6, 14], "side": "west"}
+  ],
+  "doors": [
+    {"id": "crypt", "cell": [15, 13], "switches": ["bell_chapel", "reed_chapel", "nave"]}
+  ],
+  "chest": {"cell": [10, 1], "card": "cripple"},
+  "shortcut": {"cell": [10, 4]},
+  "encounters": [
+    {"id": "bell_skeletons", "cell": [2, 10], "enemies": ["skeleton", "skeleton"], "army": {"skeleton": 35}, "radius": 1.6, "round": [[4, 10]]},
+    {"id": "aisle_cultists", "cell": [14, 12], "enemies": ["cultist", "skeleton", "cultist"], "army": {"cultist": 26, "skeleton": 16}, "radius": 1.6, "round": [[14, 5]]}
+  ],
+  "rows": [
+    "#######################",
+    "######.........########",
+    "######................#",
+    "######.........######.#",
+    "##########.##########.#",
+    "######.........######.#",
+    "#....#.#.....#.#....#.#",
+    "#....#.........#....#.#",
+    "#......#.....#......#.#",
+    "#....#.........#....#.#",
+    "#....#.#.....#.#....#.#",
+    "######.........######.#",
+    "######.#.....#.######.#",
+    "######................#",
+    "######....S....########",
+    "######....X....########",
+    "#######################"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "id": "miners_camp",
+  "display_name": "Miners' Camp",
+  "look": "camp",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "east",
+  "rooms": [
+    {"name": "Cart Gate", "rect": [1, 2, 4, 6]},
+    {"name": "Sorting Yard", "rect": [7, 1, 8, 7]},
+    {"name": "Powder Store", "rect": [18, 2, 4, 5]},
+    {"name": "Pay Hut", "rect": [6, 9, 11, 3]}
+  ],
+  "switches": [
+    {"id": "yard", "cell": [7, 1], "side": "north"},
+    {"id": "powder_store", "cell": [21, 2], "side": "east"},
+    {"id": "gate", "cell": [4, 7], "side": "south"}
+  ],
+  "doors": [
+    {"id": "powder_store", "cell": [16, 4], "switches": ["yard"]},
+    {"id": "pay_hut", "cell": [17, 10], "switches": ["yard", "powder_store", "gate"]}
+  ],
+  "chest": {"cell": [10, 11], "card": "shatter"},
+  "shortcut": {"cell": [3, 10]},
+  "encounters": [
+    {"id": "yard_goblins", "cell": [11, 4], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 40, "wolf": 11}, "radius": 1.6, "round": [[11, 1]]},
+    {"id": "powder_bears", "cell": [20, 4], "enemies": ["cave_bear", "goblin"], "army": {"cave_bear": 6, "goblin": 42}, "radius": 1.6, "round": [[20, 2]]}
+  ],
+  "rows": [
+    "#######################",
+    "#######........########",
+    "#....##..#..#..###....#",
+    "#....##........###....#",
+    "#S....................#",
+    "#X...##........###....#",
+    "#....##..#..#..###....#",
+    "#....##........#####.##",
+    "##.#################.##",
+    "##.###...........###.##",
+    "##...................##",
+    "######...........######",
+    "#######################"
+  ]
+}

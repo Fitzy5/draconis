@@ -2,6 +2,7 @@ extends GutTest
 # M28-T4: switches, doors, the treasure chest and the shortcut (ROADMAP 4j.4): the layout check, the rules and the save.
 
 const SEED := 284
+const PLACEHOLDER_MAP := "res://data/maps/overworld_02.json" ## It has the entrances of place_small and place_big.
 
 var _content: Content
 
@@ -78,7 +79,8 @@ func test_three_switches_open_the_treasure_and_the_shortcut_opens_from_inside() 
 
 
 func test_the_chest_gives_its_spell_once_and_only_then_do_beaten_enemies_stay_away() -> void:
-	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED,
+		OverworldMapData.load_file(PLACEHOLDER_MAP))
 	var entrance := _go_to(game, &"place_small")
 	var layout := _layout(&"place_small")
 	assert_null(game.open_chest(layout, _content), "not from the map")
@@ -101,7 +103,8 @@ func test_the_chest_gives_its_spell_once_and_only_then_do_beaten_enemies_stay_aw
 
 
 func test_the_save_keeps_the_puzzle() -> void:
-	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED,
+		OverworldMapData.load_file(PLACEHOLDER_MAP))
 	var layout := _layout(&"place_small")
 	game.enter_dungeon(_go_to(game, &"place_small"), layout)
 	for entry in layout.switches:

@@ -1,0 +1,48 @@
+{
+  "id": "oakwarden_ruin",
+  "display_name": "Oakwarden Ruin",
+  "look": "ruin",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "east",
+  "rooms": [
+    {"name": "Fallen Gate", "rect": [1, 6, 4, 5]},
+    {"name": "Roofless Hall", "rect": [9, 6, 10, 5]},
+    {"name": "Watch Garden", "rect": [9, 1, 8, 3]},
+    {"name": "Oakwarden Vault", "rect": [9, 13, 11, 3]}
+  ],
+  "switches": [
+    {"id": "garden", "cell": [9, 1], "side": "north"},
+    {"id": "hall", "cell": [18, 10], "side": "east"},
+    {"id": "gate", "cell": [4, 10], "side": "south"}
+  ],
+  "doors": [
+    {"id": "vault", "cell": [17, 12], "switches": ["garden", "hall", "gate"]}
+  ],
+  "chest": {"cell": [9, 15], "card": "stone_skin"},
+  "shortcut": {"cell": [3, 14]},
+  "encounters": [
+    {"id": "hall_skeletons", "cell": [16, 6], "enemies": ["skeleton", "skeleton", "skeleton"], "army": {"skeleton": 34}, "radius": 1.6, "round": [[11, 6]]},
+    {"id": "garden_cultists", "cell": [15, 3], "enemies": ["cultist", "skeleton"], "army": {"cultist": 20, "skeleton": 18}, "radius": 1.6, "round": [[10, 3]]}
+  ],
+  "rows": [
+    "#######################",
+    "#########........######",
+    "#########..#.....######",
+    "#########........######",
+    "############.##########",
+    "############.##########",
+    "#....####..........####",
+    "#....####.#.....#..####",
+    "#S.................####",
+    "#X...####.#.....#..####",
+    "#....####..........####",
+    "##.##############.#####",
+    "##.##############.#####",
+    "##.######...........###",
+    "##..................###",
+    "#########...........###",
+    "#######################"
+  ]
+}

@@ -188,9 +188,8 @@ OBJECTS = [
     landmark(146.5, 9.5, "red_banners", "The city's welcome", "The paint on the new coat of arms has not dried yet."),
     {"type": "red_castle", "pos": (157.5, 7.6), "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"],
      "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 86, "battle_mage": 78}},
-    # Two places to try the switch puzzles in (M28-T4), where M28-T9 will put real ones.
-    entrance(33.5, 48.4, "place_small"),
-    entrance(28.5, 8.4, "place_big"),
+    entrance(33.5, 48.4, "millbrook_cellar"),
+    entrance(28.5, 8.4, "bandit_camp"),
 ]
 PARTY_START = (5.5, 34.5)
 # Free ground around each kind of object, in tiles from its centre.

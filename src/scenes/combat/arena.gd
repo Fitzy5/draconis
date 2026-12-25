@@ -18,6 +18,15 @@ const PLACES: Dictionary[StringName, String] = {
 	&"dungeon_01": "res://src/scenes/combat/arena_old_crypt.tscn",
 	&"dungeon_02": "res://src/scenes/combat/arena_ember_mine.tscn",
 	&"place_big": "res://src/scenes/combat/arena_ember_mine.tscn",
+	# The small places (M28-T9): under the open sky a fight looks like the region around it. The others get the crypt.
+	&"bandit_camp": "res://src/scenes/combat/arena_green_fields.tscn",
+	&"oakwarden_ruin": "res://src/scenes/combat/arena_old_forest.tscn",
+	&"stilt_village": "res://src/scenes/combat/arena_river_marsh.tscn",
+	&"miners_camp": "res://src/scenes/combat/arena_ash_mountains.tscn",
+	&"red_outpost": "res://src/scenes/combat/arena_red_lands.tscn",
+	&"broken_abbey": "res://src/scenes/combat/arena_red_lands.tscn",
+	&"millbrook_cellar": "res://src/scenes/combat/arena_ember_mine.tscn",
+	&"wolf_cave": "res://src/scenes/combat/arena_ember_mine.tscn",
 	Ids.PLACE_RED_CASTLE: "res://src/scenes/combat/arena_red_castle.tscn",
 }
 const SEED := 1802

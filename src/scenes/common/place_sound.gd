@@ -4,9 +4,13 @@ extends RefCounted
 ## is and this names the ids; the Audio autoload does the crossfades and goes on where a track stopped. A place is a
 ## region id, a dungeon id or Ids.PLACE_RED_CASTLE (GameState.get_battle_place), or &"" on a map without regions.
 
-## Dungeon id -> the name of its tracks.
+## Dungeon id -> the name of its tracks. Every dungeon needs a line here, or it is silent.
 const DUNGEON_TRACKS: Dictionary[StringName, StringName] = {&"dungeon_01": &"old_crypt", &"dungeon_02": &"ember_mine",
-	&"place_small": &"old_crypt", &"place_big": &"ember_mine"}
+	&"place_small": &"old_crypt", &"place_big": &"ember_mine",
+	# The small places (M28-T9): under the open sky the region goes on playing.
+	&"millbrook_cellar": &"ember_mine", &"wolf_cave": &"ember_mine", &"drowned_chapel": &"old_crypt", &"watchtower": &"old_crypt",
+	&"bandit_camp": Ids.REGION_GREEN_FIELDS, &"oakwarden_ruin": Ids.REGION_OLD_FOREST, &"stilt_village": Ids.REGION_RIVER_MARSH,
+	&"miners_camp": Ids.REGION_ASH_MOUNTAINS, &"red_outpost": Ids.REGION_RED_LANDS, &"broken_abbey": Ids.REGION_RED_LANDS}
 
 
 ## Walking a region or a dungeon.

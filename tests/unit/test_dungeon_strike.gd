@@ -2,6 +2,7 @@ extends GutTest
 # M28-T5: enemies in a dungeon that look, walk, chase and go back, and the sword (ROADMAP 4j.1).
 
 const SEED := 285
+const PLACEHOLDER_MAP := "res://data/maps/overworld_02.json" ## It has the entrances of place_small and place_big.
 const TICK := 1.0 / 60.0
 const NO_CELLS: Array[Vector2i] = []
 
@@ -22,7 +23,8 @@ func _layout(dungeon_id: StringName) -> DungeonData:
 
 ## A new game inside a place.
 func _game_in(layout: DungeonData) -> GameState:
-	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED,
+		OverworldMapData.load_file(PLACEHOLDER_MAP))
 	for object_id: int in game.overworld.objects:
 		if game.get_dungeon_entrance(object_id) == layout.id:
 			game.overworld.place_party(game.overworld.objects[object_id]["tile"])
