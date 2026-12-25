@@ -1,13 +1,16 @@
 [gd_resource type="Resource" script_class="ScreenLook" format=3]
 
 [ext_resource type="Script" path="res://src/scenes/common/visuals/screen_look.gd" id="1_look"]
+[ext_resource type="Resource" path="res://data/visuals/map_softening_wet_ink.tres" id="2_soft"]
 
 [resource]
 script = ExtResource("1_look")
 id = &"wet_ink"
 display_name = "Wet ink"
 order = 2
-pixel_size = 4.0
-smear = 70.0
-darkness = 55.0
-colors = 8.0
+pixel_size = 3.0
+smear = 35.0
+darkness = 28.0
+colors = 15.0
+map_softening = ExtResource("2_soft")
+former_values = Array[Vector4]([Vector4(4, 70, 55, 8)])

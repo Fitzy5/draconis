@@ -30,8 +30,8 @@ settings Godot keeps beside it (`<file>.import`) stay as they were. Commit both 
 
 ## The style in short
 
-1. **Shapes before detail.** The filter turns the picture into pixels of 4x4 and drags them down. In a battle a unit is only
-   about 25 of those pixels tall. Use few, large parts with a strong outline. Anything thinner than 1/10 of a unit is lost.
+1. **Shapes before detail.** The filter turns the picture into pixels of 3x3 and drags them down. In a battle a unit is only
+   about 33 of those pixels tall. Use few, large parts with a strong outline. Anything thinner than 1/10 of a unit is lost.
 2. **Dark ground, pale or glowing things that matter.** Give every unit one pale or glowing part: eyes, a blade, a staff.
 3. **Do not paint in darkness.** The filter darkens for you. A color darker than `stone_dark` becomes black on screen.
 4. **Blue is the player, red is the enemy.** Do not use the colors `player` and `enemy` for anything else.
