@@ -10,6 +10,6 @@ text = "The dead have surrounded a chapel, and somebody inside has been ringing 
 closing_text = "The thief is called Pim and has nowhere to be. \"The Lantern Company? I had hoped for somebody honest.\" Leo says that so had he."
 stars = 2
 army = Dictionary[StringName, int]({
-&"skeleton": 20
+&"skeleton": 26
 })
 champions = Array[StringName]([&"rogue"])

@@ -259,7 +259,7 @@ func test_gold_and_xp_count_the_stack_from_before_the_split() -> void:
 	battle.is_battle_over = true
 	battle.outcome = HERO
 	var result := battle.get_result()
-	assert_eq(GameState.victory_gold(result, _rules), roundi(0.20 * 12 * 100))
+	assert_eq(GameState.victory_gold(result, _rules), roundi(0.10 * 12 * 100))
 	assert_almost_eq(result.killed_enemy_power,
 		12.0 * PowerRating.creature_power(battle.stacks[3].type, _rules), 0.001)
 

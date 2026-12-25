@@ -106,10 +106,10 @@ func _event_types(battle: BattleState, from: int = 0) -> Array:
 
 func test_win_chance_matches_the_table() -> void:
 	assert_almost_eq(AutoCombat.win_chance(100.0, 100.0, _rules), 0.5, EPS, "equal")
-	assert_almost_eq(AutoCombat.win_chance(200.0, 100.0, _rules), 0.8, EPS, "double: 4 / 5")
-	assert_almost_eq(AutoCombat.win_chance(300.0, 100.0, _rules), 0.9, EPS, "triple: 9 / 10")
-	assert_almost_eq(AutoCombat.win_chance(100.0, 200.0, _rules), 0.2, EPS, "half: 0.25 / 1.25")
-	assert_almost_eq(AutoCombat.win_chance(150.0, 100.0, _rules), 2.25 / 3.25, EPS, "one and a half")
+	assert_almost_eq(AutoCombat.win_chance(200.0, 100.0, _rules), 64.0 / 65.0, EPS, "double: 2^6 to 1")
+	assert_almost_eq(AutoCombat.win_chance(300.0, 100.0, _rules), 729.0 / 730.0, EPS, "triple: 3^6 to 1")
+	assert_almost_eq(AutoCombat.win_chance(100.0, 200.0, _rules), 1.0 / 65.0, EPS, "half: 1 to 2^6")
+	assert_almost_eq(AutoCombat.win_chance(150.0, 100.0, _rules), 729.0 / 793.0, EPS, "one and a half: 3^6 to 2^6")
 
 
 func test_win_chance_with_a_side_without_power() -> void:
@@ -164,8 +164,8 @@ func test_power_of_a_battle_in_progress_uses_the_units_as_they_stand() -> void:
 	battle.stacks[1].take_damage(125) # commander at 125 of 250 HP
 	battle.stacks[5].take_damage(60) # 20 of 80 HP
 	var rider := PowerRating.creature_power(battle.commander.type, _rules)
-	# hero bonus = 0.03 * (2 + 2) + 0.02 * 1 = 0.14
-	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0 * 1.14 + rider * 0.5, EPS)
+	# hero bonus = 0.01 * (2 + 2) + 0.15 * 1 = 0.19
+	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0 * 1.19 + rider * 0.5, EPS)
 	assert_almost_eq(AutoCombat.enemy_power(battle), 680.0 + 137.0 * 20.0 / 40.0, EPS)
 	battle.stacks[1].take_damage(1000)
 	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 68.0, EPS, "a fallen commander gives no bonus")
@@ -201,9 +201,10 @@ func test_card_tiers_raise_the_hero_bonus() -> void:
 
 # --- The roll -------------------------------------------------------------------------------
 
-func test_double_power_wins_about_80_percent_of_10000_battles() -> void:
+func test_a_quarter_more_power_wins_about_79_percent_of_10000_battles() -> void:
 	var probe := _battle([_made(&"men", 10, HERO)], [_made(&"foe", 1, ENEMY)])
-	var enemy := _enemy_of_power(AutoCombat.player_power(probe) / 2.0)
+	var enemy := _enemy_of_power(AutoCombat.player_power(probe) / 1.25)
+	var chance := pow(1.25, 6) / (pow(1.25, 6) + 1.0) # 0.7923
 	var rng := Rng.new()
 	rng.set_seed(20261223)
 	var wins := 0
@@ -212,10 +213,10 @@ func test_double_power_wins_about_80_percent_of_10000_battles() -> void:
 		var battle := _fast_battle(enemy, rng)
 		var result := AutoCombat.resolve(battle)
 		wins += 1 if result.player_won else 0
-		if absf(result.p_win - 0.8) > EPS or (battle.outcome == HERO) != result.player_won:
+		if absf(result.p_win - chance) > EPS or (battle.outcome == HERO) != result.player_won:
 			wrong_odds += 1
-	assert_eq(wrong_odds, 0, "every battle had r = 2 and ended with the rolled winner")
-	assert_between(wins, 7800, 8200, "wins of 10,000")
+	assert_eq(wrong_odds, 0, "every battle had r = 1.25 and ended with the rolled winner")
+	assert_between(wins, 7723, 8123, "wins of 10,000")
 
 
 ## Same battle each time, without an assert per battle.
@@ -463,7 +464,10 @@ func test_the_result_goes_back_to_the_game() -> void:
 			placement.source = unit
 			placement.anchor = Vector2i(2, placements.size())
 			placements.append(placement)
-		var setup := game.begin_battle(group, [&"wolf", &"goblin"] as Array[StringName], placements, _content)
+		var enemies: Array[StringName] = []
+		for i in 7: # enough of them that both sides can win, too few for a level-up
+			enemies.append_array([&"wolf", &"goblin"])
+		var setup := game.begin_battle(group, enemies, placements, _content)
 		var battle := BattleState.new()
 		assert_true(battle.setup(setup))
 		var result := _resolve_won_by(battle, winner)

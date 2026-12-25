@@ -660,7 +660,7 @@ offense         = avg(DMG) * (1 + 0.05 * ATK) * (INI / 10) * ranged_f * trait_f
 defense         = HP * (1 + 0.05 * DEF)
 creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities))
 stack_power     = creature_power * total_HP / HP          (wounded stacks count less)
-hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
+hero_bonus      = 0.01 * (SP + KN) + 0.15 * level + 0.05 * (average card tier - 1)   (fitted in M19-T1, docs/balance.md)
 army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
 ```
 `ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. Worked examples with the roster below:
@@ -673,7 +673,7 @@ Overworld threat label from `enemy_power / player_power`: under 0.5 Weak, under 
 
 ```
 r       = player_power / enemy_power
-p_win   = r^2 / (r^2 + 1)        (equal = 50%, double = 80%, triple = 90%)
+p_win   = r^6 / (r^6 + 1)        (equal = 50%, a quarter stronger = 79%, double = 98%; fitted in M19-T1, docs/balance.md)
 winner  = roll Rng.chance(p_win)
 winner loses   clamp(0.5 * (loser_power / winner_power)^1.5, 0.02, 0.9) of its total HP,
                spread over its stacks in proportion to their power, whole creatures removed;
@@ -1628,6 +1628,8 @@ game, its data files or their comments.
 | Gold | Piles and wins | Wins and a daily income that needs victories to go on (camilo; limit in 4g). `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
 | Food and wood | Piles; food is eaten, wood does nothing | Both removed from the game [PROPOSAL]: nothing gives them any more, and running out never cost anything |
 | Older saves | Version 2 | Version 3. Older saves show the "old save" message [PROPOSAL], as in 4b.7 #14 |
+
+**The armies, gold and prices in the game are the ones of M19-T1 (`docs/balance.md`);** the numbers in 4d and 4g are what it started from.
 
 **Gold check:** on one route the old map paid about 12,700 to 13,100 gold, 3,200 to 4,500 of it from piles. With the armies
 below and 0.20, the new one pays about 13,300 to 13,700, the starting gold included. The smaller armies of 2026-12-24 pay less than that; M19-T1 has the last word.
