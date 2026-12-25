@@ -11,15 +11,7 @@ const BLOCKS := "wall_blocks"
 const ROCK := "wall_rock"
 
 
-## The ground of a flat mesh whose UVs count pictures. Vertex colors darken it.
-static func ground(place: String) -> StandardMaterial3D:
-	var material := _pixels("ground_" + place)
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	return material
-
-
-## The same ground laid over a model by its place in the world, so the pictures of neighbours meet.
+## A ground picture laid over a model by its place in the world, so the pictures of neighbours meet.
 static func ground_on_model(place: String) -> StandardMaterial3D:
 	var material := _pixels("ground_" + place)
 	material.uv1_triplanar = true

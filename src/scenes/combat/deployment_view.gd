@@ -372,6 +372,7 @@ func _start() -> void:
 		return
 	army_panel.show_army(deployment)
 	grid_view.place = game.get_battle_place(source_id)
+	grid_view.arena_seed = BattleGridView.seed_for(source_id)
 	PlaceSound.deployment(grid_view.place)
 	_redraw()
 	var field := BattleGridView.field_size(preview.grid)
