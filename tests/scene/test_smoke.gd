@@ -141,7 +141,7 @@ func _recruit_at_base() -> void:
 	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
 		return entry["type"] == Ids.OBJECT_TOWN)
 	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
-	var recruit := view.hud.recruit_screen
+	var recruit := view.hud.base_screen
 	await wait_until(func() -> bool: return recruit.visible, 5.0, "Recruit opens at the base")
 	var count := game.army.find_stack(RECRUIT).count
 	var row := recruit.rows[RECRUIT]
@@ -315,6 +315,8 @@ func _win_with_auto() -> int:
 func _pick_level_ups() -> int:
 	var game := GameManager.game
 	var pending := game.commander.pending_offers.size()
+	assert_true(StoryMenu.reward_panel.visible, "the reward comes first")
+	PickLevelUp.close_story_panel()
 	assert_eq(LevelUpMenu.is_open(), pending > 0, "the level-up choice shows when there is one")
 	var cards := game.collection.size()
 	var known := game.commander.skills.learned.size()
@@ -339,6 +341,9 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await _settle()
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")
+	assert_true(StoryMenu.story_panel.visible, "the story begins")
+	PickLevelUp.close_story_panel()
+	assert_false(StoryMenu.is_open(), "read once")
 	var game := GameManager.game
 	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
 	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)
@@ -388,9 +393,9 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	# The next group, settled with Auto.
 	group = _nearest_group()
 	assert_ne(group, -1, "a second group can be reached")
-	gold_before = game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_true(await _travel_to(game.overworld.objects[group]["tile"]), "walked to the second group")
 	await wait_until(func() -> bool: return SceneRouter.current is DeploymentView, 30.0, "second battle opens")
+	gold_before = game.overworld.get_resource(Ids.RESOURCE_GOLD) # after the walk: a new day brings gold too
 	gold = await _win_with_auto()
 	if gold == -1:
 		return

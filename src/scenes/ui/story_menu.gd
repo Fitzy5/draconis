@@ -28,17 +28,20 @@ func _ready() -> void:
 func open_encounter(encounter: EncounterData, game: GameState, content: Content, when_chosen: Callable) -> void:
 	_show(func() -> void: when_chosen.call(encounter_panel.stepped_in))
 	encounter_panel.open(encounter, game, content)
+	_fit(encounter_panel)
 
 
 ## What a won battle gave.
 func open_reward(loot: GameState.Loot, game: GameState, content: Content, when_closed: Callable) -> void:
 	_show(when_closed)
 	reward_panel.open(loot, game, content)
+	_fit(reward_panel)
 
 
 func open_story(beat: StoryBeatData, when_closed: Callable) -> void:
 	_show(when_closed)
 	story_panel.open(beat)
+	_fit(story_panel)
 
 
 ## Takes everything down without a word to anybody (the game was dropped or replaced).
@@ -57,6 +60,11 @@ func _show(when_closed: Callable) -> void:
 	_raise()
 
 
+## Wrapped text knows its height only after its first layout; without this the panel keeps empty room at the bottom.
+func _fit(panel: FloatingPanel) -> void:
+	get_tree().process_frame.connect(panel.reset_size, CONNECT_ONE_SHOT)
+
+
 func _on_closed() -> void:
 	var when_closed := _when_closed
 	_when_closed = Callable()
@@ -73,3 +81,4 @@ func _open_inventory(item: GearData) -> void:
 func _back_to_reward() -> void:
 	reward_panel.refresh()
 	reward_panel.open_panel()
+	_fit(reward_panel)

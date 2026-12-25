@@ -24,7 +24,7 @@ signal region_crossed
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
 ## The party stopped on the base (sent when the walk ends, or on a click on the base it stands on).
-## GameManager heals there and opens Recruit (M12-T4).
+## GameManager heals there and opens the base screen (M12-T4).
 signal base_reached(object_id: int)
 ## The party stopped on a gear chest or a card pedestal (sent when the walk ends, or on a click on the one it
 ## stands on). GameManager takes what it holds (M17-T4).
@@ -32,7 +32,7 @@ signal find_reached(object_id: int)
 ## The party stopped on the red castle (sent when the walk ends, or on a click on the castle it stands on).
 ## GameManager starts the final battle there when the castle is ready (M17-T5).
 signal castle_reached(object_id: int)
-## End Day began a new day (sent before state_changed). GameManager restocks the base on it (M12-T3).
+## End Day began a new day (sent before state_changed). GameManager restocks the base and pays the daily gold (GameState.on_new_day).
 signal day_started(day: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
@@ -43,6 +43,7 @@ const STEP_SOUND_EVERY := 1.2 ## World units walked from one step sound to the n
 const STEP_SOUNDS: Dictionary[StringName, StringName] = {&"road": &"step_road", &"swamp": &"step_mud"}
 const WALK_SAMPLE := 0.25 ## The walk and the path line follow the ground in pieces at most this long.
 const PATH_WIDTH := 0.16
+const BASE_DISTANCE := 7.0 ## Camera distance while the base screen is open [PLACEHOLDER].
 
 ## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
 const PICK_SIZE: Dictionary[StringName, Vector3] = {
@@ -86,7 +87,7 @@ var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
-var _heard: Array = [] ## Region and recruit screen the music was last set for.
+var _heard: Array = [] ## Region and base screen the music was last set for.
 
 @onready var camera_rig: OverworldCamera = $OverworldCamera
 @onready var mouse_input: OverworldInput = $OverworldInput
@@ -239,14 +240,14 @@ func get_marker_region_name() -> String:
 	return state.region_names.get(state.region_at(tile), "")
 
 
-## Music and noise of the region the party marker is in, or the base's music while Recruit is open (M21-T3).
+## Music and noise of the region the party marker is in, or the base's music while its screen is open (M21-T3).
 ## Only for the running game: the map behind the menus (MapBackdrop) is silent. Named on a change only, so a scene
 ## that is on its way out does not take the music back from the next one.
 func _play_place_sound() -> void:
 	if GameManager.game == null or state != GameManager.game.overworld or _party_marker == null:
 		return
 	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
-	var heard := [state.region_at(tile), hud.recruit_screen.visible]
+	var heard := [state.region_at(tile), hud.base_screen.visible]
 	if heard == _heard:
 		return
 	_heard = heard
@@ -424,6 +425,15 @@ func _crosses_regions(points: PackedVector2Array) -> bool:
 		if state.region_at(OverworldState.tile_of(point)) != first:
 			return true
 	return false
+
+
+## Glides the camera to the base for its screen, into the middle of what a panel on the left `covered` pixels wide leaves
+## free. OverworldCamera.leave_place() goes back.
+func show_base(covered: float) -> void:
+	for object_id: int in state.objects:
+		if state.objects[object_id]["type"] == Ids.OBJECT_TOWN:
+			camera_rig.show_place(_stand_at(state.get_object_pos(object_id)), BASE_DISTANCE, covered)
+			return
 
 
 ## True while the party is walking into an enemy group or a dungeon entrance: no new move until it arrives.

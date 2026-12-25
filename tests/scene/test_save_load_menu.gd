@@ -60,7 +60,7 @@ func _press_escape() -> void:
 
 
 func _start_overworld() -> OverworldView:
-	GameManager.new_game(SEED)
+	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	return view
@@ -133,7 +133,7 @@ func test_pause_menu_pauses_the_tree_when_asked() -> void:
 func test_esc_does_nothing_without_a_game_scene() -> void:
 	await _press_escape()
 	assert_false(PauseMenu.is_open(), "no game")
-	GameManager.new_game(SEED)
+	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
 	SceneRouter.go_to_main_menu()
 	await _settle()
 	await _press_escape()
@@ -362,6 +362,7 @@ func test_save_and_load_in_a_dungeon_returns_to_the_same_spot() -> void:
 	for object_id: int in game.overworld.objects:
 		if game.overworld.objects[object_id]["type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
 			entrance = object_id
+			break # the one in the first region, where no story moment waits
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(GameManager.enter_dungeon(entrance))
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens")

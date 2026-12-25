@@ -432,10 +432,9 @@ func attach_overworld(view: OverworldView) -> void:
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.find_reached.connect(func(object_id: int) -> void: take_find(view, object_id))
-	view.hud.recruit_screen.recruited.connect(view.refresh_objects) # threat flags follow the army
+	view.hud.base_screen.bought.connect(view.refresh_objects) # threat flags follow the army
 	view.hud.army_screen.slots_changed.connect(view.refresh_objects) # and the champions' cards
-	view.day_started.connect(func(day: int) -> void:
-		game.recruiting.on_new_day(day, get_content().units, get_content().rules))
+	view.day_started.connect(func(_day: int) -> void: game.on_new_day(get_content()))
 	view.show_state(game.overworld)
 	var text := take_message()
 	if text != "":
@@ -443,12 +442,12 @@ func attach_overworld(view: OverworldView) -> void:
 
 
 ## The party is at the base: heals the champions and the commander (GameState.visit_base) and opens the
-## Recruit panel over the overworld (M12-T4). False (nothing happens) when the party is not on the base.
+## base screen over the overworld (M12-T4, 4g). False (nothing happens) when the party is not on the base.
 func visit_base(view: OverworldView) -> bool:
 	if game == null or is_fighting() or not game.visit_base(get_content()):
 		return false
 	view.state_changed.emit() # the HUD shows the healed HP
-	view.hud.open_recruit()
+	view.hud.open_base()
 	view.hud.show_message("Welcome home: your champions and commander are healed")
 	return true
 

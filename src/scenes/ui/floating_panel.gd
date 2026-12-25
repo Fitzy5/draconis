@@ -22,7 +22,11 @@ signal closed
 ## Key for the remembered place; empty uses the title.
 @export var panel_id := &""
 
+## First placed at the left edge, under the commander's portrait, instead of at the right edge.
+@export var on_left := false
+
 const MARGIN := 16.0 ## Gap to the window edge (and between two panels) when a panel is first placed.
+const LEFT_TOP := 124.0 ## Where a panel on the left is first placed.
 const TOP := 64.0 ## Where a panel is first placed, leaving the HUD's top corners free.
 
 static var _places := {} ## panel id -> position it was last dragged to
@@ -94,6 +98,9 @@ func _place() -> void:
 		return
 	if _places.has(_key()):
 		move_inside(_places[_key()])
+		return
+	if on_left:
+		move_inside(Vector2(MARGIN, LEFT_TOP))
 		return
 	# At the right edge; beside (left of) any panel already there.
 	var target := Vector2(window.x - size.x - MARGIN, TOP)

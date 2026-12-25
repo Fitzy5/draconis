@@ -23,7 +23,7 @@ const EXPECTED_CLASSES: Array[String] = [
 ## Phase 2 classes (ROADMAP 4b, docs/architecture.md section 6), added in M9-T1.
 const EXPECTED_CLASSES_V2: Array[String] = [
 	"UnitTypeData", "StackState", "Army", "CommanderState", "Timeline", "PowerRating", "AutoCombat",
-	"HeroProgression", "Recruiting", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
+	"HeroProgression", "Recruiting", "UpgradePathData", "UpgradeState", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
 ]
 
 ## Phase 3 classes (ROADMAP 4c, docs/architecture.md section 7), added in M15-T1.

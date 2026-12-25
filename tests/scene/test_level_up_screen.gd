@@ -4,6 +4,8 @@ extends GutTest
 
 const SAVE_DIR := "user://test_level_up"
 
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
+
 var _content: Content
 var _host: Node
 
@@ -58,6 +60,8 @@ func _win_by_auto(xp_before: int) -> void:
 		"the seeded auto battle is a victory")
 	view.auto_panel.continued.emit()
 	await wait_process_frames(3)
+	assert_true(StoryMenu.reward_panel.visible, "the reward comes first")
+	PickLevelUp.close_story_panel()
 
 
 func _click(button: Button) -> void:
@@ -161,6 +165,8 @@ func test_a_victory_in_the_dungeon_opens_the_screen_over_the_dungeon() -> void:
 	view.auto_panel.confirmed.emit()
 	view.auto_panel.continued.emit()
 	await wait_process_frames(3)
+	assert_true(StoryMenu.reward_panel.visible, "the reward comes first")
+	PickLevelUp.close_story_panel()
 	assert_true(SceneRouter.current is DungeonView)
 	assert_true(LevelUpMenu.is_open())
 
