@@ -24,9 +24,13 @@ const ENCOUNTERS: Dictionary[StringName, Array] = {
 }
 ## Trigger and trigger id of each story moment, in story order (4d.3).
 const BEATS: Array[Array] = [
-	[&"new_game", &""], [&"dungeon_cleared", &"dungeon_01"], [&"guard_beaten", &"g1"],
-	[&"region_entered", &"old_forest"], [&"region_entered", &"river_marsh"], [&"region_entered", &"ash_mountains"],
-	[&"region_entered", &"red_lands"], [&"guard_beaten", &"l4"], [&"castle_taken", &""],
+	[&"new_game", &""], [&"new_game", &""], [&"new_game", &""],
+	[&"guard_beaten", &"g1"], [&"guard_beaten", &"g1"], [&"dungeon_cleared", &"dungeon_01"],
+	[&"region_entered", &"old_forest"], [&"region_entered", &"river_marsh"],
+	[&"dungeon_cleared", &"hollow_tower"], [&"dungeon_cleared", &"sunken_town"],
+	[&"region_entered", &"ash_mountains"], [&"dungeon_cleared", &"dungeon_02"],
+	[&"region_entered", &"red_lands"], [&"dungeon_cleared", &"burnt_town"],
+	[&"guard_beaten", &"l4"], [&"castle_taken", &""],
 ]
 ## Id -> [rarity, max times, effects] (4d.6).
 const PASSIVES: Dictionary[StringName, Array] = {

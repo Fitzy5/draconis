@@ -6,7 +6,6 @@
 script = ExtResource("1_story")
 id = &"night_of_red_banners"
 title = "The night of red banners"
-text = "A rider comes from Veyra with half a cloak and no saddle. House Corvane took the city in one night. Lord and Lady Draconis are dead, and so are most of those who sat at their table. Leo's uncle was seen riding north into the forest. His sister took a boat south into the marsh. Everyone waits for Leo to speak. After a while he asks which road is shorter."
-order = 3
-trigger = &"guard_beaten"
-trigger_id = &"g1"
+text = "House Corvane comes to supper in Veyra with two hundred guests, and every guest has brought a sword. By midnight Lord and Lady Draconis are dead and red cloth hangs from the towers. Uncle Bastian holds the kitchen stair alone. Behind him Leo and his sister Iria go down to the river gate with one cloak between them. Iria looks back. Leo counts the boats."
+order = 1
+trigger = &"new_game"

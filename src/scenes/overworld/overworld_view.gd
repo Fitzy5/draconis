@@ -176,6 +176,8 @@ func refresh_objects() -> void:
 		node = _make_object(entry)
 		node.set_meta("object_type", entry["type"])
 		node.set_meta("model", String(node.name))
+		if entry["type"] == Ids.OBJECT_LANDMARK:
+			node.set_meta("landmark_id", StringName(entry["landmark_id"]))
 		_objects_root.add_child(node)
 		_outline_enemy(node)
 		node.position = _stand_at(state.get_object_pos(object_id))
@@ -194,13 +196,13 @@ func _outline_enemy(object: Node3D) -> void:
 		WorldFilter.outline_unit(figure, true)
 
 
-## Landmarks never change, and of an encounter only the threat does.
+## A landmark changes only when a settlement is freed, and of an encounter only the threat does.
 func _can_stay(node: Node3D, entry: Dictionary) -> bool:
 	if node.get_parent() != _objects_root:
 		return false # drawn for an earlier state
 	match entry["type"]:
 		Ids.OBJECT_LANDMARK:
-			return true
+			return node.get_meta("landmark_id") == StringName(entry["landmark_id"])
 		Ids.OBJECT_ENCOUNTER:
 			return node.get_meta("threat") == _encounter_threat(entry["encounter_id"])
 	return false

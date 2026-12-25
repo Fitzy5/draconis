@@ -7,6 +7,6 @@ script = ExtResource("1_story")
 id = &"fires_behind_the_hill"
 title = "Fires behind the hill"
 text = "At night there are other fires behind the Company's. The friends Leo made on the road have all asked him the same question: when this is over, who will sit in the chair? He has sent all of them the same answer. \"First the gate.\""
-order = 7
+order = 13
 trigger = &"region_entered"
 trigger_id = &"red_lands"

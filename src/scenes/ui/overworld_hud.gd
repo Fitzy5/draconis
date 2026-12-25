@@ -257,10 +257,11 @@ static func describe_goal(progress: RoadProgress, state: OverworldState) -> Stri
 		RoadProgress.GOAL_LAST_STRETCH:
 			return "The road to %s %d / %d" % [city, goal["step"], goal["total"]]
 		RoadProgress.GOAL_FOLLOW_ROAD:
-			return "Follow the road east"
+			return "Earn your pay: follow the road east"
 		RoadProgress.GOAL_WON:
 			return "%s is taken" % city
-	return "Take back %s" % city
+	var held := state.count_held_settlements()
+	return "Take back %s" % city if held == 0 else "Take back %s\nVillages still held: %d" % [city, held]
 
 
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.

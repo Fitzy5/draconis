@@ -349,8 +349,10 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")
 	assert_true(StoryMenu.story_panel.visible, "the story begins")
-	PickLevelUp.close_story_panel()
-	assert_false(StoryMenu.is_open(), "read once")
+	for i in 3: # the night at the castle, the hiding, the Company
+		assert_true(StoryMenu.story_panel.visible)
+		PickLevelUp.close_story_panel()
+	assert_false(StoryMenu.is_open(), "each read once")
 	var game := GameManager.game
 	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
 	var full_day := OverworldNav.daily_stamina(game.army, GameManager.get_content().rules)

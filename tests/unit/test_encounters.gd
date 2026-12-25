@@ -76,6 +76,30 @@ func test_an_encounter_is_fought_where_it_stands_and_pays_by_its_stars() -> void
 			assert_eq(game.progress.factions, [case[4]] as Array[StringName])
 
 
+func test_a_won_encounter_frees_its_settlement() -> void:
+	var game := _new_game()
+	var world := game.overworld
+	var waits_for := {}
+	for id: int in world.objects:
+		if world.objects[id].has("freed_by"):
+			waits_for[world.objects[id]["freed_by"]] = id
+	assert_eq(waits_for.size(), 3)
+	for encounter_id: String in waits_for:
+		assert_true(_content.encounters.has_id(StringName(encounter_id)), encounter_id)
+	var village: int = waits_for["great_oak"]
+	var freed_look: String = world.objects[village]["freed_look"]
+	var id := _place(game, &"great_oak")
+	var loaded := SaveSystem.from_json(SaveSystem.to_json(game), _content) # the settlement still waits after loading
+	assert_true(loaded.ok, loaded.error)
+	_win(loaded.state, id)
+	var after := SaveSystem.from_json(SaveSystem.to_json(loaded.state), _content)
+	assert_true(after.ok, after.error)
+	assert_eq(after.state.overworld.objects[village]["landmark_id"], freed_look)
+	assert_eq(after.state.overworld.count_held_settlements(), 2, "the others are still held")
+	assert_ne(OverworldState.check_object_fields(Ids.OBJECT_LANDMARK,
+		{"landmark_id": "village", "name": "A", "text": "B", "freed_by": "great_oak"}), "", "half a settlement is refused")
+
+
 func test_rolls_follow_the_weights_of_each_tier() -> void:
 	const ROLLS := 1500
 	for tier in range(1, EncounterRewards.MAX_TIER + 1):

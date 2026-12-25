@@ -334,9 +334,13 @@ The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER
 
 Region and place are not in the file: a map object of type `encounter` says where it stands.
 
+**Settlements** are landmarks that House Corvane holds until an encounter is won: `freed_by` (encounter id), `freed_look` and
+`freed_text`, all three or none. After the win they replace `landmark_id` and `text`. `settlement()` in `tools/make_overworld.py`
+writes them; the looks are `<look>_held` and `<look>_freed` in `data/visuals/landmarks/`.
+
 ## Story moments: `StoryBeatData` (`data/story/*.tres`)
 
-The 9 moments of ROADMAP 4d.3: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
+The 16 moments of act 1 (ROADMAP 4d.3). The five of the big dungeons tell what the two houses did to each other: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
 
 | `trigger` | `trigger_id` |
 |---|---|
