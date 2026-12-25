@@ -21,12 +21,14 @@ stealth = 30
 attack_range = 6
 shots = 8
 size = 1
-damage_type = &"lightning"
+damage_type = &"blunt"
+element = &"energy"
 mag = 0
 special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
-&"lightning": 0.5,
-&"fire": 1.5
+&"energy": 0.5,
+&"fire": 1.5,
+&"earth": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_static")])
 tier = 2

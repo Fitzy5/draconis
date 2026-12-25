@@ -148,6 +148,7 @@ commander_start_hand_size = 5
 mana_base = 5
 mana_per_turn = 2
 mana_per_knowledge = 2
+element_share = 0.25
 stack_atk_weight = 0.05
 stack_mod_min = 0.3
 stack_mod_max = 3.0

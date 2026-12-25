@@ -18,10 +18,11 @@ ini = 11
 mov = 4
 attack_range = 6
 shots = 12
-damage_type = &"ice"
+damage_type = &"piercing"
+element = &"cold"
 mag = 2
 resistances = Dictionary[StringName, float]({
-&"lightning": 1.5
+&"energy": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_chant")])
 tier = 1

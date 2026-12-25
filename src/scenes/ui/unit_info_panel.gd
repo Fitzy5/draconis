@@ -53,14 +53,20 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
 	var lines: PackedStringArray = [
 		"ATK %d   DEF %d" % [stack.get_stat(Ids.STAT_ATK), stack.get_stat(Ids.STAT_DEF)],
-		"DMG %d-%d   INI %d" % [type.dmg_min, type.dmg_max, stack.get_stat(Ids.STAT_INI)],
+		"DMG %d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type],
+		"INI %d   Speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)],
 	]
-	lines.append("Speed %d" % stack.get_stat(Ids.STAT_MOV))
+	if stack.get_element() != &"":
+		lines[1] += ", %s" % stack.get_element()
 	lines.append("Range %s" % ("any" if stack.get_reach() == StackState.ANY_RANGE else str(stack.get_reach())))
 	if type.is_ranged():
 		lines[-1] += "   %d shots" % stack.shots_left
 	if commander:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
+	for weak: bool in [true, false]:
+		var names := UnitSheet.weakness_names(type, weak)
+		if not names.is_empty():
+			lines.append("%s %s" % ["Weak:" if weak else "Resists:", names])
 	stats_label.text = "\n".join(lines)
 	special_label.text = UnitSheet.special_line(type)
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:

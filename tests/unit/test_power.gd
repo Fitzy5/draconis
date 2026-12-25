@@ -86,7 +86,7 @@ func _hydra() -> UnitTypeData:
 func _dragon() -> UnitTypeData:
 	var t := _type(&"dragon", 220, 20, 18, 30, 45, 11)
 	t.size = 3
-	t.damage_type = Ids.DAMAGE_FIRE
+	t.element = Ids.DAMAGE_FIRE
 	t.traits = [Ids.TRAIT_FLYING]
 	t.abilities.append(_ability(&"fire_breath"))
 	return t
