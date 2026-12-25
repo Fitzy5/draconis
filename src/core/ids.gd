@@ -15,7 +15,7 @@ const STAT_ATK := &"atk" # ATK
 const STAT_DEF := &"def" # DEF
 const STAT_INI := &"ini" # INI: how often a stack acts on the timeline
 const STAT_MOV := &"mov" # MOV
-const STAT_ATTACK_RANGE := &"attack_range" # RNG (1 = melee)
+const STAT_ATTACK_RANGE := &"attack_range" # range: how many tiles away it can attack (1 = melee)
 const STACK_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV, STAT_ATTACK_RANGE]
 ## Not a stat with a base value: only modifiers use it. Their multipliers are the stack's "+/- % damage" (4b.4.2).
 const STAT_DAMAGE_PCT := &"damage_pct"
@@ -61,7 +61,7 @@ const TARGET_ENEMY := &"enemy"
 const TARGET_ALL_ALLIES := &"all_allies"
 const TARGET_ALL_ENEMIES := &"all_enemies"
 const TARGET_NONE := &"none"
-const TARGET_AREA := &"area" # every stack touching a square centred on a chosen tile, friends too
+const TARGET_AREA := &"area" # every stack touching the tiles around a chosen tile, friends too
 const CARD_TARGETS: Array[StringName] = [
 	TARGET_ALLY, TARGET_ENEMY, TARGET_ALL_ALLIES, TARGET_ALL_ENEMIES, TARGET_NONE, TARGET_AREA,
 ]
@@ -198,7 +198,7 @@ const SPECIAL_SPLASH := &"splash" # its attacks also hit the enemies next to the
 const SPECIAL_DRAIN := &"drain" # its attacks heal it by a share of the HP they take
 const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage they do to it
 const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
-const SPECIAL_LONG_SHOT := &"long_shot" # full damage at any distance
+const SPECIAL_LONG_SHOT := &"long_shot" # no limit to its range
 const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
 const SPECIAL_EFFECTS: Array[StringName] = [
 	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,

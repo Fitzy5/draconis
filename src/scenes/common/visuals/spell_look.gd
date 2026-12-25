@@ -9,8 +9,8 @@ const DELIVERY_TARGET := &"target" # plays on each target, all at once
 const DELIVERY_PROJECTILE := &"projectile" # flies from the caster to the target
 const DELIVERY_CHAIN := &"chain" # from the caster to the first target, then from each to the next
 const DELIVERY_SKY := &"sky" # falls on each target from above
-const DELIVERY_AREA := &"area" # covers the square of an area card
-const DELIVERY_CONE := &"cone" # from the caster out to the square
+const DELIVERY_AREA := &"area" # covers the tiles of an area card
+const DELIVERY_CONE := &"cone" # from the caster out to the area
 const DELIVERY_CASTER := &"caster" # only on the caster (draw cards)
 const DELIVERIES: Array[StringName] = [
 	DELIVERY_TARGET, DELIVERY_PROJECTILE, DELIVERY_CHAIN, DELIVERY_SKY, DELIVERY_AREA, DELIVERY_CONE, DELIVERY_CASTER,
@@ -22,7 +22,7 @@ const SOUND_DEBUFF := &"debuff_generic"
 @export var id: StringName ## Card id, ability id, or &"defend".
 @export var delivery: StringName = DELIVERY_TARGET
 @export var projectile: StringName = &"" ## ProjectileLook id, for deliveries projectile and chain.
-@export_file var effect: String = "" ## Scene played once: on each target, over the square or on the caster.
+@export_file var effect: String = "" ## Scene played once: on each target, over the area or on the caster.
 @export var color_name: StringName = &"magic_physical" ## Name of a color in data/visuals/palette.tres.
 
 ## Sound ids (data/audio), after the caster's own cast sound. Each is heard once, however many units are hit; only a

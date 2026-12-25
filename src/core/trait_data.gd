@@ -33,7 +33,7 @@ const AURA_STATS: Array[StringName] = [Ids.STAT_ATK, Ids.STAT_DEF]
 @export var amount: int = 0
 @export var limit: int = 0 ## gang_up: the most it adds, in percent. multiply: the most it adds, in percent of the stack at the start.
 @export var every: int = 0 ## multiply: every this many of the stack's own turns.
-@export var radius: int = 0 ## aura and tend: how many tiles away it reaches (1 = right next to the unit, corners too).
+@export var radius: int = 0 ## aura and tend: how many tiles away it reaches (1 = right next to the unit).
 @export var turns: int = 0 ## hit_status: how many of the target's own turns it lasts.
 @export var stat: StringName = &"" ## aura and hit_status: the stat they change.
 @export var on_enemies: bool = false ## aura: changes enemies instead of the unit's friends.

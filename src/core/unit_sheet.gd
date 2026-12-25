@@ -99,8 +99,9 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	result.append(_row("Damage", damage))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
 	result.append(_stat_row("Movement", stack, Ids.STAT_MOV))
+	result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
+		else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 	if type.is_ranged():
-		result.append(_stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
 		result.append(_row("Magic", str(type.mag)))
@@ -108,7 +109,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Level", str(battle.commander.level)))
 		result.append(_row("Spell power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
-	result.append(_row("Size", "%dx%d" % [type.size, type.size]))
+	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
 	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	if not type.traits.is_empty():
 		var names: PackedStringArray = []

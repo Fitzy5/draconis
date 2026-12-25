@@ -22,9 +22,9 @@ const MAX_TIER := 5
 @export var ini: int = 0 ## Initiative: interval on the timeline = timeline_scale / INI (at least 1).
 @export var mov: int = 0 ## Tiles per turn.
 @export var stealth: int = 0 ## 0 to 100: how well it hides outside battle (Army.get_stealth, 4j.1).
-@export var attack_range: int = 1 ## RNG: 1 = melee; above 1 = ranged, full damage up to this many tiles.
+@export var attack_range: int = 1 ## Range: how many tiles away it can attack. 1 = melee, above 1 = ranged.
 @export var shots: int = 0 ## Ranged attacks per battle (0 for melee units).
-@export var size: int = 1 ## Footprint side in tiles: 1 (1x1), 2 (2x2) or 3 (3x3).
+@export var size: int = 1 ## Footprint: 1 (one tile), 2 (three tiles) or 3 (seven tiles). See Grid.footprint_tiles.
 @export var damage_type: StringName = Ids.DAMAGE_PHYSICAL ## One of Ids.DAMAGE_TYPES.
 @export var mag: int = 0 ## Champions only: replaces the commander's SP in their slotted card formulas.
 
@@ -63,7 +63,7 @@ func get_ability(ability_id: StringName) -> AbilityData:
 	return null
 
 
-## Base RNG above 1.
+## Base range above 1.
 func is_ranged() -> bool:
 	return attack_range > 1
 

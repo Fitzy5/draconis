@@ -2,7 +2,7 @@ class_name BattleAbilities
 extends AbilityBar
 ## The active unit's abilities in a battle (M11-T4), with the uses left and the size of the effect now.
 ## Using one costs one of the unit's actions. An ability for a whole side is used on click; one aimed at a unit or a
-## square is picked, then pointed like a card (BattleHand). On a champion's turn its slotted cards are listed
+## area is picked, then pointed like a card (BattleHand). On a champion's turn its slotted cards are listed
 ## under the abilities (M11-T6): playing one costs an action too, with its MAG, and one already played
 ## is greyed out until it is back. It only calls BattleState.
 
@@ -90,7 +90,7 @@ func press(ability_id: StringName) -> void:
 	view.battle_input.picking_tile = ability.needs_tile_choice()
 	view.show_aim(_filled(unit, ability))
 	view.hint_label.text = "%s: %s. Right-click cancels." % [ability.display_name,
-		"point at a unit, click to use it" if ability.needs_target_choice() else "click the centre of the square"]
+		"point at a unit, click to use it" if ability.needs_target_choice() else "click the centre of the area"]
 	refresh()
 
 
@@ -116,7 +116,7 @@ func press_card(instance_id: int) -> void:
 	view.battle_input.picking_tile = card.needs_tile_choice()
 	view.show_aim(card)
 	view.hint_label.text = "%s: %s. Right-click cancels." % [card.display_name,
-		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the square"]
+		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the area"]
 	refresh()
 
 

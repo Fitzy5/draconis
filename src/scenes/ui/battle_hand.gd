@@ -6,7 +6,7 @@ extends Control
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
-## one unit or a square is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
+## one unit or an area is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
 ## It only calls BattleState's queries and play_card().
 
@@ -131,8 +131,8 @@ func hover_card(instance_id: int) -> void:
 	if card.needs_target_choice():
 		view.hint_label.text = "%s: click the card, then point at a unit." % card.display_name
 	elif card.needs_tile_choice():
-		view.hint_label.text = "%s: click the card, then place the %dx%d square." % [card.display_name,
-			card.area_size, card.area_size]
+		view.hint_label.text = "%s: click the card, then place its area, %d tiles wide." % [card.display_name,
+			card.area_size]
 	else:
 		_preview(instance_id, BattleCards.NO_TARGET)
 
@@ -162,7 +162,7 @@ func press_card(instance_id: int) -> void:
 	view.battle_input.picking_tile = card.needs_tile_choice()
 	view.show_aim(card)
 	view.hint_label.text = "%s: %s. Right-click cancels." % [card.display_name,
-		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the square"]
+		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the area"]
 	refresh()
 
 

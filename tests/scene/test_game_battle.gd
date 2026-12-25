@@ -140,21 +140,23 @@ func test_one_card_a_turn_from_a_hand_of_five() -> void:
 	assert_eq(panel.spell_label.text, "Can cast 1 spell")
 
 
-func test_an_area_card_shows_its_3x3_square_and_plays_on_the_clicked_tile() -> void:
+func test_an_area_card_shows_its_tiles_and_plays_on_the_clicked_tile() -> void:
 	_open()
 	await _pass_to_commander()
 	var storm := _card(&"firestorm")
 	var goblins := _find(&"goblin")
-	goblins.anchor = Vector2i(8, 6) # away from the edge, so the whole square is on the grid
+	goblins.anchor = Vector2i(8, 6) # away from the edge, so the whole area is on the grid
 	_view.grid_view.sync_units()
 	_view.battle_hand.press_card(storm)
 	assert_true(_view.battle_input.picking_tile)
 	_view.battle_input.tile_hovered.emit(goblins.anchor)
-	assert_eq(_highlights("Area_"), 9, "the 3x3 square")
+	assert_eq(BattleCards.area_tiles(_state, goblins.anchor, 3).size(), 7)
+	assert_eq(_highlights("Area"), 1)
 	assert_eq(_highlights("Hit_"), BattleCards.area_targets(_state, goblins.anchor, 3).size())
 	assert_string_contains(_view.hint_label.text, "Goblin -")
 	_view.battle_input.tile_hovered.emit(Vector2i(0, 0))
-	assert_eq(_highlights("Area_"), 4, "clipped at the grid's edge")
+	assert_eq(BattleCards.area_tiles(_state, Vector2i(0, 0), 3).size(), 3, "clipped at the grid's edge")
+	assert_eq(_highlights("Area"), 1)
 	var hp := goblins.get_total_hp()
 	_view.battle_input.tile_picked.emit(goblins.anchor)
 	assert_lt(goblins.get_total_hp(), hp)
@@ -191,21 +193,21 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 	assert_eq(_state.get_actions_left(), 1, "it cost one of the champion's two actions")
 
 
-func test_the_cursor_says_full_or_half_damage() -> void:
+func test_pointing_at_an_enemy_shows_whether_it_is_in_range() -> void:
 	_open()
 	var bowmen := await _pass_to(&"bowman")
 	var goblins := _find(&"goblin")
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_true(_view.shot_label.visible)
 	assert_string_contains(_view.shot_label.text, "Full damage")
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range + 2, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
-	assert_string_contains(_view.shot_label.text, "Half damage (too far)")
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
+	assert_string_contains(_view.shot_label.text, "Out of range")
 	goblins.anchor = bowmen.anchor + Vector2i(1, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_string_contains(_view.shot_label.text, "Half damage (enemy adjacent)")
-	_view._show_shot(BattleGridView.NO_UNIT, Vector2.ZERO)
+	_view._show_attack(BattleGridView.NO_UNIT, Vector2.ZERO)
 	assert_false(_view.shot_label.visible)
 
 

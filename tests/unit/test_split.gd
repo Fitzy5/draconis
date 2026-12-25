@@ -100,7 +100,7 @@ func test_the_wolf_hits_about_40_percent_harder_than_before() -> void:
 	for target_id: StringName in [&"swordsman", &"bowman", &"acolyte", &"knight", &"commander"]:
 		var target := StackState.from_type(-1, _content.units.get_by_id(target_id), HERO, 1)
 		var damages: Array = [now, before].map(func(type: UnitTypeData) -> float:
-			return Damage.expected_stack_damage(StackState.from_type(-1, type, ENEMY, 100), target, 1, false, 1.0, _rules))
+			return Damage.expected_stack_damage(StackState.from_type(-1, type, ENEMY, 100), target, false, 1.0, _rules))
 		assert_almost_eq(damages[0] / damages[1], 1.4, 0.05, "against %s" % target_id)
 
 
@@ -163,7 +163,7 @@ func test_without_a_free_tile_it_waits_for_a_later_hit() -> void:
 func test_big_units_split_onto_a_free_footprint() -> void:
 	var battle := _battle([_made(&"men", 5, HERO)], [_pack(4, ENEMY, {"size": 2})], {3: Vector2i(8, 6), 2: Vector2i(10, 7)})
 	battle.deal_damage(battle.stacks[3], 1)
-	assert_eq(battle.stacks[4].anchor, Vector2i(8, 4), "(10, 6) is taken by the men")
+	assert_eq(battle.stacks[4].anchor, Vector2i(9, 5), "(10, 6) is taken by the men")
 
 
 func test_the_players_stack_splits_too_and_towards_its_own_edge() -> void:

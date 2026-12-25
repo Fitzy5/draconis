@@ -21,7 +21,7 @@ extends Resource
 ## Arenas it can be used in. Blocked in the current arena = greyed out and rejected.
 @export var allowed_arenas: Array[StringName] = [Ids.ARENA_OVERWORLD, Ids.ARENA_DUNGEON]
 @export var per_sp: int = 0 ## damage and heal: added to X per point of SP (or of a champion's MAG).
-@export var area_size: int = 0 ## Target area only: side of the square in tiles, odd (3 = 3x3).
+@export var area_size: int = 0 ## Target area only: its width in tiles, odd (3 = a tile and the 6 around it).
 @export var chain_count: int = 0 ## damage to one enemy only: it jumps to this many other enemies, nearest first.
 @export var chain_percent: int = 0 ## Share of the damage each chained enemy takes (50 = half).
 

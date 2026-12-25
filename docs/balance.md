@@ -4,6 +4,12 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Hexes and range (2026-12-25)
+
+Battles moved to hexes and a shot no longer goes beyond the range of the unit (it used to do half damage there). Seeds 1 to
+60 won 77%, 83% on the forest route and 70% on the marsh route. With 60 runs that is about the same as the 69% below, so
+no number was changed.
+
 ## Result
 
 | Goal | Result |

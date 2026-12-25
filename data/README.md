@@ -52,9 +52,9 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `ini` | int | initiative | at least 1 |
 | `mov` | int | tiles per turn | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
-| `attack_range` | int | 1 = melee, above 1 = ranged (full damage up to it) | at least 1 |
+| `attack_range` | int | how many tiles away it can attack, never further: 1 = melee, above 1 = ranged | at least 1 |
 | `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
-| `size` | int | footprint 1x1, 2x2 or 3x3 | 1, 2 or 3 |
+| `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
 | `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
@@ -143,7 +143,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `is_percent` | bool | `amount` is a percentage of the stat, base plus gear: 40 = x1.4, -40 = x0.6 | `modify_stat` only; `amount` above -100 |
 | `duration_turns` | int | how many of the affected unit's own turns it lasts | `modify_stat`, `modify_initiative` and `damage_pct`: at least 1 |
 | `damage_type` | StringName | damage type | `damage` only: `physical`, `fire`, `ice` or `lightning` |
-| `area_size` | int | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` |
+| `area_size` | int | width in tiles, for target `area` (3 = the chosen tile and the 6 around it) | odd; only with target `area` |
 | `chain_count`, `chain_percent` | int | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither |
 | `allowed_arenas` | Array[StringName] | where it can be used | not empty, each `overworld` or `dungeon`, no repeats; default both |
 
@@ -159,7 +159,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `draw` | `none` | the commander's next hand has X more cards |
 
 `ally` and `enemy` mean one living unit chosen by the player. `area` hits every stack, friends too, whose footprint
-touches the square centred on the chosen tile. A status is of kind `<stat>_up` or `<stat>_down`: playing the same buff
+touches the area around the chosen tile. A status is of kind `<stat>_up` or `<stat>_down`: playing the same buff
 again refreshes it, and two different buffs of the same stat do not add up, the later one replaces the values
 [PLACEHOLDER]. A card blocked in the battle's arena is rejected with `arena_blocked`.
 
@@ -223,7 +223,7 @@ Numbers below are [PLACEHOLDER]; `tests/unit/test_abilities_v2.gd` checks them.
 | `prayer_lesser` | Acolyte | Mend | heal 2 per creature | 40 | 2 |
 | `ember` | Battle Mage | Fire Bolt | 2 fire per creature | 30 | 2 |
 | `static` | Storm Shaman | Slow | -1 INI per creature to one enemy, 2 turns | -4 | 2 |
-| `fire_breath` | Dragon | Firestorm | 15 fire per creature in a 3x3 square, friends and the Dragon itself too | 23 | 2 |
+| `fire_breath` | Dragon | Firestorm | 15 fire per creature on 7 tiles, friends and the Dragon itself too | 23 | 2 |
 | `shield_wall` | Knight | | +3 DEF to all allies, 2 turns | | 1 |
 | `volley` | Archer | Rain of Arrows | 5 + 2 x MAG = 7 to all enemies | 15 | 2 |
 | `prayer` | Cleric | Mend | heal 8 + 5 x MAG = 23 | 33 | 2 |
@@ -238,7 +238,7 @@ that added them:
 | Task | Fields (ROADMAP section) |
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
-| M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
+| M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
 | M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.01), `hero_bonus_level_weight` (0.15), `hero_bonus_tier_weight` (0.05), `hero_bonus_skill_weight` (0.03, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |

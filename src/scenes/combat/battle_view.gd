@@ -85,7 +85,7 @@ func _ready() -> void:
 	battle_input.view = self
 	battle_hand.setup(self, timeline_bar)
 	abilities.setup(self)
-	battle_input.shot_aimed.connect(_show_shot)
+	battle_input.attack_aimed.connect(_show_attack)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	auto_button.pressed.connect(open_auto)
 	set_fast(BattleSpeed.load_fast())
@@ -129,8 +129,8 @@ func show_state(new_state: BattleState) -> void:
 	grid_view.place = _battle_place()
 	grid_view.build(state)
 	PlaceSound.battle(GameManager.game, grid_view.place)
-	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
-		ceili(state.grid.height * BattleGridView.TILE))
+	var field := BattleGridView.field_size(state.grid)
+	camera_rig.frame_grid(ceili(field.x), ceili(field.y))
 	_clear_the_hud()
 	_show_turn()
 	battle_input.refresh()
@@ -151,10 +151,9 @@ func _clear_the_hud() -> void:
 	var free := Rect2(FIELD_SIDE, FIELD_TOP, window.x - FIELD_SIDE * 2.0, window.y - FIELD_TOP - FIELD_BOTTOM)
 	if free.size.x <= 0.0 or free.size.y <= 0.0:
 		return # no room to fit into (a tiny test window): keep the framed view
-	var width := state.grid.width * BattleGridView.TILE
-	var depth := state.grid.height * BattleGridView.TILE
-	var corners: Array[Vector3] = [Vector3.ZERO, Vector3(width, 0.0, 0.0), Vector3(0.0, 0.0, depth),
-		Vector3(width, 0.0, depth)]
+	var field := BattleGridView.field_size(state.grid)
+	var corners: Array[Vector3] = [Vector3.ZERO, Vector3(field.x, 0.0, 0.0), Vector3(0.0, 0.0, field.y),
+		Vector3(field.x, 0.0, field.y)]
 	camera.v_offset = 0.0
 	for attempt in 4:
 		var shown := _screen_rect(corners)
@@ -363,22 +362,26 @@ func _on_result_read() -> void:
 		auto_finished.emit(state)
 
 
-## The label at the cursor over an enemy the active shooter would shoot: full or half damage, and why.
-func _show_shot(unit_id: int, screen_position: Vector2) -> void:
+## The label at the cursor over an enemy the active unit might attack: that it is out of range, or for a shot how hard it
+## hits and how many are left.
+func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
-	shot_label.visible = unit != null and unit_id != BattleGridView.NO_UNIT
-	if not shot_label.visible:
+	shot_label.hide()
+	if unit == null or unit_id == BattleGridView.NO_UNIT:
 		return
-	var target: StackState = state.stacks[unit_id]
-	var distance := state.get_distance(unit, target)
-	var adjacent := state.has_adjacent_enemy(unit)
-	var multiplier := Damage.stack_ranged_multiplier(unit, distance, adjacent, state.rules)
-	var word := "Full damage"
-	if multiplier < 1.0:
-		word = "Half damage (enemy adjacent)" if adjacent else "Half damage (too far)"
-	shot_label.text = "» %s\n%d shots left" % [word, unit.shots_left]
-	shot_label.modulate = Color.WHITE if multiplier >= 1.0 else Color(1.0, 0.7, 0.35)
+	var distance := state.get_distance(unit, state.stacks[unit_id])
+	var in_range := Damage.can_attack_at(unit, distance)
+	if in_range and not unit.can_shoot():
+		return
+	var weak := not in_range
+	if in_range:
+		weak = Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules) < 1.0
+		shot_label.text = "» %s\n%d shots left" % ["Half damage (enemy adjacent)" if weak else "Full damage", unit.shots_left]
+	else:
+		shot_label.text = "» Out of range\n%d tiles away, range %d" % [distance, unit.get_reach()]
+	shot_label.modulate = Color(1.0, 0.7, 0.35) if weak else Color.WHITE
 	shot_label.position = screen_position + Vector2(18, 10)
+	shot_label.show()
 
 
 ## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT. A smaller unit whose own tiles are under
