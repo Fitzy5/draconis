@@ -13,6 +13,7 @@ extends Node3D
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
 ## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
 ## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
+## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
 ## Alt + right click on a unit opens its stat sheet.
 
 signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
@@ -67,6 +68,7 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var abilities: BattleAbilities = $Hud/Actions/Abilities
 @onready var shot_label: Label = $Hud/Shot
 @onready var auto_button: Button = $Hud/Orders/Auto
+@onready var speed_button: Button = $Hud/Speed
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 @onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
 
@@ -86,6 +88,8 @@ func _ready() -> void:
 	battle_input.shot_aimed.connect(_show_shot)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	auto_button.pressed.connect(open_auto)
+	set_fast(BattleSpeed.load_fast())
+	speed_button.pressed.connect(_on_speed_pressed)
 	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
@@ -211,6 +215,32 @@ func resolve_auto() -> void:
 	stat_sheet.close()
 	battle_input.refresh() # no orders are left to show on the field
 	auto_panel.show_result(state, result)
+
+
+## Shows the battle at the normal or the fast speed: animations, effects, numbers and the pauses of the enemy. The
+## whole game's clock runs faster for it, so leaving the battle puts it back.
+func set_fast(fast: bool) -> void:
+	var rate := grid_view.timing.fast_rate if fast else 1.0
+	Engine.time_scale = rate
+	speed_button.text = "%dx" % roundi(rate)
+
+
+func _on_speed_pressed() -> void:
+	var fast := Engine.time_scale == 1.0
+	set_fast(fast)
+	BattleSpeed.save_fast(fast)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+## Shows the rest of the order that is being played at once. False when nothing is.
+func skip_animation() -> bool:
+	if not is_busy():
+		return false
+	playback.skip()
+	return true
 
 
 ## True while the field still plays what the last order did. Nobody gives orders then.
