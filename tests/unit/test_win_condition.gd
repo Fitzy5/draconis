@@ -53,9 +53,11 @@ func _reload(game: GameState) -> GameState:
 	return result.state
 
 
-## dungeon_01 as in its file, but with this "boss" on its last encounter only.
+## dungeon_01 as in its file, but without its puzzle and chest, and with this "boss" on its last encounter only.
 func _boss_layout(boss: Variant, also_on_first := false) -> DungeonData:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DungeonData.path_for(&"dungeon_01")))
+	for key: String in ["switches", "doors", "chest", "shortcut"]:
+		data.erase(key)
 	for encounter: Dictionary in data["encounters"]:
 		encounter.erase("boss")
 	data["encounters"][-1]["boss"] = boss

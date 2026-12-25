@@ -137,6 +137,7 @@ func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 	if layout == null or not layout.is_valid() or layout.id != dungeon_id:
 		push_error("GameState.enter_dungeon: entrance %d needs a valid layout of '%s'" % [object_id, dungeon_id])
 		return false
+	progress.settle_cleared_place(layout)
 	dungeon = DungeonState.new()
 	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw,
 		layout.get_boss(), progress.get_place(dungeon_id))

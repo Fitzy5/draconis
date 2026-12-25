@@ -29,6 +29,7 @@ signal chest_opened
 signal strike_landed(encounter_id: StringName)
 
 const ROOM_LIGHT := 3.0 ## Strong enough that the dark filter leaves the floor between the torches in sight.
+const ROOM_LIGHT_AREA := 25.0 ## Cells of a room that ROOM_LIGHT is enough for: a larger one gets a stronger light.
 const TORCH_LIGHT := 8.0
 const FLOOR_THICKNESS := 0.5
 const USE_RANGE := 3.0 ## Metres from the eyes to what E can use.
@@ -486,7 +487,7 @@ func _build_lights() -> void:
 		var light := OmniLight3D.new()
 		light.light_color = Palette.color(look["light"])
 		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
-		light.light_energy = ROOM_LIGHT * look["power"] * _lamp_factor()
+		light.light_energy = ROOM_LIGHT * look["power"] * _lamp_factor() * maxf(1.0, rect.get_area() / ROOM_LIGHT_AREA)
 		light.shadow_enabled = not DungeonLook.is_outdoors(look) # the sun casts them there
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 		light.position = Vector3(centre.x, layout.wall_height - look["light_drop"], centre.y)

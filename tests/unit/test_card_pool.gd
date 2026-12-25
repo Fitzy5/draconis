@@ -112,7 +112,7 @@ func test_a_new_game_has_5_of_each_basic_spell_and_finds_only_the_others():
 		EncounterRewards.give(1, game, _content, loot)
 		for id: StringName in loot.card_ids:
 			assert_true(POOL.has(id), "loot: %s" % id)
-	# Dungeon bosses.
+	# Treasure chests.
 	for id: String in ["dungeon_01", "dungeon_02"]:
-		var boss := DungeonData.load_file("res://data/dungeons/%s.json" % id).get_boss()
-		assert_true(POOL.has(StringName(boss["boss"]["card"])), "boss of %s" % id)
+		var chest := DungeonData.load_file("res://data/dungeons/%s.json" % id).chest
+		assert_true(POOL.has(chest["card"]), "chest of %s" % id)

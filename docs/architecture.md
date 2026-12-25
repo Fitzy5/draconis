@@ -310,7 +310,7 @@ Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red
 
 **M16-T1 (map, regions, guards), done:** a new game starts on `overworld_02` with its regions, seven guards and castle;
 how its passes work is in `data/README.md` ("The big map"). Until M17 fills them in, stopping on the castle does
-nothing. `dungeon_02` is a first small Ember Mine (3 rooms, 2 fights, no boss) that M17-T2 extends.
+nothing. Both files are big places with a switch puzzle and a chest since M28-T8 (ROADMAP 4j.4).
 
 **M17-T1 (castle, dungeon rewards, winning), done:**
 
