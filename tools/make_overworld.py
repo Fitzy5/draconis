@@ -305,12 +305,12 @@ def region_letter(x, y):
     bend = (Noise(SEED + 1, 7).at(x, y) - 0.5) * 6
     if x + 0.5 < 50 + bend:  # The fork is still in the Green Fields: whoever takes one way must not set foot in the other.
         return "1"
-    if distance_side(x, y, WALLS[1]):
+    if is_west_of(x, y, WALLS[1]):
         return "2" if y + 0.5 < 28 + (Noise(SEED + 2, 8).at(x, y) - 0.5) * 9 else "3"
-    return "4" if distance_side(x, y, WALLS[2]) else "5"
+    return "4" if is_west_of(x, y, WALLS[2]) else "5"
 
 
-def distance_side(x, y, wall):
+def is_west_of(x, y, wall):
     """True west of a wall that runs from north to south."""
     for (ax, ay), (bx, by) in zip(wall, wall[1:]):
         if ay <= y + 0.5 <= by or (by == HEIGHT - 1 and y + 0.5 > by):
@@ -368,7 +368,7 @@ def build():
     _clear(land, PARTY_START, 1.6)
     for tile in road:
         land[tile] = ROAD
-    _break_up_bare_grass(land, road, rng)
+    _break_up_bare_grass(land, rng)
     # 7. The walls and the rim go on top of all that, and last of all the passes through them.
     for tile in tiles():
         point = centre(tile)
@@ -407,7 +407,7 @@ def _bare_squares(land, size):
             yield x - size + 1, y - size + 1
 
 
-def _break_up_bare_grass(land, road, rng):
+def _break_up_bare_grass(land, rng):
     """Puts a small wood in the middle of every meadow that is too wide. Runs a little under the limit, so there is
     always something to walk around or between."""
     size = MAX_BARE - 1
