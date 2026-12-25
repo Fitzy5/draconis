@@ -26,6 +26,11 @@ func _ready() -> void:
 	_apply()
 
 
+## The camera keeps its own pace when the battle is shown faster (BattleView.set_fast).
+func _process(delta: float) -> void:
+	super(delta / Engine.time_scale)
+
+
 ## Frames a grid of the given size in tiles: bounds become the grid, and the home view looks at its
 ## centre from the south (yaw 0), tilted home_pitch_degrees, far enough back to see all of it.
 ## Moves the camera to the home view.
