@@ -656,7 +656,7 @@ def _chase_reach(land, entry):
     rules = "rules/default_rules.tres"
     costs = {letter: float(re.search(rf'&"{name}": ([\d.]+)', (DATA / rules).read_text().split("move_costs", 1)[1]).group(1))
              for letter, name in LEGEND.items() if letter not in BLOCKED}
-    pivot, clamp = _number(rules, "stamina_mov_pivot"), _number(rules, "stamina_mov_clamp")
+    pivot, clamp = _number(rules, "march_mov_pivot"), _number(rules, "march_mov_clamp")
     slowest = min(_number(f"units/{unit}.tres", "mov") for unit in entry["army"])
     faster = max(-clamp, min(clamp, slowest - pivot))
     points = _number(rules, "march_points_base") + _number(rules, "march_points_per_mov") * faster

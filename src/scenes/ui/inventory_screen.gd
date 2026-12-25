@@ -30,7 +30,7 @@ const SLOT_ICONS: Dictionary[StringName, String] = {
 	Ids.GEAR_RELIC: "res://art/ui/icons/relic.png",
 }
 const STAT_NAMES: Dictionary[StringName, String] = {
-	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "MOV",
+	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_DEF: "DEF", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
 	Ids.STAT_SPELL_POWER: "SP", Ids.STAT_KNOWLEDGE: "KN",
 }
 

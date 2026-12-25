@@ -6,7 +6,7 @@
 script = ExtResource("1_passive")
 id = &"swift_heroes"
 display_name = "Swift Heroes"
-description = "Heroes: +1 MOV and +1 INI"
+description = "Heroes: +1 Speed and +1 INI"
 rarity = &"rare"
 max_times = 1
 effects = Dictionary[StringName, int]({

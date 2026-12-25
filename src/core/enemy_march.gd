@@ -4,7 +4,8 @@ extends RefCounted
 ## one for each enemy_group and moves it on while the party walks and on End Day.
 ##   AT_HOME    it stands on its home point; its meter fills and falls (NoticeMeter). At notice_chase_at it starts to chase.
 ##   CHASING    it walks to the party by the cheapest way and pays movement points for the terrain like the party pays
-##              stamina. For each stamina point the party spends it walks up to its slowest MOV / the army's slowest MOV.
+##              stamina. For each stamina point the party spends it walks up to its slowest Speed / march_mov_pivot, less the faster
+##              the commander is (stamina_normal_speed / the commander's Speed).
 ##              While the party walks away from it its meter fills slowly (notice_fleeing_factor): it has to catch them.
 ##   GOING_HOME it gave up: the party is march_lose_distance away, it is march_home_distance from home, its points are used
 ##              up or there is no way. It notices nothing, its meter empties and the way home costs no points.
@@ -24,7 +25,7 @@ const _NIGHT_STEP := 0.5 ## Movement points per step of a chase on End Day.
 class Party:
 	extends RefCounted
 	var stealth: float = 0.0 ## Army.get_stealth on the map.
-	var slowest_mov: int = 0 ## Of the army's creatures; Army.get_slowest_mov.
+	var speed: int = 0 ## The commander's; CommanderState.get_speed.
 	var units: DataCatalog ## Unit types, for the speed of the groups.
 	var rules: RulesConfig
 
@@ -48,7 +49,7 @@ static func create(home_pos: Vector2, guard: bool) -> EnemyMarch:
 	return march
 
 
-## Lowest base MOV among the creatures of a group.
+## Lowest base Speed among the creatures of a group.
 static func slowest_mov(enemy_ids: Array[StringName], units: DataCatalog) -> int:
 	var slowest := -1
 	for enemy_id in enemy_ids:
@@ -58,10 +59,10 @@ static func slowest_mov(enemy_ids: Array[StringName], units: DataCatalog) -> int
 	return slowest
 
 
-## Movement points of a group for a full day: base + per_mov * clamp(slowest MOV - pivot, -clamp, clamp).
+## Movement points of a group for a full day: base + per_mov * clamp(slowest Speed - pivot, -clamp, clamp).
 static func full_points(group_mov: int, rules: RulesConfig) -> float:
-	return rules.march_points_base + rules.march_points_per_mov * clampi(group_mov - rules.stamina_mov_pivot,
-		-rules.stamina_mov_clamp, rules.stamina_mov_clamp)
+	return rules.march_points_base + rules.march_points_per_mov * clampi(group_mov - rules.march_mov_pivot,
+		-rules.march_mov_clamp, rules.march_mov_clamp)
 
 
 func get_points(group_mov: int, rules: RulesConfig) -> float:
@@ -83,7 +84,8 @@ func advance(walked: float, spent: float, party_pos: Vector2, is_sneaking: bool,
 	if mode == Mode.AT_HOME and _wants_to_chase(party_pos, group_mov, party.rules):
 		mode = Mode.CHASING
 		_path.clear()
-	var budget := spent * group_mov / (party.slowest_mov if party.slowest_mov > 0 else party.rules.stamina_mov_pivot)
+	var pace := float(group_mov) / party.rules.march_mov_pivot * party.rules.stamina_normal_speed / maxi(1, party.speed)
+	var budget := spent * pace
 	if mode == Mode.CHASING:
 		_chase(budget, party_pos, group_mov, party.rules, nav, obstacles)
 	elif mode == Mode.GOING_HOME:

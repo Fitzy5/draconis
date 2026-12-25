@@ -51,7 +51,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `atk` / `def` | int | attack / defense skill | 0 or more |
 | `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
 | `ini` | int | initiative | at least 1 |
-| `mov` | int | tiles per turn | 0 or more |
+| `mov` | int | Speed: tiles per move; the commander's also sets the stamina per day on the map | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
 | `attack_range` | int | how many tiles away it can attack, never further: 1 = melee, above 1 = ranged | at least 1 |
 | `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
@@ -218,7 +218,7 @@ Example:
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-description = "+1 MOV to all allies for 2 of their turns. Overworld only."
+description = "+1 Speed to all allies for 2 of their turns. Overworld only."
 cost = 2
 rarity = &"uncommon"
 effect = &"modify_stat"
@@ -299,8 +299,8 @@ that added them:
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
-| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (10), `stamina_horse` (5), `stamina_per_mov` (1), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
-| M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest MOV - `stamina_mov_pivot`, -`stamina_mov_clamp`, `stamina_mov_clamp`); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
+| M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (15), `stamina_normal_speed` (5), `stamina_per_speed` (3): stamina a day = base + per_speed x (the commander's Speed - normal speed) |
+| M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest Speed - `march_mov_pivot` (4), -`march_mov_clamp`, `march_mov_clamp` (2)); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
 | M28-T1 | Stealth, the notice meter and first strikes (4j.1), by arena as map / dungeon: `stealth_army_size` (40 / 400), `notice_range` (5 units / 9 m), `notice_fill` (0.40 per unit walked / 0.35 per second), `notice_fall` (0.15 / 0.15), `sneak_notice_factor` (0.6 / 0.4), `strike_power_share` (0.08 / 0.08). For both: `stealth_hero_weight` (5), `notice_closeness_near` (1.5), `notice_closeness_far` (0.5), `notice_chase_at` (0.5), `strike_guard_share` (0.5: guards, bosses and the castle keep at least this share of their power). Map only: `sneak_stamina_factor` (1.5). Dungeon only: `sneak_speed_factor` (0.5), `strike_notice_fill` (0.12), `strike_reach` (2.5 m), `strike_interval` (0.7 s) |
 | M28-T5 | How dungeon groups look out and how the sword hits (4j.1): `watch_view_angle` (120 degrees), `watch_walk_speed` (1.5 m/s), `watch_chase_speed` (4 m/s), `watch_turn_speed` (240 degrees/s), `watch_look_seconds` (4: a group without a round then looks another way), `watch_lose_seconds` (3: unseen this long, the player is lost), `strike_angle` (100 degrees), `strike_stagger` (1.0 s: a hit keeps the group on the spot; longer than `strike_interval`) |
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |

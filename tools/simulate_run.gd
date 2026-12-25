@@ -488,7 +488,7 @@ func _is_home_worth_it() -> bool:
 	if _over or not _can_go_home():
 		return false
 	var there := _world.preview_path_to(_world.get_object_pos(_find_type(Ids.OBJECT_TOWN)))
-	var days := 2.0 * float(there["cost"]) / OverworldNav.daily_stamina(_game.army, _content.rules, _game.commander)
+	var days := 2.0 * float(there["cost"]) / OverworldNav.daily_stamina(_content.rules, _game.commander)
 	return _power_after_shopping() > (1.0 + maxf(WORTH_AT_LEAST, WORTH_PER_DAY * days)) * _own_power()
 
 
@@ -870,7 +870,7 @@ func _start_new_game_run(seed_value: int) -> void:
 	_start_game(seed_value)
 	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
 	_visit_base()
-	_world.stamina = OverworldNav.daily_stamina(_game.army, _content.rules, _game.commander)
+	_world.stamina = OverworldNav.daily_stamina(_content.rules, _game.commander)
 
 
 func _gets_away(id: int, start: Vector2, direction: Vector2) -> bool:

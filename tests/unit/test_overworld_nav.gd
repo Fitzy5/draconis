@@ -3,7 +3,7 @@ extends GutTest
 #   - a path goes from tile centre to tile centre and a step costs the same in all 6 directions;
 #   - costs follow terrain (half of each of the two tiles);
 #   - paths go around objects and impassable terrain;
-#   - daily stamina = 10 + 5 + 1 * clamp(slowest stack MOV - 4, -2, 2);
+#   - daily stamina = 15 + 3 * (the commander's Speed - 5);
 #   - a path is cut at the last affordable tile;
 #   - entering an enemy zone stops the path;
 #   - maps and saves that still have float positions load, with everything on tile centres.
@@ -84,8 +84,8 @@ func test_free_movement_numbers_come_from_the_rules_file() -> void:
 	assert_false(_rules.move_costs.has(Ids.TERRAIN_MOUNTAIN), "mountain has no cost: impassable")
 	assert_almost_eq(_rules.object_radius, 0.6, EPS)
 	assert_almost_eq(_rules.enemy_zone_radius, 1.5, EPS)
-	assert_eq([_rules.stamina_base, _rules.stamina_horse, _rules.stamina_per_mov, _rules.stamina_mov_pivot,
-		_rules.stamina_mov_clamp], [10, 5, 1, 4, 2])
+	assert_eq([_rules.stamina_base, _rules.stamina_normal_speed, _rules.stamina_per_speed, _rules.march_mov_pivot,
+		_rules.march_mov_clamp], [15, 5, 3, 4, 2])
 	assert_true(_rules.is_passable(Ids.TERRAIN_ROAD))
 
 
@@ -96,11 +96,11 @@ func test_rules_reject_missing_or_bad_free_movement_numbers() -> void:
 		assert_string_contains(problems, fragment)
 	var rules: RulesConfig = _rules.duplicate()
 	rules.move_costs = {Ids.TERRAIN_GRASS: 0.0, &"lava": 1.0} as Dictionary[StringName, float]
-	rules.stamina_horse = -1
+	rules.stamina_per_speed = -1
 	problems = "\n".join(rules.validate())
 	assert_string_contains(problems, "move_costs: grass must cost above 0")
 	assert_string_contains(problems, "move_costs: unknown terrain 'lava'")
-	assert_string_contains(problems, "stamina_horse must not be negative")
+	assert_string_contains(problems, "stamina_per_speed must not be negative")
 
 
 func test_cost_field_follows_terrain_and_ends_at_the_map_edge() -> void:
@@ -324,46 +324,22 @@ func test_the_first_zone_along_the_path_wins() -> void:
 
 # --- Daily stamina ------------------------------------------------------------------------------------------
 
-func _army(movs: Array[int], champion_movs: Array[int] = []) -> Army:
-	var army := Army.new()
-	for mov in movs:
-		var stack := StackState.new()
-		stack.type = UnitTypeData.new()
-		stack.type.mov = mov
-		stack.count = 10
-		army.stacks.append(stack)
-	for mov in champion_movs:
-		var champion := StackState.new()
-		champion.type = UnitTypeData.new()
-		champion.type.mov = mov
-		champion.count = 1
-		army.champions.append(champion)
-	return army
+func _commander(speed: int) -> CommanderState:
+	var type := _content.units.get_by_id(_rules.starter_commander).duplicate() as UnitTypeData
+	type.mov = speed
+	return CommanderState.create(type, _rules)
 
 
-func test_daily_stamina_follows_the_slowest_stack() -> void:
-	# 20 base + 10 horse + 2 * clamp(slowest MOV - 4, -2, 2)
-	assert_eq(OverworldNav.daily_stamina(_army([4]), _rules), 15, "MOV 4: no change")
-	assert_eq(OverworldNav.daily_stamina(_army([5]), _rules), 16)
-	assert_eq(OverworldNav.daily_stamina(_army([3]), _rules), 14)
-	assert_eq(OverworldNav.daily_stamina(_army([6]), _rules), 17)
-	assert_eq(OverworldNav.daily_stamina(_army([9]), _rules), 17, "capped at +2 MOV")
-	assert_eq(OverworldNav.daily_stamina(_army([1]), _rules), 13, "capped at -2 MOV")
-	assert_eq(OverworldNav.daily_stamina(_army([7, 6, 3, 5]), _rules), 14, "the slowest stack decides")
-	assert_eq(OverworldNav.daily_stamina(_army([7], [2]), _rules), 17, "champions do not slow the march")
-	assert_eq(OverworldNav.daily_stamina(_army([]), _rules), 15, "no creature stacks: base + horse")
+func test_daily_stamina_follows_the_commanders_speed() -> void:
+	assert_eq(OverworldNav.daily_stamina(_rules, _commander(5)), 15, "the normal Speed")
+	assert_eq(OverworldNav.daily_stamina(_rules, _commander(6)), 18)
+	assert_eq(OverworldNav.daily_stamina(_rules, _commander(4)), 12)
+	assert_eq(OverworldNav.daily_stamina(_rules, _commander(0)), 1, "never stuck")
+	assert_eq(OverworldNav.daily_stamina(_rules, null), 15)
+	var commander := _commander(5)
+	commander.passives.add(_content.passives.get_by_id(&"swift_heroes"))
+	assert_eq([commander.get_speed(), OverworldNav.daily_stamina(_rules, commander)], [6, 18], "passives count")
 
-
-func test_daily_stamina_numbers_come_from_the_rules() -> void:
-	var rules: RulesConfig = _rules.duplicate()
-	rules.stamina_base = 12
-	rules.stamina_horse = 5
-	rules.stamina_per_mov = 3
-	rules.stamina_mov_pivot = 5
-	rules.stamina_mov_clamp = 1
-	assert_eq(OverworldNav.daily_stamina(_army([3]), rules), 12 + 5 - 3)
-	assert_eq(OverworldNav.daily_stamina(_army([8]), rules), 12 + 5 + 3)
-	assert_eq(OverworldNav.stamina_for_slowest_mov(5, rules), 17)
 
 
 # --- OverworldState: moving freely --------------------------------------------------------------------------

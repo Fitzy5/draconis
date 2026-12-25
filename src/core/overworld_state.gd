@@ -8,7 +8,7 @@ extends RefCounted
 ## `move_party_to` walk from tile to tile by the cheapest way from `nav`: a step costs what the terrain does
 ## (RulesConfig.move_costs; terrain without a cost is impassable). The path goes around objects except the clicked one, stops
 ## next to an enemy group (its zone), and is cut at the last tile today's stamina pays for.
-## End Day: the day number goes up and stamina is set to the army's daily amount (OverworldNav.daily_stamina; unused is
+## End Day: the day number goes up and stamina is set to the daily amount (OverworldNav.daily_stamina; unused is
 ## lost). Waiting costs nothing (4c.5.3).
 ## Map format: OverworldMapData.
 
@@ -398,7 +398,7 @@ class _GroupWatch:
 	extends RefCounted
 	var _world: OverworldState
 	var _party: EnemyMarch.Party
-	var _movs: Dictionary[int, int] = {} ## Slowest MOV of each group.
+	var _movs: Dictionary[int, int] = {} ## Slowest Speed of each group.
 	var _obstacles := PackedVector2Array()
 	var _events: Array[Dictionary] = [] ## Chases, in the order they started and ended.
 	var _moved: Dictionary[int, Dictionary] = {} ## Object id -> its group_moved event so far.
@@ -519,19 +519,19 @@ func object_near(point: Vector2, radius: float) -> int:
 	return best
 
 
-## Ends the day: the day number goes up and stamina is set to the army's daily amount, with the commander's passives.
+## Ends the day: the day number goes up and stamina is set to the daily amount (the commander's Speed and passives).
 ## With `party` (as in move_party_to) the groups that are chasing first use up the points they have left; then all of them
 ## get their full points and those on their way home are there. Events: what the groups did, day_started, and
 ## enemy_zone_entered when a group has reached the party: that battle is fought on the new day.
-func end_day(army: Army, rules: RulesConfig, commander: CommanderState = null, party: EnemyMarch.Party = null) -> ActionResult:
-	if army == null or rules == null:
-		push_error("OverworldState.end_day: needs an army and a RulesConfig")
+func end_day(rules: RulesConfig, commander: CommanderState = null, party: EnemyMarch.Party = null) -> ActionResult:
+	if rules == null:
+		push_error("OverworldState.end_day: needs a RulesConfig")
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	var watch := _GroupWatch.new(self, party)
 	watch.chase_at_night()
 	watch.start_day()
 	day += 1
-	var daily := OverworldNav.daily_stamina(army, rules, commander)
+	var daily := OverworldNav.daily_stamina(rules, commander)
 	stamina = daily
 	var events := watch.get_events()
 	events.append({"type": EVENT_DAY_STARTED, "day": day, "stamina": daily})

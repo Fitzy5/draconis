@@ -7,7 +7,7 @@ extends RefCounted
 ##   commander:         type + weapon, armor and relic + the hero passives
 ## Battle setup, auto combat, power rating, threat labels and the screens all read it. In battle the raised block is
 ## StackState.type, so spells multiply it: final = (raised base + flat effects) * multipliers. Enemies never go through
-## here. Daily stamina goes by the unit types as they are.
+## here. So does the daily stamina (CommanderState.get_speed).
 
 ## The passive that raises a stat, for the whole army and for heroes only (Ids.PASSIVE_EFFECTS).
 const ARMY_PASSIVES: Dictionary[StringName, StringName] = {

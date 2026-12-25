@@ -194,21 +194,13 @@ func cut_at_circle(path: PackedVector2Array, centre: Vector2, radius: float) -> 
 	return path
 
 
-## Stamina for a new day: base + horse + per_mov * clamp(slowest MOV - pivot, -clamp, clamp)
-## (10 + 5 + 1 * clamp(MOV - 4, -2, 2)). The slowest MOV is the lowest base MOV among the army's creature
-## stacks (champions and army upgrades do not count); with no creature stacks the MOV term is 0. The commander's passives
-## (Long March) come on top.
-static func daily_stamina(army: Army, rules: RulesConfig, commander: CommanderState = null) -> int:
-	return stamina_for_slowest_mov(army.get_slowest_mov() if army != null else -1, rules) \
-		+ (commander.get_passive_bonus(Ids.PASSIVE_STAMINA) if commander != null else 0)
-
-
-## The daily stamina formula for a known slowest MOV (-1 = no creature stacks, MOV term 0).
-static func stamina_for_slowest_mov(slowest_mov: int, rules: RulesConfig) -> int:
-	var mov_term := 0
-	if slowest_mov >= 0:
-		mov_term = clampi(slowest_mov - rules.stamina_mov_pivot, -rules.stamina_mov_clamp, rules.stamina_mov_clamp)
-	return rules.stamina_base + rules.stamina_horse + rules.stamina_per_mov * mov_term
+## Stamina for a new day: base + per_speed * (the commander's Speed - normal speed), never below 1, plus
+## the commander's passives (Long March). Without a commander: the base.
+static func daily_stamina(rules: RulesConfig, commander: CommanderState) -> int:
+	if commander == null:
+		return rules.stamina_base
+	return maxi(1, rules.stamina_base + rules.stamina_per_speed * (commander.get_speed() - rules.stamina_normal_speed)) \
+		+ commander.get_passive_bonus(Ids.PASSIVE_STAMINA)
 
 
 func _index(tile: Vector2i) -> int:

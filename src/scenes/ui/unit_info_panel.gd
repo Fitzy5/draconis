@@ -55,6 +55,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		"ATK %d   DEF %d" % [stack.get_stat(Ids.STAT_ATK), stack.get_stat(Ids.STAT_DEF)],
 		"DMG %d-%d   INI %d" % [type.dmg_min, type.dmg_max, stack.get_stat(Ids.STAT_INI)],
 	]
+	lines.append("Speed %d" % stack.get_stat(Ids.STAT_MOV))
 	lines.append("Range %s" % ("any" if stack.get_reach() == StackState.ANY_RANGE else str(stack.get_reach())))
 	if type.is_ranged():
 		lines[-1] += "   %d shots" % stack.shots_left

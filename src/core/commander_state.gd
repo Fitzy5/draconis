@@ -99,6 +99,12 @@ func get_knowledge() -> int:
 	return knowledge + gear.get_commander_bonus(Ids.STAT_KNOWLEDGE)
 
 
+## Speed with gear and passives (Swift Heroes): tiles per move in battle, and what the daily stamina and the pace against
+## chasing groups on the map go by.
+func get_speed() -> int:
+	return BaseStats.raise(type, self).mov
+
+
 ## Wears an owned item (GearState.equip). HP gear raises only the maximum, and swapping it out caps current_hp at
 ## the new one: taking gear off never brings the commander below 1 HP. False when the item cannot be worn.
 func equip_gear(item_id: StringName, rules: RulesConfig) -> bool:
