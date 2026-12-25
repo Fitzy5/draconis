@@ -400,6 +400,11 @@ battle; `arena_*.tscn` only set its values, one per place. `BattleGridView.place
 taller than `SOUTH_HEIGHT`, so the default camera sees every unit. Since M27-T8 the ground, walls, rocks and dungeon pieces take their
 pictures from `art/textures/` through `PlaceMaterials`, which `DungeonLook` uses too (walls that are not KayKit pieces, such as house fronts, a palisade or cave rock, are built by `PlaceShell`), and every other color is a name in the
 `Palette`. `ground_shade` and `field_light` set how bright the grid is.
+The land is one mesh (`height_at`, `battle_ground.gdshader`): flat on the grid, so units, marks and clicks need no heights, and
+around it hills (`hill_height`, `terraces`) and a stream, ponds or glowing cracks (`liquid`). `worn_ground` is the picture of
+the track and the bare patches. `rim` stands along the edge of the grid, `detail` on it (at most `DETAIL_HEIGHT` tall, so that
+nothing looks like an obstacle). `BattleGridView.arena_seed` (`seed_for` the encounter) moves all of it, so battles in one place
+differ, while deployment and battle show the same land. None of it changes a rule.
 
 ### 7.5 Sound (M21)
 

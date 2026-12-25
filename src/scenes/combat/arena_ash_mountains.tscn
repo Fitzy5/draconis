@@ -21,3 +21,17 @@ low = {
 "tuft": [20, 0.14, 0.25]
 }
 obstacles = Array[String](["stone_tallA", "stone_largeA", "stone_tallC"])
+worn_ground = "burnt_town"
+worn_patches = 0.45
+hill_height = 6.5
+terraces = 0.85
+rock_color = &"stone_pale"
+rim = {
+"stone_largeA": [30, 0.2, 0.7],
+"stone_tallC": [10, 0.4, 1.0],
+"pebble": [70, 0.08, 0.2]
+}
+detail = {
+"pebble": [70, 0.05, 0.12],
+"tuft": [20, 0.1, 0.16]
+}
