@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"chain_lightning"
+display_name = "Chain Lightning"
+description = "Deal {amount} lightning damage to an enemy. The 2 nearest other enemies take half."
+effect = &"damage"
+target = &"enemy"
+amount = 12
+damage_type = &"lightning"
+per_sp = 4
+chain_count = 2
+chain_percent = 50
+uses_per_battle = 2

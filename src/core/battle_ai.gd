@@ -23,7 +23,7 @@ extends RefCounted
 ##   3. Nobody to attack: a worthwhile ability, and a walk toward the nearest place it could attack from (by walking
 ##      distance for its footprint, or in a straight line when flying). With one action the ability comes first.
 ##   4. DEFEND with an action that is left over.
-## The commander is careful while its army lives: it only attacks when it gains more than it loses, and does not
+## A commander, on either side, is careful while its army lives: it only attacks when it gains more than it loses, and does not
 ## advance. Retaliation never stops any other unit, so battles always move on.
 ## UnitTypeData.ai_profile is not read: having shots left or not decides how a stack plays (4b.4.2).
 ##
@@ -47,7 +47,8 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 		return actions
 
 	var view := View.new(battle, stack)
-	var careful := unit_id == battle.commander_unit_id and view.friends.size() > 1
+	var is_commander := unit_id == battle.commander_unit_id or stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER
+	var careful := is_commander and view.friends.size() > 1
 	var left := battle.get_actions_left()
 	var shot_cost := battle.get_action_cost(stack, CombatAction.ATTACK)
 	var places: Dictionary[Vector2i, int] = {stack.anchor: 0}
@@ -325,9 +326,9 @@ class View:
 		var value := hp_value(foe, amount)
 		if TraitRules.has(user, Ids.SPECIAL_SPLASH):
 			for other in TraitRules.splash_targets(battle, foe):
-				value += hp_value(other, amount * user.type.special.amount / 100.0)
+				value += hp_value(other, amount * TraitRules.find(user, Ids.SPECIAL_SPLASH).amount / 100.0)
 		if TraitRules.has(foe, Ids.SPECIAL_THORNS) and not user.can_shoot() and amount < foe.get_total_hp():
-			value -= hp_value(user, amount * foe.type.special.amount / 100.0)
+			value -= hp_value(user, amount * TraitRules.find(foe, Ids.SPECIAL_THORNS).amount / 100.0)
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)

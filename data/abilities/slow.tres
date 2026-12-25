@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"slow"
+display_name = "Slow"
+description = "-4 INI to an enemy for 3 of its turns."
+effect = &"modify_initiative"
+target = &"enemy"
+amount = -4
+duration_turns = 3
+uses_per_battle = 2

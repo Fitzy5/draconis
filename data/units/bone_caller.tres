@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Resource" path="res://data/abilities/greater_mend.tres" id="4_greater_mend"]
+[ext_resource type="Resource" path="res://data/abilities/dread.tres" id="4_dread"]
+[ext_resource type="Resource" path="res://data/traits/grave_chill.tres" id="9_grave_chill"]
+[ext_resource type="Resource" path="res://data/traits/dark_mending.tres" id="9_dark_mending"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"bone_caller"
+display_name = "Bone Caller"
+kind = &"enemy_commander"
+hp = 150
+atk = 8
+def = 8
+dmg_min = 12
+dmg_max = 18
+ini = 8
+mov = 4
+stealth = 25
+attack_range = 6
+shots = 8
+size = 1
+damage_type = &"fire"
+mag = 4
+special = ExtResource("9_grave_chill")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_dark_mending")])
+resistances = Dictionary[StringName, float]({
+&"ice": 0.5,
+&"lightning": 1.5
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_greater_mend"), ExtResource("4_dread")])
+ai_profile = &"ranged"
+tier = 3
+power_factor = 1.5
+gold_cost = 500
+weekly_growth = 0
+portrait = "res://art/portraits/bone_caller.png"

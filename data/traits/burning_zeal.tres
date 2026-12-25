@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"burning_zeal"
+display_name = "Burning Zeal"
+description = "The whole army gets +{amount} ATK while it lives."
+effect = &"aura"
+amount = 3
+radius = 99
+stat = &"atk"

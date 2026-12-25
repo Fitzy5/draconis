@@ -1,7 +1,7 @@
 class_name StatSheet
 extends FloatingPanel
 ## The stat sheet of one unit in a battle (Alt + right click on it): its stats and the buffs and debuffs on
-## it, as UnitSheet words them. The screen that owns it calls show_unit() and refresh().
+## it, as UnitSheet words them. An enemy commander also shows its passives and its spells with the casts left. The screen that owns it calls show_unit() and refresh().
 
 const NO_EFFECTS := "No buffs or debuffs"
 
@@ -10,7 +10,10 @@ var _battle: BattleState
 
 @onready var subtitle_label: Label = %Subtitle
 @onready var stats_grid: GridContainer = %Stats
+@onready var passives_title: Label = %PassivesTitle
 @onready var special_label: Label = %Special
+@onready var spells_title: Label = %SpellsTitle
+@onready var spells_label: Label = %Spells
 @onready var effects_box: VBoxContainer = %Effects
 
 
@@ -43,7 +46,11 @@ func refresh() -> void:
 		if row.change != 0:
 			value.add_theme_color_override("font_color", Palette.shared().menu_good if row.change > 0 else Palette.shared().menu_bad)
 		stats_grid.add_child(value)
-	special_label.text = UnitSheet.special_line(stack.type)
+	var leads := stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER
+	special_label.text = "\n".join(UnitSheet.passive_lines(stack.type)) if leads else UnitSheet.special_line(stack.type)
+	spells_label.text = "\n".join(UnitSheet.spell_lines(stack, _battle.rules, true)) if leads else ""
+	for part: Control in [passives_title, spells_title, spells_label]:
+		part.visible = leads
 	special_label.visible = not special_label.text.is_empty()
 	_clear(effects_box)
 	var lines := UnitSheet.effects(stack)

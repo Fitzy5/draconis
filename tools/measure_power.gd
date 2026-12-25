@@ -4,14 +4,15 @@ extends "res://tools/simulate_run.gd"
 ## both sides, like simulate_run.gd, from which it takes how a player deploys, casts and picks offers. Not part of the game
 ## or of the tests.
 ##
-##   godot --headless --path . -s tools/measure_power.gd -- [--battles=500] [--first=1] --out=/tmp/power-0.jsonl
+##   godot --headless --path . -s tools/measure_power.gd -- [--battles=500] [--first=1] [--commanders=0.25] --out=/tmp/power-0.jsonl
 ##     one JSON line per battle; split a big batch over processes with --first (the number of the first battle)
 ##   godot --headless --path . -s tools/measure_power.gd -- --report /tmp/power-*.jsonl
 ##     prints how often the player really won against the odds of the numbers now in data/
 ##
 ## A battle by its number: a commander of level 1 to 14 with offers, gear and passives to match, 1 to 5 creature stacks, up to
 ## 3 heroes, sometimes allies, on the big or the small field. A third of the enemies are armies of the game, the others are
-## 1 to 5 random stacks; both are scaled to be near an even fight.
+## 1 to 5 random stacks, a quarter of them with a random enemy commander; both are scaled to be near an even fight.
+## --commanders=1.0 gives every random army a commander (and leaves out the armies of the game), to measure those.
 
 const MAX_LEVEL := 14
 const ENEMY_SPREAD := Vector2(0.45, 2.0) ## Enemy / own power, drawn evenly on a log scale.
@@ -20,6 +21,7 @@ const UNITS_GROWTH := 1.2 ## And times this for each level.
 const REAL_SHARE := 0.35 ## Enemies that are armies of the game.
 const HEROES: Array[StringName] = [&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"]
 
+var _commander_share := 0.25 ## Random enemies that are led by a commander.
 var _dice := Rng.new()
 var _armies: Array[Dictionary] = [] ## Every enemy army of the game, {unit id: count}.
 var _friends: Array[StackState] = []
@@ -41,6 +43,7 @@ func _initialize() -> void:
 			"--battles": battles = int(value)
 			"--first": first = int(value)
 			"--out": out = value
+			"--commanders": _commander_share = float(value)
 	_start_game(1)
 	_collect_armies()
 	var file := FileAccess.open(out, FileAccess.WRITE)
@@ -162,18 +165,32 @@ func _make_player(level: int) -> void:
 ## An army of about this power: one of the game's, or random stacks. Empty when it cannot be made.
 func _make_enemy(power: float, in_dungeon: bool) -> Array[StackState]:
 	var counts: Dictionary[UnitTypeData, int] = {}
-	if _dice.chance(REAL_SHARE):
+	if _commander_share < 1.0 and _dice.chance(REAL_SHARE):
 		var army: Dictionary = _pick(_armies)
 		var whole := 0.0
 		for id: StringName in army:
-			whole += army[id] * PowerRating.creature_power(_content.units.get_by_id(id) as UnitTypeData, _content.rules)
+			var type := _content.units.get_by_id(id) as UnitTypeData
+			if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER: # always one, whatever the size of its army
+				counts[type] = 1
+				power = maxf(power - PowerRating.creature_power(type, _content.rules), 1.0)
+			else:
+				whole += army[id] * PowerRating.creature_power(type, _content.rules)
 		for id: StringName in army:
-			counts[_content.units.get_by_id(id) as UnitTypeData] = maxi(1, roundi(army[id] * power / whole))
+			var type := _content.units.get_by_id(id) as UnitTypeData
+			if not counts.has(type):
+				counts[type] = maxi(1, roundi(army[id] * power / whole))
 	else:
 		var types: Array = _content.units.get_all().filter(func(type: UnitTypeData) -> bool:
 			return type.kind == Ids.UNIT_KIND_CREATURE)
 		_dice.shuffle(types)
+		var leader: UnitTypeData = null
+		if _dice.chance(_commander_share):
+			leader = _pick(_content.units.get_all().filter(func(type: UnitTypeData) -> bool:
+				return type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER))
+			power = maxf(power - PowerRating.creature_power(leader, _content.rules), 1.0)
 		counts = _split_power(power, types.slice(0, _dice.roll(1, 5)))
+		if leader != null:
+			counts[leader] = 1
 	var stacks: Array[StackState] = []
 	for type in counts:
 		if in_dungeon and type.size > _content.rules.max_dungeon_unit_size:

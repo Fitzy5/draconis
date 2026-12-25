@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"eyes_above"
+display_name = "Eyes Above"
+description = "All your units have -{amount} DEF while it lives."
+effect = &"aura"
+amount = -3
+radius = 99
+stat = &"def"
+on_enemies = true

@@ -176,7 +176,10 @@ const RARITIES: Array[StringName] = [RARITY_COMMON, RARITY_UNCOMMON, RARITY_RARE
 const UNIT_KIND_CREATURE := &"creature" # recruitable, lives in stacks
 const UNIT_KIND_CHAMPION := &"champion" # one of the 6 heroes: always count 1, never merged (4b.4.13)
 const UNIT_KIND_COMMANDER := &"commander" # the player's mounted hero (4b.4.5)
-const UNIT_KINDS: Array[StringName] = [UNIT_KIND_CREATURE, UNIT_KIND_CHAMPION, UNIT_KIND_COMMANDER]
+const UNIT_KIND_ENEMY_COMMANDER := &"enemy_commander" # leads an enemy army: always count 1, never recruited (4k)
+const UNIT_KINDS: Array[StringName] = [
+	UNIT_KIND_CREATURE, UNIT_KIND_CHAMPION, UNIT_KIND_COMMANDER, UNIT_KIND_ENEMY_COMMANDER,
+]
 
 # Unit traits (4b.4.1). A trait is legal in data only if it is listed here.
 const TRAIT_FLYING := &"flying" # ignores walls and units on the way, must land on free tiles

@@ -1,13 +1,15 @@
 class_name UnitTypeData
 extends Resource
 ## Definition of one unit type for phase 2 (ROADMAP 4b.4.1): a stack creature, a champion (4b.4.13)
-## or the commander's own stat block (4b.4.5). One file per type in `data/units/<id>.tres` (M9-T5).
+## the commander's own stat block (4b.4.5) or an enemy commander (4k). One file per type in `data/units/<id>.tres` (M9-T5).
 ## Read-only at runtime; everything that changes lives in StackState or CommanderState.
 ## Numbers are per creature: a stack of 20 has 20 times the damage, never 20 times the ATK.
 
 const NEUTRAL_RESISTANCE := 1.0 ## Multiplier for a damage type the unit does not list.
 
 const MAX_TIER := 5
+const MAX_COMMANDER_SPELLS := 3 ## Spells an enemy commander knows at most (its `abilities`).
+const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `special` included.
 
 @export var id: StringName ## Unique across data/units, e.g. &"swordsman". Saves refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
@@ -26,7 +28,7 @@ const MAX_TIER := 5
 @export var shots: int = 0 ## Ranged attacks per battle (0 for melee units).
 @export var size: int = 1 ## Footprint side in tiles: 1 (1x1), 2 (2x2) or 3 (3x3).
 @export var damage_type: StringName = Ids.DAMAGE_PHYSICAL ## One of Ids.DAMAGE_TYPES.
-@export var mag: int = 0 ## Champions only: replaces the commander's SP in their slotted card formulas.
+@export var mag: int = 0 ## Champions: replaces the commander's SP in their slotted card formulas. Enemy commanders: the power of their spells.
 
 ## PNG shown in the UI. Empty or missing = the generic one (Portraits).
 @export_file("*.png") var portrait: String = ""
@@ -34,6 +36,7 @@ const MAX_TIER := 5
 @export_group("Traits and abilities")
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
 @export var special: TraitData = null ## The special trait of this unit (4h). Every unit in data/units has one.
+@export var passives: Array[TraitData] = [] ## Enemy commanders only: what they have besides `special`.
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
@@ -49,6 +52,23 @@ const MAX_TIER := 5
 ## Multiplier for a damage type (NEUTRAL_RESISTANCE when not listed).
 func get_resistance(damage_type_id: StringName) -> float:
 	return float(resistances.get(damage_type_id, NEUTRAL_RESISTANCE))
+
+
+## Every special trait of this unit: `special`, then `passives`.
+func get_specials() -> Array[TraitData]:
+	var specials: Array[TraitData] = []
+	if special != null:
+		specials.append(special)
+	specials.append_array(passives)
+	return specials
+
+
+## The special trait or passive with this id, or null when this unit does not have it.
+func get_special(trait_id: StringName) -> TraitData:
+	for candidate in get_specials():
+		if candidate.id == trait_id:
+			return candidate
+	return null
 
 
 ## True when `trait_id` (one of Ids.TRAITS) is listed in traits.
@@ -102,8 +122,8 @@ func validate() -> PackedStringArray:
 		problems.append("size must be 1, 2 or 3 (got %d)" % size)
 	if not Ids.DAMAGE_TYPES.has(damage_type):
 		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.DAMAGE_TYPES])
-	if kind != Ids.UNIT_KIND_CHAMPION and mag != 0:
-		problems.append("mag must be 0 unless the unit is a champion (got %d)" % mag)
+	if kind not in [Ids.UNIT_KIND_CHAMPION, Ids.UNIT_KIND_ENEMY_COMMANDER] and mag != 0:
+		problems.append("mag must be 0 unless the unit is a champion or an enemy commander (got %d)" % mag)
 	if tier < 1 or tier > MAX_TIER:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if power_factor <= 0.0:
@@ -113,6 +133,7 @@ func validate() -> PackedStringArray:
 	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):
 		problems.append("a champion is never recruited: gold_cost and weekly_growth must be 0 (got %d, %d)"
 			% [gold_cost, weekly_growth])
+	_validate_commander_fields(problems)
 	var seen_traits: Dictionary[StringName, bool] = {}
 	for trait_id: StringName in traits:
 		if not Ids.TRAITS.has(trait_id):
@@ -141,3 +162,32 @@ func validate() -> PackedStringArray:
 	if not ai_profile.is_empty() and not Ids.AI_PROFILES.has(ai_profile):
 		problems.append("ai_profile '%s' is not empty or one of %s" % [ai_profile, Ids.AI_PROFILES])
 	return problems
+
+
+## What an enemy commander needs and what only it may have (4k).
+func _validate_commander_fields(problems: PackedStringArray) -> void:
+	if kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
+		if not passives.is_empty():
+			problems.append("passives are only for enemy commanders")
+		return
+	if gold_cost < 1 or weekly_growth != 0:
+		problems.append("an enemy commander needs a gold_cost above 0 (what beating it is worth) and no weekly_growth (got %d, %d)"
+			% [gold_cost, weekly_growth])
+	if abilities.is_empty() or abilities.size() > MAX_COMMANDER_SPELLS:
+		problems.append("an enemy commander knows 1 to %d spells (got %d)" % [MAX_COMMANDER_SPELLS, abilities.size()])
+	if passives.has(null):
+		problems.append("passives: an entry is empty")
+		return
+	var specials := get_specials()
+	if specials.is_empty() or specials.size() > MAX_COMMANDER_PASSIVES:
+		problems.append("an enemy commander has 1 to %d passives (got %d)" % [MAX_COMMANDER_PASSIVES, specials.size()])
+	var seen: Dictionary[StringName, bool] = {}
+	for passive in specials:
+		if passive != special:
+			for problem in passive.validate():
+				problems.append("passives: %s: %s" % [passive.id, problem])
+		# TraitRules.find() gives the first trait with an effect, so only auras may be there twice.
+		var key := passive.id if passive.effect == Ids.SPECIAL_AURA else passive.effect
+		if seen.has(key):
+			problems.append("passives: '%s' is there twice" % key)
+		seen[key] = true

@@ -41,6 +41,7 @@ var _banner_tween: Tween
 @onready var tooltip: PanelContainer = %Tooltip
 @onready var tooltip_name: Label = %TooltipName
 @onready var tooltip_threat: Label = %TooltipThreat
+@onready var tooltip_leader: Label = %TooltipLeader
 @onready var tooltip_march: Label = %TooltipMarch
 @onready var tooltip_gives: Label = %TooltipGives
 @onready var tooltip_stars: StarRow = %TooltipStars
@@ -274,6 +275,8 @@ func hover_at(screen_position: Vector2) -> void:
 		tooltip_name.text = info["name"]
 		tooltip_threat.text = info["threat"]
 		tooltip_threat.visible = info["threat"] != ""
+		tooltip_leader.text = describe_leader(EnemyArmy.ids_from(view.state.objects[object_id]), GameManager.get_content())
+		tooltip_leader.visible = tooltip_leader.text != ""
 		tooltip_march.text = ""
 		if view.state.marches.has(object_id):
 			tooltip_march.text = describe_march(view.state.marches[object_id], view.state.objects[object_id], GameManager.get_content())
@@ -320,6 +323,23 @@ static func describe_march(march: EnemyMarch, entry: Dictionary, content: Conten
 	lines.append("Notices you within %s" % format_stamina(content.rules.notice_range[EnemyMarch.MAP]))
 	if march.meter.value > 0.0:
 		lines.append("Has noticed you: %d%%" % roundi(march.meter.value * 100.0))
+	return "\n".join(lines)
+
+
+## The tooltip's lines about the enemy commander of an army, its passives and its spells (4k). Empty without one.
+static func describe_leader(enemy_ids: Array[StringName], content: Content) -> String:
+	var lines: PackedStringArray = []
+	var seen: Dictionary[StringName, bool] = {}
+	for enemy_id in enemy_ids:
+		if seen.has(enemy_id):
+			continue
+		seen[enemy_id] = true
+		var type := content.units.get_by_id(enemy_id) as UnitTypeData
+		if type == null or type.kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
+			continue
+		lines.append("Led by: %s" % type.display_name)
+		lines.append_array(UnitSheet.passive_lines(type))
+		lines.append_array(UnitSheet.spell_lines(StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1), content.rules, false))
 	return "\n".join(lines)
 
 

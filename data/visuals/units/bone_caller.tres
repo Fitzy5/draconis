@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"bone_caller"
+model = "res://art/models/characters/Skeleton_Mage.glb"
+scale = 0.48
+texture = "res://art/models/characters/worn_skeleton.png"
+held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/Skeleton_Staff.gltf"})
+held_scale = Vector3(1.4, 1.4, 1.4)
+paint = Dictionary[StringName, StringName]({&"Skeleton_Mage_Hat": &"bone", &"Skeleton_Mage_Skull": &"bone", &"Skeleton_Mage_Jaw": &"bone", &"Skeleton_Mage_*": &"cloth_dark"})
+glow = Dictionary[StringName, StringName]({&"*_Eyes": &"glow_eyes", &"Skeleton_Staff": &"magic_fire"})
+clip_sources = Array[String](["res://art/models/animations/Rig_Medium_General.glb", "res://art/models/animations/Rig_Medium_MovementBasic.glb", "res://art/models/animations/Rig_Medium_CombatMelee.glb", "res://art/models/animations/Rig_Medium_CombatRanged.glb", "res://art/models/animations/Rig_Medium_Special.glb", "res://art/models/animations/Rig_Medium_Simulation.glb"])
+clips = Dictionary[StringName, StringName]({&"idle": &"Idle_A", &"walk": &"Walking_A", &"hit": &"Hit_A", &"death": &"Death_A", &"defend": &"Melee_Blocking", &"cast": &"Ranged_Magic_Spellcasting", &"attack": &"Ranged_Magic_Shoot", &"attack_melee": &"Melee_1H_Attack_Chop"})
+walk_metres_per_second = 0.34
+gold_trim = true
+strike_at = 0.4
+projectile = &"fireball"
+step_sound = &"walk"
+attack_sound = &"swing_light"
+attack_voice = &"attack_cultist"
+hurt_sound = &"hurt_skeleton"
+death_sound = &"death_skeleton"

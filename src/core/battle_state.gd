@@ -11,7 +11,7 @@ extends RefCounted
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
 ## Turn (4b.4.3): Timeline.next_unit -> StatusEffects.on_owner_turn_start -> the unit spends its actions, in any order:
-## `actions_per_turn` of its kind (creatures 1, champions and the commander 2) [PLACEHOLDER].
+## `actions_per_turn` of its kind (creatures 1, champions and commanders 2) [PLACEHOLDER].
 ## - MOVE, ABILITY, a card and a shot cost one action each. A melee attack is free (camilo, 2026-12-24).
 ## - Each of MOVE, ATTACK, ABILITY and (champion) a slotted card at most once a turn; the commander plays
 ##   `commander_cards_per_turn` cards (1).
@@ -54,7 +54,7 @@ extends RefCounted
 ## together, never above the creatures the stack started with, and that is what the result counts.
 
 ##
-## Special traits (4h, TraitData): every unit type has one, for both sides. TraitRules has the numbers.
+## Special traits (4h, TraitData): every unit type has one, for both sides; an enemy commander has passives too (4k). TraitRules has the numbers.
 ## - Auras are modifiers on the units in reach. They are worked out again whenever a unit moves, falls, splits or
 ##   joins, without events: read StackState.auras.
 ## - At the start of its turn, after its effects ran out, a unit multiplies, regenerates or tends a friend.
@@ -836,45 +836,45 @@ func _refresh_auras() -> void:
 
 ## What the trait of the unit whose turn starts does.
 func _start_turn_trait(stack: StackState) -> void:
-	var special := stack.type.special
-	if special == null:
-		return
-	match special.effect:
-		Ids.SPECIAL_MULTIPLY:
-			var newborn := TraitRules.newborn_count(stack)
-			if newborn > 0:
-				stack.add_newborn(newborn)
-				_emit_trait(stack)
-				var event := _healed_event(stack, newborn * stack.type.hp, newborn)
-				event["newborn"] = true
-				_emit(event)
-		Ids.SPECIAL_REGENERATE:
-			_heal_by_trait(stack, stack, roundi(special.amount / 100.0 * stack.start_count * stack.type.hp))
-		Ids.SPECIAL_TEND:
-			_heal_by_trait(stack, TraitRules.tend_target(self, stack), TraitRules.tend_amount(stack))
+	for special in stack.type.get_specials():
+		match special.effect:
+			Ids.SPECIAL_MULTIPLY:
+				var newborn := TraitRules.newborn_count(stack)
+				if newborn > 0:
+					stack.add_newborn(newborn)
+					_emit_trait(stack, special)
+					var event := _healed_event(stack, newborn * stack.type.hp, newborn)
+					event["newborn"] = true
+					_emit(event)
+			Ids.SPECIAL_REGENERATE:
+				_heal_by_trait(stack, special, stack, roundi(special.amount / 100.0 * stack.start_count * stack.type.hp))
+			Ids.SPECIAL_TEND:
+				_heal_by_trait(stack, special, TraitRules.tend_target(self, stack), TraitRules.tend_amount(stack))
 
 
 ## What the traits of both units add to an attack that took `lost` HP.
 func _do_hit_traits(attacker: StackState, target: StackState, hit: Damage.StackAttackOutcome, lost: int) -> void:
-	var special := attacker.type.special
-	if special != null and not attacker.is_dead():
+	for special in attacker.type.get_specials():
+		if attacker.is_dead():
+			break
 		match special.effect:
 			Ids.SPECIAL_HIT_STATUS:
 				if not target.is_dead():
-					_emit_trait(attacker)
+					_emit_trait(attacker, special)
 					_add_trait_status(target, special)
 			Ids.SPECIAL_SPLASH:
 				var others := TraitRules.splash_targets(self, target)
 				if not others.is_empty():
-					_emit_trait(attacker)
+					_emit_trait(attacker, special)
 				for other in others:
 					for event: Dictionary in deal_damage(other, _share_of(hit.attack.amount, special.amount)):
 						_emit(event)
 			Ids.SPECIAL_DRAIN:
-				_heal_by_trait(attacker, attacker, _share_of(lost, special.amount))
-	if TraitRules.has(target, Ids.SPECIAL_THORNS) and not hit.was_shot and not target.is_dead() and not attacker.is_dead():
-		_emit_trait(target)
-		for event: Dictionary in deal_damage(attacker, _share_of(hit.attack.amount, target.type.special.amount)):
+				_heal_by_trait(attacker, special, attacker, _share_of(lost, special.amount))
+	var thorns := TraitRules.find(target, Ids.SPECIAL_THORNS)
+	if thorns != null and not hit.was_shot and not target.is_dead() and not attacker.is_dead():
+		_emit_trait(target, thorns)
+		for event: Dictionary in deal_damage(attacker, _share_of(hit.attack.amount, thorns.amount)):
 			_emit(event)
 
 
@@ -883,14 +883,14 @@ func _share_of(amount: int, percent: int) -> int:
 	return maxi(rules.min_damage, roundi(amount * percent / 100.0))
 
 
-## Heals `target` (null = nobody) through the trait of `source`. Says nothing when there was nothing to heal.
-func _heal_by_trait(source: StackState, target: StackState, amount: int) -> void:
+## Heals `target` (null = nobody) through a trait of `source`. Says nothing when there was nothing to heal.
+func _heal_by_trait(source: StackState, special: TraitData, target: StackState, amount: int) -> void:
 	if target == null:
 		return
 	var before := target.count
 	var restored := target.heal(amount)
 	if restored > 0:
-		_emit_trait(source)
+		_emit_trait(source, special)
 		_emit(_healed_event(target, restored, target.count - before))
 
 
@@ -904,8 +904,8 @@ func _add_trait_status(target: StackState, special: TraitData) -> void:
 		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [target.unit_id] as Array[int]})
 
 
-func _emit_trait(stack: StackState) -> void:
-	_emit({"type": EVENT_TRAIT_USED, "unit_id": stack.unit_id, "trait_id": stack.type.special.id})
+func _emit_trait(stack: StackState, special: TraitData) -> void:
+	_emit({"type": EVENT_TRAIT_USED, "unit_id": stack.unit_id, "trait_id": special.id})
 
 
 func _healed_event(stack: StackState, amount: int, more: int) -> Dictionary:

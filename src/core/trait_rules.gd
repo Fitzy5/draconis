@@ -4,9 +4,21 @@ extends RefCounted
 ## applies the answers and BattleAI uses the same numbers. Stateless, no dice.
 
 
-## True when this unit's special trait has this effect (one of Ids.SPECIAL_EFFECTS).
+## True when a special trait of this unit has this effect (one of Ids.SPECIAL_EFFECTS).
 static func has(stack: StackState, effect: StringName) -> bool:
-	return stack != null and stack.type.special != null and stack.type.special.effect == effect
+	return find(stack, effect) != null
+
+
+## The special trait of this unit with this effect, or null. Most units have one trait, an enemy commander has passives too.
+static func find(stack: StackState, effect: StringName) -> TraitData:
+	if stack == null:
+		return null
+	if stack.type.special != null and stack.type.special.effect == effect:
+		return stack.type.special
+	for passive in stack.type.passives:
+		if passive.effect == effect:
+			return passive
+	return null
 
 
 ## What the traits of both sides multiply a hit by. `is_shot`: shot or melee. `walked`: tiles the attacker moved this
@@ -14,8 +26,7 @@ static func has(stack: StackState, effect: StringName) -> bool:
 static func hit_multiplier(battle: BattleState, attacker: StackState, target: StackState, is_shot: bool,
 		walked: int) -> float:
 	var product := 1.0
-	var special := attacker.type.special
-	if special != null:
+	for special in attacker.type.get_specials():
 		match special.effect:
 			Ids.SPECIAL_CHARGE:
 				product += special.amount / 100.0 * walked
@@ -24,8 +35,9 @@ static func hit_multiplier(battle: BattleState, attacker: StackState, target: St
 			Ids.SPECIAL_RAGE:
 				var missing := 1.0 - attacker.get_total_hp() / float(attacker.start_count * attacker.type.hp)
 				product += special.amount / 100.0 * missing
-	if has(target, Ids.SPECIAL_ARMOR) and target.type.special.against_shots == is_shot:
-		product *= 1.0 - target.type.special.amount / 100.0
+	var armor := find(target, Ids.SPECIAL_ARMOR)
+	if armor != null and armor.against_shots == is_shot:
+		product *= 1.0 - armor.amount / 100.0
 	return product
 
 
@@ -35,9 +47,10 @@ static func auras_on(battle: BattleState, stack: StackState) -> Dictionary[Strin
 	for source: StackState in battle.stacks.values():
 		if source == stack or source.is_dead() or not has(source, Ids.SPECIAL_AURA):
 			continue
-		var special := source.type.special
-		if special.on_enemies == (source.side != stack.side) and battle.get_distance(source, stack) <= special.radius:
-			found[special.id] = special
+		for special in source.type.get_specials():
+			if special.effect == Ids.SPECIAL_AURA and special.on_enemies == (source.side != stack.side) \
+					and battle.get_distance(source, stack) <= special.radius:
+				found[special.id] = special
 	return found
 
 
@@ -46,9 +59,10 @@ static func auras_on(battle: BattleState, stack: StackState) -> Dictionary[Strin
 static func tend_target(battle: BattleState, stack: StackState) -> StackState:
 	var best: StackState = null
 	var most := 0
+	var reach := find(stack, Ids.SPECIAL_TEND).radius
 	for other: StackState in battle.get_stacks_on_side(stack.side):
 		var missing := other.start_count * other.type.hp - other.get_total_hp()
-		if other != stack and missing > most and battle.get_distance(stack, other) <= stack.type.special.radius:
+		if other != stack and missing > most and battle.get_distance(stack, other) <= reach:
 			best = other
 			most = missing
 	return best
@@ -56,13 +70,14 @@ static func tend_target(battle: BattleState, stack: StackState) -> StackState:
 
 ## HP `tend` restores.
 static func tend_amount(stack: StackState) -> int:
-	return stack.type.special.amount * (stack.count if stack.type.special.per_creature else 1)
+	var special := find(stack, Ids.SPECIAL_TEND)
+	return special.amount * (stack.count if special.per_creature else 1)
 
 
 ## Creatures a `multiply` stack gains at the start of its current turn: a share of what it has now, at least 1, every
 ## `every` turns, and never more in all than `limit` percent of the creatures it started with.
 static func newborn_count(stack: StackState) -> int:
-	var special := stack.type.special
+	var special := find(stack, Ids.SPECIAL_MULTIPLY)
 	if stack.turns_taken % special.every != 0:
 		return 0
 	var most := roundi(special.limit / 100.0 * (stack.start_count - stack.born)) - stack.born
