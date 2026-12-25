@@ -3,7 +3,7 @@
 
 - ground_<place>.png: 32x32, one battle tile, two or three close colors in large patches. Edges meet on all sides.
 - wall_blocks.png, wall_rock.png: 32x32, pale gray, multiplied with the color of walls and rocks.
-- dungeon_<crypt|mine>.png: the color sheet of the KayKit dungeon pieces (8x4 swatches) in the palette's colors.
+- dungeon_<crypt|mine|tower>.png: the color sheet of the KayKit dungeon pieces (8x4 swatches) in the palette's colors.
 
 Colors are read from data/visuals/palette.tres. A picture that exists is kept, since it may be painted by hand; --force makes it
 again, for example after changing a color.
@@ -36,9 +36,15 @@ GROUNDS = {
     "old_crypt": ("slabs", "ground_crypt", "stone", 0.35),
     "ember_mine": ("patches", "ground_mine", "stone_dark", 0.35),
     "red_castle": ("cobbles", "ground_castle", "straw", 0.3),
+    "cave": ("patches", "shore", "water", 0.35),
+    "tower": ("planks", "straw", "road", 0.4),
+    "town_street": ("cobbles", "stone", "stone_pale", 0.6),
+    "camp": ("patches", "dirt", "straw", 0.35),
+    "ruin": ("slabs", "stone_pale", "grass_tuft", 0.45),
+    "burnt_town": ("cracks", "stone_dark", "stone", 0.35),
 }
 
-# The pack's swatches, row by row from the top left; what differs between the two dungeons comes after.
+# The pack's swatches, row by row from the top left; what differs between the sheets comes after.
 SWATCHES = [
     "stone_dark", "stone", "wood", "stone_dark", "wood", "stone", "straw", "stone",
     "stone_pale", "straw", "steel", "cloth_dark", "leaf_red", "steel_dark", "leaf_marsh", "skin",
@@ -48,6 +54,7 @@ SWATCHES = [
 SHEETS = {
     "crypt": {5: "ground_crypt"},
     "mine": {0: "bark", 1: "brick", 5: "ground_mine", 7: "ground_mine", 16: "leaf_marsh"},
+    "tower": {0: "stone", 1: "stone_pale", 3: "stone", 5: "stone_pale", 7: "stone_pale", 16: "stone"},
 }
 
 
@@ -111,6 +118,11 @@ def ground(name):
         def paint(x, y):
             tone = stone(x, y)
             return shade(base, 0.72) if tone is None else mix(base, pale, round(tone * 2) / 2)
+    elif kind == "planks":
+        plank = stones(rng, 1, 4, 0)
+
+        def paint(x, y):
+            return shade(base, 0.66) if y % 8 == 0 else mix(base, pale, round(plank(x, y) * 2) / 2)
     elif kind == "cracks":
         def paint(x, y):
             value = noise(x, y)

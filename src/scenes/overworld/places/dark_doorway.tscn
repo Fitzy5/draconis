@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="dark"]
+script = ExtResource("30_palette")
+color_name = &"menu_back"
+glows = true
+
+[sub_resource type="BoxMesh" id="opening"]
+material = SubResource("dark")
+size = Vector3(0.56, 0.68, 0.06)
+
+[node name="DarkDoorway" type="Node3D"]
+
+[node name="Opening" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.34, 0)
+cast_shadow = 0
+mesh = SubResource("opening")

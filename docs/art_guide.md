@@ -13,7 +13,7 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 | Sound, music | same name as the old file in `audio/` | today |
 | Ground texture | `art/textures/ground_<place>.png` | today; battlefields and dungeon floors |
 | Walls and rocks of battlefields and dungeons | `art/textures/wall_blocks.png`, `wall_rock.png` | today |
-| Colors of the dungeon pieces | `art/textures/dungeon_crypt.png`, `dungeon_mine.png` | today |
+| Colors of the dungeon pieces | `art/textures/dungeon_crypt.png`, `dungeon_mine.png`, `dungeon_tower.png` | today |
 | Card picture | `art/cards/<card id>.png` | today: add the file, there are none yet |
 | Sign of a card without a picture | `art/cards/signs/<kind>.png` | today |
 | Icon | `art/ui/icons/<name>.png` | today |
@@ -134,7 +134,7 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 
 - **Ground texture:** two or three close colors in patches of 3 pixels or more. Places: `green_fields`, `old_forest`, `river_marsh`,
   `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`. `old_crypt` and `ember_mine` are also the floors you walk on in
-  the dungeons. Keep the colors of one picture close in brightness, or the filter turns the field into streaks. If your picture is much
+  the crypt and mine looks; `cave`, `tower`, `town_street`, `camp`, `ruin` and `burnt_town` are floors only. Keep the colors of one picture close in brightness, or the filter turns the field into streaks. If your picture is much
   lighter or darker than the old one, change `ground_shade` and `field_light` in `src/scenes/combat/arena_<place>.tscn`.
 - **Walls and rocks:** 32x32 in pale gray, edges meet; the game multiplies them with the color of the wall or rock.
 - **Colors of the dungeon pieces:** the models take each part's color from one of 8x4 fields of this sheet, so keep the fields where they are.

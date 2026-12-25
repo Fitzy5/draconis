@@ -47,7 +47,7 @@ const BASE_DISTANCE := 7.0 ## Camera distance while the base screen is open [PLA
 ## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
 const PICK_SIZE: Dictionary[StringName, Vector3] = {
 	Ids.OBJECT_ENEMY_GROUP: Vector3(0.7, 0.9, 0.7),
-	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
+	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.8, 1.2, 1.4),
 	Ids.OBJECT_TOWN: Vector3(2.8, 1.2, 2.6),
 	Ids.OBJECT_RED_CASTLE: Vector3(4.6, 2.2, 4.8),
 	Ids.OBJECT_ENCOUNTER: Vector3(1.8, 1.1, 1.6),

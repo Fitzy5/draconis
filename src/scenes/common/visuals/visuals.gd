@@ -12,10 +12,12 @@ var objects := DataCatalog.new() ## ObjectLook by object_look_id().
 var projectiles := DataCatalog.new() ## ProjectileLook by its own id.
 var spells := DataCatalog.new() ## SpellLook by card id, ability id or &"defend".
 var encounters := DataCatalog.new() ## EncounterLook by encounter id.
-var landmarks := DataCatalog.new() ## EncounterLook by landmark id.
+var landmarks := DataCatalog.new() ## EncounterLook by landmark id, and "entrance_<look>" for places to enter.
 var errors := PackedStringArray() ## Files that did not load or validate.
 
 static var _shared: Visuals
+
+var _place_looks: Dictionary[StringName, StringName] = {} ## Dungeon id -> look, once read.
 
 
 ## The game's looks, loaded on first use.
@@ -50,6 +52,13 @@ static func object_look_id(entry: Dictionary) -> StringName:
 func get_object_look(entry: Dictionary) -> ObjectLook:
 	var look := objects.get_by_id(object_look_id(entry)) as ObjectLook
 	return look if look != null else objects.get_by_id(entry["type"]) as ObjectLook
+
+
+## The entrance of a dungeon, town or other place as it stands on the map: that of its look (DungeonData.look), or null.
+func get_entrance(dungeon_id: StringName) -> EncounterLook:
+	if not _place_looks.has(dungeon_id):
+		_place_looks[dungeon_id] = DungeonData.load_file(DungeonData.path_for(dungeon_id)).look
+	return landmarks.get_by_id(StringName("entrance_%s" % _place_looks[dungeon_id])) as EncounterLook
 
 
 ## What the screens call a kind of place, from its look: Visuals.place_name(Ids.OBJECT_TOWN). The type itself when the

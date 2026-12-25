@@ -28,6 +28,7 @@ const TORCH_LIGHT := 8.0
 const FLOOR_THICKNESS := 0.5
 const USE_RANGE := 3.0 ## Metres from the eyes to what E can use.
 const STEP_SOUND_EVERY := 2.0 ## Metres walked from one step sound to the next.
+const DAY_FACTOR := 0.35 ## Of the lamps' light under an open sky.
 const CORRIDOR_TORCH_EVERY := 4 ## One corridor cell in this many has a torch.
 
 var layout: DungeonData
@@ -296,7 +297,13 @@ func _build_floor_and_ceiling() -> void:
 	var floor_body := _static_box("Floor", size)
 	floor_body.position = middle
 	_add_built(floor_body)
-	var ceiling := _box_mesh(size, Palette.color(DungeonLook.theme(layout.look)["ceiling"]))
+	var look := DungeonLook.theme(layout.look)
+	if DungeonLook.is_outdoors(look):
+		($WorldLight as WorldLight).open_sky(look["sky"])
+		return
+	if look["ceiling"] == &"":
+		return
+	var ceiling := _box_mesh(size, Palette.color(look["ceiling"]))
 	ceiling.name = "Ceiling"
 	ceiling.position = Vector3(middle.x, layout.wall_height + FLOOR_THICKNESS / 2.0, middle.z)
 	_add_built(ceiling)
@@ -378,12 +385,14 @@ func _build_lights() -> void:
 		var light := OmniLight3D.new()
 		light.light_color = Palette.color(look["light"])
 		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
-		light.light_energy = ROOM_LIGHT
-		light.shadow_enabled = true
+		light.light_energy = ROOM_LIGHT * look["power"] * _lamp_factor()
+		light.shadow_enabled = not DungeonLook.is_outdoors(look) # the sun casts them there
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
-		light.position = Vector3(centre.x, layout.wall_height - 0.4, centre.y)
+		light.position = Vector3(centre.x, layout.wall_height - look["light_drop"], centre.y)
 		root.add_child(light)
 		_build_room_torches(root, rect)
+		if look["campfires"] and layout.rooms.find(room) % 2 == 0:
+			_add_campfire(root, rect)
 	for y in layout.height:
 		for x in layout.width:
 			var cell := Vector2i(x, y)
@@ -411,6 +420,21 @@ func _build_room_torches(root: Node3D, rect: Rect2i) -> void:
 			_add_torch(root, cell, side)
 
 
+## A fire beside the middle of a room, where nothing stands. Only to look at: the player walks through it.
+func _add_campfire(root: Node3D, rect: Rect2i) -> void:
+	var cell := rect.position + rect.size / 2 + Vector2i(1, 1)
+	var taken := layout.encounters.any(func(encounter: Dictionary) -> bool: return encounter["cell"] == cell)
+	if layout.is_wall(cell) or layout.is_filled(cell) or layout.is_exit(cell) or cell == layout.start_cell or taken:
+		return
+	var fire := (load("res://src/scenes/overworld/places/flame.tscn") as PackedScene).instantiate() as Node3D
+	fire.position = layout.cell_to_world(cell)
+	fire.scale = Vector3.ONE * 2.6
+	root.add_child(fire)
+	var stones := DungeonLook.piece(DungeonLook.theme(layout.look), "nature/campfire_stones.glb", 3.0)
+	stones.position = fire.position
+	root.add_child(stones)
+
+
 func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
 	var look := DungeonLook.theme(layout.look)
 	var color := Palette.color(look["torch"])
@@ -427,10 +451,14 @@ func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
 	Audio.attach_loop(&"torch_loop", flame)
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = TORCH_LIGHT
+	light.light_energy = TORCH_LIGHT * _lamp_factor()
 	light.omni_range = layout.cell_size * 2.2
 	light.position = flame_at + inward * 0.2
 	root.add_child(light)
+
+
+func _lamp_factor() -> float:
+	return DAY_FACTOR if DungeonLook.is_outdoors(DungeonLook.theme(layout.look)) else 1.0
 
 
 func _touches_floor(cell: Vector2i) -> bool:
