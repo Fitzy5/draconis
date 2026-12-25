@@ -9,6 +9,9 @@ uniform float pixel_size = 4.0;
 uniform float smear = 40.0;
 uniform float darkness = 40.0;
 uniform float colors = 8.0;
+uniform float character_smear = 1.0; // share of the smear that is left on characters
+// The flat copies the outlines are made from (field_marks.gdshader). Things that are no character have a green of 0.3.
+uniform sampler2D silhouettes : repeat_disable, filter_nearest;
 
 const float DESIGN_HEIGHT = 720.0; // pixel_size is measured in a window this high
 const float MAX_DRAG = 0.16; // of the window height, at smear 100
@@ -33,12 +36,18 @@ float sway(vec2 place) {
 	return (noise(place * vec2(3.0, 5.0)) - 0.5) * 0.14 - place.y * 0.25;
 }
 
+bool is_character(vec2 uv) {
+	vec4 unit = textureLod(silhouettes, uv, 0.0);
+	return unit.a > 0.5 && (unit.g < 0.1 || unit.g > 0.5);
+}
+
 void fragment() {
 	vec2 window = 1.0 / SCREEN_PIXEL_SIZE;
 	float side = max(1.0, pixel_size * window.y / DESIGN_HEIGHT);
 	vec2 cell = floor(FRAGCOORD.xy / side);
 	vec2 at = (cell + 0.5) * side; // middle of the cell, in window pixels
-	float strength = smear / 100.0;
+	bool on_character = is_character(at / window);
+	float strength = smear / 100.0 * (on_character ? character_smear : 1.0);
 
 	// Strokes hang down and sway with slow noise; each one has its own length, so their ends are ragged.
 	vec2 place = at / window.y;
@@ -53,9 +62,15 @@ void fragment() {
 	float total = 0.0;
 	vec3 strongest = vec3(0.0);
 	float best = -1.0;
-	for (int i = 0; i <= STEPS; i++) {
-		float t = float(i) / float(STEPS);
-		vec3 tap = textureLod(screen, (at - stroke * reach * t) / window, level).rgb;
+	int steps = clamp(int(ceil(reach)), 1, STEPS); // more than one per window pixel would change nothing
+	for (int i = 0; i <= steps; i++) {
+		float t = float(i) / float(steps);
+		vec2 from = (at - stroke * reach * t) / window;
+		// A character's paint does not run far onto what is around it either.
+		if (!on_character && t > character_smear && is_character(from)) {
+			continue;
+		}
+		vec3 tap = textureLod(screen, from, level).rgb;
 		float bright = dot(tap, LUMA);
 		float vivid = max(tap.r, max(tap.g, tap.b)) - min(tap.r, min(tap.g, tap.b));
 		float weight = (1.0 - t) * (0.1 + bright);
