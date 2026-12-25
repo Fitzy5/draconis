@@ -146,9 +146,9 @@ count of 1. It has two actions a turn, casts one spell a turn and stays behind i
 | `red_magister` | `hollow_tower` | Fire Bolt (2), Sunder (2), Dread (1) | Burning Zeal, Spreading Fire |
 | `griffin_marshal` | L2 | Forced March (1), Battle Hymn (1), Rain of Arrows (2) | Eyes Above, Running Start |
 | `castle_lord` | Veyra | Fire Bolt (2), Dread (1), Draconic Scales (1) | Red Command, Walls of Veyra, Ever Watchful |
-| `captain_harl` (miniboss) | `old_captain` | Battle Oath (1), Poisoned Blade (2) | Drilled Ranks, Blood Price |
-| `general_varga` (miniboss) | L3 | Battle Oath (1), Splitting Arrow (2) | Red Command, Eyes Above, Running Start |
-| `chancellor_merrin` (miniboss) | L4 | Arcane Bolt (2), Draconic Fire (1), Lasting Light (2) | Burning Zeal, Dark Mending |
+| `captain_harl` (miniboss) | `old_captain` | Battle Oath (1), Poisoned Blade (2) | Lantern Drill, Blood Price |
+| `general_varga` (miniboss) | L3 | Battle Oath (1), Splitting Arrow (2) | Iron Discipline, Eyes Above, Running Start |
+| `chancellor_merrin` (miniboss) | L4 | Arcane Bolt (2), Draconic Fire (1), Lasting Light (2) | Keeper of the Keys, Dark Mending |
 
 ### Hero classes: `HeroClassData` (`data/classes/*.tres`)
 

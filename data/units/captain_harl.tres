@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
 [ext_resource type="Resource" path="res://data/classes/knight.tres" id="10_knight"]
 [ext_resource type="Resource" path="res://data/classes/rogue.tres" id="10_rogue"]
-[ext_resource type="Resource" path="res://data/traits/drilled_ranks.tres" id="9_drilled_ranks"]
+[ext_resource type="Resource" path="res://data/traits/lantern_drill.tres" id="9_lantern_drill"]
 [ext_resource type="Resource" path="res://data/traits/blood_price.tres" id="9_blood_price"]
 
 [resource]
@@ -26,7 +26,7 @@ shots = 0
 size = 1
 damage_type = &"physical"
 mag = 2
-special = ExtResource("9_drilled_ranks")
+special = ExtResource("9_lantern_drill")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_blood_price")])
 hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_knight"), ExtResource("10_rogue")])
 class_ranks = Array[int]([3, 3])

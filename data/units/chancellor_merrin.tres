@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
 [ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_wizard"]
 [ext_resource type="Resource" path="res://data/classes/cleric.tres" id="10_cleric"]
-[ext_resource type="Resource" path="res://data/traits/burning_zeal.tres" id="9_burning_zeal"]
+[ext_resource type="Resource" path="res://data/traits/keeper_of_the_keys.tres" id="9_keeper_of_the_keys"]
 [ext_resource type="Resource" path="res://data/traits/dark_mending.tres" id="9_dark_mending"]
 
 [resource]
@@ -26,7 +26,7 @@ shots = 10
 size = 1
 damage_type = &"fire"
 mag = 5
-special = ExtResource("9_burning_zeal")
+special = ExtResource("9_keeper_of_the_keys")
 passives = Array[ExtResource("3_trait")]([ExtResource("9_dark_mending")])
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5,
