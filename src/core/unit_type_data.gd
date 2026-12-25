@@ -42,6 +42,11 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
+@export_group("Hero classes")
+## Champions: their one class, whose ranks they climb with XP (HeroRanks). Minibosses: two or more, at `class_ranks`.
+@export var hero_classes: Array[HeroClassData] = []
+@export var class_ranks: Array[int] = [] ## The rank in each class. In a file only for enemy commanders: Content raises them when it loads.
+
 @export_group("Recruiting")
 @export var tier: int = 1 ## 1 to MAX_TIER. Level-up offers and recruiting use it.
 @export var power_factor: float = 1.0 ## What PowerRating.creature_power is multiplied by: what the unit proved to be worth in simulated battles (tools/measure_power.gd) beyond its stats.
@@ -69,6 +74,14 @@ func get_special(trait_id: StringName) -> TraitData:
 		if candidate.id == trait_id:
 			return candidate
 	return null
+
+
+## "Arch Knight", or for a miniboss "Arch Knight and High Rogue". Empty without a class.
+func get_class_title() -> String:
+	var titles: PackedStringArray = []
+	for i in hero_classes.size():
+		titles.append(hero_classes[i].get_rank_name(class_ranks[i] if i < class_ranks.size() else 1))
+	return " and ".join(titles)
 
 
 ## True when `trait_id` (one of Ids.TRAITS) is listed in traits.
@@ -133,6 +146,7 @@ func validate() -> PackedStringArray:
 	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):
 		problems.append("a champion is never recruited: gold_cost and weekly_growth must be 0 (got %d, %d)"
 			% [gold_cost, weekly_growth])
+	_validate_classes(problems)
 	_validate_commander_fields(problems)
 	var seen_traits: Dictionary[StringName, bool] = {}
 	for trait_id: StringName in traits:
@@ -164,6 +178,20 @@ func validate() -> PackedStringArray:
 	return problems
 
 
+## A champion has one class at most and its rank is the game's business; an enemy commander has a rank in each of its classes.
+func _validate_classes(problems: PackedStringArray) -> void:
+	if hero_classes.has(null):
+		problems.append("hero_classes: an entry is empty")
+	elif kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		if class_ranks.size() != hero_classes.size():
+			problems.append("class_ranks needs one rank for each of its %d classes (got %d)" % [hero_classes.size(), class_ranks.size()])
+	elif hero_classes.size() > (1 if kind == Ids.UNIT_KIND_CHAMPION else 0) or not class_ranks.is_empty():
+		problems.append("only a champion has a class, one, and only an enemy commander has class_ranks")
+	for rank in class_ranks:
+		if rank < 1 or rank > HeroClassData.RANKS:
+			problems.append("class_ranks must be 1 to %d (got %d)" % [HeroClassData.RANKS, rank])
+
+
 ## What an enemy commander needs and what only it may have (4k).
 func _validate_commander_fields(problems: PackedStringArray) -> void:
 	if kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
@@ -173,8 +201,12 @@ func _validate_commander_fields(problems: PackedStringArray) -> void:
 	if gold_cost < 1 or weekly_growth != 0:
 		problems.append("an enemy commander needs a gold_cost above 0 (what beating it is worth) and no weekly_growth (got %d, %d)"
 			% [gold_cost, weekly_growth])
-	if abilities.is_empty() or abilities.size() > MAX_COMMANDER_SPELLS:
-		problems.append("an enemy commander knows 1 to %d spells (got %d)" % [MAX_COMMANDER_SPELLS, abilities.size()])
+	var spells := abilities.size()
+	for i in mini(hero_classes.size(), class_ranks.size()):
+		if hero_classes[i] != null:
+			spells += hero_classes[i].get_powers(class_ranks[i]).size()
+	if spells < 1 or spells > MAX_COMMANDER_SPELLS:
+		problems.append("an enemy commander knows 1 to %d spells (got %d)" % [MAX_COMMANDER_SPELLS, spells])
 	if passives.has(null):
 		problems.append("passives: an entry is empty")
 		return

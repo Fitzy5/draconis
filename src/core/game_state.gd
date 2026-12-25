@@ -50,6 +50,7 @@ class Loot:
 	var passive_ids: Array[StringName] = [] ## Passives found, already in commander.passives.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
 	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
+	var promoted: Array[StringName] = [] ## Champions who reached a new rank in their class.
 	var champion_id: StringName = &"" ## The champion who joined the army. Empty when nobody did.
 	var faction: StringName = &"" ## The faction that became a friend (Ids.FACTIONS). Empty when none did.
 	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
@@ -485,6 +486,7 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		loot.gold = victory_gold(result, content.rules, commander)
 		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules, commander)
 		_collect_victory(loot, content)
+		_train_heroes(loot, result, content.rules)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
 			content.skills)
 	pending_encounter.clear()
@@ -559,11 +561,26 @@ func _collect_overworld_victory(object_id: int, loot: Loot, content: Content) ->
 	overworld.remove_object(object_id)
 
 
-## The first champion of a won encounter who is not in the army joins it, at full HP, and its faction becomes a friend.
+## The XP of a victory for the heroes: all of it for those who fought, a share for the others. A new rank brings its extra HP
+## at once.
+func _train_heroes(loot: Loot, result: BattleState.Result, rules: RulesConfig) -> void:
+	for champion in army.champions:
+		if champion.type.id == loot.champion_id:
+			continue
+		var before := BaseStats.max_hp(champion.type, commander)
+		var share := 1.0 if result.champion_hp.has(champion.type.id) else rules.hero_reserve_xp_share
+		if commander.hero_ranks.add_xp(champion.type, roundi(loot.xp * share)):
+			loot.promoted.append(champion.type.id)
+			champion.top_hp += BaseStats.max_hp(champion.type, commander) - before
+
+
+## The first champion of a won encounter who is not in the army joins it, at full HP and with the XP of a hero who was never deployed, and its faction becomes a friend.
 func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
 	for champion_id in encounter.champions:
 		if army.add_champion(content.units.get_by_id(champion_id) as UnitTypeData):
 			loot.champion_id = champion_id
+			commander.hero_ranks.xp[champion_id] = roundi(commander.xp * content.rules.hero_reserve_xp_share)
+			army.get_champion(champion_id).top_hp = BaseStats.max_hp(army.get_champion(champion_id).type, commander)
 			break
 	if progress.add_faction(encounter.faction):
 		loot.faction = encounter.faction

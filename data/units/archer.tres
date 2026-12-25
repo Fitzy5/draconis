@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/volley.tres" id="3_volley"]
 [ext_resource type="Resource" path="res://data/traits/eagle_eye.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/ranger.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -28,6 +30,7 @@ resistances = Dictionary[StringName, float]({
 &"ice": 1.5
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_volley")])
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
 power_factor = 2.2
 gold_cost = 0

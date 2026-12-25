@@ -157,6 +157,7 @@ func _make_player(level: int) -> void:
 	_dice.shuffle(heroes)
 	for id in heroes.slice(0, _dice.roll(0, 6)):
 		_game.army.add_champion(_content.units.get_by_id(id) as UnitTypeData)
+		commander.hero_ranks.xp[id] = _dice.roll(commander.xp / 4, commander.xp)
 	for champion in _game.army.champions:
 		champion.top_hp = BaseStats.max_hp(champion.type, commander)
 	_fill_slots()

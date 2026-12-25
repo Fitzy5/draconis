@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/traits/backstab.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/rogue.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -25,6 +27,7 @@ special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
 &"fire": 1.5
 })
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
 power_factor = 0.8
 gold_cost = 0

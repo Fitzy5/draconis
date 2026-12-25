@@ -40,8 +40,10 @@ static func subtitle(stack: StackState) -> String:
 		Ids.UNIT_KIND_CREATURE:
 			return "%s creature stack" % side
 		Ids.UNIT_KIND_ENEMY_COMMANDER:
-			return "%s commander" % side
-	return "%s %s" % [side, stack.type.kind]
+			var classes := stack.type.get_class_title()
+			return "%s commander%s" % [side, "" if classes.is_empty() else ", " + classes]
+	var title := stack.type.get_class_title()
+	return "%s %s" % [side, title if not title.is_empty() else String(stack.type.kind)]
 
 
 ## What the active unit can still do in its turn: "2 actions + free attack", "Free attack left", "1 action left".
@@ -89,6 +91,17 @@ static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bo
 			casts = "%d of %s left" % [commander.get_uses_left(spell.id), casts]
 		var amount := absi(BattleCards.ability_amount(spell, commander, rules))
 		lines.append("%s (%s): %s" % [spell.display_name, casts, spell.description.format({"amount": amount})])
+	return lines
+
+
+## The powers of its classes that a hero or miniboss has, with their numbers: "Arcane Bolt: Deal 80 lightning damage to one foe."
+static func class_power_lines(type: UnitTypeData, rules: RulesConfig) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var stack := StackState.from_type(-1, type, Ids.SIDE_HERO, 1)
+	for ability in type.abilities:
+		if ability.is_class_power:
+			lines.append("%s: %s" % [ability.display_name,
+				ability.description.format({"amount": absi(BattleCards.ability_amount(ability, stack, rules))})])
 	return lines
 
 

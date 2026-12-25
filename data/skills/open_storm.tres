@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_skill")
 id = &"open_storm"
-display_name = "Chain Lightning"
+display_name = "Draconic Lightning"
 description = "Lightning that jumps between enemies."
 path = &"dark"
 min_level = 4

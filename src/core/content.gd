@@ -6,6 +6,7 @@ extends RefCounted
 
 const DEFAULT_RULES_PATH := "res://data/rules/default_rules.tres"
 const DEFAULT_CARDS_DIR := "res://data/cards"
+const DEFAULT_CLASSES_DIR := "res://data/classes"
 const DEFAULT_UNITS_DIR := "res://data/units"
 const DEFAULT_GEAR_DIR := "res://data/gear"
 const DEFAULT_ENCOUNTERS_DIR := "res://data/encounters"
@@ -16,6 +17,7 @@ const DEFAULT_SKILLS_DIR := "res://data/skills"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
+var classes := DataCatalog.new() ## HeroClassData by id: the classes of the heroes and minibosses.
 var units := DataCatalog.new() ## UnitTypeData by id: creatures, champions and the commander.
 var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4).
 var encounters := DataCatalog.new() ## EncounterData by id (4d.4).
@@ -31,7 +33,7 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 ## champions are checked against it, and so are the units of the encounters. Any other folder empty = none of those.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
 		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
-		skills_dir: String = "", upgrades_dir: String = "") -> Content:
+		skills_dir: String = "", upgrades_dir: String = "", classes_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -42,9 +44,13 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		content.errors.append("%s: missing or not a RulesConfig" % rules_path)
 	content.cards.load_dir(cards_dir, CardData)
 	content.errors.append_array(content.cards.errors)
+	if not classes_dir.is_empty():
+		content.classes.load_dir(classes_dir, HeroClassData)
+		content.errors.append_array(content.classes.errors)
 	if not units_dir.is_empty():
 		content.units.load_dir(units_dir, UnitTypeData)
 		content.errors.append_array(content.units.errors)
+		content.raise_minibosses()
 		if content.rules != null:
 			for problem in content.check_starter_units():
 				content.errors.append("%s: %s" % [rules_path, problem])
@@ -82,7 +88,15 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 ## Loads the game's real data from the default paths under res://data.
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
-		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR, DEFAULT_UPGRADES_DIR)
+		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR, DEFAULT_UPGRADES_DIR,
+		DEFAULT_CLASSES_DIR)
+
+
+## Gives every enemy commander with classes the stats and powers of its ranks. Their files hold what they have without them.
+func raise_minibosses() -> void:
+	for type: UnitTypeData in units.get_all():
+		if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER and not type.hero_classes.is_empty():
+			units.replace(HeroClassData.raise(type, type.class_ranks))
 
 
 func is_valid() -> bool:
@@ -158,12 +172,13 @@ func is_card_obtainable(card_id: StringName) -> bool:
 	return card != null and card.is_obtainable
 
 
-## Problems with the units the encounters name (empty = fine): their armies are creatures, their champions champions.
+## Problems with the units the encounters name (empty = fine): their armies are creatures, with one enemy commander at most, their champions champions.
 func check_encounter_units() -> PackedStringArray:
 	var problems := PackedStringArray()
 	for encounter: EncounterData in encounters.get_all():
 		for type_id: StringName in encounter.army:
-			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CREATURE):
+			var leads := _unit_is_kind(type_id, Ids.UNIT_KIND_ENEMY_COMMANDER) and encounter.army[type_id] == 1
+			if not leads and not _unit_is_kind(type_id, Ids.UNIT_KIND_CREATURE):
 				problems.append("encounter '%s': army: '%s' is not a creature in the units catalog" % [encounter.id, type_id])
 		for type_id in encounter.champions:
 			if not _unit_is_kind(type_id, Ids.UNIT_KIND_CHAMPION):

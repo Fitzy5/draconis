@@ -137,6 +137,7 @@ starter_army = Dictionary[StringName, int]({
 &"bowman": 6
 })
 starter_champions = Array[StringName]([&"cleric"])
+hero_reserve_xp_share = 0.5
 champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2

@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/knight.tres" id="10_knight"]
+[ext_resource type="Resource" path="res://data/classes/ranger.tres" id="10_ranger"]
+[ext_resource type="Resource" path="res://data/traits/iron_discipline.tres" id="9_iron_discipline"]
+[ext_resource type="Resource" path="res://data/traits/eyes_above.tres" id="9_eyes_above"]
+[ext_resource type="Resource" path="res://data/traits/running_start.tres" id="9_running_start"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"general_varga"
+display_name = "General Varga"
+kind = &"enemy_commander"
+hp = 180
+atk = 10
+def = 9
+dmg_min = 14
+dmg_max = 20
+ini = 9
+mov = 5
+stealth = 10
+attack_range = 1
+shots = 0
+size = 1
+damage_type = &"physical"
+mag = 3
+special = ExtResource("9_iron_discipline")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_eyes_above"), ExtResource("9_running_start")])
+resistances = Dictionary[StringName, float]({
+&"lightning": 1.5
+})
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_knight"), ExtResource("10_ranger")])
+class_ranks = Array[int]([4, 4])
+ai_profile = &"melee"
+tier = 4
+power_factor = 2.6
+gold_cost = 1300
+weekly_growth = 0
+portrait = "res://art/portraits/general_varga.png"

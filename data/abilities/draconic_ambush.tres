@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"draconic_ambush"
+display_name = "Draconic Ambush"
+description = "Deal {amount} physical damage to one foe."
+effect = &"damage"
+target = &"enemy"
+amount = 140
+per_sp = 15
+damage_type = &"physical"
+uses_per_battle = 1
+is_class_power = true

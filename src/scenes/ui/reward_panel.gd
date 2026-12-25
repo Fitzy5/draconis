@@ -57,7 +57,12 @@ func refresh() -> void:
 		child.queue_free()
 	if loot.champion_id != &"":
 		var champion := content.units.get_by_id(loot.champion_id) as UnitTypeData
-		_add_row(Portraits.load_for(champion.portrait), champion.display_name, "Joins the army")
+		_add_row(Portraits.load_for(champion.portrait), champion.display_name,
+			"%s. Joins the army" % BaseStats.raise(champion, game.commander).get_class_title())
+	for champion_id in loot.promoted:
+		var hero := BaseStats.raise(game.army.get_champion(champion_id).type, game.commander)
+		_add_row(Portraits.load_for(hero.portrait), "%s: %s" % [hero.display_name, hero.get_class_title()],
+			"\n".join(PackedStringArray(["New rank"]) + UnitSheet.class_power_lines(hero, content.rules)))
 	if loot.faction != &"":
 		var ally := FactionAllies.make_stack(loot.faction, content)
 		_add_row(FACTION_ICON, FactionAllies.get_faction_name(loot.faction, content.rules),

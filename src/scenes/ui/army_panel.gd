@@ -63,7 +63,7 @@ func refresh() -> void:
 		elif deployed:
 			status.text = "Deployed"
 		elif unit.type.kind == Ids.UNIT_KIND_CHAMPION:
-			status.text = "Hero"
+			status.text = BaseStats.raise(unit.type, deployment.commander).get_class_title()
 		else:
 			status.text = "× %d" % unit.count
 		var unit_hp := BaseStats.make_unit(unit, deployment.commander).get_total_hp()
