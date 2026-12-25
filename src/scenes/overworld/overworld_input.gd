@@ -1,6 +1,6 @@
 class_name OverworldInput
 extends Node
-## Mouse input for the overworld, as a two-click move to any point (M13-T2): the first click previews the
+## Mouse input for the overworld, as a two-click move to any tile (M13-T2): the first click previews the
 ## path and its stamina cost (the line is green as far as today's stamina pays, red beyond); a second click
 ## on the same spot (or the same map object) walks there. A click elsewhere moves the preview there.
 ## Right click or Escape cancels (Escape with no preview is left for the pause menu).
@@ -11,7 +11,6 @@ signal preview_changed(preview: Dictionary) ## Empty dictionary when the preview
 signal moved(result: ActionResult) ## After a second click tried to move the party.
 signal message(text: String) ## Short feedback line for the HUD ("No path there", ...).
 
-const CONFIRM_RADIUS := 0.4 ## A second click this close (world units) to the previewed point confirms it.
 
 var view: OverworldView
 ## The current preview: OverworldState.preview_path_to's dictionary plus "reachable" (bool: today's stamina
@@ -79,7 +78,7 @@ func _confirms(point: Vector2) -> bool:
 	var object_id: int = preview["object_id"]
 	if object_id != -1:
 		return view.state.object_near(point, view.state.nav.object_radius) == object_id
-	return point.distance_to(preview["target"]) <= CONFIRM_RADIUS
+	return OverworldState.tile_of(point) == OverworldState.tile_of(preview["target"])
 
 
 func _show_preview(point: Vector2, state: OverworldState) -> void:

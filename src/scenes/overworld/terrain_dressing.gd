@@ -47,7 +47,7 @@ static func build(parent: Node3D, ground: TerrainView, keep_clear: Array[Vector2
 	for y in range(-margin, grid.height + margin):
 		for x in range(-margin, grid.width + margin):
 			var tile := Vector2i(x, y)
-			var centre := Vector2(tile) + Vector2(0.5, 0.5)
+			var centre := OverworldState.tile_centre(tile)
 			if ground.on_hill(centre):
 				continue
 			var region := ground.region_of(tile)

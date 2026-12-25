@@ -131,8 +131,8 @@ There is no `ChampionState`: a champion's HP lives in its `StackState` inside `A
 | `Hex` | `hex.gd` | Stateless shape of the hex grid. Tiles stay `Vector2i(x, y)`; odd rows lie half a tile further east. `STEPS` (the 6 neighbours), `distance`, `center`, `tile_at`, `corners`, `grid_size` (points in tile widths). |
 | `Grid` | `grid.gd` | A hex grid: size, blocked tiles, tile costs (at least 1; default 1). `in_bounds`, `set_blocked`/`is_blocked` (off-grid counts as blocked), `set_cost`/`get_cost`, `neighbors` (6 sides, blocked included), `distance` (steps, ignores walls), and for units of 1, 3 or 7 tiles (size 1, 2, 3) `footprint_tiles`, `footprint_center`, `footprint_fits`, `footprint_in_bounds`, `footprint_distance` (1 = adjacent), `tiles_around` (within a range). The anchor of a size 3 unit is its middle. Battle size comes from `RulesConfig.get_battle_grid_size` (16x13 overworld, 10x8 dungeon). |
 | `Pathfinding` | `pathfinding.gd` | Stateless paths on a `Grid`: `find_path_sized` and `reachable_anchors` (footprints and flying, used by battles), `costs_to_goals` (distance to the nearest of several goals from everywhere, for the AI), and the one-tile versions `find_path` (A*, same tie-breaks every time), `path_cost`, `reachable_tiles`. A path may cross `no_stop` tiles (allies) but never ends there, and never enters `impassable` ones (enemies) or walls. |
-| `OverworldNav` | `overworld_nav.gd` | Free movement (4b.4.10): terrain cost field from `RulesConfig.move_costs`, paths by 8-direction A* (Godot `AStarGrid2D`, 2 cells per unit) then string pulling that only takes a straight shortcut when it is clear and not dearer, around object circles, `path_cost` / `segment_cost` (length × terrain, split at tile edges), `cut_path` (last affordable point), `stop_at_zone` (enemy zones), `daily_stamina(army)` (from `Army.get_slowest_mov`). |
-| `OverworldState` | `overworld_state.gd` | The map in play: terrain, `nav`, objects and their float positions, `party_pos`, stamina, day, gold. `setup_map` (every tile needs a known terrain), `place_party` / `place_party_at`, `get_party_tile`, `add_object` (checks type fields), `restore_object` (same checks, keeps a saved id), `get_object_pos`, `object_near`, `preview_path_to(point)` and `move_party_to(point)` (paths go around objects, stop at enemy zones and are cut at the last affordable point), `end_day(army, rules)` (day + 1; stamina = `OverworldNav.daily_stamina`), `get_object_at`, `remove_object`, `get_resource`/`add_resource` (never below 0). `map_id` says which file the map came from. |
+| `OverworldNav` | `overworld_nav.gd` | Walking on the hex map (4b.4.10, hexes since 2026-12-25): `tile_centre` / `tile_of` (hexes squashed so that rows are 1 unit apart), a cost per tile from `RulesConfig.move_costs`, the cheapest way from tile centre to tile centre around the tiles of objects (`find_path`, Godot `AStar2D`), `path_cost` / `segment_cost` (a step costs half of each of its two tiles), `whole_steps` (the last affordable tile, for the party), `stop_at_zone` (enemy zones), `cut_path` and `cut_at_circle` (exact, for enemy groups, which may stop between two tiles), `daily_stamina(army)` (from `Army.get_slowest_mov`). |
+| `OverworldState` | `overworld_state.gd` | The map in play: terrain, `nav`, objects and their positions, `party_pos` (a tile centre), stamina, day, gold. `setup_map` (every tile needs a known terrain), `place_party` / `place_party_at`, `get_party_tile`, `add_object` (checks type fields), `restore_object` (same checks, keeps a saved id), `get_object_pos`, `object_near`, `preview_path_to(point)` and `move_party_to(point)` (paths go around objects, stop at enemy zones and are cut at the last affordable tile), `end_day(army, rules)` (day + 1; stamina = `OverworldNav.daily_stamina`), `get_object_at`, `remove_object`, `get_resource`/`add_resource` (never below 0). `map_id` says which file the map came from. |
 | `OverworldMapData` | `overworld_map_data.gd` | Reads `data/maps/<id>.json`: terrain rows, party start, objects (`tile` plus an optional float `pos` inside it). `apply_to(state, rules)`. A bad file fills `errors`. |
 | `DungeonState` | `dungeon_state.gd` | Dungeon id, entrance, player position/yaw, defeated encounters. `enter`, `set_player_pose` (written every physics frame by the dungeon scene), `mark_encounter_defeated`, `is_encounter_defeated`. The puzzle (M28-T4): `place` (the `RoadProgress.Place` of this dungeon), `press_switch`, `is_door_open`, `open_shortcut`; the chest is `GameState.open_chest`. `boss` comes from the layout. [PLACEHOLDER] dropped on leaving, so a dungeon entered again starts fresh unless it was cleared. |
 | `DungeonData` | `dungeon_data.gd` | Read-only layout from `data/dungeons/<id>.json` (never saved): walls, start, exits, rooms, encounters (id, cell, enemies, zone radius). `load_file`/`parse` (bad files fill `errors`, never crash), `is_wall` (outside = wall), `is_exit`, `cell_to_world`/`world_to_cell`, `start_position`, `room_at`, `reachable_cells`, `get_encounter`, `encounter_position`. |
@@ -227,7 +227,7 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
   `Audio` has an `Rng` of its own for its takes, so a sound never moves the game's dice.
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. The neutral resistance `1.0`
   and "range 1 = melee" are definitions of the format, not tunable numbers.
-- **Hex grid**: only `Hex` and the footprints in `Grid` know the shape of the tiles.
+- **Hex grid**: only `Hex`, the footprints in `Grid` and `OverworldNav.tile_centre` / `tile_of` know the shape of the tiles.
 - **Stubs**: only an architecture task (M1-T1, M9-T1, M15-T1) may add them. Each is marked `# STUB M15-T1 -> <task>` and calls
   `push_error("STUB M15-T1: ...")`, so a test that reaches one fails. The task named after the arrow replaces it with real
   code and tests. Those left today are the phase 3 ones listed in 7.3.
@@ -237,7 +237,7 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
 ### 6.1 Side by side, then switch, then delete
 
 Phase 2 replaced the six-hero battle and tile movement with a commander, stacks, a timeline and free movement
-(ROADMAP 4b). The new classes were built beside the old ones, the scenes switched over (M11, M13), and M14-T1 deleted
+(ROADMAP 4b); since 2026-12-25 battles and the overworld are both on hexes. The new classes were built beside the old ones, the scenes switched over (M11, M13), and M14-T1 deleted
 the old code, data and tests. Files and tests that kept a `_v2` in their name date from that time; there is only one
 battle system now.
 
@@ -489,8 +489,7 @@ A beaten encounter leaves the map objects, so nothing else records it. Every new
 with none found. The save became version 3 in M22-T9.
 
 **M28-T6 (the bigger map), done:** a new game starts on `overworld_03`, written by `tools/make_overworld.py` (`data/README.md`,
-"The big map"). Saves name their map, so older ones go on on `overworld_02`. `OverworldNav` looks at most `MAX_STRAIGHT` units
-ahead when it smooths a path, and gives up on a line as soon as it is too dear.
+"The big map"). Saves name their map, so older ones go on on `overworld_02`.
 
 **M22-T9 (the story on the map), done:** `overworld_02` holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the
 landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone.

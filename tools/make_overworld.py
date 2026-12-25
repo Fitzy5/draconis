@@ -8,7 +8,8 @@
 The plan below (walls, passes, roads, water, objects) is made by hand; woods, ponds and ragged edges are filled in from a
 fixed seed, so the same plan always gives the same map. Change the plan and run it again: do not edit the rows of the map
 file by hand. The script stops without writing when a rule of data/README.md ("The big map") is broken.
-Everything here is in tiles: x to the east, y to the south, tile (x, y) covers x..x+1, y..y+1. All [PLACEHOLDER].
+The tiles are hexes (src/core/hex.gd): x counts to the east, y the rows to the south, and odd rows lie half a tile further east.
+The plan names tiles; an object at (x, y) stands on the centre of the tile (floor(x), floor(y)). All [PLACEHOLDER].
 """
 import argparse
 import heapq
@@ -31,7 +32,7 @@ BLOCKED = WATER + MOUNTAIN
 MIN_WALKABLE = 0.70
 MAX_BARE = 8  # Bare grass is at most this many tiles wide: no square one tile larger is all grass.
 MIN_CROSSROADS = 3  # In each region.
-MAX_EMPTY = 8  # No walkable point is further than this from a place, group or landmark.
+MAX_EMPTY = 8.5  # No walkable point is further than this from a place, group or landmark.
 MIN_ROAMING, MIN_LANDMARKS = 15, 40
 ZONE = 1.5  # RulesConfig.enemy_zone_radius
 GROUP_CLEARANCE = 7.5  # A crossroads this close to a guard has no room for a group of its own.
@@ -69,11 +70,11 @@ CROSSROADS = {
 ROADS = [
     # the main road, and both ways round the fork
     ["camp:8,32", "11,32", "camp_cross", "20,29", "ford_cross", "30,28", "33,27", "g1", "41,27", "fork"],
-    ["fork", "47,20", "50,16", "nest_cross", "60,15", "oak_cross", "73,15", "76,13", "ruin_cross", "84,12", "g2",
+    ["fork", "47,20", "50,16", "nest_cross", "60,14", "oak_cross", "73,14", "76,12", "ruin_cross", "84,12", "g2",
      "92,12", "tower_cross"],
     ["fork", "46,33", "49,38", "stilt_cross", "59,37", "63,38", "ferry_cross", "71,43", "75,41", "chapel_cross", "83,40",
      "g3", "92,41", "95,37", "mine_cross"],
-    ["tower_cross", "95,20", "97,26", "mine_cross", "103,33", "107,28", "cinder_cross", "117,25", "120,30", "gate_cross",
+    ["tower_cross", "95,20", "97,26", "mine_cross", "103,33", "107,28", "cinder_cross", "115,25", "117,30", "gate_cross",
      "122,38", "l1", "131,38", "outpost_cross", "140,42", "l2", "151,42", "abbey_cross", "159,40", "160,36",
      "158,33", "l3", "158,25", "gallows_cross", "153,20", "burnt_cross", "148,18", "l4", "148,10", "151,8",
      "castle:157,10"],
@@ -89,7 +90,7 @@ ROADS = [
     ["stilt_cross", "51,45", "51,50"],
     ["chapel_cross", "81,44", "80,50"],
     ["tower_cross", "100,9", "98,5"],
-    ["tower_cross", "102,12", "108,9", "111,14", "cinder_cross"],
+    ["tower_cross", "102,14", "108,17", "cinder_cross"],
     ["mine_cross", "102,38", "106,37"],
     ["gate_cross", "115,42", "113,47"],
     ["outpost_cross", "136,36", "135,33"],
@@ -136,9 +137,8 @@ def entrance(x, y, dungeon_id):
 
 
 def guard(name, army, tier=1, figures=None, stretch=0):
-    (x, y), direction = PASSES[name]
-    pos = (x + 0.5, y + 0.4) if direction == "east" else (x + 0.4, y + 0.5)  # 0.4 off the middle of the pass
-    entry = {"type": "enemy_group", "pos": pos, "enemies": figures or list(army), "army": army, "guard": name}
+    x, y = PASSES[name][0]
+    entry = {"type": "enemy_group", "pos": (x, y), "enemies": figures or list(army), "army": army, "guard": name}
     if tier > 1:
         entry["reward_tier"] = tier
     if stretch:
@@ -238,7 +238,7 @@ ROAMING = [
     group(75.5, 21.5, {"skirmisher": 22, "bowman": 22}),
     group(56.5, 46.6, {"cultist": 56}),
     group(70.5, 48.5, {"hydra": 1, "goblin": 48}),
-    group(83.5, 49.5, {"skeleton": 34, "storm_shaman": 10}),
+    group(83.5, 50.5, {"skeleton": 34, "storm_shaman": 10}),
     group(93.5, 25.5, {"wolf": 47}),
     group(117.5, 46.5, {"goblin": 55, "cave_bear": 7}),
     group(115.5, 8.5, {"griffin": 14}),
@@ -286,7 +286,7 @@ OBJECTS += [
              "Three carts of grain, and nobody in sight who is thin enough to need it."),
     landmark(141.5, 17.8, "graves", "The gallows field", "The Red Lands bury their judges and their thieves side by side."),
 ]
-PARTY_START = (5.5, 34.5)
+PARTY_START = (5, 34)
 # Free ground around each kind of object, in tiles from its centre.
 CLEARING = {"town": 3.4, "red_castle": 5.6}
 
@@ -318,7 +318,26 @@ def inside(x, y):
 
 
 def centre(tile):
-    return tile[0] + 0.5, tile[1] + 0.5
+    """In world units, as OverworldNav.tile_centre: rows are 1 apart."""
+    return tile[0] + 0.5 + 0.5 * (tile[1] & 1), tile[1] + 0.5
+
+
+def tile_of(point):
+    """The hex a point is on: the one with the nearest centre, on regular hexes."""
+    row = math.floor(point[1] - 0.5)
+    near = [(math.floor(point[0] - 0.5 * (y & 1)), y) for y in (row, row + 1)]
+    return min(near, key=lambda t: (centre(t)[0] - point[0]) ** 2 + 0.75 * (centre(t)[1] - point[1]) ** 2)
+
+
+def neighbours(tile):
+    """The 6 tiles around a tile, clockwise from the east."""
+    x, y = tile
+    odd = y & 1
+    return [(x + 1, y), (x + odd, y + 1), (x + odd - 1, y + 1), (x - 1, y), (x + odd - 1, y - 1), (x + odd, y - 1)]
+
+
+for _entry in OBJECTS:  # Everything stands on the centre of its tile.
+    _entry["pos"] = centre(tuple(math.floor(c) for c in _entry["pos"]))
 
 
 def distance_to_chain(point, chain):
@@ -359,40 +378,15 @@ def curve(points):
 
 def road_tiles():
     """Every road tile, joined side by side, one tile wide."""
-    placed = set()
-    for road in ROADS:
-        last = None
-        for x, y in curve([centre(p) for p in road_points(road)]):
-            tile = math.floor(x), math.floor(y)
-            if last is not None and tile[0] != last[0] and tile[1] != last[1]:
-                # Round a corner over a tile that is road already, if there is one.
-                corner = (last[0], tile[1])
-                placed.add(corner if corner in placed else (tile[0], last[1]))
-            placed.add(tile)
-            last = tile
-    # Where two roads run side by side, one of them goes: no block of 2 x 2 road tiles stays when the rest still joins up.
+    placed = {tile_of(point) for road in ROADS for point in curve([centre(p) for p in road_points(road)])}
+    # Three road tiles that all touch: one of them goes when the rest still joins up.
     keep = {tuple(p) for p in CROSSROADS.values()} | {road_points(road)[i] for road in ROADS for i in (0, -1)}
     for tile in sorted(placed):
-        x, y = tile
-        in_block = any(all((x + dx + i, y + dy + j) in placed for i in (0, 1) for j in (0, 1))
-                       for dx in (-1, 0) for dy in (-1, 0))
-        if in_block and tile not in keep and _still_joined(placed, tile):
+        around = [n in placed for n in neighbours(tile)]
+        runs = sum(here and not before for here, before in zip(around, around[-1:] + around))
+        if tile not in keep and sum(around) >= 2 and runs == 1:
             placed.discard(tile)
     return placed
-
-
-def _still_joined(placed, tile):
-    """True when the road neighbours of a tile stay joined within the 3 x 3 tiles around it."""
-    x, y = tile
-    near = {(x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)} & placed - {tile}
-    sides = {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} & placed
-    seen, todo = set(), [next(iter(sides))]
-    while todo:
-        at = todo.pop()
-        if at not in seen:
-            seen.add(at)
-            todo += [n for n in ((at[0] + 1, at[1]), (at[0] - 1, at[1]), (at[0], at[1] + 1), (at[0], at[1] - 1)) if n in near]
-    return sides <= seen
 
 
 def region_letter(x, y):
@@ -448,18 +442,19 @@ def build():
             land[tile] = MOUNTAIN
     # 5. The road, with firm ground beside it.
     road = road_tiles()
-    for x, y in road:
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                if land[x + i, y + j] == MOUNTAIN or (land[x + i, y + j] == WATER and (i == 0 and j == 0)):
-                    land[x + i, y + j] = GRASS
+    for tile in road:
+        for near in neighbours(tile):
+            if land[near] == MOUNTAIN:
+                land[near] = GRASS
+        if land[tile] in BLOCKED:
+            land[tile] = GRASS
     # 6. Room for everything that stands on the map.
     for entry in OBJECTS:
         _clear(land, entry["pos"], CLEARING.get(entry["type"], 1.6))
     for sites in PLACE_SITES.values():
         for tile in sites.values():
             _clear(land, centre(tile), 1.8)
-    _clear(land, PARTY_START, 1.6)
+    _clear(land, centre(PARTY_START), 1.6)
     for tile in road:
         land[tile] = ROAD
     _break_up_bare_grass(land, rng)
@@ -526,23 +521,18 @@ def _fill_pockets(land):
 
 
 def _flood(land, closed, regions=None, shut=""):
-    """Tiles that can be walked to from the start. Corner to corner counts, so a gap of any width is found.
-    `closed`: names of guards whose pass is shut. `shut`: letters of regions that are shut."""
-    walls = {PASSES[name][0] for name in closed}
-    walls |= {(x, y - 1) if PASSES[name][1] == "east" else (x - 1, y) for name in closed for x, y in [PASSES[name][0]]}
-    start = tuple(math.floor(c) for c in PARTY_START)
-    seen, todo = {start}, deque([start])
+    """Tiles that can be walked to from the start.
+    `closed`: names of guards that let nobody onto the tiles around them. `shut`: letters of regions that are shut."""
+    walls = {tile for name in closed for tile in [PASSES[name][0]] + neighbours(PASSES[name][0])}
+    seen, todo = {PARTY_START}, deque([PARTY_START])
     while todo:
-        x, y = todo.popleft()
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                tile = x + i, y + j
-                if tile in seen or not inside(*tile) or land[tile] in BLOCKED or tile in walls:
-                    continue
-                if regions and regions[tile] in shut:
-                    continue
-                seen.add(tile)
-                todo.append(tile)
+        for tile in neighbours(todo.popleft()):
+            if tile in seen or not inside(*tile) or land[tile] in BLOCKED or tile in walls:
+                continue
+            if regions and regions[tile] in shut:
+                continue
+            seen.add(tile)
+            todo.append(tile)
     return seen
 
 
@@ -550,14 +540,10 @@ def crossroads_in(land):
     """Road tiles where three or more roads meet, one per meeting."""
     found = []
     for x, y in tiles():
-        if land[x, y] == ROAD and sum(land.get(n) == ROAD for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))) >= 3:
+        if land[x, y] == ROAD and sum(land.get(n) == ROAD for n in neighbours((x, y))) >= 3:
             if all(math.dist((x, y), other) > 3 for other in found):
                 found.append((x, y))
     return found
-
-
-def tile_of(point):
-    return math.floor(point[0]), math.floor(point[1])
 
 
 def check(land, regions):
@@ -667,16 +653,14 @@ def _chase_reach(land, entry):
     start = tile_of(entry["pos"])
     spent, todo = {start: 0.0}, [(0.0, start)]
     while todo:
-        cost, (x, y) = heapq.heappop(todo)
-        for i in (-1, 0, 1):
-            for j in (-1, 0, 1):
-                tile = x + i, y + j
-                if not inside(*tile) or land[tile] in BLOCKED or math.dist(centre(tile), entry["pos"]) > leash:
-                    continue
-                total = cost + math.hypot(i, j) * (costs[land[x, y]] + costs[land[tile]]) / 2
-                if total <= points and total < spent.get(tile, math.inf):
-                    spent[tile] = total
-                    heapq.heappush(todo, (total, tile))
+        cost, here = heapq.heappop(todo)
+        for tile in neighbours(here):
+            if not inside(*tile) or land[tile] in BLOCKED or math.dist(centre(tile), entry["pos"]) > leash:
+                continue
+            total = cost + (costs[land[here]] + costs[land[tile]]) / 2
+            if total <= points and total < spent.get(tile, math.inf):
+                spent[tile] = total
+                heapq.heappush(todo, (total, tile))
     return spent
 
 
@@ -686,13 +670,13 @@ def write(land, regions):
 
     def objects():
         for entry in OBJECTS:
-            out = {"type": entry["type"], "tile": list(tile_of(entry["pos"])), "pos": [round(c, 2) for c in entry["pos"]]}
-            out.update({key: value for key, value in entry.items() if key not in out})
+            out = {"type": entry["type"], "tile": list(tile_of(entry["pos"]))}
+            out.update({key: value for key, value in entry.items() if key not in out and key != "pos"})
             yield "    " + json.dumps(out)
 
     lines = ["{", '  "id": "overworld_03",', f'  "width": {WIDTH},', f'  "height": {HEIGHT},',
-             f'  "legend": {json.dumps(LEGEND)},', f'  "party_start": {json.dumps(list(tile_of(PARTY_START)))},',
-             f'  "party_start_pos": {json.dumps(list(PARTY_START))},', '  "start_resources": {"gold": 400},', '  "rows": [',
+             f'  "legend": {json.dumps(LEGEND)},', f'  "party_start": {json.dumps(list(PARTY_START))},',
+             '  "start_resources": {"gold": 400},', '  "rows": [',
              quoted("".join(land[x, y] for x in range(WIDTH)) for y in range(HEIGHT)), "  ],", '  "regions": [',
              ",\n".join("    " + json.dumps({"letter": letter, "id": region_id, "name": name})
                         for letter, region_id, name in REGIONS), "  ],", '  "region_rows": [',
@@ -706,7 +690,7 @@ def draw(land, regions, path):
     size = 11
     ground = {"1": (86, 120, 60), "2": (52, 84, 56), "3": (84, 92, 58), "4": (92, 92, 108), "5": (120, 66, 54)}
     fixed = {WATER: (60, 100, 160), MOUNTAIN: (45, 40, 44), ROAD: (205, 170, 110)}
-    image = Image.new("RGB", (WIDTH * size, HEIGHT * size))
+    image = Image.new("RGB", (WIDTH * size + size // 2, HEIGHT * size))
     pen = ImageDraw.Draw(image)
     for (x, y), kind in land.items():
         color = fixed.get(kind) or ground[regions[x, y]]
@@ -714,7 +698,8 @@ def draw(land, regions, path):
             color = tuple(int(c * 0.62) for c in color)
         elif kind == SWAMP:
             color = tuple(int(c * 0.5 + d * 0.5) for c, d in zip(color, (62, 92, 96)))
-        pen.rectangle([x * size, y * size, x * size + size - 1, y * size + size - 1], fill=color)
+        left = x * size + (y & 1) * (size // 2)
+        pen.rectangle([left, y * size, left + size - 1, y * size + size - 1], fill=color)
     marks = {"enemy_group": (230, 50, 40), "red_castle": (255, 0, 0), "encounter": (240, 150, 40), "town": (255, 255, 255),
              "dungeon_entrance": (190, 110, 240), "landmark": (240, 230, 160)}
     for entry in OBJECTS:

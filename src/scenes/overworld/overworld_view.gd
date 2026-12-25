@@ -3,8 +3,7 @@ extends Node3D
 ## Draws an OverworldState in 3D: a smooth ground with road and water (TerrainView) and its scenery
 ## (TerrainDressing), a placeholder model per map object and the commander on a horse for the party
 ## (ModelLibrary, M15-T2). It only displays state; all rules stay in OverworldState.
-## Tile (x, y) is drawn on the ground at world (x + 0.5, 0, y + 0.5): +x is east, +y is south.
-## The party and the objects stand at their float positions (free movement, M13-T2).
+## The tiles are hexes that are not drawn: a point (x, y) of OverworldState is at world (x, 0, y), +x is east, +y is south.
 ## Clicks are handled by OverworldInput (path preview, second click moves); the HUD (OverworldHud)
 ## shows the commander, stamina, resources and the buttons, and a tooltip over map objects.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game (starting one if
@@ -115,11 +114,12 @@ func _ready() -> void:
 
 ## Ground position of a tile's centre.
 static func tile_to_world(tile: Vector2i) -> Vector3:
-	return Vector3(tile.x + 0.5, 0.0, tile.y + 0.5)
+	var centre := OverworldState.tile_centre(tile)
+	return Vector3(centre.x, 0.0, centre.y)
 
 
 static func world_to_tile(position: Vector3) -> Vector2i:
-	return Vector2i(floori(position.x), floori(position.z))
+	return OverworldState.tile_of(Vector2(position.x, position.z))
 
 
 ## Draws a state. Rebuilds everything, puts the party marker where the party is and centres the camera on it.
@@ -156,7 +156,7 @@ func show_state(new_state: OverworldState) -> void:
 	_party_marker.position = _stand_at(state.party_pos)
 	_last_marker_pos = _party_marker.position
 	refresh_objects()
-	camera_rig.bounds = Rect2(0.0, 0.0, state.grid.width, state.grid.height)
+	camera_rig.bounds = Rect2(0.0, 0.0, state.grid.width + 0.5, state.grid.height)
 	camera_rig.focus_on(_party_marker.position)
 	state_changed.emit()
 

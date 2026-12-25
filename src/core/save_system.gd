@@ -25,10 +25,9 @@ extends RefCounted
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_pos": [x, y] floats, "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
 ##                  "visited_regions": [region ids, in the order the party entered them],
-##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
-##                               ...fields as in a map file,
+##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], ...fields as in a map file,
 ##                               "march": what an enemy_group has been up to, only when it is not as new: {"pos": [x, y]
-##                                        where it is now ("tile" and "pos" above are its home), "mode": "at_home",
+##                                        where it is now ("tile" above is its home), "mode": "at_home",
 ##                                        "chasing" or "going_home", "meter": 0 to 1, "points": number >= 0 (missing =
 ##                                        a full day's), "killed": {unit id: int >= 1} (by strikes)}}],
 ##                  "sneaking": bool},
@@ -53,7 +52,7 @@ extends RefCounted
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
 ## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
-## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an enemy
+## start; "entrance_tile" missing = the tile the party is on; an enemy
 ## group without "march" (every save from before M28-T2) is at home and has noticed nothing; "sneaking" missing = false; a
 ## dungeon without "killed" (before M28-T5) has lost nobody; an
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
@@ -133,11 +132,9 @@ static func to_dict(state: GameState) -> Dictionary:
 		var fields: Dictionary = world.objects[object_id]
 		for key: String in fields:
 			entry[key] = _to_json_value(fields[key])
-		entry["pos"] = _to_json_value(world.get_object_pos(object_id))
 		if world.marches.has(object_id) and world.marches[object_id].has_changed():
 			var march := world.marches[object_id]
 			entry["tile"] = _to_json_value(OverworldState.tile_of(march.home))
-			entry["pos"] = _to_json_value(march.home)
 			entry["march"] = _march_to_dict(march)
 		objects.append(entry)
 	var data: Dictionary = {
@@ -697,10 +694,19 @@ class _Reader:
 			var pos: Variant = OverworldMapData.read_point(data["party_pos"])
 			if pos == null:
 				errors.append("overworld.party_pos must be [x, y]")
-			elif world.nav.cost_at(pos) < 0.0:
-				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
 			else:
-				world.party_pos = pos
+				if world.nav.cost_at(pos) < 0.0:
+					# In a save from before the hexes (2026-12-25) the tile was the square under the point, and a few tiles of
+					# the big map have changed since: a tile beside it does as well.
+					var old_tile := Vector2i(floori(pos.x), floori(pos.y))
+					for step: Vector2i in [Vector2i.ZERO] + Hex.STEPS[old_tile.y & 1]:
+						if world.is_passable(old_tile + step):
+							pos = OverworldState.tile_centre(old_tile + step)
+							break
+				if world.nav.cost_at(pos) < 0.0:
+					errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
+				else:
+					world.place_party_at(pos)
 		if data.has("visited_regions"):
 			world.visited_regions.clear()
 			for value: Variant in _list(data, "visited_regions", "overworld"):
@@ -752,9 +758,6 @@ class _Reader:
 			problem = "tile %s is not passable" % tile
 		elif world.get_object_at(tile) != -1:
 			problem = "tile %s already has object %d" % [tile, world.get_object_at(tile)]
-		elif fields.has("pos") and (typeof(fields["pos"]) != TYPE_VECTOR2
-				or OverworldState.tile_of(fields["pos"]) != tile):
-			problem = "'pos' must be [x, y] inside tile %s" % tile
 		else:
 			problem = OverworldState.check_object_fields(object_type, fields)
 		if problem == "" and object_type in [Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_RED_CASTLE]:

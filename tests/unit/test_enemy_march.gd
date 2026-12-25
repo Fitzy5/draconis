@@ -27,7 +27,6 @@ func _game() -> GameState:
 func _group(game: GameState, x: float, army: Dictionary, fields: Dictionary = {}, y := 4.5) -> int:
 	fields["enemies"] = army.keys()
 	fields["army"] = army
-	fields["pos"] = Vector2(x, y)
 	return game.overworld.add_object(Ids.OBJECT_ENEMY_GROUP, OverworldState.tile_of(Vector2(x, y)), fields)
 
 
@@ -172,9 +171,9 @@ func test_reaching_a_group_unseen_strikes_it_first():
 func test_save_keeps_the_chase_and_older_saves_have_everybody_at_home():
 	var game := GameState.new_game(content, GameState.default_starter_cards(content), SEED)
 	var world := game.overworld
-	var home := world.party_pos.floor() + Vector2(0.5, 0.5)
+	var home := world.party_pos
 	var id := world.add_object(Ids.OBJECT_ENEMY_GROUP, OverworldState.tile_of(home), {"enemies": [&"wolf", &"goblin"],
-		"army": {"wolf": 5, "goblin": 3}, "pos": home})
+		"army": {"wolf": 5, "goblin": 3}})
 	var before := SaveSystem.to_dict(game)
 	assert_false(before["overworld"]["objects"][-1].has("march"), "written only when something has happened")
 	before["overworld"].erase("sneaking") # as an older save
