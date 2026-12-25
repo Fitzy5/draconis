@@ -154,7 +154,7 @@ func test_story_moments_are_due_once_in_order_and_over_a_save() -> void:
 	var shown: Array[StringName] = []
 	for i in 5:
 		shown.append(_show_next(game))
-	assert_eq(shown, [&"into_the_forest", &"under_the_smoke", &"fires_behind_the_hill", &"the_gate", &""]
+	assert_eq(shown, [&"into_the_forest", &"under_the_smoke", &"fires_behind_the_hill", &"the_generals_letters", &"the_gate"]
 		as Array[StringName], "each once, in story order; the marsh was never entered")
 
 	# The city's fall is for the victory screen.

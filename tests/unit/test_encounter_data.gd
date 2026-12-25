@@ -17,7 +17,7 @@ const ENCOUNTERS: Dictionary[StringName, Array] = {
 	&"stone_circle": [2, {&"cultist": 66, &"skeleton": 34}, [&"shaman"], Ids.FACTION_MARSH_PEOPLE],
 	&"thing_in_the_reeds": [3, {&"hydra": 1, &"goblin": 101}, [], &""],
 	&"buried_miners": [2, {&"goblin": 67, &"storm_shaman": 17}, [], Ids.FACTION_MINERS],
-	&"old_captain": [2, {&"captain_harl": 1, &"swordsman": 19, &"battle_mage": 11}, [], &""],
+	&"old_captain": [2, {&"captain_harl": 1, &"swordsman": 21, &"battle_mage": 12}, [], &""],
 	&"dragons_doorstep": [3, {&"dragon": 1, &"goblin": 48}, [], &""],
 	&"prison_wagon": [2, {&"swordsman": 83, &"bowman": 83}, [&"knight", &"mage"], &""],
 	&"deserters": [3, {&"hydra": 2, &"skeleton": 103, &"battle_mage": 36}, [], &""],
@@ -30,7 +30,7 @@ const BEATS: Array[Array] = [
 	[&"dungeon_cleared", &"hollow_tower"], [&"dungeon_cleared", &"sunken_town"],
 	[&"region_entered", &"ash_mountains"], [&"dungeon_cleared", &"dungeon_02"],
 	[&"region_entered", &"red_lands"], [&"dungeon_cleared", &"burnt_town"],
-	[&"guard_beaten", &"l4"], [&"castle_taken", &""],
+	[&"guard_beaten", &"l3"], [&"guard_beaten", &"l4"], [&"castle_taken", &""],
 ]
 ## Id -> [rarity, max times, effects] (4d.6).
 const PASSIVES: Dictionary[StringName, Array] = {

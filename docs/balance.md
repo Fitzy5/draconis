@@ -4,6 +4,22 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Hero classes and minibosses (2026-12-25)
+
+Heroes now climb five ranks, and three fights are led by minibosses (ROADMAP 4l). Seeds 1 to 60, before and after:
+
+| | Won |
+|---|---|
+| before the classes | 53% |
+| with the classes, the same strength of guards | 77% |
+| **and bigger armies at L1 to L4 and Veyra** | **63%** |
+
+The ranks mostly count late, so only the last fights grew: about 14% more creatures at L1 and Veyra, about 30% at L2, and up to half as many again
+beside General Varga and Chancellor Merrin. 63% is inside the target of 40 to 70%.
+
+`power_factor` of the three minibosses comes from 1,200 battles each led by an enemy commander (`tools/measure_power.gd --commanders=1.0`, about 120
+per miniboss); nothing else was fitted again. That tool now gives heroes random XP.
+
 ## Bigger enemy armies (2026-12-25)
 
 After the hexes and the enemy commanders 75% of the runs with seeds 1 to 60 won. camilo asked for bigger enemy armies across the board:

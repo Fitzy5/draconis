@@ -10,6 +10,6 @@ description = "Heal the user's whole side for {amount} HP each. Brings back crea
 effect = &"heal"
 target = &"all_allies"
 amount = 10
-per_sp = 8
+per_sp = 5
 uses_per_battle = 2
 is_class_power = true

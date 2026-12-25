@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_generals_letters"
+title = "The general's letters"
+text = "General Varga was given one month to end the rebellion, and has a drawer full of letters that ask why it is taking two. The general hands Jan a sword, hilt first. \"Who taught you to hold a line?\" Jan says that nobody did, but somebody had to stand there. Varga laughs, and then looks at Leo for a while. \"And you? Who taught you to stand behind one?\" Leo asks if he may read the letters."
+order = 15
+trigger = &"guard_beaten"
+trigger_id = &"l3"

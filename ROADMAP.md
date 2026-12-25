@@ -2363,6 +2363,37 @@ Asked for by camilo on 2026-12-25: "I want enemy commanders with a limited amoun
 
 ---
 
+## 4l. Hero classes and minibosses (M30)
+
+Asked for by camilo on 2026-12-25: five classes of heroes with ranks "like wizard, high wizard, arch wizard, high arch wizard, draconic
+wizard", draconic names for the other strongest powers, and three minibosses made like the heroes but multiclass. Numbers are [PLACEHOLDER].
+
+- **Classes:** Knight, Wizard, Cleric, Ranger, Rogue. Each has five ranks: the plain name, High, Arch, High Arch, Draconic. A hero keeps their own name
+  and has one class: Bastian Knight, Iria and Oru Wizard, Odell Cleric, Wren Ranger, Pim Rogue.
+- **Ranks** come with the hero's own XP (0, 600, 3,000, 9,000, 20,000). Heroes who fight get the whole XP of a victory, the others half. Every rank raises
+  stats; Arch brings the power of the class, Draconic its ultimate, both with the whole MAG:
+
+  | Class | Power (Arch) | Ultimate (Draconic) |
+  |---|---|---|
+  | Knight | Battle Oath | Draconic Bulwark |
+  | Wizard | Arcane Bolt | Draconic Fire |
+  | Cleric | Lasting Light | Draconic Blessing |
+  | Ranger | Splitting Arrow | Draconic Volley |
+  | Rogue | Poisoned Blade | Draconic Ambush |
+
+- **Names:** the rare tier 3 spells and the two last abilities of the hidden skill tree are called Draconic too. Only their names changed, not their ids.
+- **Minibosses:** enemy commanders (4k) with two classes at fixed ranks, so their stats and spells come from the same files as the heroes'.
+
+  | Miniboss | Classes | Where |
+  |---|---|---|
+  | Captain Harl, the old leader of the Company | Arch Knight and Arch Rogue | encounter `old_captain` |
+  | General Varga, sent to end the rebellion | High Arch Knight and High Arch Ranger | L3 |
+  | Chancellor Merrin, outside the castle | Draconic Wizard and Arch Cleric | L4 |
+
+- The commander (Jan) has no class: Jan grows by level-ups.
+
+---
+
 ## 5. Later (not in the skeleton)
 
 Final (custom) sound and music, custom art, town and shop, card rewards and deck building,

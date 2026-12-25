@@ -11,6 +11,6 @@ closing_text = "Harl's last contract is on the table. The line for the name is s
 stars = 2
 army = Dictionary[StringName, int]({
 &"captain_harl": 1,
-&"swordsman": 19,
-&"battle_mage": 11
+&"swordsman": 21,
+&"battle_mage": 12
 })

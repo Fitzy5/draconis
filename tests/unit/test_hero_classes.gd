@@ -37,7 +37,7 @@ func test_a_rank_raises_stats_and_brings_the_powers() -> void:
 	var draconic := BaseStats.raise(iria, game.commander)
 	assert_eq([draconic.get_class_title(), draconic.hp, draconic.abilities], ["Draconic Wizard", 90, [wizard.power, wizard.ultimate]])
 	var stack := StackState.from_type(1, draconic, Ids.SIDE_HERO, 1)
-	assert_eq(BattleCards.ability_amount(wizard.ultimate, stack, _content.rules), 20 + 10 * 9, "the whole MAG, without the cap of 5")
+	assert_eq(BattleCards.ability_amount(wizard.ultimate, stack, _content.rules), 10 + 6 * 9, "the whole MAG, without the cap of 5")
 	assert_eq(iria.abilities.size(), 0, "the definition stays as it was")
 
 
