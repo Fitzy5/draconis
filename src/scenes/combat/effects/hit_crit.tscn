@@ -5,6 +5,6 @@
 [node name="HitCrit" type="Node3D"]
 script = ExtResource("1")
 style = 6
-color = Color(1, 0.82, 0.15, 1)
+color_name = &"gold"
 seconds = 0.55
 sound = &"hit_crit"

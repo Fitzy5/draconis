@@ -15,7 +15,6 @@ panel_id = &"encounter"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(570, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
 
 [node name="Enemies" type="HFlowContainer" parent="VBox/Body" index="1"]

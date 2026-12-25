@@ -69,7 +69,7 @@ theme_override_constants/separation = 6
 [node name="ArmyLabel" type="Label" parent="VBox/Body/RecruitPage" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Your army"
 
 [node name="Army" type="HFlowContainer" parent="VBox/Body/RecruitPage" index="2"]
