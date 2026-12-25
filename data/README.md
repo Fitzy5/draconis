@@ -400,7 +400,9 @@ documented in the class files in `src/scenes/common/visuals/`.
   unit, a person (a KayKit character with an `animation`) or a prop. An encounter's enemy is not a piece: the map adds the strongest
   unit of its army, with ring and flag, at `enemy_position`; without a look only that is shown. Landmark ids: `village`, `chapel`,
   `farm`, `great_oak`, `watch_platform`, `jetty`, `stilt_houses`, `stone_circle`, `mining_village`, `refugees`, `burnt_farm`,
-  `red_banners`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
+  `red_banners`. `ground_color` is the name of a palette color; keep it pale, since the road and the places are the brightest
+  things on the map (M27-T9). Nature Kit props are colored by the names of their materials (`PrimitiveModels.NATURE_COLORS`), and
+  simple shapes in the scenes use a `PaletteMaterial`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
 - `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
   scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
 

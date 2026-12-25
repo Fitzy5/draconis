@@ -157,10 +157,18 @@ func refresh_objects() -> void:
 		node.set_meta("object_type", entry["type"])
 		node.set_meta("model", String(node.name))
 		_objects_root.add_child(node)
+		_outline_enemy(node)
 		node.position = _stand_at(state.get_object_pos(object_id))
 		_object_nodes[object_id] = node
 	for node: Node3D in old.values():
 		node.queue_free()
+
+
+## The enemy of a guard or an encounter has the red outline it has in battle, so it is found from afar.
+func _outline_enemy(object: Node3D) -> void:
+	var figure := object.get_node_or_null(^"Unit" if object.get_meta("object_type") == Ids.OBJECT_ENEMY_GROUP else ^"Enemy/Unit") as Node3D
+	if figure != null:
+		WorldFilter.outline_unit(figure, true)
 
 
 ## Landmarks never change, and of an encounter only the threat does.
@@ -214,7 +222,7 @@ func _castle_beacon() -> MeshInstance3D:
 	mesh.height = BEACON_HEIGHT
 	mesh.cap_top = false
 	mesh.cap_bottom = false
-	var material := _preview_material(Color(1.0, 0.12, 0.06, 0.45))
+	var material := _preview_material(Color(Palette.shared().enemy, 0.45))
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.disable_fog = true
 	mesh.material = material

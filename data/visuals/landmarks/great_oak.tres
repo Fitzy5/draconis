@@ -31,4 +31,4 @@ script = ExtResource("1")
 id = &"great_oak"
 pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4")])
 ground_size = Vector2(2, 1.8)
-ground_color = Color(0.24, 0.34, 0.18, 1)
+ground_color = &"grass_tuft"
