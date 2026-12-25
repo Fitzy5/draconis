@@ -17,6 +17,7 @@ extends RefCounted
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
 ##                  "passives": {passive id: times found, int >= 1},
+##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
@@ -47,7 +48,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, no gear, no upgrades, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no upgrades, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
 ## "cards" missing too, the starter champions keep the cards they start with);
@@ -79,6 +80,8 @@ const MARCH_MODES: Dictionary[EnemyMarch.Mode, String] = {EnemyMarch.Mode.AT_HOM
 	EnemyMarch.Mode.CHASING: "chasing", EnemyMarch.Mode.GOING_HOME: "going_home"}
 ## Seed of the Rng when a save has no "rng" block.
 const DEFAULT_SEED := 0
+## Read as a champion's HP when a save has none; capped at its maximum, which needs its rank.
+const FULL_HP := 1000000
 
 
 ## Result of loading a save.
@@ -118,8 +121,10 @@ static func to_dict(state: GameState) -> Dictionary:
 	for stack: StackState in state.army.stacks:
 		stacks.append({"type": String(stack.type.id), "count": stack.count})
 	var champions: Array = []
+	var hero_xp: Dictionary = {}
 	for champion: StackState in state.army.champions:
 		champions.append({"type": String(champion.type.id), "hp": champion.top_hp})
+		hero_xp[String(champion.type.id)] = state.commander.hero_ranks.xp.get(champion.type.id, 0)
 	var world := state.overworld
 	var resources: Dictionary = {}
 	for resource: StringName in world.resources:
@@ -152,6 +157,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"gear": _gear_to_dict(state.commander.gear),
 			"upgrades": _upgrades_to_dict(state.commander.upgrades),
 			"passives": _passives_to_dict(state.commander.passives),
+			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
 		},
 		"recruiting": {
@@ -418,7 +424,7 @@ class _Reader:
 				var definition: UnitTypeData = entry["type"]
 				army.add_champion(definition)
 				# Capped in _read_commander.
-				army.get_champion(definition.id).top_hp = _int(entry["raw"], "hp", definition.hp, 1, entry["where"])
+				army.get_champion(definition.id).top_hp = _int(entry["raw"], "hp", FULL_HP, 1, entry["where"])
 		else:
 			army.champions = state.army.champions
 		state.army = army
@@ -439,6 +445,7 @@ class _Reader:
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
 		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
+		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
 			champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
 		commander.skills = _read_skills(_list(data, "skills", "commander") if data.has("skills") else [])
@@ -446,6 +453,15 @@ class _Reader:
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
 		if data.has("pending_offers"):
 			commander.pending_offers = _read_offers(_list(data, "pending_offers", "commander"))
+
+	## A save from before the classes: every hero as if it had been in the reserve all along.
+	func _read_hero_ranks(data: Dictionary, state: GameState) -> HeroRanks:
+		var ranks := HeroRanks.new()
+		var saved := _block(data, "hero_xp", "commander")
+		for champion in state.army.champions:
+			var never_deployed := roundi(state.commander.xp * _content.rules.hero_reserve_xp_share)
+			ranks.xp[champion.type.id] = _int(saved, String(champion.type.id), never_deployed, 0, "commander.hero_xp")
+		return ranks
 
 	func _read_gear(data: Dictionary) -> GearState:
 		var gear := GearState.new()

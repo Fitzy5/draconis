@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_card")
 id = &"ruin"
-display_name = "Ruin"
+display_name = "Draconic Ruin"
 description = "Lower all enemies' defense by 60% for 2 of their turns."
 cost = 3
 tier = 3

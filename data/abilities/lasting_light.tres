@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"lasting_light"
+display_name = "Lasting Light"
+description = "Heal the user's whole side for {amount} HP each. Brings back creatures lost in this battle."
+effect = &"heal"
+target = &"all_allies"
+amount = 10
+per_sp = 5
+uses_per_battle = 2
+is_class_power = true

@@ -8,6 +8,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 |---|---|---|
 | `rules/default_rules.tres` | (single file) | `RulesConfig` |
 | `units/` | unit type: creature, champion or the commander | `UnitTypeData` |
+| `classes/` | hero class | `HeroClassData` |
 | `cards/` | card type | `CardData` |
 | `abilities/` | unit ability | `AbilityData` |
 | `gear/` | gear item | `GearData` |
@@ -58,6 +59,8 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
 | `mag` | int | champions: replaces SP for their slotted cards; enemy commanders: the power of their spells | 0 or more; 0 for the others |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
+| `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion at most 1 (a test checks each has one); enemy commanders any; others none |
+| `class_ranks` | Array[int] | enemy commanders: the rank in each of `hero_classes` | 1 to 5, one per class |
 | `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
@@ -138,11 +141,29 @@ count of 1. It has two actions a turn, casts one spell a turn and stays behind i
 |---|---|---|---|
 | `goblin_chief` | G1 | Weaken (2), Battle Hymn (1) | Cruel Laughter |
 | `bone_caller` | Old Crypt, `dungeon_02` | Greater Mend (2), Dread (1) | Grave Chill, Dark Mending |
-| `red_captain` | G2, L1, `burnt_town` | Rain of Arrows (2), Shield Chant (1) | Drilled Ranks, Ever Watchful |
-| `storm_caller` | G3, `sunken_town` | Chain Lightning (2), Slow (2) | Leaden Sky, Storm Skin |
-| `red_magister` | L3, `hollow_tower` | Fire Bolt (2), Sunder (2), Dread (1) | Burning Zeal, Spreading Fire |
-| `griffin_marshal` | L2, L4 | Forced March (1), Battle Hymn (1), Rain of Arrows (2) | Eyes Above, Running Start |
-| `castle_lord` | Veyra | Fire Bolt (2), Dread (1), Shield Chant (1) | Red Command, Walls of Veyra, Ever Watchful |
+| `red_captain` | G2, L1, `burnt_town` | Rain of Arrows (2), Draconic Scales (1) | Drilled Ranks, Ever Watchful |
+| `storm_caller` | G3, `sunken_town` | Draconic Lightning (2), Slow (2) | Leaden Sky, Storm Skin |
+| `red_magister` | `hollow_tower` | Fire Bolt (2), Sunder (2), Dread (1) | Burning Zeal, Spreading Fire |
+| `griffin_marshal` | L2 | Forced March (1), Battle Hymn (1), Rain of Arrows (2) | Eyes Above, Running Start |
+| `castle_lord` | Veyra | Fire Bolt (2), Dread (1), Draconic Scales (1) | Red Command, Walls of Veyra, Ever Watchful |
+| `captain_harl` (miniboss) | `old_captain` | Battle Oath (1), Poisoned Blade (2) | Lantern Drill, Blood Price |
+| `general_varga` (miniboss) | L3 | Battle Oath (1), Splitting Arrow (2) | Iron Discipline, Eyes Above, Running Start |
+| `chancellor_merrin` (miniboss) | L4 | Arcane Bolt (2), Draconic Fire (1), Lasting Light (2) | Keeper of the Keys, Dark Mending |
+
+### Hero classes: `HeroClassData` (`data/classes/*.tres`)
+
+ROADMAP 4l. Champions climb the ranks of their class with XP (`HeroRanks`); a miniboss has several classes at the fixed `class_ranks` of its unit
+file. That file holds its stats and spells **without** the classes: `Content` adds them when it loads (`HeroClassData.raise`).
+
+| Field | Meaning |
+|---|---|
+| `rank_names` | five names, lowest first |
+| `rank_xp` | XP of the hero at which each rank begins, from 0 |
+| `rank_bonuses` | what each rank gives **in total**: `hp_pct`, `dmg_pct` (percent) and `atk`, `def`, `ini`, `mov`, `mag` (points); the first is empty |
+| `power`, `ultimate` | abilities learned at rank 3 and rank 5, with `is_class_power = true` |
+
+A class power is used by both sides, so its text says "foe" and "the user's side". `{amount}` is filled in, with the whole MAG (no `ability_sp_cap`).
+A miniboss may have 3 spells in all, its classes' powers included.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
@@ -273,6 +294,7 @@ that added them:
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
+| Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
 | M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
@@ -327,7 +349,7 @@ The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER
 | `id` | StringName | unique id, file name | not empty |
 | `title`, `text`, `closing_text` | String | the panel before the fight, and the text after the win | not empty |
 | `stars` | int | how tough it is, and the tier of its reward | 1 to 3 |
-| `army` | Dictionary[StringName, int] | creature id -> count | not empty, creatures, each at least 1 |
+| `army` | Dictionary[StringName, int] | unit id -> count | not empty, creatures (at least 1 each) or enemy commanders (count 1) |
 | `champions` | Array[StringName] | the first one not in the army joins after the win | champions, no repeats |
 | `champion_closing_texts` | Dictionary[StringName, String] | closing text when that champion joins, instead of `closing_text` | only its `champions` |
 | `faction` | StringName | becomes a friend after the win | empty, `forest_people`, `marsh_people` or `miners` |
@@ -340,7 +362,7 @@ writes them; the looks are `<look>_held` and `<look>_freed` in `data/visuals/lan
 
 ## Story moments: `StoryBeatData` (`data/story/*.tres`)
 
-The 16 moments of act 1 (ROADMAP 4d.3). The five of the big dungeons tell what the two houses did to each other: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
+The 17 moments of act 1 (ROADMAP 4d.3). The five of the big dungeons tell what the two houses did to each other: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
 
 | `trigger` | `trigger_id` |
 |---|---|

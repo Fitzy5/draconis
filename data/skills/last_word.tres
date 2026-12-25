@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_skill")
 id = &"last_word"
-display_name = "Last Word"
+display_name = "Draconic Word"
 description = "Damage cards cost 1 less energy, but at least 1."
 path = &"dark"
 min_level = 6

@@ -3,7 +3,7 @@ extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
 ##   stack:             type + its upgrades + the banner + the army passives
 ##   ally (4d.3):       type + the banner + the army passives; upgrades belong to the army's own stacks
-##   champion:          type + the banner + the army passives + the hero passives
+##   champion:          type + the rank in its class (HeroRanks) + the banner + the army passives + the hero passives
 ##   commander:         type + weapon, armor and relic + the hero passives
 ## Battle setup, auto combat, power rating, threat labels and the screens all read it. In battle the raised block is
 ## StackState.type, so spells multiply it: final = (raised base + flat effects) * multipliers. Enemies never go through
@@ -20,17 +20,17 @@ const HERO_PASSIVES: Dictionary[StringName, StringName] = {
 ## otherwise a copy, because the original is read-only. The commander's maximum HP is not in it: it also grows with
 ## the level (CommanderState.get_max_hp).
 static func raise(type: UnitTypeData, commander: CommanderState, is_ally := false) -> UnitTypeData:
-	var raised := type
+	var raised := commander.hero_ranks.raise(type)
 	for stat in Ids.STACK_STATS:
 		var bonus := _bonus(stat, type, commander, is_ally)
 		if bonus != 0:
 			# These stat ids are also the names of the UnitTypeData fields.
 			raised = _writable(raised, type)
-			raised.set(stat, int(type.get(stat)) + bonus)
+			raised.set(stat, int(raised.get(stat)) + bonus)
 	var hp_pct := 0 if is_ally else commander.upgrades.get_bonus(type.id, Ids.STAT_HP_PCT)
 	if hp_pct != 0:
 		raised = _writable(raised, type)
-		raised.hp = roundi(type.hp * (1.0 + hp_pct / 100.0))
+		raised.hp = roundi(raised.hp * (1.0 + hp_pct / 100.0))
 	return raised
 
 

@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_gate"
 title = "The gate"
-text = "Veyra's gate stands open, as it did on the night when Chancellor Merrin had the keys. Over it hangs a red banner, and under the red the old one still shows. A soldier asks Jan if they should cut both down. Jan looks at Leo. \"Start with the red one,\" says Leo. The river gate, he adds, is on the left, and nobody ever locks it."
-order = 15
+text = "Chancellor Merrin holds the gate to the end, with the keys of Veyra on a gold ring. Then it stands open, as it did on the night of red banners. Leo picks up the keys and gives them to Jan. Over it hangs a red banner, and under the red the old one still shows. A soldier asks Jan if they should cut both down. Jan looks at Leo. \"Start with the red one,\" says Leo. The river gate, he adds, is on the left, and nobody ever locks it."
+order = 16
 trigger = &"guard_beaten"
 trigger_id = &"l4"

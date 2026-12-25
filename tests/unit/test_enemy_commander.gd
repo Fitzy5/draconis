@@ -94,7 +94,7 @@ func test_passives_reach_the_whole_army_and_end_with_the_commander() -> void:
 
 func test_the_ai_casts_within_the_limits_and_lets_its_army_go_first() -> void:
 	for id: StringName in [&"goblin_chief", &"bone_caller", &"red_captain", &"storm_caller", &"red_magister",
-			&"griffin_marshal", &"castle_lord"]:
+			&"griffin_marshal", &"captain_harl", &"general_varga", &"chancellor_merrin", &"castle_lord"]:
 		var battle := _battle(id, 200)
 		for i in 1000:
 			if battle.is_battle_over:

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SpellLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/spell_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"battle_oath"
+delivery = &"target"
+effect = "res://src/scenes/combat/effects/spell_buff.tscn"
+color_name = &"magic_buff"
+land_sound = &"battle_hymn"
+lasting_effect = "res://src/scenes/combat/effects/status_glow.tscn"

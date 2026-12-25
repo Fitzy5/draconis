@@ -111,6 +111,8 @@ extends Resource
 @export var starter_champions: Array[StringName] = []
 ## Champion id -> card ids it starts with in its slots, on top of starter_cards.
 @export var starter_champion_cards: Dictionary[StringName, Array] = {}
+## Share of the XP of a victory for heroes in the army who did not fight, and of all XP so far for one who joins.
+@export var hero_reserve_xp_share: float = 0.0
 @export var champion_card_slots: int = 0 ## Cards one champion can hold (4b.4.13, M10-T9).
 @export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
@@ -367,6 +369,8 @@ func validate() -> PackedStringArray:
 			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
+	if hero_reserve_xp_share <= 0.0 or hero_reserve_xp_share > 1.0:
+		problems.append("hero_reserve_xp_share must be above 0 and at most 1 (got %s)" % hero_reserve_xp_share)
 	return problems
 
 

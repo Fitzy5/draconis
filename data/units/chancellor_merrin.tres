@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_wizard"]
+[ext_resource type="Resource" path="res://data/classes/cleric.tres" id="10_cleric"]
+[ext_resource type="Resource" path="res://data/traits/keeper_of_the_keys.tres" id="9_keeper_of_the_keys"]
+[ext_resource type="Resource" path="res://data/traits/dark_mending.tres" id="9_dark_mending"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"chancellor_merrin"
+display_name = "Chancellor Merrin"
+kind = &"enemy_commander"
+hp = 160
+atk = 9
+def = 7
+dmg_min = 12
+dmg_max = 18
+ini = 9
+mov = 4
+stealth = 25
+attack_range = 7
+shots = 10
+size = 1
+damage_type = &"fire"
+mag = 5
+special = ExtResource("9_keeper_of_the_keys")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_dark_mending")])
+resistances = Dictionary[StringName, float]({
+&"fire": 0.5,
+&"ice": 1.5
+})
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_wizard"), ExtResource("10_cleric")])
+class_ranks = Array[int]([5, 3])
+ai_profile = &"ranged"
+tier = 5
+power_factor = 4.2
+gold_cost = 1600
+weekly_growth = 0
+portrait = "res://art/portraits/chancellor_merrin.png"

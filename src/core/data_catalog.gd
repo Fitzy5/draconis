@@ -56,6 +56,11 @@ func add_resource(resource: Resource, expected: Script, origin: String = "") -> 
 	return true
 
 
+## Puts another definition in the place of the one with its id.
+func replace(resource: Resource) -> void:
+	_by_id[resource.get("id")] = resource
+
+
 func has_id(resource_id: StringName) -> bool:
 	return _by_id.has(resource_id)
 

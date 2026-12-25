@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_card")
 id = &"shield_chant"
-display_name = "Shield Chant"
+display_name = "Draconic Scales"
 description = "Raise all allies' defense by 80% for 2 of their turns."
 cost = 5
 tier = 3

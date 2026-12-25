@@ -116,10 +116,13 @@ func _road_to(entry: Dictionary) -> float:
 
 func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	# From the guard nearest the start to the farthest by walking cost, all against the same army: about what a run has at
-	# the last stretch (docs/balance.md).
+	# the last stretch (docs/balance.md), where its heroes have climbed ranks too.
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
-	_reach_level(9)
+	_reach_level(11)
+	for champion in _game.army.champions:
+		_game.commander.hero_ranks.add_xp(champion.type, _game.commander.xp)
+		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
 	for type_id: StringName in [&"swordsman", &"bowman"]:
 		_game.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 15, _content.rules)
 		for path: UpgradePathData in _content.upgrades.get_all():

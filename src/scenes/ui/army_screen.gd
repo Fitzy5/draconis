@@ -10,7 +10,7 @@ extends FloatingPanel
 signal slots_changed
 
 const SLOT_SIZE := Vector2(180, 40)
-const NAME_WIDTH := 116.0
+const NAME_WIDTH := 206.0
 
 var game: GameState
 var content: Content
@@ -102,14 +102,16 @@ func _can_slot(champion_id: StringName, instance_id: int, replacing: int) -> boo
 
 
 func _make_champion_row(champion: StackState) -> PanelContainer:
-	var type := champion.type
+	var type := BaseStats.raise(champion.type, game.commander)
 	var panel := PanelContainer.new()
 	panel.name = "Champion_%s" % type.id
 	panel.theme_type_variation = &"PanelRow"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
-	row.add_child(UnitFace.create(type, "HP %d · MAG %d" % [champion.get_total_hp(), type.mag], "Stats", NAME_WIDTH))
+	var face := UnitFace.create(type, "HP %d · MAG %d" % [champion.top_hp, type.mag], "Stats", NAME_WIDTH)
+	(face.find_child("Name", true, false) as Label).text = "%s, %s" % [type.display_name, type.get_class_title()]
+	row.add_child(face)
 	var slotted := game.collection.get_slotted(type.id)
 	for index in content.rules.champion_card_slots:
 		row.add_child(_make_slot(type.id, index, slotted[index] if index < slotted.size() else -1))

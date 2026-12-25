@@ -340,6 +340,8 @@ static func describe_leader(enemy_ids: Array[StringName], content: Content) -> S
 		if type == null or type.kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
 			continue
 		lines.append("Led by: %s" % type.display_name)
+		if not type.hero_classes.is_empty():
+			lines.append(type.get_class_title())
 		var leader := StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1)
 		for line in UnitSheet.passive_lines(type) + UnitSheet.spell_lines(leader, content.rules, false):
 			lines.append(UnitSheet.break_lines(line, LEADER_WIDTH))

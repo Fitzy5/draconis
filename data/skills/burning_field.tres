@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_skill")
 id = &"burning_field"
-display_name = "Firestorm"
+display_name = "Draconic Firestorm"
 description = "Fire damage to everyone in an area, friends too."
 path = &"dark"
 min_level = 4
