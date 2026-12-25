@@ -38,6 +38,11 @@ const DAMAGE_TYPES: Array[StringName] = [
 	DAMAGE_PIERCING, DAMAGE_SLASH, DAMAGE_BLUNT, DAMAGE_COLD, DAMAGE_EARTH, DAMAGE_FIRE, DAMAGE_ENERGY,
 ]
 
+# Shapes of an attack (AttackShape): what a creature stack learns at its last level.
+const SHAPE_MASS := &"mass"
+const SHAPE_CONCENTRATED := &"concentrated"
+const SHAPES: Array[StringName] = [SHAPE_MASS, SHAPE_CONCENTRATED]
+
 # Arenas: where a battle happens. Cards and abilities list the arenas they may be used in.
 const ARENA_OVERWORLD := &"overworld"
 const ARENA_DUNGEON := &"dungeon"

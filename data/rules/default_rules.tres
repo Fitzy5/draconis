@@ -149,6 +149,23 @@ mana_base = 5
 mana_per_turn = 2
 mana_per_knowledge = 2
 element_share = 0.25
+cone_share = 0.5
+cone_half_angle = 60.0
+cone_max_length = 3
+concentrated_bonus = 0.25
+concentrated_def_ignored = 0.25
+unit_battles_per_level = 4.0
+unit_max_level = 10
+unit_weapon_level = 5
+unit_shape_level = 10
+magic_weapon_shares = Array[float]([0.25, 0.35, 0.5])
+magic_weapon_prices = Array[int]([400, 900, 2000])
+settlement_elements = Dictionary[StringName, StringName]({
+&"mining_village_freed": &"fire",
+&"stilt_houses_freed": &"cold",
+&"tree_village_freed": &"earth"
+})
+power_shape_factor = 1.15
 stack_atk_weight = 0.05
 stack_mod_min = 0.3
 stack_mod_max = 3.0

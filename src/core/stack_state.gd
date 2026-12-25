@@ -20,6 +20,11 @@ var faction: StringName = &"" ## The friendly faction that sent this stack (Fact
 var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
 var start_count: int = 0 ## Count at the start of this battle; healing never goes above it.
+var xp: float = 0.0 ## Won battles of a creature stack, the average over its creatures: recruits bring it down (Army).
+## The shape the player picked for a piercing stack, one of Ids.SHAPES. Empty until then. get_shape() is what counts.
+var shape: StringName = &""
+var weapon_element: StringName = &"" ## Element of the magic weapon of its type. Battle only (BaseStats.make_unit).
+var weapon_level: int = 0 ## Level of that weapon, 0 without one.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -77,6 +82,10 @@ func copy_for_battle() -> StackState:
 	copy.count = count
 	copy.top_hp = top_hp
 	copy.start_count = count
+	copy.xp = xp
+	copy.shape = shape
+	copy.weapon_element = weapon_element
+	copy.weapon_level = weapon_level
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
 	copy._refill_abilities()
@@ -175,9 +184,42 @@ func can_shoot() -> bool:
 	return type != null and type.is_ranged() and shots_left > 0
 
 
-## The element its attack carries now, one of Ids.ELEMENTS, or empty.
-func get_element() -> StringName:
-	return type.element
+## 1 to unit_max_level: one level for every unit_battles_per_level won battles.
+func get_level(rules: RulesConfig) -> int:
+	if xp <= 0.0:
+		return 1
+	# The small part keeps an average like 35.9999999 from missing its level.
+	return mini(rules.unit_max_level, 1 + floori(xp / rules.unit_battles_per_level + 0.0001))
+
+
+## True when the stack has a magic weapon and the level to use it.
+func has_magic_weapon(rules: RulesConfig) -> bool:
+	return weapon_level > 0 and get_level(rules) >= rules.unit_weapon_level
+
+
+## The element its attack carries now, one of Ids.ELEMENTS, or empty. A magic weapon replaces the element of its nature.
+func get_element(rules: RulesConfig) -> StringName:
+	return weapon_element if has_magic_weapon(rules) else type.element
+
+
+## What that element adds to a hit, as a share of it.
+func get_element_share(rules: RulesConfig) -> float:
+	if has_magic_weapon(rules):
+		return rules.magic_weapon_shares[weapon_level - 1]
+	return rules.element_share if type.element != &"" else 0.0
+
+
+## The shape of its attacks now, one of Ids.SHAPES, or empty: below unit_shape_level, and for a stack that still has to pick.
+func get_shape(rules: RulesConfig) -> StringName:
+	if get_level(rules) < rules.unit_shape_level:
+		return &""
+	var choices := AttackShape.choices(type)
+	return choices[0] if choices.size() == 1 else shape
+
+
+## True when the stack has the level for a shape and the player has yet to pick it.
+func can_pick_shape(rules: RulesConfig) -> bool:
+	return shape == &"" and get_level(rules) >= rules.unit_shape_level and AttackShape.choices(type).size() > 1
 
 
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with

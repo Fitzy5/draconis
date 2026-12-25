@@ -8,7 +8,9 @@ extends RefCounted
 ##   mod    = clamp(1 + stack_atk_weight * (ATK - target DEF), stack_mod_min, stack_mod_max)
 ##   damage = max(min_damage, round(base * mod * resist * ranged_mult * pct_mods * crit))
 ## ATK and DEF are read with StackState.get_stat, so modifiers count. resist is the target's multiplier for the attacker's
-## physical type, plus element_share times its multiplier for the attacker's element if it has one (type_multiplier). round() is Godot's roundi (halves away from zero).
+## physical type, plus the element's share times its multiplier for the attacker's element if it has one (type_multiplier). round() is Godot's roundi (halves away from zero).
+##
+## A concentrated attack (AttackShape) does more damage and ignores part of the DEF; a retaliation never has a shape.
 ##
 ## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot
 ## spends one shot and is never struck back. Every other attack is melee:
@@ -55,20 +57,20 @@ static func roll_stack_attack(attacker: StackState, target: StackState, shooter_
 		push_error("Damage.roll_stack_attack: " + problem)
 		return Result.new()
 	return _roll_stack(attacker, target, stack_ranged_multiplier(attacker, shooter_is_adjacent, rules),
-		pct_mods, rng, rules)
+		pct_mods, true, rng, rules)
 
 
 ## Average damage with no rolls, for previews (no crit): the roll is the middle of
 ## the damage range. Not rounded, but never below min_damage. Returns 0.0 (and reports an error) on bad input.
 static func expected_stack_damage(attacker: StackState, target: StackState, shooter_is_adjacent: bool,
-		pct_mods: float, rules: RulesConfig) -> float:
+		pct_mods: float, rules: RulesConfig, is_retaliation := false) -> float:
 	var problem := _check_stack_input(attacker, target, pct_mods, rules)
 	if not problem.is_empty():
 		push_error("Damage.expected_stack_damage: " + problem)
 		return 0.0
 	var average_roll := (attacker.type.dmg_min + attacker.type.dmg_max) / 2.0
 	var scaled := _stack_scaled(attacker, target, average_roll,
-		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), pct_mods, rules)
+		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), pct_mods, not is_retaliation, rules)
 	return maxf(float(rules.min_damage), scaled)
 
 
@@ -81,9 +83,9 @@ static func stack_attack_mod(atk: int, def: int, rules: RulesConfig) -> float:
 ## element's extra damage with its own weakness or resistance.
 static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig) -> float:
 	var multiplier := target.type.get_resistance(attacker.type.damage_type)
-	var element := attacker.get_element()
+	var element := attacker.get_element(rules)
 	if element != &"":
-		multiplier += rules.element_share * target.type.get_resistance(element)
+		multiplier += attacker.get_element_share(rules) * target.type.get_resistance(element)
 	return multiplier
 
 
@@ -132,7 +134,7 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	outcome.valid = true
 	outcome.was_shot = attacker.can_shoot()
 	outcome.attack = _roll_stack(attacker, target,
-		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), attacker_pct, rng, rules)
+		stack_ranged_multiplier(attacker, shooter_is_adjacent, rules), attacker_pct, true, rng, rules)
 	if outcome.was_shot:
 		attacker.shots_left -= 1
 	outcome.killed = target.take_damage(outcome.attack.amount)
@@ -140,28 +142,32 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	if not outcome.was_shot and can_retaliate(target, attacker):
 		outcome.retaliated = true
 		target.has_retaliated = true
-		outcome.retaliation = _roll_stack(target, attacker, 1.0, defender_pct, rng, rules)
+		outcome.retaliation = _roll_stack(target, attacker, 1.0, defender_pct, false, rng, rules)
 		outcome.retaliation_killed = attacker.take_damage(outcome.retaliation.amount)
 	return outcome
 
 
 ## Damage roll, then crit roll; `ranged_mult` already chosen by the caller.
 static func _roll_stack(attacker: StackState, target: StackState, ranged_mult: float, pct_mods: float,
-		rng: Rng, rules: RulesConfig) -> Result:
+		is_shaped: bool, rng: Rng, rules: RulesConfig) -> Result:
 	var result := Result.new()
 	result.hit = true
 	var damage_roll := rng.roll(attacker.type.dmg_min, attacker.type.dmg_max)
 	result.crit = rng.chance(rules.crit_chance)
 	var crit_mult := rules.crit_multiplier if result.crit else 1.0
-	var scaled := _stack_scaled(attacker, target, float(damage_roll), ranged_mult, pct_mods, rules)
+	var scaled := _stack_scaled(attacker, target, float(damage_roll), ranged_mult, pct_mods, is_shaped, rules)
 	result.amount = maxi(rules.min_damage, roundi(scaled * crit_mult))
 	return result
 
 
 ## count * roll * mod * resist * ranged_mult * pct_mods (no crit, not rounded).
 static func _stack_scaled(attacker: StackState, target: StackState, damage_roll: float, ranged_mult: float,
-		pct_mods: float, rules: RulesConfig) -> float:
-	var mod := stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), target.get_stat(Ids.STAT_DEF), rules)
+		pct_mods: float, is_shaped: bool, rules: RulesConfig) -> float:
+	var def := target.get_stat(Ids.STAT_DEF)
+	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
+		def = roundi(def * (1.0 - rules.concentrated_def_ignored))
+		pct_mods *= 1.0 + rules.concentrated_bonus
+	var mod := stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), def, rules)
 	return attacker.count * damage_roll * mod * type_multiplier(attacker, target, rules) \
 		* ranged_mult * pct_mods
 

@@ -124,6 +124,11 @@ extends Resource
 @export var mana_per_turn: int = 0 ## Mana each commander turn adds, up to the maximum (4b.4.4).
 @export var mana_per_knowledge: int = 0 ## Points of KN for 1 more max mana and 1 more at the start of a battle.
 @export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
+@export var cone_share: float = 0.0 ## Part of a mass attack that the other enemies in its cone take.
+@export var cone_half_angle: float = 0.0 ## Degrees from the middle of the cone to its edge.
+@export var cone_max_length: int = 0 ## Tiles the cone reaches at most, however far the unit shoots.
+@export var concentrated_bonus: float = 0.0 ## Extra damage of a concentrated attack (0.25 = +25%).
+@export var concentrated_def_ignored: float = 0.0 ## Part of the target's DEF a concentrated attack ignores.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -137,6 +142,7 @@ extends Resource
 @export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
 @export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
 ## offense *= the factor of every trait the unit has. Traits not listed count 1.0.
+@export var power_shape_factor: float = 0.0 ## Factor on the power of a stack that knows mass or concentrated attacks.
 @export var power_trait_factors: Dictionary[StringName, float] = {}
 @export var power_ability_weight: float = 0.0 ## creature_power *= 1 + this * number of abilities.
 @export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
@@ -184,6 +190,17 @@ extends Resource
 ## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
 @export var upgrade_tier_price_factors: Dictionary[int, float] = {}
 
+@export_group("Unit levels")
+@export var unit_battles_per_level: float = 0.0 ## Won battles for one level of a creature stack.
+@export var unit_max_level: int = 0
+@export var unit_weapon_level: int = 0 ## Level from which a stack can use the magic weapon of its type.
+@export var unit_shape_level: int = 0 ## Level at which a stack learns its shape (mass or concentrated).
+## Magic weapon level -> extra damage as a share of the hit, in place of element_share, first level first.
+@export var magic_weapon_shares: Array[float] = []
+@export var magic_weapon_prices: Array[int] = [] ## Gold for each level, for a tier 1 unit (upgrade_tier_price_factors).
+## Look of a free settlement (landmark id) -> the element its mage tower teaches.
+@export var settlement_elements: Dictionary[StringName, StringName] = {}
+
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
 
@@ -221,13 +238,15 @@ func validate() -> PackedStringArray:
 	for field in ["crit_chance"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "element_share", "stack_atk_weight", "stack_mod_min",
-			"stack_mod_max", "shooter_adjacent_multiplier"]:
+			"stack_mod_max", "shooter_adjacent_multiplier", "cone_share", "cone_half_angle", "concentrated_bonus",
+			"concentrated_def_ignored", "unit_battles_per_level", "power_shape_factor"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap", "champion_card_slots",
-			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
+			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
+			"unit_max_level", "unit_weapon_level", "unit_shape_level"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
@@ -368,6 +387,12 @@ func validate() -> PackedStringArray:
 	for tier in range(1, UnitTypeData.MAX_TIER + 1):
 		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
 			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
+	if magic_weapon_shares.is_empty() or magic_weapon_shares.size() != magic_weapon_prices.size() \
+			or magic_weapon_shares.min() <= 0.0 or magic_weapon_prices.min() < 1:
+		problems.append("magic_weapon_shares and magic_weapon_prices need one number above 0 for each level")
+	for look: StringName in settlement_elements:
+		if not Ids.ELEMENTS.has(settlement_elements[look]):
+			problems.append("settlement_elements: unknown element '%s'" % settlement_elements[look])
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	if hero_reserve_xp_share <= 0.0 or hero_reserve_xp_share > 1.0:

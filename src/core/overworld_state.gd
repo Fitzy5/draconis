@@ -593,6 +593,23 @@ func free_settlements(encounter_id: StringName) -> void:
 				entry.erase(key)
 
 
+## The settlement whose mage tower teaches this element (RulesConfig.settlement_elements), free or not: its map object. {}
+## when the map has none.
+func find_teacher(element: StringName, rules: RulesConfig) -> Dictionary:
+	for entry: Dictionary in objects.values():
+		if entry["type"] == Ids.OBJECT_LANDMARK:
+			var free_look := StringName(str(entry.get("freed_look", entry.get("landmark_id", ""))))
+			if rules.settlement_elements.get(free_look, &"") == element:
+				return entry
+	return {}
+
+
+## True once the settlement that teaches this element is free.
+func is_element_taught(element: StringName, rules: RulesConfig) -> bool:
+	var teacher := find_teacher(element, rules)
+	return not teacher.is_empty() and not teacher.has("freed_by")
+
+
 ## How many settlements on the map the enemy still holds.
 func count_held_settlements() -> int:
 	return objects.values().filter(func(entry: Dictionary) -> bool: return entry.has("freed_by")).size()

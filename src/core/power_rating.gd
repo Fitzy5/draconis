@@ -7,6 +7,7 @@ extends RefCounted
 ##   stat_power     = scale * sqrt(offense * defense) * (1 + ability_w * abilities)
 ##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
 ##   stack_power    = creature_power * total_HP / HP                   (wounded stacks count less)
+##                    * what a magic weapon and a mass or concentrated attack add
 ##   champion_power = stack_power of the champion (count 1) * (1 + slot_w * slotted cards)
 ##   commander      = creature_power of its stat block with its maximum HP * current_hp / maximum HP     (gear included)
 ##   hero_bonus     = sp_kn_w * (SP + KN) + skill_w * learned abilities + tier_w * (average card tier - 1)
@@ -54,7 +55,16 @@ static func stack_power(stack: StackState, rules: RulesConfig) -> float:
 		return 0.0
 	if stack.is_dead():
 		return 0.0
-	return creature_power(stack.type, rules) * float(stack.get_total_hp()) / float(stack.type.hp)
+	return creature_power(stack.type, rules) * _training(stack, rules) * float(stack.get_total_hp()) / float(stack.type.hp)
+
+
+## What a magic weapon and a shape make of a stack's power. An element from its nature is in its power_factor already.
+static func _training(stack: StackState, rules: RulesConfig) -> float:
+	var factor := rules.power_shape_factor if stack.get_shape(rules) != &"" else 1.0
+	if stack.has_magic_weapon(rules):
+		var natural := rules.element_share if stack.type.element != &"" else 0.0
+		factor *= sqrt((1.0 + stack.get_element_share(rules)) / (1.0 + natural))
+	return factor
 
 
 ## Power of a champion with `slotted_cards` cards in its slots (a wounded champion counts less).
