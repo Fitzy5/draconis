@@ -298,10 +298,12 @@ func get_save_slot_count() -> int:
 ## True when the running game can be saved now: there is a game, no battle is running and none is pending.
 ## Saving during combat is disabled ([PLACEHOLDER] rule). So is saving while the party walks into an enemy group: the
 ## party already stands in its zone, and a load would put it there with no battle, free to walk past a guard.
+## The same goes for a dungeon group that has started its battle: after a load it would be back home and calm.
 func can_save() -> bool:
 	var overworld := SceneRouter.current as OverworldView if is_instance_valid(SceneRouter.current) else null
+	var dungeon := SceneRouter.current as DungeonView if is_instance_valid(SceneRouter.current) else null
 	return game != null and not is_fighting() and SaveSystem.can_save(game) \
-		and not (overworld != null and overworld.is_arriving())
+		and not (overworld != null and overworld.is_arriving()) and not (dungeon != null and dungeon.is_fighting())
 
 
 ## Writes the running game to a slot (1..get_save_slot_count()). Returns OK, ERR_BUSY during a battle,
