@@ -20,7 +20,7 @@ src/core/ (RefCounted)       all game rules and all game state; tested headless 
    ▲  actions in │ events and queries out
    │             ▼
 src/autoload/ (Nodes)        GameManager holds the one GameState and the Content; SceneRouter swaps scenes;
-                             Audio plays every sound by id
+                             Audio plays every sound by id; WorldFilter draws the dark pixel look
 src/scenes/ (Nodes)          draw state, play animations, turn input into actions
 ```
 
@@ -421,6 +421,14 @@ no path or volume is in code.
   A card or ability (M21-T5) sounds three times: `cast_player` or `cast_enemy`, then the `launch_sound` and `land_sound` of its
   `SpellLook`, once for all its targets (a chain lands at every jump). `status_ends` plays at most once per turn start, not for
   Defend and not when the battle ends.
+
+### 7.5b The look of the 3D view
+
+The `WorldFilter` autoload (`src/autoload/world_filter.gd`, shader in `src/scenes/common/world_filter.gdshader`) lays the dark,
+smeared, pixelated look over the 3D view of every scene; no scene needs to know about it. Its canvas layer is -1, so
+everything on a `Control` or a `CanvasLayer` of 0 or more stays sharp. Every `Label3D` is drawn again on top by a second
+camera while the filter is on; other things in the 3D world are smeared. The numbers are a `ScreenLook`, kept in the
+section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L.
 
 ### 7.6 Which files belong to which task
 
