@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"goblin"
 model = "res://art/models/characters/Rogue_Hooded.glb"
-scale = 0.28
+scale = 0.34
 texture = "res://art/models/characters/worn_rogue.png"
 held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/dagger.gltf"})
 held_scale = Vector3(2.6, 1.8, 2.6)

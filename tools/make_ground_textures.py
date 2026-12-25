@@ -35,7 +35,7 @@ GROUNDS = {
     "red_lands": ("cracks", "ground_red", "stone_red", 0.6),
     "old_crypt": ("slabs", "ground_crypt", "stone", 0.35),
     "ember_mine": ("patches", "ground_mine", "stone_dark", 0.35),
-    "red_castle": ("cobbles", "ground_castle", "stone_pale", 0.3),
+    "red_castle": ("cobbles", "ground_castle", "straw", 0.3),
 }
 
 # The pack's swatches, row by row from the top left; what differs between the two dungeons comes after.

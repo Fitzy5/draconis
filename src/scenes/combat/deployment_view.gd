@@ -54,6 +54,7 @@ var _drop_marker: MeshInstance3D
 
 func _ready() -> void:
 	grid_view.animate = false
+	grid_view.compact_labels = true # the names would cover the small units, so only the unit pointed at has one
 	_drop_marker = MeshInstance3D.new()
 	_drop_marker.name = "DropMarker"
 	_drop_marker.mesh = BoxMesh.new()
@@ -260,7 +261,18 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _process(_delta: float) -> void:
+	if preview != null:
+		grid_view.declutter_labels(camera)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if deployment != null and event is InputEventMouseMotion:
+		var pointed := _unit_at(event.position)
+		var pointed_units: Array[int] = []
+		if pointed != BattleGridView.NO_UNIT:
+			pointed_units.append(pointed)
+		grid_view.named = pointed_units
 	if deployment == null or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:
@@ -281,6 +293,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The commander's or a deployed unit's battle id under a screen position, or NO_UNIT (enemies too).
 func _placed_unit_at(screen_position: Vector2) -> int:
+	var unit_id := _unit_at(screen_position)
+	if unit_id == BattleGridView.NO_UNIT or preview.stacks[unit_id].side != Ids.SIDE_HERO:
+		return BattleGridView.NO_UNIT
+	return unit_id
+
+
+## The battle id of the unit of either side under a screen position, or NO_UNIT.
+func _unit_at(screen_position: Vector2) -> int:
 	var unit_id := grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
 		camera.project_ray_normal(screen_position))
 	if unit_id == BattleGridView.NO_UNIT:
@@ -288,8 +308,6 @@ func _placed_unit_at(screen_position: Vector2) -> int:
 		if point != null:
 			var stack := preview.get_stack_at(BattleGridView.world_to_tile(point))
 			unit_id = stack.unit_id if stack != null else BattleGridView.NO_UNIT
-	if unit_id == BattleGridView.NO_UNIT or preview.stacks[unit_id].side != Ids.SIDE_HERO:
-		return BattleGridView.NO_UNIT
 	return unit_id
 
 
@@ -347,7 +365,7 @@ func _start() -> void:
 	_redraw()
 	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
 	_clear_the_panel()
-	hint_label.text = "Deploy your army, then press Fight. WASD moves the view, right-drag turns it, R resets."
+	hint_label.text = "Deploy your army, then press Fight. Point at a unit for its name. WASD moves the view, right-drag turns it, R resets."
 
 
 func _set_fight(new_game: GameState, new_source_id: Variant, new_enemy_ids: Array[StringName],

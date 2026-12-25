@@ -5,6 +5,7 @@ extends FloatingPanel
 
 @onready var on_box: CheckBox = %OnBox
 @onready var presets: GridContainer = %Presets
+@onready var frame_rate: Label = %FrameRate
 @onready var sliders: Dictionary[StringName, HSlider] = {
 	&"pixel_size": %PixelSizeSlider,
 	&"smear": %SmearSlider,
@@ -30,6 +31,12 @@ func _ready() -> void:
 	on_box.toggled.connect(WorldFilter.set_enabled)
 	opened.connect(refresh)
 	WorldFilter.changed.connect(refresh)
+
+
+## What the look costs on this computer.
+func _process(_delta: float) -> void:
+	if is_visible_in_tree():
+		frame_rate.text = "Frames per second: %d" % roundi(Engine.get_frames_per_second())
 
 
 ## Shows the look as it is now, without saving it again. The preset with the same numbers is pressed in.
