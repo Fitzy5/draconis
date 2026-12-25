@@ -1,8 +1,8 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
-[ext_resource type="PackedScene" path="res://src/scenes/ui/recruit_screen.tscn" id="5_recruit"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/base_screen.tscn" id="5_base"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/army_screen.tscn" id="6_army"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/army.svg" id="icon_army"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/inventory_screen.tscn" id="7_inventory"]
@@ -13,6 +13,7 @@
 [ext_resource type="Texture2D" path="res://art/ui/icons/food.svg" id="icon_food"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/wood.svg" id="icon_wood"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/cards.svg" id="icon_cards"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="icon_base"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/menu.svg" id="icon_menu"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/day.svg" id="icon_day"]
 
@@ -192,6 +193,15 @@ tooltip_text = "Equipment, inventory and spells (I)"
 text = "Inventory"
 icon = ExtResource("icon_bag")
 
+[node name="BaseButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Upgrade the army and recruit (B)"
+text = "Base"
+icon = ExtResource("icon_base")
+
 [node name="MenuButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
@@ -297,7 +307,7 @@ unique_name_in_owner = true
 [node name="ArmyScreen" parent="Panels" instance=ExtResource("6_army")]
 unique_name_in_owner = true
 
-[node name="RecruitScreen" parent="Panels" instance=ExtResource("5_recruit")]
+[node name="BaseScreen" parent="Panels" instance=ExtResource("5_base")]
 unique_name_in_owner = true
 
 [node name="InventoryScreen" parent="Panels" instance=ExtResource("7_inventory")]

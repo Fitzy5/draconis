@@ -35,7 +35,7 @@ func test_the_12_items_have_their_values():
 		&"banner_of_haste": {&"ini": 1}, &"banner_of_iron": {&"def": 2}, &"banner_of_war": {&"atk": 3},
 		&"old_tome": {&"spell_power": 1}, &"fire_orb": {&"spell_power": 2}, &"crown_of_stars": {&"spell_power": 4},
 	}
-	var items := _content.gear.get_all().filter(func(item: GearData) -> bool: return not item.is_army_item())
+	var items := _content.gear.get_all()
 	assert_eq(items.size(), expected.size())
 	for item_id in expected:
 		assert_eq(Dictionary((_content.gear.get_by_id(item_id) as GearData).bonuses), expected[item_id], item_id)

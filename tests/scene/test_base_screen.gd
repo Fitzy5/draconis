@@ -31,8 +31,8 @@ func after_each() -> void:
 	GameManager.end_game()
 
 
-func _screen() -> RecruitScreen:
-	return _view.hud.recruit_screen
+func _screen() -> BaseScreen:
+	return _view.hud.base_screen
 
 
 func _click_base() -> void:
@@ -79,7 +79,7 @@ func test_buying_5_bowmen_updates_gold_stock_and_army() -> void:
 	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 50)
 	assert_eq(_game.recruiting.available[&"bowman"], 5)
 	assert_eq(_chip_text(&"bowman"), "× 11")
-	assert_eq(_screen().summary_label.text, "Gold 50")
+	assert_string_starts_with(_screen().summary_label.text, "Gold 50 ")
 	assert_eq(_view.hud.gold_label.text, "Gold 50")
 
 

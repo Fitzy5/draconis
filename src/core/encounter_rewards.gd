@@ -100,7 +100,7 @@ static func _passives_left(rarity: StringName, game: GameState, content: Content
 static func _gear_left(tier: int, game: GameState, content: Content) -> Array[GearData]:
 	var left: Array[GearData] = []
 	for item: GearData in content.gear.get_all():
-		if item.tier == tier and not item.is_army_item() and not game.commander.gear.has_item(item.id):
+		if item.tier == tier and not game.commander.gear.has_item(item.id):
 			left.append(item)
 	return left
 

@@ -1,5 +1,5 @@
 extends GutTest
-# M22-T3: army items (ROADMAP 4d.7), passives (4d.6) and hero places in the rules.
+# M25-T1: army upgrades and daily gold (ROADMAP 4g). M22-T3: passives (4d.6) and hero places in the rules.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 
@@ -58,68 +58,71 @@ func _win(battle: BattleState) -> GameState.Loot:
 	return _game.apply_battle_result(battle.get_result(), _content)
 
 
-func test_items_banner_passives_and_a_spell_add_up_and_leave_nothing_behind() -> void:
+func _path(path_id: StringName) -> UpgradePathData:
+	return _content.upgrades.get_by_id(path_id) as UpgradePathData
+
+
+func test_prices_levels_and_refusals() -> void:
+	var gold := func() -> int: return _game.overworld.get_resource(Ids.RESOURCE_GOLD)
+	assert_eq(_game.get_base_at_party(), -1, "upgrades are bought from afar")
+	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
+	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 10000 - gold.call())
+	for type_id: StringName in [&"knight", &"commander", &"goblin", &"nobody"]:
+		assert_eq(_game.buy_upgrade(type_id, &"weapons", _content).error, ActionResult.ERR_INVALID_TARGET, type_id)
+	assert_eq(_game.buy_upgrade(&"swordsman", &"boots", _content).error, ActionResult.ERR_INVALID_TARGET)
+	assert_eq(_game.recruit(&"swordsman", 1, _content).error, ActionResult.ERR_OUT_OF_RANGE, "recruiting needs the base")
+	assert_eq(gold.call(), 10000, "a refusal costs nothing")
+	var paid := 0
+	for level in UpgradePathData.LEVELS:
+		paid += _path(&"weapons").level_prices[level]
+		assert_true(_game.buy_upgrade(&"swordsman", &"weapons", _content).ok)
+		assert_eq(gold.call(), 10000 - paid)
+	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_AVAILABLE, "five levels")
+	var dragon := _type(&"dragon")
+	assert_eq(_game.commander.upgrades.next_price(dragon, _path(&"armor"), _rules),
+		roundi(_path(&"armor").level_prices[0] * _rules.upgrade_tier_price_factors[dragon.tier]))
+
+
+func test_upgrades_banner_passives_and_a_spell_add_up() -> void:
 	var plain := _type(&"swordsman")
-	var gear := _game.commander.gear
-	assert_false(_game.equip_army_item(&"long_bows", &"swordsman"), "a melee unit")
-	assert_false(_game.equip_army_item(&"iron_sword", &"swordsman"), "the commander's")
-	assert_true(_game.equip_army_item(&"long_bows", &"bowman"))
-	assert_true(_game.equip_army_item(&"dragonscale_coats", &"swordsman"))
-	assert_true(_game.equip_army_item(&"forged_weapons", &"swordsman"), "swapped")
+	_game.commander.upgrades.set_level(&"swordsman", _path(&"weapons"), 2)
+	_game.commander.upgrades.set_level(&"swordsman", _path(&"armor"), 3)
 	_game.commander.equip_gear(&"banner_of_war", _rules)
 	_find(&"veteran_drill")
 	_find(&"swift_heroes")
 	var battle := _begin([&"swordsman", &"bowman", &"knight"])
 	var swords := battle.stacks[2]
-	assert_eq([swords.get_stat(Ids.STAT_ATK), swords.get_stat(Ids.STAT_DEF), swords.type.hp],
-		[plain.atk + 4 + 3 + 1, plain.def, plain.hp], "item + banner + passive, the swapped item is gone")
+	var weapons := _path(&"weapons").get_bonus(2, Ids.STAT_ATK)
+	var hp := roundi(plain.hp * (1.0 + _path(&"armor").get_bonus(3, Ids.STAT_HP_PCT) / 100.0))
+	assert_gt(weapons, 0)
+	assert_eq([swords.get_stat(Ids.STAT_ATK), swords.get_stat(Ids.STAT_DEF), swords.type.hp, swords.top_hp],
+		[plain.atk + weapons + 3 + 1, plain.def + _path(&"armor").get_bonus(3, Ids.STAT_DEF), hp, hp])
 	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
-	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + 8) * 1.5), "spells multiply the raised base")
-	var bows := battle.stacks[3]
-	assert_eq([bows.get_stat(Ids.STAT_ATTACK_RANGE), bows.shots_left],
-		[_type(&"bowman").attack_range + 2, _type(&"bowman").shots + 4])
+	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + weapons + 4) * 1.5), "spells multiply the raised base")
+	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4, "another type has none")
 	var heroes := {battle.stacks[1]: _type(&"commander"), battle.stacks[4]: _type(&"knight")}
 	for hero: StackState in heroes:
 		assert_eq([hero.get_stat(Ids.STAT_MOV), hero.get_stat(Ids.STAT_INI)], [heroes[hero].mov + 1, heroes[hero].ini + 1])
-	assert_eq(swords.get_stat(Ids.STAT_MOV), plain.mov, "not a hero")
-	var enemy := battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0]
-	assert_eq(enemy.type, plain, "enemies get nothing, also of the same type")
-	assert_false(_game.unequip_army_item(&"swordsman"), "not during a battle")
-	_game.cancel_encounter()
-	assert_true(_game.equip_army_item(&"forged_weapons", &"bowman"), "moves over")
-	assert_null(gear.get_army_item(&"swordsman"))
-	assert_true(_game.unequip_army_item(&"bowman"))
-	assert_eq(BaseStats.raise(plain, _game.commander).atk, plain.atk + 4)
+	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].type, plain, "enemies get nothing, also of the same type")
+	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 10000)
+	assert_false(_game.buy_upgrade(&"swordsman", &"weapons", _content).ok, "not during a battle")
 
 
-func test_champion_hp_follows_the_commanders_rule_and_survives_a_save() -> void:
-	var knight := _game.army.get_champion(&"knight")
-	var plain := knight.type.hp
-	var raised := roundi(plain * 1.3)
-	assert_true(_game.equip_army_item(&"field_kits", &"knight"))
-	assert_eq(knight.top_hp, plain, "only the maximum goes up")
-	knight.top_hp = raised
-	var loaded := SaveSystem.from_json(SaveSystem.to_json(_game), _content)
-	assert_true(loaded.ok, loaded.error)
-	assert_eq(loaded.state.army.get_champion(&"knight").top_hp, raised)
-	var battle := _begin([&"knight"])
-	assert_eq([battle.stacks[2].top_hp, battle.stacks[2].type.hp], [raised, raised])
-	_win(battle)
-	assert_eq(knight.top_hp, raised)
-	assert_true(_game.equip_army_item(&"field_kits", &"archer"), "moved to another champion")
-	assert_eq(knight.top_hp, plain)
-	knight.top_hp = 1
-	_game.equip_army_item(&"field_kits", &"knight")
-	_game.unequip_army_item(&"knight")
-	assert_eq(knight.top_hp, 1)
+func test_the_daily_gold_stops_until_the_next_victory() -> void:
+	var days := _rules.income_days_per_victory
+	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
+	for day in days + 2:
+		assert_eq(_game.on_new_day(_content), _rules.income_per_day if day < days else 0)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + days * _rules.income_per_day)
+	_win(_begin([&"swordsman"]))
+	assert_eq(_game.progress.paid_days_left, days)
+	assert_eq(_game.on_new_day(_content), _rules.income_per_day)
 
 
-func test_a_lost_stack_returns_its_item_and_wins_pay_the_passives() -> void:
+func test_wins_pay_the_passives() -> void:
 	for passive_id: StringName in [&"field_medic", &"spoils_of_war", &"quick_learner"]:
 		_find(passive_id)
 	_game.army.set_creature_count(&"bowman", 9)
-	assert_true(_game.equip_army_item(&"long_bows", &"bowman"))
-	assert_true(_game.equip_army_item(&"padded_coats", &"swordsman"))
 	var battle := _begin([&"swordsman", &"bowman"])
 	battle.deal_damage(battle.stacks[2], 25 * battle.stacks[2].type.hp)
 	battle.deal_damage(battle.stacks[3], battle.stacks[3].get_total_hp())
@@ -127,8 +130,6 @@ func test_a_lost_stack_returns_its_item_and_wins_pay_the_passives() -> void:
 	assert_eq(_game.army.find_stack(&"swordsman").count, 5 + 2, "10% of 25, rounded down")
 	assert_eq(loot.recovered, {&"swordsman": 2} as Dictionary[StringName, int], "nothing for the 9 bowmen")
 	assert_null(_game.army.find_stack(&"bowman"))
-	assert_eq(_game.commander.gear.army.keys(), [&"swordsman"], "the bows are back in the bag")
-	assert_true(_game.commander.gear.has_item(&"long_bows"))
 	var result := battle.get_result()
 	assert_eq(loot.gold, roundi(_rules.battle_gold_fraction * 2 * _type(&"swordsman").gold_cost * 1.15))
 	assert_eq(loot.xp, roundi(result.killed_enemy_power / _rules.xp_power_divisor * 1.15))
@@ -157,11 +158,12 @@ func test_passives_that_change_counts() -> void:
 	assert_eq(BattleCards.heal_amount(battle, mend, 2, Ids.SIDE_ENEMY), healed)
 
 
-func test_army_power_counts_items_and_only_the_heroes_that_fit() -> void:
+func test_army_power_counts_upgrades_and_only_the_heroes_that_fit() -> void:
 	var none: Dictionary[StringName, int] = {}
 	var commander := _game.commander
-	assert_true(_game.equip_army_item(&"dragonscale_coats", &"swordsman"))
-	assert_true(_game.equip_army_item(&"runed_weapons", &"rogue"))
+	var before := PowerRating.army_power(_game.army, commander, 0.0, none, _rules)
+	commander.upgrades.set_level(&"swordsman", _path(&"armor"), 4)
+	assert_gt(PowerRating.army_power(_game.army, commander, 0.0, none, _rules), before)
 	var strongest := _game.army.champions.duplicate()
 	strongest.sort_custom(func(a: StackState, b: StackState) -> bool:
 		return PowerRating.stack_power(BaseStats.make_unit(a, commander), _rules) \

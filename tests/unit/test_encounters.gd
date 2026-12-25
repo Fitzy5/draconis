@@ -94,7 +94,6 @@ func test_rolls_follow_the_weights_of_each_tier() -> void:
 			kinds[Ids.REWARD_PASSIVE] += loot.passive_ids.size()
 			for gear_id in loot.gear_ids:
 				var item := _content.gear.get_by_id(gear_id) as GearData
-				assert_false(item.is_army_item(), "%s is not found (made at the base)" % gear_id)
 				gear_tiers[item.tier] += 1
 			for passive_id in loot.passive_ids:
 				assert_eq((_content.passives.get_by_id(passive_id) as PassiveData).rarity, Ids.RARITY_COMMON)

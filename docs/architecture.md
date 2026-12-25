@@ -3,7 +3,7 @@
 This is the map of the game's code. It says what each core class does, who owns which state, and
 how scenes talk to the core. Later tasks keep it current when they change a public method or move state.
 Section 7 is the plan for phase 3 (M15 to M21): who owns the new state and which task fills in which part.
-Section 8 is the same for phase 4 (M22): the story of act 1, encounters, passives and army items.
+Section 8 is the same for phase 4 (M22): the story of act 1, encounters, passives and army upgrades.
 Sections 1 to 5 describe the game as it runs today. Section 6 records how phase 2 replaced the first battle
 system and what was removed (M14-T1).
 
@@ -97,6 +97,8 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 | `CommanderState` | `commander_state.gd` | The player's hero: `type` (kind commander), `level`, `xp`, `spell_power`, `knowledge`, `current_hp`, `pending_offers` (one per level reached, oldest first; `get_offer` is the one to pick from now). `create`, `get_max_hp`, `get_start_energy` (floor(KN / 2)), `get_max_energy` (5 + floor(KN / 2)), `get_hand_size` (2 + floor(level / 2)), `make_battle_stack` (above level 1 the stack gets a copy of the stat block with the higher HP, because `StackState` counts creatures from `type.hp`). |
 | `HeroProgression` | `hero_progression.gd` | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level` (total XP), `add_xp` (stat gains, stores one offer per level before it is shown), `max_offer_tier`, `roll_offer` (3 distinct, tier cap, game Rng: a rarity by weight, then any card of it), `roll_level_offer` (the same with abilities of the skill tree, section 9), `choose_offer`. Called by `GameState.apply_battle_result` (`Loot.xp`, `Loot.levels_gained`) and `GameState.choose_offer`. |
 | `Recruiting` | `recruiting.gd` | Base stock (4b.4.12): `available` per type, `last_growth_day`. `setup` (one week of growth), `is_for_sale` (creatures with weekly growth above 0), `price`, `buy` (gold, availability, merge, cap; `creatures_recruited` event), `on_new_day` (growth on day 8, 15, ...; a late call adds every missed week). |
+| `UpgradePathData` | `upgrade_path_data.gd` | Read-only upgrade path of the army's units (4g): `level_prices`, `level_bonuses` (totals), `get_bonus(level, stat)`. Data in `data/upgrades/`. |
+| `UpgradeState` | `upgrade_state.gd` | The levels paid for, per unit type (`commander.upgrades`): `get_level`, `get_bonus`, `next_price`, `buy` (`upgrade_bought` event). Buy through `GameState.buy_upgrade`. |
 | `PowerRating` | `power_rating.gd` | Stateless 4b.4.8 formulas: `creature_power`, `stack_power` (wounded counts less), `champion_power`, `commander_power`, `hero_bonus`, `army_power`, `stacks_power`, `threat_label` (`THREAT_*`). Weights from `RulesConfig`. |
 | `CardCollection` | `card_collection.gd` | Owned card instances (instance id → card id), the `equipped` list and the champion slots. `add_card` (new instance id, never reused; auto-equips for now [PLACEHOLDER]), `remove_card`, `equip`/`unequip`, `is_equipped`, `owns`, `get_card_id`, `get_instance_ids`, `get_equipped_ids` (what `Deck.build` reads; slotted cards are left out), `count_of`, `slot_card`, `unslot_card` (the card is back in the deck if it was there before), `get_slotted`, `get_slot_owner`, `get_slot_counts`, `get_next_instance_id`, `restore` (load). |
 | `UnitSheet` | `unit_sheet.gd` | What the battle shows about one unit: the HP line over it and its stat sheet (stats, active buffs and debuffs). Only reads the `BattleState`. |
@@ -294,8 +296,8 @@ The save stays version 2: every new field is optional and a missing one gets its
 | Class | File | What it is |
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 12 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`; for army items `equip_army`, `unequip_army`, `get_army_item`, `get_army_item_wearer`. An item exists once per game. |
-| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`; `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
+| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `paid_days_left`; `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
 Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red_castle`, for the arena's look),
@@ -443,7 +445,8 @@ nothing changes in play. Formats are in `data/README.md`.
 
 | State | Owner | Save block | Used by |
 |---|---|---|---|
-| Army item each stack or champion wears | `CommanderState.gear.army` (unit type id → item) | `commander.gear.army` | M22-T3 (rules only, no screen) |
+| Army upgrades paid for at the base | `CommanderState.upgrades` (`UpgradeState`: unit type id → path → level) | `commander.upgrades` | M25-T1 |
+| Days the base still pays | `GameState.progress.paid_days_left` | `progress.paid_days_left` | M25-T1 |
 | Abilities learned from the hidden skill tree | `CommanderState.skills` (`SkillState`) | `commander.skills` | M23-T1, section 9 |
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
 | Friendly factions | `GameState.progress.factions` | `progress.factions` | M22-T2 (won), M22-T4 (their stacks) |
@@ -461,7 +464,7 @@ with none found. The save stays version 2 until M22-T9.
 - Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1; the
   guards get theirs on the map in M22-T9). The castle gives nothing. Dungeons give
   spells only: `EncounterRewards.give_card` for a fight, the card in the layout for the boss.
-- Only the commander's items are found. Army items stay in the data and the rules, but nothing gives them.
+- Only the commander's items are found. The army has upgrades instead (8.3).
 - `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
   `gear_ids`, `passive_ids`. After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
   is `EncounterData.get_closing_text(loot.champion_id)`.
@@ -479,9 +482,6 @@ with none found. The save stays version 2 until M22-T9.
 | `PassiveState` | `passive_state.gd` | `found` (passive → times); `add`, `count_of`, `get_bonus(effect)`. The rules read it through `CommanderState.get_passive_bonus(effect)`. |
 | `BaseStats` | `base_stats.gd` | The one place that raises the player's units: `raise(type, commander)`, `max_hp`, `make_unit(stack, commander)` (8.3). |
 
-- `GearData` has a fifth kind of slot, `army_item` (4d.7): `is_army_item()`, `fits_unit(type)`. `Ids.GEAR_SLOTS` stays the
-  commander's four. `GearState.get_bag()` and `equip` leave army items out, so the Inventory screen never offers them;
-  `get_army_items()` lists them.
 - `RoadProgress.add_faction` and `mark_beat_seen` return true only the first time.
 - `Content` also checks what one file cannot: that an encounter's units exist and that no two story moments share an `order`.
 - `OverworldView`, `ModelLibrary` and the HUD tooltip do not know the object types `encounter` and `landmark` yet (M22-T5, M22-T7),
@@ -492,21 +492,24 @@ with none found. The save stays version 2 until M22-T9.
 
 ### 8.3 What each task fills in
 
-**M22-T3 (army items and passives in the rules), done:**
+**M22-T3 (passives) and M25-T1 (army upgrades) in the rules, done:**
 
-- `BaseStats.raise(type, commander)` returns the stat block with item, banner and passives in it: the original when nothing
+- `BaseStats.raise(type, commander)` returns the stat block with upgrades, banner and passives in it: the original when nothing
   changes it, else a copy. `BattleState.setup` makes the player's units with `BaseStats.make_unit`, so in battle
   `StackState.type` is the raised block and a spell multiplies it. `StackState.unraised_type` keeps the definition, for the
   stat sheet. Enemies never go through it. The bonuses of the skill tree (section 9) are modifiers on top.
 - `PowerRating.stack_power` and `champion_power` rate a stack as it is. For a unit of the army outside battle pass
   `BaseStats.make_unit(...)`; `army_power` does, and counts only the strongest champions that fit the hero places.
-- Change army items with `GameState.equip_army_item(item_id, type_id)` and `unequip_army_item(type_id)`: they refuse during a
-  battle and cap a champion's HP. A champion's maximum HP is `BaseStats.max_hp`, not `type.hp`.
+- Buy army upgrades (ROADMAP 4g) with `GameState.buy_upgrade(type_id, path_id, content)`: from anywhere, refused during a battle.
+  `UpgradeState.next_price` and `get_level` are for the screens. A champion's maximum HP is `BaseStats.max_hp`, not `type.hp`.
+- Recruit with `GameState.recruit`, which needs the party at the base. `GameState.on_new_day(content)` runs after every End Day:
+  it restocks the base and pays the daily gold while `progress.paid_days_left` lasts; a victory fills that up again.
+- `BaseScreen` (`src/scenes/ui/base_screen.*`) shows both. While it is open `OverworldCamera.show_place()` holds the camera on
+  the base, and `leave_place()` takes it back.
 - Places: `CommanderState.get_stack_places(arena, rules)` and `get_hero_places(arena, rules)`, also on `Deployment`.
 - Passives that need the commander: pass it to `OverworldNav.daily_stamina`, `OverworldState.end_day`,
   `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.
-- Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`. A stack that loses its last
-  creature for good returns its item to the bag.
+- Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`.
 
 **M22-T4 (friendly factions at Veyra, story moments), done:**
 
@@ -514,7 +517,7 @@ with none found. The save stays version 2 until M22-T9.
   for any other. Pass them to `Deployment.create`; `begin_battle` accepts them next to the army's own units.
 - `StackState.faction` marks an ally. Two player stacks of one type can be in a battle, so tell units apart by `unit_id`, or
   by `get_deploy_id()` while laying the battle out. Allies take no stack or hero place, get the banner and the army passives
-  but no army item, and are left out of `BattleState.Result.counts_left`, so the army never sees them.
+  but no upgrades, and are left out of `BattleState.Result.counts_left`, so the army never sees them.
 - They count in `AutoCombat` like any player stack, and in the threat label through the `allies` of `PowerRating.army_power`.
 - A story moment is due when its trigger has happened, read from the saved game, and it is not in `progress.seen_beats`. Show
   `StoryBeats.next_due`, call `progress.mark_beat_seen`, ask again. It leaves out the `castle_taken` moment, which belongs to
