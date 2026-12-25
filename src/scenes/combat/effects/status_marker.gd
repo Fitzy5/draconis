@@ -2,8 +2,9 @@ class_name StatusMarker
 extends Node3D
 ## What stays on a unit while a buff or debuff lasts (M18-T7, ROADMAP 4c.9). One script for every `status_*.tscn`,
 ## which only pick the style and colour. It lives under the unit's "Visual", so it walks and hides with the unit.
-## Buffs come up from below, move upwards and carry an arrow pointing up; debuffs drop from above, sink and carry
-## one pointing down (or a drooping blade, a cracked shield, an hourglass), so they differ without colour.
+## Buffs come up from below and move upwards; debuffs drop from above and sink. Each kind has its own icon over the unit,
+## so they differ without colour. The icon is drawn over WorldFilter and stays sharp; the rest is large glowing shapes
+## that the filter smears (M27-T5).
 ## BattleGridView adds and frees it. Display only.
 
 enum Style {
@@ -15,14 +16,29 @@ const DEBUFFS: Array[Style] = [
 ]
 const LAND_SECONDS := 0.35
 const LAND_DROP := 0.8 ## A buff starts this far below its place, a debuff this far above.
-const ICON_GAP := 0.66
-const ICON_SCALE := 1.6
+const ICON_GAP := 0.95
+const ICON_PIXEL := 0.1 ## Side of one square of the icon.
 const LABEL_PIXEL := 0.01 ## World units per pixel of the unit's labels.
-const OVER_HP := 68.0 ## Label pixels the icons sit above the HP line, and above the name when it shows.
-const OVER_NAME := 146.0
+const OVER_HP := 74.0 ## Label pixels the icons sit above the HP line, and above the name when it shows.
+const OVER_NAME := 152.0
+
+const ICONS: Dictionary[Style, Array] = {
+	Style.GLOW: ["...#...", "..###..", "..###..", "..###..", "..###..", ".#####.", "...#..."], # a blade held up
+	Style.SHIELDS: ["#######", "#######", "#######", "#######", ".#####.", "..###..", "...#..."],
+	Style.SHIELD_FRONT: ["#######", "#.....#", "#.....#", "#.....#", ".#...#.", "..#.#..", "...#..."],
+	Style.WIND: ["#..#...", "##.##..", ".##.##.", "..##.##", ".##.##.", "##.##..", "#..#..."], # fast forward
+	Style.FEET_WIND: [".###...", ".###...", ".###...", ".####..", ".######", ".######", "......."], # a boot
+	Style.RING_UP: ["...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.."],
+	Style.RING_DOWN: ["..###..", "..###..", "..###..", "#######", ".#####.", "..###..", "...#..."],
+	Style.BLADE: ["...#...", ".#####.", "..###..", "..###..", "...##..", "....##.", ".....#."], # point down, bent
+	Style.CRACKED: ["###.###", "##.####", "###.###", "####.##", ".##.##.", "..#.#..", "......."],
+	Style.FROST: ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"],
+	Style.SPARKS: ["...###.", "..###..", ".###...", ".#####.", "...##..", "..##...", "..#...."], # a bolt
+	Style.HOURGLASS: ["#######", ".#####.", "..###..", "...#...", "..#.#..", ".#.#.#.", "#######"],
+}
 
 @export var style: Style = Style.GLOW
-@export var color: Color = Color.WHITE
+@export var color_name: StringName = &"magic_buff" ## Name of a color in data/visuals/palette.tres.
 
 var radius := 0.6 ## Around the unit. Set before adding to the tree, like the two below.
 var height := 1.6 ## The unit's height.
@@ -30,8 +46,9 @@ var facing := 1.0 ## +1 looks east (the player's army), -1 west.
 var hp_label: Label3D ## The unit's HP line: the icon rides just above it, wherever the labels are moved to.
 var name_label: Label3D
 
+var color := Color.WHITE
+
 var _icon := Node3D.new() ## Over the HP line, in a row with the other effects.
-var _icon_shapes: Array = [] ## [corners, colour] of the icon.
 var _icon_shift := Vector2.INF
 var _slot := 0.0
 var _moving: Array[Node3D] = []
@@ -48,6 +65,7 @@ func set_icon_slot(index: int, count: int) -> void:
 
 
 func _ready() -> void:
+	color = Palette.color(color_name)
 	_icon.name = "Icon"
 	_icon.position = hp_label.position if hp_label != null else Vector3(0.0, height + 0.9, 0.0)
 	add_child(_icon)
@@ -71,66 +89,36 @@ func _process(delta: float) -> void:
 func _build() -> void:
 	match style:
 		Style.GLOW:
-			var glow := _part(_ball(radius * 0.6), Color(color, 0.45))
-			glow.position = Vector3(0.0, height * 0.5, radius * 0.75)
-			_parts(6, _box(Vector3(0.14, 0.36, 0.14)), color.lerp(Color(1.0, 0.85, 0.2), 0.6))
+			_squares(5, 0.7)
 		Style.SHIELDS:
-			_parts(3, _shield(0.62), Color(color, 0.85))
+			_parts(3, _shield(0.9), color)
 		Style.SHIELD_FRONT:
-			var shield := _part(_shield(height * 0.55), Color(color, 0.75))
+			var shield := _part(_shield(height * 0.6), color)
 			shield.position = Vector3(facing * radius * 0.95, height * 0.45, 0.0)
 			shield.rotation.y = PI * 0.5
 		Style.WIND:
-			_parts(6, _box(Vector3(0.85, 0.11, 0.11)), color)
+			_parts(4, _box(Vector3(1.4, 0.4, 0.4)), color)
 		Style.FEET_WIND:
-			_parts(7, _box(Vector3(0.5, 0.14, 0.14)), color)
+			_squares(5, 0.6)
 		Style.RING_UP, Style.RING_DOWN:
-			var ring := _part(_torus(radius * 0.8, radius * 1.2), color)
+			var ring := _part(_torus(radius * 0.8, radius * 1.25), color)
 			ring.position.y = 0.08
 			ring.scale.y = 0.2
-			_parts(6, _ball(0.16), color.lightened(0.3) if style == Style.RING_UP else color)
+			_squares(5, 0.6)
 		Style.BLADE:
-			_parts(8, _ball(0.3), Color(color, 0.55))
+			_squares(5, 0.8)
 		Style.CRACKED:
-			_parts(7, _box(Vector3(0.22, 0.22, 0.08)), color)
+			_parts(5, _box(Vector3(0.6, 0.6, 0.25)), color)
 		Style.FROST:
-			var ice := _part(_disc(radius * 0.95), Color(color, 0.4))
-			ice.position.y = 0.05
-			for i in 7:
+			for i in 5:
 				var spike := PrismMesh.new()
-				spike.size = Vector3(0.3, 0.7 if i % 2 == 0 else 0.45, 0.3)
-				var node := _part(spike, color.lightened(0.45))
-				node.position = _around(TAU * i / 7.0, radius * 0.8) + Vector3(0.0, spike.size.y * 0.5, 0.0)
+				spike.size = Vector3(0.7, 1.4 if i % 2 == 0 else 0.9, 0.7)
+				var node := _part(spike, color if i % 2 == 0 else GlowShapes.core(color))
+				node.position = _around(TAU * i / 5.0, radius * 0.9) + Vector3(0.0, spike.size.y * 0.5, 0.0)
 		Style.SPARKS:
-			_parts(8, _box(Vector3(0.11, 0.48, 0.11)), color.lightened(0.5))
+			_parts(5, _box(Vector3(0.35, 0.9, 0.35)), GlowShapes.core(color))
 		Style.HOURGLASS:
-			pass # only its icon
-	_build_icon()
-
-
-func _build_icon() -> void:
-	match style:
-		Style.BLADE: # a blade hanging point down, bent
-			_icon_shape([Vector2(-0.07, 0.1), Vector2(0.07, 0.1), Vector2(0.09, -0.12), Vector2(-0.05, -0.1)], color.lightened(0.35))
-			_icon_shape([Vector2(-0.05, -0.1), Vector2(0.09, -0.12), Vector2(0.17, -0.3)], color.lightened(0.35))
-			_icon_shape([Vector2(-0.17, 0.16), Vector2(0.17, 0.16), Vector2(0.17, 0.1), Vector2(-0.17, 0.1)], color)
-			_icon_shape([Vector2(-0.04, 0.28), Vector2(0.04, 0.28), Vector2(0.04, 0.16), Vector2(-0.04, 0.16)], color)
-		Style.CRACKED: # two halves of a shield with a gap between
-			_icon_shape([Vector2(-0.22, 0.2), Vector2(-0.03, 0.2), Vector2(-0.09, 0.02), Vector2(-0.01, -0.08),
-				Vector2(-0.05, -0.27), Vector2(-0.19, -0.08)], color)
-			_icon_shape([Vector2(0.05, 0.2), Vector2(0.22, 0.2), Vector2(0.19, -0.08), Vector2(0.02, -0.27),
-				Vector2(0.06, -0.08), Vector2(-0.02, 0.02)], color)
-		Style.HOURGLASS:
-			_icon_shape([Vector2(-0.2, 0.3), Vector2(0.2, 0.3), Vector2(0.0, 0.0)], color)
-			_icon_shape([Vector2(0.0, 0.0), Vector2(0.2, -0.3), Vector2(-0.2, -0.3)], color)
-			for y: float in [0.33, -0.33]:
-				_icon_shape([Vector2(-0.24, y - 0.04), Vector2(0.24, y - 0.04), Vector2(0.24, y + 0.04),
-					Vector2(-0.24, y + 0.04)], Color.WHITE)
-		_:
-			var way := -1.0 if is_debuff() else 1.0
-			_icon_shape([Vector2(-0.2, -0.05 * way), Vector2(0.0, 0.22 * way), Vector2(0.2, -0.05 * way)], color)
-			_icon_shape([Vector2(-0.07, -0.05 * way), Vector2(0.07, -0.05 * way), Vector2(0.07, -0.22 * way),
-				Vector2(-0.07, -0.22 * way)], color)
+			_squares(3, 0.6)
 
 
 func _move(time: float) -> void:
@@ -138,9 +126,9 @@ func _move(time: float) -> void:
 		var node := _moving[i]
 		var share := float(i) / _moving.size()
 		match style:
-			Style.GLOW: # sparks rising beside the weapon
+			Style.GLOW: # rising in front of the unit
 				var t := fposmod(time * 0.8 + share, 1.0)
-				node.position = Vector3((share - 0.5) * radius, height * (0.15 + t), radius * 0.75)
+				node.position = Vector3((fposmod(share * 2.0, 1.0) - 0.4) * radius * 1.8, height * (0.15 + t), radius * 0.75)
 				node.scale = Vector3.ONE * (1.0 - t * 0.7)
 			Style.SHIELDS:
 				var angle := time * 1.6 + TAU * share
@@ -153,17 +141,17 @@ func _move(time: float) -> void:
 			Style.FEET_WIND:
 				var angle := time * 5.0 + TAU * share
 				var t := fposmod(time * 1.2 + share, 1.0)
-				node.position = _around(angle, radius * 0.9) + Vector3(0.0, 0.08 + 0.45 * t, 0.0)
-				node.rotation.y = -angle + PI * 0.5
+				node.position = _around(angle, radius) + Vector3(0.0, 0.2 + 0.45 * t, 0.0)
+				node.scale = Vector3.ONE * (1.0 - t * 0.6)
 			Style.RING_UP, Style.RING_DOWN:
 				var t := fposmod(time * 0.6 + share, 1.0)
 				var up := t if style == Style.RING_UP else 1.0 - t
 				node.position = _around(TAU * share, radius) + Vector3(0.0, 0.1 + up * 0.8, 0.0)
 				node.scale = Vector3.ONE * (1.0 - t * 0.6)
-			Style.BLADE: # smoke sinking
+			Style.BLADE, Style.HOURGLASS: # sinking
 				var t := fposmod(time * 0.45 + share, 1.0)
-				node.position = _around(TAU * share * 3.0, radius * 0.7) + Vector3(0.0, height * (1.0 - t), 0.0)
-				node.scale = Vector3.ONE * (0.5 + t * 0.8)
+				node.position = _around(TAU * share * 3.0, radius) + Vector3(0.0, height * (1.0 - t), 0.0)
+				node.scale = Vector3.ONE * (1.0 - t * 0.6)
 			Style.CRACKED: # chips falling
 				var t := fposmod(time * 0.9 + share, 1.0)
 				node.position = _around(TAU * share * 2.0, radius * 0.8) + Vector3(0.0, height * 0.8 * (1.0 - t * t), 0.0)
@@ -184,13 +172,18 @@ func _parts(count: int, mesh: Mesh, mesh_color: Color) -> void:
 		_moving.append(_part(mesh, mesh_color))
 
 
+## Glowing squares that face the camera; every other one is pale.
+func _squares(count: int, side: float) -> void:
+	for i in count:
+		var node := GlowShapes.square(side, color if i % 2 == 0 else GlowShapes.core(color))
+		add_child(node)
+		_moving.append(node)
+
+
 func _part(mesh: Mesh, mesh_color: Color) -> MeshInstance3D:
-	return _mesh_node(mesh, _material(mesh_color), self)
-
-
-## A flat shape of the icon. It faces the camera and is drawn by _place_icon().
-func _icon_shape(corners: Array[Vector2], shape_color: Color) -> void:
-	_icon_shapes.append([corners, shape_color])
+	var node := GlowShapes.node(mesh, mesh_color)
+	add_child(node)
+	return node
 
 
 ## Draws the icon over everything but the labels, with a dark outline. Its place on the screen is baked into the
@@ -206,47 +199,16 @@ func _place_icon() -> void:
 	for child in _icon.get_children():
 		_icon.remove_child(child)
 		child.queue_free()
+	var rows: Array[String] = []
+	rows.assign(ICONS[style])
 	for outline: bool in [true, false]:
-		for shape: Array in _icon_shapes:
-			var corners: Array[Vector2] = []
-			for corner: Vector2 in shape[0]:
-				var point := corner * ICON_SCALE * (1.0 if not outline else 1.3)
-				corners.append(point + shift)
-			var material := _material(Color(0.05, 0.03, 0.08) if outline else shape[1])
-			material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			material.billboard_keep_scale = true
-			material.no_depth_test = true
-			material.render_priority = -3 if outline else -2
-			_mesh_node(_polygon(corners), material, _icon)
-
-
-## Drawn before the labels, so the name, HP and count stay readable whatever is on the unit.
-func _material(mesh_color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = mesh_color
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.render_priority = -4
-	return material
-
-
-func _mesh_node(mesh: Mesh, material: Material, parent: Node3D) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(node)
-	return node
-
-
-static func _ball(size: float) -> SphereMesh:
-	var mesh := SphereMesh.new()
-	mesh.radius = size
-	mesh.height = size * 2.0
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	return mesh
+		var node := GlowShapes.node(GlowShapes.picture(rows, ICON_PIXEL, shift, outline),
+			Palette.shared().menu_back if outline else color, true)
+		var material := node.material_override as StandardMaterial3D
+		material.no_depth_test = true
+		material.render_priority = GlowShapes.UNDER_LABELS + (5 if outline else 6)
+		node.layers = WorldFilter.TEXT_LAYER
+		_icon.add_child(node)
 
 
 static func _box(size: Vector3) -> BoxMesh:
@@ -259,14 +221,6 @@ static func _torus(inner: float, outer: float) -> TorusMesh:
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = inner
 	mesh.outer_radius = outer
-	return mesh
-
-
-static func _disc(size: float) -> CylinderMesh:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = size
-	mesh.bottom_radius = size
-	mesh.height = 0.02
 	return mesh
 
 

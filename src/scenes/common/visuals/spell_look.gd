@@ -23,7 +23,7 @@ const SOUND_DEBUFF := &"debuff_generic"
 @export var delivery: StringName = DELIVERY_TARGET
 @export var projectile: StringName = &"" ## ProjectileLook id, for deliveries projectile and chain.
 @export_file var effect: String = "" ## Scene played once: on each target, over the square or on the caster.
-@export var color: Color = Color.WHITE
+@export var color_name: StringName = &"magic_physical" ## Name of a color in data/visuals/palette.tres.
 
 ## Sound ids (data/audio), after the caster's own cast sound. Each is heard once, however many units are hit; only a
 ## chain lands with a sound at every jump. Empty = the default of get_launch_sound() and get_land_sound().
@@ -34,6 +34,11 @@ const SOUND_DEBUFF := &"debuff_generic"
 ## Scene that stays on the unit until the status is removed (for Stall: until the unit's next turn). Empty = none.
 @export_file var lasting_effect: String = ""
 @export var is_debuff: bool = false ## Debuffs sink and are dark or cold; buffs rise and are warm or bright.
+
+
+var color: Color:
+	get:
+		return Palette.color(color_name)
 
 
 ## The projectile's own launch sound when the spell names none.
@@ -61,4 +66,6 @@ func validate() -> PackedStringArray:
 		problems.append("delivery '%s' is not one of %s" % [delivery, DELIVERIES])
 	if delivery in [DELIVERY_PROJECTILE, DELIVERY_CHAIN] and projectile == &"":
 		problems.append("delivery '%s' needs a projectile" % delivery)
+	if not Palette.has_color(color_name):
+		problems.append("the palette has no color '%s'" % color_name)
 	return problems

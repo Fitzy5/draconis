@@ -134,6 +134,10 @@ static func color(color_name: StringName) -> Color:
 	return MISSING
 
 
+static func has_color(color_name: StringName) -> bool:
+	return shared().get(color_name) is Color
+
+
 ## Every color name with its group, in the order of this file: [[group, name], ...].
 func names() -> Array[Array]:
 	var found: Array[Array] = []

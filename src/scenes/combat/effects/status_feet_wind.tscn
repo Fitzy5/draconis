@@ -5,4 +5,4 @@
 [node name="StatusFeetWind" type="Node3D"]
 script = ExtResource("1")
 style = 4
-color = Color(0.4, 1, 0.45, 1)
+color_name = &"magic_buff"
