@@ -469,7 +469,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
-			"visited_regions"],
+			"visited_regions", "marches", "is_sneaking"],
 		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
 		"Rng": ["_rng"],
 	}

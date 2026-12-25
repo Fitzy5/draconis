@@ -63,6 +63,13 @@ extends Resource
 @export var stamina_mov_pivot: int = 0 ## Slowest MOV that neither adds nor removes stamina.
 @export var stamina_mov_clamp: int = 0 ## The MOV difference counts at most this much either way.
 
+@export_group("Enemy groups on the move")
+## 4j.2. The slowest MOV of a group counts from stamina_mov_pivot and at most stamina_mov_clamp either way.
+@export var march_points_base: float = 0.0 ## Movement points a group has per day; terrain costs them as move_costs says.
+@export var march_points_per_mov: float = 0.0 ## Points per point of the group's slowest MOV above the pivot.
+@export var march_lose_distance: float = 0.0 ## A chasing group gives up when the party is this far away.
+@export var march_home_distance: float = 0.0 ## And when it is this far from its home.
+
 @export_group("Stealth and first strikes")
 ## 4j.1. Dictionaries by arena (Ids.ARENAS): the map counts per unit the party walks, a dungeon per second.
 @export var stealth_hero_weight: int = 0 ## The commander and each champion count as this many creatures in the army's average.
@@ -279,7 +286,7 @@ func validate() -> PackedStringArray:
 	for field in ["stamina_horse", "stamina_per_mov", "stamina_mov_pivot", "stamina_mov_clamp"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
-	for field in ["object_radius", "enemy_zone_radius"]:
+	for field in ["object_radius", "enemy_zone_radius", "march_lose_distance", "march_home_distance"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["stealth_army_size", "notice_range", "notice_fill", "notice_fall", "sneak_notice_factor", "strike_power_share"]:
@@ -296,6 +303,9 @@ func validate() -> PackedStringArray:
 	if notice_chase_at <= 0.0 or notice_chase_at > 1.0:
 		problems.append("notice_chase_at must be above 0 and at most 1 (got %s)" % notice_chase_at)
 	_check_probability(problems, "strike_guard_share")
+	if march_points_per_mov < 0.0 or march_points_base <= march_points_per_mov * stamina_mov_clamp:
+		problems.append("march_points_base must leave the slowest group some points (got %s and %s per MOV)" % [
+			march_points_base, march_points_per_mov])
 	if move_costs.is_empty():
 		problems.append("move_costs is empty")
 	for terrain: StringName in move_costs:

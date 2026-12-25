@@ -273,11 +273,11 @@ func _clear_dungeon(dungeon_id: StringName) -> void:
 ## Walks onto an object, or up to an enemy group's zone, ending days on the way. A group whose zone lies on the way is
 ## fought first.
 func _walk_to(id: int) -> void:
-	while not _over:
+	while not _over and _world.objects.has(id):
 		var pos := _world.get_object_pos(id)
 		if _world.party_pos.distance_to(pos) < 0.001:
 			return
-		var result := _world.move_party_to(pos)
+		var result := _game.move_party(pos, _content)
 		if not result.ok:
 			if result.error != ActionResult.ERR_NOT_ENOUGH_STAMINA:
 				_finish("stuck")
@@ -290,23 +290,30 @@ func _walk_to(id: int) -> void:
 					return
 				OverworldState.EVENT_MOVE_STOPPED:
 					_end_day()
+				OverworldState.EVENT_GROUP_DESTROYED:
+					_run["earned"] += (event["loot"] as GameState.Loot).gold
 				OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 					if event["object_id"] == id:
 						return
-					var other: int = event["object_id"]
-					_battle(_world.objects[other].get("guard", "road"), other, _game.get_enemy_army(other, _content))
+					_battle_on_the_way(event["object_id"])
+
+
+func _battle_on_the_way(id: int) -> void:
+	_battle(_world.objects[id].get("guard", "road"), id, _game.get_enemy_army(id, _content))
 
 
 func _end_day() -> void:
-	_world.end_day(_game.army, _content.rules, _game.commander)
+	var result := _game.end_day(_content)
 	_run["earned"] += _game.on_new_day(_content)
+	if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
+		_battle_on_the_way(result.events[-1]["object_id"])
 	if _world.day > MAX_DAYS:
 		_finish("stuck")
 
 
 func _fight_group(id: int) -> void:
 	_walk_to(id)
-	if not _over:
+	if not _over and _world.objects.has(id): # else a strike or a battle on the way has finished it
 		_battle(_world.objects[id].get("guard", "field %d" % id), id, _game.get_enemy_army(id))
 
 

@@ -165,6 +165,10 @@ stamina_horse = 10
 stamina_per_mov = 2
 stamina_mov_pivot = 4
 stamina_mov_clamp = 2
+march_points_base = 8.0
+march_points_per_mov = 2.0
+march_lose_distance = 8.0
+march_home_distance = 12.0
 stealth_hero_weight = 5
 stealth_army_size = Dictionary[StringName, float]({
 &"dungeon": 400.0,

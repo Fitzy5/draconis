@@ -26,7 +26,12 @@ extends RefCounted
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
 ##                  "visited_regions": [region ids, in the order the party entered them],
 ##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
-##                               ...fields as in a map file}]},
+##                               ...fields as in a map file,
+##                               "march": what an enemy_group has been up to, only when it is not as new: {"pos": [x, y]
+##                                        where it is now ("tile" and "pos" above are its home), "mode": "at_home",
+##                                        "chasing" or "going_home", "meter": 0 to 1, "points": number >= 0 (missing =
+##                                        a full day's), "killed": {unit id: int >= 1} (by strikes)}}],
+##                  "sneaking": bool},
 ##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
 ##                 "paid_days_left": int >= 0 (End Days that still bring gold),
 ##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown]},
@@ -45,7 +50,8 @@ extends RefCounted
 ## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
 ## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
-## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an
+## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an enemy
+## group without "march" (every save from before M28-T2) is at home and has noticed nothing; "sneaking" missing = false; an
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
@@ -66,6 +72,8 @@ const OLD_SAVE_ERROR := "this save is from an older version of the game and can 
 const SAVE_DIR := "user://saves"
 const LOCATION_OVERWORLD := "overworld"
 const LOCATION_DUNGEON := "dungeon"
+const MARCH_MODES: Dictionary[EnemyMarch.Mode, String] = {EnemyMarch.Mode.AT_HOME: "at_home",
+	EnemyMarch.Mode.CHASING: "chasing", EnemyMarch.Mode.GOING_HOME: "going_home"}
 ## Seed of the Rng when a save has no "rng" block.
 const DEFAULT_SEED := 0
 
@@ -122,6 +130,11 @@ static func to_dict(state: GameState) -> Dictionary:
 		for key: String in fields:
 			entry[key] = _to_json_value(fields[key])
 		entry["pos"] = _to_json_value(world.get_object_pos(object_id))
+		if world.marches.has(object_id) and world.marches[object_id].has_changed():
+			var march := world.marches[object_id]
+			entry["tile"] = _to_json_value(OverworldState.tile_of(march.home))
+			entry["pos"] = _to_json_value(march.home)
+			entry["march"] = _march_to_dict(march)
 		objects.append(entry)
 	var data: Dictionary = {
 		"version": SAVE_VERSION,
@@ -158,6 +171,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"resources": resources,
 			"visited_regions": _to_json_value(world.visited_regions),
 			"objects": objects,
+			"sneaking": world.is_sneaking,
 		},
 		"progress": {
 			"cleared_dungeons": _to_json_value(state.progress.cleared_dungeons),
@@ -178,6 +192,14 @@ static func to_dict(state: GameState) -> Dictionary:
 			"yaw": state.dungeon.player_yaw,
 			"defeated": _to_json_value(state.dungeon.defeated_encounters),
 		}
+	return data
+
+
+static func _march_to_dict(march: EnemyMarch) -> Dictionary:
+	var data := {"pos": _to_json_value(march.pos), "mode": MARCH_MODES[march.mode], "meter": march.meter.value,
+		"killed": _to_json_value(march.killed)}
+	if march.points != EnemyMarch.FULL_POINTS:
+		data["points"] = march.points
 	return data
 
 
@@ -647,6 +669,10 @@ class _Reader:
 		for resource: StringName in Ids.RESOURCES:
 			world.resources[resource] = _int(resources, String(resource), world.resources[resource], 0,
 				"overworld.resources")
+		if typeof(data.get("sneaking", false)) != TYPE_BOOL:
+			errors.append("overworld.sneaking must be true or false")
+		else:
+			world.is_sneaking = data.get("sneaking", false)
 		if data.has("objects"):
 			var entries: Array = _list(data, "objects", "overworld")
 			world.clear_objects()
@@ -665,7 +691,7 @@ class _Reader:
 		var fields: Dictionary = entry
 		var object_type: StringName = fields["type"]
 		var tile: Vector2i = fields["tile"]
-		for key: String in ["id", "type", "tile"]:
+		for key: String in ["id", "type", "tile", "march"]:
 			fields.erase(key)
 		var problem := ""
 		if world.objects.has(object_id):
@@ -695,6 +721,27 @@ class _Reader:
 			errors.append("%s: %s" % [where, problem])
 			return
 		world.restore_object(object_id, object_type, tile, fields)
+		if world.marches.has(object_id):
+			_read_march(_block(raw, "march", where), where + ".march", world, object_id)
+
+	## A group that somehow stands where nobody can walk is put back home.
+	func _read_march(data: Dictionary, where: String, world: OverworldState, object_id: int) -> void:
+		var march := world.marches[object_id]
+		var mode: Variant = MARCH_MODES.find_key(data.get("mode", MARCH_MODES[EnemyMarch.Mode.AT_HOME]))
+		var pos: Variant = OverworldMapData.read_point(data["pos"]) if data.has("pos") else march.home
+		if mode == null or pos == null:
+			errors.append("%s needs a known 'mode' and a 'pos' [x, y]" % where)
+			return
+		march.meter.value = _number(data, "meter", 0.0, 0.0, where)
+		march.points = _number(data, "points", EnemyMarch.FULL_POINTS, 0.0, where)
+		var killed := _block(data, "killed", where)
+		for unit_id: Variant in killed:
+			if not _content.units.has_id(StringName(str(unit_id))):
+				errors.append("%s: unknown enemy '%s'" % [where, unit_id])
+			else:
+				march.killed[StringName(str(unit_id))] = _int(killed, unit_id, 1, 1, where + ".killed")
+		if world.nav.cost_at(pos) >= 0.0:
+			world.put_group(object_id, pos, mode)
 
 	func _read_location(data: Dictionary, state: GameState) -> void:
 		var has_dungeon := data.has("dungeon") and data["dungeon"] != null

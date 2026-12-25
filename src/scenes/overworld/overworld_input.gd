@@ -102,7 +102,7 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 
 
 func _move(target: Vector2) -> void:
-	var result := view.state.move_party_to(target)
+	var result := view.move_party(target)
 	clear_preview()
 	moved.emit(result)
 	if not result.ok:
@@ -114,6 +114,14 @@ func _move(target: Vector2) -> void:
 	for event in result.events:
 		if event["type"] == OverworldState.EVENT_MOVE_STOPPED:
 			message.emit("Out of stamina, stopped short of the target")
+		elif event["type"] == OverworldState.EVENT_GROUP_STRUCK:
+			var fallen := 0
+			for count: int in event["killed"].values():
+				fallen += count
+			message.emit("You strike first: %d fall" % fallen)
+			return
+		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED and event["cause"] != OverworldState.CAUSE_ZONE:
+			message.emit("They have seen you! To battle..." if event["cause"] == OverworldState.CAUSE_SEEN else "They caught you! To battle...")
 		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED \
 				or (event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP):
 			message.emit("Enemies! To battle...")
