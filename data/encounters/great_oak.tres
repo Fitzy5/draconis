@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"great_oak"
 title = "The village in the oaks"
 text = "Highbough lives in its trees, and House Corvane has given it to the cultists who serve the new lord. They have piled dry wood around the oldest oak. An archer sits in its crown with three arrows left, and counts them aloud."
-closing_text = "The red banner comes down, and the people of Highbough come down after it. \"We owe House Draconis nothing,\" says Wren of the Oakwardens. \"We will come for you, not for the name.\" Leo asks Wren not to say that in front of the others."
+closing_text = "The red banner comes down, and the people of Highbough come down after it. \"We owe House Draconis nothing,\" Wren of the Oakwardens tells Jan. \"We will come for you, not for the name.\" Leo stands close enough to hear it. He says that it is a fair answer."
 stars = 2
 army = Dictionary[StringName, int]({
 &"cultist": 65,

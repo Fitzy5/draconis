@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"chapel_bell"
 title = "The thief in the bell tower"
 text = "The dead have surrounded a chapel, and somebody inside has been ringing the bell for two days. \"I gave it back!\" shouts a voice from the tower. \"Most of it!\""
-closing_text = "The thief is called Pim and has nowhere to be. \"The Lantern Company? I had hoped for somebody honest.\" Leo says that so had he."
+closing_text = "The thief is called Pim and has nowhere to be. \"The Lantern Company? I had hoped for somebody honest.\" Jan says that so had he, eleven years ago."
 stars = 2
 army = Dictionary[StringName, int]({
 &"skeleton": 35
