@@ -6,5 +6,5 @@
 script = ExtResource("1_trait")
 id = &"eagle_eye"
 display_name = "Eagle Eye"
-description = "Shots do full damage at any distance."
+description = "Can shoot at any distance."
 effect = &"long_shot"

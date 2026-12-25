@@ -1,7 +1,7 @@
 class_name BattleArena
 extends Node3D
-## The place a battle is fought (M18-T2): the ground, the scenery around the grid, the thin grid lines and the
-## obstacles on blocked tiles. There is one arena_*.tscn per place, which only sets the values below. Display only:
+## The place a battle is fought (M18-T2): the ground, the scenery around the grid and the obstacles on
+## blocked tiles. There is one arena_*.tscn per place, which only sets the values below. Display only:
 ## which tiles are blocked comes from the battle. All looks are [PLACEHOLDER].
 ## The ground is a picture, art/textures/ground_<ground>.png, once per tile. All other colors are names in the Palette.
 ##
@@ -31,9 +31,8 @@ const PLACES_BY_LOOK: Dictionary[StringName, String] = {
 const SEED := 1802
 const SOUTH_HEIGHT := 0.45
 const GROUND_Y := -0.01 ## Just under the grid's floor at y = 0.
-const LINE_Y := 0.006 ## Under the unit plates and the highlights.
-const LINE_WIDTH := 0.045
-const LINE_ALPHA := 0.45
+const MARK_Y := 0.007 ## Under the unit plates and the highlights.
+const MARK_ALPHA := 0.45 ## The dark ground of a blocked tile.
 const GROUND_REACH := 90.0 ## Ground drawn past the grid on every side.
 ## How bright the ground around the grid is: open land, how much its patches differ, and behind walls.
 const OUTSIDE_OPEN := 0.72
@@ -103,13 +102,12 @@ static func create(place: StringName, underground: bool) -> BattleArena:
 	return arena
 
 
-## Builds everything around a grid of this size. `blocked` are the tiles nothing can stand on.
-func build(columns: int, rows: int, tile: float, blocked: Array[Vector2i]) -> void:
-	area = Rect2(0.0, 0.0, columns * tile, rows * tile)
+## Builds everything around a grid that covers `size` world units, with hexes `tile` wide. `blocked` are the tiles nothing can stand on.
+func build(size: Vector2, tile: float, blocked: Array[Vector2i]) -> void:
+	area = Rect2(Vector2.ZERO, size)
 	_rng.set_seed(SEED)
 	_placed.clear()
 	_add_ground(tile)
-	_add_lines(columns, rows, tile)
 	_add_obstacles(tile, blocked)
 	if wall_model != "":
 		_add_walls()
@@ -173,35 +171,20 @@ func _cuts(far_start: float, start: float, end: float, far_end: float, tile: flo
 	return cuts
 
 
-func _add_lines(columns: int, rows: int, tile: float) -> void:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
-	var half := LINE_WIDTH * 0.5
-	for x in columns + 1:
-		_add_quad(tool, Rect2(x * tile - half, 0.0, LINE_WIDTH, rows * tile), LINE_Y)
-	for y in rows + 1:
-		_add_quad(tool, Rect2(0.0, y * tile - half, columns * tile, LINE_WIDTH), LINE_Y)
-	_add_mesh("Lines", tool.commit(), _flat(Color(Palette.shared().blocked, LINE_ALPHA)))
-
-
 func _add_obstacles(tile: float, blocked: Array[Vector2i]) -> void:
 	if blocked.is_empty():
 		return
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
+	var centres := PackedVector2Array()
 	for cell in blocked:
-		var corner := Vector2(cell) * tile
-		_add_quad(tool, Rect2(corner, Vector2.ONE * tile).grow(-0.05), LINE_Y + 0.001)
+		var centre := Hex.center(cell) * tile
+		centres.append(centre)
 		var model := obstacles[(cell.x * 3 + cell.y) % obstacles.size()]
 		var bounds := _bounds(model)
 		# As wide as most of the tile, but never taller than BLOCK_HEIGHT.
 		var size := minf(tile * 0.95 / maxf(maxf(bounds.size.x, bounds.size.z), 0.01),
 			BLOCK_HEIGHT / maxf(bounds.size.y, 0.01))
-		var centre := corner + Vector2.ONE * tile * 0.5
 		_put(model, centre, size, _rng.range_float(-0.4, 0.4))
-	_add_mesh("Blocked", tool.commit(), _flat(Color(Palette.shared().blocked, LINE_ALPHA)))
+	_add_mesh("Blocked", HexMesh.tiles(centres, tile), _flat(Color(Palette.shared().blocked, MARK_ALPHA))).position.y = MARK_Y
 
 
 ## Walls behind the grid and along its two sides; the front stays open for the camera.
@@ -423,21 +406,14 @@ func _recoloured(source: Mesh, model: String) -> Mesh:
 	return mesh
 
 
-static func _add_quad(tool: SurfaceTool, rect: Rect2, height: float) -> void:
-	var corners: Array[Vector3] = [Vector3(rect.position.x, height, rect.position.y),
-		Vector3(rect.end.x, height, rect.position.y), Vector3(rect.end.x, height, rect.end.y),
-		Vector3(rect.position.x, height, rect.end.y)]
-	for corner: int in [0, 1, 2, 0, 2, 3]:
-		tool.add_vertex(corners[corner])
-
-
-func _add_mesh(node_name: String, mesh: Mesh, material: Material) -> void:
+func _add_mesh(node_name: String, mesh: Mesh, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = node_name
 	node.mesh = mesh
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	return node
 
 
 static func _flat(color: Color) -> StandardMaterial3D:

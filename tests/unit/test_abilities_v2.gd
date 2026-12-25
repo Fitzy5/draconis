@@ -57,7 +57,7 @@ func _battle(player: Array, enemies: Array, seed_value: int = 1, arena: StringNa
 	for i in player.size():
 		var placement := BattleState.Placement.new()
 		placement.source = player[i]
-		placement.anchor = Vector2i(3 - player[i].type.size, i * 3)
+		placement.anchor = Vector2i(2 if player[i].type.size == 1 else 1, i * 3 + int(player[i].type.size == 3))
 		config.placements.append(placement)
 	config.enemies.assign(enemies)
 	config.rng = Rng.new()
@@ -213,6 +213,7 @@ func test_uses_per_battle_run_out():
 	assert_eq(_of_type(_use(battle, 2, &"ember", 3), BattleState.EVENT_ABILITY_USED)[0]["uses_left"], 0)
 	_run_to(battle, 2)
 	_refused(battle, CombatAction.ability(2, &"ember", 3), ActionResult.ERR_NO_USES_LEFT)
+	battle.stacks[3].anchor = Vector2i(7, 1) # within its range
 	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "it can still attack")
 	_use(battle, 4, &"ember", 2)
 
@@ -294,15 +295,15 @@ func test_static_pushes_an_enemy_back_on_the_timeline():
 	assert_almost_eq(battle.timeline.get_next_at(3), now + left * 12.0 / 8.0, 0.001)
 
 
-func test_fire_breath_hits_every_stack_in_the_square_friends_too():
+func test_fire_breath_hits_every_stack_in_the_area_friends_too():
 	var battle := _battle([_stack(&"dragon", 1), _stack(&"swordsman", 20)], [_stack(&"goblin", 20, ENEMY),
 		_stack(&"skeleton", 20, ENEMY), _stack(&"cave_bear", 2, ENEMY)])
-	battle.stacks[3].anchor = Vector2i(8, 6)
+	battle.stacks[3].anchor = Vector2i(9, 6)
 	battle.stacks[4].anchor = Vector2i(9, 7)
-	battle.stacks[5].anchor = Vector2i(12, 7) # outside: the square is (8..10, 6..8)
-	battle.stacks[6].anchor = Vector2i(10, 8) # one corner inside
+	battle.stacks[5].anchor = Vector2i(11, 7) # 2 tiles from the centre
+	battle.stacks[6].anchor = Vector2i(10, 8) # one tile inside
 	_run_to(battle, 2)
-	battle.stacks[2].anchor = Vector2i(0, 0)
+	battle.stacks[2].anchor = Vector2i(1, 1)
 	var events := _use(battle, 2, &"fire_breath", NO_TARGET, Vector2i(9, 7))
 	assert_eq([events[0]["target_id"], events[0]["target_tile"], events[0]["amount"]], [NO_TARGET, Vector2i(9, 7), 15])
 	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),

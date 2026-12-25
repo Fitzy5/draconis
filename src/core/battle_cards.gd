@@ -23,8 +23,8 @@ extends RefCounted
 ## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
 ## first (new values, also when they are weaker, and the longer duration) instead of adding up [PLACEHOLDER].
 ## Targets: ally / enemy = one living stack; all_allies / all_enemies = every living stack of that side; none;
-## area = every living stack whose footprint touches the square of area_size
-## tiles centred on the chosen tile, both sides alike. The square may hang over the grid's edge, not its centre.
+## area = every living stack whose footprint touches the area: the chosen tile and everything around it that makes it
+## area_size tiles wide (3 = the 6 tiles around it), both sides alike. It may hang over the grid's edge, not its centre.
 
 const NO_TARGET := -1 ## Target id to pass when the definition is not aimed at one unit.
 const NO_TILE := Vector2i(-1, -1) ## Tile to pass when the definition is not aimed at a tile.
@@ -144,15 +144,26 @@ static func damage_by_unit(battle: BattleState, definition: EffectData, power: i
 	return result
 
 
-## Unit ids touched by an area card centred on `centre` (every living stack whose footprint touches the square),
+## How many tiles from its centre an area of this width reaches: 1 for 3, 2 for 5.
+static func area_reach(area_size: int) -> int:
+	@warning_ignore("integer_division")
+	return area_size / 2
+
+
+## The tiles of an area on the grid, its centre first.
+static func area_tiles(battle: BattleState, centre: Vector2i, area_size: int) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = [centre]
+	tiles.append_array(battle.grid.tiles_around(centre, 1, area_reach(area_size)))
+	return tiles
+
+
+## Unit ids touched by an area card centred on `centre` (every living stack whose footprint touches it),
 ## ascending.
 static func area_targets(battle: BattleState, centre: Vector2i, area_size: int) -> Array[int]:
 	var result: Array[int] = []
-	@warning_ignore("integer_division")
-	var square := Rect2i(centre - Vector2i.ONE * (area_size / 2), Vector2i.ONE * area_size)
 	for side: StringName in Ids.SIDES:
 		for stack: StackState in battle.get_stacks_on_side(side):
-			if square.intersects(Rect2i(stack.anchor, Vector2i.ONE * stack.type.size)):
+			if battle.grid.footprint_distance(centre, 1, stack.anchor, stack.type.size) <= area_reach(area_size):
 				result.append(stack.unit_id)
 	result.sort()
 	return result

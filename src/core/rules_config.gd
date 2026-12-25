@@ -125,7 +125,6 @@ extends Resource
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
-@export var long_range_multiplier: float = 0.0 ## Damage multiplier for a shot beyond the shooter's RNG.
 @export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
 
 @export_group("Power rating (phase 2)")
@@ -220,7 +219,7 @@ func validate() -> PackedStringArray:
 	for field in ["crit_chance"]:
 		_check_probability(problems, field)
 	for field in ["crit_multiplier", "defend_multiplier", "timeline_scale", "cycle_cap_time", "stack_atk_weight", "stack_mod_min",
-			"stack_mod_max", "long_range_multiplier", "shooter_adjacent_multiplier"]:
+			"stack_mod_max", "shooter_adjacent_multiplier"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",

@@ -52,7 +52,8 @@ func test_champion_and_commander_have_their_own_rows() -> void:
 func test_ranged_units_list_range_and_shots() -> void:
 	var bowman := _find(&"bowman")
 	assert_eq(_value(bowman, "Shots").value, "%d of %d" % [bowman.type.shots, bowman.type.shots])
-	assert_not_null(_value(bowman, "Range"))
+	assert_eq(_value(bowman, "Range").value, str(bowman.type.attack_range))
+	assert_eq(_value(_find(&"swordsman"), "Range").value, "1")
 	assert_null(_value(_find(&"swordsman"), "Shots"))
 
 
@@ -83,6 +84,7 @@ func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:
 
 func test_split_says_what_it_does_until_it_is_used() -> void:
 	var wolves := _find(&"wolf")
+	wolves.anchor = Vector2i(10, 6) # room for the second half
 	assert_eq(_value(wolves, "Traits").value, "Split")
 	assert_eq(_value(wolves, "Split").value, "when hit, 2 stacks of 66%")
 	_state.deal_damage(wolves, 1)

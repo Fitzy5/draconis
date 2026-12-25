@@ -770,20 +770,20 @@ func _storm(fields: Dictionary = {}) -> CardData:
 	return _bolt(all)
 
 
-func test_an_area_hits_every_stack_touching_the_square():
+func test_an_area_hits_every_stack_touching_it():
 	var battle := _battle([_storm()])
-	# Square centred on (8, 6): x 7..9, y 5..7.
-	battle.stacks[COMMANDER].anchor = Vector2i(5, 4) # 2x2: covers up to (6, 5), one column short
-	battle.stacks[2].anchor = Vector2i(9, 7) # a corner of the square, own side
-	battle.stacks[3].anchor = Vector2i(10, 8) # touches only the outside corner
+	# The area is (8, 6) and the 6 tiles around it: (7..8, 5), (7..9, 6) and (7..8, 7).
+	battle.stacks[COMMANDER].anchor = Vector2i(5, 6) # size 2: covers up to (6, 6), one column short
+	battle.stacks[2].anchor = Vector2i(8, 7) # own side
+	battle.stacks[3].anchor = Vector2i(9, 7) # 2 tiles from the centre
 	battle.stacks[4].anchor = Vector2i(8, 6)
 	battle.stacks[5].anchor = Vector2i(7, 5)
 	battle.stacks[6].anchor = Vector2i(8, 4)
 	var targets: Array[int] = [2, 4, 5]
 	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets)
-	battle.stacks[COMMANDER].anchor = Vector2i(6, 4)
+	battle.stacks[COMMANDER].anchor = Vector2i(6, 6)
 	targets = [1, 2, 4, 5]
-	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets, "one tile of the 2x2 rider is enough")
+	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets, "one tile of the rider is enough")
 	var events := _play(battle, 1, NO_TARGET, Vector2i(8, 6))
 	assert_eq([events[0]["target_id"], events[0]["target_tile"]], [NO_TARGET, Vector2i(8, 6)])
 	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
@@ -807,7 +807,7 @@ func test_area_targets_match_a_tile_by_tile_count():
 		var expected: Array[int] = []
 		for id: int in battle.stacks:
 			for tile in battle.grid.footprint_tiles(battle.stacks[id].anchor, battle.stacks[id].type.size):
-				if maxi(absi(tile.x - centre.x), absi(tile.y - centre.y)) <= area / 2 and not expected.has(id):
+				if battle.grid.distance(tile, centre) <= area / 2 and not expected.has(id):
 					expected.append(id)
 		assert_eq(BattleCards.area_targets(battle, centre, area), expected)
 
