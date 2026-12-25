@@ -27,6 +27,9 @@ If the game fails after a `git pull` with errors like `Could not find type "Stac
 is out of date. Open the project in the editor once so it rescans (or run
 `godot --headless --path . --import`), then run again. Deleting `.godot` also works.
 
+The project uses Direct3D 12 on Windows (`rendering_device/driver.windows` in `project.godot`). With Vulkan,
+AMD's driver (`amdvlk64.dll`) crashed the editor on an RX 5700 as soon as the project opened, so do not switch it back.
+
 ## Checks
 
 ```
