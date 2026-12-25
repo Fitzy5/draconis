@@ -355,6 +355,10 @@ card_played or ability_used → status_added / healed / damaged ... (every targe
 - Stall is no status: its marker starts at `card_played` on the target and goes at that unit's next `turn_started`.
 - A multi-strike attack is one `attacked` per target, one after the other.
 
+Over the dark filter (M27-T3): `WorldFilter.draw_over(mesh)` keeps a mark on the ground sharp and under the units,
+`outline_unit(model, is_enemy)` outlines a finished model in its side's color, `set_active()` doubles the outline of the
+unit whose turn it is, and `show_only_with_filter(node)` hides a node while the filter is off.
+
 How the queue works, for the tasks that add looks:
 
 - `BattleView` sends every event to `BattlePlayback.add`. Each becomes a `Step` (walk, strike, shot, retaliation, cast,

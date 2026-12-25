@@ -137,6 +137,7 @@ func show_state(new_state: OverworldState) -> void:
 	_rider = ModelLibrary.unit(&"commander")
 	_rider.scale = Vector3.ONE * GROUP_UNIT_SCALE
 	_party_marker.add_child(_rider)
+	WorldFilter.outline_unit(_rider, false) # the path preview starts here and must not cover it
 	_party_marker.add_child(PrimitiveModels.base_ring(PrimitiveModels.PLAYER_BLUE, 0.48))
 	_party_marker.position = _stand_at(state.party_pos)
 	_last_marker_pos = _party_marker.position
@@ -479,6 +480,7 @@ func show_preview(preview: Dictionary) -> void:
 	torus.outer_radius = 0.34
 	torus.material = _preview_material(color)
 	ring.mesh = torus
+	WorldFilter.draw_over(ring)
 	_preview_root.add_child(ring)
 	ring.position = _stand_at(end) + Vector3(0.0, 0.06, 0.0)
 	var label := Label3D.new()
@@ -570,6 +572,7 @@ func _draw_line(path: PackedVector2Array, color: Color, line_name: String) -> vo
 		mesh.material = material
 		var piece := MeshInstance3D.new()
 		piece.mesh = mesh
+		WorldFilter.draw_over(piece)
 		line.add_child(piece)
 		piece.transform = Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5)
 
