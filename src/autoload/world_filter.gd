@@ -10,7 +10,7 @@ extends Node
 signal changed
 
 const PRESET_DIR := "res://data/visuals/screen_looks"
-const DEFAULT_PRESET := &"wet_ink" ## The look of a new install. Change it here when camilo picks another.
+const DEFAULT_PRESET := &"clear_paint" ## The look of a new install, picked by camilo. Change it here for another.
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
