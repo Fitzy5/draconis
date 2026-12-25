@@ -3,6 +3,8 @@ extends Node
 ## numbers the player can change (LookPanel; L switches it on and off). Kept in `user://settings.cfg` between runs.
 ## It draws on a layer under every menu and HUD, so those stay sharp. Texts standing in the 3D world (Label3D: health,
 ## names, costs) are drawn by a second camera on top of the filter, so they stay readable too.
+## The same way it draws the marks on the ground given to draw_over() (grid, reach, targets, path) and an outline around
+## every unit given to outline_unit(), in the color of its side (field_marks.gdshader). Units cover the marks.
 ## Only a show: it changes no rule and no result.
 
 signal changed
@@ -12,17 +14,28 @@ const DEFAULT_PRESET := &"wet_ink" ## The look of a new install. Change it here 
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
+const MARKS_SHADER := preload("res://src/scenes/common/field_marks.gdshader")
 const UNDER_THE_HUD := -1 ## Canvas layer: over the 3D view, under the main menu (0) and the HUDs (1).
 const TEXT_LAYER := 1 << 19 ## Visual layer of the 3D texts while they are drawn on top.
+const MARKS_LAYER := 1 << 18 ## Visual layer of the marks on the ground.
+const SILHOUETTE_LAYER := 1 << 17 ## Visual layer of the flat copies of the units that the outlines are made from.
+const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the scene's camera leaves out.
 const WORLD_LAYER := 1
+const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
+const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
+## Look [PLACEHOLDER]: brighter than the sides' own colors, to stand out on dark ground.
+const PLAYER_OUTLINE := Color(0.36, 0.68, 1.0)
+const ENEMY_OUTLINE := Color(1.0, 0.27, 0.2)
+const ACTIVE_OUTLINE := Color(1.0, 0.93, 0.6)
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
 var enabled := true ## On in a new install; a player who switched it off keeps it off.
 
 var _filter := ColorRect.new()
-var _texts := SubViewport.new()
-var _text_camera := Camera3D.new()
+var _marks := ColorRect.new()
+var _overlays: Array[SubViewport] = [] ## Silhouettes, marks and texts: each has one camera, a copy of the scene's.
+var _last_number := 0
 var _layer := CanvasLayer.new()
 var _labels: Array[Label3D] = []
 var _camera: Camera3D ## The scene's camera that currently leaves the texts out.
@@ -62,6 +75,47 @@ func use_preset(preset: ScreenLook) -> void:
 	set_enabled(true)
 
 
+## Draws a mesh lying on the ground over the filter, and under the units.
+func draw_over(mesh: MeshInstance3D) -> void:
+	mesh.layers = MARKS_LAYER
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## A mark that would be in the way in the clear picture: hidden while the filter is off.
+func show_only_with_filter(node: Node3D) -> void:
+	node.add_to_group(ONLY_WITH_FILTER)
+	node.visible = _camera != null
+
+
+## Gives a unit's model an outline over the filter. Call it when the model is complete and in the tree. The result is
+## for set_active().
+func outline_unit(model: Node3D, is_enemy: bool) -> StandardMaterial3D:
+	_last_number = _last_number % UNIT_NUMBERS + 1
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = Color8(_last_number * 4, 255 if is_enemy else 0, 0)
+	for source: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var copy := MeshInstance3D.new()
+		copy.name = "Silhouette"
+		copy.mesh = source.mesh
+		copy.material_override = material
+		copy.layers = SILHOUETTE_LAYER
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		source.add_child(copy)
+		var skeleton := source.get_node_or_null(source.skeleton) as Skeleton3D
+		if source.skin != null and skeleton != null:
+			copy.skin = source.skin
+			copy.skeleton = copy.get_path_to(skeleton)
+		show_only_with_filter(copy)
+	return material
+
+
+## The unit whose turn it is has a second, pale outline around the first.
+func set_active(outline: StandardMaterial3D, active: bool) -> void:
+	outline.albedo_color.b = 1.0 if active else 0.0
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_L:
@@ -73,20 +127,26 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d() if enabled else null
 	if camera != _camera:
 		if is_instance_valid(_camera):
-			_camera.cull_mask |= TEXT_LAYER
+			_camera.cull_mask |= OVER_LAYERS
 		_camera = camera
 		if _camera != null:
-			_camera.cull_mask &= ~TEXT_LAYER
+			_camera.cull_mask &= ~OVER_LAYERS
+		get_tree().set_group(ONLY_WITH_FILTER, &"visible", _camera != null)
+		for overlay in _overlays:
+			overlay.render_target_update_mode = \
+					SubViewport.UPDATE_ALWAYS if _camera != null else SubViewport.UPDATE_DISABLED
 	_layer.visible = _camera != null
-	_texts.render_target_update_mode = \
-			SubViewport.UPDATE_ALWAYS if _camera != null else SubViewport.UPDATE_DISABLED
 	if _camera == null:
 		return
-	_texts.size = Vector2i(get_viewport().get_visible_rect().size)
-	_text_camera.global_transform = _camera.global_transform
-	_text_camera.fov = _camera.fov
-	_text_camera.near = _camera.near
-	_text_camera.far = _camera.far
+	for overlay in _overlays:
+		overlay.size = Vector2i(get_viewport().get_visible_rect().size)
+		var copy := overlay.get_camera_3d()
+		copy.global_transform = _camera.global_transform
+		copy.fov = _camera.fov
+		copy.near = _camera.near
+		copy.far = _camera.far
+		copy.h_offset = _camera.h_offset
+		copy.v_offset = _camera.v_offset
 	for label in _labels:
 		label.layers = TEXT_LAYER if _is_in_sight(label) else WORLD_LAYER
 
@@ -108,24 +168,19 @@ func _on_node_added(node: Node) -> void:
 func _build() -> void:
 	_layer.layer = UNDER_THE_HUD
 	add_child(_layer)
-	var material := ShaderMaterial.new()
-	material.shader = SHADER
-	_filter.material = material
-	_filter.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_filter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(_filter)
+	_add_shader_rect(_filter, SHADER)
+	_add_shader_rect(_marks, MARKS_SHADER)
+	var marks_material := _marks.material as ShaderMaterial
+	marks_material.set_shader_parameter(&"silhouettes", _add_overlay(SILHOUETTE_LAYER).get_texture())
+	var marks := _add_overlay(MARKS_LAYER)
+	marks.msaa_3d = Viewport.MSAA_4X # thin grid lines
+	marks_material.set_shader_parameter(&"marks", marks.get_texture())
+	marks_material.set_shader_parameter(&"player_color", PLAYER_OUTLINE)
+	marks_material.set_shader_parameter(&"enemy_color", ENEMY_OUTLINE)
+	marks_material.set_shader_parameter(&"active_color", ACTIVE_OUTLINE)
 
-	_texts.transparent_bg = true
-	_texts.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_texts)
-	_text_camera.cull_mask = TEXT_LAYER
-	var environment := Environment.new() # its own, or it would draw the scene's sky and fog
-	environment.background_mode = Environment.BG_CLEAR_COLOR
-	_text_camera.environment = environment
-	_texts.add_child(_text_camera)
-	_text_camera.make_current()
 	var texts_shown := TextureRect.new()
-	texts_shown.texture = _texts.get_texture()
+	texts_shown.texture = _add_overlay(TEXT_LAYER).get_texture()
 	texts_shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texts_shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(texts_shown)
@@ -136,9 +191,36 @@ func _build() -> void:
 	add_child(_save_timer)
 
 
+func _add_shader_rect(rect: ColorRect, shader: Shader) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	rect.material = material
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(rect)
+
+
+## A see-through picture of one visual layer of the world.
+func _add_overlay(visual_layer: int) -> SubViewport:
+	var overlay := SubViewport.new()
+	overlay.transparent_bg = true
+	overlay.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(overlay)
+	var camera := Camera3D.new()
+	camera.cull_mask = visual_layer
+	var environment := Environment.new() # its own, or it would draw the scene's sky and fog
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	camera.environment = environment
+	overlay.add_child(camera)
+	camera.make_current()
+	_overlays.append(overlay)
+	return overlay
+
+
 func _apply() -> void:
 	for value in ScreenLook.VALUES:
 		(_filter.material as ShaderMaterial).set_shader_parameter(value, look.get(value))
+	(_marks.material as ShaderMaterial).set_shader_parameter(&"pixel_size", look.pixel_size)
 
 
 func _keep() -> void:

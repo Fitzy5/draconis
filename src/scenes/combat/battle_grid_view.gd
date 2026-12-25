@@ -39,6 +39,9 @@ const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
+const GRID_COLOR := Color(0.85, 0.88, 0.8, 0.4) ## The grid over the dark filter; the arena draws its own under it.
+const GRID_WIDTH := 0.07
+const BLOCKED_COLOR := Color(0.02, 0.02, 0.03, 0.7) ## A tile nobody can enter, over the dark filter.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
@@ -110,6 +113,15 @@ var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 		named = value
 		_show_names()
 
+## The unit whose turn it is, or NO_UNIT: its outline is doubled.
+var active_unit := NO_UNIT:
+	set(value):
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], false)
+		active_unit = value
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], true)
+
 var _arena_key: Array = []
 var _units_root: Node3D
 var _highlights_root: Node3D
@@ -120,6 +132,7 @@ var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or sh
 var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
 var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
+var _outlines: Dictionary[int, StandardMaterial3D] = {} ## Unit id -> its outline (WorldFilter.outline_unit).
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
@@ -182,6 +195,8 @@ func build(new_state: BattleState) -> void:
 	_turns.clear()
 	_projectiles.clear()
 	_statuses.clear()
+	_outlines.clear()
+	active_unit = NO_UNIT
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
 	_effects_root = _add_root("Effects")
@@ -933,7 +948,8 @@ func _turn(unit_id: int, yaw: float, delay := 0.0) -> void:
 func _flash(unit_id: int, on: bool) -> void:
 	var material: StandardMaterial3D = _flat_material(FLASH_COLOR) if on else null
 	for mesh in get_model(unit_id).find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).material_overlay = material
+		if (mesh as MeshInstance3D).layers != WorldFilter.SILHOUETTE_LAYER:
+			(mesh as MeshInstance3D).material_overlay = material
 
 
 func _puff(at: Vector3, seconds: float) -> void:
@@ -1087,6 +1103,7 @@ func _add_highlight(node_name: String, at: Vector3, width: float, color: Color, 
 		_highlight_materials[color] = _flat_material(color)
 	node.material_override = _highlight_materials[color]
 	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT * 0.5 + 0.02 + lift, 0.0)
+	WorldFilter.draw_over(node)
 	_highlights_root.add_child(node)
 
 
@@ -1128,6 +1145,36 @@ func _build_arena() -> void:
 	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
 	add_child(arena)
 	arena.build(state.grid.width, state.grid.height, TILE, blocked)
+	_add_grid_over_filter(blocked)
+
+
+## The arena's thin dark lines and its rocks are lost under the filter, so pale lines and black tiles are drawn over it.
+func _add_grid_over_filter(blocked: Array[Vector2i]) -> void:
+	var material := _flat_material(GRID_COLOR)
+	var grid := Node3D.new()
+	grid.name = "GridOverFilter"
+	arena.add_child(grid)
+	var width := state.grid.width * TILE
+	var depth := state.grid.height * TILE
+	for x in state.grid.width + 1:
+		_add_ground_mark(grid, Vector2(x * TILE, depth * 0.5), Vector2(GRID_WIDTH, depth), material)
+	for y in state.grid.height + 1:
+		_add_ground_mark(grid, Vector2(width * 0.5, y * TILE), Vector2(width, GRID_WIDTH), material)
+	var black := _flat_material(BLOCKED_COLOR)
+	for tile in blocked:
+		_add_ground_mark(grid, (Vector2(tile) + Vector2.ONE * 0.5) * TILE, Vector2.ONE * (TILE - GRID_WIDTH), black)
+	WorldFilter.show_only_with_filter(grid)
+
+
+func _add_ground_mark(grid: Node3D, at: Vector2, size: Vector2, material: Material) -> void:
+	var mark := MeshInstance3D.new()
+	var mesh := PlaneMesh.new()
+	mesh.size = size
+	mark.mesh = mesh
+	mark.material_override = material
+	mark.position = Vector3(at.x, 0.008, at.y)
+	WorldFilter.draw_over(mark)
+	grid.add_child(mark)
 
 
 func _build_units() -> void:
@@ -1156,6 +1203,7 @@ func _add_unit_node(unit_id: int) -> void:
 	plate.mesh = plate_mesh
 	plate.material_override = _flat_material(Color(color, 0.4))
 	plate.position = Vector3(0.0, 0.011, 0.0)
+	WorldFilter.draw_over(plate)
 	visual.add_child(plate)
 
 	var body := Node3D.new()
@@ -1197,6 +1245,7 @@ func _add_unit_node(unit_id: int) -> void:
 
 	_units_root.add_child(node)
 	unit_nodes[unit_id] = node
+	_outlines[unit_id] = WorldFilter.outline_unit(model, stack.side == Ids.SIDE_ENEMY)
 
 
 func _unit_color(stack: StackState) -> Color:
