@@ -23,8 +23,8 @@
   "chest": {"cell": [10, 7], "card": "haste"},
   "shortcut": {"cell": [6, 8]},
   "encounters": [
-    {"id": "high_wolves", "cell": [10, 2], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 43}, "radius": 1.6, "round": [[16, 2]]},
-    {"id": "den_bears", "cell": [15, 8], "enemies": ["cave_bear", "wolf"], "army": {"cave_bear": 7, "wolf": 25}, "radius": 1.6, "round": [[18, 8]]}
+    {"id": "high_wolves", "cell": [10, 2], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 47}, "radius": 1.6, "round": [[16, 2]]},
+    {"id": "den_bears", "cell": [15, 8], "enemies": ["cave_bear", "wolf"], "army": {"cave_bear": 8, "wolf": 28}, "radius": 1.6, "round": [[18, 8]]}
   ],
   "rows": [
     "#####################",

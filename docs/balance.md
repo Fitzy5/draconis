@@ -4,6 +4,22 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Bigger enemy armies (2026-12-25)
+
+After the hexes and the enemy commanders 75% of the runs with seeds 1 to 60 won. camilo asked for bigger enemy armies across the board:
+every group, guard, encounter and place, and Veyra, now has 10% more creatures. Commanders, hydras and dragons stay as
+many as they were. (L2 has one Skirmisher more than that, to stay harder than L1.)
+
+| Armies | Runs | Won | Reached Veyra |
+|---|---|---|---|
+| as before | 60 | 75% | 83% |
+| **+10%** | 60 | **55%** (forest 53%, marsh 57%) | 72%, on day 44.0 |
+| +15% | 30 | 33% | 43% |
+| +25% | 30 | 17% | 27% |
+| +40% | 30 | 10% | 13% |
+
+Small steps matter: losses carry over, so all fights together weigh much more than each one. The tables below show the armies before this.
+
 ## Hexes and range (2026-12-25)
 
 Battles moved to hexes and a shot no longer goes beyond the range of the unit (it used to do half damage there). Seeds 1 to

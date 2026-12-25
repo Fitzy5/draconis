@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ScreenLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/screen_look.gd" id="1_look"]
+[ext_resource type="Resource" path="res://data/visuals/map_softening_wet_ink.tres" id="2_soft"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"clear_paint"
+display_name = "Clear paint"
+order = 0
+pixel_size = 1.0
+smear = 15.0
+darkness = 0.0
+colors = 10.0
+map_softening = ExtResource("2_soft")

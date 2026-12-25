@@ -10,6 +10,6 @@ text = "Poachers have netted a griffin and are climbing up to its eggs. The new 
 closing_text = "The griffin looks at Leo for a long time. Then it leaves something shiny at his feet."
 stars = 3
 army = Dictionary[StringName, int]({
-&"skirmisher": 36,
-&"bowman": 45
+&"skirmisher": 40,
+&"bowman": 50
 })

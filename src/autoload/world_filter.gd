@@ -10,7 +10,7 @@ extends Node
 signal changed
 
 const PRESET_DIR := "res://data/visuals/screen_looks"
-const DEFAULT_PRESET := &"wet_ink" ## The look of a new install. Change it here when camilo picks another.
+const DEFAULT_PRESET := &"clear_paint" ## The look of a new install, picked by camilo. Change it here for another.
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
@@ -26,6 +26,7 @@ const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
 const WALLS_MASK := 1 ## Collision layer of what can hide a figure.
 const CHEST_HEIGHT := 1.0 ## Where a figure is looked at to know whether a wall hides it.
+const THING_GREEN := 77 ## Green of the silhouette of a thing (lever, chest): smeared like the rest of the scene.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
 
 var presets: Array[ScreenLook] = []
@@ -91,13 +92,13 @@ func show_only_with_filter(node: Node3D) -> void:
 
 
 ## Gives a unit's model an outline over the filter. Call it when the model is complete and in the tree. The result is
-## for set_active().
-func outline_unit(model: Node3D, is_enemy: bool) -> StandardMaterial3D:
+## for set_active(). A character is also smeared less than the scene (ScreenLook.character_smear); a thing is not.
+func outline_unit(model: Node3D, is_enemy: bool, is_character := true) -> StandardMaterial3D:
 	_last_number = _last_number % UNIT_NUMBERS + 1
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = Color8(_last_number * 4, 255 if is_enemy else 0, 0)
+	material.albedo_color = Color8(_last_number * 4, 255 if is_enemy else (0 if is_character else THING_GREEN), 0)
 	for source: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var copy := MeshInstance3D.new()
 		copy.name = "Silhouette"
@@ -193,7 +194,9 @@ func _build() -> void:
 	_add_shader_rect(_filter, SHADER)
 	_add_shader_rect(_marks, MARKS_SHADER)
 	var marks_material := _marks.material as ShaderMaterial
-	marks_material.set_shader_parameter(&"silhouettes", _add_overlay(SILHOUETTE_LAYER).get_texture())
+	var silhouettes := _add_overlay(SILHOUETTE_LAYER).get_texture()
+	marks_material.set_shader_parameter(&"silhouettes", silhouettes)
+	(_filter.material as ShaderMaterial).set_shader_parameter(&"silhouettes", silhouettes)
 	var marks := _add_overlay(MARKS_LAYER)
 	marks.msaa_3d = Viewport.MSAA_4X # thin grid lines
 	marks_material.set_shader_parameter(&"marks", marks.get_texture())
@@ -242,6 +245,7 @@ func _add_overlay(visual_layer: int) -> SubViewport:
 func _apply() -> void:
 	for value in ScreenLook.VALUES:
 		(_filter.material as ShaderMaterial).set_shader_parameter(value, _shown_value(value))
+	(_filter.material as ShaderMaterial).set_shader_parameter(&"character_smear", look.character_smear)
 	(_marks.material as ShaderMaterial).set_shader_parameter(&"pixel_size", _shown_value(&"pixel_size"))
 
 

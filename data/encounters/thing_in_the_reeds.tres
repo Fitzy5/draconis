@@ -11,5 +11,5 @@ closing_text = "The cook makes soup of it. Everybody feels different afterwards.
 stars = 3
 army = Dictionary[StringName, int]({
 &"hydra": 1,
-&"goblin": 92
+&"goblin": 101
 })
