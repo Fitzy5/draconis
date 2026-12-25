@@ -8,6 +8,7 @@ extends Node
 signal changed
 
 const PRESET_DIR := "res://data/visuals/screen_looks"
+const DEFAULT_PRESET := &"wet_ink" ## The look of a new install. Change it here when camilo picks another.
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
@@ -17,7 +18,7 @@ const WORLD_LAYER := 1
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
-var enabled := false
+var enabled := true ## On in a new install; a player who switched it off keeps it off.
 
 var _filter := ColorRect.new()
 var _texts := SubViewport.new()
@@ -36,8 +37,9 @@ func _ready() -> void:
 		if preset != null:
 			presets.append(preset)
 	presets.sort_custom(func(a: ScreenLook, b: ScreenLook) -> bool: return a.order < b.order)
-	if not presets.is_empty():
-		look.copy_values(presets[0])
+	for preset in presets:
+		if preset.id == DEFAULT_PRESET:
+			look.copy_values(preset)
 	_build()
 	_load_settings()
 	get_tree().node_added.connect(_on_node_added)
@@ -150,12 +152,12 @@ func _exit_tree() -> void:
 		_save_settings()
 
 
-## A missing file, or a value of the wrong kind, leaves the first preset.
+## A missing file, or a value of the wrong kind, leaves the look of a new install.
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if not FileAccess.file_exists(SETTINGS_PATH) or config.load(SETTINGS_PATH) != OK:
 		return
-	enabled = config.get_value(SECTION, "enabled", false) == true
+	enabled = config.get_value(SECTION, "enabled", true) == true
 	for value in ScreenLook.VALUES:
 		var number: Variant = config.get_value(SECTION, value, look.get(value))
 		if number is float or number is int:
