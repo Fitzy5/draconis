@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"spreading_fire"
+display_name = "Spreading Fire"
+description = "Enemies right next to its target take {amount}% of the damage too."
+effect = &"splash"
+amount = 25

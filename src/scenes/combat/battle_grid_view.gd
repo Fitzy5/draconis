@@ -695,8 +695,8 @@ func play_heal(unit_id: int, seconds: float) -> Tween:
 
 
 ## A creature count lost (negative) or brought back, over the unit; one brought back also pops its badge.
-func show_creatures(unit_id: int, change: int) -> void:
-	show_floating_text(unit_id, "+%d back" % change if change > 0 else "%d lost" % -change,
+func show_creatures(unit_id: int, change: int, are_new := false) -> void:
+	show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change if change > 0 else "%d lost" % -change,
 		HEAL_COLOR if change > 0 else BADGE_COLOR, CREATURES_FONT_SIZE, CREATURES_LIFT)
 	if change > 0:
 		_pop_badge(unit_id)

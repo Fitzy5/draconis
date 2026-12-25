@@ -12,6 +12,7 @@ const CHIP_PORTRAIT_SIZE := Vector2(32, 32)
 static func create(definition: UnitTypeData, detail: String, detail_node := "Detail",
 		name_width := 0.0) -> UnitFace:
 	var face := UnitFace.new()
+	face.tooltip_text = UnitSheet.tooltip(definition, definition.display_name)
 	face.add_theme_constant_override("separation", 8)
 	face.add_child(_portrait(definition, PORTRAIT_SIZE))
 	var lines := VBoxContainer.new()
@@ -29,12 +30,12 @@ static func create(definition: UnitTypeData, detail: String, detail_node := "Det
 	return face
 
 
-## Portrait and count of one stack; the name is in the tooltip.
+## Portrait and count of one stack; the name and the special trait are in the tooltip.
 static func chip(stack: StackState) -> PanelContainer:
 	var box := PanelContainer.new()
 	box.name = "Stack_%s" % stack.type.id
 	box.theme_type_variation = &"PanelRow"
-	box.tooltip_text = stack.type.display_name
+	box.tooltip_text = UnitSheet.tooltip(stack.type, stack.type.display_name)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(row)

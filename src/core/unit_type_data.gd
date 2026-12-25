@@ -32,6 +32,7 @@ const MAX_TIER := 5
 
 @export_group("Traits and abilities")
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
+@export var special: TraitData = null ## The special trait of this unit (4h). Every unit in data/units has one.
 ## Damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak. Types not listed are 1.0.
 @export var resistances: Dictionary[StringName, float] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
@@ -118,6 +119,9 @@ func validate() -> PackedStringArray:
 			problems.append("resistances: unknown damage type '%s'" % damage_type_id)
 		elif resistances[damage_type_id] <= 0.0:
 			problems.append("resistances: %s must be above 0 (got %s)" % [damage_type_id, resistances[damage_type_id]])
+	if special != null:
+		for problem in special.validate():
+			problems.append("special: %s: %s" % [special.id, problem])
 	var seen_abilities: Dictionary[StringName, bool] = {}
 	for ability: AbilityData in abilities:
 		if ability == null:

@@ -4,6 +4,7 @@ extends RefCounted
 ## and debuffs). It only reads the BattleState; the scenes draw what it returns.
 
 const HP_SHORT := "%d/%d HP"
+const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
 
 
 ## One active buff or debuff.
@@ -61,6 +62,26 @@ static func use_reason(battle: BattleState, kind: StringName) -> String:
 	return "Already done this turn"
 
 
+## "Shield Line: Friends right next to it get +2 DEF.", empty for a unit without a special trait.
+static func special_line(type: UnitTypeData) -> String:
+	return "" if type.special == null else "%s: %s" % [type.special.display_name, type.special.get_text()]
+
+
+## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
+static func tooltip(type: UnitTypeData, first_line: String) -> String:
+	return first_line if type.special == null else "%s\n%s" % [first_line, _wrap(special_line(type))]
+
+
+## Tooltips do not wrap by themselves.
+static func _wrap(text: String) -> String:
+	var lines: PackedStringArray = [""]
+	for word in text.split(" "):
+		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= TOOLTIP_WIDTH:
+			lines.append("")
+		lines[-1] += word if lines[-1].is_empty() else " " + word
+	return "\n".join(lines)
+
+
 static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	var result: Array[Row] = []
 	var type := stack.type
@@ -108,6 +129,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	return result
 
 
+## Statuses, then the auras that reach the unit.
 static func effects(stack: StackState) -> Array[EffectLine]:
 	var result: Array[EffectLine] = []
 	for effect: StatusEffects.Effect in stack.statuses.get_effects():
@@ -132,6 +154,14 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
 			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+		result.append(line)
+	for source: StringName in stack.auras:
+		var special := stack.auras[source]
+		var line := EffectLine.new()
+		line.text = "%s %+d" % [_short(special.stat), special.amount]
+		line.is_buff = special.amount > 0
+		line.brief = special.display_name
+		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result
 

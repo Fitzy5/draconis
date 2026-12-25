@@ -141,9 +141,11 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 	var stack := view.user
 	var shoots := stack.can_shoot()
 	var sweeps := not shoots and stack.type.has_trait(Ids.TRAIT_MULTI_STRIKE)
+	var charges := TraitRules.has(stack, Ids.SPECIAL_CHARGE)
 	var best: Attack = null
 	var best_key: Array = []
 	for place: Vector2i in places:
+		var walked := places[place] + view.battle.get_tiles_walked() if charges else 0
 		var distances: Dictionary[int, int] = {}
 		var has_adjacent := false
 		for foe: StackState in view.foes:
@@ -158,7 +160,7 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 			var distance := distances[foe.unit_id]
 			if not Damage.can_attack_at(stack, distance):
 				continue
-			var value := view.attack_value(foe, distance, has_adjacent)
+			var value := view.attack_value(foe, distance, has_adjacent, walked)
 			sum += value
 			if target_id == -1 or value > target_value:
 				target_id = foe.unit_id
@@ -277,7 +279,7 @@ class View:
 	var place := Vector2i.ZERO ## Where the user will stand when it finishes its turn.
 	var friends: Array[StackState] = [] ## Living units on the user's side, the user included.
 	var foes: Array[StackState] = []
-	var _attack_values: Dictionary[Vector3i, float] = {}
+	var _attack_values: Dictionary[Vector4i, float] = {}
 	var _threats: Dictionary[int, float] = {}
 	var _power_per_hp: Dictionary[UnitTypeData, float] = {} ## By stat block: the player's may be raised.
 
@@ -309,17 +311,23 @@ class View:
 			_power_per_hp[stack.type] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
 		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type]
 
-	## One attack of the user on `foe` from `distance`, retaliation included.
-	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool) -> float:
-		var key := Vector3i(foe.unit_id, distance, int(enemy_adjacent))
+	## One attack of the user on `foe` from `distance` after walking this many tiles, retaliation and special traits
+	## included. `walked` only matters to a unit that charges.
+	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
+		var key := Vector4i(foe.unit_id, distance, int(enemy_adjacent), walked)
 		if not _attack_values.has(key):
-			_attack_values[key] = _work_out_attack(foe, distance, enemy_adjacent)
+			_attack_values[key] = _work_out_attack(foe, distance, enemy_adjacent, walked)
 		return _attack_values[key]
 
-	func _work_out_attack(foe: StackState, distance: int, enemy_adjacent: bool) -> float:
-		var amount := Damage.expected_stack_damage(user, foe, distance, enemy_adjacent, user.get_damage_multiplier(),
+	func _work_out_attack(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
+		var amount := Damage.expected_stack_damage(user, foe, distance, enemy_adjacent, _multiplier(user, foe, walked),
 			battle.rules)
 		var value := hp_value(foe, amount)
+		if TraitRules.has(user, Ids.SPECIAL_SPLASH):
+			for other in TraitRules.splash_targets(battle, foe):
+				value += hp_value(other, amount * user.type.special.amount / 100.0)
+		if TraitRules.has(foe, Ids.SPECIAL_THORNS) and not user.can_shoot() and amount < foe.get_total_hp():
+			value -= hp_value(user, amount * foe.type.special.amount / 100.0)
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
@@ -328,7 +336,7 @@ class View:
 	## What one hit of `attacker` on `target` takes at full strength (adjacent or in range), no retaliation.
 	## ATK and DEF can be given to ask "what if"; -1 = as they are.
 	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1) -> float:
-		var amount := Damage.expected_stack_damage(attacker, target, 1, false, attacker.get_damage_multiplier(),
+		var amount := Damage.expected_stack_damage(attacker, target, 1, false, _multiplier(attacker, target, 0),
 			battle.rules)
 		if atk >= 0 or def >= 0:
 			var real_atk := attacker.get_stat(Ids.STAT_ATK)
@@ -336,6 +344,11 @@ class View:
 			amount *= Damage.stack_attack_mod(atk if atk >= 0 else real_atk, def if def >= 0 else real_def, battle.rules) \
 				/ Damage.stack_attack_mod(real_atk, real_def, battle.rules)
 		return hp_value(target, amount)
+
+	## Damage effects and special traits together.
+	func _multiplier(attacker: StackState, target: StackState, walked: int) -> float:
+		return attacker.get_damage_multiplier() \
+			* TraitRules.hit_multiplier(battle, attacker, target, attacker.can_shoot(), walked)
 
 	## The best hit a unit has on any living enemy of its own: what one of its turns is worth.
 	func threat(stack: StackState) -> float:

@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/ever_watchful.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -19,6 +20,7 @@ shots = 0
 size = 2
 damage_type = &"physical"
 mag = 0
+special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
 tier = 3
 gold_cost = 300

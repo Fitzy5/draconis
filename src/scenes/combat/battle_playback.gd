@@ -22,6 +22,10 @@ const HARMLESS: Array[StringName] = [
 	BattleState.EVENT_TIMELINE_CHANGED, BattleState.EVENT_STATUS_ADDED, BattleState.EVENT_STATUS_REMOVED,
 	BattleState.EVENT_NEXT_HAND_RAISED,
 ]
+## The lasting look of what a special trait does to a stat: the one of a card that lowers the same thing.
+const LOOK_OF_TRAIT_STATUS: Dictionary[StringName, StringName] = {
+	Ids.STAT_DEF: &"sunder", Ids.STAT_INI: &"slow", Ids.STAT_MOV: &"slow",
+}
 const KIND_OF_EVENT: Dictionary[StringName, StringName] = {
 	BattleState.EVENT_MOVED: BattleTiming.WALK,
 	BattleState.EVENT_ATTACKED: BattleTiming.STRIKE, # SHOT when it was one
@@ -253,6 +257,8 @@ func _mark_delayed(event: Dictionary) -> void:
 ## Puts the numbers and places an event leaves behind on the field.
 func _show_result(kind: StringName, event: Dictionary) -> void:
 	match event["type"]:
+		BattleState.EVENT_TRAIT_USED:
+			_look_id = LOOK_OF_TRAIT_STATUS.get(state.stacks[event["unit_id"]].type.special.stat, &"")
 		BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_ABILITY_USED:
 			_look_id = event.get("card_id", event.get("ability_id", &""))
 		BattleState.EVENT_DEFENDED:
@@ -300,6 +306,9 @@ func _sound_status_end(unit_id: int) -> void:
 func _show_number(kind: StringName, event: Dictionary) -> void:
 	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
 		field.show_creatures(event["unit_id"], -event["killed"])
+	if event["type"] == BattleState.EVENT_TRAIT_USED:
+		field.show_floating_text(event["unit_id"], state.stacks[event["unit_id"]].type.special.display_name,
+			BattleGridView.BADGE_COLOR, BattleGridView.CREATURES_FONT_SIZE, 1.2)
 	match kind:
 		BattleTiming.RETALIATION:
 			field.show_floating_text(event["unit_id"], "Counter!", BattleGridView.COUNTER_COLOR,
@@ -309,7 +318,7 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 		BattleTiming.HEAL:
 			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 			if event.get("revived", 0) > 0:
-				field.show_creatures(event["unit_id"], event["revived"])
+				field.show_creatures(event["unit_id"], event["revived"], event.get("newborn", false))
 		BattleTiming.SPLIT:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 

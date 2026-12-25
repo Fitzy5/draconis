@@ -58,6 +58,7 @@ func test_ranged_units_list_range_and_shots() -> void:
 
 func test_changed_stats_show_the_base_value() -> void:
 	var stack := _find(&"swordsman")
+	stack.set_auras({}) # the commander beside it raises its ATK (4h)
 	assert_eq(_value(stack, "Attack").change, 0)
 	stack.statuses.apply(stack, &"atk_up", Ids.STAT_ATK, 4, 1.0, 3)
 	stack.statuses.apply(stack, &"def_down", Ids.STAT_DEF, -1, 1.0, 1)
@@ -68,6 +69,7 @@ func test_changed_stats_show_the_base_value() -> void:
 
 func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:
 	var stack := _find(&"swordsman")
+	stack.set_auras({}) # the commander beside it raises its ATK (4h)
 	assert_eq(UnitSheet.effects(stack).size(), 0)
 	stack.statuses.apply(stack, &"atk_up", Ids.STAT_ATK, 4, 1.0, 3)
 	stack.statuses.apply(stack, &"damage_pct_down", Ids.STAT_DAMAGE_PCT, 0, 0.8, 1)
