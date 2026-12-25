@@ -14,7 +14,6 @@ panel_id = &"story"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(570, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
 
 [node name="ContinueButton" type="Button" parent="VBox/Body" index="1"]

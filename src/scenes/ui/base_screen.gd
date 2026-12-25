@@ -9,8 +9,6 @@ extends FloatingPanel
 signal bought
 
 const PIP_SIZE := Vector2(12, 8)
-const PIP_ON := Color(0.83, 0.69, 0.36)
-const PIP_OFF := Color(1, 1, 1, 0.15)
 const STAT_NAMES: Dictionary[StringName, String] = {
 	Ids.STAT_ATK: "+%d ATK", Ids.STAT_DEF: "+%d DEF", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
 	Ids.STAT_MOV: "+%d MOV"}
@@ -210,7 +208,7 @@ func _refresh_upgrades(type_id: StringName) -> void:
 		var price := game.commander.upgrades.next_price(definition, path, content.rules)
 		var pips := row.find_child("Pips_%s" % path.id, true, false).get_children()
 		for i in pips.size():
-			(pips[i] as ColorRect).color = PIP_ON if i < level else PIP_OFF
+			(pips[i] as ColorRect).color = Palette.shared().menu_accent if i < level else Palette.shared().menu_line
 		var button := row.find_child("Buy_%s" % path.id, true, false) as Button
 		var is_done := level == UpgradePathData.LEVELS
 		button.text = "Done" if is_done else str(price)

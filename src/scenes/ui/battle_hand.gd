@@ -17,10 +17,6 @@ const CARD_GAP := 4.0
 const FAN_DEGREES := 3.0 ## Tilt between neighbours.
 const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
 const LIFT := 8.0
-const COST_COLOR := Color(1.0, 0.85, 0.3)
-const CARD_COLOR := Color(0.16, 0.15, 0.2, 0.96)
-const BORDER_COLOR := Color(0.5, 0.5, 0.55)
-const SELECTED_BORDER := Color(0.75, 0.3, 1.0)
 const GREYED_MODULATE := Color(0.55, 0.55, 0.55, 0.95)
 const DEAL_SECONDS := 0.22
 const DEAL_STAGGER := 0.07
@@ -318,27 +314,22 @@ func _make_card(instance_id: int) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not reason.is_empty()
 	button.tooltip_text = card.description if reason.is_empty() else "%s\n(%s)" % [card.description, reason]
-	var style := StyleBoxFlat.new()
-	style.bg_color = CARD_COLOR
-	style.set_corner_radius_all(8)
-	style.set_border_width_all(3 if instance_id == selected else 1)
-	style.border_color = SELECTED_BORDER if instance_id == selected else BORDER_COLOR
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state_name, style)
+	button.theme_type_variation = &"ChosenButton" if instance_id == selected else &"HandCard"
 	# The greying is on the content, so the deal animation can fade the whole button.
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	rows.offset_left = 12.0 # beside the gold strip
 	if not reason.is_empty():
 		rows.modulate = GREYED_MODULATE
 	button.add_child(rows)
 	rows.add_theme_constant_override("separation", 0)
-	rows.add_child(_label("Cost", str(card.cost), 18, COST_COLOR))
-	var name_label := _label("Name", card.display_name, 16, Color.WHITE)
+	rows.add_child(_label("Cost", str(card.cost), &"CardCost"))
+	var name_label := _label("Name", card.display_name)
 	name_label.clip_text = true
 	rows.add_child(name_label)
-	var text := _label("Text", card.description, 16, Color(0.85, 0.85, 0.85))
+	var text := _label("Text", card.description, &"MutedLabel")
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.clip_text = true
@@ -350,11 +341,10 @@ func _make_card(instance_id: int) -> Button:
 	return button
 
 
-func _label(node_name: String, text: String, size: int, color: Color) -> Label:
+func _label(node_name: String, text: String, variation := &"") -> Label:
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

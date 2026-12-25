@@ -21,7 +21,7 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="VBox/Body/Sections/Pool" index="0"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Your pool"
 
 [node name="Summary" type="Label" parent="VBox/Body/Sections/Pool" index="1"]
@@ -48,7 +48,7 @@ theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="VBox/Body/Sections/HeroSide" index="0"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+theme_type_variation = &"SectionTitle"
 text = "Heroes"
 
 [node name="HeroNote" type="Label" parent="VBox/Body/Sections/HeroSide" index="1"]
