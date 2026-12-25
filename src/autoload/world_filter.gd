@@ -23,7 +23,6 @@ const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the sce
 const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
 const UNIT_NUMBERS := 60 ## Units told apart on one screen; then the numbers start over.
-## Look [PLACEHOLDER]: brighter than the sides' own colors, to stand out on dark ground.
 
 var presets: Array[ScreenLook] = []
 var look := ScreenLook.new() ## The numbers in use. Change them with set_value or use_preset.
