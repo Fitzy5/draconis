@@ -57,6 +57,20 @@ func test_a_magic_item_is_sold_by_a_free_settlement_and_used_from_level_5() -> v
 	assert_eq(BaseStats.make_unit(_stack(&"swordsman", 10, 16.0), game.commander).get_resistance(Ids.DAMAGE_FIRE, _rules), 20)
 
 
+func test_an_immune_unit_takes_nothing_and_the_rest_of_the_hit_still_counts() -> void:
+	var target := StackState.from_type(-1, _type(&"goblin").duplicate() as UnitTypeData, Ids.SIDE_ENEMY, 50)
+	target.type.resistances = {Ids.DAMAGE_PIERCING: 100} as Dictionary[StringName, int]
+	var bow := _stack(&"bowman", 10, 36.0)
+	assert_eq(Damage.expected_stack_damage(bow, target, false, 1.0, _rules), 0.0)
+	bow.shape = Ids.SHAPE_CONCENTRATED
+	assert_eq(Damage.expected_stack_damage(bow, target, false, 1.0, _rules), 0.0, "concentrated cannot break an immunity")
+	var rng := Rng.new()
+	rng.set_seed(1)
+	assert_eq(Damage.roll_stack_attack(bow, target, false, 1.0, rng, _rules).amount, 0)
+	target.type.resistances[Ids.DAMAGE_PIERCING] = 120
+	assert_almost_eq(Damage.type_multiplier(_stack(&"dragon", 1, 0.0), target, _rules), 1.25, 0.0001, "slash and fire get through")
+
+
 func test_mass_hits_the_others_in_the_cone_and_concentrated_hits_harder() -> void:
 	var config := BattleState.Setup.new()
 	config.commander = CommanderState.create(_type(&"commander"), _rules)
