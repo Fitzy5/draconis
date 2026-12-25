@@ -3,26 +3,33 @@ extends RefCounted
 ## Turns a GameState into JSON and back. The only place that knows the save format.
 ## Files: user://saves/slot_N.json with a top-level "version" field (SAVE_VERSION).
 ## Definitions are saved by id (unit type id, card id, map id, dungeon id) and resolved through
-## Content and the data files on load. Implemented in M7-T1, version 2 in M14-T1.
+## Content and the data files on load. Implemented in M7-T1, version 2 in M14-T1, version 3 in M22-T9.
 ##
-## Format, version 2 (every field is optional; see "Missing fields" below):
-##   {"version": 2,
+## Format, version 3 (every field is optional; see "Missing fields" below):
+##   {"version": 3,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
-##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first,
-##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}}},
+##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
+##                                                     (ability ids of data/skills among them),
+##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
+##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
+##                  "passives": {passive id: times found, int >= 1},
+##                  "skills": [ids of the abilities learned, in order]},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int,
 ##                   "slots": [{"instance": owned instance id, "champion": id of a champion in the army}, ...]},
 ##    "overworld": {"map": map id (data/maps/<id>.json), "party_pos": [x, y] floats, "stamina": number >= 0,
 ##                  "day": int >= 1, "resources": {resource id: int >= 0},
+##                  "visited_regions": [region ids, in the order the party entered them],
 ##                  "objects": [{"id": int >= 1, "type", "tile": [x, y], "pos": [x, y] floats inside the tile,
 ##                               ...fields as in a map file}]},
-##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool},
+##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
+##                 "paid_days_left": int >= 0 (End Days that still bring gold),
+##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown]},
 ##    "dungeon": null or {"id": dungeon id (data/dungeons/<id>.json), "entrance_tile": [x, y],
 ##                        "position": [x, y, z], "yaw": radians, "defeated": [encounter ids]},
 ##    "rng": {"seed": int as a string, "state": int as a string}}
@@ -33,16 +40,17 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, no gear, no progress on the road, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, no gear, no upgrades, no passives, no abilities, no progress on the road, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
-## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion;
+## "count" is an error); "equipped" missing = every card equipped; "slots" missing = no card on a champion (with
+## "cards" missing too, the starter champions keep the cards they start with);
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
 ## start; "entrance_tile" missing = the tile the party is on; an object without "pos" stands on its tile centre; an
-## Rng without "state" starts at its seed. A file without "version" is read as the current version. A
+## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
-## Old saves: a version 1 file (the six-hero party, before M14-T1) is refused with OLD_SAVE_ERROR and
-## LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
+## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
+## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
 ##
 ## Corrupt files: invalid JSON, a field of the wrong type or out of range, an unknown id, a version newer
 ## than SAVE_VERSION, a map or dungeon that does not load, or objects/positions that do not fit the map
@@ -52,7 +60,7 @@ extends RefCounted
 ## Not saved: a pending battle (save_to_slot refuses while one is pending; M7-T2 disables saving in combat),
 ## battle-only unit state (modifiers, statuses, shots, ability uses, place on the grid), and read-only data (Content, layouts, maps).
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 ## Why a file with a version below SAVE_VERSION does not load, for the UI.
 const OLD_SAVE_ERROR := "this save is from an older version of the game and can no longer be loaded"
 const SAVE_DIR := "user://saves"
@@ -128,6 +136,9 @@ static func to_dict(state: GameState) -> Dictionary:
 			"hp": state.commander.current_hp,
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
+			"upgrades": _upgrades_to_dict(state.commander.upgrades),
+			"passives": _passives_to_dict(state.commander.passives),
+			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
 		},
 		"recruiting": {
 			"available": _to_json_value(state.recruiting.available),
@@ -145,12 +156,16 @@ static func to_dict(state: GameState) -> Dictionary:
 			"stamina": int(world.stamina) if world.stamina == floorf(world.stamina) else world.stamina,
 			"day": world.day,
 			"resources": resources,
+			"visited_regions": _to_json_value(world.visited_regions),
 			"objects": objects,
 		},
 		"progress": {
 			"cleared_dungeons": _to_json_value(state.progress.cleared_dungeons),
 			"battles_won": state.progress.battles_won,
 			"won": state.progress.won,
+			"paid_days_left": state.progress.paid_days_left,
+			"factions": _to_json_value(state.progress.factions),
+			"seen_beats": _to_json_value(state.progress.seen_beats),
 		},
 		"dungeon": null,
 		"rng": {"seed": str(state.rng.get_seed()), "state": str(state.rng.get_state())},
@@ -171,6 +186,23 @@ static func _gear_to_dict(gear: GearState) -> Dictionary:
 	for slot: StringName in gear.equipped:
 		equipped[String(slot)] = String(gear.equipped[slot].id)
 	return {"owned": gear.owned.map(func(item: GearData) -> String: return String(item.id)), "equipped": equipped}
+
+
+static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
+	var by_type: Dictionary = {}
+	for type_id: StringName in upgrades.levels:
+		var levels: Dictionary = {}
+		for path: UpgradePathData in upgrades.levels[type_id]:
+			levels[String(path.id)] = upgrades.levels[type_id][path]
+		by_type[String(type_id)] = levels
+	return by_type
+
+
+static func _passives_to_dict(passives: PassiveState) -> Dictionary:
+	var times: Dictionary = {}
+	for passive: PassiveData in passives.found:
+		times[String(passive.id)] = passives.found[passive]
+	return times
 
 
 ## The save file text for a state (tab-indented JSON, floats at full precision).
@@ -350,8 +382,8 @@ class _Reader:
 			for entry: Dictionary in _unit_entries(data, "champions", Ids.UNIT_KIND_CHAMPION):
 				var definition: UnitTypeData = entry["type"]
 				army.add_champion(definition)
-				army.get_champion(definition.id).top_hp = mini(
-					_int(entry["raw"], "hp", definition.hp, 1, entry["where"]), definition.hp)
+				# Capped in _read_commander.
+				army.get_champion(definition.id).top_hp = _int(entry["raw"], "hp", definition.hp, 1, entry["where"])
 		else:
 			army.champions = state.army.champions
 		state.army = army
@@ -368,7 +400,13 @@ class _Reader:
 		commander.xp = _int(data, "xp", commander.xp, 0, "commander")
 		commander.spell_power = _int(data, "sp", commander.spell_power, 0, "commander")
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
-		commander.gear = _read_gear(_block(data, "gear", "commander")) # before the HP, whose maximum it changes
+		# Gear and passives before the HP, whose maximum they change.
+		commander.gear = _read_gear(_block(data, "gear", "commander"))
+		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
+		commander.passives = _read_passives(_block(data, "passives", "commander"))
+		for champion in state.army.champions:
+			champion.top_hp = mini(champion.top_hp, BaseStats.max_hp(champion.type, commander))
+		commander.skills = _read_skills(_list(data, "skills", "commander") if data.has("skills") else [])
 		var max_hp := commander.get_max_hp(_content.rules)
 		commander.current_hp = mini(_int(data, "hp", max_hp, 0, "commander"), max_hp)
 		if data.has("pending_offers"):
@@ -390,6 +428,45 @@ class _Reader:
 				gear.equipped[item.slot] = item
 		return gear
 
+	func _read_upgrades(data: Dictionary) -> UpgradeState:
+		var upgrades := UpgradeState.new()
+		for key: Variant in data:
+			var type_id := StringName(str(key))
+			if not Recruiting.is_for_sale(_content.units.get_by_id(type_id) as UnitTypeData):
+				errors.append("commander.upgrades: '%s' is not a unit with upgrades" % key)
+				continue
+			var where := "commander.upgrades.%s" % key
+			var levels := _block(data, key, "commander.upgrades")
+			for path_id: Variant in levels:
+				var path := _content.upgrades.get_by_id(StringName(str(path_id))) as UpgradePathData
+				var level := _int(levels, path_id, 1, 1, where)
+				if path == null or level > UpgradePathData.LEVELS:
+					errors.append("%s: '%s' is not a known path with a level of 1 to %d" % [where, path_id, UpgradePathData.LEVELS])
+				else:
+					upgrades.set_level(type_id, path, level)
+		return upgrades
+
+	func _read_passives(data: Dictionary) -> PassiveState:
+		var passives := PassiveState.new()
+		for key: Variant in data:
+			var passive := _content.passives.get_by_id(StringName(str(key))) as PassiveData
+			var times := _int(data, key, 1, 1, "commander.passives")
+			if passive == null:
+				errors.append("commander.passives: '%s' is not a known passive" % key)
+			elif times > passive.max_times:
+				errors.append("commander.passives: '%s' can be found %d times at most (got %d)" % [
+					key, passive.max_times, times])
+			else:
+				passives.found[passive] = times
+		return passives
+
+	func _read_skills(entries: Array) -> SkillState:
+		var skills := SkillState.new()
+		for value: Variant in entries:
+			if not skills.learn(_content.skills.get_by_id(StringName(str(value))) as SkillData):
+				errors.append("commander.skills: '%s' is not a known ability listed once" % [value])
+		return skills
+
 	func _read_progress(data: Dictionary, state: GameState) -> void:
 		var cleared: Array = _list(data, "cleared_dungeons", "progress") if data.has("cleared_dungeons") else []
 		for value: Variant in cleared:
@@ -397,12 +474,22 @@ class _Reader:
 			if not FileAccess.file_exists(DungeonData.path_for(dungeon_id)) or not state.progress.mark_dungeon_cleared(dungeon_id):
 				errors.append("progress.cleared_dungeons: '%s' is not a known dungeon listed once" % [value])
 		state.progress.battles_won = _int(data, "battles_won", 0, 0, "progress")
+		state.progress.paid_days_left = _int(data, "paid_days_left", state.progress.paid_days_left, 0, "progress")
 		if typeof(data.get("won", false)) != TYPE_BOOL:
 			errors.append("progress.won must be true or false")
 		else:
 			state.progress.won = data.get("won", false)
+		var factions: Array = _list(data, "factions", "progress") if data.has("factions") else []
+		for value: Variant in factions:
+			if not state.progress.add_faction(StringName(str(value))):
+				errors.append("progress.factions: '%s' is not a known faction listed once" % [value])
+		var seen: Array = _list(data, "seen_beats", "progress") if data.has("seen_beats") else []
+		for value: Variant in seen:
+			var beat_id := StringName(str(value))
+			if not _content.story.has_id(beat_id) or not state.progress.mark_beat_seen(beat_id):
+				errors.append("progress.seen_beats: '%s' is not a known story moment listed once" % [value])
 
-	## Level-up offers: each a list of different known card ids, at least one.
+	## Level-up offers: each a list of different known card or ability ids, at least one.
 	func _read_offers(entries: Array) -> Array[Array]:
 		var offers: Array[Array] = []
 		for i in entries.size():
@@ -413,8 +500,8 @@ class _Reader:
 			var offer: Array[StringName] = []
 			for value: Variant in entries[i]:
 				var card_id := StringName(str(value))
-				if not _content.cards.has_id(card_id) or offer.has(card_id):
-					errors.append("%s: '%s' is not a known card listed once" % [where, value])
+				if not (_content.cards.has_id(card_id) or _content.skills.has_id(card_id)) or offer.has(card_id):
+					errors.append("%s: '%s' is not a known card or ability listed once" % [where, value])
 				else:
 					offer.append(card_id)
 			offers.append(offer)
@@ -500,6 +587,11 @@ class _Reader:
 		if next_instance <= highest:
 			errors.append("collection.next_instance %d must be above every instance id (%d)" % [next_instance, highest])
 		var slots := _read_slots(data, cards, state.army)
+		if not data.has("cards") and not data.has("slots"): # the starter cards, on the starter champions the army has
+			for instance_id in collection.get_instance_ids():
+				var owner := collection.get_slot_owner(instance_id)
+				if owner != &"" and state.army.get_champion(owner) != null:
+					slots[instance_id] = owner
 		if errors.is_empty():
 			collection.restore(cards, equipped, next_instance, slots)
 
@@ -537,7 +629,16 @@ class _Reader:
 				errors.append("overworld.party_pos %s is not on passable terrain of the map" % [pos])
 			else:
 				world.party_pos = pos
-		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules), 0.0, "overworld")
+		if data.has("visited_regions"):
+			world.visited_regions.clear()
+			for value: Variant in _list(data, "visited_regions", "overworld"):
+				var region := StringName(str(value))
+				if not Ids.REGIONS.has(region) or world.visited_regions.has(region):
+					errors.append("overworld.visited_regions: '%s' is not a known region listed once" % [value])
+				else:
+					world.visited_regions.append(region)
+		world.mark_region_visited(world.party_pos)
+		world.stamina = _number(data, "stamina", OverworldNav.daily_stamina(state.army, _content.rules, state.commander), 0.0, "overworld")
 		world.day = _int(data, "day", world.day, 1, "overworld")
 		var resources := _block(data, "resources", "overworld")
 		for key: Variant in resources:
@@ -587,12 +688,9 @@ class _Reader:
 			for enemy_id: Variant in fields.get(EnemyArmy.KEY, {}):
 				if not _content.units.has_id(StringName(str(enemy_id))):
 					problem = "unknown enemy '%s'" % enemy_id
-		if problem == "" and object_type == Ids.OBJECT_CARD_PICKUP \
-				and not _content.cards.has_id(StringName(str(fields["card_id"]))):
-			problem = "unknown card '%s'" % fields["card_id"]
-		if problem == "" and object_type == Ids.OBJECT_GEAR_CHEST \
-				and not _content.gear.has_id(StringName(str(fields["gear_id"]))):
-			problem = "unknown gear '%s'" % fields["gear_id"]
+		if problem == "" and object_type == Ids.OBJECT_ENCOUNTER \
+				and not _content.encounters.has_id(StringName(str(fields["encounter_id"]))):
+			problem = "unknown encounter '%s'" % fields["encounter_id"]
 		if problem != "":
 			errors.append("%s: %s" % [where, problem])
 			return

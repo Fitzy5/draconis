@@ -2,13 +2,14 @@ extends GutTest
 # M10-T9: champion card slots (card_collection.gd, battle_cards.gd, battle_state.gd, save_system.gd). Acceptance:
 #   - slotting a card takes it out of the commander's deck (never drawn over 30 cycles) and into the champion's
 #     slots, at most 2;
-#   - a champion plays a slotted card as its action, with its own MAG, once per cycle;
+#   - a champion plays a slotted card as its action, with its own MAG; it is back after as many cycles as it costs;
 #   - the commander can never play it, and a champion that is down cannot either;
 #   - slots survive a save and a load.
 #
 # Battles use the real champions and cards (the Mage has MAG 4, INI 9; the Rogue MAG 1, INI 14) without crits.
 # Unit ids: 1 = the commander, then the placements, then the enemies.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -22,7 +23,7 @@ var _rules: RulesConfig ## The real rules without crits.
 
 func before_all():
 	_content = Content.load_default()
-	_rules = _content.rules.duplicate()
+	_rules = AllChampions.with_places(_content.rules)
 	_rules.crit_chance = 0.0
 
 
@@ -101,11 +102,14 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 	return events.filter(func(event: Dictionary) -> bool: return event["type"] == type)
 
 
+## The champion plays the card and ends its turn.
 func _play(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
 		tile: Vector2i = NO_TILE) -> Array[Dictionary]:
 	var result := battle.play_champion_card(unit_id, instance_id, target_id, tile)
 	assert_eq(result.error, ActionResult.ERR_NONE)
 	assert_true(result.ok)
+	if battle.active_unit_id == unit_id and not battle.is_battle_over:
+		result.events.append_array(battle.apply_action(CombatAction.end_turn(unit_id)).events)
 	return result.events
 
 
@@ -237,7 +241,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 	collection.slot_card(1, &"mage", 2)
 	collection.slot_card(4, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage"), _made(&"men", HERO)], [_made(&"foe", ENEMY)])
-	assert_eq(battle.deck.size(), 8, "10 starter cards, 2 slotted")
+	assert_eq(battle.deck.size(), 18, "20 starter cards, 2 slotted")
 	var in_hand := {}
 	while battle.cycle <= 30:
 		if battle.active_unit_id == COMMANDER:
@@ -258,7 +262,7 @@ func test_a_slotted_card_is_never_drawn_over_30_cycles():
 	assert_gte(_of_type(battle.event_log, BattleState.EVENT_CYCLE_ENDED).size(), 30)
 	var seen := in_hand.keys()
 	seen.sort()
-	assert_eq(seen, [2, 3, 5, 6, 7, 8, 9, 10], "every other card came up, the slotted ones never")
+	assert_eq(seen, [2, 3] + range(5, 21), "every other card came up, the slotted ones never")
 
 
 func test_cards_of_a_champion_left_at_home_are_in_no_deck():
@@ -314,7 +318,7 @@ func test_a_champion_plays_a_card_as_its_action_with_its_own_mag():
 		assert_eq([events[1]["type"], events[1]["unit_id"], events[1]["amount"]], [&"damaged", 4, row[1]], str(row[0]))
 		assert_eq(battle.stacks[4].get_total_hp(), 100 - row[1])
 		var ended := _of_type(events, BattleState.EVENT_TURN_ENDED)
-		assert_eq(ended.size(), 1, "it was the champion's action")
+		assert_eq(ended.size(), 1, "one turn")
 		assert_eq(ended[0]["unit_id"], 2)
 		if battle.cycle == cycle:
 			assert_eq([battle.deck.energy, battle.deck.hand], [energy, hand], "no energy, no card of the commander")
@@ -339,13 +343,14 @@ func test_a_champion_may_move_and_then_play():
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(4, 0))).ok)
-	_play(battle, 2, 1, 3)
+	assert_true(battle.play_champion_card(2, 1, 3).ok)
+	assert_ne(battle.active_unit_id, 2, "both actions are used")
 	assert_eq(battle.stacks[2].anchor, Vector2i(4, 0))
 
 
 func test_each_card_once_per_cycle():
 	# The Rogue (INI 14) gets several turns while the slow stack (INI 4) holds the cycle open.
-	var collection := _collection([&"fire_bolt", &"fire_bolt"])
+	var collection := _collection([&"weaken", &"sunder"]) # cost 1: back every cycle
 	collection.slot_card(1, &"rogue", 2)
 	collection.slot_card(2, &"rogue", 2)
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})],
@@ -373,7 +378,7 @@ func test_each_card_once_per_cycle():
 
 func test_a_card_that_ends_the_cycle_is_back_at_once():
 	# The Mage is the only unit the cycle waits for, so its own turn ends the cycle.
-	var collection := _collection([&"fire_bolt"])
+	var collection := _collection([&"weaken"])
 	collection.slot_card(1, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
 	_run_to(battle, 2)
@@ -383,6 +388,23 @@ func test_a_card_that_ends_the_cycle_is_back_at_once():
 	assert_false(battle.is_champion_card_played(1))
 	_run_to(battle, 2)
 	_play(battle, 2, 1, 3)
+
+
+func test_a_dear_card_is_away_for_as_many_cycles_as_it_costs():
+	# The Mage alone: each of its turns ends a cycle.
+	var collection := _collection([&"war_fury"])
+	collection.slot_card(1, &"mage", 2)
+	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
+	_run_to(battle, 2)
+	_play(battle, 2, 1, 2)
+	for wait: int in [2, 1]: # cost 3, and the turn it was played on ended the first cycle
+		assert_eq(battle.get_champion_card_wait(1), wait)
+		_run_to(battle, 2)
+		_refused(battle, ActionResult.ERR_ALREADY_PLAYED, 2, 1, 2)
+		_defend(battle)
+	assert_eq(battle.get_champion_card_wait(1), 0)
+	_run_to(battle, 2)
+	_play(battle, 2, 1, 2)
 
 
 func test_refusals_say_why_and_change_nothing():
@@ -438,7 +460,7 @@ func test_a_champion_that_is_down_cannot_play():
 
 
 func test_champion_cards_go_on_after_the_commander_falls():
-	var collection := _collection([&"fire_bolt", &"quick_draw"])
+	var collection := _collection([&"weaken", &"quick_draw"])
 	collection.slot_card(1, &"mage", 2)
 	collection.slot_card(2, &"mage", 2)
 	var battle := _battle(collection, [_champion(&"mage")], [_made(&"foe", ENEMY, {"hp": 1000})])
@@ -456,8 +478,8 @@ func test_a_draw_card_makes_the_commanders_next_hand_bigger():
 	var battle := _battle(collection, [_champion(&"rogue"), _made(&"slow", HERO, {"ini": 4})], [_made(&"foe", ENEMY)])
 	_run_to(battle, 2)
 	var raised := _of_type(_play(battle, 2, 1), BattleState.EVENT_NEXT_HAND_RAISED)
-	assert_eq(raised, [{"type": &"next_hand_raised", "count": 2, "next_hand": 4}] as Array[Dictionary])
-	for expected in [4, 2]:
+	assert_eq(raised, [{"type": &"next_hand_raised", "count": 2, "next_hand": 7}] as Array[Dictionary])
+	for expected in [7, 5]:
 		_run_to(battle, COMMANDER)
 		assert_eq(battle.deck.hand.size(), expected)
 		_defend(battle)
@@ -530,7 +552,9 @@ func test_slotted_cards_count_in_auto_combat():
 # --- Saves ----------------------------------------------------------------------------------
 
 func _new_game() -> GameState:
-	return GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	AllChampions.add_to(game, _content)
+	return game
 
 
 func test_slots_survive_a_save_and_a_load():
@@ -546,7 +570,7 @@ func test_slots_survive_a_save_and_a_load():
 	assert_eq(loaded.get_slotted(&"mage"), [1, 5] as Array[int])
 	assert_eq(loaded.get_slotted(&"rogue"), [9] as Array[int])
 	assert_eq(loaded.get_slot_counts(), cards.get_slot_counts())
-	assert_eq(loaded.get_equipped_ids(), [2, 3, 4, 6, 7, 8, 10] as Array[int])
+	assert_eq(loaded.get_equipped_ids(), [2, 3, 4, 6, 7, 8, 10] + range(11, 21))
 	loaded.unslot_card(1)
 	loaded.unslot_card(5)
 	assert_true(loaded.is_equipped(1), "remembers it came from the deck")

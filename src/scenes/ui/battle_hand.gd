@@ -34,6 +34,7 @@ var _hovered_unit := TimelineBar.NO_UNIT
 var _lifted := -1 ## Instance id of the card under the mouse.
 var _shown: Array = [] ## What the buttons show, to rebuild only when it changes.
 var _deal_tweens: Array[Tween] = []
+var _draw_pile_size := 0 ## At the last deal: a bigger pile now means the discards were shuffled back.
 
 @onready var cards: Control = %Cards
 
@@ -106,6 +107,8 @@ func unplayable_reason(instance_id: int) -> String:
 	var locked := state.check_card_turn()
 	if locked == ActionResult.ERR_CARD_LIMIT:
 		return "already cast a spell this turn"
+	if locked == ActionResult.ERR_NO_ACTIONS:
+		return "no actions left"
 	if locked != ActionResult.ERR_NONE or view.is_ai_turn():
 		return "only on the commander's turn"
 	if not state.deck.can_afford(instance_id):
@@ -120,6 +123,8 @@ func unplayable_reason(instance_id: int) -> String:
 
 ## The mouse is on a card's button.
 func hover_card(instance_id: int) -> void:
+	if instance_id != _lifted:
+		Audio.play(&"card_hover")
 	_lifted = instance_id
 	_layout()
 	if view.is_busy() or selected != -1 or not unplayable_reason(instance_id).is_empty():
@@ -241,6 +246,7 @@ func _preview(instance_id: int, target_id: int, target_tile := BattleCards.NO_TI
 func _play(instance_id: int, target_id: int, target_tile := BattleCards.NO_TILE) -> void:
 	_put_back()
 	var result := view.state.play_card(instance_id, target_id, target_tile)
+	Audio.play(&"card_play" if result.ok else &"error")
 	view.hint_label.text = "" if result.ok else "Cannot do that: %s" % result.error
 	view.battle_input.refresh()
 
@@ -284,6 +290,9 @@ func _deal() -> void:
 	if not view.animate:
 		return
 	deals += 1
+	if view.state.deck.draw_pile.size() > _draw_pile_size and deals > 1:
+		Audio.play(&"card_shuffle")
+	_draw_pile_size = view.state.deck.draw_pile.size()
 	var index := 0
 	for card: Control in cards.get_children():
 		card.scale = Vector2(0.05, 1.0)
@@ -292,6 +301,7 @@ func _deal() -> void:
 		var delay := index * DEAL_STAGGER
 		tween.tween_property(card, "scale", Vector2.ONE, DEAL_SECONDS).set_delay(delay)
 		tween.tween_property(card, "modulate:a", 1.0, DEAL_SECONDS).set_delay(delay)
+		tween.tween_callback(Audio.play.bind(&"card_draw")).set_delay(delay)
 		_deal_tweens.append(tween)
 		index += 1
 
@@ -303,6 +313,8 @@ func _make_card(instance_id: int) -> Button:
 	button.name = "Card_%d" % instance_id
 	button.set_meta("instance_id", instance_id)
 	button.size = CARD_SIZE
+	button.set_meta(UiSounds.HOVER_META, &"") # cards have their own sounds
+	button.set_meta(UiSounds.CLICK_META, &"")
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not reason.is_empty()
 	button.tooltip_text = card.description if reason.is_empty() else "%s\n(%s)" % [card.description, reason]

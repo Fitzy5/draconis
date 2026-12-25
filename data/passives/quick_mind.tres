@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://src/core/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"quick_mind"
+display_name = "Quick Mind"
+description = "+1 card in the commander's hand"
+rarity = &"rare"
+max_times = 1
+effects = Dictionary[StringName, int]({
+&"hand_size": 1
+})

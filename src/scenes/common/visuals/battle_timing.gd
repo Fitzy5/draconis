@@ -22,10 +22,15 @@ const KINDS: Array[StringName] = [WALK, STRIKE, SHOT, RETALIATION, CAST, HIT, HE
 ## A walker takes as long per tile as its walk clip needs at this speed, never less than lengths["walk"] ...
 @export var walk_clip_rate: float = 3.5
 ## ... nor more than this. The clip then plays at whatever speed keeps its feet on the ground.
-@export var walk_max_per_tile: float = 0.55
+@export var walk_max_per_tile: float = 0.45
+## An attack clip is sped up so that its blow or shot comes at most this long after it starts ...
+@export var contact_max: float = 0.45
+@export var draw_max: float = 0.4 ## ... a bow is drawn at most this long ...
+@export var flight_max: float = 0.6 ## ... and a shot flies at most this long.
 @export var recover: float = 0.15 ## A striker going back to its place, while the hit plays.
 @export var float_text: float = 1.1 ## A number rising and fading over a unit. Nothing waits for it.
-@export var enemy_delay: float = 0.45 ## Pause before each enemy order, so it can be followed.
+@export var enemy_delay: float = 0.3 ## Pause before each enemy order, so it can be followed.
+@export var fast_rate: float = 2.0 ## How many times faster the fast speed of the battle HUD shows everything.
 
 
 func get_length(kind: StringName) -> float:
@@ -43,4 +48,6 @@ func validate() -> PackedStringArray:
 			problems.append("'%s' needs a length and a limit" % kind)
 		elif lengths[kind] < 0.0 or limits[kind] <= lengths[kind]:
 			problems.append("%s: the limit (%s) must be above the length (%s)" % [kind, limits[kind], lengths[kind]])
+	if fast_rate <= 1.0:
+		problems.append("fast_rate (%s) must be above 1" % fast_rate)
 	return problems

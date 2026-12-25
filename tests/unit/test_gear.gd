@@ -35,7 +35,8 @@ func test_the_12_items_have_their_values():
 		&"banner_of_haste": {&"ini": 1}, &"banner_of_iron": {&"def": 2}, &"banner_of_war": {&"atk": 3},
 		&"old_tome": {&"spell_power": 1}, &"fire_orb": {&"spell_power": 2}, &"crown_of_stars": {&"spell_power": 4},
 	}
-	assert_eq(_content.gear.get_all().size(), expected.size())
+	var items := _content.gear.get_all()
+	assert_eq(items.size(), expected.size())
 	for item_id in expected:
 		assert_eq(Dictionary((_content.gear.get_by_id(item_id) as GearData).bonuses), expected[item_id], item_id)
 
@@ -99,26 +100,12 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 		var item := _content.gear.get_by_id(banner_id) as GearData
 		var stat := stat_of[banner_id]
 		for stack: StackState in battle.stacks.values():
+			stack.set_auras({}) # only the banner here, not the traits of the units beside it (4h)
 			var raised := stack.side == Ids.SIDE_HERO and stack.unit_id != battle.commander_unit_id
-			assert_eq(stack.get_stat(stat) - stack.get_base_stat(stat), item.get_bonus(stat) if raised else 0,
+			assert_eq(stack.get_stat(stat) - stack.get_unraised_stat(stat), item.get_bonus(stat) if raised else 0,
 				"%s on %s, %s" % [banner_id, stack.type.id, stack.side])
 			assert_eq(battle.timeline.get_ini(stack.unit_id), stack.get_stat(Ids.STAT_INI))
 	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 5, "the definitions are untouched")
-
-
-func test_a_chest_gives_its_item_once():
-	var game := GameState.new_game(_content, [], 1)
-	var here := game.overworld.get_party_tile()
-	var there := here + Vector2i.RIGHT
-	for tile in [here, there]:
-		game.overworld.remove_object(game.overworld.get_object_at(tile))
-	var chest := game.overworld.add_object(Ids.OBJECT_GEAR_CHEST, here, {"gear_id": "fire_orb"})
-	var far := game.overworld.add_object(Ids.OBJECT_GEAR_CHEST, there, {"gear_id": "old_tome"})
-	assert_null(game.open_chest(far, _content), "the party is not on it")
-	assert_eq(game.open_chest(chest, _content).id, &"fire_orb")
-	assert_null(game.open_chest(chest, _content), "gone from the map")
-	assert_eq(game.commander.gear.owned.size(), 1)
-	assert_true(game.overworld.objects.has(far))
 
 
 func test_worn_gear_and_its_hp_survive_save_and_load():
@@ -134,14 +121,3 @@ func test_worn_gear_and_its_hp_survive_save_and_load():
 	assert_eq(_stats(loaded.state.commander), _stats(game.commander))
 	assert_eq(loaded.state.commander.gear.equipped, game.commander.gear.equipped)
 	assert_eq(loaded.state.commander.gear.get_bag(), game.commander.gear.get_bag())
-
-
-func test_a_card_pedestal_gives_its_card_once():
-	var game := GameState.new_game(_content, [], 1)
-	var here := game.overworld.get_party_tile()
-	game.overworld.remove_object(game.overworld.get_object_at(here))
-	var pedestal := game.overworld.add_object(Ids.OBJECT_CARD_PICKUP, here, {"card_id": "haste"})
-	var before := game.collection.get_instance_ids().size()
-	assert_eq(game.collect_card(pedestal, _content).id, &"haste")
-	assert_null(game.collect_card(pedestal, _content), "gone from the map")
-	assert_eq(game.collection.get_instance_ids().size(), before + 1)

@@ -23,11 +23,12 @@ const EXPECTED_CLASSES: Array[String] = [
 ## Phase 2 classes (ROADMAP 4b, docs/architecture.md section 6), added in M9-T1.
 const EXPECTED_CLASSES_V2: Array[String] = [
 	"UnitTypeData", "StackState", "Army", "CommanderState", "Timeline", "PowerRating", "AutoCombat",
-	"HeroProgression", "Recruiting", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
+	"HeroProgression", "Recruiting", "UpgradePathData", "UpgradeState", "OverworldNav", "BattleState", "BattleCards", "BattleAI",
 ]
 
 ## Phase 3 classes (ROADMAP 4c, docs/architecture.md section 7), added in M15-T1.
-const EXPECTED_CLASSES_V3: Array[String] = ["GearData", "GearState", "RoadProgress"]
+const EXPECTED_CLASSES_V3: Array[String] = ["GearData", "GearState", "RoadProgress",
+	"EncounterData", "StoryBeatData", "PassiveData", "PassiveState"] # the last four: 4d, added in M22-T1
 
 
 ## Version 1 classes deleted in M14-T1 (docs/architecture.md 6.4): the six-hero battle and its data.

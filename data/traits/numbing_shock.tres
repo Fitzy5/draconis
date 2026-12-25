@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"numbing_shock"
+display_name = "Numbing Shock"
+description = "Attacks numb the target: -{amount} INI for {turns} turn."
+effect = &"hit_status"
+amount = -2
+turns = 1
+stat = &"ini"

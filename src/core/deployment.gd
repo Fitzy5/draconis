@@ -3,21 +3,23 @@ extends RefCounted
 ## The layout the player builds before a battle (M11-T2): which stacks and champions fight and where
 ## they and the commander start. It holds no rules of its own: every change is checked with
 ## BattleState.check_setup(), so a layout it accepts is one GameState.begin_battle() accepts. A refused
-## change leaves the layout as it was. Units are the Army's own StackStates, told apart by type id.
+## change leaves the layout as it was. Units are the Army's own StackStates and
+## the stacks of friendly factions (allies), told apart by StackState.get_deploy_id().
 
 var arena: StringName
 var army: Army
 var commander: CommanderState
 var rules: RulesConfig
 var enemies: Array[StackState] = []
+var allies: Array[StackState] = [] ## Sent by friendly factions (GameState.get_allies). They take no place.
 var commander_anchor := BattleState.AUTO_ANCHOR
-var _anchors: Dictionary[StringName, Vector2i] = {} ## Deployed type id -> top-left tile.
+var _anchors: Dictionary[StringName, Vector2i] = {} ## Deploy id of a deployed unit -> top-left tile.
 
 
 ## An empty layout with the commander on the free place closest to the left edge and the middle row.
 ## Null (with push_error) when something is missing or the commander cannot fight these enemies.
 static func create(new_arena: StringName, new_army: Army, new_commander: CommanderState,
-		new_enemies: Array[StackState], new_rules: RulesConfig) -> Deployment:
+		new_enemies: Array[StackState], new_rules: RulesConfig, new_allies: Array[StackState] = []) -> Deployment:
 	if new_army == null or new_commander == null or new_commander.type == null or new_rules == null:
 		push_error("Deployment.create: needs an army, a commander and rules")
 		return null
@@ -27,6 +29,7 @@ static func create(new_arena: StringName, new_army: Army, new_commander: Command
 	deployment.commander = new_commander
 	deployment.rules = new_rules
 	deployment.enemies = new_enemies
+	deployment.allies = new_allies
 	var grid_size := new_rules.get_battle_grid_size(new_arena)
 	var size := new_commander.type.size
 	var rows := range(grid_size.y - size + 1)
@@ -45,29 +48,49 @@ static func create(new_arena: StringName, new_army: Army, new_commander: Command
 	return null
 
 
-func get_slots() -> int:
-	return rules.get_deploy_slots(arena)
+## Creature stacks that can fight here.
+func get_stack_places() -> int:
+	return commander.get_stack_places(arena, rules)
 
 
+## Champions that can fight here, on top of the stacks.
+func get_hero_places() -> int:
+	return commander.get_hero_places(arena, rules)
+
+
+## Every deployed unit: stacks, champions and allies.
 func get_deployed_count() -> int:
 	return _anchors.size()
 
 
-## The army's stacks, then its champions.
+func get_deployed_heroes() -> int:
+	return army.champions.filter(is_deployed).size()
+
+
+func get_deployed_stacks() -> int:
+	return get_deployed_count() - get_deployed_heroes() - get_deployed_allies()
+
+
+func get_deployed_allies() -> int:
+	return allies.filter(is_deployed).size()
+
+
+## The army's stacks, then its champions, then the allies.
 func get_units() -> Array[StackState]:
 	var units: Array[StackState] = []
 	units.append_array(army.stacks)
 	units.append_array(army.champions)
+	units.append_array(allies)
 	return units
 
 
 func is_deployed(unit: StackState) -> bool:
-	return unit != null and _anchors.has(unit.type.id)
+	return unit != null and _anchors.has(unit.get_deploy_id())
 
 
 ## Top-left tile of a deployed unit, or BattleState.AUTO_ANCHOR.
 func get_anchor(unit: StackState) -> Vector2i:
-	return _anchors[unit.type.id] if is_deployed(unit) else BattleState.AUTO_ANCHOR
+	return _anchors[unit.get_deploy_id()] if is_deployed(unit) else BattleState.AUTO_ANCHOR
 
 
 ## Why this unit can never fight here (empty = it can, if there is a slot and room).
@@ -84,7 +107,7 @@ func check_place(unit: StackState, anchor: Vector2i) -> String:
 	if not get_units().has(unit):
 		return "that unit is not in the army"
 	var had := _anchors.duplicate()
-	_anchors[unit.type.id] = anchor
+	_anchors[unit.get_deploy_id()] = anchor
 	var problem := BattleState.check_setup(make_setup())
 	_anchors = had
 	return problem
@@ -94,13 +117,13 @@ func check_place(unit: StackState, anchor: Vector2i) -> String:
 func place(unit: StackState, anchor: Vector2i) -> String:
 	var problem := check_place(unit, anchor)
 	if problem.is_empty():
-		_anchors[unit.type.id] = anchor
+		_anchors[unit.get_deploy_id()] = anchor
 	return problem
 
 
 ## Takes a unit out of the battle. False when it was not deployed.
 func remove(unit: StackState) -> bool:
-	return unit != null and _anchors.erase(unit.type.id)
+	return unit != null and _anchors.erase(unit.get_deploy_id())
 
 
 func clear() -> void:
@@ -132,14 +155,14 @@ func can_fight() -> bool:
 	return get_units().all(func(unit: StackState) -> bool: return not unavailable_reason(unit).is_empty())
 
 
-## The deployed units in army order, for GameState.begin_battle().
+## The deployed units in the order of get_units(), for GameState.begin_battle().
 func get_placements() -> Array[BattleState.Placement]:
 	var placements: Array[BattleState.Placement] = []
 	for unit in get_units():
 		if is_deployed(unit):
 			var placement := BattleState.Placement.new()
 			placement.source = unit
-			placement.anchor = _anchors[unit.type.id]
+			placement.anchor = _anchors[unit.get_deploy_id()]
 			placements.append(placement)
 	return placements
 

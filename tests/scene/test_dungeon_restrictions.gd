@@ -7,6 +7,7 @@ extends GutTest
 ## The battle scene goes into a 1280 x 720 SubViewport so clicks land where a player would click. The commander has
 ## exactly 5 cards and these tests deal hands of 5, so its hand holds all of them.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const SCREEN_SIZE := Vector2i(1280, 720)
 ## Both overworld-only starter cards twice, plus a Fire Bolt allowed everywhere.
@@ -39,7 +40,7 @@ func before_each() -> void:
 func _open(arena: StringName, third: StringName = &"knight") -> void:
 	var config := BattleState.Setup.new()
 	config.arena = arena
-	config.rules = _content.rules.duplicate()
+	config.rules = AllChampions.with_places(_content.rules)
 	config.rules.commander_start_hand_size = DECK.size()
 	config.rng = Rng.new()
 	config.rng.set_seed(88)
@@ -235,7 +236,7 @@ func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 	var def_before := archer.get_stat(Ids.STAT_DEF)
 	await _click(button)
 	assert_gt(archer.get_stat(Ids.STAT_DEF), def_before, "a real click used Shield Wall")
-	assert_ne(_state.get_active_stack(), knight, "using an ability ended the knight's turn")
+	assert_eq(_state.get_actions_left(), 1, "using an ability cost one of the knight's two actions")
 
 
 func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -> void:
@@ -251,7 +252,7 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 	_view.battle_input.unit_picked.emit(archer.unit_id)
 	await _settle()
 	assert_gt(archer.get_total_hp(), hp, "Prayer healed the archer")
-	assert_ne(_state.get_active_stack(), cleric, "the cleric's turn ended")
+	assert_eq(_state.get_actions_left(), 1, "it cost one of the cleric's two actions")
 
 
 # --- Overworld: the same cards and abilities work ------------------------------------------------
@@ -275,7 +276,7 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var atk := archer.get_stat(Ids.STAT_ATK)
 	await _click(_view.battle_hand.get_card_button(battle_cry))
 	_view.battle_input.unit_picked.emit(archer.unit_id)
-	assert_eq(archer.get_stat(Ids.STAT_ATK), atk + 4)
+	assert_eq(archer.get_stat(Ids.STAT_ATK), roundi(atk * 1.4), "+40%")
 
 	await _turn_of(&"archer")
 	var button := _view.abilities.get_ability_button(&"volley")
@@ -284,4 +285,4 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var hp := skeletons.get_total_hp()
 	await _click(button)
 	assert_lt(skeletons.get_total_hp(), hp, "Volley hit the skeletons")
-	assert_ne(_state.get_active_stack(), archer, "Volley ended the archer's turn")
+	assert_eq(_state.get_actions_left(), 1, "Volley cost one of the archer's two actions")

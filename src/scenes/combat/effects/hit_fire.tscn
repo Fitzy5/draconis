@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/combat/effects/hit_effect.gd" id="1"]
+
+[node name="HitFire" type="Node3D"]
+script = ExtResource("1")
+style = 4
+color = Color(1, 0.45, 0.08, 0.95)
+seconds = 0.45
+sound = &"hit_fire"

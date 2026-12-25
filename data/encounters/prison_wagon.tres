@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"prison_wagon"
+title = "The prison wagon"
+text = "Corvane soldiers are taking a covered wagon to Veyra. A hand reaches through the bars. It wears a ring with the Draconis seal."
+closing_text = "A cousin climbs out, thanks the family at length and gives Leo everything they saved."
+stars = 2
+army = Dictionary[StringName, int]({
+&"swordsman": 30,
+&"bowman": 30
+})
+champions = Array[StringName]([&"knight", &"mage"])
+champion_closing_texts = Dictionary[StringName, String]({
+&"knight": "\"I taught you better than to attack uphill,\" says Bastian. \"It worked,\" says Leo.",
+&"mage": "\"You went for Uncle first,\" says Iria. Leo cuts the rope around her hands. \"He was closer.\""
+})

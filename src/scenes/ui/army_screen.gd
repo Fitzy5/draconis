@@ -2,7 +2,7 @@ class_name ArmyScreen
 extends FloatingPanel
 ## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its card slots, the cards
 ## that can go in them, and the creature stacks. A card is dragged from the list into a slot (on a filled slot
-## it replaces that card), from this list or from the Cards panel open beside it, or from one champion to another; dragging it back to the list, or the slot's X button,
+## it replaces that card), or from one champion to another; dragging it back to the list, or the slot's X button,
 ## takes it out. A slotted card is not in the commander's deck. Opened from the overworld HUD (Army button or
 ## T). The rules stay in CardCollection; this only shows the game and sends the order.
 
@@ -15,6 +15,7 @@ const NAME_WIDTH := 116.0
 var game: GameState
 var content: Content
 
+@onready var heading: Label = %Heading
 @onready var champion_rows: VBoxContainer = %Rows
 @onready var card_scroll: ScrollContainer = %Scroll
 @onready var card_list: GridContainer = %List
@@ -40,6 +41,7 @@ func open(new_game_state: GameState, new_content: Content) -> void:
 func refresh() -> void:
 	if game == null or content == null:
 		return
+	heading.text = _describe_heroes()
 	_clear(champion_rows)
 	for champion in game.army.champions:
 		champion_rows.add_child(_make_champion_row(champion))
@@ -52,9 +54,7 @@ func refresh() -> void:
 func slot(champion_id: StringName, instance_id: int, replacing: int = -1) -> bool:
 	if not _can_slot(champion_id, instance_id, replacing):
 		return false
-	if game.collection.get_slotted(champion_id).size() >= content.rules.champion_card_slots:
-		game.collection.unslot_card(replacing)
-	game.collection.slot_card(instance_id, champion_id, content.rules.champion_card_slots)
+	game.collection.place_in_slot(instance_id, champion_id, content.rules.champion_card_slots, replacing)
 	_changed()
 	return true
 
@@ -77,6 +77,17 @@ func get_card_row(card_id: StringName) -> Control:
 	return card_list.get_node_or_null("Card_%s" % card_id) as Control
 
 
+## "2 of 4 heroes can fight (1 in dungeons)": the hero places, never more than there are heroes.
+func _describe_heroes() -> String:
+	var heroes := game.army.champions.size()
+	var outside := mini(game.commander.get_hero_places(Ids.ARENA_OVERWORLD, content.rules), heroes)
+	var inside := mini(game.commander.get_hero_places(Ids.ARENA_DUNGEON, content.rules), heroes)
+	var text := "%d of %d %s can fight" % [outside, heroes, "hero" if heroes == 1 else "heroes"]
+	if inside != outside:
+		text += " (%d in dungeons)" % inside
+	return text + ". Drag a card into a slot."
+
+
 func _changed() -> void:
 	refresh() # the old controls are only queued for deletion, so this is safe from their own signals
 	slots_changed.emit()
@@ -85,11 +96,8 @@ func _changed() -> void:
 func _can_slot(champion_id: StringName, instance_id: int, replacing: int) -> bool:
 	if game == null or game.army.get_champion(champion_id) == null:
 		return false
-	var cards := game.collection
-	if not cards.owns(instance_id) or cards.get_slot_owner(instance_id) == champion_id:
-		return false
-	return cards.get_slotted(champion_id).size() < content.rules.champion_card_slots \
-		or cards.get_slot_owner(replacing) == champion_id
+	return game.collection.can_place_in_slot(
+		instance_id, champion_id, content.rules.champion_card_slots, replacing)
 
 
 func _make_champion_row(champion: StackState) -> PanelContainer:
@@ -208,7 +216,8 @@ func _refresh_army() -> void:
 
 
 func _card_of(instance_id: int) -> CardData:
-	return content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData
+	return game.commander.skills.improve_card(
+		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData)
 
 
 func _card_text(instance_id: int) -> String:

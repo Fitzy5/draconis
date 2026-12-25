@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_destroyed.gltf"
+position = Vector3(0.2, 0, -0.45)
+scale = Vector3(0.85, 0.85, 0.85)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/characters/Knight.glb"
+animation = &"Idle_B"
+position = Vector3(0.35, 0, 0.25)
+turn = Vector3(0, -15, 0)
+scale = Vector3(0.38, 0.38, 0.38)
+tint = Color(1, 0.72, 0.6, 1)
+held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/sword_1handed.gltf"})
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/chest_gold.gltf"
+position = Vector3(0.76, 0, 0.35)
+turn = Vector3(0, -15, 0)
+scale = Vector3(0.2, 0.2, 0.2)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/coin_stack_large.gltf"
+position = Vector3(0.58, 0, 0.62)
+scale = Vector3(0.16, 0.16, 0.16)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_red.gltf"
+position = Vector3(-0.72, 0, -0.35)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[resource]
+script = ExtResource("1")
+id = &"old_captain"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(2, 1.9)
+ground_color = Color(0.33, 0.31, 0.31, 1)
+enemy_position = Vector3(-0.4, 0, 0.45)
+enemy_turn = 30
+enemy_scale = 0.9

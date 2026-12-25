@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UpgradePathData" format=3]
+
+[ext_resource type="Script" path="res://src/core/upgrade_path_data.gd" id="1_path"]
+
+[resource]
+script = ExtResource("1_path")
+id = &"weapons"
+display_name = "Weapons"
+description = "Better weapons: more attack"
+order = 1
+level_prices = Array[int]([60, 150, 350, 800, 1800])
+level_bonuses = Array[Dictionary]([{
+&"atk": 2
+}, {
+&"atk": 4
+}, {
+&"atk": 6
+}, {
+&"atk": 8
+}, {
+&"atk": 10
+}])

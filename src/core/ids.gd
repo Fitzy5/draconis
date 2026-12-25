@@ -68,9 +68,7 @@ const CARD_TARGETS: Array[StringName] = [
 
 # Overworld resources.
 const RESOURCE_GOLD := &"gold"
-const RESOURCE_FOOD := &"food"
-const RESOURCE_WOOD := &"wood"
-const RESOURCES: Array[StringName] = [RESOURCE_GOLD, RESOURCE_FOOD, RESOURCE_WOOD]
+const RESOURCES: Array[StringName] = [RESOURCE_GOLD]
 
 # Overworld terrain.
 const TERRAIN_GRASS := &"grass"
@@ -84,16 +82,14 @@ const TERRAINS: Array[StringName] = [
 ]
 
 # Overworld map object types.
-const OBJECT_RESOURCE_PILE := &"resource_pile"
 const OBJECT_ENEMY_GROUP := &"enemy_group"
 const OBJECT_DUNGEON_ENTRANCE := &"dungeon_entrance"
-const OBJECT_CARD_PICKUP := &"card_pickup"
 const OBJECT_TOWN := &"town"
-const OBJECT_GEAR_CHEST := &"gear_chest" # holds one gear item (4c.5.4)
 const OBJECT_RED_CASTLE := &"red_castle" # the red castle: the final battle (4c.5.1)
+const OBJECT_ENCOUNTER := &"encounter" # a small scene with a fight and a reward (4d.4)
+const OBJECT_LANDMARK := &"landmark" # something to look at, with a name and a line of text (4d.3)
 const MAP_OBJECT_TYPES: Array[StringName] = [
-	OBJECT_RESOURCE_PILE, OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_CARD_PICKUP, OBJECT_TOWN,
-	OBJECT_GEAR_CHEST, OBJECT_RED_CASTLE,
+	OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_TOWN, OBJECT_RED_CASTLE, OBJECT_ENCOUNTER, OBJECT_LANDMARK,
 ]
 
 # Regions of the road map (4c.4). Every tile of a map with regions belongs to one.
@@ -113,6 +109,7 @@ const GEAR_WEAPON := &"weapon"
 const GEAR_ARMOR := &"armor"
 const GEAR_BANNER := &"banner" # for the army; the other slots are for the commander
 const GEAR_RELIC := &"relic"
+## What the commander wears.
 const GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
@@ -122,6 +119,52 @@ const GEAR_COMMANDER_STATS: Array[StringName] = [
 	STAT_HP, STAT_ATK, STAT_DEF, STAT_INI, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
+# HP as a percentage of one creature's HP: army upgrades raise it (4g).
+const STAT_HP_PCT := &"hp_pct"
+const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_DEF, STAT_INI, STAT_MOV]
+
+# What a won fight can give besides gold and XP (4d.5).
+const REWARD_CARD := &"card"
+const REWARD_GEAR := &"gear"
+const REWARD_PASSIVE := &"passive"
+const REWARDS: Array[StringName] = [REWARD_CARD, REWARD_GEAR, REWARD_PASSIVE]
+
+# What a permanent passive changes (4d.6). "Heroes" are the commander and the champions, "army" every stack and
+# champion. _pct = percent, the others are flat.
+const PASSIVE_HERO_MOV := &"hero_mov"
+const PASSIVE_HERO_INI := &"hero_ini"
+const PASSIVE_ARMY_ATK := &"army_atk"
+const PASSIVE_ARMY_DEF := &"army_def"
+const PASSIVE_STAMINA := &"stamina" # per day
+const PASSIVE_XP_PCT := &"xp_pct"
+const PASSIVE_GOLD_PCT := &"gold_pct" # gold from victories
+const PASSIVE_RECOVER_PCT := &"recover_pct" # creatures lost in a won battle that come back
+const PASSIVE_HEALING_PCT := &"healing_pct" # healing spells and abilities
+const PASSIVE_HERO_PLACES := &"hero_places" # champions that can be deployed
+const PASSIVE_STACK_PLACES := &"stack_places" # creature stacks that can be deployed
+const PASSIVE_HAND_SIZE := &"hand_size"
+const PASSIVE_START_ENERGY := &"start_energy" # at the start of a battle
+const PASSIVE_EFFECTS: Array[StringName] = [
+	PASSIVE_HERO_MOV, PASSIVE_HERO_INI, PASSIVE_ARMY_ATK, PASSIVE_ARMY_DEF, PASSIVE_STAMINA, PASSIVE_XP_PCT,
+	PASSIVE_GOLD_PCT, PASSIVE_RECOVER_PCT, PASSIVE_HEALING_PCT, PASSIVE_HERO_PLACES, PASSIVE_STACK_PLACES,
+	PASSIVE_HAND_SIZE, PASSIVE_START_ENERGY,
+]
+
+# Friendly factions (4d.3). The ids say where they live, so their names can change without touching a save.
+const FACTION_FOREST_PEOPLE := &"forest_people"
+const FACTION_MARSH_PEOPLE := &"marsh_people"
+const FACTION_MINERS := &"miners"
+const FACTIONS: Array[StringName] = [FACTION_FOREST_PEOPLE, FACTION_MARSH_PEOPLE, FACTION_MINERS]
+
+# What makes a story moment due (4d.3).
+const BEAT_NEW_GAME := &"new_game"
+const BEAT_DUNGEON_CLEARED := &"dungeon_cleared"
+const BEAT_GUARD_BEATEN := &"guard_beaten"
+const BEAT_REGION_ENTERED := &"region_entered" # for the first time
+const BEAT_CASTLE_TAKEN := &"castle_taken" # the final battle is won
+const BEAT_TRIGGERS: Array[StringName] = [
+	BEAT_NEW_GAME, BEAT_DUNGEON_CLEARED, BEAT_GUARD_BEATEN, BEAT_REGION_ENTERED, BEAT_CASTLE_TAKEN,
+]
 
 # Card rarities (4b.4.11, M12-T1): the weight of each in level-up offers is in RulesConfig.offer_rarity_weights.
 const RARITY_COMMON := &"common"
@@ -141,3 +184,23 @@ const TRAIT_MULTI_STRIKE := &"multi_strike" # a melee attack hits every adjacent
 const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
 const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit and survives
 const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]
+
+# What the special trait of a unit does (TraitData.effect, ROADMAP 4h). `amount` is a percentage unless it says otherwise.
+const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of `stat`
+const SPECIAL_MULTIPLY := &"multiply" # new creatures, a share of the stack, every few turns
+const SPECIAL_REGENERATE := &"regenerate" # heals a share of its full HP at the start of its turn
+const SPECIAL_TEND := &"tend" # heals the most hurt friend in reach by `amount` HP at the start of its turn
+const SPECIAL_HIT_STATUS := &"hit_status" # its attacks change `stat` of the target by `amount` points
+const SPECIAL_CHARGE := &"charge" # more damage for every tile walked this turn
+const SPECIAL_GANG_UP := &"gang_up" # more damage for every friend next to the target
+const SPECIAL_RAGE := &"rage" # more damage the more HP it lost: all of `amount` with nothing left
+const SPECIAL_SPLASH := &"splash" # its attacks also hit the enemies next to the target for a share of the damage
+const SPECIAL_DRAIN := &"drain" # its attacks heal it by a share of the HP they take
+const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage they do to it
+const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
+const SPECIAL_LONG_SHOT := &"long_shot" # full damage at any distance
+const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
+const SPECIAL_EFFECTS: Array[StringName] = [
+	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,
+	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_ALWAYS_RETALIATES,
+]

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"storm_skin"
+display_name = "Storm Skin"
+description = "Whoever hits it in melee takes {amount}% of that damage back."
+effect = &"thorns"
+amount = 20

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"growing_heads"
+display_name = "Growing Heads"
+description = "Heals {amount}% of its full HP at the start of its turn."
+effect = &"regenerate"
+amount = 10

@@ -55,13 +55,13 @@ func test_rules_reject_inverted_ranges_and_bad_terrain():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
 	rules.stack_mod_min = 1.2
 	rules.stack_mod_max = 0.8
-	rules.loot_cards_min = 3
-	rules.loot_cards_max = 1
+	rules.reward_kind_weights = {1: {&"card": 1}, 2: {&"gold": 1}, 3: {&"gear": 1}} as Dictionary[int, Dictionary]
 	rules.crit_chance = 1.5
 	rules.move_costs = {&"lava": 1.0, Ids.TERRAIN_GRASS: 0.0}
 	var text := _joined(rules.validate())
 	assert_string_contains(text, "stack_mod_min")
-	assert_string_contains(text, "loot_cards_min")
+	assert_string_contains(text, "reward_kind_weights: tier 2 has a bad entry 'gold'")
+	assert_string_contains(text, "reward_kind_weights: tier 2 needs a weight above 0")
 	assert_string_contains(text, "crit_chance must be between 0 and 1")
 	assert_string_contains(text, "unknown terrain 'lava'")
 	assert_string_contains(text, "grass must cost above 0")
@@ -76,7 +76,7 @@ func test_rules_reject_bad_starter_army_champions_and_cards():
 	var text := _joined(rules.validate())
 	assert_string_contains(text, "starter_army must have 1 to army_max_stacks (7) stacks (got 0)")
 	assert_string_contains(text, "starter_champions is empty")
-	assert_string_contains(text, "starter_cards must list starter_card_count (10) cards (got 9)")
+	assert_string_contains(text, "starter_cards must list starter_card_count (20) cards (got 9)")
 	rules.starter_army = {&"wolf": 0} as Dictionary[StringName, int]
 	rules.starter_champions = [&"knight", &"knight"] as Array[StringName]
 	text = _joined(rules.validate())
@@ -259,7 +259,8 @@ func test_combat_action_constructors():
 	assert_false(move.ends_turn(), "moving leaves the action still to take")
 	var attack := CombatAction.attack(3, 7)
 	assert_eq(attack.target_id, 7)
-	assert_true(attack.ends_turn())
+	assert_false(attack.ends_turn(), "BattleState ends it when nothing is left to do")
+	assert_true(CombatAction.end_turn(3).ends_turn())
 	assert_true(CombatAction.defend(3).ends_turn())
 	assert_true(CombatAction.wait(3).ends_turn())
 

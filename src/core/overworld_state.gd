@@ -7,20 +7,14 @@ extends RefCounted
 ## y..y+1) and every object has a float position inside its tile. `preview_path_to` and `move_party_to` walk a
 ## straight-line path from `nav` (OverworldNav): cost = length x terrain cost (RulesConfig.move_costs; terrain
 ## without a cost is impassable), around object circles except the clicked one, stopped where it enters an enemy
-## group's zone, and cut at the last point today's stamina pays for. Walking onto a resource pile collects it.
-## End Day: each creature stack of the army eats food_per_stack_per_day (in army order while food lasts). Stacks that
-## get none go hungry, which costs nothing: running out of food never costs troops (4c.5.3) [PLACEHOLDER]. Then the
-## day number goes up and stamina is set to the army's daily amount (OverworldNav.daily_stamina; unused is lost).
+## group's zone, and cut at the last point today's stamina pays for.
+## End Day: the day number goes up and stamina is set to the army's daily amount (OverworldNav.daily_stamina; unused is
+## lost). Waiting costs nothing (4c.5.3).
 ## Map format: OverworldMapData.
 
 # Event types in ActionResult.events. Views must ignore types they don't know.
 ## The party stopped on a map object. {"type", "object_id": int, "object_type": StringName, "tile": Vector2i}
 const EVENT_OBJECT_REACHED := &"object_reached"
-## A resource pile was collected and removed.
-## {"type", "object_id": int, "resource": StringName, "amount": int, "total": int}
-const EVENT_RESOURCE_COLLECTED := &"resource_collected"
-## End Day food. {"type", "eaten": int, "food_left": int, "hungry_stacks": Array[StringName] (unit type ids)}
-const EVENT_FOOD_EATEN := &"food_eaten"
 ## A new day began. {"type", "day": int, "stamina": int}
 const EVENT_DAY_STARTED := &"day_started"
 ## The party walked a free path.
@@ -35,6 +29,7 @@ const EVENT_MOVE_STOPPED := &"move_stopped"
 const EVENT_ENEMY_ZONE_ENTERED := &"enemy_zone_entered"
 
 const _EPSILON := 0.000001
+const _VISIT_STEP := 0.25 ## World units between the points of a walk that are checked for a new region.
 
 ## Id of the map file the terrain came from (OverworldMapData.apply_to sets it). A save stores the map by
 ## this id and rebuilds terrain and grid from the file on load (M7-T1). Empty for a map built by hand.
@@ -46,11 +41,13 @@ var terrain: Dictionary[Vector2i, StringName] = {} ## Tile -> one of Ids.TERRAIN
 ## Tile -> region id (Ids.REGIONS), from the map file, set by OverworldMapData.apply_to. Empty when the map has none.
 ## Not saved, like the terrain.
 var regions: Dictionary[Vector2i, StringName] = {}
+## Regions the party has set foot in, in that order, also when it only walked through. For the story moments (4d.3).
+var visited_regions: Array[StringName] = []
 var region_names: Dictionary[StringName, String] = {} ## Region id -> name shown on entering it. Not saved.
 ## Map objects by object id (ids start at 1). Each: {"type": one of Ids.MAP_OBJECT_TYPES, "tile": Vector2i,
-## ...type fields}. resource_pile: "resource", "amount". enemy_group: "enemies" (Array of unit type ids: the
-## figures shown), optional "army" (its real size, EnemyArmy). dungeon_entrance: "dungeon_id".
-## card_pickup: "card_id". town: none. gear_chest: "gear_id". red_castle: "enemies" and "army" as in enemy_group.
+## ...type fields}. enemy_group: "enemies" (Array of unit type ids: the figures shown), optional "army" (its real
+## size, EnemyArmy) and "reward_tier". dungeon_entrance: "dungeon_id". town: none. encounter: "encounter_id".
+## landmark: "landmark_id" (its look), "name", "text". red_castle: "enemies" and "army" as in enemy_group.
 ## An enemy_group that guards a pass (4c.4) also has "guard" (its name on the map, "g1") and, on the last stretch,
 ## "stretch" (1 for the first guard, going up).
 ## Add objects with add_object so they are checked.
@@ -102,6 +99,7 @@ func setup_map(map_width: int, map_height: int, tiles: Dictionary[Vector2i, Stri
 	terrain = tiles.duplicate()
 	regions.clear()
 	region_names.clear()
+	visited_regions.clear()
 	for tile: Vector2i in terrain:
 		if not rules.is_passable(terrain[tile]):
 			grid.set_blocked(tile, true)
@@ -125,6 +123,7 @@ func place_party(tile: Vector2i) -> bool:
 		push_error("OverworldState.place_party: tile %s is not passable" % tile)
 		return false
 	party_pos = tile_centre(tile)
+	mark_region_visited(party_pos)
 	return true
 
 
@@ -134,7 +133,15 @@ func place_party_at(point: Vector2) -> bool:
 		push_error("OverworldState.place_party_at: %s is not on passable terrain of the map" % point)
 		return false
 	party_pos = point
+	mark_region_visited(party_pos)
 	return true
+
+
+## Records the region a point is in as visited, if it is in one.
+func mark_region_visited(point: Vector2) -> void:
+	var region := region_at(tile_of(point))
+	if region != &"" and not visited_regions.has(region):
+		visited_regions.append(region)
 
 
 ## The tile the party stands on.
@@ -250,8 +257,8 @@ func preview_path_to(point: Vector2) -> Dictionary:
 
 ## Walks the party toward a point along preview_path_to's path, spending stamina, and stops at the last
 ## affordable point, where the path enters an enemy zone, or on the target. Clicking an object walks onto it:
-## object_reached follows (a resource pile is then collected). Events: party_moved, then move_stopped (cut
-## for stamina), enemy_zone_entered (the battle starts), or object_reached (+ resource_collected).
+## object_reached follows. Events: party_moved, then move_stopped (cut for stamina), enemy_zone_entered (the battle
+## starts), or object_reached.
 ## Fails and changes nothing when the point is where the party stands (ERR_INVALID_ACTION), has no path
 ## (ERR_TILE_UNREACHABLE), or the stamina left pays for no distance (ERR_NOT_ENOUGH_STAMINA).
 func move_party_to(point: Vector2) -> ActionResult:
@@ -271,6 +278,7 @@ func move_party_to(point: Vector2) -> ActionResult:
 	var from := party_pos
 	stamina = _tidy(stamina - cost)
 	party_pos = walked[walked.size() - 1]
+	_visit_regions_along(walked)
 	var events: Array[Dictionary] = [{"type": EVENT_PARTY_MOVED, "from": from, "to": party_pos, "path": walked,
 		"cost": cost, "stamina_left": stamina}]
 	if walked.size() < path.size() or walked[walked.size() - 1].distance_to(path[path.size() - 1]) > _EPSILON:
@@ -281,12 +289,16 @@ func move_party_to(point: Vector2) -> ActionResult:
 			"point": party_pos})
 	elif preview["object_id"] != -1:
 		var object_id: int = preview["object_id"]
-		var object_type: StringName = objects[object_id]["type"]
-		events.append({"type": EVENT_OBJECT_REACHED, "object_id": object_id, "object_type": object_type,
-			"tile": get_party_tile()})
-		if object_type == Ids.OBJECT_RESOURCE_PILE:
-			events.append_array(pick_up(object_id).events)
+		events.append({"type": EVENT_OBJECT_REACHED, "object_id": object_id,
+			"object_type": objects[object_id]["type"], "tile": get_party_tile()})
 	return ActionResult.success(events)
+
+
+func _visit_regions_along(path: PackedVector2Array) -> void:
+	for i in range(1, path.size()):
+		var steps := ceili(path[i - 1].distance_to(path[i]) / _VISIT_STEP)
+		for step in range(1, steps + 1):
+			mark_region_visited(path[i - 1].lerp(path[i], float(step) / steps))
 
 
 ## The object whose pos is within `radius` of a point (the nearest), or -1.
@@ -301,45 +313,16 @@ func object_near(point: Vector2, radius: float) -> int:
 	return best
 
 
-## Ends the day: each creature stack of the army eats rules.food_per_stack_per_day, in army order while food lasts
-## (champions and the commander do not eat). Then the day number goes up and stamina is set to the army's daily
-## amount. Events: food_eaten, day_started.
-func end_day(army: Army, rules: RulesConfig) -> ActionResult:
+## Ends the day: the day number goes up and stamina is set to the army's daily amount, with the commander's passives.
+## Event: day_started.
+func end_day(army: Army, rules: RulesConfig, commander: CommanderState = null) -> ActionResult:
 	if army == null or rules == null:
 		push_error("OverworldState.end_day: needs an army and a RulesConfig")
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	var eaten := 0
-	var hungry: Array[StringName] = []
-	for stack: StackState in army.stacks:
-		if resources[Ids.RESOURCE_FOOD] >= rules.food_per_stack_per_day:
-			resources[Ids.RESOURCE_FOOD] -= rules.food_per_stack_per_day
-			eaten += rules.food_per_stack_per_day
-		else:
-			hungry.append(stack.type.id)
 	day += 1
-	var daily := OverworldNav.daily_stamina(army, rules)
+	var daily := OverworldNav.daily_stamina(army, rules, commander)
 	stamina = daily
-	return ActionResult.success([
-		{"type": EVENT_FOOD_EATEN, "eaten": eaten, "food_left": resources[Ids.RESOURCE_FOOD], "hungry_stacks": hungry},
-		{"type": EVENT_DAY_STARTED, "day": day, "stamina": daily}])
-
-
-## Collects a resource pile the party is standing on: adds its amount and removes it from the map.
-## Fails and changes nothing for an unknown object or one that is not a pile (ERR_INVALID_TARGET)
-## and when the party is not on its tile (ERR_OUT_OF_RANGE).
-func pick_up(object_id: int) -> ActionResult:
-	if not objects.has(object_id) or objects[object_id]["type"] != Ids.OBJECT_RESOURCE_PILE:
-		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
-	var pile: Dictionary = objects[object_id]
-	if pile["tile"] != get_party_tile():
-		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
-	var resource: StringName = pile["resource"]
-	var amount: int = pile["amount"]
-	resources[resource] += amount
-	remove_object(object_id)
-	var events: Array[Dictionary] = [{"type": EVENT_RESOURCE_COLLECTED, "object_id": object_id,
-		"resource": resource, "amount": amount, "total": resources[resource]}]
-	return ActionResult.success(events)
+	return ActionResult.success([{"type": EVENT_DAY_STARTED, "day": day, "stamina": daily}])
 
 
 func get_resource(resource: StringName) -> int:
@@ -373,7 +356,7 @@ func get_object_at(tile: Vector2i) -> int:
 	return -1
 
 
-## Removes an object (defeated enemy group, collected pile). Returns false if it was not there.
+## Removes an object (a beaten enemy group or encounter). Returns false if it was not there.
 func remove_object(object_id: int) -> bool:
 	object_positions.erase(object_id)
 	return objects.erase(object_id)
@@ -382,28 +365,32 @@ func remove_object(object_id: int) -> bool:
 ## Returns "" when the fields fit the object type, else what is wrong.
 static func check_object_fields(object_type: StringName, fields: Dictionary) -> String:
 	match object_type:
-		Ids.OBJECT_RESOURCE_PILE:
-			if not Ids.RESOURCES.has(fields.get("resource", &"")):
-				return "needs a known 'resource' (got %s)" % [fields.get("resource")]
-			if typeof(fields.get("amount")) != TYPE_INT or int(fields["amount"]) < 1:
-				return "needs an int 'amount' of at least 1 (got %s)" % [fields.get("amount")]
 		Ids.OBJECT_ENEMY_GROUP:
 			if fields.has("guard") and (typeof(fields["guard"]) != TYPE_STRING or fields["guard"] == ""):
 				return "'guard' must be a name (got %s)" % [fields["guard"]]
 			if fields.has("stretch") and (typeof(fields["stretch"]) != TYPE_INT or fields["stretch"] < 1):
 				return "'stretch' must be an int of at least 1 (got %s)" % [fields["stretch"]]
+			if fields.has("reward_tier"):
+				var problem := EncounterRewards.check_tier(fields["reward_tier"])
+				if not problem.is_empty():
+					return problem
 			return _check_enemies(fields)
 		Ids.OBJECT_RED_CASTLE:
 			return _check_enemies(fields)
-		Ids.OBJECT_GEAR_CHEST:
-			if String(fields.get("gear_id", "")) == "":
-				return "needs a 'gear_id'"
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			if String(fields.get("dungeon_id", "")) == "":
 				return "needs a 'dungeon_id'"
-		Ids.OBJECT_CARD_PICKUP:
-			if String(fields.get("card_id", "")) == "":
-				return "needs a 'card_id'"
+		Ids.OBJECT_ENCOUNTER:
+			return _check_texts(fields, ["encounter_id"])
+		Ids.OBJECT_LANDMARK:
+			return _check_texts(fields, ["landmark_id", "name", "text"])
+	return ""
+
+
+static func _check_texts(fields: Dictionary, keys: Array[String]) -> String:
+	for key in keys:
+		if typeof(fields.get(key)) not in [TYPE_STRING, TYPE_STRING_NAME] or String(fields[key]).strip_edges() == "":
+			return "needs a '%s'" % key
 	return ""
 
 

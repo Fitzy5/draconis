@@ -11,7 +11,13 @@ const RIG_PLAYER := "Clips" ## Name of the AnimationPlayer the library builds fo
 const SEATED_BONES: Array[String] = ["hips", "upperleg.l", "upperleg.r", "lowerleg.l", "lowerleg.r", "foot.l",
 	"foot.r", "toes.l", "toes.r"]
 const LOOPED: Array[StringName] = [UnitLook.CLIP_IDLE, UnitLook.CLIP_WALK]
-const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5} ## See _move_by_code.
+const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5, UnitLook.CLIP_ATTACK: 0.55,
+	UnitLook.CLIP_ATTACK_MELEE: 0.55} ## See _move_by_code.
+
+## Where a person of an EncounterLook gets its animation from.
+const PERSON_CLIPS: Array[String] = ["res://art/models/animations/Rig_Medium_General.glb",
+	"res://art/models/animations/Rig_Medium_Simulation.glb", "res://art/models/animations/Rig_Medium_CombatMelee.glb",
+	"res://art/models/animations/Rig_Medium_CombatRanged.glb"]
 
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
 
@@ -20,7 +26,10 @@ static var _clip_cache: Dictionary = {} # source scene path -> {animation name: 
 static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 	if visuals == null:
 		visuals = Visuals.shared()
-	var look := visuals.units.get_by_id(unit_id) as UnitLook
+	return _unit_from(unit_id, visuals.units.get_by_id(unit_id) as UnitLook)
+
+
+static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 	var model := UnitModel.new()
 	model.name = "Unit"
 	model.set_meta("unit_id", unit_id)
@@ -55,6 +64,11 @@ static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	if visuals == null:
 		visuals = Visuals.shared()
+	if entry["type"] == Ids.OBJECT_LANDMARK:
+		var landmark := visuals.landmarks.get_by_id(entry["landmark_id"]) as EncounterLook
+		var scenery := scene(landmark, visuals) if landmark != null else PrimitiveModels.flag(Color.WHITE)
+		scenery.name = "Landmark"
+		return scenery
 	var look := visuals.get_object_look(entry)
 	var body := _instance(look.model) if look != null else null
 	if body == null:
@@ -69,16 +83,56 @@ static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	return model
 
 
+## The people, props and ground of an encounter or a landmark, without the enemy. Without a look, or with models that
+## are missing, it has less in it or nothing.
+static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
+	if visuals == null:
+		visuals = Visuals.shared()
+	var root := Node3D.new()
+	root.name = "Scene"
+	if look == null:
+		return root
+	if look.ground_size != Vector2.ZERO:
+		root.add_child(PrimitiveModels.ground_patch(look.ground_color, look.ground_size))
+	for piece in look.pieces:
+		var node := _piece(piece, visuals)
+		if node == null:
+			continue
+		node.name = "Piece"
+		node.position = piece.position
+		node.rotation_degrees = piece.turn
+		node.scale = piece.scale
+		root.add_child(node, true)
+	return root
+
+
+static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
+	if piece.unit != &"":
+		var look := visuals.units.get_by_id(piece.unit) as UnitLook
+		if look != null and piece.animation != &"":
+			look = look.duplicate() as UnitLook
+			look.clips = {UnitLook.CLIP_IDLE: piece.animation}
+		return _unit_from(piece.unit, look)
+	if not ResourceLoader.exists(piece.model):
+		return null
+	if piece.animation != &"":
+		var person := UnitLook.new()
+		person.model = piece.model
+		person.tint = piece.tint
+		person.held = piece.held
+		person.clip_sources = PERSON_CLIPS
+		person.clips = {UnitLook.CLIP_IDLE: piece.animation}
+		return _unit_from(&"", person)
+	var prop := _instance(piece.model)
+	if prop != null:
+		_recolour(prop, piece.tint, "")
+	return prop
+
+
 static func _fallback_object(entry: Dictionary) -> Node3D:
 	match entry["type"]:
-		Ids.OBJECT_RESOURCE_PILE:
-			return PrimitiveModels.pile(entry["resource"])
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			return PrimitiveModels.cave()
-		Ids.OBJECT_CARD_PICKUP:
-			return PrimitiveModels.card_pedestal()
-		Ids.OBJECT_GEAR_CHEST:
-			return PrimitiveModels.chest()
 		Ids.OBJECT_ENEMY_GROUP:
 			var group := PrimitiveModels.unit(&"")
 			group.name = "EnemyGroup"
@@ -258,6 +312,7 @@ class UnitModel:
 
 	var pose: Node3D ## Moved by the code animations; the node itself is the screen's to place and scale.
 	var current: StringName = UnitLook.CLIP_IDLE
+	var idle_rate := 1.0 ## The pace of the idle clip: a hastened or slowed unit (M18-T7).
 	var _players: Array[AnimationPlayer] = []
 	var _names: Array[Dictionary] = [] # per player: CLIP_ id -> animation name
 	var _tween: Tween
@@ -287,6 +342,8 @@ class UnitModel:
 
 	## `speed` hurries the clip, except one that is also the idle (a rider sitting, a dragon flying).
 	func play(clip: StringName, speed := 1.0) -> void:
+		if clip == UnitLook.CLIP_IDLE:
+			speed *= idle_rate
 		current = clip
 		_speed = speed
 		if not is_inside_tree():
@@ -308,7 +365,7 @@ class UnitModel:
 			_tween.set_speed_scale(speed)
 
 	func _ready() -> void:
-		play(current, _speed)
+		play(current, 1.0 if current == UnitLook.CLIP_IDLE else _speed)
 
 	func _on_finished(_animation: StringName, player: AnimationPlayer) -> void:
 		if current != UnitLook.CLIP_DEATH and player == _players[0]:

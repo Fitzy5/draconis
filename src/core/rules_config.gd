@@ -13,9 +13,15 @@ extends Resource
 @export_group("Battle")
 ## Initiative timeline (ROADMAP 4b.4.3): a unit acts every timeline_scale / INI time units.
 @export var timeline_scale: float = 0.0
-## Deployment (4b.2, M10-T3): stacks and champions the player may deploy per arena (the commander is extra).
+## Actions of a unit's turn by unit kind (4b.4.3). Moving, shooting, an ability and a card cost one; melee is free.
+@export var actions_per_turn: Dictionary[StringName, int] = {}
+## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
+## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander. War Band adds to the start.
+@export var hero_places_start: int = 0
+@export var hero_places_max: int = 0 ## Never more than this, whatever the passives add.
+@export var hero_places_dungeon_max: int = 0 ## The most in a dungeon.
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
 ## Safety cap (4b.4.4, M10-T4): a champion card cycle ends after this many timeline units even if a stack has not acted.
@@ -25,15 +31,24 @@ extends Resource
 ## Trait split: each of the two stacks gets this share of the creatures (0.66 = 10 become 7 and 7).
 @export var split_share: float = 0.0
 @export var split_min_count: int = 0 ## A stack with fewer creatures than this does not split.
+## What each friendly faction sends to the battle for the city (4d.3, FactionAllies): Ids.FACTIONS -> {"name": what players
+## call it, "unit": creature type id, "count": creatures}.
+@export var faction_allies: Dictionary[StringName, Dictionary] = {}
 @export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
 @export var starter_card_count: int = 0 ## Cards in a new game's collection.
-@export var loot_cards_min: int = 0 ## Fewest cards a battle victory drops.
-@export var loot_cards_max: int = 0 ## Most cards a battle victory drops.
+
+@export_group("Rewards")
+## What a won fight gives (4d.5, EncounterRewards), by its reward tier (1 to 3). Tier -> {Ids.REWARDS: weight}. Cards are
+## then rolled by offer_rarity_weights.
+@export var reward_kind_weights: Dictionary[int, Dictionary] = {}
+## Reward tier -> {tier of the equipment: weight}.
+@export var reward_gear_tier_weights: Dictionary[int, Dictionary] = {}
+@export var tough_reward_tier: int = 0 ## Fights of this reward tier are tough: they give a passive on top.
+@export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
 
 @export_group("Overworld")
-@export var food_per_stack_per_day: int = 0 ## Food each creature stack of the army eats at End Day (4b.4.10).
 
 @export_group("Overworld free movement")
 ## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
@@ -58,18 +73,20 @@ extends Resource
 @export var battle_grid_dungeon := Vector2i.ZERO ## Battle grid size for arena dungeon (4b.2, M10-T1).
 ## Creature type id -> count of a new game's army (4b.5). Ids must be creature files in data/units.
 @export var starter_army: Dictionary[StringName, int] = {}
-## Champion type ids a new game starts with (4b.4.13: all 6). Ids must be champion files in data/units.
+## Champion type ids a new game starts with (4b.4.13). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
+## Champion id -> card ids it starts with in its slots, on top of starter_cards.
+@export var starter_champion_cards: Dictionary[StringName, Array] = {}
 @export var champion_card_slots: int = 0 ## Cards one champion can hold (4b.4.13, M10-T9).
 @export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
-@export var commander_start_hand_size: int = 0 ## Cards a level-1 commander draws each turn (4b.4.4).
-@export var hand_size_level_step: int = 0 ## One more card in hand every this many levels (2 = levels 2, 4, 6, ...).
+@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
 @export var energy_base: int = 0 ## Max energy = this + floor(KN / energy_per_knowledge) (4b.4.4).
-@export var energy_per_knowledge: int = 0 ## Points of KN for one more energy.
+@export var energy_per_turn: int = 0 ## Energy each commander turn adds, up to the maximum (4b.4.4).
+@export var energy_per_knowledge: int = 0 ## Points of KN for 1 more max energy and 1 more at the start of a battle.
 @export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - target DEF), before the clamp (4b.4.2).
 @export var stack_mod_min: float = 0.0 ## Lowest ATK/DEF damage multiplier for stacks.
 @export var stack_mod_max: float = 0.0 ## Highest ATK/DEF damage multiplier for stacks.
@@ -89,6 +106,7 @@ extends Resource
 @export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
 @export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
 @export var hero_bonus_level_weight: float = 0.0 ## hero_bonus += this * level.
+@export var hero_bonus_skill_weight: float = 0.0 ## hero_bonus += this for every learned ability (4e).
 @export var hero_bonus_tier_weight: float = 0.0 ## hero_bonus += this * (average card tier - 1).
 ## Threat labels from enemy_power / player_power: below weak -> Weak, below even -> Even-ish,
 ## below strong -> Strong, else Deadly.
@@ -111,7 +129,8 @@ extends Resource
 @export var xp_level_base: int = 0 ## XP from level L to L + 1 = this * L * (L + 1) / 2.
 @export var spell_power_per_odd_level: int = 0 ## SP gained on reaching level 3, 5, 7, ...
 @export var knowledge_per_even_level: int = 0 ## KN gained on reaching level 2, 4, 6, ...
-@export var offer_card_count: int = 0 ## Different cards in one level-up offer.
+@export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
+@export var offer_skills_per_path: int = 0 ## How many of them are abilities, for each path of the skill tree (4e).
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
 ## Rarity -> weight in an offer (common 60, uncommon 30, rare 10). Every one of Ids.RARITIES needs one.
 @export var offer_rarity_weights: Dictionary[StringName, int] = {}
@@ -119,6 +138,14 @@ extends Resource
 @export_group("Recruiting (phase 2)")
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
+
+@export_group("Base income and upgrades")
+## Gold every End Day brings (4g), but only on the first `income_days_per_victory` days after a victory (or the start of the
+## game): waiting must not give endless gold.
+@export var income_per_day: int = 0
+@export var income_days_per_victory: int = 0
+## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
+@export var upgrade_tier_price_factors: Dictionary[int, float] = {}
 
 @export_group("Saves")
 @export var save_slot_count: int = 0 ## Save slots shown in the save/load menu (M7-T2).
@@ -135,7 +162,7 @@ func get_battle_grid_size(arena: StringName) -> Vector2i:
 	return Vector2i.ZERO
 
 
-## Stacks and champions the player may deploy in an arena (one of Ids.ARENAS).
+## Creature stacks the player may deploy in an arena (one of Ids.ARENAS), before passives.
 func get_deploy_slots(arena: StringName) -> int:
 	match arena:
 		Ids.ARENA_OVERWORLD:
@@ -161,19 +188,25 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
-			"max_dungeon_unit_size", "energy_per_knowledge", "ability_sp_cap", "champion_card_slots",
-			"commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step", "split_min_count"]:
+			"hero_places_start", "hero_places_dungeon_max",
+			"max_dungeon_unit_size", "energy_per_knowledge", "energy_per_turn", "ability_sp_cap", "champion_card_slots",
+			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["starter_card_count", "loot_cards_min", "food_per_stack_per_day",
+	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"energy_base"]:
+			"energy_base", "income_per_day", "income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
-	if loot_cards_min > loot_cards_max:
-		problems.append("loot_cards_min (%d) is above loot_cards_max (%d)" % [loot_cards_min, loot_cards_max])
+	_check_reward_weights(problems, "reward_kind_weights", Ids.REWARDS)
+	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
+	if tough_reward_tier < 1 or tough_reward_tier > EncounterRewards.MAX_TIER:
+		problems.append("tough_reward_tier must be 1 to %d (got %d)" % [EncounterRewards.MAX_TIER, tough_reward_tier])
+	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
+		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
+			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
 	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
@@ -191,8 +224,19 @@ func validate() -> PackedStringArray:
 		if deploy_columns >= (get(field) as Vector2i).x:
 			problems.append("deploy_columns (%d) must leave room for the enemy on %s (%s)"
 				% [deploy_columns, field, get(field)])
+	for kind: StringName in Ids.UNIT_KINDS:
+		if actions_per_turn.get(kind, 0) < 1:
+			problems.append("actions_per_turn: %s needs at least 1" % kind)
 	if split_share <= 0.0 or split_share > 1.0:
 		problems.append("split_share must be above 0 and at most 1 (got %s)" % split_share)
+	for faction in Ids.FACTIONS:
+		var sent: Dictionary = faction_allies.get(faction, {})
+		if str(sent.get("name", "")).is_empty() or str(sent.get("unit", "")).is_empty() \
+				or typeof(sent.get("count")) != TYPE_INT or sent["count"] < 1:
+			problems.append("faction_allies: '%s' needs a name, a unit and a count of at least 1 (got %s)" % [faction, sent])
+	for faction: StringName in faction_allies:
+		if not Ids.FACTIONS.has(faction):
+			problems.append("faction_allies: unknown faction '%s'" % faction)
 	if battle_gold_fraction < 0.0:
 		problems.append("battle_gold_fraction must not be negative (got %s)" % battle_gold_fraction)
 	if starter_commander.is_empty():
@@ -204,6 +248,12 @@ func validate() -> PackedStringArray:
 		if seen_champions.has(champion_id):
 			problems.append("starter_champions: '%s' is listed more than once" % champion_id)
 		seen_champions[champion_id] = true
+	for champion_id: StringName in starter_champion_cards:
+		if not starter_champions.has(champion_id):
+			problems.append("starter_champion_cards: '%s' is not in starter_champions" % champion_id)
+		if starter_champion_cards[champion_id].size() > champion_card_slots:
+			problems.append("starter_champion_cards: '%s' has %d cards for champion_card_slots (%d)"
+				% [champion_id, starter_champion_cards[champion_id].size(), champion_card_slots])
 	for field in ["nav_cells_per_unit", "stamina_base"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
@@ -225,7 +275,8 @@ func validate() -> PackedStringArray:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
-			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight"]:
+			"hero_bonus_sp_kn_weight", "hero_bonus_level_weight", "hero_bonus_tier_weight",
+			"hero_bonus_skill_weight"]:
 		if float(get(field)) < 0.0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if not (threat_weak_below < threat_even_below and threat_even_below < threat_strong_below):
@@ -247,7 +298,7 @@ func validate() -> PackedStringArray:
 	for field in ["xp_level_base", "offer_card_count", "offer_tier_step"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["spell_power_per_odd_level", "knowledge_per_even_level"]:
+	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_skills_per_path"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	for rarity: StringName in Ids.RARITIES:
@@ -256,9 +307,27 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
+	for tier in range(1, UnitTypeData.MAX_TIER + 1):
+		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
+			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
 	if growth_interval_days < 1:
 		problems.append("growth_interval_days must be at least 1 (got %d)" % growth_interval_days)
 	return problems
+
+
+## Every reward tier needs weights of 0 or more for some of `keys`, at least one of them above 0.
+func _check_reward_weights(problems: PackedStringArray, field: String, keys: Array) -> void:
+	var by_tier: Dictionary[int, Dictionary] = get(field)
+	for tier in range(1, EncounterRewards.MAX_TIER + 1):
+		var total := 0
+		var weights: Dictionary = by_tier.get(tier, {})
+		for key: Variant in weights:
+			if not keys.has(key) or typeof(weights[key]) != TYPE_INT or weights[key] < 0:
+				problems.append("%s: tier %d has a bad entry '%s': %s" % [field, tier, key, weights[key]])
+			else:
+				total += weights[key]
+		if total < 1:
+			problems.append("%s: tier %d needs a weight above 0" % [field, tier])
 
 
 func _check_probability(problems: PackedStringArray, field: String) -> void:

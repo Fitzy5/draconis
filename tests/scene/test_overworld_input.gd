@@ -31,7 +31,6 @@ func before_each() -> void:
 	assert_true(state.setup_map(8, 5, tiles, _content.rules))
 	assert_true(state.place_party(Vector2i(0, 0)))
 	state.stamina = 6
-	state.add_resource(Ids.RESOURCE_FOOD, 10)
 	state.add_resource(Ids.RESOURCE_GOLD, 7)
 	_view = (load("res://src/scenes/overworld/overworld.tscn") as PackedScene).instantiate()
 	_view.state = state # skip the default world
@@ -166,26 +165,13 @@ func test_hud_shows_day_stamina_and_resources() -> void:
 	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
 	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 30")
 	assert_eq(_view.hud.gold_label.text, "Gold 7")
-	assert_eq(_view.hud.food_label.text, "Food 10")
-	assert_eq(_view.hud.wood_label.text, "Wood 0")
 
 
-func test_end_day_button_starts_next_day_refills_stamina_and_feeds_party() -> void:
+func test_end_day_button_starts_next_day_and_refills_stamina() -> void:
 	_go(Vector2(2.5, 0.5))
 	_view.hud.end_day_button.pressed.emit()
 	assert_eq(_view.state.day, 2)
 	assert_eq(_view.state.stamina, 30.0)
-	assert_eq(_view.state.get_resource(Ids.RESOURCE_FOOD), 8, "2 stacks ate 1 food each")
 	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
-	assert_eq(_view.hud.food_label.text, "Food 8")
 	assert_eq(_view.hud.stamina_label.text, "Stamina 30 / 30")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")
-
-
-func test_collecting_a_pile_updates_the_hud() -> void:
-	_view.state.add_object(Ids.OBJECT_RESOURCE_PILE, Vector2i(1, 0), {"resource": Ids.RESOURCE_WOOD, "amount": 5})
-	_view.refresh_objects()
-	_go(Vector2(1.7, 0.6)) # within the pile's circle
-	assert_eq(_view.state.party_pos, Vector2(1.5, 0.5), "walked onto the pile")
-	assert_eq(_view.state.get_resource(Ids.RESOURCE_WOOD), 5)
-	assert_eq(_view.hud.wood_label.text, "Wood 5")

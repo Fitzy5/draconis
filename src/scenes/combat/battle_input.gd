@@ -4,11 +4,12 @@ extends Node
 ## CombatAction objects to apply_action(); rules stay in BattleState.
 ##
 ## Orders go to the active unit, except while BattleView plays it with BattleAI (the enemies in the game). In
-## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
+## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack, while it has the actions for it. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
-## the click), left click a red enemy to attack it, Space waits, F defends.
+## the click), left click a red enemy to attack it, Space waits, F defends (or ends the turn when no action is left).
 ## While a card or ability is being aimed, the mouse names a unit (`picking`) or a tile (`picking_tile`, area
 ## cards) instead: left click picks it, right click cancels.
+## While the field still plays the last order, a left click skips the rest of it.
 ## Alt + right click on any unit opens its stat sheet, at any time, also while aiming.
 
 signal message(text: String) ## Short feedback line for the hint bar.
@@ -53,6 +54,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			view.open_stat_sheet(unit_id)
 		get_viewport().set_input_as_handled()
 		return
+	if _is_left_click(event) and view.skip_animation():
+		get_viewport().set_input_as_handled()
+		return
 	if (picking or picking_tile) and event is InputEventMouse:
 		_pick_input(event)
 		return
@@ -64,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if point != null:
 			hover_point(point)
 		aim_shot(event.position)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif _is_left_click(event):
 		if click_screen(event.position):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -75,6 +79,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
 				get_viewport().set_input_as_handled()
+
+
+func _is_left_click(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	return click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT
 
 
 func _is_sheet_click(event: InputEvent) -> bool:
@@ -183,21 +192,34 @@ func click_unit(unit_id: int) -> bool:
 	var other: StackState = view.state.stacks.get(unit_id)
 	if other == null or other.side == unit.side:
 		return false
+	var spent := UnitSheet.use_reason(view.state, CombatAction.ATTACK)
+	if not spent.is_empty():
+		message.emit("%s cannot attack: %s" % [unit.type.display_name, spent.to_lower()])
+		return false
 	if not view.state.get_attack_targets(unit.unit_id).has(unit_id):
 		message.emit("%s is out of range" % other.type.display_name)
+		Audio.play(&"error")
 		return false
 	return _send(CombatAction.attack(unit.unit_id, unit_id))
 
 
+## WAIT or DEFEND for the active unit; DEFEND just ends the turn of one with no action left.
 func end_turn_with(action_type: StringName) -> bool:
 	var unit := ready_unit()
 	if unit == null:
 		return false
 	match action_type:
 		CombatAction.WAIT:
+			if view.state.get_actions_left() == 0:
+				message.emit("No action left to wait with: attack, or end the turn")
+				return false
 			return _send(CombatAction.wait(unit.unit_id))
 		CombatAction.DEFEND:
+			if view.state.get_actions_left() == 0:
+				return _send(CombatAction.end_turn(unit.unit_id))
 			return _send(CombatAction.defend(unit.unit_id))
+		CombatAction.END_TURN:
+			return _send(CombatAction.end_turn(unit.unit_id))
 	push_error("BattleInput.end_turn_with: %s does not end a turn here" % action_type)
 	return false
 
@@ -256,5 +278,6 @@ func _send(action: CombatAction) -> bool:
 	var result := view.state.apply_action(action)
 	if not result.ok:
 		message.emit("Cannot do that: %s" % result.error)
+		Audio.play(&"error")
 	refresh()
 	return result.ok

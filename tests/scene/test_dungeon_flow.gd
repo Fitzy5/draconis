@@ -40,7 +40,7 @@ func _entrance() -> int:
 ## Opens the overworld, puts the party next to the dungeon entrance and walks onto it with two clicks.
 ## Returns [entrance id, entrance tile, dungeon view].
 func _walk_into_dungeon() -> Array:
-	GameManager.new_game(SEED)
+	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
 	var overworld := SceneRouter.go_to_overworld()
 	var world := GameManager.game.overworld
 	var entrance := _entrance()

@@ -11,6 +11,7 @@ extends GutTest
 # A BattleWatcher checks the live battle after every event. Every 10th seed is played twice: the logs must match.
 # The last tests break a battle by hand to show that the watcher notices, so a pass means something.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 const SEEDS := 25
@@ -27,7 +28,7 @@ var _rules: RulesConfig
 
 func before_all():
 	_content = Content.load_default()
-	_rules = _content.rules
+	_rules = AllChampions.with_places(_content.rules)
 	assert_true(_content.is_valid(), "game data loads: %s" % [_content.errors])
 
 
@@ -179,11 +180,14 @@ func _play_setup(config: BattleState.Setup, max_turns: int) -> BattleWatcher:
 			card = BattleAI.choose_card(battle)
 		if watcher.turns != turn or battle.is_battle_over: # a card ended the turn
 			continue
-		for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
-			var result := battle.apply_action(action)
-			if not result.ok:
-				watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
-				return watcher
+		for asked in 5: # what it does next depends on how the last order went
+			if watcher.turns != turn or battle.is_battle_over:
+				break
+			for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
+				var result := battle.apply_action(action)
+				if not result.ok:
+					watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
+					return watcher
 		if watcher.turns == turn and not battle.is_battle_over:
 			watcher.problems.append("turn %d did not end" % turn)
 			return watcher

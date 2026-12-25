@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SpellLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/spell_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"quick_draw"
+delivery = &"caster"
+effect = "res://src/scenes/combat/effects/spell_flash.tscn"
+color = Color(1, 0.95, 0.7, 1)
+land_sound = &"quick_draw"

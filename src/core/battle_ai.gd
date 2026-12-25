@@ -12,13 +12,17 @@ extends RefCounted
 ##   a status = what it changes in the hits the unit deals or takes, for as many turns as it lasts.
 ## So a big hit on dear creatures beats a small one, and nothing is gained by hitting for more than a stack has.
 ##
-## A turn [PLACEHOLDER] is at most one MOVE, then one finishing action:
-##   1. Can it attack from any place it can reach? A shooter always can. It takes the best attack; equal ones go to
-##      the shortest move, so a unit already well placed does not move. A shooter therefore steps closer only to
-##      get into full damage range and steps away only from an adjacent enemy.
-##   2. An ability worth more than that attack replaces it, used without moving. A heal waits until all of it is needed.
-##   3. Nobody to attack: it walks toward the nearest place it could attack from (by walking distance for its
-##      footprint, or in a straight line when flying), then uses an ability worth something, else DEFENDs.
+## A turn [PLACEHOLDER], within the unit's actions (BattleState):
+##   1. Can it attack from any place it can reach and still pay for? It takes the best attack; equal ones go to the
+##      shortest move, so a unit already well placed does not move. Melee is free, so a creature walks and strikes. A
+##      shooter with one action shoots from where it stands; one with two may first step into full damage range or
+##      away from an adjacent enemy.
+##   2. An ability is used too when an action is left for it: before an attack from where the unit stands, else after. When the attack needs that action, it replaces the
+##      attack only if it is worth more, together with a free attack from where the unit stands. A heal waits until
+##      all of it is needed.
+##   3. Nobody to attack: a worthwhile ability, and a walk toward the nearest place it could attack from (by walking
+##      distance for its footprint, or in a straight line when flying). With one action the ability comes first.
+##   4. DEFEND with an action that is left over.
 ## The commander is careful while its army lives: it only attacks when it gains more than it loses, and does not
 ## advance. Retaliation never stops any other unit, so battles always move on.
 ## UnitTypeData.ai_profile is not read: having shots left or not decides how a stack plays (4b.4.2).
@@ -26,9 +30,9 @@ extends RefCounted
 ## Cards (simulated commanders): call choose_card() and play the answer until it returns {}, then choose_actions().
 
 
-## The actions for the active unit's turn: an optional MOVE, then one turn-ending action, to apply in order.
-## After the unit already moved this turn, only the action. [] once the battle is over; [] and an error when the
-## battle is missing or `unit_id` is not the active unit (a programmer error).
+## The next orders for the active unit, to apply in this order: an optional MOVE, then at most one other. Ask again
+## while the unit still has its turn: what it does next depends on how the attack went. [] once the battle is over;
+## [] and an error when the battle is missing or `unit_id` is not the active unit (a programmer error).
 static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAction]:
 	var actions: Array[CombatAction] = []
 	if battle == null:
@@ -44,32 +48,55 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 
 	var view := View.new(battle, stack)
 	var careful := unit_id == battle.commander_unit_id and view.friends.size() > 1
+	var left := battle.get_actions_left()
+	var shot_cost := battle.get_action_cost(stack, CombatAction.ATTACK)
 	var places: Dictionary[Vector2i, int] = {stack.anchor: 0}
+	var here := places.duplicate()
 	places.merge(battle.get_reachable_anchors(unit_id))
-	var attack := _best_attack(view, places)
-	if attack != null and careful and attack.value <= 0.0:
-		attack = null
-	if attack == null and not careful:
-		view.place = _approach(view, places)
-	var ability := _best_ability(view)
+	var attack: Attack = null
+	if battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE:
+		attack = _best_attack(view, places if left > shot_cost else here)
+		if attack != null and careful and attack.value <= 0.0:
+			attack = null
+	var can_use := battle.check_use_left(CombatAction.ABILITY) == ActionResult.ERR_NONE
+	var ability := _best_ability(view) if can_use else null
 
-	if ability != null and (attack == null or ability.value > attack.value):
-		_add_move(actions, stack, view.place)
-		actions.append(CombatAction.ability(unit_id, ability.id, ability.target_id, ability.tile))
-	elif attack != null:
+	if attack != null:
+		var cost := shot_cost + (0 if attack.place == stack.anchor else 1)
+		if ability != null and attack.place == stack.anchor and left > cost:
+			return [CombatAction.ability(unit_id, ability.id, ability.target_id, ability.tile)] # then the attack
+		if ability != null and left - cost < 1:
+			var instead := ability.value
+			if shot_cost == 0:
+				var strike := _best_attack(view, here)
+				instead += maxf(strike.value, 0.0) if strike != null else 0.0
+			if instead > attack.value:
+				return [CombatAction.ability(unit_id, ability.id, ability.target_id, ability.tile)]
 		_add_move(actions, stack, attack.place)
 		actions.append(CombatAction.attack(unit_id, attack.target_id))
-	else:
-		_add_move(actions, stack, view.place)
+		return actions
+
+	var may_walk := not careful and battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE
+	if may_walk and (ability == null or left > 1):
+		view.place = _approach(view, places)
+		if view.place != stack.anchor:
+			_add_move(actions, stack, view.place)
+			left -= 1
+			ability = _best_ability(view) if can_use and left > 0 else null
+	if ability != null:
+		actions.append(CombatAction.ability(unit_id, ability.id, ability.target_id, ability.tile))
+	elif left > 0:
 		actions.append(CombatAction.defend(unit_id))
+	elif actions.is_empty():
+		actions.append(CombatAction.end_turn(unit_id))
 	return actions
 
 
 ## The next card the commander should play now: {"instance_id": int, "target_id": int, "target_tile": Vector2i}, the
 ## arguments of BattleState.play_card(). {} when no card is worth playing or none can be played (not the
 ## commander's turn, no card left to play this turn, commander down, battle over). One card at a time, because each
-## one changes the battle: play it and ask again. It takes the card with the most value, whatever it costs: the
-## number of cards is what is short, not the energy (ties: cheaper, then lower instance id). Drawing comes last,
+## one changes the battle: play it and ask again. It takes the card with the most value it can pay for and never saves
+## energy for a later turn [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
 ## and only while the deck has cards the next hand would not hold anyway.
 static func choose_card(battle: BattleState) -> Dictionary:
 	if battle == null:
@@ -114,9 +141,11 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 	var stack := view.user
 	var shoots := stack.can_shoot()
 	var sweeps := not shoots and stack.type.has_trait(Ids.TRAIT_MULTI_STRIKE)
+	var charges := TraitRules.has(stack, Ids.SPECIAL_CHARGE)
 	var best: Attack = null
 	var best_key: Array = []
 	for place: Vector2i in places:
+		var walked := places[place] + view.battle.get_tiles_walked() if charges else 0
 		var distances: Dictionary[int, int] = {}
 		var has_adjacent := false
 		for foe: StackState in view.foes:
@@ -131,7 +160,7 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 			var distance := distances[foe.unit_id]
 			if not Damage.can_attack_at(stack, distance):
 				continue
-			var value := view.attack_value(foe, distance, has_adjacent)
+			var value := view.attack_value(foe, distance, has_adjacent, walked)
 			sum += value
 			if target_id == -1 or value > target_value:
 				target_id = foe.unit_id
@@ -250,9 +279,9 @@ class View:
 	var place := Vector2i.ZERO ## Where the user will stand when it finishes its turn.
 	var friends: Array[StackState] = [] ## Living units on the user's side, the user included.
 	var foes: Array[StackState] = []
-	var _attack_values: Dictionary[Vector3i, float] = {}
+	var _attack_values: Dictionary[Vector4i, float] = {}
 	var _threats: Dictionary[int, float] = {}
-	var _power_per_hp: Dictionary[StringName, float] = {}
+	var _power_per_hp: Dictionary[UnitTypeData, float] = {} ## By stat block: the player's may be raised.
 
 	func _init(new_battle: BattleState, new_user: StackState) -> void:
 		battle = new_battle
@@ -262,7 +291,7 @@ class View:
 		foes = battle.get_stacks_on_side(_other_side(user.side))
 
 	func distance_from(from: Vector2i, other: StackState) -> int:
-		return battle.grid.footprint_distance(from, user.type.size, other.anchor, other.type.size)
+		return battle.grid.attack_distance(from, user.type.size, other.anchor, other.type.size)
 
 	func nearest_foe_distance(from: Vector2i) -> int:
 		var distances := foes.map(func(foe: StackState) -> int: return distance_from(from, foe))
@@ -278,21 +307,27 @@ class View:
 
 	## Power of `amount` HP taken off (or given back to) a stack.
 	func hp_value(stack: StackState, amount: float) -> float:
-		if not _power_per_hp.has(stack.type.id):
-			_power_per_hp[stack.type.id] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
-		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type.id]
+		if not _power_per_hp.has(stack.type):
+			_power_per_hp[stack.type] = PowerRating.creature_power(stack.type, battle.rules) / float(stack.type.hp)
+		return minf(amount, stack.get_total_hp()) * _power_per_hp[stack.type]
 
-	## One attack of the user on `foe` from `distance`, retaliation included.
-	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool) -> float:
-		var key := Vector3i(foe.unit_id, distance, int(enemy_adjacent))
+	## One attack of the user on `foe` from `distance` after walking this many tiles, retaliation and special traits
+	## included. `walked` only matters to a unit that charges.
+	func attack_value(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
+		var key := Vector4i(foe.unit_id, distance, int(enemy_adjacent), walked)
 		if not _attack_values.has(key):
-			_attack_values[key] = _work_out_attack(foe, distance, enemy_adjacent)
+			_attack_values[key] = _work_out_attack(foe, distance, enemy_adjacent, walked)
 		return _attack_values[key]
 
-	func _work_out_attack(foe: StackState, distance: int, enemy_adjacent: bool) -> float:
-		var amount := Damage.expected_stack_damage(user, foe, distance, enemy_adjacent, user.get_damage_multiplier(),
+	func _work_out_attack(foe: StackState, distance: int, enemy_adjacent: bool, walked: int) -> float:
+		var amount := Damage.expected_stack_damage(user, foe, distance, enemy_adjacent, _multiplier(user, foe, walked),
 			battle.rules)
 		var value := hp_value(foe, amount)
+		if TraitRules.has(user, Ids.SPECIAL_SPLASH):
+			for other in TraitRules.splash_targets(battle, foe):
+				value += hp_value(other, amount * user.type.special.amount / 100.0)
+		if TraitRules.has(foe, Ids.SPECIAL_THORNS) and not user.can_shoot() and amount < foe.get_total_hp():
+			value -= hp_value(user, amount * foe.type.special.amount / 100.0)
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
@@ -301,7 +336,7 @@ class View:
 	## What one hit of `attacker` on `target` takes at full strength (adjacent or in range), no retaliation.
 	## ATK and DEF can be given to ask "what if"; -1 = as they are.
 	func hit_value(attacker: StackState, target: StackState, atk: int = -1, def: int = -1) -> float:
-		var amount := Damage.expected_stack_damage(attacker, target, 1, false, attacker.get_damage_multiplier(),
+		var amount := Damage.expected_stack_damage(attacker, target, 1, false, _multiplier(attacker, target, 0),
 			battle.rules)
 		if atk >= 0 or def >= 0:
 			var real_atk := attacker.get_stat(Ids.STAT_ATK)
@@ -309,6 +344,11 @@ class View:
 			amount *= Damage.stack_attack_mod(atk if atk >= 0 else real_atk, def if def >= 0 else real_def, battle.rules) \
 				/ Damage.stack_attack_mod(real_atk, real_def, battle.rules)
 		return hp_value(target, amount)
+
+	## Damage effects and special traits together.
+	func _multiplier(attacker: StackState, target: StackState, walked: int) -> float:
+		return attacker.get_damage_multiplier() \
+			* TraitRules.hit_multiplier(battle, attacker, target, attacker.can_shoot(), walked)
 
 	## The best hit a unit has on any living enemy of its own: what one of its turns is worth.
 	func threat(stack: StackState) -> float:
@@ -369,7 +409,7 @@ class View:
 		var total := 0.0
 		for stack: StackState in _targets(definition, target_id):
 			if definition.effect == Ids.EFFECT_HEAL:
-				var amount := BattleCards.scaled_amount(definition, power)
+				var amount := BattleCards.heal_amount(battle, definition, power, stack.side)
 				var missing := stack.start_count * stack.type.hp - stack.get_total_hp()
 				if missing >= amount or not no_waste:
 					total += mini(missing, amount) * hp_value(stack, 1.0)
@@ -409,13 +449,13 @@ class View:
 		if stack.has_modifier(kind):
 			return 0.0
 		var stat := BattleCards.changed_stat(definition)
-		var add := definition.amount
 		var turns := definition.duration_turns
 		if stat == Ids.STAT_DAMAGE_PCT:
-			return turns * threat(stack) * add / 100.0 if _is_engaged(stack) else 0.0
+			return turns * threat(stack) * definition.amount / 100.0 if _is_engaged(stack) else 0.0
 		if not Ids.STACK_STATS.has(stat):
 			return 0.0
-		var after := stack.get_stat_with(stat, kind, add)
+		var after := stack.get_stat_with(stat, kind, BattleCards.status_add(definition),
+			BattleCards.status_mult(definition))
 		match stat:
 			Ids.STAT_ATK:
 				return turns * (_best_hit(stack, after) - threat(stack)) if _is_engaged(stack) else 0.0

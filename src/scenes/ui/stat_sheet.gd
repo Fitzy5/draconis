@@ -12,6 +12,7 @@ var _battle: BattleState
 
 @onready var subtitle_label: Label = %Subtitle
 @onready var stats_grid: GridContainer = %Stats
+@onready var special_label: Label = %Special
 @onready var effects_box: VBoxContainer = %Effects
 
 
@@ -44,6 +45,8 @@ func refresh() -> void:
 		if row.change != 0:
 			value.add_theme_color_override("font_color", BUFF_COLOR if row.change > 0 else DEBUFF_COLOR)
 		stats_grid.add_child(value)
+	special_label.text = UnitSheet.special_line(stack.type)
+	special_label.visible = not special_label.text.is_empty()
 	_clear(effects_box)
 	var lines := UnitSheet.effects(stack)
 	for line in lines:

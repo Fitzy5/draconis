@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://src/core/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"spoils_of_war"
+display_name = "Spoils of War"
+description = "+15% gold from victories"
+rarity = &"common"
+max_times = 1
+effects = Dictionary[StringName, int]({
+&"gold_pct": 15
+})

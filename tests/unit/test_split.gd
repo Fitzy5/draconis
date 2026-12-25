@@ -179,6 +179,7 @@ func test_a_retaliation_splits_the_attacker_and_the_new_half_does_not_act_at_onc
 	_run_to(battle, 3)
 	var now := battle.timeline.now
 	assert_eq(_splits(battle.apply_action(CombatAction.attack(3, 2)).events).size(), 1)
+	battle.apply_action(CombatAction.end_turn(3))
 	assert_ne(battle.active_unit_id, 4)
 	assert_almost_eq(battle.timeline.get_next_at(3), now + 100.0, 0.001)
 	assert_almost_eq(battle.timeline.get_next_at(4), now + 100.0, 0.001, "1000 / INI 10 later, like the old half")
@@ -258,7 +259,7 @@ func test_gold_and_xp_count_the_stack_from_before_the_split() -> void:
 	battle.is_battle_over = true
 	battle.outcome = HERO
 	var result := battle.get_result()
-	assert_eq(GameState.victory_gold(result, _rules), roundi(0.15 * 12 * 100))
+	assert_eq(GameState.victory_gold(result, _rules), roundi(0.20 * 12 * 100))
 	assert_almost_eq(result.killed_enemy_power,
 		12.0 * PowerRating.creature_power(battle.stacks[3].type, _rules), 0.001)
 

@@ -6,7 +6,7 @@ extends PanelContainer
 
 const HERO_HP_COLOR := Color(0.25, 0.55, 1.0)
 const ENEMY_HP_COLOR := Color(0.9, 0.25, 0.2)
-const MAX_EFFECTS := 3
+const MAX_EFFECTS := 6
 
 var unit_id := -1 ## The unit shown.
 var _fill := StyleBoxFlat.new()
@@ -14,9 +14,11 @@ var _fill := StyleBoxFlat.new()
 @onready var portrait: TextureRect = %Portrait
 @onready var name_label: Label = %Name
 @onready var turn_label: Label = %Turn
+@onready var actions_label: Label = %Actions
 @onready var hp_bar: ProgressBar = %HpBar
 @onready var hp_label: Label = %Hp
 @onready var stats_label: Label = %Stats
+@onready var special_label: Label = %Special
 @onready var effects_box: VBoxContainer = %Effects
 
 
@@ -45,6 +47,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		turn_label.text = "Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn"
 	else:
 		turn_label.text = UnitSheet.subtitle(stack)
+	actions_label.visible = stack.unit_id == state.active_unit_id
+	actions_label.text = UnitSheet.actions_line(state)
 	_fill.bg_color = HERO_HP_COLOR if stack.side == Ids.SIDE_HERO else ENEMY_HP_COLOR
 	hp_bar.max_value = type.hp
 	hp_bar.value = stack.top_hp
@@ -58,7 +62,11 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	if commander:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	stats_label.text = "\n".join(lines)
+	special_label.text = UnitSheet.special_line(type)
+	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
+	if state.timeline.is_delayed(stack.unit_id):
+		_add_line("▼ Stalled: turn pushed back", StatSheet.DEBUFF_COLOR)
 	reset_size()
 
 
@@ -69,7 +77,7 @@ func _show_effects(stack: StackState) -> void:
 	var effects := UnitSheet.effects(stack)
 	for i in mini(effects.size(), MAX_EFFECTS):
 		var line := effects[i]
-		_add_line("%s %s" % ["▲" if line.is_buff else "▼", line.text],
+		_add_line("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.brief],
 			StatSheet.BUFF_COLOR if line.is_buff else StatSheet.DEBUFF_COLOR)
 	if effects.size() > MAX_EFFECTS:
 		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Color.WHITE)

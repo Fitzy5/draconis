@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_company"
+title = "The Company"
+text = "Leo Draconis was offered a seat on the council. He asked for a tent instead. The Lantern Company has given him a small banner, a healer named Odell and the worst road in the province. His uncle taught him how to hold a line. His sister told him he would be home by winter."
+order = 1
+trigger = &"new_game"

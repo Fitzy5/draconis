@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/tree_oak.glb"
+position = Vector3(0, 0.1, -0.2)
+scale = Vector3(2.3, 2, 2.3)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/props/flag_green.gltf"
+position = Vector3(0.75, 0, 0.3)
+turn = Vector3(0, -90, 0)
+scale = Vector3(2.4, 2.4, 2.4)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stump_round.glb"
+position = Vector3(-0.7, 0.05, 0.35)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/rock_smallC.glb"
+position = Vector3(0.4, 0.05, 0.55)
+
+[resource]
+script = ExtResource("1")
+id = &"great_oak"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4")])
+ground_size = Vector2(2, 1.8)
+ground_color = Color(0.24, 0.34, 0.18, 1)

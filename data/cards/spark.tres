@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"spark"
+display_name = "Spark"
+description = "Deal 6 fire damage, plus 3 per Spell Power, to an enemy."
+cost = 1
+rarity = &"common"
+effect = &"damage"
+target = &"enemy"
+amount = 6
+damage_type = &"fire"
+per_sp = 3
+is_obtainable = false

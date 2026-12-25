@@ -6,3 +6,10 @@
 script = ExtResource("1")
 id = &"cave_bear"
 scale = 1
+strike_at = 0.55
+hit_effect = "res://src/scenes/combat/effects/hit_claws.tscn"
+step_sound = &"walk_heavy"
+attack_sound = &"swing_heavy"
+attack_voice = &"attack_cave_bear"
+hurt_sound = &"hurt_beast"
+death_sound = &"death_beast"

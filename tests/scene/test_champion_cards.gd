@@ -2,6 +2,7 @@ extends GutTest
 ## Scene tests for M11-T6: the army panel (6 champions, 2 slots each, cards dragged in and out with the mouse)
 ## and the champion's slotted cards next to its abilities in battle.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const SEED := 4242
 const WINDOW := Vector2i(1280, 720)
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -42,6 +43,10 @@ func _settle() -> void:
 func _open_overworld() -> void:
 	SceneRouter.host = self
 	GameManager.new_game(SEED)
+	AllChampions.add_to(GameManager.game, GameManager.get_content())
+	var cards := GameManager.game.collection
+	for i in 2:
+		cards.add_card(&"fire_bolt")
 	_view = SceneRouter.go_to_overworld()
 	_hud = _view.hud
 	await _settle()
@@ -126,7 +131,6 @@ func test_the_army_button_and_key_open_the_six_champions_with_two_slots_each() -
 
 func test_cards_are_dragged_into_a_slot_and_back_out() -> void:
 	await _open_overworld()
-	_hud.open_cards()
 	_hud.open_army()
 	await _settle()
 	watch_signals(_hud.army_screen)
@@ -138,8 +142,6 @@ func test_cards_are_dragged_into_a_slot_and_back_out() -> void:
 	assert_eq(cards.get_slotted(&"mage").size(), 1, "the drag slotted a card")
 	assert_eq(_slot_text(&"mage", 0), "Fire Bolt")
 	assert_eq(cards.get_equipped_ids().size(), deck_before - 1, "it left the commander's deck")
-	assert_eq(_hud.cards_screen.summary_label.text, "%d cards, %d equipped" % [cards.size(), deck_before - 1],
-		"the open Cards panel follows")
 	assert_signal_emitted(screen, "slots_changed")
 
 	var bolt := cards.get_slotted(&"mage")[0]
@@ -169,46 +171,37 @@ func test_a_full_champion_swaps_the_card_dropped_on_and_x_takes_one_out() -> voi
 	assert_eq(cards.get_slotted(&"mage"), [ids[2]] as Array[int])
 
 
-func test_a_card_is_dragged_from_the_cards_panel_onto_a_champion_beside_it() -> void:
+# --- The Spells screen ----------------------------------------------------------------------
+
+func test_spells_move_between_the_pool_and_the_heroes_on_the_spells_screen() -> void:
 	await _open_overworld()
-	_hud.open_army()
 	_hud.open_cards()
 	await _settle()
-	var screen := _hud.army_screen
-	var panel := _hud.cards_screen
-	assert_true(screen.visible and panel.visible, "both stay open")
+	var screen := _hud.cards_screen
+	watch_signals(screen)
 	var window := Rect2(Vector2.ZERO, Vector2(WINDOW))
-	assert_true(window.encloses(screen.get_global_rect()), "army fits: %s" % screen.get_global_rect())
-	assert_true(window.encloses(panel.get_global_rect()), "cards fit: %s" % panel.get_global_rect())
-	assert_false(screen.get_global_rect().intersects(panel.get_global_rect()),
-		"side by side: %s and %s" % [screen.get_global_rect(), panel.get_global_rect()])
+	assert_true(window.encloses(screen.get_global_rect()), "it fits: %s" % screen.get_global_rect())
+	assert_eq(screen.hero_rows.get_child_count(), 6, "every hero")
+	assert_eq(screen.summary_label.text, "22 spells. You draw 5 each turn in battle.")
 
 	var cards := GameManager.game.collection
-	var deck_before := cards.get_equipped_ids().size()
-	var row := panel.rows.get_node("Row_fire_bolt") as CardFace
-	await _drag(row, screen.get_slot(&"mage", 0))
-	assert_eq(cards.get_slotted(&"mage").size(), 1, "the drag slotted a card")
-	assert_eq(_slot_text(&"mage", 0), "Fire Bolt")
-	assert_eq(cards.get_equipped_ids().size(), deck_before - 1)
-	assert_eq(panel.summary_label.text, "%d cards, %d equipped" % [cards.size(), deck_before - 1])
-	assert_true(screen.get_slot(&"mage", 0) is CardFace, "a slot and a row share the card look")
-	assert_true(screen.get_card_row(&"fire_bolt") is CardFace)
+	var first := GameManager.game.army.champions[0].type.id
+	await _drag(screen.rows.get_node("Row_fire_bolt") as Control, screen.get_slot(first, 1))
+	var bolt := cards.get_slotted(first)[0]
+	assert_eq(cards.get_card_id(bolt), &"fire_bolt", "the drag equipped it")
+	assert_false(cards.is_equipped(bolt), "it left the pool")
+	assert_eq(screen.summary_label.text, "21 spells. You draw 5 each turn in battle.")
+	assert_signal_emitted(screen, "slots_changed")
+	(screen.rows.get_node("Row_fire_bolt").find_child("Equip", true, false) as Button).pressed.emit()
+	assert_eq(cards.get_slotted(first).size(), 2, "the button equips the hero picked")
+	assert_null(screen.rows.get_node_or_null("Row_fire_bolt"), "no copy is left in the pool")
+	assert_true((screen.rows.get_node("Row_jinx").find_child("Equip", true, false) as Button).disabled, "slots full")
 
-
-func test_a_card_with_every_copy_in_a_slot_cannot_be_dragged_from_the_cards_panel() -> void:
-	await _open_overworld()
-	var cards := GameManager.game.collection
-	var copies := 0
-	for instance_id in cards.get_instance_ids():
-		if cards.get_card_id(instance_id) == &"fire_bolt":
-			cards.slot_card(instance_id, &"mage", 2)
-			copies += 1
-	assert_eq(copies, 2)
-	_hud.open_cards()
 	await _settle()
-	var row := _hud.cards_screen.rows.get_node("Row_fire_bolt") as Control
-	assert_eq(row.get_meta("instance_id"), -1)
-	assert_string_contains(row.tooltip_text, "Every copy")
+	await _drag(screen.get_slot(first, 0), screen.pool_scroll)
+	assert_eq(cards.get_slotted(first).size(), 1, "dragged back to the pool")
+	(screen.get_slot(first, 0).find_child("Remove", true, false) as Button).pressed.emit()
+	assert_eq(cards.get_equipped_ids().size(), 22, "all back in the pool")
 
 
 # --- Battle ---------------------------------------------------------------------------------
@@ -296,13 +289,13 @@ func test_fire_bolt_in_the_mages_slot_is_played_on_the_mages_turn() -> void:
 
 	assert_eq(goblin.get_total_hp(), hp - expected, "with the Mage's MAG")
 	assert_eq(state.deck.energy, energy, "no energy")
-	assert_ne(state.active_unit_id, mage.unit_id, "it was the Mage's action")
+	assert_eq(state.get_actions_left(), 1, "it cost one of the Mage's two actions")
 	assert_true(state.is_champion_card_played(bolt))
 	assert_eq(view.abilities.selected_card, -1)
 
 
 func test_a_used_card_is_greyed_until_the_next_cycle() -> void:
-	var view := _open_battle([&"mend", &"fire_bolt"])
+	var view := _open_battle([&"mend", &"weaken"])
 	var state := view.state
 	var mage := await _pass_to_early_mage(view)
 	var ids := state.get_champion_cards(mage.unit_id)
@@ -311,13 +304,14 @@ func test_a_used_card_is_greyed_until_the_next_cycle() -> void:
 	# A second turn in the same cycle, as a Haste card would give.
 	view.abilities.press_card(ids[1])
 	view.abilities.pick_unit(state.get_stacks_on_side(Ids.SIDE_ENEMY)[0].unit_id)
+	assert_true(view.battle_input.end_turn_with(CombatAction.DEFEND))
 	assert_eq(state.cycle, cycle, "the cycle is still running")
 	state.timeline.act_now(mage.unit_id)
 	assert_true(view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _settle()
 	assert_eq(state.active_unit_id, mage.unit_id)
 	assert_true(view.abilities.get_card_button(ids[1]).disabled, "used: greyed")
-	assert_string_contains(view.abilities.get_card_button(ids[1]).tooltip_text, "Used this cycle")
+	assert_string_contains(view.abilities.get_card_button(ids[1]).tooltip_text, "Used: back once")
 	assert_false(view.abilities.get_card_button(ids[0]).disabled)
 	view.abilities.press_card(ids[1])
 	assert_eq(view.abilities.selected_card, -1, "it cannot be picked up")

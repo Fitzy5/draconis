@@ -75,9 +75,9 @@ const RESISTANCES := {
 const DISPLAY_NAMES := {
 	&"swordsman": "Swordsman", &"bowman": "Bowman", &"skirmisher": "Skirmisher", &"acolyte": "Acolyte",
 	&"battle_mage": "Battle Mage", &"storm_shaman": "Storm Shaman", &"cave_bear": "Cave Bear",
-	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Knight", &"archer": "Archer",
-	&"mage": "Mage", &"cleric": "Cleric", &"rogue": "Rogue", &"shaman": "Shaman", &"goblin": "Goblin",
-	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Commander", &"castle_lord": "Castle Lord",
+	&"griffin": "Griffin", &"hydra": "Hydra", &"dragon": "Dragon", &"knight": "Bastian", &"archer": "Wren",
+	&"mage": "Iria", &"cleric": "Odell", &"rogue": "Pim", &"shaman": "Oru", &"goblin": "Goblin",
+	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Leo", &"castle_lord": "Lord Corvane",
 }
 
 
@@ -161,9 +161,8 @@ func test_commander_is_more_robust_than_any_creature():
 
 func test_default_rules_hold_the_starter_army_and_champions():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH)
-	assert_eq(rules.starter_army, {&"swordsman": 30, &"bowman": 20, &"acolyte": 10} as Dictionary[StringName, int])
-	assert_eq(rules.starter_champions,
-		[&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"] as Array[StringName])
+	assert_eq(rules.starter_army, {&"swordsman": 10, &"bowman": 6} as Dictionary[StringName, int])
+	assert_eq(rules.starter_champions, [&"cleric"] as Array[StringName])
 
 
 func test_starter_army_builds_an_army():
@@ -177,11 +176,10 @@ func test_starter_army_builds_an_army():
 			"starter stack %s" % type_id)
 	for type_id in content.rules.starter_champions:
 		assert_true(army.add_champion(content.units.get_by_id(type_id) as UnitTypeData), "champion %s" % type_id)
-	assert_eq(army.stacks.size(), 3)
-	assert_eq(army.find_stack(&"swordsman").count, 30)
-	assert_eq(army.find_stack(&"bowman").count, 20)
-	assert_eq(army.find_stack(&"acolyte").count, 10)
-	assert_eq(army.champions.size(), 6)
+	assert_eq(army.stacks.size(), 2, "one melee and one ranged stack")
+	assert_eq(army.find_stack(&"swordsman").count, 10)
+	assert_eq(army.find_stack(&"bowman").count, 6)
+	assert_eq(army.champions.size(), 1)
 
 
 func test_rules_reject_a_bad_starter_army():

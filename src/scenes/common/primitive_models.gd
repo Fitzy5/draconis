@@ -102,6 +102,21 @@ static func base_ring(color: Color, radius: float = 0.4) -> MeshInstance3D:
 	return ring
 
 
+## A flat oval of ground, `size` wide and deep, just above the map's own.
+static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.47
+	disc.bottom_radius = 0.5
+	disc.height = 0.05
+	disc.radial_segments = 14
+	disc.rings = 0
+	var patch := _part(disc, color, Vector3.ZERO)
+	patch.name = "Ground"
+	patch.scale = Vector3(size.x, 1.0, size.y)
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return patch
+
+
 ## A flag on a pole; the cloth has the given colour.
 static func flag(color: Color) -> Node3D:
 	var model := Node3D.new()
@@ -143,63 +158,6 @@ static func cave() -> Node3D:
 	_kit(model, NATURE + "stone_tallA.glb", Vector3(0.0, 0.0, -0.2), 0.95)
 	_kit(model, NATURE + "stone_largeA.glb", Vector3(-0.55, 0.0, 0.1), 0.6, 0.7)
 	_kit(model, NATURE + "stone_largeA.glb", Vector3(0.55, 0.0, 0.1), 0.55, -0.5)
-	return model
-
-
-## A treasure chest with a little gold showing (stands next to the card pedestal and the gold pile).
-static func chest() -> Node3D:
-	var model := Node3D.new()
-	model.name = "Chest"
-	_box(model, Vector3(0.42, 0.22, 0.28), Vector3(0.0, 0.11, 0.0), WOOD)
-	_box(model, Vector3(0.42, 0.08, 0.28), Vector3(0.0, 0.33, -0.12), WOOD.lightened(0.15), Vector3(-0.9, 0.0, 0.0))
-	for x: float in [-0.15, 0.15]:
-		_box(model, Vector3(0.05, 0.23, 0.29), Vector3(x, 0.115, 0.0), GOLD.darkened(0.2))
-	_box(model, Vector3(0.34, 0.06, 0.2), Vector3(0.0, 0.23, 0.0), GOLD)
-	_box(model, Vector3(0.07, 0.08, 0.02), Vector3(0.0, 0.17, 0.15), GOLD)
-	return model
-
-
-## A resource pile: coins and a chest for gold, stacked logs for wood, sacks and pumpkins for food.
-static func pile(resource: StringName) -> Node3D:
-	var model := Node3D.new()
-	match resource:
-		Ids.RESOURCE_WOOD:
-			_kit(model, NATURE + "log_stack.glb", Vector3(-0.08, 0.0, 0.0), 0.9)
-			_kit(model, NATURE + "log_stack.glb", Vector3(0.22, 0.0, 0.05), 0.65, 0.4)
-		Ids.RESOURCE_FOOD:
-			for spot: Vector3 in [Vector3(-0.16, 0.0, -0.06), Vector3(0.08, 0.0, -0.16)]:
-				_ball(model, 0.15, spot + Vector3(0.0, 0.14, 0.0), Color(0.78, 0.66, 0.44))
-				_cone(model, 0.07, 0.12, spot + Vector3(0.0, 0.32, 0.0), Color(0.68, 0.56, 0.36))
-			_kit(model, NATURE + "crop_pumpkin.glb", Vector3(0.14, 0.0, 0.14), 0.7)
-			_kit(model, NATURE + "crop_pumpkin.glb", Vector3(-0.12, 0.0, 0.18), 0.5, 1.0)
-		_:
-			var coins := chest()
-			coins.position = Vector3(-0.05, 0.0, -0.1)
-			model.add_child(coins)
-			for spot: Vector3 in [Vector3(0.22, 0.0, 0.12), Vector3(0.06, 0.0, 0.18), Vector3(0.26, 0.0, -0.06)]:
-				for level in 3:
-					_cylinder(model, 0.07, 0.03, spot + Vector3(0.0, 0.02 + level * 0.035, 0.0), GOLD)
-	model.name = "Pile"
-	model.set_meta("resource", resource)
-	return model
-
-
-## A card floating over a stone pedestal.
-static func card_pedestal() -> Node3D:
-	var model := Node3D.new()
-	model.name = "CardPedestal"
-	var stone := Color(0.62, 0.6, 0.58)
-	_cylinder(model, 0.22, 0.08, Vector3(0.0, 0.04, 0.0), stone.darkened(0.2))
-	_cylinder(model, 0.13, 0.3, Vector3(0.0, 0.23, 0.0), stone)
-	_cylinder(model, 0.18, 0.06, Vector3(0.0, 0.41, 0.0), stone)
-	var floating := Bobber.new()
-	floating.name = "Card"
-	floating.position = Vector3(0.0, 0.78, 0.0)
-	model.add_child(floating)
-	_box(floating, Vector3(0.28, 0.4, 0.03), Vector3.ZERO, GOLD)
-	for z: float in [-0.018, 0.018]:
-		_box(floating, Vector3(0.22, 0.33, 0.005), Vector3(0.0, 0.0, z), Color(0.55, 0.25, 0.75))
-		_ball(floating, 0.05, Vector3(0.0, 0.02, z), Color(0.95, 0.9, 1.0), 0.15)
 	return model
 
 

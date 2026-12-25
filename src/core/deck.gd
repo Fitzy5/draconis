@@ -3,7 +3,8 @@ extends RefCounted
 ## The combat deck for one battle: draw pile, hand, discard pile and energy. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand, draws a new one and refills the energy.
+## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand and draws a new one, and
+## gain_energy() adds to the energy that is left.
 ## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
 ## Deck only moves cards and spends energy. What a card does is BattleCards' job. Owned by BattleState.
@@ -22,7 +23,8 @@ var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 ## earlier build is cleared first and energy goes to 0. Equipped cards whose card id is not in
 ## `cards` are left out with an error (a broken save or a deleted card file must not crash a battle).
 ## Cards are taken in ascending instance id order before the shuffle, so a seed fixes the order.
-func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
+## `skills` are the commander's abilities, which may improve cards (SkillState.improve_card); null = none.
+func build(collection: CardCollection, cards: DataCatalog, rng: Rng, skills: SkillState = null) -> void:
 	draw_pile.clear()
 	hand.clear()
 	discard_pile.clear()
@@ -38,21 +40,28 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 		if card == null:
 			push_error("Deck.build: card '%s' (instance %d) is not in the card catalog" % [card_id, instance_id])
 			continue
-		_card_data[instance_id] = card
+		_card_data[instance_id] = card if skills == null else skills.improve_card(card)
 		draw_pile.append(instance_id)
 	rng.shuffle(draw_pile)
 
 
 ## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
-## up), energy = `max_energy` (unspent energy is lost).
-func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
+## up). Energy is not touched.
+func deal_hand(hand_size: int, rng: Rng) -> void:
 	if hand_size < 0 or rng == null:
 		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
 		return
 	discard_hand()
 	draw(hand_size + next_hand_bonus, rng)
 	next_hand_bonus = 0
-	energy = maxi(max_energy, 0)
+
+
+## Adds energy to what is left, up to `max_energy`.
+func gain_energy(amount: int, max_energy: int) -> void:
+	if amount < 0:
+		push_error("Deck.gain_energy: amount must not be negative (got %d)" % amount)
+		return
+	energy = maxi(mini(energy + amount, max_energy), 0)
 
 
 ## Moves every card in hand to the discard pile (unplayed cards at the end of a turn).

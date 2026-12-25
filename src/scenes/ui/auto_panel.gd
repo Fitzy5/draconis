@@ -49,6 +49,7 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 	closable = false
 	close_button.hide()
 	headline_label.text = WIN_TEXT if result.player_won else DEFEAT_TEXT
+	Audio.play(&"battle_won" if result.player_won else &"battle_lost")
 	note_label.text = note
 	_clear_losses()
 	var unit_ids := result.losses.keys()
@@ -56,10 +57,10 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 	for unit_id: int in unit_ids:
 		var unit := battle.get_whole_stack(unit_id)
 		if unit.side == Ids.SIDE_HERO:
-			_add_row(unit, _loss_text(unit, result.losses[unit_id], result.champion_hp_lost.get(unit_id, 0)))
+			_add_row(battle, unit, _loss_text(unit, result.losses[unit_id], result.champion_hp_lost.get(unit_id, 0)))
 	var commander := battle.stacks[battle.commander_unit_id]
 	if result.commander_hp_lost > 0 or not commander.is_dead():
-		_add_row(commander, _hp_text(commander, result.commander_hp_lost))
+		_add_row(battle, commander, _hp_text(commander, result.commander_hp_lost))
 	cancel_button.hide()
 	ok_button.text = "Continue"
 	reset_size()
@@ -90,7 +91,7 @@ func _hp_text(unit: StackState, hp_lost: int) -> String:
 	return "-%d HP (%d left)" % [hp_lost, unit.get_total_hp()]
 
 
-func _add_row(unit: StackState, text: String) -> void:
+func _add_row(battle: BattleState, unit: StackState, text: String) -> void:
 	var row := PanelContainer.new()
 	row.name = "Row_%d" % unit.unit_id
 	row.theme_type_variation = &"PanelRow"
@@ -99,7 +100,7 @@ func _add_row(unit: StackState, text: String) -> void:
 	row.add_child(line)
 	var name_label := Label.new()
 	name_label.name = "Name"
-	name_label.text = unit.type.display_name
+	name_label.text = FactionAllies.unit_label(unit, battle.rules)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name_label)
 	var loss_label := Label.new()

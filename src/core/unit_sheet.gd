@@ -4,17 +4,20 @@ extends RefCounted
 ## and debuffs). It only reads the BattleState; the scenes draw what it returns.
 
 const HP_SHORT := "%d/%d HP"
+const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
 
 
 ## One active buff or debuff.
 class EffectLine:
 	extends RefCounted
-	var text: String ## "ATK +4", "Damage -20%", "Defend: DEF x1.5".
+	var text: String ## "ATK +4", "DEF -30%", "Damage -20%", "Defend: DEF x1.5".
 	var duration: String ## How long it still lasts, in the unit's own turns.
+	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
 
 
-## One "name: value" line. `base` is the unmodified value, empty when nothing changes the stat.
+## One "name: value" line. `base` is the unit type's own value, before items, passives and effects; empty when
+## nothing changes the stat.
 class Row:
 	extends RefCounted
 	var label: String
@@ -28,11 +31,55 @@ static func hp_line(stack: StackState) -> String:
 	return HP_SHORT % [stack.top_hp, stack.type.hp]
 
 
-## "Your creature stack", "Enemy champion", "Your commander".
+## "Your creature stack", "Allied creature stack", "Enemy champion", "Your commander".
 static func subtitle(stack: StackState) -> String:
 	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
+	if stack.faction != &"":
+		side = "Allied"
 	var kind := "creature stack" if stack.type.kind == Ids.UNIT_KIND_CREATURE else String(stack.type.kind)
 	return "%s %s" % [side, kind]
+
+
+## What the active unit can still do in its turn: "2 actions + free attack", "Free attack left", "1 action left".
+static func actions_line(battle: BattleState) -> String:
+	var stack := battle.get_active_stack()
+	if stack == null:
+		return ""
+	var left := battle.get_actions_left()
+	var count := "%d action%s" % [left, "" if left == 1 else "s"]
+	if stack.can_shoot() or battle.active_uses.has(CombatAction.ATTACK):
+		return count + " left"
+	return "Free attack left" if left == 0 else count + " + free attack"
+
+
+## Why the active unit cannot do this kind of thing any more this turn, in words (empty = it can).
+static func use_reason(battle: BattleState, kind: StringName) -> String:
+	match battle.check_use_left(kind):
+		ActionResult.ERR_NONE:
+			return ""
+		ActionResult.ERR_NO_ACTIONS:
+			return "No actions left"
+	return "Already done this turn"
+
+
+## "Shield Line: Friends right next to it get +2 DEF.", empty for a unit without a special trait.
+static func special_line(type: UnitTypeData) -> String:
+	return "" if type.special == null else "%s: %s" % [type.special.display_name, type.special.get_text()]
+
+
+## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
+static func tooltip(type: UnitTypeData, first_line: String) -> String:
+	return first_line if type.special == null else "%s\n%s" % [first_line, _wrap(special_line(type))]
+
+
+## Tooltips do not wrap by themselves.
+static func _wrap(text: String) -> String:
+	var lines: PackedStringArray = [""]
+	for word in text.split(" "):
+		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= TOOLTIP_WIDTH:
+			lines.append("")
+		lines[-1] += word if lines[-1].is_empty() else " " + word
+	return "\n".join(lines)
 
 
 static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
@@ -82,6 +129,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	return result
 
 
+## Statuses, then the auras that reach the unit.
 static func effects(stack: StackState) -> Array[EffectLine]:
 	var result: Array[EffectLine] = []
 	for effect: StatusEffects.Effect in stack.statuses.get_effects():
@@ -90,6 +138,8 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		for stat: StringName in effect.stats:
 			if stat == Ids.STAT_DAMAGE_PCT:
 				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
+			elif effect.kind != StatusEffects.DEFEND and effect.mult != 1.0:
+				parts.append("%s %+d%%" % [_short(stat), roundi((effect.mult - 1.0) * 100.0)])
 			elif effect.add != 0:
 				parts.append("%s %+d" % [_short(stat), effect.add])
 			else:
@@ -100,8 +150,18 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		line.is_buff = effect.add > 0 or effect.mult > 1.0
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"
+			line.brief = "to next turn"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+		result.append(line)
+	for source: StringName in stack.auras:
+		var special := stack.auras[source]
+		var line := EffectLine.new()
+		line.text = "%s %+d" % [_short(special.stat), special.amount]
+		line.is_buff = special.amount > 0
+		line.brief = special.display_name
+		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result
 
@@ -122,7 +182,7 @@ static func _row(label: String, value: String) -> Row:
 
 static func _stat_row(label: String, stack: StackState, stat: StringName) -> Row:
 	var value := stack.get_stat(stat)
-	var base := stack.get_base_stat(stat)
+	var base := stack.get_unraised_stat(stat)
 	var row := _row(label, str(value))
 	if value != base:
 		row.base = str(base)

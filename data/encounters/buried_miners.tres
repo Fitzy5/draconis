@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"buried_miners"
+title = "Knocking in the rock"
+text = "Miners are knocking behind a rockslide. The goblins who caused it are waiting for the knocking to stop."
+closing_text = "The miners come out blinking. \"Three lords have owned this mountain,\" says the eldest, \"and you are the first one who has seen it from inside.\" Leo says he is no lord."
+stars = 2
+army = Dictionary[StringName, int]({
+&"goblin": 50,
+&"storm_shaman": 12
+})
+faction = &"miners"

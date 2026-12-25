@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AudioMix" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/audio_mix.gd" id="1_mix"]
+
+[resource]
+script = ExtResource("1_mix")
+same_sound_max = 3
+sounds_max = 24
+music_fade = 2.0
+ambience_fade = 3.0
+duck_db = -12.0
+quiet_ambience_db = -8.0
+gain_fade = 0.5

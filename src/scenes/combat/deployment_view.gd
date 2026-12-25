@@ -23,7 +23,7 @@ const DROP_OK_COLOR := Color(0.3, 1.0, 0.35, 0.65)
 const DROP_REFUSED_COLOR := Color(1.0, 0.2, 0.15, 0.65)
 ## [PLACEHOLDER] preview fight when the scene is opened alone.
 const DEMO_SEED := 1
-const DEMO_GROUP_TILE := Vector2i(14, 24) ## The wolves nearest the start of overworld_02.
+const DEMO_GROUP_TILE := Vector2i(25, 21) ## The first guard (g1) of overworld_02.
 const DEMO_ENTRANCE_TYPE := &"dungeon_entrance"
 
 @export var demo_arena: StringName = Ids.ARENA_OVERWORLD ## Preview only: "overworld" or "dungeon".
@@ -319,8 +319,10 @@ func _apply(problem: String, type: UnitTypeData) -> bool:
 
 ## BattleState's reason in the player's words: names instead of ids and no tile numbers.
 func _explain(problem: String, type: UnitTypeData) -> String:
-	if problem.contains("fit in a battle here"):
-		return "Only %d units can fight here. Take one back first." % deployment.get_slots()
+	if problem.contains(BattleState.TOO_MANY_STACKS):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_stack_places(), "stack", "stacks")
+	if problem.contains(BattleState.TOO_MANY_HEROES):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_hero_places(), "hero", "heroes")
 	if problem.contains("outside the deployment zone"):
 		return "%s must stand on the blue tiles." % type.display_name
 	if problem.contains("overlaps"):
@@ -328,13 +330,19 @@ func _explain(problem: String, type: UnitTypeData) -> String:
 	return "%s cannot stand there: %s." % [type.display_name, problem]
 
 
+static func _count(amount: int, one: String, many: String) -> Array:
+	return [amount, one if amount == 1 else many]
+
+
 func _start() -> void:
 	var arena := Ids.ARENA_DUNGEON if game.location == GameState.Location.DUNGEON else Ids.ARENA_OVERWORLD
 	deployment = Deployment.create(arena, game.army, game.commander,
-		GameState.make_enemy_stacks(enemy_ids, content), content.rules)
+		GameState.make_enemy_stacks(enemy_ids, content), content.rules, game.get_allies(source_id, content))
 	if deployment == null:
 		return
 	army_panel.show_army(deployment)
+	grid_view.place = game.get_battle_place(source_id)
+	PlaceSound.deployment(grid_view.place)
 	_redraw()
 	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
 	_clear_the_panel()

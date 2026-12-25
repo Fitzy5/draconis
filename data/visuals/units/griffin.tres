@@ -6,3 +6,10 @@
 script = ExtResource("1")
 id = &"griffin"
 scale = 1
+strike_at = 0.55
+hit_effect = "res://src/scenes/combat/effects/hit_claws.tscn"
+step_sound = &"wing_flap"
+attack_sound = &"swing_heavy"
+attack_voice = &"attack_griffin"
+hurt_sound = &"hurt_beast"
+death_sound = &"death_beast"

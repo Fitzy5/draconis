@@ -3,11 +3,12 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/volley.tres" id="3_volley"]
+[ext_resource type="Resource" path="res://data/traits/eagle_eye.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"archer"
-display_name = "Archer"
+display_name = "Wren"
 kind = &"champion"
 hp = 70
 atk = 13
@@ -21,6 +22,7 @@ shots = 16
 size = 1
 damage_type = &"physical"
 mag = 1
+special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
 &"ice": 1.5
 })

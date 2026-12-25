@@ -11,8 +11,10 @@ extends RefCounted
 ## Between battles (inside Army) a stack has full top_hp and start_count == count.
 
 var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outside a battle.
-var type: UnitTypeData ## Read-only definition.
+var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
+var unraised_type: UnitTypeData ## The definition before upgrades, banner and passives raised it, null when nothing could.
 var side: StringName = Ids.SIDE_HERO ## Ids.SIDE_HERO is the player's side.
+var faction: StringName = &"" ## The friendly faction that sent this stack (FactionAllies). Empty = no ally.
 var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
 var start_count: int = 0 ## Count at the start of this battle; healing never goes above it.
@@ -23,6 +25,9 @@ var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left th
 var has_split: bool = false ## Trait split: this stack is one of the two halves, so it never splits again.
 var split_from: int = -1 ## Unit id of the stack this one split off, -1 for any other stack.
 var whole_start_count: int = 0 ## Set on the stack that split: its start_count before that.
+var turns_taken: int = 0 ## Own turns started in this battle; a turn that goes on after waiting counts once.
+var born: int = 0 ## Creatures the special trait `multiply` added. They are in start_count and leave after the battle.
+var auras: Dictionary[StringName, TraitData] = {} ## Auras on this stack now, by modifier source (set_auras).
 var statuses := StatusEffects.new() ## Buffs and debuffs; durations count this stack's own turns.
 ## Stat modifiers by source id, {"stat": StringName, "add": int, "mult": float}.
 var _modifiers: Dictionary[StringName, Array] = {}
@@ -64,7 +69,9 @@ func copy_for_battle() -> StackState:
 	var copy := StackState.new()
 	copy.unit_id = unit_id
 	copy.type = type
+	copy.unraised_type = unraised_type
 	copy.side = side
+	copy.faction = faction
 	copy.count = count
 	copy.top_hp = top_hp
 	copy.start_count = count
@@ -79,7 +86,8 @@ func copy_for_battle() -> StackState:
 ## The wounded top creature stays here; the new half's is at full HP. Shots, ability uses, a retaliation already
 ## made and every status are the same on both.
 func split_off(share: float) -> StackState:
-	whole_start_count = start_count
+	whole_start_count = start_count - born
+	born = 0
 	count = maxi(1, roundi(share * count))
 	start_count = maxi(count, roundi(share * start_count))
 	has_split = true
@@ -92,9 +100,17 @@ func split_off(share: float) -> StackState:
 	half.shots_left = shots_left
 	half.ability_uses = ability_uses.duplicate()
 	half.has_retaliated = has_retaliated
+	half.turns_taken = turns_taken
+	half.auras = auras.duplicate()
 	half.statuses = statuses.duplicate_effects()
 	half._modifiers = _modifiers.duplicate(true)
 	return half
+
+
+## What tells the player's units apart when a battle is laid out: the type id, or for an ally its faction, so that an
+## ally and an army stack of the same type are two units.
+func get_deploy_id() -> StringName:
+	return type.id if faction == &"" else faction
 
 
 ## (count - 1) * hp + top_hp; 0 when dead.
@@ -131,6 +147,26 @@ func heal(amount: int) -> int:
 	return restored
 
 
+## `amount` new creatures at full HP join the stack for this battle (special trait `multiply`).
+func add_newborn(amount: int) -> void:
+	if amount <= 0 or is_dead():
+		return
+	count += amount
+	start_count += amount
+	born += amount
+
+
+## Puts exactly these auras on the stack (TraitRules.auras_on), as modifiers that go when the aura no longer reaches it.
+func set_auras(by_trait: Dictionary[StringName, TraitData]) -> void:
+	for source: StringName in auras:
+		remove_modifier(source)
+	auras.clear()
+	for trait_id: StringName in by_trait:
+		var source := StringName("aura_%s" % trait_id)
+		auras[source] = by_trait[trait_id]
+		set_modifier(source, by_trait[trait_id].stat, by_trait[trait_id].amount)
+
+
 ## True when this stack's attack now is a shot: a ranged type with shots left (4b.4.2). With 0 shots
 ## a ranged stack can only fight in melee.
 func can_shoot() -> bool:
@@ -147,19 +183,28 @@ func clear_retaliation() -> void:
 	has_retaliated = false
 
 
+## Value of a stack stat in the unit's own definition, before items and passives, for the stat sheet.
+func get_unraised_stat(stat: StringName) -> int:
+	return _stat_of(unraised_type if unraised_type != null else type, stat)
+
+
 ## Base value of a stack stat from the type, without modifiers. `stat` is one of Ids.STACK_STATS.
 func get_base_stat(stat: StringName) -> int:
+	return _stat_of(type, stat)
+
+
+func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 	match stat:
 		Ids.STAT_ATK:
-			return type.atk
+			return definition.atk
 		Ids.STAT_DEF:
-			return type.def
+			return definition.def
 		Ids.STAT_INI:
-			return type.ini
+			return definition.ini
 		Ids.STAT_MOV:
-			return type.mov
+			return definition.mov
 		Ids.STAT_ATTACK_RANGE:
-			return type.attack_range
+			return definition.attack_range
 	push_error("StackState.get_base_stat: unknown stack stat '%s'" % stat)
 	return 0
 
@@ -167,13 +212,13 @@ func get_base_stat(stat: StringName) -> int:
 ## Stat with modifiers: (base + adds) * mults, rounded, min 0.
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
-	return _total(stat, &"", 0)
+	return _total(stat, &"", 0, 1.0)
 
 
-## get_stat() as it would be with `source` adding `add` (in place of what that source does now), for card
-## previews. Changes nothing.
-func get_stat_with(stat: StringName, source: StringName, add: int) -> int:
-	return _total(stat, source, add)
+## get_stat() as it would be with `source` adding `add` and multiplying by `mult` (in place of what that source does
+## now), for card previews. Changes nothing.
+func get_stat_with(stat: StringName, source: StringName, add: int, mult: float = 1.0) -> int:
+	return _total(stat, source, add, mult)
 
 
 ## Product of the active "+/- % damage" effects (pct_mods in 4b.4.2): 1.0 without any, 1.2 for +20%.
@@ -216,10 +261,10 @@ func has_modifier(source: StringName) -> bool:
 	return _modifiers.has(source)
 
 
-## (base + adds) * mults without the modifiers of `replaced_source`, whose part is `replacement_add` instead.
-func _total(stat: StringName, replaced_source: StringName, replacement_add: int) -> int:
+## (base + adds) * mults without the modifiers of `replaced_source`, whose part is the two replacements.
+func _total(stat: StringName, replaced_source: StringName, replacement_add: int, replacement_mult: float) -> int:
 	var total_add := replacement_add
-	var total_mult := 1.0
+	var total_mult := replacement_mult
 	for source: StringName in _modifiers:
 		if source == replaced_source:
 			continue

@@ -1,11 +1,12 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/melting_fire.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"mage"
-display_name = "Mage"
+display_name = "Iria"
 kind = &"champion"
 hp = 60
 atk = 8
@@ -19,6 +20,7 @@ shots = 12
 size = 1
 damage_type = &"fire"
 mag = 4
+special = ExtResource("9_special")
 resistances = Dictionary[StringName, float]({
 &"fire": 0.5,
 &"ice": 0.5,

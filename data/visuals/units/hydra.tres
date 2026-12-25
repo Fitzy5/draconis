@@ -6,3 +6,10 @@
 script = ExtResource("1")
 id = &"hydra"
 scale = 1
+strike_at = 0.55
+hit_effect = "res://src/scenes/combat/effects/hit_claws.tscn"
+step_sound = &"walk_heavy"
+attack_sound = &"swing_heavy"
+attack_voice = &"attack_hydra"
+hurt_sound = &"hurt_beast"
+death_sound = &"death_beast"

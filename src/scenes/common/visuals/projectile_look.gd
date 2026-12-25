@@ -12,6 +12,11 @@ extends Resource
 @export_file var trail: String = "" ## Particle scene that follows it. Empty = none.
 @export_file var burst: String = "" ## Scene played where it lands. Empty = none.
 
+## Sound ids (data/audio). Empty = silent. A spell plays launch and land only where its SpellLook names no sound.
+@export var draw_sound: StringName = &"" ## As the shooter starts to draw.
+@export var launch_sound: StringName = &""
+@export var land_sound: StringName = &""
+
 
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()

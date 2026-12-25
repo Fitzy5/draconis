@@ -289,7 +289,8 @@ func test_a_path_cut_short_through_the_corner_of_a_mountain_can_still_be_walked(
 	assert_true(OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02")).apply_to(world, _rules))
 	assert_true(world.place_party_at(Vector2(40.25, 33.75)))
 	world.stamina = 30.0
-	var group := Vector2(47.6, 32.4)
+	var group := Vector2(47.6, 32.4) # stood on the map until the story encounters came (M22-T9)
+	assert_ne(world.add_object(Ids.OBJECT_ENEMY_GROUP, Vector2i(47, 32), {"enemies": [&"wolf"], "pos": group}), -1)
 	assert_gt(world.preview_path_to(group)["cost"], 0.0)
 	assert_true(world.move_party_to(group).ok)
 	assert_almost_eq(world.party_pos.distance_to(group), _rules.enemy_zone_radius, 0.001, "walked up to the zone")
@@ -457,25 +458,22 @@ func test_clicking_an_enemy_group_walks_to_its_zone() -> void:
 	assert_almost_eq(path[path.size() - 1].x, 6.75, EPS, "stops 1.5 before the group")
 
 
-func test_clicking_a_resource_pile_walks_around_other_objects_and_collects_it() -> void:
+func test_clicking_an_encounter_walks_around_other_objects_and_onto_it() -> void:
 	var world := _world(_grass(12, 5), Vector2(1.0, 2.5), 30.0)
 	var rock := world.add_object(Ids.OBJECT_TOWN, Vector2i(5, 2), {"pos": Vector2(5.0, 2.5)})
-	var pile := world.add_object(Ids.OBJECT_RESOURCE_PILE, Vector2i(9, 2), {"resource": Ids.RESOURCE_GOLD,
-		"amount": 120, "pos": Vector2(9.0, 2.5)})
+	var encounter := world.add_object(Ids.OBJECT_ENCOUNTER, Vector2i(9, 2), {"encounter_id": &"goblin_toll",
+		"pos": Vector2(9.0, 2.5)})
 	var preview := world.preview_path_to(Vector2(9.2, 2.4))
-	assert_eq(preview["object_id"], pile)
+	assert_eq(preview["object_id"], encounter)
 	var path: PackedVector2Array = preview["path"]
 	assert_gt(_closest(path, world.get_object_pos(rock)), 0.6 - EPS, "goes around the town")
 	var result := world.move_party_to(Vector2(9.2, 2.4))
 	assert_true(result.ok)
-	assert_eq(world.party_pos, Vector2(9.0, 2.5), "on the pile")
+	assert_eq(world.party_pos, Vector2(9.0, 2.5), "on the encounter")
 	var reached := _events_of(result, OverworldState.EVENT_OBJECT_REACHED)
 	assert_eq(reached.size(), 1)
-	assert_eq(reached[0]["object_id"], pile)
-	assert_eq(_events_of(result, OverworldState.EVENT_RESOURCE_COLLECTED).size(), 1)
-	assert_eq(world.get_resource(Ids.RESOURCE_GOLD), 120)
-	assert_false(world.objects.has(pile), "the pile is gone")
-	assert_eq(world.get_object_pos(pile), Vector2.INF)
+	assert_eq(reached[0]["object_id"], encounter)
+	assert_true(world.objects.has(encounter), "it stays until its fight is won")
 	assert_almost_eq(world.stamina, 30.0 - _length(path), EPS, "grass all the way: cost = length")
 
 
@@ -502,9 +500,9 @@ func test_object_positions_must_lie_inside_their_tile() -> void:
 # --- Map format v2 ------------------------------------------------------------------------------------------
 
 func test_real_map_keeps_its_terrain_rows_and_gives_every_object_a_float_position() -> void:
-	var map_data := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_01"))
+	var map_data := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02"))
 	assert_true(map_data.is_valid(), "; ".join(map_data.errors))
-	assert_eq(map_data.terrain.size(), 40 * 40, "still 40 rows of 40 letters")
+	assert_eq(map_data.terrain.size(), 120 * 40, "40 rows of 120 letters")
 	assert_eq(map_data.party_start, Vector2i(5, 34))
 	assert_eq(map_data.party_start_pos, Vector2(5.5, 34.5))
 	var roads := 0
@@ -530,7 +528,7 @@ func test_real_map_keeps_its_terrain_rows_and_gives_every_object_a_float_positio
 func test_v1_objects_without_pos_stand_on_the_tile_centre() -> void:
 	var text := '{"id": "t", "width": 3, "height": 1, "legend": {"g": "grass", "r": "road"}, "rows": ["grg"], ' \
 		+ '"party_start": [0, 0], "objects": [{"type": "town", "tile": [2, 0]}, ' \
-		+ '{"type": "resource_pile", "tile": [1, 0], "pos": [1.25, 0.75], "resource": "wood", "amount": 3}]}'
+		+ '{"type": "encounter", "tile": [1, 0], "pos": [1.25, 0.75], "encounter_id": "goblin_toll"}]}'
 	var map_data := OverworldMapData.parse(text)
 	assert_true(map_data.is_valid(), "; ".join(map_data.errors))
 	assert_eq(map_data.party_start_pos, Vector2(0.5, 0.5), "no party_start_pos: tile centre")

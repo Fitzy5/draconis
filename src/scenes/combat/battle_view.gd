@@ -13,6 +13,7 @@ extends Node3D
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
 ## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
 ## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
+## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
 ## Alt + right click on a unit opens its stat sheet.
 
 signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
@@ -67,6 +68,7 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var abilities: BattleAbilities = $Hud/Actions/Abilities
 @onready var shot_label: Label = $Hud/Shot
 @onready var auto_button: Button = $Hud/Orders/Auto
+@onready var speed_button: Button = $Hud/Speed
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 @onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
 
@@ -86,6 +88,8 @@ func _ready() -> void:
 	battle_input.shot_aimed.connect(_show_shot)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	auto_button.pressed.connect(open_auto)
+	set_fast(BattleSpeed.load_fast())
+	speed_button.pressed.connect(_on_speed_pressed)
 	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
@@ -122,13 +126,23 @@ func show_state(new_state: BattleState) -> void:
 		_start_hp[unit_id] = state.stacks[unit_id].get_total_hp()
 		_start_count[unit_id] = state.stacks[unit_id].count
 	battle_hand.deal_pending = true
+	grid_view.place = _battle_place()
 	grid_view.build(state)
+	PlaceSound.battle(GameManager.game, grid_view.place)
 	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
 		ceili(state.grid.height * BattleGridView.TILE))
 	_clear_the_hud()
 	_show_turn()
 	battle_input.refresh()
 	_refresh_hud()
+
+
+## Where the running game's battle is, for the look of the arena (M18-T2). &"" without one (the preview).
+func _battle_place() -> StringName:
+	var game := GameManager.game
+	if game == null or game.pending_encounter.is_empty():
+		return &""
+	return game.get_battle_place(game.pending_encounter["id"])
 
 
 ## Zooms and shifts the camera so the grid fills the part of the window the HUD leaves free.
@@ -203,6 +217,32 @@ func resolve_auto() -> void:
 	auto_panel.show_result(state, result)
 
 
+## Shows the battle at the normal or the fast speed: animations, effects, numbers and the pauses of the enemy. The
+## whole game's clock runs faster for it, so leaving the battle puts it back.
+func set_fast(fast: bool) -> void:
+	var rate := grid_view.timing.fast_rate if fast else 1.0
+	Engine.time_scale = rate
+	speed_button.text = "%dx" % roundi(rate)
+
+
+func _on_speed_pressed() -> void:
+	var fast := Engine.time_scale == 1.0
+	set_fast(fast)
+	BattleSpeed.save_fast(fast)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+## Shows the rest of the order that is being played at once. False when nothing is.
+func skip_animation() -> bool:
+	if not is_busy():
+		return false
+	playback.skip()
+	return true
+
+
 ## True while the field still plays what the last order did. Nobody gives orders then.
 func is_busy() -> bool:
 	return playback.is_playing()
@@ -268,8 +308,10 @@ func _process(delta: float) -> void:
 		return
 	grid_view.declutter_labels(camera)
 	var ready := battle_input.ready_unit() != null
-	wait_button.disabled = not ready
+	var can_act := ready and state.get_actions_left() > 0
+	wait_button.disabled = not can_act
 	defend_button.disabled = not ready
+	defend_button.text = "◆ Defend" if can_act or not ready else "■ End turn"
 	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
@@ -281,7 +323,8 @@ func _process(delta: float) -> void:
 			_give_ai_order()
 
 
-## The next order of the computer's turn: the walk first, the action once it has arrived.
+## The next order of the computer's turn: the walk first, the rest once it has arrived. BattleAI is asked again while
+## the unit still has its turn.
 func _give_ai_order() -> void:
 	if _ai_orders.is_empty() or _ai_orders[0].unit_id != state.active_unit_id:
 		_ai_orders = BattleAI.choose_actions(state, state.active_unit_id)
@@ -304,8 +347,8 @@ func _show_result() -> void:
 	var note := "Your losses:"
 	if result.player_won:
 		var summary := state.get_result()
-		note = "Gold +%d    XP +%d\nYour losses:" % [GameState.victory_gold(summary, state.rules),
-			HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules)]
+		note = "Gold +%d    XP +%d\nYour losses:" % [GameState.victory_gold(summary, state.rules, state.commander),
+			HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)]
 	auto_panel.title = "Battle over"
 	auto_panel.show_outcome(state, result, note)
 	auto_panel.open_panel()
@@ -429,11 +472,20 @@ func _on_playback_finished() -> void:
 	_queue_hud_refresh()
 
 
+## Quick Draw lights up the hand as well as the caster.
+func _flash_hand(color: Color) -> void:
+	battle_hand.modulate = color * 1.8
+	battle_hand.create_tween().tween_property(battle_hand, "modulate", Color.WHITE, 0.6)
+
+
 func _on_event_played(event: Dictionary) -> void:
 	_queue_hud_refresh()
 	match event["type"]:
 		BattleState.EVENT_CARD_PLAYED:
 			_refresh_hand.call_deferred() # the card leaves the hand at once, not after its effects
+			var look := Visuals.shared().spells.get_by_id(event["card_id"]) as SpellLook
+			if animate and look != null and look.delivery == SpellLook.DELIVERY_CASTER:
+				_flash_hand(look.color)
 		BattleState.EVENT_TURN_ENDED:
 			timeline_bar.drop_first_turn()
 		BattleState.EVENT_TIMELINE_CHANGED:

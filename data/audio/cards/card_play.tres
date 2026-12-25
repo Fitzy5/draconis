@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SoundLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/sound_look.gd" id="1_sound"]
+
+[resource]
+script = ExtResource("1_sound")
+id = &"card_play"
+takes = Array[String](["res://audio/cards/card_play_1.ogg", "res://audio/cards/card_play_2.ogg"])
+bus = &"Interface"
+volume_db = -2.0
+pitch_spread = 0.04

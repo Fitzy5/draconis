@@ -16,35 +16,40 @@ extends Node3D
 signal state_changed
 ## The party walked into an enemy group's zone (sent when the walk animation ends).
 signal enemy_group_reached(object_id: int)
+## The party stopped on an encounter (sent when the walk ends, or on a click on the one it stands on). GameManager opens
+## its panel (M22-T7).
+signal encounter_reached(object_id: int)
+## A walk led into another region and has ended without reaching anything: a story moment may be due.
+signal region_crossed
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
 signal dungeon_entrance_reached(object_id: int)
 ## The party stopped on the base (sent when the walk ends, or on a click on the base it stands on).
-## GameManager heals there and opens Recruit (M12-T4).
+## GameManager heals there and opens the base screen (M12-T4).
 signal base_reached(object_id: int)
-## The party stopped on a gear chest or a card pedestal (sent when the walk ends, or on a click on the one it
-## stands on). GameManager takes what it holds (M17-T4).
-signal find_reached(object_id: int)
 ## The party stopped on the red castle (sent when the walk ends, or on a click on the castle it stands on).
 ## GameManager starts the final battle there when the castle is ready (M17-T5).
 signal castle_reached(object_id: int)
-## End Day began a new day (sent before state_changed). GameManager restocks the base on it (M12-T3).
+## End Day began a new day (sent before state_changed). GameManager restocks the base and pays the daily gold (GameState.on_new_day).
 signal day_started(day: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
 const NO_POINT := Vector2(-1.0, -1.0) ## Returned by point_at_screen when the map is not hit.
 const STEP_SECONDS := 0.18 ## How long the party marker takes for one world unit.
+const STEP_SOUND_EVERY := 1.2 ## World units walked from one step sound to the next.
+## Ground with a step sound of its own; every other ground sounds like grass.
+const STEP_SOUNDS: Dictionary[StringName, StringName] = {&"road": &"step_road", &"swamp": &"step_mud"}
 const WALK_SAMPLE := 0.25 ## The walk and the path line follow the ground in pieces at most this long.
 const PATH_WIDTH := 0.16
+const BASE_DISTANCE := 7.0 ## Camera distance while the base screen is open [PLACEHOLDER].
 
 ## Box a click on a map object is tested against [PLACEHOLDER]; it stands on the object's ground point.
 const PICK_SIZE: Dictionary[StringName, Vector3] = {
-	Ids.OBJECT_RESOURCE_PILE: Vector3(0.6, 0.5, 0.6),
 	Ids.OBJECT_ENEMY_GROUP: Vector3(0.7, 0.9, 0.7),
 	Ids.OBJECT_DUNGEON_ENTRANCE: Vector3(1.1, 0.95, 0.8),
-	Ids.OBJECT_CARD_PICKUP: Vector3(0.45, 1.0, 0.45),
-	Ids.OBJECT_TOWN: Vector3(1.4, 1.5, 1.4),
-	Ids.OBJECT_GEAR_CHEST: Vector3(0.6, 0.5, 0.6),
-	Ids.OBJECT_RED_CASTLE: Vector3(3.0, 3.6, 3.0),
+	Ids.OBJECT_TOWN: Vector3(2.8, 1.2, 2.6),
+	Ids.OBJECT_RED_CASTLE: Vector3(4.6, 2.2, 4.8),
+	Ids.OBJECT_ENCOUNTER: Vector3(1.8, 1.1, 1.6),
+	Ids.OBJECT_LANDMARK: Vector3(1.8, 1.1, 1.6),
 }
 ## Flag over an enemy group, by PowerRating.THREAT_* against the player's army [PLACEHOLDER].
 const THREAT_COLORS: Dictionary[StringName, Color] = {
@@ -55,13 +60,14 @@ const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads fr
 const BIG_UNIT_GROWTH := 0.25 ## Extra size per footprint tile, so a dragon reads bigger than a goblin.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
 const BOB_SPEED := 14.0
-const BEACON_HEIGHT := 9.0 ## The red light over the castle, seen from far off.
+const BEACON_HEIGHT := 9.0 ## The red light over the city, seen from far off.
 const PREVIEW_REACHABLE := Color(0.2, 0.9, 0.3, 0.8) ## Path step paid for by today's stamina.
 const PREVIEW_UNREACHABLE := Color(0.95, 0.2, 0.2, 0.8) ## Path step beyond today's stamina.
 
 var state: OverworldState
 var rules: RulesConfig
-var army := Army.new() ## Eats at End Day and sets the daily stamina. The game's army when attached to GameManager.
+var army := Army.new() ## Sets the daily stamina. The game's army when attached to GameManager.
+var commander: CommanderState ## Their passives add daily stamina. The game's commander when attached, else null.
 
 var _terrain_root: TerrainView
 var _scenery_root: Node3D ## Trees, rocks and plants (TerrainDressing).
@@ -70,10 +76,12 @@ var _object_nodes: Dictionary[int, Node3D] = {}
 var _party_marker: Node3D
 var _rider: Node3D ## Child of the marker: bobs and turns while walking; the marker only moves.
 var _walk_time := 0.0
+var _since_step := 0.0 ## World units walked since the last step sound.
 var _last_marker_pos := Vector3.ZERO
 var _move_tween: Tween
 var _arriving := false ## Walking into an enemy group or entrance whose signal is still to come.
 var _preview_root: Node3D
+var _heard: Array = [] ## Region and base screen the music was last set for.
 
 @onready var camera_rig: OverworldCamera = $OverworldCamera
 @onready var mouse_input: OverworldInput = $OverworldInput
@@ -132,18 +140,47 @@ func show_state(new_state: OverworldState) -> void:
 	state_changed.emit()
 
 
-## Redraws the map objects (call after a pile is collected or an enemy group removed).
+## Redraws the map objects (call after a beaten enemy group or encounter has left). Scenes that would look the same
+## stay: building them all on every move would make the walk stutter.
 func refresh_objects() -> void:
-	for node in _object_nodes.values():
-		node.queue_free()
+	var old := _object_nodes.duplicate()
 	_object_nodes.clear()
 	for object_id: int in state.objects:
-		var node := _make_object(state.objects[object_id])
-		node.set_meta("object_type", state.objects[object_id]["type"])
+		var entry: Dictionary = state.objects[object_id]
+		var node: Node3D = old.get(object_id)
+		if node != null and _can_stay(node, entry):
+			old.erase(object_id)
+			_object_nodes[object_id] = node
+			continue
+		node = _make_object(entry)
+		node.set_meta("object_type", entry["type"])
 		node.set_meta("model", String(node.name))
 		_objects_root.add_child(node)
 		node.position = _stand_at(state.get_object_pos(object_id))
 		_object_nodes[object_id] = node
+	for node: Node3D in old.values():
+		node.queue_free()
+
+
+## Landmarks never change, and of an encounter only the threat does.
+func _can_stay(node: Node3D, entry: Dictionary) -> bool:
+	if node.get_parent() != _objects_root:
+		return false # drawn for an earlier state
+	match entry["type"]:
+		Ids.OBJECT_LANDMARK:
+			return true
+		Ids.OBJECT_ENCOUNTER:
+			return node.get_meta("threat") == _encounter_threat(entry["encounter_id"])
+	return false
+
+
+func _encounter_threat(encounter_id: StringName) -> StringName:
+	return threat_of(_encounter_enemies(encounter_id), GameManager.get_content(), GameManager.game)
+
+
+func _encounter_enemies(encounter_id: StringName) -> Array[StringName]:
+	var definition := GameManager.get_content().encounters.get_by_id(encounter_id) as EncounterData
+	return EnemyArmy.ids_from({EnemyArmy.KEY: definition.army})
 
 
 ## The model of one map object.
@@ -153,25 +190,22 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return _make_enemy_group(EnemyArmy.ids_from(entry))
 		Ids.OBJECT_RED_CASTLE:
 			return _make_castle(entry)
+		Ids.OBJECT_ENCOUNTER:
+			return _make_encounter(entry["encounter_id"])
 		_:
 			return ModelLibrary.object(entry)
 
 
+## The city the last battle is fought for (red_castle in the rules), with a light that shows it from far off.
 func _make_castle(entry: Dictionary) -> Node3D:
 	var castle := Node3D.new()
-	castle.name = "RedCastle"
+	castle.name = "RedCastle" # the object type; its name on screen comes from the look
 	castle.add_child(ModelLibrary.object(entry))
-	castle.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED, 1.7))
-	for side: float in [-1.0, 1.0]:
-		var banner := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED)
-		banner.scale = Vector3.ONE * 2.2
-		banner.position = Vector3(1.35 * side, 0.0, 0.9)
-		castle.add_child(banner)
 	castle.add_child(_castle_beacon())
 	return castle
 
 
-## A soft red shaft of light over the castle. It ignores fog, so the goal stands out at any distance.
+## A soft red shaft of light over the city's castle. It ignores fog, so the goal stands out at any distance.
 func _castle_beacon() -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.45
@@ -187,7 +221,7 @@ func _castle_beacon() -> MeshInstance3D:
 	beacon.name = "Beacon"
 	beacon.mesh = mesh
 	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beacon.position.y = 1.6 + BEACON_HEIGHT * 0.5
+	beacon.position = Vector3(0.0, 1.6 + BEACON_HEIGHT * 0.5, -1.05) # over the castle inside the walls
 	return beacon
 
 
@@ -200,9 +234,65 @@ func get_marker_region_name() -> String:
 	return state.region_names.get(state.region_at(tile), "")
 
 
+## Music and noise of the region the party marker is in, or the base's music while its screen is open (M21-T3).
+## Only for the running game: the map behind the menus (MapBackdrop) is silent. Named on a change only, so a scene
+## that is on its way out does not take the music back from the next one.
+func _play_place_sound() -> void:
+	if GameManager.game == null or state != GameManager.game.overworld or _party_marker == null:
+		return
+	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
+	var heard := [state.region_at(tile), hud.base_screen.visible]
+	if heard == _heard:
+		return
+	_heard = heard
+	if heard[1]:
+		PlaceSound.recruit(heard[0])
+	else:
+		PlaceSound.explore(heard[0])
+
+
 ## The strongest unit of the group on a red ring, with a flag in the colour of the threat it poses.
-## Without a running game there is nothing to compare with and the flag is plain red.
 func _make_enemy_group(enemy_ids: Array) -> Node3D:
+	var strongest := _strongest_of(enemy_ids)
+	var footprint: int = (GameManager.get_content().units.get_by_id(strongest) as UnitTypeData).size
+	var group := _make_enemy(enemy_ids, GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1)))
+	group.name = "EnemyGroup"
+	return group
+
+
+## An encounter (4d.4): its scene from data/visuals/encounters with the strongest enemy in it, marked like an enemy
+## group. Without a look it is the enemy alone.
+func _make_encounter(encounter_id: StringName) -> Node3D:
+	var look := Visuals.shared().encounters.get_by_id(encounter_id) as EncounterLook
+	var encounter := Node3D.new()
+	encounter.name = "Encounter"
+	encounter.set_meta("threat", _encounter_threat(encounter_id))
+	encounter.add_child(ModelLibrary.scene(look))
+	var enemy := _make_enemy(_encounter_enemies(encounter_id), look.enemy_scale if look != null else 1.0)
+	encounter.add_child(enemy)
+	if look != null:
+		enemy.position = look.enemy_position
+		enemy.get_node("Unit").rotation_degrees.y = look.enemy_turn
+	return encounter
+
+
+## The strongest of these units, `figure_scale` times its own size, with the red ring and the threat flag.
+## Without a running game there is nothing to compare with and the flag is plain red.
+func _make_enemy(enemy_ids: Array, figure_scale: float) -> Node3D:
+	var threat := threat_of(enemy_ids, GameManager.get_content(), GameManager.game)
+	var enemy := Node3D.new()
+	enemy.name = "Enemy"
+	var figure := ModelLibrary.unit(_strongest_of(enemy_ids))
+	figure.scale *= figure_scale
+	enemy.add_child(figure)
+	enemy.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
+	var flag := PrimitiveModels.flag(PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat])
+	flag.position = Vector3(-0.38, 0.0, -0.2)
+	enemy.add_child(flag)
+	return enemy
+
+
+func _strongest_of(enemy_ids: Array) -> StringName:
 	var content := GameManager.get_content()
 	var strongest: StringName = enemy_ids[0]
 	var best := -1
@@ -211,50 +301,52 @@ func _make_enemy_group(enemy_ids: Array) -> Node3D:
 		if creature > best:
 			best = creature
 			strongest = enemy_id
-	var threat := threat_of(enemy_ids, content, GameManager.game)
-	var color: Color = PrimitiveModels.ENEMY_RED if threat == &"" else THREAT_COLORS[threat]
-	var group := Node3D.new()
-	group.name = "EnemyGroup"
-	var figure := ModelLibrary.unit(strongest)
-	var footprint: int = (content.units.get_by_id(strongest) as UnitTypeData).size
-	figure.scale *= GROUP_UNIT_SCALE * (1.0 + BIG_UNIT_GROWTH * (footprint - 1))
-	group.add_child(figure)
-	group.add_child(PrimitiveModels.base_ring(PrimitiveModels.ENEMY_RED))
-	var flag := PrimitiveModels.flag(color)
-	flag.position = Vector3(-0.38, 0.0, -0.2)
-	group.add_child(flag)
-	return group
+	return strongest
 
 
 ## The PowerRating.THREAT_* of an enemy group against the player's army (the flag colour and the tooltip),
-## or &"" when there is no game to compare with.
-static func threat_of(enemy_ids: Array, content: Content, game: GameState) -> StringName:
+## or &"" when there is no game to compare with. `allies`: stacks that would help in this fight.
+static func threat_of(enemy_ids: Array, content: Content, game: GameState,
+		allies: Array[StackState] = []) -> StringName:
 	if game == null or game.commander == null:
 		return &""
 	var power := 0.0
 	for enemy_id: StringName in enemy_ids:
 		power += PowerRating.creature_power(content.units.get_by_id(enemy_id) as UnitTypeData, content.rules)
-	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(), content.rules,
+		Ids.ARENA_OVERWORLD, allies)
 	return PowerRating.threat_label(power, own, content.rules)
 
 
 func _process(delta: float) -> void:
+	_play_place_sound()
 	if _rider == null or not is_instance_valid(_rider):
 		return
 	var walking := _move_tween != null and _move_tween.is_running()
 	var clip := UnitLook.CLIP_WALK if walking else UnitLook.CLIP_IDLE
-	var commander := _rider as ModelLibrary.UnitModel
-	if commander.current != clip:
-		commander.play(clip)
+	var rider_model := _rider as ModelLibrary.UnitModel
+	if rider_model.current != clip:
+		rider_model.play(clip)
 	if walking:
 		_walk_time += delta
 		_rider.position.y = absf(sin(_walk_time * BOB_SPEED)) * BOB_HEIGHT
 		var step := _party_marker.position - _last_marker_pos
 		if Vector2(step.x, step.z).length_squared() > 0.000001:
 			_rider.rotation.y = atan2(step.x, step.z)
+		_sound_step(Vector2(step.x, step.z).length())
 	else:
 		_rider.position.y = 0.0
 	_last_marker_pos = _party_marker.position
+
+
+## A step on the ground under the party, each time it has walked far enough.
+func _sound_step(walked: float) -> void:
+	_since_step += walked
+	if _since_step < STEP_SOUND_EVERY:
+		return
+	_since_step = 0.0
+	var tile := OverworldState.tile_of(Vector2(_party_marker.position.x, _party_marker.position.z))
+	Audio.play(STEP_SOUNDS.get(state.terrain.get(tile, &""), &"step_grass"))
 
 
 ## Walks the party marker along the path of a move's party_moved event and makes the camera follow it.
@@ -264,28 +356,21 @@ func play_events(events: Array[Dictionary]) -> void:
 	if _move_tween != null and _move_tween.is_valid():
 		_move_tween.kill()
 	var path := PackedVector2Array()
-	var reached_group := -1
-	var reached_entrance := -1
-	var reached_base := -1
-	var reached_find := -1
-	var reached_castle := -1
+	var reached := Signal() ## Sent with reached_id when the walk ends; null when it ends at nothing.
+	var reached_id := -1
+	var stopped_short := false ## Out of stamina: heard when the walk ends.
 	for event in events:
 		match event["type"]:
 			OverworldState.EVENT_PARTY_MOVED:
 				path = event["path"]
+			OverworldState.EVENT_MOVE_STOPPED:
+				stopped_short = true
 			OverworldState.EVENT_ENEMY_ZONE_ENTERED:
-				reached_group = event["object_id"]
+				reached = enemy_group_reached
+				reached_id = event["object_id"]
 			OverworldState.EVENT_OBJECT_REACHED:
-				if event["object_type"] == Ids.OBJECT_ENEMY_GROUP:
-					reached_group = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
-					reached_entrance = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_TOWN:
-					reached_base = event["object_id"]
-				elif event["object_type"] in [Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP]:
-					reached_find = event["object_id"]
-				elif event["object_type"] == Ids.OBJECT_RED_CASTLE:
-					reached_castle = event["object_id"]
+				reached = arrival_signal(event["object_type"])
+				reached_id = event["object_id"]
 	var points := _ground_points(path)
 	if points.size() >= 2:
 		_move_tween = create_tween()
@@ -295,33 +380,50 @@ func play_events(events: Array[Dictionary]) -> void:
 			_move_tween.tween_property(_party_marker, "position", _stand_at(points[i]),
 				STEP_SECONDS * points[i - 1].distance_to(points[i]))
 		camera_rig.follow(_party_marker)
-		if reached_group != -1:
+		if stopped_short:
+			_move_tween.finished.connect(Audio.play.bind(&"out_of_stamina"))
+		if not reached.is_null():
 			_arriving = true
 			_move_tween.finished.connect(func() -> void:
 				_arriving = false
-				enemy_group_reached.emit(reached_group))
-		if reached_entrance != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				dungeon_entrance_reached.emit(reached_entrance))
-		if reached_base != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				base_reached.emit(reached_base))
-		if reached_find != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				find_reached.emit(reached_find))
-		if reached_castle != -1:
-			_arriving = true
-			_move_tween.finished.connect(func() -> void:
-				_arriving = false
-				castle_reached.emit(reached_castle))
+				reached.emit(reached_id))
+		elif _crosses_regions(points):
+			_move_tween.finished.connect(region_crossed.emit)
 	refresh_objects()
 	state_changed.emit()
+
+
+## The signal for the party standing on an object of this type; a null Signal for one where nothing happens.
+func arrival_signal(object_type: StringName) -> Signal:
+	match object_type:
+		Ids.OBJECT_ENEMY_GROUP:
+			return enemy_group_reached
+		Ids.OBJECT_ENCOUNTER:
+			return encounter_reached
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			return dungeon_entrance_reached
+		Ids.OBJECT_TOWN:
+			return base_reached
+		Ids.OBJECT_RED_CASTLE:
+			return castle_reached
+	return Signal()
+
+
+func _crosses_regions(points: PackedVector2Array) -> bool:
+	var first := state.region_at(OverworldState.tile_of(points[0]))
+	for point in points:
+		if state.region_at(OverworldState.tile_of(point)) != first:
+			return true
+	return false
+
+
+## Glides the camera to the base for its screen, into the middle of what a panel on the left `covered` pixels wide leaves
+## free. OverworldCamera.leave_place() goes back.
+func show_base(covered: float) -> void:
+	for object_id: int in state.objects:
+		if state.objects[object_id]["type"] == Ids.OBJECT_TOWN:
+			camera_rig.show_place(_stand_at(state.get_object_pos(object_id)), BASE_DISTANCE, covered)
+			return
 
 
 ## True while the party is walking into an enemy group or a dungeon entrance: no new move until it arrives.
@@ -329,9 +431,9 @@ func is_arriving() -> bool:
 	return _arriving
 
 
-## Ends the day (food, new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
+## Ends the day (new day, full stamina) and refreshes the HUD. Fails like OverworldState.end_day.
 func end_day() -> ActionResult:
-	var result := state.end_day(army, rules)
+	var result := state.end_day(army, rules, commander)
 	if result.ok:
 		mouse_input.clear_preview()
 		day_started.emit(state.day)

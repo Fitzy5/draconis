@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="SoundLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/sound_look.gd" id="1_sound"]
+
+[resource]
+script = ExtResource("1_sound")
+id = &"click"
+takes = Array[String](["res://audio/ui/click.ogg"])
+bus = &"Interface"
+volume_db = -2.0

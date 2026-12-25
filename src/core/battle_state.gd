@@ -5,29 +5,39 @@ extends RefCounted
 ## failed request changes nothing; results are ActionResults with events; `event_log` keeps them all and
 ## `event_added` emits them as they happen.
 ##
-## Setup: the commander always fights. The player deploys up to RulesConfig.get_deploy_slots(arena) stacks
-## and champions, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
+## Setup: the commander always fights. The player deploys up to CommanderState.get_stack_places(arena)
+## stacks and get_hero_places(arena) champions, and any allies (FactionAllies) on top of those, each on tiles inside the left `deploy_columns` columns. Units over max_dungeon_unit_size
 ## cannot fight in a dungeon, on either side. Unit ids: commander 1, then the placements in order, then the
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
-## Turn: Timeline.next_unit -> StatusEffects.on_owner_turn_start -> at most one MOVE -> (commander
-## only: `commander_cards_per_turn` cards, 1 [PLACEHOLDER]) -> one of ATTACK, ABILITY, DEFEND, WAIT, or (champion)
-## a slotted card. WAIT puts the unit half an interval later on the timeline.
+## Turn (4b.4.3): Timeline.next_unit -> StatusEffects.on_owner_turn_start -> the unit spends its actions, in any order:
+## `actions_per_turn` of its kind (creatures 1, champions and the commander 2) [PLACEHOLDER].
+## - MOVE, ABILITY, a card and a shot cost one action each. A melee attack is free (camilo, 2026-12-24).
+## - Each of MOVE, ATTACK, ABILITY and (champion) a slotted card at most once a turn; the commander plays
+##   `commander_cards_per_turn` cards (1).
+## - DEFEND needs an action left and ends the turn. END_TURN ends it without a bonus.
+## - WAIT needs an action left and puts the rest of the turn half an interval later on the timeline: what the unit
+##   already did still counts then.
+## - The turn ends by itself once no action is left and no melee attack can be made.
+## Melee reaches every tile around a unit, corners too (Grid.attack_distance). Walking still goes in 4 directions.
 ## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
-## draw card) and full energy, and ends with the hand discarded. Between its turns the hand is empty.
-## WAIT only puts the turn off: the commander keeps its hand and energy, and its next turn goes on with them, so a
-## card played before waiting still counts.
-## Cards: play_card() on the commander's turn, commander_cards_per_turn times; it is neither the move nor the action.
+## draw card) and ends with the hand discarded. Between its turns the hand is empty.
+## Energy (4b.4.4) builds up: a battle starts with CommanderState.get_start_energy(), each commander turn adds
+## RulesConfig.energy_per_turn up to get_max_energy(), and what is not spent stays.
+## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new energy, so
+## a card played before waiting still counts.
+## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
 ## Cycle (M10-T4), only for champion cards: it ends when every living player creature stack and champion on the grid
 ## has had a turn since the last one ended. Checked whenever a turn ends, so a stack that falls stops holding the
 ## cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is the only player
 ## unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the cycle began starts a new one.
 ## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
-## they are never in the commander's deck. play_champion_card() is the champion's action (it may move first): no
-## energy, its MAG in place of SP, each card once per cycle. They keep working after the commander has fallen.
+## they are never in the commander's deck. play_champion_card() costs an action and no energy, its MAG in place of
+## SP, and a card that costs N comes back when the Nth cycle from now ends. They keep working after the commander
+## has fallen.
 ## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
 ## last enemy or the commander ends the turn at once.
@@ -43,6 +53,15 @@ extends RefCounted
 ## and may still split on a later hit. Splitting only lasts for the battle: get_whole_stack() puts the halves back
 ## together, never above the creatures the stack started with, and that is what the result counts.
 
+##
+## Special traits (4h, TraitData): every unit type has one, for both sides. TraitRules has the numbers.
+## - Auras are modifiers on the units in reach. They are worked out again whenever a unit moves, falls, splits or
+##   joins, without events: read StackState.auras.
+## - At the start of its turn, after its effects ran out, a unit multiplies, regenerates or tends a friend.
+##   Newborn creatures (StackState.born) only last for the battle: they count for no result, XP or gold.
+## - After an attack and its retaliation, before any split: the attacker's hit_status, splash or drain, then the
+##   target's thorns. A retaliation sets none of these off, but damage bonuses and armor count for it too.
+
 signal event_added(event: Dictionary)
 
 ## Event types. Every event is {"type": <one of these>, ...the fields listed next to it}.
@@ -55,13 +74,13 @@ const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
 const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), crit, amount (rolled damage), shot
 const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left)
-const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count
+const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
 const EVENT_WENT_DOWN := &"went_down" # unit_id
 const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
 ## unit_id, ability_id, target_id and target_tile (-1 / (-1, -1) when not chosen), amount (X for this stack), uses_left
 const EVENT_ABILITY_USED := &"ability_used"
-## instance_ids (the new hand in draw order), energy (after the refill). Just before the turn_started of a commander's
+## instance_ids (the new hand in draw order), energy (with this turn's added). Just before the turn_started of a commander's
 ## turn that did not come from waiting.
 const EVENT_HAND_DRAWN := &"hand_drawn"
 ## unit_id, instance_id, card_id, cost, energy (left after paying), target_id and target_tile (-1 / (-1, -1) when not
@@ -81,17 +100,25 @@ const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or nex
 ## Comes after the damage events of the hit, and after the retaliation if there was one. The new half has the same
 ## statuses, without status_added events.
 const EVENT_STACK_SPLIT := &"stack_split"
+## unit_id, trait_id (TraitData.id). Just before the events of what a special trait does: healed (for newborn creatures
+## too), status_added, damaged, ... Bonuses to a hit, armor and auras send none.
+const EVENT_TRAIT_USED := &"trait_used"
 
 ## Setup.commander_anchor value that lets setup() pick the commander's place.
 const AUTO_ANCHOR := Vector2i(-1, -1)
 ## The commander's unit id in every battle.
 const COMMANDER_UNIT_ID := 1
+## In the reason check_setup() gives for too many of one kind.
+const TOO_MANY_STACKS := "stacks deployed"
+const TOO_MANY_HEROES := "heroes deployed"
+## What a champion's card counts as in a turn, next to CombatAction.MOVE, ATTACK and ABILITY.
+const CARD_USE := &"card"
 
 
 ## Where one deployed army unit starts.
 class Placement:
 	extends RefCounted
-	var source: StackState ## A stack or champion from Army (BattleState copies it).
+	var source: StackState ## A stack or champion from Army, or an ally (BattleState copies it).
 	var anchor := Vector2i.ZERO ## Top-left tile of its footprint, inside the deployment zone.
 
 
@@ -103,7 +130,7 @@ class Setup:
 	## Top-left tile of the commander inside the deployment zone. AUTO_ANCHOR = the free place closest to the
 	## left edge, then to the middle row, that the placements leave.
 	var commander_anchor := AUTO_ANCHOR
-	var placements: Array[Placement] = [] ## Deployed stacks and champions; at most the arena's slots.
+	var placements: Array[Placement] = [] ## Deployed stacks and champions, each kind within its own places.
 	var enemies: Array[StackState] = [] ## Enemy stacks (copied); placed on the right by BattleState.
 	var blocked_tiles: Array[Vector2i] = []
 	var rng: Rng ## The game's Rng (shared).
@@ -116,7 +143,7 @@ class Setup:
 class Result:
 	extends RefCounted
 	var outcome: StringName = &"" ## Ids.SIDE_HERO = victory.
-	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left.
+	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left. Allies are not in it.
 	var champion_hp: Dictionary[StringName, int] = {} ## Deployed champion type id -> HP at the end (0 = fell).
 	var champions_down: Array[StringName] = [] ## Champion type ids that fell (back with 1 HP afterwards).
 	var commander_hp: int = 0 ## HP at the end (GameState sets at least 1 after a victory).
@@ -131,7 +158,11 @@ var timeline := Timeline.new()
 var commander: CommanderState ## The player's hero, read only here (SP, KN, level). Its battle HP is in `stacks`.
 var commander_unit_id: int = -1
 var active_unit_id: int = -1
-var active_has_moved: bool = false
+## What the active unit did this turn: MOVE, ATTACK, ABILITY (CombatAction) or CARD_USE -> the actions it cost.
+var active_uses: Dictionary[StringName, int] = {}
+var active_has_moved: bool: ## Read only.
+	get:
+		return active_uses.has(CombatAction.MOVE)
 var is_battle_over: bool = false
 var outcome: StringName = &"" ## Ids.SIDE_HERO (victory) or Ids.SIDE_ENEMY (defeat) once the battle is over.
 var cycle: int = 1 ## Current champion card cycle, from 1.
@@ -144,11 +175,13 @@ var rules: RulesConfig
 
 var _is_set_up: bool = false
 var _is_started: bool = false
+var _walked: int = 0 ## Tiles the active unit moved this turn.
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
+var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
 var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, energy and cards played.
 var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
 var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
-var _champion_cards_played: Dictionary[int, bool] = {} ## Instance ids champions played in this cycle.
+var _champion_cards_played: Dictionary[int, int] = {} ## Instance id -> cycles that must end before it is back.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -170,7 +203,7 @@ static func check_setup(config: Setup) -> String:
 ## Checks the setup and builds the battle. Refuses (false, push_error, nothing changed) too many placements,
 ## anchors outside the deployment zone (left `deploy_columns` columns), blocked tiles, overlaps, a unit too
 ## big for a dungeon, the same unit twice, dead units, a commander at 0 HP, no enemies, no room, or a second call.
-## Army stacks, champions and enemies are copied; the deployed ones get the commander's banner bonus. Enemies fill the grid from the right edge, each as close to
+## Army stacks, champions and enemies are copied; the deployed ones get their raised stats (BaseStats). Enemies fill the grid from the right edge, each as close to
 ## the right and then to the middle row as it fits, biggest first, never inside the player's zone [PLACEHOLDER].
 ## With a collection, the deck is built last (its shuffle is the only Rng use in setup()).
 func setup(config: Setup) -> bool:
@@ -190,14 +223,16 @@ func setup(config: Setup) -> bool:
 	commander_unit_id = COMMANDER_UNIT_ID
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
-		var unit := placement.source.copy_for_battle()
-		commander.gear.apply_banner(unit)
+		var unit := BaseStats.make_unit(placement.source, commander)
+		commander.skills.apply_to_troop(unit)
 		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
 		_add_stack(config.enemies[i].copy_for_battle(), stacks.size() + 1, plan.enemy_anchors[i])
+	_refresh_auras()
 	if config.collection != null:
 		deck = Deck.new()
-		deck.build(config.collection, config.cards, rng)
+		deck.build(config.collection, config.cards, rng, commander.skills)
+		deck.energy = commander.get_start_energy(rules)
 		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
 	return true
@@ -214,6 +249,7 @@ func start() -> ActionResult:
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	_is_started = true
 	_pending = []
+	_refresh_auras()
 	var ids := _unit_ids()
 	_emit({"type": EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
 	for id in ids:
@@ -222,22 +258,24 @@ func start() -> ActionResult:
 	return _finish_call()
 
 
-## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND or WAIT for the active unit. An illegal
-## action returns a failed ActionResult and changes nothing (no event, no roll). Everything but MOVE ends the
-## turn, and the next unit's turn start is in the returned events.
+## MOVE (anchor tile), ATTACK, ABILITY (target unit, or the centre tile of an area), DEFEND, WAIT or END_TURN for the
+## active unit. An illegal action returns a failed ActionResult and changes nothing (no event, no roll). When the turn
+## ends with it (see the top of this file), the next unit's turn start is in the returned events.
 func apply_action(action: CombatAction) -> ActionResult:
 	var error := check_action(action)
 	if error != ActionResult.ERR_NONE:
 		return ActionResult.failure(error)
 	_pending = []
 	var stack := stacks[action.unit_id]
+	var cost := get_action_cost(stack, action.type)
 	match action.type:
 		CombatAction.ABILITY:
 			_do_ability(stack, stack.type.get_ability(action.ability_id), action.target_id, action.tile)
 		CombatAction.MOVE:
 			var path := get_move_path(stack.unit_id, action.tile)
 			stack.anchor = action.tile
-			active_has_moved = true
+			_walked = path.size() - 1
+			_refresh_auras()
 			_emit({"type": EVENT_MOVED, "unit_id": stack.unit_id, "path": path})
 		CombatAction.ATTACK:
 			_do_attack(stack, stacks[action.target_id])
@@ -250,6 +288,8 @@ func apply_action(action: CombatAction) -> ActionResult:
 			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
 	if action.ends_turn():
 		_end_turn(action.type == CombatAction.WAIT)
+	else:
+		_finish_use(action.type, cost)
 	return _finish_call()
 
 
@@ -262,10 +302,11 @@ func check_action(action: CombatAction) -> StringName:
 	if locked != ActionResult.ERR_NONE:
 		return locked
 	var stack := stacks[action.unit_id]
+	var spent := check_use_left(action.type)
+	if spent != ActionResult.ERR_NONE:
+		return spent
 	match action.type:
 		CombatAction.MOVE:
-			if active_has_moved:
-				return ActionResult.ERR_ALREADY_MOVED
 			if not get_reachable_anchors(stack.unit_id).has(action.tile):
 				return ActionResult.ERR_TILE_UNREACHABLE
 		CombatAction.ATTACK:
@@ -277,6 +318,47 @@ func check_action(action: CombatAction) -> StringName:
 		CombatAction.ABILITY:
 			return BattleCards.check_ability(self, stack.unit_id, action.ability_id, action.target_id, action.tile)
 	return ActionResult.ERR_NONE
+
+
+## Actions a unit gets on each of its turns.
+func get_actions_per_turn(stack: StackState) -> int:
+	return rules.actions_per_turn.get(stack.type.kind, 1)
+
+
+## Actions the active unit has left; 0 when nobody is active.
+func get_actions_left() -> int:
+	var stack := get_active_stack()
+	if stack == null:
+		return 0
+	var left := get_actions_per_turn(stack)
+	for kind: StringName in active_uses:
+		left -= active_uses[kind]
+	return maxi(left, 0)
+
+
+## Actions this costs the unit now: nothing for END_TURN and for an attack that is not a shot, else 1.
+func get_action_cost(stack: StackState, kind: StringName) -> int:
+	if kind == CombatAction.END_TURN or (kind == CombatAction.ATTACK and not stack.can_shoot()):
+		return 0
+	return 1
+
+
+## Why the active unit cannot do this kind of thing any more this turn (a CombatAction type or CARD_USE; ERR_NONE = it
+## can), the first that applies: ERR_NOT_ACTIVE_UNIT (nobody is active); ERR_ALREADY_MOVED or ERR_ALREADY_ACTED (once a turn each); ERR_NO_ACTIONS.
+func check_use_left(kind: StringName) -> StringName:
+	if get_active_stack() == null:
+		return ActionResult.ERR_NOT_ACTIVE_UNIT
+	if active_uses.has(kind):
+		return ActionResult.ERR_ALREADY_MOVED if kind == CombatAction.MOVE else ActionResult.ERR_ALREADY_ACTED
+	if get_action_cost(get_active_stack(), kind) > get_actions_left():
+		return ActionResult.ERR_NO_ACTIONS
+	return ActionResult.ERR_NONE
+
+
+## True when the active unit can still make its free melee attack on somebody in reach.
+func has_free_attack() -> bool:
+	var stack := get_active_stack()
+	return stack != null and not stack.can_shoot() and not get_attack_targets(stack.unit_id).is_empty()
 
 
 ## Why this unit cannot do anything now (ERR_NONE = it is its turn), the first that applies: ERR_BATTLE_OVER;
@@ -297,7 +379,7 @@ func check_unit_turn(unit_id: int) -> StringName:
 ## Why no commander card at all can be played now (ERR_NONE = the commander may play cards), the first that
 ## applies: ERR_BATTLE_OVER; ERR_COMMANDER_DOWN (cards stay locked for the rest of the battle);
 ## ERR_INVALID_ACTION (no deck, or not started); ERR_NOT_ACTIVE_UNIT (not the commander's own turn);
-## ERR_CARD_LIMIT (it played commander_cards_per_turn cards this turn).
+## ERR_CARD_LIMIT (it played commander_cards_per_turn cards this turn); ERR_NO_ACTIONS.
 func check_card_turn() -> StringName:
 	if is_battle_over:
 		return ActionResult.ERR_BATTLE_OVER
@@ -307,7 +389,9 @@ func check_card_turn() -> StringName:
 		return ActionResult.ERR_INVALID_ACTION
 	if active_unit_id != commander_unit_id:
 		return ActionResult.ERR_NOT_ACTIVE_UNIT
-	return ActionResult.ERR_NONE if get_cards_left() > 0 else ActionResult.ERR_CARD_LIMIT
+	if get_cards_left() < 1:
+		return ActionResult.ERR_CARD_LIMIT
+	return ActionResult.ERR_NONE if get_actions_left() > 0 else ActionResult.ERR_NO_ACTIONS
 
 
 ## Cards the commander may still play in its turn, or in the turn it put off by waiting. Between turns this is
@@ -327,7 +411,7 @@ func get_next_hand_size() -> int:
 	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus, deck.size())
 
 
-## Plays a card from the commander's hand on the commander's turn: pays its cost, moves it to the discard pile,
+## Plays a card from the commander's hand on the commander's turn, as one of its actions: pays its cost, moves it to the discard pile,
 ## then applies its effect with the commander's SP. `target_id` is for cards aimed at one unit, `target_tile`
 ## (the centre of the square) for area cards; both are ignored by cards that do not need them.
 ## Rejected with check_card()'s error, changing nothing.
@@ -341,8 +425,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	var spent: Dictionary = deck.spend(instance_id).events[0]
 	_cards_played += 1
 	_do_card(card, instance_id, spent["cost"], commander.get_spell_power(), target_id, target_tile)
-	if is_commander_down() or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty():
-		_end_turn(false)
+	_finish_use(CARD_USE, active_uses.get(CARD_USE, 0) + 1)
 	return _finish_call()
 
 
@@ -354,8 +437,14 @@ func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	return BattleCards.check_card(self, instance_id, target_id, target_tile)
 
 
-## The active champion plays a card from its slots as its action: no energy, its MAG as the power, then its turn
-## ends. The card can be played again in the next cycle. Targets as in play_card(). Rejected with
+## Tiles the active unit has moved this turn.
+func get_tiles_walked() -> int:
+	return _walked
+
+
+## The active champion plays a card from its slots as one of its actions, one a turn: no energy, its MAG as the
+## power. The card is back after as many cycles as it costs, at least 1 (get_champion_card_wait). Targets as in
+## play_card(). Rejected with
 ## check_champion_card()'s error, changing nothing.
 func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
 		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
@@ -363,9 +452,10 @@ func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleC
 	if error != ActionResult.ERR_NONE:
 		return ActionResult.failure(error)
 	_pending = []
-	_champion_cards_played[instance_id] = true
-	_do_card(get_champion_card(instance_id), instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
-	_end_turn(false)
+	var card := get_champion_card(instance_id)
+	_champion_cards_played[instance_id] = maxi(card.cost, 1)
+	_do_card(card, instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
+	_finish_use(CARD_USE, 1)
 	return _finish_call()
 
 
@@ -390,9 +480,14 @@ func get_champion_card(instance_id: int) -> CardData:
 	return null
 
 
-## True when a champion already played this card in the current cycle.
+## True when a champion played this card and it is not back yet.
 func is_champion_card_played(instance_id: int) -> bool:
 	return _champion_cards_played.has(instance_id)
+
+
+## Cycles that must end, the current one included, before a champion can play this card again. 0 = now.
+func get_champion_card_wait(instance_id: int) -> int:
+	return _champion_cards_played.get(instance_id, 0)
 
 
 ## Living player units that still need a turn before the champion card cycle ends, ascending: creature stacks and
@@ -430,9 +525,9 @@ func get_stack_at(tile: Vector2i) -> StackState:
 	return null
 
 
-## Tiles between two units' footprints (Grid.footprint_distance): 1 = adjacent.
+## Tiles between two units' footprints (Grid.attack_distance): 1 = adjacent, corners included.
 func get_distance(a: StackState, b: StackState) -> int:
-	return grid.footprint_distance(a.anchor, a.type.size, b.anchor, b.type.size)
+	return grid.attack_distance(a.anchor, a.type.size, b.anchor, b.type.size)
 
 
 ## True when a living enemy of this unit is adjacent to it (a shooter then deals half damage).
@@ -445,10 +540,11 @@ func has_adjacent_enemy(stack: StackState) -> bool:
 
 ## Anchors the unit can move to with its MOV -> cost. Allies can be passed but not ended on; enemies and walls
 ## block, except for flyers. Empty for an unknown or dead unit, once the battle is over, and for the active unit
-## once it moved. For a unit that is not active this is the range it would have on its turn (for previews).
+## once it moved or has no action left. For a unit that is not active this is the range it would have on its turn (for previews).
 func get_reachable_anchors(unit_id: int) -> Dictionary[Vector2i, int]:
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or stack.is_dead() or is_battle_over or (unit_id == active_unit_id and active_has_moved):
+	if stack == null or stack.is_dead() or is_battle_over \
+			or (unit_id == active_unit_id and check_use_left(CombatAction.MOVE) != ActionResult.ERR_NONE):
 		return {}
 	return Pathfinding.reachable_anchors(grid, stack.anchor, stack.type.size, stack.get_stat(Ids.STAT_MOV),
 		stack.type.has_trait(Ids.TRAIT_FLYING), _tiles_of_others(stack, false), _tiles_of_others(stack, true))
@@ -466,11 +562,13 @@ func get_move_path(unit_id: int, anchor: Vector2i) -> Array[Vector2i]:
 
 
 ## Living enemies this unit can attack from where it stands, ascending (ranged: every enemy while it has
-## shots; otherwise the adjacent ones). Empty for an unknown or dead unit and once the battle is over.
+## shots; otherwise the adjacent ones). Empty for an unknown or dead unit, once the battle is over, and for the
+## active unit once it attacked or has no action left for a shot.
 func get_attack_targets(unit_id: int) -> Array[int]:
 	var result: Array[int] = []
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or stack.is_dead() or is_battle_over:
+	if stack == null or stack.is_dead() or is_battle_over \
+			or (unit_id == active_unit_id and check_use_left(CombatAction.ATTACK) != ActionResult.ERR_NONE):
 		return result
 	for id in _unit_ids():
 		var other := stacks[id]
@@ -488,13 +586,18 @@ func preview_turns(count: int) -> Array[int]:
 
 
 ## A stack as the army sees it: one that split has the creatures of both halves, at most the start_count from before
-## the split (a copy: changing it changes nothing in the battle). Any other stack, and a half that split off, is
+## the split (a copy: changing it changes nothing in the battle). One that multiplied is a copy without the newborn, who
+## are the first to be missing. Any other stack, and a half that split off, is
 ## returned as it is; skip units with a `split_from` when listing armies. Null for an unknown unit.
 func get_whole_stack(unit_id: int) -> StackState:
 	var stack: StackState = stacks.get(unit_id)
-	if stack == null or not stack.has_split or stack.split_from != -1:
+	if stack == null or stack.split_from != -1 or (not stack.has_split and stack.born == 0):
 		return stack
 	var whole := stack.copy_for_battle()
+	if not stack.has_split:
+		whole.start_count = stack.start_count - stack.born
+		whole.count = mini(stack.count, whole.start_count)
+		return whole
 	whole.start_count = stack.whole_start_count
 	for half: StackState in stacks.values():
 		if half.split_from == unit_id:
@@ -532,7 +635,7 @@ func get_result() -> Result:
 			result.champion_hp[stack.type.id] = stack.get_total_hp()
 			if stack.is_dead():
 				result.champions_down.append(stack.type.id)
-		else:
+		elif stack.faction == &"": # allies go home, whatever is left of them
 			result.counts_left[stack.type.id] = stack.count
 	return result
 
@@ -541,7 +644,11 @@ func get_result() -> Result:
 
 func _next_turn() -> void:
 	active_unit_id = timeline.next_unit()
-	active_has_moved = false
+	active_uses.clear()
+	var goes_on := _put_off.has(active_unit_id) # after waiting
+	active_uses.merge(_put_off.get(active_unit_id, {}))
+	_walked = 0
+	_put_off.erase(active_unit_id)
 	if timeline.now - cycle_started_at >= rules.cycle_cap_time - Timeline.TIE_EPSILON:
 		_end_cycle()
 	if active_unit_id == commander_unit_id:
@@ -555,13 +662,26 @@ func _next_turn() -> void:
 		_emit({"type": EVENT_STATUS_REMOVED, "unit_id": active_unit_id, "kind": kind})
 	if sync_initiative(stack):
 		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
+	if not goes_on:
+		stack.turns_taken += 1
+		_start_turn_trait(stack)
+
+
+## Notes what the active unit just did. Its turn ends when it fell, a side has nobody left, or it can do nothing more.
+func _finish_use(kind: StringName, cost: int) -> void:
+	active_uses[kind] = cost
+	if get_active_stack().is_dead() or get_stacks_on_side(Ids.SIDE_HERO).is_empty() \
+			or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty() or (get_actions_left() == 0 and not has_free_attack()):
+		_end_turn(false)
 
 
 ## Ends the active unit's turn, then starts the next one or ends the battle when a side has nobody left.
 func _end_turn(waited: bool) -> void:
 	var unit_id := active_unit_id
 	active_unit_id = -1
-	active_has_moved = false
+	if waited:
+		_put_off[unit_id] = active_uses.duplicate()
+	active_uses.clear()
 	_emit({"type": EVENT_TURN_ENDED, "unit_id": unit_id})
 	var player_left := not get_stacks_on_side(Ids.SIDE_HERO).is_empty()
 	var enemies_left := not get_stacks_on_side(Ids.SIDE_ENEMY).is_empty()
@@ -589,13 +709,16 @@ func _end_turn(waited: bool) -> void:
 	_emit({"type": EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
-## Ends the cycle and starts the next one with every champion card playable again.
+## Ends the cycle and starts the next one: every champion card still away is one cycle closer to being back.
 func _end_cycle() -> void:
 	_emit({"type": EVENT_CYCLE_ENDED, "cycle": cycle})
 	cycle += 1
 	cycle_started_at = timeline.now
 	_had_turn.clear()
-	_champion_cards_played.clear()
+	for instance_id: int in _champion_cards_played.keys():
+		_champion_cards_played[instance_id] -= 1
+		if _champion_cards_played[instance_id] < 1:
+			_champion_cards_played.erase(instance_id)
 
 
 ## The hand, energy and card plays of a new commander turn. Nothing without a deck.
@@ -603,7 +726,8 @@ func _deal_hand() -> void:
 	_cards_played = 0
 	if deck == null:
 		return
-	deck.deal_hand(commander.get_hand_size(rules), commander.get_max_energy(rules), rng)
+	deck.deal_hand(commander.get_hand_size(rules), rng)
+	deck.gain_energy(rules.energy_per_turn, commander.get_max_energy(rules))
 	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "energy": deck.energy})
 
 
@@ -650,22 +774,26 @@ func _do_attack(attacker: StackState, target: StackState) -> void:
 	for id in targets:
 		if attacker.is_dead():
 			return
-		_strike(attacker, stacks[id])
+		if not stacks[id].is_dead():
+			_strike(attacker, stacks[id])
 
 
 ## One attack on one target, with its retaliation.
 func _strike(attacker: StackState, target: StackState) -> void:
 	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
-	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target),
-		has_adjacent_enemy(attacker), attacker.get_damage_multiplier(), target.get_damage_multiplier(), rng, rules)
+	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
+		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked),
+		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0), rng, rules)
+	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
-	_report_damage(target, target_hp - target.get_total_hp(), hit.killed)
+	_report_damage(target, lost, hit.killed)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
 		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
+	_do_hit_traits(attacker, target, hit, lost)
 	# Only now: the attack and the retaliation were fought by the whole stacks.
 	for event: Dictionary in _try_split(target):
 		_emit(event)
@@ -689,7 +817,96 @@ func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictiona
 	if stack.is_dead():
 		timeline.remove_unit(stack.unit_id)
 		events.append({"type": EVENT_WENT_DOWN, "unit_id": stack.unit_id})
+		_refresh_auras()
 	return events
+
+
+# --- Special traits -------------------------------------------------------------------------
+
+## Gives every living unit the auras that reach it now.
+func _refresh_auras() -> void:
+	for stack: StackState in stacks.values():
+		if not stack.is_dead():
+			stack.set_auras(TraitRules.auras_on(self, stack))
+
+
+## What the trait of the unit whose turn starts does.
+func _start_turn_trait(stack: StackState) -> void:
+	var special := stack.type.special
+	if special == null:
+		return
+	match special.effect:
+		Ids.SPECIAL_MULTIPLY:
+			var newborn := TraitRules.newborn_count(stack)
+			if newborn > 0:
+				stack.add_newborn(newborn)
+				_emit_trait(stack)
+				var event := _healed_event(stack, newborn * stack.type.hp, newborn)
+				event["newborn"] = true
+				_emit(event)
+		Ids.SPECIAL_REGENERATE:
+			_heal_by_trait(stack, stack, roundi(special.amount / 100.0 * stack.start_count * stack.type.hp))
+		Ids.SPECIAL_TEND:
+			_heal_by_trait(stack, TraitRules.tend_target(self, stack), TraitRules.tend_amount(stack))
+
+
+## What the traits of both units add to an attack that took `lost` HP.
+func _do_hit_traits(attacker: StackState, target: StackState, hit: Damage.StackAttackOutcome, lost: int) -> void:
+	var special := attacker.type.special
+	if special != null and not attacker.is_dead():
+		match special.effect:
+			Ids.SPECIAL_HIT_STATUS:
+				if not target.is_dead():
+					_emit_trait(attacker)
+					_add_trait_status(target, special)
+			Ids.SPECIAL_SPLASH:
+				var others := TraitRules.splash_targets(self, target)
+				if not others.is_empty():
+					_emit_trait(attacker)
+				for other in others:
+					for event: Dictionary in deal_damage(other, _share_of(hit.attack.amount, special.amount)):
+						_emit(event)
+			Ids.SPECIAL_DRAIN:
+				_heal_by_trait(attacker, attacker, _share_of(lost, special.amount))
+	if TraitRules.has(target, Ids.SPECIAL_THORNS) and not hit.was_shot and not target.is_dead() and not attacker.is_dead():
+		_emit_trait(target)
+		for event: Dictionary in deal_damage(attacker, _share_of(hit.attack.amount, target.type.special.amount)):
+			_emit(event)
+
+
+## `percent` of a number of HP, never below the smallest hit.
+func _share_of(amount: int, percent: int) -> int:
+	return maxi(rules.min_damage, roundi(amount * percent / 100.0))
+
+
+## Heals `target` (null = nobody) through the trait of `source`. Says nothing when there was nothing to heal.
+func _heal_by_trait(source: StackState, target: StackState, amount: int) -> void:
+	if target == null:
+		return
+	var before := target.count
+	var restored := target.heal(amount)
+	if restored > 0:
+		_emit_trait(source)
+		_emit(_healed_event(target, restored, target.count - before))
+
+
+## The status has its own kind, so it neither replaces nor is replaced by a card's.
+func _add_trait_status(target: StackState, special: TraitData) -> void:
+	var kind := StringName("trait_%s" % special.id)
+	target.statuses.apply(target, kind, special.stat, special.amount, 1.0, special.turns)
+	_emit({"type": EVENT_STATUS_ADDED, "unit_id": target.unit_id, "kind": kind, "stat": special.stat,
+		"add": special.amount, "mult": 1.0, "turns": target.statuses.get_turns_left(kind)})
+	if sync_initiative(target):
+		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [target.unit_id] as Array[int]})
+
+
+func _emit_trait(stack: StackState) -> void:
+	_emit({"type": EVENT_TRAIT_USED, "unit_id": stack.unit_id, "trait_id": stack.type.special.id})
+
+
+func _healed_event(stack: StackState, amount: int, more: int) -> Dictionary:
+	return {"type": EVENT_HEALED, "unit_id": stack.unit_id, "amount": amount, "hp": stack.get_total_hp(),
+		"revived": more, "count": stack.count}
 
 
 # --- Splitting ------------------------------------------------------------------------------
@@ -706,6 +923,7 @@ func _try_split(stack: StackState) -> Array[Dictionary]:
 	var half := stack.split_off(rules.split_share)
 	_add_stack(half, _unit_ids().back() + 1, anchor)
 	timeline.add_twin(half.unit_id, stack.unit_id, rules)
+	_refresh_auras()
 	# The card cycle must not wait for the new half when the old one has had its turn, or is having it.
 	if _had_turn.has(stack.unit_id) or stack.unit_id == active_unit_id:
 		_had_turn[half.unit_id] = true
@@ -762,7 +980,7 @@ func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> voi
 				push_error("BattleState.setup: card '%s' (instance %d) of %s is not in the card catalog" % [
 					collection.get_card_id(instance_id), instance_id, stack.type.id])
 				continue
-			slotted[instance_id] = card
+			slotted[instance_id] = commander.skills.improve_card(card)
 		_champion_cards[stack.unit_id] = slotted
 
 
@@ -889,9 +1107,8 @@ static func _check_inputs(config: Setup) -> String:
 		if not grid_rect.has_point(tile):
 			return "blocked tile %s is outside the %d x %d grid" % [tile, grid_rect.size.x, grid_rect.size.y]
 
-	var slots := config.rules.get_deploy_slots(config.arena)
-	if config.placements.size() > slots:
-		return "%d units deployed, but only %d fit in a battle here" % [config.placements.size(), slots]
+	var stack_count := 0
+	var hero_count := 0
 	var seen: Dictionary[StringName, bool] = {}
 	for placement: Placement in config.placements:
 		var problem := "a placement has no unit" if placement == null \
@@ -901,9 +1118,22 @@ static func _check_inputs(config: Setup) -> String:
 		var unit := placement.source.type
 		if unit.kind == Ids.UNIT_KIND_COMMANDER:
 			return "the commander is not deployed in a slot: it always fights"
-		if seen.has(unit.id):
-			return "%s is deployed twice" % unit.id
-		seen[unit.id] = true
+		var deploy_id := placement.source.get_deploy_id()
+		if seen.has(deploy_id):
+			return "%s is deployed twice" % deploy_id
+		seen[deploy_id] = true
+		if placement.source.faction != &"":
+			continue # an ally takes no place
+		if unit.kind == Ids.UNIT_KIND_CHAMPION:
+			hero_count += 1
+		else:
+			stack_count += 1
+	var stack_places := config.commander.get_stack_places(config.arena, config.rules)
+	if stack_count > stack_places:
+		return "%d %s, but only %d fit in a battle here" % [stack_count, TOO_MANY_STACKS, stack_places]
+	var hero_places := config.commander.get_hero_places(config.arena, config.rules)
+	if hero_count > hero_places:
+		return "%d %s, but only %d fit in a battle here" % [hero_count, TOO_MANY_HEROES, hero_places]
 	if config.enemies.is_empty():
 		return "no enemies"
 	for enemy: StackState in config.enemies:

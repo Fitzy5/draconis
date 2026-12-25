@@ -1,6 +1,6 @@
 class_name ArmyPanel
 extends FloatingPanel
-## The army on the deployment screen (M11-T2): one card per stack and champion, to be dragged onto the
+## The army on the deployment screen (M11-T2): one card per stack, champion and ally, to be dragged onto the
 ## battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
 ## the dragging. It cannot be closed (the battle has to be fought) and does not dim the field behind it,
 ## because units are dragged onto it.
@@ -16,7 +16,7 @@ const DEPLOYED_TINT := Color(1.0, 0.85, 0.45)
 const UNAVAILABLE_TINT := Color(1.0, 1.0, 1.0, 0.4)
 
 var deployment: Deployment
-var cards: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its card.
+var cards: Dictionary[StringName, PanelContainer] = {} ## Deploy id (the unit type, or an ally's faction) -> its card.
 
 @onready var summary_label: Label = %Summary
 @onready var message_label: Label = %Message
@@ -42,7 +42,7 @@ func show_army(new_deployment: Deployment) -> void:
 	for unit in deployment.get_units():
 		var card := _make_card(unit)
 		card_grid.add_child(card)
-		cards[unit.type.id] = card
+		cards[unit.get_deploy_id()] = card
 	message_label.text = "Drag units onto the blue tiles. Right-click one to take it back."
 	refresh()
 	open_panel()
@@ -50,9 +50,12 @@ func show_army(new_deployment: Deployment) -> void:
 
 ## Updates the cards, the count and the Fight button to the layout.
 func refresh() -> void:
-	summary_label.text = "Deployed %d / %d" % [deployment.get_deployed_count(), deployment.get_slots()]
+	summary_label.text = "Stacks %d / %d    Heroes %d / %d" % [deployment.get_deployed_stacks(),
+		deployment.get_stack_places(), deployment.get_deployed_heroes(), deployment.get_hero_places()]
+	if not deployment.allies.is_empty():
+		summary_label.text += "    Allies %d / %d" % [deployment.get_deployed_allies(), deployment.allies.size()]
 	for unit in deployment.get_units():
-		var card := cards[unit.type.id]
+		var card := cards[unit.get_deploy_id()]
 		var reason := deployment.unavailable_reason(unit)
 		var deployed := deployment.is_deployed(unit)
 		var status := card.find_child("Status", true, false) as Label
@@ -61,10 +64,12 @@ func refresh() -> void:
 		elif deployed:
 			status.text = "Deployed"
 		elif unit.type.kind == Ids.UNIT_KIND_CHAMPION:
-			status.text = "Champion"
+			status.text = "Hero"
 		else:
 			status.text = "× %d" % unit.count
-		card.tooltip_text = "%s\n%d HP" % [unit.type.display_name, unit.get_total_hp()]
+		var unit_hp := BaseStats.make_unit(unit, deployment.commander).get_total_hp()
+		card.tooltip_text = UnitSheet.tooltip(unit.type,
+			"%s\n%d HP" % [FactionAllies.unit_label(unit, deployment.rules), unit_hp])
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = DEPLOYED_TINT if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0
@@ -78,7 +83,7 @@ func set_message(text: String) -> void:
 
 func _make_card(unit: StackState) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.name = "Card_%s" % unit.type.id
+	card.name = "Card_%s" % unit.get_deploy_id()
 	card.theme_type_variation = &"PanelRow"
 	card.custom_minimum_size = CARD_SIZE
 	card.mouse_default_cursor_shape = Control.CURSOR_DRAG
@@ -99,7 +104,9 @@ func _make_card(unit: StackState) -> PanelContainer:
 	row.add_child(lines)
 	var name_label := Label.new()
 	name_label.name = "Name"
-	name_label.text = unit.type.display_name
+	# An ally goes by its faction, so it is not taken for the army's own stack; the portrait and tooltip show the unit.
+	name_label.text = unit.type.display_name if unit.faction == &"" \
+		else FactionAllies.get_faction_name(unit.faction, deployment.rules)
 	lines.add_child(name_label)
 	var status := Label.new()
 	status.name = "Status"

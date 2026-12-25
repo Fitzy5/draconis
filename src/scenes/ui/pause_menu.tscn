@@ -4,6 +4,10 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="slots"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/sound_panel.tscn" id="sound_panel"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/look_panel.tscn" id="look_panel"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/look.svg" id="look"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/sound.svg" id="sound"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/play.svg" id="play"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/save.svg" id="save"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/load.svg" id="load"]
@@ -61,6 +65,20 @@ layout_mode = 2
 text = "Load"
 icon = ExtResource("load")
 
+[node name="SoundButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Sound"
+icon = ExtResource("sound")
+
+[node name="LookButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Look"
+icon = ExtResource("look")
+
 [node name="QuitButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
@@ -69,6 +87,16 @@ text = "Quit to Main Menu"
 icon = ExtResource("home")
 
 [node name="SaveLoadMenu" parent="Root" instance=ExtResource("slots")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+
+[node name="SoundPanel" parent="Root" instance=ExtResource("sound_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+
+[node name="LookPanel" parent="Root" instance=ExtResource("look_panel")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0

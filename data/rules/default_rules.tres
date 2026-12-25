@@ -8,21 +8,79 @@ crit_chance = 0.05
 crit_multiplier = 1.5
 min_damage = 1
 defend_multiplier = 1.5
+actions_per_turn = Dictionary[StringName, int]({
+&"champion": 2,
+&"commander": 2,
+&"creature": 1
+})
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3
+hero_places_start = 1
+hero_places_max = 3
+hero_places_dungeon_max = 2
 deploy_columns = 3
 max_dungeon_unit_size = 2
 cycle_cap_time = 250.0
 ability_sp_cap = 5
 split_share = 0.66
 split_min_count = 2
-battle_gold_fraction = 0.15
-food_per_stack_per_day = 1
-starter_card_count = 10
-loot_cards_min = 1
-loot_cards_max = 2
-starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
+faction_allies = Dictionary[StringName, Dictionary]({
+&"forest_people": {
+"count": 30,
+"name": "Oakwardens",
+"unit": &"bowman"
+},
+&"marsh_people": {
+"count": 16,
+"name": "Reed Clans",
+"unit": &"storm_shaman"
+},
+&"miners": {
+"count": 24,
+"name": "Deep Guild",
+"unit": &"swordsman"
+}
+})
+battle_gold_fraction = 0.20
+starter_card_count = 20
+reward_kind_weights = Dictionary[int, Dictionary]({
+1: {
+&"card": 45,
+&"gear": 45,
+&"passive": 10
+},
+2: {
+&"card": 35,
+&"gear": 45,
+&"passive": 20
+},
+3: {
+&"card": 50,
+&"gear": 50,
+&"passive": 0
+}
+})
+reward_gear_tier_weights = Dictionary[int, Dictionary]({
+1: {
+1: 80,
+2: 20,
+3: 0
+},
+2: {
+1: 25,
+2: 60,
+3: 15
+},
+3: {
+1: 0,
+2: 40,
+3: 60
+}
+})
+tough_reward_tier = 3
+first_tough_passive = &"war_band"
+starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
@@ -39,6 +97,7 @@ power_champion_slot_weight = 0.1
 hero_bonus_sp_kn_weight = 0.03
 hero_bonus_level_weight = 0.02
 hero_bonus_tier_weight = 0.05
+hero_bonus_skill_weight = 0.03
 threat_weak_below = 0.5
 threat_even_below = 0.9
 threat_strong_below = 1.3
@@ -52,6 +111,7 @@ xp_level_base = 100
 spell_power_per_odd_level = 1
 knowledge_per_even_level = 1
 offer_card_count = 3
+offer_skills_per_path = 1
 offer_tier_step = 3
 offer_rarity_weights = Dictionary[StringName, int]({
 &"common": 60,
@@ -59,24 +119,32 @@ offer_rarity_weights = Dictionary[StringName, int]({
 &"uncommon": 30
 })
 growth_interval_days = 7
+income_per_day = 100
+income_days_per_victory = 3
+upgrade_tier_price_factors = Dictionary[int, float]({
+1: 1.0,
+2: 1.5,
+3: 2.0,
+4: 3.0,
+5: 4.0
+})
 army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)
 starter_army = Dictionary[StringName, int]({
-&"swordsman": 30,
-&"bowman": 20,
-&"acolyte": 10
+&"swordsman": 10,
+&"bowman": 6
 })
-starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
+starter_champions = Array[StringName]([&"cleric"])
 champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2
 commander_start_knowledge = 2
 commander_hp_per_level = 20
 commander_cards_per_turn = 1
-commander_start_hand_size = 2
-hand_size_level_step = 2
-energy_base = 3
+commander_start_hand_size = 5
+energy_base = 5
+energy_per_turn = 2
 energy_per_knowledge = 2
 stack_atk_weight = 0.05
 stack_mod_min = 0.3

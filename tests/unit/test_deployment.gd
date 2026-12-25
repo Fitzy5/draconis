@@ -1,7 +1,8 @@
 extends GutTest
 ## M11-T2: the Deployment layout, and the enemy group sizes it is fought against.
 
-const MAP_PATH := "res://data/maps/overworld_01.json"
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
 
 var _content: Content
@@ -14,6 +15,7 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3)
+	AllChampions.add_to(_game, _content)
 
 
 func _deployment(arena: StringName = Ids.ARENA_OVERWORLD) -> Deployment:
@@ -45,12 +47,16 @@ func test_the_preview_matches_the_layout_and_leaves_the_army_alone() -> void:
 	assert_ne(preview.stacks[2], swords, "a copy")
 
 
-func test_dungeon_has_three_slots() -> void:
+func test_a_dungeon_has_three_stack_places_and_one_for_a_hero() -> void:
+	BigArmy.add_to(_game, _content)
+	_game.army.add_creatures(_content.units.get_by_id(&"wolf") as UnitTypeData, 5, _content.rules)
 	var layout := _deployment(Ids.ARENA_DUNGEON)
 	var units := layout.get_units()
 	for i in 3:
 		assert_eq(layout.place(units[i], Vector2i(2, i)), "")
-	assert_ne(layout.place(units[3], Vector2i(2, 4)), "")
+	assert_ne(layout.place(units[3], Vector2i(2, 4)), "", "a fourth stack")
+	assert_eq(layout.place(units[4], Vector2i(2, 4)), "", "a champion takes no stack place")
+	assert_ne(layout.place(units[5], Vector2i(2, 5)), "", "a second champion")
 
 
 func test_army_field_sizes_a_group_and_enemies_is_the_fallback() -> void:
@@ -81,8 +87,11 @@ func _ratio(group: Dictionary, arena: StringName) -> float:
 	var units := layout.get_units()
 	units.sort_custom(func(a: StackState, b: StackState) -> bool:
 		return PowerRating.stack_power(a, _content.rules) > PowerRating.stack_power(b, _content.rules))
-	for i in layout.get_slots():
-		assert_eq(layout.place(units[i], Vector2i(2, i * 2)), "")
+	var row := 0
+	for unit in units: # the strongest stacks and champion that have a place
+		if layout.place(unit, Vector2i(2, row)).is_empty():
+			row += 1
+	assert_eq(layout.get_deployed_heroes(), 1)
 	var preview := layout.make_preview()
 	return AutoCombat.enemy_power(preview) / AutoCombat.player_power(preview)
 
@@ -94,10 +103,10 @@ func _road_to(entry: Dictionary) -> float:
 		PackedVector2Array()))
 
 
-func test_first_groups_are_weak_and_later_ones_harder() -> void:
-	# Overworld groups from the one nearest the start to the farthest by walking cost. This is the phase 2 map, sized
-	# against the starter army; the road map is sized against the army expected at each guard (test_road_map.gd).
-	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3, OverworldMapData.load_file(MAP_PATH))
+func test_guards_are_sized_and_get_harder_along_the_road() -> void:
+	# From the guard nearest the start to the farthest by walking cost, all against the same army.
+	AllChampions.add_to(_game, _content)
+	BigArmy.add_to(_game, _content)
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
@@ -105,14 +114,16 @@ func test_first_groups_are_weak_and_later_ones_harder() -> void:
 			groups.append(entry)
 	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return _road_to(a) < _road_to(b))
+	assert_eq(groups.size(), 7)
 	var last := 0.0
 	for group in groups:
 		var ratio := _ratio(group, Ids.ARENA_OVERWORLD)
-		assert_gt(ratio, last, "%s is harder than the one before" % [group["army"]])
 		assert_lt(ratio, 0.9, "%s is winnable" % [group["army"]])
+		if group["guard"] == "g2":
+			assert_almost_eq(ratio, last, 0.05, "the forest (g2) is about as hard as the marsh (g3)")
+			continue
+		assert_gt(ratio, last, "%s is harder than the one before" % [group["army"]])
 		last = ratio
-	assert_lt(_ratio(groups[0], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
-	assert_lt(_ratio(groups[1], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:

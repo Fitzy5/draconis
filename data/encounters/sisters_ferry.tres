@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"sisters_ferry"
+title = "The stuck ferry"
+text = "A ferry is caught in the reeds, and Corvane's hired blades are wading towards it. The mage on deck throws fire and insults at the same speed. Leo grew up with that voice."
+closing_text = "\"You came for me,\" says Iria. \"Of course,\" says Leo."
+stars = 2
+army = Dictionary[StringName, int]({
+&"skirmisher": 16,
+&"cultist": 13
+})
+champions = Array[StringName]([&"mage"])

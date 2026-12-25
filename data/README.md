@@ -11,7 +11,13 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `cards/` | card type | `CardData` |
 | `abilities/` | unit ability | `AbilityData` |
 | `gear/` | gear item | `GearData` |
+| `encounters/` | encounter on the road | `EncounterData` |
+| `story/` | story moment | `StoryBeatData` |
+| `passives/` | permanent passive | `PassiveData` |
+| `traits/` | special trait of a unit | `TraitData` |
+| `skills/` | ability of the commander's hidden skill tree | `SkillData` |
 | `visuals/` | look of a unit, map object, projectile, card or ability | see "Visuals" |
+| `audio/<group>/` | sound, music track or background noise | `SoundLook`, see "Audio" |
 | `maps/` | overworld map (`.json`) | `OverworldMapData` |
 | `dungeons/` | dungeon layout (`.json`) | `DungeonData` |
 
@@ -51,6 +57,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `damage_type` | StringName | damage type of the attack | one of the damage types |
 | `mag` | int | champions: replaces SP for their slotted cards | 0 or more; 0 unless champion |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
+| `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, float] | damage multiplier per type: 0.5 resist, 1.0 normal, 1.5 weak | keys are damage types, values above 0; types not listed are 1.0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
 | `ai_profile` | StringName | a label only: `BattleAI` goes by the shots a stack has left | empty or one of the AI profiles |
@@ -108,12 +115,14 @@ resistances and the stat blocks of those four (tier 1, size 1). The four have `w
 sold at the base. `tests/unit/test_unit_roster.gd` repeats every number, so a change here must change that table too.
 
 Starter army (`RulesConfig`): `starter_army` (Dictionary creature id -> count, 1 to `army_max_stacks`
-entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty). `Content.load_default()`
-also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`.
+entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty);
+`starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
+also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
+and that every starter card exists.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
 
-One card has exactly one effect [PLACEHOLDER]. Every field except `cost`, `tier` and `rarity` lives in the
+One card has exactly one effect [PLACEHOLDER]. Every field except `cost`, `tier`, `rarity` and `is_obtainable` lives in the
 shared base class `EffectData`, which unit abilities use too (see "Abilities" below).
 
 | Field | Type | Meaning | Rule |
@@ -124,11 +133,13 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `cost` | int | energy to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
+| `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
 | `target` | StringName | who it affects | depends on effect, table below |
 | `amount` | int | X | depends on effect, table below |
 | `per_sp` | int | added to X per point of SP (or a champion's MAG) | `damage` and `heal` only, 0 or more |
 | `stat` | StringName | stat changed | `modify_stat` only: `atk`, `def`, `mov`, `attack_range` or `ini` |
+| `is_percent` | bool | `amount` is a percentage of the stat, base plus gear: 40 = x1.4, -40 = x0.6 | `modify_stat` only; `amount` above -100 |
 | `duration_turns` | int | how many of the affected unit's own turns it lasts | `modify_stat`, `modify_initiative` and `damage_pct`: at least 1 |
 | `damage_type` | StringName | damage type | `damage` only: `physical`, `fire`, `ice` or `lightning` |
 | `area_size` | int | side of the square, for target `area` (3 = 3x3) | odd; only with target `area` |
@@ -137,7 +148,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 
 | Effect | Allowed targets | What it does (`BattleCards`) |
 |---|---|---|
-| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | +X to `stat`; X not 0 (negative = debuff) |
+| `modify_stat` | `ally`, `enemy`, `all_allies`, `all_enemies` | +X to `stat`, or +X% with `is_percent`; X not 0 (negative = debuff) |
 | `modify_initiative` | same four | +X INI; the timeline rescales the wait at once |
 | `damage_pct` | same four | attacks and retaliations deal X% more (negative: less, above -100) |
 | `act_now` | `ally` | the unit acts next; no `amount` |
@@ -176,15 +187,16 @@ allowed_arenas = Array[StringName]([&"overworld"])
 ### Champion cards (M10-T9, ROADMAP 4b.4.13)
 
 Any card can go in a champion's slot (`champion_card_slots`, 2 each); it is then not in the commander's deck. The champion
-plays it as its action, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability), once per cycle.
+plays it for one of its actions, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability). It is
+back after as many cycles as it costs, at least 1.
 A draw card makes the commander's next hand bigger, so it is refused once the commander is down [PLACEHOLDER].
 
 ## Abilities: `AbilityData` (`data/abilities/*.tres`)
 
-A unit ability is an action a unit takes on its turn instead of attacking (it ends the turn). It uses the effect
+A unit ability costs one action of a unit's turn (`actions_per_turn`), at most once a turn. It uses the effect
 fields of a card with the same rules, plus:
 
-- no `cost`, `tier` or `rarity`: abilities need no energy;
+- no `cost`, `tier`, `rarity` or `is_obtainable`: abilities need no energy;
 - `effect = draw` is not allowed (only the commander's cards draw cards);
 - `ally` / `enemy` are seen from the user's side, so an enemy can use the same ability against the player;
 - no range: an ability reaches any unit on the grid [PLACEHOLDER];
@@ -226,12 +238,15 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `long_range_multiplier` (0.5), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_multiplier` (1.5) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
-| M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_def_weight` (0.05), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `hero_bonus_sp_kn_weight` (0.03), `hero_bonus_level_weight` (0.02), `hero_bonus_tier_weight` (0.05), `hero_bonus_skill_weight` (0.03, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.5 / 0.9 / 1.3) (4b.4.8) |
+| M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (3), `energy_per_knowledge` (2), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2), `hand_size_level_step` (2: one more card on levels 2, 4, 6, ...) (4b.4.4) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `energy_base` (5), `energy_per_turn` (2), `energy_per_knowledge` (2) (energy builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
+| M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
+| M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
+| Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (2), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
@@ -239,8 +254,8 @@ that added them:
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `nav_cells_per_unit` (2), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (20), `stamina_horse` (10), `stamina_per_mov` (2), `stamina_mov_pivot` (4), `stamina_mov_clamp` (2) (4b.4.10) |
-| M14-T1 | `food_per_stack_per_day` (1): food each creature stack eats at End Day; running out costs nothing (4c.5.3) |
-| older | `starter_cards`, `starter_card_count`, `loot_cards_min`, `loot_cards_max`, `save_slot_count` |
+| older | `starter_cards`, `starter_card_count`, `save_slot_count` |
+| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
@@ -251,15 +266,107 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names 
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
 | `slot` | StringName | `weapon`, `armor`, `banner` or `relic` | listed |
-| `tier` | int | dungeon bosses give tier 3 | 1 to 3 |
+| `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
 Weapon, armor and relic change the commander: `hp`, `atk`, `def`, `ini`, `spell_power`, `knowledge`. A banner changes exactly
-one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` is legal but no item uses it: it only raises energy,
-which limits nothing with one spell per turn.
+one of `atk`, `def`, `ini`, `mov` on every stack of the army. `knowledge` (energy at the start of a
+battle, and the most that can be saved up) is legal but no item uses it yet.
 
 Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
+
+## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
+
+The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. All names and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `display_name`, `description` | String | shown on the base screen | not empty |
+| `order` | int | place on the base screen, lowest first | |
+| `level_prices` | Array[int] | gold for each level, for a tier 1 unit | 5, each above 0 |
+| `level_bonuses` | Array[Dictionary] | what each level gives **in total**: `atk`, `def`, `ini`, `mov`, `hp_pct` (percent of one creature's HP) -> bonus | 5, none empty, each above 0 |
+
+The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
+and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
+
+## Encounters: `EncounterData` (`data/encounters/*.tres`)
+
+The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | unique id, file name | not empty |
+| `title`, `text`, `closing_text` | String | the panel before the fight, and the text after the win | not empty |
+| `stars` | int | how tough it is, and the tier of its reward | 1 to 3 |
+| `army` | Dictionary[StringName, int] | creature id -> count | not empty, creatures, each at least 1 |
+| `champions` | Array[StringName] | the first one not in the army joins after the win | champions, no repeats |
+| `champion_closing_texts` | Dictionary[StringName, String] | closing text when that champion joins, instead of `closing_text` | only its `champions` |
+| `faction` | StringName | becomes a friend after the win | empty, `forest_people`, `marsh_people` or `miners` |
+
+Region and place are not in the file: a map object of type `encounter` says where it stands.
+
+## Story moments: `StoryBeatData` (`data/story/*.tres`)
+
+The 9 moments of ROADMAP 4d.3: `id`, `title`, `text`, `order` (from 1, no two the same) and what makes it due:
+
+| `trigger` | `trigger_id` |
+|---|---|
+| `new_game`, `castle_taken` | empty |
+| `dungeon_cleared` | dungeon id |
+| `guard_beaten` | the `guard` name of an enemy group |
+| `region_entered` (first time) | region id |
+
+**Texts** (encounters, story moments, landmarks) are plain text without markup; an empty line starts a new paragraph. They
+tell what people do and say. Names of people and places are written out in them and are not final: to change one, replace
+it in `data/encounters/` and `data/story/`. No id depends on it.
+
+## Passives: `PassiveData` (`data/passives/*.tres`)
+
+The permanent passives of ROADMAP 4d.6: `id`, `display_name`, `description` (what the player reads; keep it in step with
+`effects`), `rarity` (`common` or `rare`), `max_times` (how often it can be found) and `effects` (effect -> amount, above 0).
+
+Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "Hero" is the commander and the champions, "army"
+every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_def`, `stamina` (a day), `xp_pct`,
+`gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
+that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_energy`.
+
+## Special traits: `TraitData` (`data/traits/*.tres`)
+
+The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. `description` is what the player reads:
+`{amount}`, `{limit}`, `{every}`, `{radius}` and `{turns}` are filled in from the fields, without a sign. `effect` is one of
+`Ids.SPECIAL_EFFECTS`; a field an effect does not use must stay 0.
+
+| `effect` | Fields |
+|---|---|
+| `aura` | `amount` points of `stat` (`atk` or `def`) within `radius` tiles; `on_enemies` for enemies instead of friends |
+| `multiply` | `amount`% new creatures every `every` turns, at most `limit`% of the start |
+| `regenerate` | `amount`% of its full HP each turn |
+| `tend` | `amount` HP (`per_creature`: each) for the most hurt friend within `radius` |
+| `hit_status` | the target gets `amount` points of `stat` for `turns` of its turns |
+| `charge` | +`amount`% damage per tile walked |
+| `gang_up` | +`amount`% damage per friend next to the target, at most `limit`% |
+| `rage` | +`amount`% damage times the share of HP it lost |
+| `splash`, `drain`, `thorns` | `amount`% of the damage: to enemies next to the target, back as HP, back to a melee attacker |
+| `armor` | -`amount`% damage from melee hits, or from shots with `against_shots` |
+| `long_shot`, `always_retaliates` | none |
+
+## Skill tree: `SkillData` (`data/skills/*.tres`)
+
+The hidden skill tree (docs/architecture.md, section 9). `Content.check_skills` checks what one file cannot show.
+
+| Field | Meaning |
+|---|---|
+| `id` | Unique, also among the cards. Saves refer to it |
+| `display_name`, `description` | What the level-up shows. Never name the path, the tree, or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
+| `path` | `light` or `dark`. Never shown |
+| `min_level` | First level whose offer may hold it, at least 2 |
+| `requires` | Learning **any one** of these opens it; same path, lower `min_level`. Empty = open from the start |
+| `card_id`, `card_copies` | A card it gives, and how many |
+| `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
+| `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `heal`, `whole_army`, `damage` or `hex` |
+| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, energy less (never below 1) |
 
 ## Visuals: `data/visuals/`
 
@@ -270,10 +377,12 @@ documented in the class files in `src/scenes/common/visuals/`.
 | Path | One file per | Class | Filled in by |
 |---|---|---|---|
 | `units/<unit id>.tres` | unit type | `UnitLook` | M15-T2 (model, clips, mount, gold trim), M18-T1 (walk speed), M18-T6 (the Attack group) |
-| `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2 |
-| `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 (arrow), M18-T3 (magic) |
-| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M18-T7 (While it lasts) |
+| `objects/<id>.tres` | map object type, or `<type>_<detail>` | `ObjectLook` | M15-T2, M22-T6 (city and camp) |
+| `encounters/<encounter id>.tres`, `landmarks/<landmark id>.tres` | encounter, landmark | `EncounterLook`, a list of `ScenePiece` | M22-T5 |
+| `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
+| `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
+| `screen_looks/<id>.tres` | ready-made setting of the filter over the 3D view | `ScreenLook` | the Look panel shows a button for each, by `order` |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 
 - `units`: `clips` maps a use (`idle`, `walk`, `attack`, `attack_draw`, `attack_melee`, `hit`, `death`, `defend`, `cast`) to an
@@ -281,22 +390,58 @@ documented in the class files in `src/scenes/common/visuals/`.
   `held` by bone (`handslot.r`). `strike_at` is the moment in the attack clip when the weapon lands or the shot leaves.
 - `battle_timing.tres`: `lengths` and `limits` in seconds per kind of step (`walk` is per tile). A length is how long a move by
   code takes; a limit cuts the step short, so it must be above the length and above any clip or effect the step plays.
-- `objects`: the most specific id wins, so `resource_pile_gold` before `resource_pile`, and `dungeon_entrance_dungeon_02`
-  before `dungeon_entrance`. An enemy group shows its strongest unit.
-- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` stays on
-  the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+- `objects`: the most specific id wins, so `dungeon_entrance_dungeon_02` before
+  `dungeon_entrance`. An enemy group shows its strongest unit.
+  `display_name` is what the screens call the place: change "Veyra" in `red_castle.tres` and "Lantern Company camp" in `town.tres`,
+  nowhere else. Their models are the scenes in `src/scenes/overworld/places/`, which can be rearranged in the editor.
+- `encounters`, `landmarks`: who and what stands in the small scene, at most about 2 units wide, +z towards the camera. A piece is a
+  unit, a person (a KayKit character with an `animation`) or a prop. An encounter's enemy is not a piece: the map adds the strongest
+  unit of its army, with ring and flag, at `enemy_position`; without a look only that is shown. Landmark ids: `village`, `chapel`,
+  `farm`, `great_oak`, `watch_platform`, `jetty`, `stilt_houses`, `stone_circle`, `mining_village`, `refugees`, `burnt_farm`,
+  `red_banners`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
+- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
+  scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+
+## Audio: `data/audio/`
+
+One `SoundLook` file per id, in the same groups as the sound files in `audio/`. `music/` and `ambience/` hold tracks, played with
+`Audio.play_music` and `Audio.play_ambience`; every other folder holds sounds for `Audio.play`, whose ids must differ across
+folders. How to use them is in `docs/architecture.md` 7.5. All volumes are first guesses from measurements [PLACEHOLDER], until M21-T7.
+
+A battle's sounds are named by the looks in `data/visuals/`: `step_sound`, `attack_sound`, `attack_voice`, `hurt_sound` and
+`death_sound` of a unit; `draw_sound`, `launch_sound` and `land_sound` of a projectile;
+`launch_sound` and `land_sound` of a spell (empty = its projectile's, or `buff_generic` / `debuff_generic` for one that lasts). A melee blow sounds like the `sound`
+of its hit effect (`src/scenes/combat/effects/hit_*.tscn`).
+
+**To swap a sound:** replace the file in `audio/` under the same name, or add a file and change `takes`. Add its source to
+`audio/CREDITS.md` (CC0 only). No code changes. OGG for everything; a looping track may also be MP3.
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | the name used in code, file name | not empty |
+| `takes` | Array[String] | paths of the files; a sound picks one at random, a track takes them in turns | not empty. A missing file is silent, not an error |
+| `bus` | StringName | `Effects` (default), `Interface`, `Music`, `Background` | listed |
+| `volume_db` | float | 0 = as in the file | |
+| `pitch_spread` | float | sounds: up to this share higher or lower each time | 0 or more, below 1 |
+| `ducks_music` | bool | jingles: music is quieter while it plays; never left out | |
+| `loops` | bool | the file loops without a seam; other tracks crossfade into their next take or start | |
+| `resumes` | bool | tracks: go on from where they stopped | |
+| `hearing_distance` | float | sounds for `Audio.attach_loop`: silent beyond this many metres | 0 or more |
+
+`mix.tres` (`AudioMix`) has the numbers for all of them: how many sounds at once, fade times, and how much quieter music gets
+under a jingle or the pause menu and background noise in a battle.
 
 ## Overworld maps: `data/maps/*.json`
 
 Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list of errors.
 
 ```
-{"id": "overworld_01", "width": 40, "height": 40,
+{"id": "overworld_02", "width": 120, "height": 40,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34], "party_start_pos": [5.5, 34.5],
- "start_resources": {"gold": 0, "food": 18, "wood": 0},
+ "start_resources": {"gold": 400},
  "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
- "objects": [{"type": "resource_pile", "tile": [8, 33], "resource": "gold", "amount": 200}, ...]}
+ "objects": [{"type": "encounter", "tile": [14, 24], "encounter_id": "wolves_at_the_farm"}, ...]}
 ```
 
 Movement is free, not tile by tile. Each object may add `"pos": [x, y]` (floats, world units; tile (x, y) covers
@@ -304,10 +449,12 @@ x..x+1, y..y+1) and the map may add `"party_start_pos"`. A missing `pos` is the 
 `tile`, and `party_start_pos` inside `party_start`. Saves store `party_pos` and each object's `pos` the same way.
 Terrain not listed in the rules' `move_costs` (water, mountain) is impassable.
 
-Object fields are the ones `OverworldState.add_object` checks: `resource_pile` (`resource`, `amount`),
+Object fields are the ones `OverworldState.add_object` checks:
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
-group, without it one creature per figure), `dungeon_entrance` (`dungeon_id`), `card_pickup` (`card_id`), `town` (none),
-`gear_chest` (`gear_id`, from `data/gear`), `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle).
+group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `town` (none),
+`red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
+`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at).
+Gold is the only resource, and nothing lies around on the map (4d.1).
 
 An `enemy_group` that guards a narrow pass may add `guard` (its name, `"g1"`), and on the last stretch `stretch`: 1 for the
 first guard, then 2, 3, 4. The castle opens when no group with a `stretch` is left (ROADMAP 4c.4).
@@ -326,7 +473,7 @@ looks and names, never movement: that is the terrain's job. They are not saved.
 
 ### The road map: `overworld_02.json` (M16-T1, ROADMAP 4c.4)
 
-A new game starts here; `overworld_01` stays for older saves and tests. `tests/unit/test_road_map.gd` checks what must stay
+A new game starts here. `tests/unit/test_road_map.gd` checks what must stay
 true when the map is edited:
 
 - **Passes are two tiles wide, and the guard stands 0.4 off the middle.** Its 1.5 unit zone then covers the whole width, while
@@ -357,11 +504,11 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER] | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start |
 
-The last fight of a dungeon may add `"boss": {"gear": gear id, "card": card id}` (M17-T1): beating it gives both once and
-clears the dungeon for good. At most one encounter has it; the gear is tier 3 and the card rare (ROADMAP 4c.5.1).
-The Old Crypt's boss gives `crown_of_stars` and `ambush_orders`, the Ember Mine's `dragon_lance` and `firestorm`. The
+The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
+clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
+The Old Crypt's boss gives `war_song`, the Ember Mine's `healing_rain`. The
 red castle's garrison is led by `castle_lord` (size 2) [PLACEHOLDER].
 
 Letters: `#` wall, `.` floor, `S` start (floor, exactly one), `X` exit (floor, at least one; stepping on it

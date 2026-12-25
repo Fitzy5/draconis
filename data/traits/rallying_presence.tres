@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"rallying_presence"
+display_name = "Rallying Presence"
+description = "Friends within {radius} tiles get +{amount} ATK."
+effect = &"aura"
+amount = 2
+radius = 3
+stat = &"atk"
