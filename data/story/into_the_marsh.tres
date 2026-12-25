@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"into_the_marsh"
 title = "Into the marsh"
-text = "The Reed Clans have moved their boats out of sight. A child on a jetty asks if these are the good soldiers. \"We are the ones who are here,\" says Leo."
-order = 5
+text = "House Corvane holds Lowwater, where the Reed Clans spend the winter, and the clans have moved their boats out of sight. A child on a jetty asks if these are the good soldiers. \"We are the ones who are here,\" says Leo."
+order = 8
 trigger = &"region_entered"
 trigger_id = &"river_marsh"

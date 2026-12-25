@@ -6,8 +6,8 @@
 script = ExtResource("1_encounter")
 id = &"buried_miners"
 title = "Knocking in the rock"
-text = "Miners are knocking behind a rockslide. The goblins who caused it are waiting for the knocking to stop."
-closing_text = "The miners come out blinking. \"Three lords have owned this mountain,\" says the eldest, \"and you are the first one who has seen it from inside.\" Leo says he is no lord."
+text = "The miners of Cinder Row laid down their picks, so House Corvane's goblins brought the roof down on the shaft. Somebody is still knocking behind the rocks. The goblins are waiting for it to stop."
+closing_text = "The miners come out blinking, and Cinder Row is theirs again. \"Three lords have owned this mountain,\" says the eldest, \"and you are the first one who has seen it from inside.\" Leo says he is no lord."
 stars = 2
 army = Dictionary[StringName, int]({
 &"goblin": 67,

@@ -126,16 +126,18 @@ func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 
 func test_story_moments_are_due_once_in_order_and_over_a_save() -> void:
 	var game := _new_game()
-	assert_eq(_show_next(game), &"the_company")
+	for beat_id: StringName in [&"night_of_red_banners", &"in_hiding", &"the_company"]:
+		assert_eq(_show_next(game), beat_id)
 	assert_eq(_show_next(game), &"", "nothing else yet")
 
-	# Two at once: the later one happened first.
+	# Three at once: the last one happened first.
 	game.overworld.remove_object(_object(game, "guard", "g1"))
 	game.progress.mark_dungeon_cleared(&"dungeon_01")
 	game = _reload(game)
-	assert_eq(_show_next(game), &"the_old_oath")
+	assert_eq(_show_next(game), &"the_company_chooses")
 	game = _reload(game)
-	assert_eq(_show_next(game), &"night_of_red_banners")
+	assert_eq(_show_next(game), &"two_roads")
+	assert_eq(_show_next(game), &"the_old_oath")
 	assert_eq(_show_next(game), &"")
 
 	# The party walks through a region without stopping in it, and saves before the moment is shown.
@@ -152,7 +154,7 @@ func test_story_moments_are_due_once_in_order_and_over_a_save() -> void:
 	var shown: Array[StringName] = []
 	for i in 5:
 		shown.append(_show_next(game))
-	assert_eq(shown, [&"into_the_forest", &"the_company_chooses", &"fires_behind_the_hill", &"the_gate", &""]
+	assert_eq(shown, [&"into_the_forest", &"under_the_smoke", &"fires_behind_the_hill", &"the_gate", &""]
 		as Array[StringName], "each once, in story order; the marsh was never entered")
 
 	# The city's fall is for the victory screen.

@@ -4,6 +4,7 @@ extends GutTest
 ## The party walks onto the entrance with the overworld's own two clicks; in the dungeon the player is driven
 ## by real physics frames (scripted walk input or real W key events), and collides with the wall bodies.
 
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 77
 const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
 
@@ -40,7 +41,7 @@ func _entrance() -> int:
 ## Opens the overworld, puts the party next to the dungeon entrance and walks onto it with two clicks.
 ## Returns [entrance id, entrance tile, dungeon view].
 func _walk_into_dungeon() -> Array:
-	GameManager.new_game(SEED).progress.mark_beat_seen(&"the_company") # its panel is not what is tested here
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	var overworld := SceneRouter.go_to_overworld()
 	var world := GameManager.game.overworld
 	var entrance := _entrance()

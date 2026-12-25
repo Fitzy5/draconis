@@ -6,8 +6,8 @@
 script = ExtResource("1_story")
 id = &"the_city_retaken"
 title = "Veyra"
-text = "The bells ring until somebody remembers how to stop them. In the great hall people cheer the name Draconis, and Leo lets them. Later the hall empties. He is the last to leave. On his way out he rests a hand on the back of the chair, for a moment, and then goes to see about bread for the city.
+text = "The bells ring until somebody remembers how to stop them. In the great hall people cheer the name Draconis, and Leo lets them. The table is still laid for two hundred guests. Later the hall empties. He is the last to leave. On his way out he rests a hand on the back of the chair, for a moment, and then goes to see about bread for the city.
 
 End of act 1"
-order = 9
+order = 16
 trigger = &"castle_taken"

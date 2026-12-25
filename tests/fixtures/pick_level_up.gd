@@ -22,3 +22,10 @@ static func close_story_panel() -> void:
 		StoryMenu.reward_panel.continue_button.pressed.emit()
 	elif StoryMenu.story_panel.visible:
 		StoryMenu.story_panel.continue_button.pressed.emit()
+
+
+## Marks the opening of the story as read, for tests that are about something else.
+static func skip_opening(game: GameState) -> void:
+	for beat: StoryBeatData in GameManager.get_content().story.get_all():
+		if beat.trigger == Ids.BEAT_NEW_GAME:
+			game.progress.mark_beat_seen(beat.id)

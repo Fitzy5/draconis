@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"into_the_forest"
 title = "Into the forest"
-text = "The Oakwardens have counted the soldiers with red banners. They have also counted Leo's. They do not say which number they liked better."
-order = 4
+text = "House Corvane has put its banner over the village of Highbough, and the Oakwardens have gone up into the trees. They have counted the soldiers with red banners. They have also counted Leo's. They do not say which number they liked better."
+order = 7
 trigger = &"region_entered"
 trigger_id = &"old_forest"

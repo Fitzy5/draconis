@@ -6,7 +6,7 @@
 script = ExtResource("1_encounter")
 id = &"old_captain"
 title = "The old captain's price"
-text = "Captain Harl waits at a ruined tower with the men who took red gold. \"It was always about money, lad,\" he says. \"I thought you had understood that.\""
+text = "Captain Harl waits at a ruined tower with the men who took red gold. \"I sold a soldier called Miller,\" he says. \"How was I to know what he was worth?\""
 closing_text = "Harl's last contract is on the table. The line for the name is still empty. Leo takes it with him."
 stars = 2
 army = Dictionary[StringName, int]({

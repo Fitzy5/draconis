@@ -553,6 +553,7 @@ func _collect_overworld_victory(object_id: int, loot: Loot, content: Content) ->
 			loot.encounter_id = encounter.id
 			EncounterRewards.give(encounter.stars, self, content, loot)
 			_join_from(encounter, loot, content)
+			overworld.free_settlements(encounter.id)
 		_:
 			EncounterRewards.give(entry.get("reward_tier", EncounterRewards.DEFAULT_TIER), self, content, loot)
 	overworld.remove_object(object_id)

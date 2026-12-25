@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_story")
 id = &"the_company"
-title = "The Company"
-text = "Leo Draconis was offered a seat on the council. He asked for a tent instead. The Lantern Company has given him a small banner, a healer named Odell and the worst road in the province. His uncle taught him how to hold a line. His sister told him he would be home by winter."
-order = 1
+title = "A soldier's pay"
+text = "The Lantern Company hires anybody who can hold a line and asks for no papers. Leo signs as Leo Miller. Captain Harl gives him a handful of soldiers, a healer named Odell and the worst road in the province. Iria takes a ferry south, into the marsh, where red riders sink. \"One month,\" says Leo. She laughs at him."
+order = 3
 trigger = &"new_game"
