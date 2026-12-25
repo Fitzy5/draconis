@@ -3,7 +3,7 @@ extends GutTest
 #   - a path in a straight diagonal line on open grass costs its length;
 #   - costs follow terrain (length inside each tile x that tile's cost);
 #   - paths go around objects and impassable terrain;
-#   - daily stamina = 20 + 10 + 2 * clamp(slowest stack MOV - 4, -2, 2);
+#   - daily stamina = 10 + 5 + 1 * clamp(slowest stack MOV - 4, -2, 2);
 #   - a path is cut at the last affordable point;
 #   - entering an enemy zone stops the path;
 #   - map v2 keeps the terrain rows and gives objects float positions.
@@ -94,7 +94,7 @@ func test_free_movement_numbers_come_from_the_rules_file() -> void:
 	assert_almost_eq(_rules.object_radius, 0.6, EPS)
 	assert_almost_eq(_rules.enemy_zone_radius, 1.5, EPS)
 	assert_eq([_rules.stamina_base, _rules.stamina_horse, _rules.stamina_per_mov, _rules.stamina_mov_pivot,
-		_rules.stamina_mov_clamp], [20, 10, 2, 4, 2])
+		_rules.stamina_mov_clamp], [10, 5, 1, 4, 2])
 	assert_true(_rules.is_passable(Ids.TERRAIN_ROAD))
 
 
@@ -353,15 +353,15 @@ func _army(movs: Array[int], champion_movs: Array[int] = []) -> Army:
 
 func test_daily_stamina_follows_the_slowest_stack() -> void:
 	# 20 base + 10 horse + 2 * clamp(slowest MOV - 4, -2, 2)
-	assert_eq(OverworldNav.daily_stamina(_army([4]), _rules), 30, "MOV 4: no change")
-	assert_eq(OverworldNav.daily_stamina(_army([5]), _rules), 32)
-	assert_eq(OverworldNav.daily_stamina(_army([3]), _rules), 28)
-	assert_eq(OverworldNav.daily_stamina(_army([6]), _rules), 34)
-	assert_eq(OverworldNav.daily_stamina(_army([9]), _rules), 34, "capped at +2 MOV")
-	assert_eq(OverworldNav.daily_stamina(_army([1]), _rules), 26, "capped at -2 MOV")
-	assert_eq(OverworldNav.daily_stamina(_army([7, 6, 3, 5]), _rules), 28, "the slowest stack decides")
-	assert_eq(OverworldNav.daily_stamina(_army([7], [2]), _rules), 34, "champions do not slow the march")
-	assert_eq(OverworldNav.daily_stamina(_army([]), _rules), 30, "no creature stacks: base + horse")
+	assert_eq(OverworldNav.daily_stamina(_army([4]), _rules), 15, "MOV 4: no change")
+	assert_eq(OverworldNav.daily_stamina(_army([5]), _rules), 16)
+	assert_eq(OverworldNav.daily_stamina(_army([3]), _rules), 14)
+	assert_eq(OverworldNav.daily_stamina(_army([6]), _rules), 17)
+	assert_eq(OverworldNav.daily_stamina(_army([9]), _rules), 17, "capped at +2 MOV")
+	assert_eq(OverworldNav.daily_stamina(_army([1]), _rules), 13, "capped at -2 MOV")
+	assert_eq(OverworldNav.daily_stamina(_army([7, 6, 3, 5]), _rules), 14, "the slowest stack decides")
+	assert_eq(OverworldNav.daily_stamina(_army([7], [2]), _rules), 17, "champions do not slow the march")
+	assert_eq(OverworldNav.daily_stamina(_army([]), _rules), 15, "no creature stacks: base + horse")
 
 
 func test_daily_stamina_numbers_come_from_the_rules() -> void:

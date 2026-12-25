@@ -70,7 +70,7 @@ func test_second_click_moves_party_in_any_direction_and_spends_stamina() -> void
 	assert_almost_eq(_view.state.stamina, 6.0 - START.distance_to(target), 0.001)
 	assert_true(_view.mouse_input.preview.is_empty(), "preview cleared after the move")
 	assert_null(_view.get_node_or_null("PathPreview"))
-	assert_eq(_view.hud.stamina_label.text, "Stamina 2.5 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 2.5 / 15")
 
 
 func test_a_click_close_to_the_previewed_point_confirms_it() -> void:
@@ -163,7 +163,7 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 
 func test_hud_shows_day_stamina_and_resources() -> void:
 	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 15")
 	assert_eq(_view.hud.gold_label.text, "Gold 7")
 
 
@@ -171,7 +171,7 @@ func test_end_day_button_starts_next_day_and_refills_stamina() -> void:
 	_go(Vector2(2.5, 0.5))
 	_view.hud.end_day_button.pressed.emit()
 	assert_eq(_view.state.day, 2)
-	assert_eq(_view.state.stamina, 30.0)
+	assert_eq(_view.state.stamina, 15.0)
 	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 30 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 15 / 15")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")

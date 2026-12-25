@@ -172,7 +172,7 @@ func test_no_way_leads_past_a_living_guard() -> void:
 				"no zone overlaps the one of %s" % guard)
 
 
-func test_both_routes_lead_on_and_take_four_to_five_days() -> void:
+func test_both_routes_lead_on_and_take_eight_to_ten_days() -> void:
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_RIVER_MARSH), "by the forest alone")
 	assert_true(_can_walk(_dungeon(&"dungeon_02"), [], Ids.REGION_OLD_FOREST), "by the marsh alone")
 	var day := OverworldNav.daily_stamina(_game.army, _content.rules)
@@ -195,7 +195,7 @@ func test_both_routes_lead_on_and_take_four_to_five_days() -> void:
 		var path := nav.find_path(_world.party_pos, _castle(), circles)
 		var cost := nav.path_cost(path)
 		gut.p("walk by the %s: %.1f stamina, %.2f days" % [route[0], cost, cost / day])
-		assert_between(cost / day, 4.0, 5.0, "days by the %s" % route[0])
+		assert_between(cost / day, 8.0, 10.0, "days by the %s" % route[0])
 		assert_eq(nav.stop_at_zone(path, zones, _content.rules)["index"], -1, "the other fights are beside the road")
 
 
