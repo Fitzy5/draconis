@@ -7,6 +7,6 @@ script = ExtResource("1")
 id = &"war_song"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
-color = Color(1, 0.35, 0.15, 1)
+color_name = &"magic_buff"
 land_sound = &"battle_hymn"
 lasting_effect = "res://src/scenes/combat/effects/status_glow.tscn"

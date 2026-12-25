@@ -63,6 +63,7 @@ const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
 const FALL_SECONDS := 0.4 ## Fire or arrows coming down.
 const SKY := Vector3(1.6, 7.0, 0.5) ## Where they come from, above and beside what they hit.
 const ARROWS_PER_UNIT := 4
+const SPELL_SIZE_PER_TILE := 0.6 ## A spell on a big unit is drawn this much bigger per tile of its footprint.
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
@@ -83,7 +84,6 @@ const FLY_BASE_SECONDS := 0.35 ## A flight: lift off and land, plus FLY_TILE_SEC
 const FLY_TILE_SECONDS := 0.08
 const CLIP_SHARE_OF_LIMIT := 0.6 ## A hit or death clip longer than this share of its step's limit is sped up.
 const FLASH_COLOR := Color(1.0, 1.0, 1.0, 0.7) ## A stack about to split.
-const DUST_COLOR := Color(0.72, 0.64, 0.5, 0.85)
 const POP_PIXEL_SIZE := 0.017 ## A count popping after a split (labels rest at 0.01).
 
 signal animations_finished ## The last running walk ended.
@@ -772,7 +772,8 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 			_play_sound(land_sound)
 		SpellLook.DELIVERY_TARGET:
 			for id in hit:
-				_spawn_spell_effect(look.effect, _chest(id), look.color)
+				_spawn_spell_effect(look.effect, _chest(id), look.color,
+					maxf(1.0, state.stacks[id].type.size * SPELL_SIZE_PER_TILE))
 			_play_sound(land_sound)
 		SpellLook.DELIVERY_PROJECTILE:
 			for id in hit:
@@ -951,20 +952,14 @@ func _flash(unit_id: int, on: bool) -> void:
 
 
 func _puff(at: Vector3, seconds: float) -> void:
-	for i in 8:
-		var puff := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.32
-		mesh.height = 0.64
-		puff.mesh = mesh
-		puff.material_override = _flat_material(DUST_COLOR)
+	for i in 6:
+		var puff := GlowShapes.square(0.7, Palette.shared().magic_physical)
 		_effects_root.add_child(puff)
-		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
 		puff.position = at + direction * 0.4 + Vector3(0.0, 0.4, 0.0)
 		var tween := puff.create_tween().set_parallel(true)
 		tween.tween_property(puff, "position", puff.position + direction * 0.8 + Vector3(0.0, 0.5, 0.0), seconds)
-		tween.tween_property(puff, "scale", Vector3.ONE * 1.6, seconds)
-		tween.tween_property(puff.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tween.tween_property(puff, "scale", Vector3.ONE * 0.01, seconds).set_ease(Tween.EASE_IN)
 		tween.chain().tween_callback(puff.queue_free)
 
 
@@ -1280,4 +1275,5 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	var material := _material(color)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.render_priority = GlowShapes.UNDER_LABELS - 5 # marks on the ground are drawn before spells and hits
 	return material
