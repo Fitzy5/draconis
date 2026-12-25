@@ -4,8 +4,8 @@
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
-ground_color = Color(0.31, 0.45, 0.18, 1)
-patch_color = Color(0.39, 0.51, 0.21, 1)
+ground_shade = 0.84
+field_light = 0.5
 tall = {
 "tree_oak": [18, 3.24, 4.86],
 "tree_default": [18, 2.97, 4.32],
