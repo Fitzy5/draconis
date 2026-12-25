@@ -1,7 +1,7 @@
 extends GutTest
-# M16-T1: the road map, data/maps/overworld_02.json (ROADMAP 4c.4). Acceptance, in five tests:
+# M16-T1: the road map, data/maps/overworld_02.json (ROADMAP 4c.4). Acceptance, in six tests:
 #   - the map reads, every tile is in one of the 5 regions, and bad region data is refused;
-#   - a new game starts on it, and every chest, dungeon, pile and enemy group can be reached;
+#   - a new game starts on it, it holds the story of act 1 (4d.3, 4d.4) and nothing else, and all of it can be reached;
 #   - no way leads past a living guard, and the castle is reachable once the guards are gone;
 #   - both routes reach the second dungeon on their own, and the walk to the castle takes 4 to 5 days on each;
 #   - the guards of the last stretch, and then the castle, get stronger one by one.
@@ -116,30 +116,40 @@ func test_every_tile_belongs_to_a_region_and_bad_regions_are_refused() -> void:
 
 
 func test_every_object_is_real_and_can_be_reached() -> void:
-	# By name: encounters and landmarks are legal but stand on the map only from M22-T9.
-	for object_type: StringName in [Ids.OBJECT_RESOURCE_PILE, Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_DUNGEON_ENTRANCE,
-			Ids.OBJECT_CARD_PICKUP, Ids.OBJECT_TOWN, Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_RED_CASTLE]:
+	for object_type in Ids.MAP_OBJECT_TYPES:
 		assert_gt(_ids_of(object_type).size(), 0, "the map has a %s" % object_type)
 	var reach := _reach([])
-	var gear: Dictionary[StringName, bool] = {}
 	for object_id: int in _world.objects:
 		var entry := _world.objects[object_id]
 		var pos := _world.get_object_pos(object_id)
 		assert_true(_holds(reach, pos), "%s at %s can be walked to" % [entry["type"], pos])
 		assert_false((_world.preview_path_to(pos)["path"] as PackedVector2Array).is_empty(),
 			"a click on the %s at %s finds a path, guards or not" % [entry["type"], pos])
-		if entry["type"] == Ids.OBJECT_GEAR_CHEST:
-			var gear_id := StringName(entry["gear_id"])
-			assert_true(_content.gear.has_id(gear_id) and not gear.has(gear_id), "%s is an item found once" % gear_id)
-			gear[gear_id] = true
-		elif entry["type"] == Ids.OBJECT_CARD_PICKUP:
-			assert_true(_content.cards.has_id(StringName(entry["card_id"])), "card %s" % entry["card_id"])
-		elif entry.has("enemies"):
+		if entry.has("enemies"):
 			for unit_id: StringName in entry["enemies"] + EnemyArmy.ids_from(entry):
 				if not _content.units.has_id(unit_id):
 					fail_test("unknown unit %s" % unit_id)
 	assert_ne(_dungeon(&"dungeon_01"), Vector2.INF)
 	assert_ne(_dungeon(&"dungeon_02"), Vector2.INF)
+
+
+func test_the_map_holds_act_1_and_nothing_else() -> void:
+	var counts: Dictionary[StringName, int] = {}
+	for object_id: int in _world.objects:
+		counts[_world.objects[object_id]["type"]] = counts.get(_world.objects[object_id]["type"], 0) + 1
+	counts.erase(Ids.OBJECT_LANDMARK)
+	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 2, Ids.OBJECT_ENEMY_GROUP: 7,
+		Ids.OBJECT_RED_CASTLE: 1, Ids.OBJECT_ENCOUNTER: 15} as Dictionary[StringName, int])
+	var met: Array = _ids_of(Ids.OBJECT_ENCOUNTER).map(func(id: int) -> StringName:
+		return StringName(_world.objects[id]["encounter_id"]))
+	for encounter_id in _content.encounters.get_ids():
+		assert_eq(met.count(encounter_id), 1, "%s stands on the map once" % encounter_id)
+	for object_id in _ids_of(Ids.OBJECT_LANDMARK):
+		assert_true(Visuals.shared().landmarks.has_id(StringName(_world.objects[object_id]["landmark_id"])),
+			"%s has a look" % _world.objects[object_id]["name"])
+	for object_id in _ids_of(Ids.OBJECT_ENEMY_GROUP):
+		var guard: String = _world.objects[object_id]["guard"]
+		assert_eq(_world.objects[object_id].get("reward_tier", EncounterRewards.DEFAULT_TIER), 1 if guard == "g1" else 2, guard)
 
 
 func test_no_way_leads_past_a_living_guard() -> void:

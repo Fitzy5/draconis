@@ -62,7 +62,8 @@ func _show(when_closed: Callable) -> void:
 
 ## Wrapped text knows its height only after its first layout; without this the panel keeps empty room at the bottom.
 func _fit(panel: FloatingPanel) -> void:
-	get_tree().process_frame.connect(panel.reset_size, CONNECT_ONE_SHOT)
+	if not get_tree().process_frame.is_connected(panel.reset_size): # two story moments can follow each other in one frame
+		get_tree().process_frame.connect(panel.reset_size, CONNECT_ONE_SHOT)
 
 
 func _on_closed() -> void:

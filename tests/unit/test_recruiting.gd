@@ -125,14 +125,6 @@ func test_buy_merges_into_the_stack_of_that_type():
 	assert_eq(result.events[0]["stack_count"], 35)
 
 
-func test_buy_only_spends_gold():
-	_world.add_resource(Ids.RESOURCE_FOOD, 9)
-	_world.add_resource(Ids.RESOURCE_WOOD, 4)
-	assert_true(_buy(&"swordsman", 1).ok)
-	assert_eq(_world.get_resource(Ids.RESOURCE_FOOD), 9)
-	assert_eq(_world.get_resource(Ids.RESOURCE_WOOD), 4)
-
-
 func test_buy_everything_available_then_nothing_is_left():
 	assert_true(_buy(&"swordsman", 12).ok)
 	assert_eq(_base.available[&"swordsman"], 0)

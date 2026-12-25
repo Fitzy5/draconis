@@ -62,7 +62,7 @@ func test_new_game_has_army_cards_map_and_stamina() -> void:
 	assert_eq(game.collection.get_equipped_ids().size(), _content.rules.starter_card_count, "all equipped")
 	assert_eq(game.overworld.get_party_tile(), Vector2i(5, 34), "map's party start")
 	assert_eq(game.overworld.stamina, 30.0, "4b.4.10: 20 + 10 on horseback, slowest stack MOV 4")
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_FOOD), 18, "map's start food")
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), 400, "map's start gold")
 	assert_false(_groups(game).is_empty(), "map has enemy groups")
 	assert_eq(game.location, GameState.Location.OVERWORLD)
 	assert_true(game.pending_encounter.is_empty())
@@ -141,12 +141,13 @@ func test_a_group_gives_one_thing_of_any_kind_over_seeds() -> void:
 
 func test_a_cancelled_battle_gives_nothing() -> void:
 	var game := _new_game()
+	var gold := game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	var battle := _battle(game, _groups(game)[0])
 	ForceBattle.win(battle)
 	game.cancel_encounter()
 	assert_null(game.apply_battle_result(battle.get_result(), _content))
 	assert_push_error("no battle is pending")
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), 0)
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold)
 	assert_eq(game.collection.size(), 20)
 
 

@@ -171,9 +171,6 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 | `step_grass_1 to _2` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud): `leaves01.ogg`, [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2): `sfx100v2_footstep_01.ogg` |
 | `step_road_1` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud): `gravel.ogg` |
 | `step_mud_1` | [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud): `mud02.ogg` |
-| `pickup_gold` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `handleCoins.ogg` |
-| `pickup_food` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `handleSmallLeather.ogg` |
-| `pickup_wood` | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx): `wood_03.ogg` |
 | `chest_open` | [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx): `wooded_box_open.ogg` |
 | `gear_equip` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack): `armor-light.wav` |
 | `recruit` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `handleCoins2.ogg` |
@@ -190,7 +187,6 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 | `step_stone_1 to _4` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `footstep05.ogg`, `footstep06.ogg`, `footstep07.ogg`, `footstep08.ogg` |
 | `door_exit` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `doorOpen_1.ogg` |
 | `enemy_growl_1 to _2` | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx): `creature_monster_03.ogg`, `creature_monster_04.ogg` |
-| `card_pedestal` | [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx): `item_gem_04.ogg` |
 | `torch_loop` | [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop): `fire.wav` |
 
 ### `jingles/`

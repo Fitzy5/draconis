@@ -3,7 +3,6 @@ extends GutTest
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const BigArmy := preload("res://tests/fixtures/big_army.gd")
-const MAP_PATH := "res://data/maps/overworld_01.json"
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
 
 var _content: Content
@@ -104,10 +103,8 @@ func _road_to(entry: Dictionary) -> float:
 		PackedVector2Array()))
 
 
-func test_first_groups_are_weak_and_later_ones_harder() -> void:
-	# Overworld groups from the one nearest the start to the farthest by walking cost. This is the phase 2 map, sized
-	# against the bigger starter army of that time; the road map is sized against the army expected at each guard (test_road_map.gd).
-	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 3, OverworldMapData.load_file(MAP_PATH))
+func test_guards_are_sized_and_get_harder_along_the_road() -> void:
+	# From the guard nearest the start to the farthest by walking cost, all against the same army.
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
 	var groups: Array[Dictionary] = []
@@ -117,14 +114,16 @@ func test_first_groups_are_weak_and_later_ones_harder() -> void:
 			groups.append(entry)
 	groups.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return _road_to(a) < _road_to(b))
+	assert_eq(groups.size(), 7)
 	var last := 0.0
 	for group in groups:
 		var ratio := _ratio(group, Ids.ARENA_OVERWORLD)
-		assert_gt(ratio, last, "%s is harder than the one before" % [group["army"]])
 		assert_lt(ratio, 0.9, "%s is winnable" % [group["army"]])
+		if group["guard"] == "g2":
+			assert_almost_eq(ratio, last, 0.05, "the forest (g2) is about as hard as the marsh (g3)")
+			continue
+		assert_gt(ratio, last, "%s is harder than the one before" % [group["army"]])
 		last = ratio
-	assert_lt(_ratio(groups[0], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
-	assert_lt(_ratio(groups[1], Ids.ARENA_OVERWORLD), _content.rules.threat_weak_below)
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:

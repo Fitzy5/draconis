@@ -49,7 +49,6 @@ extends Resource
 @export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
 
 @export_group("Overworld")
-@export var food_per_stack_per_day: int = 0 ## Food each creature stack of the army eats at End Day (4b.4.10).
 
 @export_group("Overworld free movement")
 ## M13-T1 (ROADMAP 4b.4.10). Stamina per unit of distance walked on each passable terrain (road 0.5,
@@ -194,7 +193,7 @@ func validate() -> PackedStringArray:
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["starter_card_count", "food_per_stack_per_day",
+	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
 			"energy_base", "income_per_day", "income_days_per_victory"]:
 		if int(get(field)) < 0:

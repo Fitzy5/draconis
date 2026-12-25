@@ -5,7 +5,7 @@ extends FloatingPanel
 ##   found, which count for the whole party whoever is picked.
 ## - Inventory: the gear nobody wears, with what wearing it would change.
 ## - Spells: the commander's deck, or a hero's spell slots and the spells that can go in them.
-## Things move with a button or by dragging. A chest opens it with the item found on top; the HUD's Inventory
+## Things move with a button or by dragging. The reward panel opens it with the item found on top; the HUD's Inventory
 ## button, I or G open it too, also in a dungeon. The rules stay in CommanderState and CardCollection.
 ## Never opened in a battle.
 
@@ -37,7 +37,7 @@ const STAT_NAMES: Dictionary[StringName, String] = {
 var game: GameState
 var content: Content
 var selected := COMMANDER ## Whose equipment and spells are shown.
-var _found: GearData ## The item a chest just gave; null when opened by hand.
+var _found: GearData ## The item a fight just gave; null when opened by hand.
 
 @onready var found_label: Label = %Found
 @onready var owner_box: HFlowContainer = %Owners

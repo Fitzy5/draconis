@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_unit")
 id = &"castle_lord"
-display_name = "Castle Lord"
+display_name = "Lord Corvane"
 kind = &"creature"
 hp = 240
 atk = 20
