@@ -7,7 +7,7 @@ script = ExtResource("1_encounter")
 id = &"deserters"
 title = "The deserters' oath"
 text = "City guards who would not kneel to House Corvane are surrounded by those who did."
-closing_text = "They swore an oath to Leo's father, and now they kneel to Leo. He tells them to stand up. It takes him a moment."
+closing_text = "They swore an oath to Leo's father, and now they kneel to Leo. He tells them to stand up. It takes him a moment. Then he tells them that the captain is the one over there."
 stars = 3
 army = Dictionary[StringName, int]({
 &"hydra": 2,

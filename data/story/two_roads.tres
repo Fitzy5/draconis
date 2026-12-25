@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"two_roads"
 title = "Two roads"
-text = "A peddler has news for the price of a meal. An old knight is fighting red banners in the forest to the north, and he fights like a book. In the marsh to the south, hired blades are searching every ferry for a girl who throws fire. The Company is small, and Veyra is far. Everyone waits for Leo to speak. After a while he asks which road is shorter."
+text = "\"I only want to take my family home,\" says Leo. A peddler has news for the price of a meal. An old knight is fighting red banners in the forest to the north, and he fights like a book. In the marsh to the south, hired blades are searching every ferry for a girl who throws fire. The Company is small, and Veyra is far. Jan asks Leo which of the two he would save first. Leo asks which road is shorter."
 order = 5
 trigger = &"guard_beaten"
 trigger_id = &"g1"

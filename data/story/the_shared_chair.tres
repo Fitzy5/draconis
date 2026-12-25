@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_shared_chair"
 title = "The shared chair"
-text = "The tower kept the letters of both houses. The oldest is a treaty: Draconis and Corvane built Veyra together, and the chair was to change hands every ten years. It changed hands once. The last letter is from Leo's grandfather, and it is one word long: \"No.\" Leo puts them back in the order he found them, all but one."
+text = "The tower kept the letters of both houses. The oldest is a treaty: Draconis and Corvane built Veyra together, and the chair was to change hands every ten years. It changed hands once. The last letter is from Leo's grandfather, and it is one word long: \"No.\" Jan reads slowly, and Leo waits until he has finished. Then he puts the letters back in the order they found them, all but one."
 order = 9
 trigger = &"dungeon_cleared"
 trigger_id = &"hollow_tower"

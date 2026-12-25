@@ -1602,14 +1602,15 @@ camilo can swap any of them.
 
 ### 4d.1 What changes, in one paragraph
 
-The road gets a story (order changed by camilo on 2026-12-25). A rival house takes Veyra from Leo Draconis' family in one night. He and
-his sister escape and hide, and he takes a job as a soldier in a private army, the Lantern Company. He comes to lead a small part of it, frees three
+The road gets a story (order changed by camilo on 2026-12-25). A rival house takes Veyra from the Draconis family in one night. Leo Draconis and
+his sister escape and hide, and he takes a job as a soldier in a private army, the Lantern Company. The player is Jan, one of its lesser leaders
+(camilo, 2026-12-25), and Leo serves in his squad. When the Company's leader sells Leo, the soldiers choose Jan as their captain. He frees three
 settlements whose people become friends, learns what the two houses did to each other, and retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
 chests, no card pedestals. In their place stand **encounters**, small scenes with a few lines of story, such as wolves
 harassing a peasant. Winning one gives a random card, piece of equipment or permanent passive, and some bring a champion or
 a faction. The army's own equipment is bought at the base (4g).
 
-**The rule for every text (camilo):** Leo's real thoughts and goals stay hidden and ambiguous. Texts say what he does and says,
+**The rule for every text (camilo):** Leo's real thoughts and goals stay hidden and ambiguous, from Jan too. Texts say what Leo does and says,
 never what he thinks or wants. Section 2 of the story file has the details. Its "for writers only" note never goes into the
 game, its data files or their comments.
 
@@ -1618,7 +1619,7 @@ game, its data files or their comments.
 | Topic | Before | Now |
 |---|---|---|
 | Story | none | Act 1, told in 16 short story moments and 15 encounters. A placeholder to play and balance with (camilo, 2026-12-25) |
-| Player | "Commander" | Leo Draconis; his army is the Lantern Company (camilo's draft, names are Claude's) |
+| Player | "Commander" | Jan, a sergeant and then captain of the Lantern Company (camilo). Leo Draconis travels with him in the story and has no unit |
 | Final battle | The red castle | The city of Veyra. Still a normal battle, but the friendly factions fight on the player's side (4d.3) |
 | Finds on the map | 20 resource piles, 7 gear chests, 2 card pedestals | None (camilo). 15 encounters instead |
 | Fights beside the road | 8 groups with no story | Replaced by the encounters. The 7 guards and 2 dungeons stay, as part of the story |
@@ -1648,15 +1649,15 @@ shape of the story, and its walking times and passes are tested. What changes is
    |                     |                                       |        again; the Deep Guild
    +--- G1 --- Old Crypt + (the road splits: uncle or sister?)   +--- Ember Mine ------------ L1 - L2 - L3 - L4 [VEYRA]
         ^                |                                       |                                          gate
-        Leo leads the    +-------------- G3 ---------------------+
+        Jan leads the    +-------------- G3 ---------------------+
         Company          3 RIVER MARSH: the sister, the Reed Clans
 ```
 
 | Region | What the story does there | Guards (power) | New to look at |
 |---|---|---|---|
-| Green Fields | Leo soldiers under a false name; people remember a better Company. After G1 Captain Harl has sold him, and the Company chooses Leo | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
-| Old Forest | The search for Bastian, the uncle | G2, red banner patrol: 16 Swordsmen, 11 Bowmen, 4 Cave Bears (2,951) | The great oak, watch platforms of the Oakwardens |
-| River Marsh | The search for Iria, the sister | G3, red banner patrol: 17 Swordsmen, 8 Storm Shamans, 14 Cultists (2,973) | Jetties, canoes, houses on stilts, the stone circle |
+| Green Fields | Leo soldiers in Jan's squad under a false name; people remember a better Company. After G1 Captain Harl has sold Leo, and the Company chooses Jan | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
+| Old Forest | The search for Bastian, Leo's uncle | G2, red banner patrol: 16 Swordsmen, 11 Bowmen, 4 Cave Bears (2,951) | The great oak, watch platforms of the Oakwardens |
+| River Marsh | The search for Iria, Leo's sister | G3, red banner patrol: 17 Swordsmen, 8 Storm Shamans, 14 Cultists (2,973) | Jetties, canoes, houses on stilts, the stone circle |
 | Ash Mountains | Cinder Row digs iron for House Corvane; Captain Harl can be caught | none | A mining village, refugees from Veyra on the road |
 | Red Lands | Occupied land: four battles up to the city gate | L1 outpost: 26 Swordsmen, 26 Bowmen (3,588). L2 griffin riders: 6 Griffins, 14 Skirmishers, 10 Storm Shamans (3,912). L3 the beasts of House Corvane: 2 Hydras, 20 Swordsmen, 10 Battle Mages (4,320). L4 the gate: 4 Griffins, 26 Swordsmen, 14 Battle Mages (4,712) | Burnt farms, red banners along the road |
 | Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 11 Swordsmen, 10 Battle Mages (6,774) | Walls, gate, houses and the castle, seen from region 4 |

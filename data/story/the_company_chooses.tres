@@ -6,7 +6,7 @@
 script = ExtResource("1_story")
 id = &"the_company_chooses"
 title = "The Company chooses"
-text = "Captain Harl is gone, and so is the pay chest. In its place lies a letter with a red seal: a hundred gold for Leo Miller, a thousand if his name is Draconis. Odell reads it aloud, twice. Nobody reaches for a rope. Around the fire somebody says that they need a captain, and then everybody looks the same way. \"I only want to take my family home,\" says Leo. It is the right thing to say."
+text = "Captain Harl is gone, and so is the pay chest. In its place lies a letter with a red seal: a hundred gold for Leo Miller, a thousand if his name is Draconis. Odell reads it aloud, twice. Everybody looks at Leo, and then at Jan. Jan puts the letter in the fire. \"He is in my squad,\" he says. By morning the soldiers have agreed that they need a captain and that they already have one. Nobody has asked Jan. Leo is the first to call him Captain."
 order = 4
 trigger = &"guard_beaten"
 trigger_id = &"g1"
