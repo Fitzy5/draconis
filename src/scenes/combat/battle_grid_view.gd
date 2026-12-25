@@ -81,10 +81,11 @@ const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
 const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
-## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
-const MODEL_BOOST: Dictionary[int, float] = {1: 1.6, 2: 1.1}
-const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 88} ## The count of a small unit would hide it at the size of the others.
-const LABEL_RISE: Dictionary[int, float] = {1: 2.1, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
+## Model size by footprint size (1.0: a figure about as tall as its footprint is wide). Low enough that units side by side
+## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
+const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
+const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 72, 2: 96} ## The count of a small unit would hide it at the size of the others.
+const LABEL_RISE: Dictionary[int, float] = {1: 1.5, 2: 1.3} ## Name and HP sit this many capsule heights up, clear of heads.
 const HASTE_IDLE_RATE := 1.7
 const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
@@ -166,7 +167,7 @@ static func field_size(grid: Grid) -> Vector2:
 
 ## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a footprint of this size.
 static func model_scale(size: int) -> float:
-	return size * TILE * MODEL_BOOST.get(size, 1.0)
+	return size * TILE * MODEL_FILL[size]
 
 
 static func capsule_diameter(size: int) -> float:
@@ -573,10 +574,10 @@ func _seconds_per_tile(unit_id: int) -> float:
 	return clampf(wanted, timing.get_length(BattleTiming.WALK), timing.walk_max_per_tile)
 
 
-## The playback speed at which the walk clip's feet keep up with the ground.
+## The playback speed at which the walk clip's feet keep up with the ground, up to walk_max_clip_rate.
 func _walk_rate(unit_id: int, seconds_per_tile: float) -> float:
 	var speed := _ground_speed(unit_id)
-	return TILE / seconds_per_tile / speed if speed > 0.0 else 1.0
+	return minf(TILE / seconds_per_tile / speed, timing.walk_max_clip_rate) if speed > 0.0 else 1.0
 
 
 ## World units per second the unit's walk clip covers at speed 1; 0 when its look does not say.
