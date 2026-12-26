@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/ui/display_panel.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
+
+[node name="DisplayPanel" instance=ExtResource("panel")]
+custom_minimum_size = Vector2(400, 0)
+script = ExtResource("script")
+modal = true
+title = "Display"
+panel_id = &"display"
+
+[node name="FullscreenBox" type="CheckBox" parent="VBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Fullscreen"
+
+[node name="Name" type="Label" parent="VBox/Body"]
+layout_mode = 2
+text = "Resolution"
+
+[node name="Resolutions" type="GridContainer" parent="VBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="Note" type="Label" parent="VBox/Body"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "A lower resolution runs faster. In fullscreen, menus and texts stay sharp."
+autowrap_mode = 3

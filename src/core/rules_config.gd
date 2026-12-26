@@ -15,6 +15,7 @@ extends Resource
 @export var timeline_scale: float = 0.0
 ## Actions of a unit's turn by unit kind (4b.4.3). Moving, shooting, an ability and a card cost one; melee is free.
 @export var actions_per_turn: Dictionary[StringName, int] = {}
+@export var ranged_actions_per_turn: int = 0 ## The most a unit with a ranged attack gets, whatever its kind.
 ## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
@@ -257,7 +258,7 @@ func validate() -> PackedStringArray:
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
-			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
+			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
 			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])

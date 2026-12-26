@@ -11,8 +11,10 @@ extends RefCounted
 ## enemies in order. The deployment screen can ask check_setup() for the reason a layout is refused.
 ##
 ## Turn (4b.4.3): Timeline.next_unit -> StatusEffects.on_owner_turn_start -> the unit spends its actions, in any order:
-## `actions_per_turn` of its kind (creatures 1, champions and commanders 2) [PLACEHOLDER].
-## - MOVE, ABILITY, a card and a shot cost one action each. A melee attack is free (camilo, 2026-12-24).
+## `actions_per_turn` of its kind (creatures 1, champions and commanders 2) [PLACEHOLDER], but never more than
+## `ranged_actions_per_turn` (1) for a unit whose attack is ranged (camilo, 2026-12-26).
+## - MOVE, ABILITY, a card and a shot cost one action each. The attack of a melee unit is free (camilo, 2026-12-24); a
+##   ranged unit pays for its attack even at arm's length without shots.
 ## - Each of MOVE, ATTACK and ABILITY at most once a turn; the commander plays
 ##   `commander_cards_per_turn` cards (1).
 ## - DEFEND needs an action left and ends the turn. END_TURN ends it without a bonus.
@@ -318,7 +320,8 @@ func check_action(action: CombatAction) -> StringName:
 
 ## Actions a unit gets on each of its turns.
 func get_actions_per_turn(stack: StackState) -> int:
-	return rules.actions_per_turn.get(stack.type.kind, 1)
+	var actions: int = rules.actions_per_turn.get(stack.type.kind, 1)
+	return mini(actions, rules.ranged_actions_per_turn) if stack.type.is_ranged() else actions
 
 
 ## Actions the active unit has left; 0 when nobody is active.
@@ -332,9 +335,9 @@ func get_actions_left() -> int:
 	return maxi(left, 0)
 
 
-## Actions this costs the unit now: nothing for END_TURN and for an attack that is not a shot, else 1.
+## Actions this costs the unit now: nothing for END_TURN and for the attack of a melee unit, else 1.
 func get_action_cost(stack: StackState, kind: StringName) -> int:
-	if kind == CombatAction.END_TURN or (kind == CombatAction.ATTACK and not stack.can_shoot()):
+	if kind == CombatAction.END_TURN or (kind == CombatAction.ATTACK and not stack.type.is_ranged()):
 		return 0
 	return 1
 
@@ -354,7 +357,7 @@ func check_use_left(kind: StringName) -> StringName:
 ## True when the active unit can still make its free melee attack on somebody in reach.
 func has_free_attack() -> bool:
 	var stack := get_active_stack()
-	return stack != null and not stack.can_shoot() and not get_attack_targets(stack.unit_id).is_empty()
+	return stack != null and not stack.type.is_ranged() and not get_attack_targets(stack.unit_id).is_empty()
 
 
 ## Why this unit cannot do anything now (ERR_NONE = it is its turn), the first that applies: ERR_BATTLE_OVER;

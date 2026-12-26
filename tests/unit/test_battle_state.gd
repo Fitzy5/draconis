@@ -449,8 +449,16 @@ func test_a_shot_costs_an_action():
 	battle = _started(_config([_at(_stack(&"archer"), Vector2i(2, 0))], [_made(&"b", 80, ENEMY)]))
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(2, 2))).ok)
-	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "a champion has two actions")
-	assert_ne(battle.active_unit_id, 2)
+	assert_ne(battle.active_unit_id, 2, "a ranged hero has one action too")
+
+
+func test_a_ranged_unit_without_shots_gets_no_free_attack():
+	var battle := _duel({"attack_range": 5, "shots": 9})
+	battle.stacks[2].shots_left = 0
+	battle.stacks[2].anchor = Vector2i(5, 5)
+	battle.stacks[3].anchor = Vector2i(8, 6)
+	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(7, 5))).ok)
+	assert_ne(battle.active_unit_id, 2, "it stands beside the enemy, and its turn is over")
 
 
 func test_waiting_keeps_what_was_already_done():

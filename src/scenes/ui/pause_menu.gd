@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Autoload "PauseMenu" (M7-T2; floating panels since M20-T2): Esc during a game (overworld, dungeon or battle) pauses the game and shows
-## Resume / Save / Load / Sound / Look / Quit to Main Menu. Save and Load open the slot list (save_load_menu.tscn),
-## Sound the volume panel (sound_panel.tscn), Look the sliders of the filter over the 3D view (look_panel.tscn).
+## Resume / Save / Load / Sound / Display / Look / Quit to Main Menu. Save and Load open the slot list (save_load_menu.tscn),
+## Sound the volume panel (sound_panel.tscn), Display fullscreen and resolution (display_panel.tscn), Look the sliders of the filter over the 3D view (look_panel.tscn).
 ## Saving is disabled during battles ([PLACEHOLDER] rule): the Save button is greyed out with a note.
 ## Esc or X goes back from the slot list or the volume panel, then closes the menu (Root is a PanelLayer). Scenes handle Esc first, so Esc that
 ## cancels something there (a path preview, a selected card) does not open the menu.
@@ -18,11 +18,13 @@ var pause_tree := true ## Pause the scene tree while open (tests turn it off).
 @onready var save_button: Button = %SaveButton
 @onready var load_button: Button = %LoadButton
 @onready var sound_button: Button = %SoundButton
+@onready var display_button: Button = %DisplayButton
 @onready var look_button: Button = %LookButton
 @onready var quit_button: Button = %QuitButton
 @onready var save_note: Label = %SaveNote
 @onready var slots: SaveLoadMenu = %SaveLoadMenu
 @onready var sound_panel: SoundPanel = %SoundPanel
+@onready var display_panel: DisplayPanel = %DisplayPanel
 @onready var look_panel: LookPanel = %LookPanel
 
 
@@ -34,6 +36,8 @@ func _ready() -> void:
 	load_button.pressed.connect(_show_slots.bind(SaveLoadMenu.Mode.LOAD))
 	sound_button.pressed.connect(_show_sound)
 	sound_panel.closed.connect(_show_buttons)
+	display_button.pressed.connect(_show_display)
+	display_panel.closed.connect(_show_buttons)
 	look_button.pressed.connect(_show_look)
 	look_panel.closed.connect(_show_buttons)
 	quit_button.pressed.connect(_quit)
@@ -90,6 +94,7 @@ func close() -> void:
 	buttons_panel.hide() # panels first: hiding Root with one showing would reorder its children mid-update
 	slots.hide()
 	sound_panel.hide()
+	display_panel.hide()
 	look_panel.hide()
 	root.hide()
 	Audio.set_music_ducked(&"pause", false)
@@ -128,6 +133,11 @@ func _show_slots(mode: SaveLoadMenu.Mode) -> void:
 func _show_sound() -> void:
 	buttons_panel.hide()
 	sound_panel.open_panel()
+
+
+func _show_display() -> void:
+	buttons_panel.hide()
+	display_panel.open_panel()
 
 
 func _show_look() -> void:

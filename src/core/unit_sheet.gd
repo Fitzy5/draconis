@@ -77,7 +77,7 @@ static func actions_line(battle: BattleState) -> String:
 		return ""
 	var left := battle.get_actions_left()
 	var count := "%d action%s" % [left, "" if left == 1 else "s"]
-	if stack.can_shoot() or battle.active_uses.has(CombatAction.ATTACK):
+	if stack.type.is_ranged() or battle.active_uses.has(CombatAction.ATTACK):
 		return count + " left"
 	return "Free attack left" if left == 0 else count + " + free attack"
 

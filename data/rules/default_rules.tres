@@ -14,6 +14,7 @@ actions_per_turn = Dictionary[StringName, int]({
 &"creature": 1,
 &"enemy_commander": 2
 })
+ranged_actions_per_turn = 1
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3

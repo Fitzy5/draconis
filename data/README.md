@@ -129,7 +129,7 @@ and that every starter card exists.
 ### Enemy commanders (M29-T1, ROADMAP 4k)
 
 A unit of kind `enemy_commander` leads an enemy army: put it in the `army` of a map object or a dungeon encounter with a
-count of 1. It has two actions a turn, casts one spell a turn and stays behind its army while that lives (`BattleAI`).
+count of 1. It has two actions a turn (one with a ranged attack), casts one spell a turn and stays behind its army while that lives (`BattleAI`).
 
 - `abilities` are its spells, 1 to 3. `uses_per_battle` is how often it casts each one. `per_creature` stays 0: the size is
   `amount + per_sp x mag`, without the `ability_sp_cap` of champions. `{amount}` in the description is filled in with that.
@@ -291,6 +291,7 @@ that added them:
 | M22-T3 | `hero_places_start` (1), `hero_place_levels` (3, 5: levels of the commander that bring one more), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
+| Ranged units | `ranged_actions_per_turn` (1): the most a unit with a ranged attack gets, whatever its kind; its attack costs an action |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |

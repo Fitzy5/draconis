@@ -197,7 +197,7 @@ Back in GameManager (finish_battle):
 
 Inside `BattleState` a turn is: `Timeline.next_unit` → `StatusEffects.on_owner_turn_start` (Defend and buffs count
 down) → the unit spends its actions (`RulesConfig.actions_per_turn`) in any order: `move`, a shot, `ability` and a card cost
-one, a melee `attack` none, each at most once. `defend`, `wait` and `end_turn` end the turn, and so does having nothing left to
+one, the `attack` of a melee unit none, each at most once. A ranged unit has only `ranged_actions_per_turn` (1). `defend`, `wait` and `end_turn` end the turn, and so does having nothing left to
 do. `check_use_left(kind)` says why something cannot be done any more. An attack reaches as many tiles as
 `StackState.get_reach()` says: the range stat, 1 for melee units and for shooters without shots. The
 commander gets a new hand at the start of each of its turns. The mana (`CommanderState.get_max_mana`) is for the whole battle.
