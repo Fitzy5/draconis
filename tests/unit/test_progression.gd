@@ -24,7 +24,14 @@ var _rules: RulesConfig
 
 func before_all() -> void:
 	_content = Content.load_default()
-	_rules = _content.rules
+	# Round numbers of its own, so that balancing the game does not touch the tests of the formulas.
+	_rules = _content.rules.duplicate()
+	_rules.xp_level_base = 100
+	_rules.spell_power_per_odd_level = 1
+	_rules.knowledge_per_even_level = 1
+	_rules.commander_hp_per_level = 20
+	_rules.offer_tier_step = 3
+	_content.rules = _rules
 
 
 func _rng(seed_value: int = SEED) -> Rng:
@@ -370,8 +377,9 @@ func test_every_card_has_its_rarity() -> void:
 
 
 func test_rules_hold_the_level_numbers_and_refuse_bad_ones() -> void:
-	assert_eq([_rules.xp_power_divisor, _rules.xp_level_base, _rules.spell_power_per_odd_level,
-		_rules.knowledge_per_even_level, _rules.offer_card_count, _rules.offer_tier_step], [10.0, 100, 1, 1, 3, 3])
+	var real := Content.load_default().rules
+	assert_eq([real.xp_power_divisor, real.xp_level_base, real.spell_power_per_odd_level,
+		real.knowledge_per_even_level, real.offer_card_count, real.offer_tier_step], [10.0, 700, 2, 2, 3, 2])
 	assert_eq(_rules.offer_rarity_weights, {COMMON: 60, UNCOMMON: 30, RARE: 10} as Dictionary[StringName, int])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["xp_power_divisor", "xp_level_base", "offer_card_count", "offer_tier_step", "offer_rarity_weights"]:

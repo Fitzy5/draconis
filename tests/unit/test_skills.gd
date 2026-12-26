@@ -60,17 +60,19 @@ func test_an_offer_holds_two_skills_of_started_trees_and_one_of_a_new_tree() -> 
 
 func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 	var game := _new_game()
-	for id: StringName in [&"first_in_line", &"sharp_edges", &"steady_voice"]:
+	for id: StringName in [&"first_in_line", &"sharp_edges", &"weak_spot", &"steady_voice", &"higher_walls"]:
 		game.commander.skills.learn(_skill(id))
 	game.army.find_stack(SWORDS).traits.assign([_content.unit_traits.get_by_id(&"mass")])
+	game.collection.add_card(&"battle_cry")
 	for with_mass: bool in [false, true]:
-		game.army.find_stack(SWORDS).xp = 4.0 if with_mass else 0.0
+		game.army.find_stack(SWORDS).xp = _content.rules.unit_battles_per_level if with_mass else 0.0
 		var seen: Array[StringName] = []
 		for seed_value in 60:
 			seen.append_array(HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills,
 				_rng(seed_value), _content.rules, game.army, game.collection))
-		assert_eq(seen.has(&"wide_swings"), with_mass, "it needs a unit that knows mass")
-		assert_true(seen.has(&"louder_drums"), "Embolden gets stronger")
+		assert_eq(seen.has(&"wide_swings"), with_mass, "it opens nothing new, and it needs a unit that knows mass")
+		assert_true(seen.has(&"louder_drums"), "Battle Cry gets stronger")
+		assert_true(seen.has(&"long_shadow"), "it opens hexes")
 		assert_false(seen.has(&"shared_bread"), "Soothe costs 1 already")
 
 
@@ -99,18 +101,20 @@ func test_trees_open_and_strengthen_their_cards() -> void:
 	assert_same(skills.improve_card(_card(&"mend"), rules), _card(&"mend"))
 	assert_true(skills.can_use(_card(&"soothe"), rules), "a starting card")
 	assert_false(skills.can_use(_card(&"mend"), rules))
+	var open := func(ids: Array) -> Array: return ids.map(func(id: StringName) -> bool: return skills.can_use(_card(id), rules))
 	skills.learn(_skill(&"heavy_air"))
-	assert_true(skills.can_use(_card(&"slow"), rules), "it came with a skill")
+	assert_true(skills.can_use(_card(&"slow"), rules))
 	for id: StringName in [&"steady_voice", &"louder_drums", &"shared_bread", &"one_banner", &"long_shadow", &"deeper_burn"]:
 		assert_true(skills.learn(_skill(id)))
-	assert_eq([&"mend", &"greater_mend", &"healing_rain"].map(func(id: StringName) -> bool:
-		return skills.can_use(_card(id), rules)), [true, true, false], "4 Light skills: tiers 1 and 2")
-	# 4 Light skills = +20%, 2 Dark ones = +10%, 1 Arcane one = +5%; Steady Voice and Long Shadow add 10%.
+	assert_eq(open.call([&"mend", &"greater_mend", &"healing_rain"]), [true, true, true], "One Banner opens tier 3")
+	assert_eq(open.call([&"weaken", &"cripple", &"ruin"]), [true, true, false], "Slow opens tier 2 of the hexes")
+	assert_eq(open.call([&"battle_cry", &"iron_hide", &"haste"]), [false, false, false], "the kinds of other trees")
+	# 4 Light skills = +40%, 2 Dark ones = +20%, 1 Arcane one = +10%, and what the skills say.
 	# Card -> [amount, per SP, turns (0 = the whole battle), cost]
 	var expected := {
-		&"battle_cry": [62, 0, 0, 1], &"iron_hide": [20, 0, 0, 1], &"war_song": [124, 0, 0, 3],
-		&"mend": [18, 6, 0, 1], &"greater_mend": [48, 18, 0, 2], &"healing_rain": [24, 10, 0, 3],
-		&"weaken": [-48, 0, 0, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
+		&"battle_cry": [48, 0, 0, 1], &"iron_hide": [18, 0, 0, 1], &"war_song": [96, 0, 0, 3],
+		&"mend": [24, 8, 0, 1], &"greater_mend": [64, 24, 0, 2], &"healing_rain": [32, 13, 0, 3],
+		&"weaken": [-56, 0, 0, 1], &"fire_bolt": [14, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
 	for id: StringName in expected:
 		var card := skills.improve_card(_card(id), rules)
@@ -143,9 +147,9 @@ func _battle(learned: Array[StringName], enemies := 1) -> BattleState:
 	return battle
 
 
-func test_a_combo_opens_with_three_skills_in_both_trees_and_gives_temporary_hp() -> void:
+func test_a_combo_opens_with_two_skills_in_both_trees_and_gives_temporary_hp() -> void:
 	var game := _new_game()
-	for id: StringName in [&"even_step", &"quick_feet", &"early_start", &"steady_voice", &"louder_drums"]:
+	for id: StringName in [&"even_step", &"quick_feet", &"steady_voice"]:
 		game.commander.skills.learn(_skill(id))
 	game.commander.pending_offers = [[&"higher_walls"] as Array[StringName]]
 	assert_true(game.choose_offer(&"higher_walls", _content))
@@ -188,8 +192,9 @@ func test_perks_change_the_numbers_of_an_attack() -> void:
 
 func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -> void:
 	var game := _new_game()
-	for id: StringName in [&"closed_ranks", &"even_step", &"louder_drums"]:
+	for id: StringName in [&"closed_ranks", &"even_step", &"louder_drums", &"first_in_line"]:
 		game.commander.skills.learn(_skill(id))
+	game.collection.add_card(&"battle_cry")
 	var swords := game.army.find_stack(SWORDS)
 	var config := BattleState.Setup.new()
 	config.commander = game.commander

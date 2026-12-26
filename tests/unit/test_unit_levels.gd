@@ -37,16 +37,16 @@ func test_battles_give_levels_and_recruits_take_them_away() -> void:
 	army.add_creatures(_type(&"swordsman"), 20, _rules)
 	var stack := army.find_stack(&"swordsman")
 	var levels: Array[int] = []
-	for battles: float in [0.0, 3.0, 4.0, 16.0, 35.0, 36.0, 500.0]:
+	for battles: float in [0.0, 8.0, 9.0, 27.0, 35.0, 36.0, 500.0]:
 		stack.xp = battles
 		levels.append(stack.get_level(_rules))
-	assert_eq(levels, [1, 1, 2, 5, 9, 10, 10] as Array[int])
+	assert_eq(levels, [1, 1, 2, 4, 4, 5, 5] as Array[int])
 	stack.xp = 36.0
-	for id: StringName in [&"quick", &"fire_edge", &"tough_hide", &"tough_hide", &"hard_strikes", &"quick", &"regrowth", &"fire_edge", &"mass"]:
+	for id: StringName in [&"fire_edge", &"quick", &"fire_edge", &"mass"]:
 		stack.traits.append(_trait(id))
 	assert_eq(stack.get_shape(_rules), Ids.SHAPE_MASS)
 	army.add_creatures(_type(&"swordsman"), 10, _rules)
-	assert_eq([stack.xp, stack.get_level(_rules), stack.get_shape(_rules)], [24.0, 7, &""])
+	assert_eq([stack.xp, stack.get_level(_rules), stack.get_shape(_rules)], [24.0, 3, &""])
 	assert_almost_eq(stack.get_element_share(_rules), 0.25, 0.0001, "the second tier sleeps with its level")
 	stack.xp = 36.0
 	assert_eq([stack.get_shape(_rules), stack.has_open_trait(_rules)], [Ids.SHAPE_MASS, false], "won back, nothing to pick again")
@@ -63,7 +63,7 @@ func test_every_level_up_offers_three_traits_and_the_last_one_only_the_rarest() 
 		UnitTraits.roll_offer(bow, _content.unit_traits, [], rng, _rules)
 		var ids := bow.trait_offer.map(func(unit_trait: UnitTraitData) -> StringName: return unit_trait.id)
 		assert_eq(ids.size(), 3)
-		if bow.traits.size() == 8:
+		if bow.traits.size() == _rules.unit_max_level - 2:
 			assert_true(ids.has(&"mass") and ids.has(&"concentrated"), "%s" % [ids])
 			assert_true(bow.trait_offer.all(func(unit_trait: UnitTraitData) -> bool:
 				return unit_trait.rarity == Ids.RARITY_LEGENDARY))
@@ -83,14 +83,17 @@ func test_every_level_up_offers_three_traits_and_the_last_one_only_the_rarest() 
 
 func test_traits_change_the_battle_copy_and_a_free_mage_tower_brings_its_element() -> void:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 5)
+	var rules: RulesConfig = _rules.duplicate() # levels enough for all these traits at once
+	rules.unit_max_level = 10
+	rules.unit_battles_per_level = 4.0
 	var source := _stack(&"swordsman", 10, 36.0)
-	var plain := BaseStats.make_unit(source, game.commander, _rules)
+	var plain := BaseStats.make_unit(source, game.commander, rules)
 	for id: StringName in [&"tough_hide", &"tough_hide", &"fire_resistance", &"quick", &"hard_strikes", &"strike_back", &"fire_edge"]:
 		source.traits.append(_trait(id))
-	var unit := BaseStats.make_unit(source, game.commander, _rules)
+	var unit := BaseStats.make_unit(source, game.commander, rules)
 	assert_eq([unit.type.hp, unit.type.ini], [roundi(plain.type.hp * 1.1), plain.type.ini + 1])
 	assert_eq([unit.get_resistance(Ids.DAMAGE_FIRE), plain.get_resistance(Ids.DAMAGE_FIRE)], [10, 0])
-	assert_eq([unit.get_element(_rules), unit.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.DAMAGE_FIRE, 25])
+	assert_eq([unit.get_element(rules), unit.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.DAMAGE_FIRE, 25])
 	assert_almost_eq(unit.get_damage_multiplier(), 1.1, 0.0001)
 	assert_gt(PowerRating.stack_power(unit, _rules), PowerRating.stack_power(plain, _rules) * 1.1)
 
@@ -106,7 +109,7 @@ func test_traits_change_the_battle_copy_and_a_free_mage_tower_brings_its_element
 		for i in 400:
 			var stack := _stack(&"swordsman", 10, 32.0)
 			stack.traits.assign([_trait(&"quick"), _trait(&"quick"), _trait(&"quick"), _trait(&"long_legs"), _trait(&"long_legs"), _trait(&"strike_back"), _trait(&"strike_back")])
-			UnitTraits.roll_offer(stack, _content.unit_traits, taught, game.rng, _rules)
+			UnitTraits.roll_offer(stack, _content.unit_traits, taught, game.rng, rules)
 			seen[is_free] += int(stack.trait_offer.has(_trait(&"fire_edge")))
 	assert_gt(seen[true], roundi(seen[false] * 1.3), "%s" % [seen])
 

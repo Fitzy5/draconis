@@ -125,7 +125,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		assert_true(game.buy_army_gear(&"marching_boots", buyer, _content).ok)
 	world.add_resource(Ids.RESOURCE_GOLD, -150)
 	# Unit levels: XP that is not whole, traits picked and one more on offer.
-	game.army.find_stack(&"swordsman").xp = 17.375
+	game.army.find_stack(&"swordsman").xp = 27.375
 	for i in 2:
 		game.roll_trait_offers(_content)
 		var swords := game.army.find_stack(&"swordsman")
@@ -616,7 +616,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(_content.rules, game.commander)),
 		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
-	assert_eq(loaded.commander.current_hp, 330, "commander without hp: the level-3 maximum with the armor")
+	assert_eq(loaded.commander.current_hp, 370, "commander without hp: the level-3 maximum with the armor")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
 	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), fresh.overworld.get_resource(Ids.RESOURCE_GOLD),
