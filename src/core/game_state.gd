@@ -47,6 +47,7 @@ class Loot:
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
 	var gear_ids: Array[StringName] = [] ## Items found, already in commander.gear.
+	var hero_gear_ids: Array[StringName] = [] ## Equipment for heroes found, already in commander.hero_gear.
 	var passive_ids: Array[StringName] = [] ## Passives found, already in commander.passives.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
 	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
@@ -167,7 +168,7 @@ func leave_dungeon() -> bool:
 	return true
 
 
-## Takes the spell out of the chest of the dungeon the party is in, once, and clears the dungeon (4j.4). Null (nothing
+## Takes the ability card and a hero's equipment out of the chest of the dungeon the party is in, once, and clears the dungeon (4j.4). Null (nothing
 ## changes) when there is no chest here, it is empty, or a battle is pending.
 func open_chest(layout: DungeonData, content: Content) -> Loot:
 	if location != Location.DUNGEON or dungeon == null or layout == null or layout.id != dungeon.dungeon_id \
@@ -182,6 +183,7 @@ func open_chest(layout: DungeonData, content: Content) -> Loot:
 	var loot := Loot.new()
 	loot.from_chest = true
 	loot.add_card(card_id, collection)
+	EncounterRewards.give_hero_gear(content.rules.hero_gear_boss_tier, self, content, loot)
 	return loot
 
 
@@ -515,7 +517,9 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if victory:
 		loot.gold = victory_gold(result, content.rules, commander)
 		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules, commander)
-		_collect_victory(loot, content)
+		var is_boss := result.defeated_enemies.any(func(enemy: StackState) -> bool:
+			return enemy.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER)
+		_collect_victory(loot, is_boss, content)
 		_train_heroes(loot, result, content.rules)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
 			content.skills, army, collection)
@@ -565,18 +569,21 @@ func is_defeated() -> bool:
 
 ## Adds loot.gold, gives the reward of the fight (4d.5), and removes the beaten enemy group or encounter or marks the
 ## dungeon encounter. The red castle stays on the map and the game is won; a dungeon boss gives its own rewards.
-func _collect_victory(loot: Loot, content: Content) -> void:
+func _collect_victory(loot: Loot, is_boss: bool, content: Content) -> void:
 	progress.battles_won += 1
 	progress.paid_days_left = content.rules.income_days_per_victory
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
-		_collect_overworld_victory(pending_encounter["id"], loot, content)
+		_collect_overworld_victory(pending_encounter["id"], is_boss, loot, content)
 	else:
+		var is_dungeon_boss: bool = dungeon.boss.get("id") == StringName(pending_encounter["id"])
 		_collect_dungeon_victory(StringName(pending_encounter["id"]), loot, content)
+		EncounterRewards.roll_hero_gear(content.rules.hero_gear_dungeon_tier, is_boss or is_dungeon_boss, self, content, loot)
 
 
-func _collect_overworld_victory(object_id: int, loot: Loot, content: Content) -> void:
+func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, content: Content) -> void:
 	var entry: Dictionary = overworld.objects[object_id]
+	var tier: int = entry.get("reward_tier", EncounterRewards.DEFAULT_TIER)
 	match entry["type"]:
 		Ids.OBJECT_RED_CASTLE:
 			progress.won = true
@@ -584,11 +591,13 @@ func _collect_overworld_victory(object_id: int, loot: Loot, content: Content) ->
 		Ids.OBJECT_ENCOUNTER:
 			var encounter := get_encounter(object_id, content)
 			loot.encounter_id = encounter.id
-			EncounterRewards.give(encounter.stars, self, content, loot)
+			tier = encounter.stars
+			EncounterRewards.give(tier, self, content, loot)
 			_join_from(encounter, loot, content)
 			overworld.free_settlements(encounter.id)
 		_:
-			EncounterRewards.give(entry.get("reward_tier", EncounterRewards.DEFAULT_TIER), self, content, loot)
+			EncounterRewards.give(tier, self, content, loot)
+	EncounterRewards.roll_hero_gear(tier, is_boss, self, content, loot)
 	overworld.remove_object(object_id)
 
 
@@ -625,7 +634,7 @@ func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
 		loot.faction = encounter.faction
 
 
-## Dungeons give spells and nothing else: a rolled one for each fight, and the boss, who clears the dungeon, its own.
+## Dungeons give ability cards, and equipment for heroes (roll_hero_gear): a rolled card for each fight, and the boss, who clears the dungeon, its own.
 ## Where there is a chest it holds that spell and clears the dungeon, and the boss is a fight like the others.
 func _collect_dungeon_victory(encounter_id: StringName, loot: Loot, content: Content) -> void:
 	dungeon.mark_encounter_defeated(encounter_id)

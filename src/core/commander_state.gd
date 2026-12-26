@@ -18,6 +18,7 @@ var pending_offers: Array[Array] = []
 var gear := GearState.new() ## Items found and worn (4c.5.4). They count in every getter below, never in the fields.
 var passives := PassiveState.new() ## Permanent passives found (4d.6).
 var upgrades := UpgradeState.new() ## Upgrades of the army's units, paid for at the base (4g).
+var hero_gear := HeroGearState.new() ## Equipment for the heroes, found and worn.
 var hero_ranks := HeroRanks.new() ## XP and rank of each champion in its class.
 var skills := SkillState.new() ## Abilities learned from the hidden skill tree (4e).
 
@@ -119,6 +120,23 @@ func unequip_gear(slot: StringName, rules: RulesConfig) -> bool:
 	if not gear.unequip(slot):
 		return false
 	current_hp = mini(current_hp, get_max_hp(rules))
+	return true
+
+
+## A hero of the army puts on an item from the bag (HeroGearState.equip). HP gear raises only the maximum, and the hero's HP
+## never stays above it. False when it cannot wear the item.
+func equip_hero_gear(item_id: StringName, hero: StackState) -> bool:
+	if not hero_gear.equip(item_id, hero.type):
+		return false
+	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
+	return true
+
+
+## Takes off the item in a slot of a hero, with the same HP rule. False when the slot is empty.
+func unequip_hero_gear(slot: StringName, hero: StackState) -> bool:
+	if not hero_gear.unequip(hero.type.id, slot):
+		return false
+	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
 	return true
 
 

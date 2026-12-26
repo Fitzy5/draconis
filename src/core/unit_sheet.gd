@@ -174,22 +174,15 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
 	if stack.temp_hp > 0:
 		result.append(_row("Temporary HP", str(stack.temp_hp)))
-	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
-	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
-	var element := stack.get_element(battle.rules)
-	if element != &"":
-		damage += " +%d%% %s" % [roundi(stack.get_element_share(battle.rules) * 100.0), element]
-	if type.kind == Ids.UNIT_KIND_CREATURE:
-		damage += " each"
-	result.append(_row("Damage", damage))
-	if stack.get_shape(battle.rules) != &"":
-		result.append(_row("Attack shape", stack.get_shape(battle.rules)))
+	if stack.can_attack():
+		result.append_array(_attack_rows(battle, stack))
 	if type.kind == Ids.UNIT_KIND_CREATURE and stack.side == Ids.SIDE_HERO and stack.faction == &"":
 		result.append(_row("Unit level", str(stack.get_level(battle.rules))))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
 	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
-	result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
-		else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
+	if stack.can_attack():
+		result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
+			else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 	if type.is_ranged():
 		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
@@ -201,7 +194,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Ability power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
-	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
+	if stack.can_attack():
+		result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	var names: PackedStringArray = []
 	for trait_id: StringName in type.traits:
 		names.append(String(trait_id).capitalize())
@@ -222,6 +216,23 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	for ability: AbilityData in type.abilities:
 		result.append(_row(ability.display_name, "%d mana" % ability.mana_cost if battle.pays_mana(stack)
 			else "%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
+	return result
+
+
+## Its attack stat, damage and attack shape.
+static func _attack_rows(battle: BattleState, stack: StackState) -> Array[Row]:
+	var result: Array[Row] = []
+	var type := stack.type
+	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
+	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
+	var element := stack.get_element(battle.rules)
+	if element != &"":
+		damage += " +%d%% %s" % [roundi(stack.get_element_share(battle.rules) * 100.0), element]
+	if type.kind == Ids.UNIT_KIND_CREATURE:
+		damage += " each"
+	result.append(_row("Damage", damage))
+	if stack.get_shape(battle.rules) != &"":
+		result.append(_row("Attack shape", stack.get_shape(battle.rules)))
 	return result
 
 

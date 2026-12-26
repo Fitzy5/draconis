@@ -56,7 +56,7 @@ func unequip(slot: StringName) -> bool:
 	return equipped.erase(slot)
 
 
-## Sum of what the worn weapon, armor and relic add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
+## Sum of what the worn armor and relic add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
 func get_commander_bonus(stat: StringName) -> int:
 	return _sum(stat, false)
 

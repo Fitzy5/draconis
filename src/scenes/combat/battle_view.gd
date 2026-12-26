@@ -369,7 +369,7 @@ func _on_result_read() -> void:
 func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
 	shot_label.hide()
-	if unit == null or unit_id == BattleGridView.NO_UNIT:
+	if unit == null or unit_id == BattleGridView.NO_UNIT or not unit.can_attack():
 		return
 	var distance := state.get_distance(unit, state.stacks[unit_id])
 	var in_range := Damage.can_attack_at(unit, distance)

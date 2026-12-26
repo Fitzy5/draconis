@@ -33,7 +33,7 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 	content = new_content
 	refresh()
 	open_panel()
-	if not loot.gear_ids.is_empty() or not loot.passive_ids.is_empty() or loot.champion_id != &"" or loot.faction != &"":
+	if not loot.gear_ids.is_empty() or not loot.hero_gear_ids.is_empty() or not loot.passive_ids.is_empty() or loot.champion_id != &"" or loot.faction != &"":
 		Audio.play(&"gear_found")
 	elif not loot.card_ids.is_empty():
 		Audio.play(&"card_gained")
@@ -72,6 +72,10 @@ func refresh() -> void:
 		_add_card(card_id)
 	for gear_id in loot.gear_ids:
 		_add_gear(content.gear.get_by_id(gear_id) as GearData)
+	for gear_id in loot.hero_gear_ids:
+		var item := content.hero_gear.get_by_id(gear_id) as HeroGearData
+		_add_row(load(InventoryScreen.SLOT_ICONS[item.slot]) as Texture2D, item.display_name, "%s: %s. Give it to them in the inventory." % [
+			InventoryScreen.describe_hero_slot(item), InventoryScreen.describe_hero_gear(item, content.rules)])
 	for passive_id in loot.passive_ids:
 		var passive := content.passives.get_by_id(passive_id) as PassiveData
 		_add_row(PASSIVE_ICON, passive.display_name, "Permanent: %s" % passive.description)

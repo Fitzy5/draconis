@@ -80,10 +80,14 @@ reward_gear_tier_weights = Dictionary[int, Dictionary]({
 })
 tough_reward_tier = 3
 first_tough_passive = &"war_band"
+hero_gear_chance = 0.14
+hero_gear_dungeon_tier = 2
+hero_gear_boss_tier = 3
 starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
+power_commander_offense = 7.2
 power_min_through = 0.1
 power_ini_divisor = 10.0
 power_ranged_factor = 1.4

@@ -51,15 +51,16 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	hp_bar.max_value = type.hp
 	hp_bar.value = stack.top_hp
 	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
-	var lines: PackedStringArray = [
-		"ATK %d" % stack.get_stat(Ids.STAT_ATK),
-		"DMG %d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type],
-		"INI %d   Speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)],
-	]
-	for part: StringName in [stack.get_element(state.rules), stack.get_shape(state.rules)]:
-		if part != &"":
-			lines[1] += ", %s" % part
-	lines.append("Range %s" % ("any" if stack.get_reach() == StackState.ANY_RANGE else str(stack.get_reach())))
+	var lines: PackedStringArray = []
+	if stack.can_attack():
+		lines.append("ATK %d" % stack.get_stat(Ids.STAT_ATK))
+		lines.append("DMG %d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type])
+		for part: StringName in [stack.get_element(state.rules), stack.get_shape(state.rules)]:
+			if part != &"":
+				lines[1] += ", %s" % part
+	lines.append("INI %d   Speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)])
+	if stack.can_attack():
+		lines.append("Range %s" % ("any" if stack.get_reach() == StackState.ANY_RANGE else str(stack.get_reach())))
 	if type.is_ranged():
 		lines[-1] += "   %d shots" % stack.shots_left
 	if commander:

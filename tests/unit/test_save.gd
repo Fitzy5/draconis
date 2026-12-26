@@ -109,9 +109,9 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.pending_offers = [[&"mend", &"haste", &"sunder"] as Array[StringName],
 		[&"dread", &"mend", &"slow"] as Array[StringName]]
 	# Gear and progress on the road (M15-T1): three items found, one worn; the other dungeon cleared, the game won.
-	for item_id: StringName in [&"old_tome", &"iron_sword", &"banner_of_war"]:
+	for item_id: StringName in [&"old_tome", &"chain_mail", &"banner_of_war"]:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.equipped[Ids.GEAR_WEAPON] = game.commander.gear.find_item(&"iron_sword")
+	game.commander.gear.equipped[Ids.GEAR_ARMOR] = game.commander.gear.find_item(&"chain_mail")
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
 	# Upgrades (M25-T1): one unit with both paths, one the army does not have; one paid day left.
 	var weapons := _content.upgrades.get_by_id(&"weapons") as UpgradePathData
@@ -462,7 +462,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Army": ["stacks", "champions"],
 		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
-			"upgrades", "passives", "skills", "hero_ranks"],
+			"upgrades", "passives", "skills", "hero_ranks", "hero_gear"],
 		"HeroRanks": ["xp"],
 		"GearState": ["owned", "equipped"],
 		"UpgradeState": ["levels"],
@@ -607,7 +607,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(_content.rules, game.commander)),
 		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
-	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")
+	assert_eq(loaded.commander.current_hp, 330, "commander without hp: the level-3 maximum with the armor")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
 	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), fresh.overworld.get_resource(Ids.RESOURCE_GOLD),

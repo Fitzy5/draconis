@@ -143,13 +143,13 @@ func test_empty_pools_fall_back() -> void:
 
 	# No passive left: equipment, one of each, a tier 1 fight taking tier 3 only when tiers 1 and 2 are empty.
 	var tiers: Array[int] = []
-	for i in 12:
+	for i in 9:
 		var loot := GameState.Loot.new()
 		EncounterRewards._give_passive([], 1, game, _content, loot)
 		assert_eq([loot.passive_ids.size(), loot.gear_ids.size(), loot.card_ids.size()], [0, 1, 0])
 		tiers.append((_content.gear.get_by_id(loot.gear_ids[0]) as GearData).tier)
-	assert_eq(game.commander.gear.owned.size(), 12, "all of the commander's items")
-	assert_eq([tiers.count(3), tiers.find(3)], [4, 8], "the higher tier comes last")
+	assert_eq(game.commander.gear.owned.size(), 9, "all of the commander's items")
+	assert_eq([tiers.count(3), tiers.find(3)], [3, 6], "the higher tier comes last")
 
 	# No equipment left either: a card.
 	var last := GameState.Loot.new()

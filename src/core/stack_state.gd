@@ -246,6 +246,11 @@ func get_shape(rules: RulesConfig) -> StringName:
 	return &""
 
 
+## False for the player's commander: it plays cards, moves and can be hit, but never attacks or strikes back.
+func can_attack() -> bool:
+	return type.kind != Ids.UNIT_KIND_COMMANDER
+
+
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
 ## the special trait long_shot.
 func get_reach() -> int:
