@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"red_thread"
+display_name = "Red Thread"
+icon = &"star"
+tier = 3
+worn_by = Array[StringName]([&"commander", &"champion"])
+perks = Dictionary[StringName, int]({
+&"mana_per_kill": 1
+})

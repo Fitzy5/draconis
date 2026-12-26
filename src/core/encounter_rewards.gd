@@ -6,7 +6,7 @@ extends RefCounted
 ##   equipment for Jan, a hero or the soldiers, or extra XP for Jan, by reward_kind_weights of the fight's tier.
 ##   An enemy commander always has equipment, of reward_boss_tier. A boss whose data names a card has that card.
 ##   GameState.choose_loot gives what the player picked: give_offer.
-## The chest of a dungeon is not a fight: it gives equipment for a hero at once (give_hero_gear).
+## The chest of a dungeon is not a fight: it gives equipment at once (give_gear).
 
 const DEFAULT_TIER := 1 ## Of a guard whose data names no `reward_tier`.
 const MAX_TIER := EncounterData.MAX_STARS ## An encounter's stars are its tier.
@@ -56,46 +56,25 @@ static func give_offer(game: GameState, content: Content, loot: GameState.Loot) 
 
 
 ## Picks any piece of equipment the player can still get (ItemPool), without giving it. The tier is rolled by
-## reward_gear_tier_weights; soldiers have items of every tier, so there is always one.
-static func pick_gear(tier: int, game: GameState, content: Content) -> Resource:
+## reward_gear_tier_weights; common items never run out, so there is always one.
+static func pick_gear(tier: int, game: GameState, content: Content) -> GearData:
 	return _roll_tier(ItemPool.get_left(GearData.MAX_TIER, game, content), tier, game, content)
 
 
-## Equipment for a hero, given at once. Nothing when all of it is found.
-static func give_hero_gear(tier: int, game: GameState, content: Content, loot: GameState.Loot) -> void:
-	var item := _roll_tier(_hero_gear_left(game, content), tier, game, content)
-	if item != null:
-		give_gear(item, game, loot)
-
-
-## Puts a picked piece of equipment where it belongs, and names it in `loot`.
-static func give_gear(item: Resource, game: GameState, loot: GameState.Loot) -> void:
-	ItemPool.give(item, game)
-	if item is GearData:
-		loot.gear_ids.append(item.id)
-	elif item is HeroGearData:
-		loot.hero_gear_ids.append(item.id)
-	elif item is ArmyGearData:
-		loot.army_gear_ids.append(item.id)
-
-
-## The items for heroes that the player does not own yet: those a hero of the army can wear, or all when there are none.
-static func _hero_gear_left(game: GameState, content: Content) -> Array:
-	var useful := ItemPool.get_left(GearData.MAX_TIER, game, content).filter(func(item: Resource) -> bool:
-		return item is HeroGearData)
-	if not useful.is_empty():
-		return useful
-	return content.hero_gear.get_all().filter(func(item: HeroGearData) -> bool: return not ItemPool.is_owned(item, game))
+## Puts a picked piece of equipment in the bag, and names it in `loot`.
+static func give_gear(item: GearData, game: GameState, loot: GameState.Loot) -> void:
+	game.army.add_gear(item)
+	loot.gear_ids.append(item.id)
 
 
 ## One item of `pool` of a tier rolled by reward_gear_tier_weights. When that tier has none: the lower tiers, nearest
 ## first, then the higher ones. Null when the pool is empty.
-static func _roll_tier(pool: Array, tier: int, game: GameState, content: Content) -> Resource:
+static func _roll_tier(pool: Array[GearData], tier: int, game: GameState, content: Content) -> GearData:
 	if pool.is_empty():
 		return null
 	var rolled: int = _pick_weighted(content.rules.reward_gear_tier_weights[tier], game.rng)
 	for gear_tier: int in range(rolled, 0, -1) + range(rolled + 1, GearData.MAX_TIER + 1):
-		var of_tier := pool.filter(func(item: Resource) -> bool: return item.tier == gear_tier)
+		var of_tier := pool.filter(func(item: GearData) -> bool: return item.tier == gear_tier)
 		if not of_tier.is_empty():
 			return of_tier[game.rng.roll(0, of_tier.size() - 1)]
 	return null

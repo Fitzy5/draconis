@@ -8,6 +8,7 @@ id = &"old_tome"
 display_name = "Old Tome"
 icon = &"relic"
 tier = 1
+worn_by = Array[StringName]([&"commander", &"champion"])
 bonuses = Dictionary[StringName, int]({
-&"spell_power": 1
+&"mag": 20
 })

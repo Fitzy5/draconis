@@ -553,7 +553,7 @@ func _shop(at_base: bool, counted: bool = true) -> void:
 		if not at_base or gear["worth"] >= recruits["worth"]:
 			done = _game.buy_item(gear["item"], _content)
 			if done.ok:
-				_game.army.equip_gear(gear["type"], ItemPool.find(gear["item"], _content) as ArmyGearData, _content.rules)
+				_game.equip_item(gear["type"], _content.gear.get_by_id(gear["item"]) as GearData, _content.rules)
 		else:
 			record = "spent_recruits"
 			done = _game.recruiting.buy(recruits["type"], recruits["amount"], _game.army, _world, _content.units, _content.rules)
@@ -581,8 +581,8 @@ func _improve_town() -> void:
 				_run["spent_cards"] += price
 	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 	for item_id: StringName in _game.settlement.stock.duplicate():
-		var item := ItemPool.find(item_id, _content)
-		if not item is ArmyGearData and _world.get_resource(Ids.RESOURCE_GOLD) >= LUXURY_RATIO * ItemPool.price(item, _content.rules):
+		var item := _content.gear.get_by_id(item_id) as GearData
+		if _world.get_resource(Ids.RESOURCE_GOLD) >= LUXURY_RATIO * ItemPool.price(item, _content.rules):
 			_game.buy_item(item_id, _content)
 	_run["spent_gear"] += gold - _world.get_resource(Ids.RESOURCE_GOLD)
 	_wear_best_gear()
@@ -610,23 +610,30 @@ func _best_gear(gold: int, before: float) -> Dictionary:
 	var best := {"type": &"", "item": &"", "worth": 0.0}
 	for stack in _game.army.stacks:
 		for item_id in _game.settlement.stock:
-			var item := _content.army_gear.get_by_id(item_id) as ArmyGearData
-			if item == null or item.price > gold or not _game.army.can_wear(stack, item, _content.rules):
+			var item := _content.gear.get_by_id(item_id) as GearData
+			if item == null or ItemPool.price(item, _content.rules) > gold or not _game.can_wear(stack.type.id, item, _content.rules):
 				continue
 			var worn := stack.gear.duplicate()
 			stack.gear.append(item)
-			var worth := (_units_power(_game.army, false) - before) / item.price
+			var worth := (_units_power(_game.army, false) - before) / ItemPool.price(item, _content.rules)
 			stack.gear = worn
 			if worth > best["worth"]:
 				best = {"type": stack.type.id, "item": item.id, "worth": worth}
 	return best
 
 
-## Equipment of stacks that fell goes to the strongest ones with room for it.
+## Puts everything from the bag on somebody, the best items first: Ability Power and special pieces on the commander, the rest
+## on the strongest stacks, then on the heroes.
 func _wear_bag() -> void:
-	for item: ArmyGearData in _game.army.gear_bag.keys():
-		for stack in _strongest(_game.army.stacks, _game.army.stacks.size(), false):
-			if _game.army.equip_gear(stack.type.id, item, _content.rules):
+	var items := _game.army.gear_bag.keys()
+	items.sort_custom(func(a: GearData, b: GearData) -> bool: return a.tier > b.tier)
+	var commander: Array[StringName] = [_game.commander.type.id]
+	var others: Array[StringName] = []
+	for unit in _strongest(_game.army.stacks, _game.army.stacks.size(), false) + _game.army.champions:
+		others.append(unit.type.id)
+	for item: GearData in items:
+		for wearer in commander + others if item.is_unique() else others + commander:
+			if not _game.equip_item(wearer, item, _content.rules) and not _game.army.gear_bag.has(item):
 				break
 
 
@@ -686,23 +693,12 @@ func _enemy_power(ids: Array[StringName]) -> float:
 # --- Gear and spells ---------------------------------------------------------------------------
 
 func _wear_best_gear() -> void:
-	var commander := _game.commander
-	var hp := commander.current_hp
-	commander.gear.equipped.clear()
-	var by_tier := func(a: Resource, b: Resource) -> bool: return a.get("tier") > b.get("tier")
-	var own := commander.gear.owned.duplicate()
-	own.sort_custom(by_tier)
-	for item: GearData in own:
-		commander.equip_gear(item.id, _content.rules)
-	commander.current_hp = mini(hp, commander.get_max_hp(_content.rules))
-	for item_id: StringName in commander.hero_gear.wearers.keys():
-		commander.hero_gear.unequip(item_id)
-	var bag := commander.hero_gear.get_bag()
-	bag.sort_custom(by_tier)
-	for item in bag:
-		for hero in _game.army.champions:
-			if commander.equip_hero_gear(item.id, hero, _content.rules):
-				break
+	var hp := _game.commander.current_hp
+	for wearer: StringName in _game.commander.gear.worn.keys():
+		for item in _game.get_worn(wearer):
+			_game.unequip_item(wearer, item, _content.rules)
+	_wear_bag()
+	_game.commander.current_hp = mini(hp, _game.commander.get_max_hp(_content.rules))
 
 
 ## Picks the level-up offers.

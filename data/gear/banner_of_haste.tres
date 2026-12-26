@@ -7,8 +7,9 @@ script = ExtResource("1_gear")
 id = &"banner_of_haste"
 display_name = "Banner of Haste"
 icon = &"banner"
-is_for_army = true
 tier = 1
+worn_by = Array[StringName]([&"commander"])
+is_for_army = true
 bonuses = Dictionary[StringName, int]({
-&"ini": 1
+&"ini": 10
 })

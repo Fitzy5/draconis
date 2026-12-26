@@ -11,7 +11,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `classes/` | hero class | `HeroClassData` |
 | `cards/` | card type | `CardData` |
 | `abilities/` | unit ability | `AbilityData` |
-| `gear/` | gear item | `GearData` |
+| `gear/` | piece of equipment | `GearData` |
 | `encounters/` | encounter on the road | `EncounterData` |
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
@@ -304,42 +304,23 @@ that added them:
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
 | M22-T2 | The find of a won fight by tier (4d.5), taken or left for gold: `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `xp`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `reward_xp_share` (0.5: extra XP as a share of the fight's), `reward_dungeon_tier` (2), `reward_boss_tier` (3: equipment of enemy commanders and chests). Cards are rolled by `offer_rarity_weights` |
 
-## Hero equipment: `HeroGearData` (`data/hero_gear/*.tres`)
+## Equipment: `GearData` (`data/gear/*.tres`)
 
-What the heroes of the army wear, `equipment_slots` (3) each. Any item fits any slot. Each item exists once per game. All names and numbers are [PLACEHOLDER].
+All equipment, for the commander, the heroes and creature stacks. The commander and each hero wear `equipment_slots` (3); a stack gets
+a slot at each of `army_gear_levels` (1, 5, 10). Any item fits any slot, but nobody wears the same one twice. Found in fights and chests, and sold in the shop.
+All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
 | `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
-| `tier` | int | rolled like the commander's gear (`reward_gear_tier_weights`) | 1 to 3 |
-| `hero_classes` | Array[HeroClassData] | who can wear it | empty = every hero |
-| `bonuses` | Dictionary[StringName, int] | `hp`, `atk`, `resist`, `ini`, `mov`, `mag` -> flat bonus | each above 0 |
-| `element` | StringName | the element of the wearer's attack; of two such items the one found last counts | listed |
-| `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `InventoryScreen.PERK_TEXTS` | each above 0 |
-| `class_power_discount` | int | the powers of its class cost this much less mana | 0 or more |
-
-It is found after fights (`reward_kind_weights`) and in every chest.
-
-## Gear: `GearData` (`data/gear/*.tres`)
-
-The commander's items (ROADMAP 4c.5.4). The commander wears `equipment_slots` (3); any item fits any slot. All names and numbers are [PLACEHOLDER].
-
-| Field | Type | Meaning | Rule |
-|---|---|---|---|
-| `id` | StringName | unique id, file name | not empty |
-| `display_name` | String | shown in the UI | not empty |
-| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
-| `is_for_army` | bool | a banner: the bonus goes to the army, not to the commander | |
-| `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
-| `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
-
-Items for the commander change: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
-one of `atk`, `resist`, `ini`, `mov` on every stack of the army. `knowledge` (mana at the start of a
-battle, and the most that can be saved up) is legal but no item uses it yet.
-
-Ids: `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
-`banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
+| `tier` | int | which fights give it (`reward_gear_tier_weights`), its price, and the town level that sells it | 1 to 3 |
+| `worn_by` | Array[StringName] | the kinds of unit that can wear it: `commander`, `champion`, `creature`. Such a special piece exists once per game | empty = anyone |
+| `bonuses` | Dictionary[StringName, int] | `atk`, `hp`, `mag` (Ability Power), `ini`: percent of the wearer's own stat, all items added up, at least 1. `resist` (physical), `mov`: points | each above 0 |
+| `is_for_army` | bool | a banner: its one bonus (`atk`, `resist`, `ini` or `mov`) goes to every stack and hero, not to the commander | `worn_by` only the commander |
+| `element` | StringName | the element of the wearer's attack; of two such items the one put on last counts | not for creatures, whose elements are traits |
+| `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `UnitSheet.PERK_TEXTS` | each above 0 |
+| `class_power_discount` | int | the powers of a hero's class cost this much less mana | 0 or more |
 
 ## Buildings: `BuildingData` (`data/buildings/*.tres`)
 
@@ -357,23 +338,8 @@ other building only sells ability cards.
 | `trees` | Array[StringName] | sells the obtainable cards of these trees, up to the tier of its level | in `SkillData.TREES` |
 
 In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day), `town_unit_tiers` (1, 3, 5: the highest
-tier for sale). `card_prices` (80, 200, 450) and `item_prices` (300, 700, 1500, for Jan and heroes) go by tier. The shop has
+tier for sale). `card_prices` (80, 200, 450) and `item_prices` (250, 600, 1300) go by tier. The shop has
 `shop_size` (5) items of tiers up to the level of the town, new ones every `shop_days` (3) days.
-
-## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
-
-Equipment for creature stacks, sold in the shop. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
-traits. All names and numbers are [PLACEHOLDER].
-
-| Field | Type | Meaning | Rule |
-|---|---|---|---|
-| `id`, `display_name` | | unique id (file name), name in the UI | not empty |
-| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
-| `tier` | int | the town level at which the shop sells it | 1 to 3 |
-| `price` | int | gold | above 0 |
-| `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
-
-In the rules: `army_gear_levels` (1, 5, 10), the levels at which a stack gets another slot.
 
 Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
 

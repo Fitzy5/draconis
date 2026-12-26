@@ -23,7 +23,7 @@ var start_count: int = 0 ## Count at the start of this battle; healing never goe
 var xp: float = 0.0 ## Won battles of a creature stack, the average over its creatures: recruits bring it down (Army).
 var traits: Array[UnitTraitData] = [] ## The trait picked at each level-up, in order (UnitTraits). See get_active_traits().
 var trait_offer: Array[UnitTraitData] = [] ## What is on offer for the next pick. Between battles only.
-var gear: Array[ArmyGearData] = [] ## What a creature stack wears, no item twice. See get_active_gear(). Change it through Army.
+var gear: Array[GearData] = [] ## What a creature stack wears, no item twice. See get_active_gear(). Change it through GameState.equip_item. Heroes: GearState.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -225,7 +225,7 @@ func get_gear_places(rules: RulesConfig) -> int:
 
 
 ## The equipment that counts now. When recruits cost the stack a level, what it put on last waits until it has its place back.
-func get_active_gear(rules: RulesConfig) -> Array[ArmyGearData]:
+func get_active_gear(rules: RulesConfig) -> Array[GearData]:
 	return gear.slice(0, get_gear_places(rules))
 
 
