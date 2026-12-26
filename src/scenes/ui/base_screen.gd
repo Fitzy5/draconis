@@ -278,7 +278,7 @@ func _refresh_cards() -> void:
 		face.add_note("Tier", "Tier %d%s" % [card.tier, " · %d owned" % owned if owned > 0 else ""])
 		face.add_text(improved.description).custom_minimum_size.x = CARD_TEXT_WIDTH
 		if not game.commander.skills.can_use(card, content.rules):
-			face.add_text("Jan cannot use it yet").name = "Lock"
+			face.add_text("Locked until a level-up opens it: %s" % card.describe_kind()).name = "Lock"
 		var button := _button("Buy", "", buy_card.bind(card.id))
 		button.custom_minimum_size.x = 86
 		face.head.add_child(button)

@@ -169,6 +169,11 @@ func check_skills() -> PackedStringArray:
 			var required := skills.get_by_id(required_id) as SkillData
 			if required == null or required == skill or required.tree != skill.tree:
 				problems.append("skill '%s': requires '%s', which is not another skill of its tree" % [skill.id, required_id])
+	for tree in SkillData.TREES:
+		for tier in range(1, CardData.MAX_TIER + 1):
+			if skills.size() > 0 and not skills.get_all().any(func(skill: SkillData) -> bool:
+					return skill.tree == tree and skill.opens_tier == tier):
+				problems.append("skills: none opens tier %d of the tree '%s'" % [tier, tree])
 	return problems
 
 

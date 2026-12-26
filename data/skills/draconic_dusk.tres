@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"draconic_dusk"
 display_name = "Draconic Dusk"
-description = "Cards that weaken one enemy also reach an enemy right beside it."
+description = "Abilities that weaken one enemy also reach an enemy right beside it."
 tree = &"dark"
 requires = Array[StringName]([&"stopped_clock", &"bad_dreams"])
 perks = Dictionary[StringName, int]({

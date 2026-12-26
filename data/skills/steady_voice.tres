@@ -6,7 +6,8 @@
 script = ExtResource("1_skill")
 id = &"steady_voice"
 display_name = "Steady Voice"
-description = "Cards that strengthen your troops are 10% stronger."
+description = "Healing abilities are 20% stronger."
 tree = &"light"
-card_group = &"buff"
-card_amount_pct = 10
+opens_tier = 1
+card_group = &"heal"
+card_amount_pct = 20

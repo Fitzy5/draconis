@@ -3,7 +3,7 @@ extends RefCounted
 ## Commander XP, levels and level-up card offers (ROADMAP 4b.4.11). Stateless: the state is in
 ## CommanderState (level, xp, SP, KN, pending_offers), which GameState saves.
 ##   XP from a victory      = power of the enemy creatures killed / xp_power_divisor
-##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (100, 300, 600, 1000, ...)
+##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (700, 2100, 4200, 7000, ...)
 ##   each level reached: more max HP, SP on odd levels, KN on even levels, and an offer of 3 different cards
 ##   with tier <= 1 + floor(level / offer_tier_step), weighted by rarity, rolled with the game Rng.
 ## With the skills of the hidden trees, an offer holds skills instead of cards: roll_level_offer.
@@ -21,7 +21,7 @@ static func xp_for_victory(killed_power: float, rules: RulesConfig, commander: C
 
 
 ## Total XP needed to reach `level` (level 1 needs 0): the steps from every level before it added up,
-## which is xp_level_base * (level - 1) * level * (level + 1) / 6   (0, 100, 400, 1000, 2000, ...).
+## which is xp_level_base * (level - 1) * level * (level + 1) / 6   (0, 700, 2800, 7000, 14000, ...).
 static func xp_for_level(level: int, rules: RulesConfig) -> int:
 	if level < 1 or rules == null:
 		push_error("HeroProgression.xp_for_level: needs rules and a level of at least 1 (got %d)" % level)
@@ -83,7 +83,7 @@ static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesCon
 ## from trees the player has started and the rest from new trees, each from a different one as long as there are enough.
 ## Too few of one kind leave their places to the other, and cards (roll_offer) fill what is still empty. Shuffled, so that
 ## the order gives nothing away. Not offered: a skill in an offer still waiting, and one that would do nothing yet
-## (_is_useful). Without `skills`, only cards.
+## (_is_useful), and one that belongs to later levels (RulesConfig.skill_row_levels). Without `skills`, only cards.
 static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skills: DataCatalog, rng: Rng,
 		rules: RulesConfig, army: Army = null, collection: CardCollection = null) -> Array[StringName]:
 	var offer: Array[StringName] = []
@@ -91,7 +91,7 @@ static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skil
 	var fresh: Array[SkillData] = []
 	if skills != null:
 		for skill: SkillData in skills.get_all():
-			if commander.skills.is_open(skill) and _is_useful(skill, commander, cards, rules, army, collection) \
+			if commander.skills.is_open(skill) and commander.level >= _level_for(skill, rules) and _is_useful(skill, commander, cards, rules, army, collection) \
 					and not commander.pending_offers.any(func(waiting: Array) -> bool: return waiting.has(skill.id)):
 				(started if commander.skills.count_in(skill.tree) > 0 else fresh).append(skill)
 	_take_skills(offer, started, rules.offer_started_skills, rng)
@@ -104,6 +104,11 @@ static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skil
 		offer.append_array(card_ids.slice(0, rules.offer_card_count - offer.size()))
 	rng.shuffle(offer)
 	return offer
+
+
+## The commander's level from which this skill is offered.
+static func _level_for(skill: SkillData, rules: RulesConfig) -> int:
+	return rules.skill_row_levels[skill.opens_tier - 1 if skill.opens_tier > 0 else -1]
 
 
 ## Moves skills from `pool` to the offer, each open one with equal chance, until the offer holds `most`. A tree that gave
@@ -121,10 +126,12 @@ static func _take_skills(offer: Array[StringName], pool: Array[SkillData], most:
 		offer.append(skill.id)
 
 
-## False for a skill that would change nothing for this player now: it improves cards nobody has, or units the army does
-## not have. Without an army or a collection to look at, that part is not checked.
+## False for a skill that would change nothing for this player now: it opens no new tier of cards, and it improves cards nobody
+## has or units the army does not have. Without an army or a collection to look at, that part is not checked.
 static func _is_useful(skill: SkillData, commander: CommanderState, cards: DataCatalog, rules: RulesConfig, army: Army,
 		collection: CardCollection) -> bool:
+	if skill.opens_tier > commander.skills.get_open_tier(skill.tree) or skill.card_id != &"":
+		return true
 	if skill.card_group != &"" and collection != null:
 		return collection.get_instance_ids().any(func(id: int) -> bool:
 			var card := cards.get_by_id(collection.get_card_id(id)) as CardData

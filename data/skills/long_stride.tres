@@ -6,8 +6,9 @@
 script = ExtResource("1_skill")
 id = &"long_stride"
 display_name = "Long Stride"
-description = "Cards that raise your troops' initiative are 25% stronger."
+description = "Abilities that raise your troops' initiative are 25% stronger."
 tree = &"initiative"
 requires = Array[StringName]([&"quick_feet", &"early_start"])
+opens_tier = 3
 card_group = &"initiative"
 card_amount_pct = 25

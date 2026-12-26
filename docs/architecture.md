@@ -269,7 +269,7 @@ battle system now.
 
 - The commander's stat block is a unit file, `data/units/commander.tres`, so it gets a portrait and power like any unit.
 - ROADMAP 4b.4.5 says the commander gains +20 HP per level and 4b.4.11 says +10. The code reads one rules number,
-  `commander_hp_per_level`, set to **20** (4b.4.5) until camilo picks.
+  `commander_hp_per_level`, now **40**, since level-ups are rarer.
 - `enemies` in map and dungeon files lists the figures shown, one unit id each; `army` is the real size of the group.
 
 ## 7. Phase 3: the road to the red castle (M15 to M21)
@@ -609,6 +609,7 @@ The player never sees the tree, a path or a requirement. An ability is only ever
 - `HeroProgression.roll_level_offer`: `offer_started_skills` skills of started trees, the rest from new trees, never one that would
   do nothing yet, cards only when skills run out, shuffled. A combo is learned with the pick that completes it and shown on its own.
 - `SkillState.can_use` decides which cards enter the deck (`Deck.build`); the Abilities screen dims the others.
+  A learned skill opens the cards of its tree up to its `opens_tier`; the player reads "Opens tier 2 attack abilities".
 - **Perks** are the rules skills change. The ones of the troops travel on `StackState.perks` and are read where the number is
   made: `Damage.type_multiplier`, `AttackShape`, `TraitRules.hit_multiplier`, so the AI and previews know them too. The ones of
   the commander are read with `BattleState.get_perk(side, perk)`.

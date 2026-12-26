@@ -4,7 +4,7 @@ extends GutTest
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
-const BATTLES_AT_LEVEL_5 := 12.0 ## Won by a soldier who was there from the start (tools/simulate_run.gd: 13 is the middle).
+const BATTLES_AFTER_THE_FIRST_GUARD := 12.0 ## Won by a soldier who was there from the start (tools/simulate_run.gd: 13 is the middle).
 
 var _content: Content
 var _game: GameState
@@ -104,7 +104,7 @@ func _ratio(group: Dictionary, arena: StringName) -> float:
 	for unit in units: # the strongest stacks and champion that have a place
 		if layout.place(unit, Vector2i(2, row)).is_empty():
 			row += 1
-	assert_eq(layout.get_deployed_heroes(), 1)
+	assert_eq(layout.get_deployed_heroes(), mini(layout.get_hero_places(), _game.army.champions.size()))
 	var preview := layout.make_preview()
 	return AutoCombat.enemy_power(preview) / AutoCombat.player_power(preview)
 
@@ -121,7 +121,7 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	# the last stretch (docs/balance.md), where its heroes have climbed ranks too.
 	AllChampions.add_to(_game, _content)
 	BigArmy.add_to(_game, _content)
-	_reach_level(11)
+	_reach_level(6)
 	for champion in _game.army.champions:
 		_game.commander.hero_ranks.add_xp(champion.type, _game.commander.xp)
 		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
@@ -129,7 +129,7 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 		_game.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 15, _content.rules)
 		for item_id: StringName in [&"masterwork_weapons", &"plate_harness"]:
 			_game.army.find_stack(type_id).gear.append(_content.army_gear.get_by_id(item_id) as ArmyGearData)
-		_game.army.find_stack(type_id).xp = BATTLES_AT_LEVEL_5
+		_game.army.find_stack(type_id).xp = 4 * _content.rules.unit_battles_per_level # level 5: two places
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
@@ -151,17 +151,17 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:
-	# After the Green Fields and the guard behind them (docs/balance.md): level 5, the gold of that spent on recruits and
+	# After the Green Fields and the guard behind them (docs/balance.md): level 3, the gold of that spent on recruits and
 	# the first equipment, and what the battles until then taught the heroes and the soldiers. That is still less than most
-	# simulated games have at level 5 (6,000 to 7,700 power).
-	_reach_level(5)
-	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 12, _content.rules)
+	# simulated games have then (6,000 to 7,700 power).
+	_reach_level(3)
+	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 9, _content.rules)
 	_game.army.add_creatures(_content.units.get_by_id(&"bowman") as UnitTypeData, 5, _content.rules)
 	for champion in _game.army.champions:
 		_game.commander.hero_ranks.add_xp(champion.type, _game.commander.xp)
 		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
 	for stack in _game.army.stacks:
-		stack.xp = BATTLES_AT_LEVEL_5
+		stack.xp = BATTLES_AFTER_THE_FIRST_GUARD
 	_game.roll_trait_offers(_content)
 	for stack in _game.army.stacks:
 		_game.auto_pick_traits(stack.type.id, _content)

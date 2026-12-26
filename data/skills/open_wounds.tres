@@ -9,6 +9,7 @@ display_name = "Open Wounds"
 description = "Weakened enemies are healed only half as much."
 tree = &"dark"
 requires = Array[StringName]([&"long_shadow"])
+opens_tier = 2
 perks = Dictionary[StringName, int]({
 &"hexed_heal_cut_pct": 50
 })

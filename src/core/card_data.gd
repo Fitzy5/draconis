@@ -9,12 +9,17 @@ const MAX_TIER := 3
 
 @export var cost: int = 0 ## Mana needed to play it.
 @export var tier: int = 1 ## 1..MAX_TIER: which level-up offers it can be in (4b.4.11) and the army's power (4b.4.8).
-@export var tree: StringName = &"" ## Skill tree that opens and strengthens it, one of SkillData.TREES. Empty = always usable. Never shown.
+@export var tree: StringName = &"" ## Skill tree that opens and strengthens it, one of SkillData.TREES. Empty = always usable. The player sees it as SkillData.KIND_NAMES.
 @export var rarity: StringName = Ids.RARITY_COMMON ## One of Ids.RARITIES: how often level-up offers show it (4b.4.11).
 
 ## False = never found: no level-up, loot or boss gives it (Content.obtainable_cards). The basic spells every
 ## new game starts with (4f).
 @export var is_obtainable: bool = true
+
+
+## "Tier 2 attack ability": what a skill must open before the commander can use it. "" for a card that needs none.
+func describe_kind() -> String:
+	return "Tier %d %s ability" % [tier, SkillData.KIND_NAMES[tree]] if tree != &"" else ""
 
 
 func _validate_own_fields(problems: PackedStringArray) -> void:

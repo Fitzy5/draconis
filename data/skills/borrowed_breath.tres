@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"borrowed_breath"
 display_name = "Second Wind"
-description = "When a card or ability raises a troop's initiative, it also gets temporary HP: 10, or 5% of its full HP if that is more. It holds three such gains at most."
+description = "When an ability raises a troop's initiative, it also gets temporary HP: 10, or 5% of its full HP if that is more. It holds three such gains at most."
 combo_of = Array[StringName]([&"initiative", &"light"])
 perks = Dictionary[StringName, int]({
 &"temp_hp": 10,

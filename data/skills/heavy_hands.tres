@@ -9,6 +9,7 @@ display_name = "Heavy Hands"
 description = "Blunt attacks of your troops lower the physical resistance of the target by 5 for 2 turns."
 tree = &"attack"
 requires = Array[StringName]([&"first_in_line"])
+opens_tier = 2
 needs = &"blunt"
 perks = Dictionary[StringName, int]({
 &"blunt_weakens": 5,

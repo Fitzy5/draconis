@@ -42,7 +42,7 @@ func _open(arena: StringName, third: StringName = &"knight") -> void:
 	config.arena = arena
 	config.rules = AllChampions.with_places(_content.rules)
 	config.rules.commander_start_hand_size = DECK.size()
-	config.rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
+	config.rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 	config.rng = Rng.new()
 	config.rng.set_seed(88)
 	config.commander = CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)

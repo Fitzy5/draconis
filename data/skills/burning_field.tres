@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"burning_field"
 display_name = "Draconic Firestorm"
-description = "Fire damage to everyone in an area, friends too."
+description = "Damage abilities are 10% stronger."
 tree = &"arcane"
 requires = Array[StringName]([&"dark_sky", &"deeper_burn"])
+opens_tier = 3
 card_id = &"firestorm"
 card_copies = 2
+card_group = &"damage"
+card_amount_pct = 10

@@ -376,7 +376,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_gt(game.collection.size() - 10 + game.commander.gear.owned.size() + game.commander.passives.found.size(), 0,
 		"a reward found")
 	assert_false(game.is_defeated())
-	assert_gt(game.commander.level, 1, "the first victory is worth a level")
+	assert_gt(game.commander.xp, 0, "the first victory is worth XP")
 	assert_gt(_cards_played, 0, "the commander cast spells")
 	assert_gt(_champion_abilities, 0, "the Cleric cast its own")
 
@@ -393,8 +393,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "its gold looted")
 
 	# A run goes home once more before the guard on the way to the dungeon (docs/balance.md). Its recruits, without the
-	# days of walking and waiting for them; the army of the dungeon test in test_deployment.gd.
-	for recruits: Array in [[&"swordsman", 20], [&"bowman", 10]]:
+	# days of walking and waiting for them; some more than a run has, since this test is about the way, not the odds.
+	for recruits: Array in [[&"swordsman", 30], [&"bowman", 15]]:
 		game.army.add_creatures(GameManager.get_content().units.get_by_id(recruits[0]) as UnitTypeData, recruits[1],
 			GameManager.get_content().rules)
 

@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"dark_fire"
 display_name = "Black Flame"
-description = "Damage cards do 25% more damage to weakened enemies."
+description = "Damage abilities do 25% more damage to weakened enemies."
 combo_of = Array[StringName]([&"arcane", &"dark"])
 perks = Dictionary[StringName, int]({
 &"card_vs_hexed_pct": 25

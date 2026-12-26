@@ -1,10 +1,11 @@
 class_name SkillData
 extends Resource
 ## One skill of the commander's six hidden trees, or a combo of two of them. One file per skill in `data/skills/<id>.tres`.
+## Every tree has its own kind of ability cards (KIND_NAMES), and most of its skills open one tier of them (`opens_tier`).
 ## Read-only at runtime; which ones the player has learned is SkillState. The player never sees the trees or the
-## requirements: a skill only shows up as a choice at a level-up (HeroProgression.roll_level_offer), and a combo comes by
+## requirements, only what a skill opens and does: a skill only shows up as a choice at a level-up (HeroProgression.roll_level_offer), and a combo comes by
 ## itself, as a surprise, once the player is deep enough in both of its trees.
-## An ability does one or more of these, for the whole game:
+## Besides that, a skill is a trait of the commander that does one or more of these, for the whole game:
 ## - gives `card_copies` copies of the card `card_id` once, when it is learned;
 ## - raises the army's stats in battle (`troop_pct`, `troop_flat`);
 ## - changes every card of one group the player plays (`card_group` with `card_amount_pct`,
@@ -14,10 +15,15 @@ extends Resource
 const TREE_INITIATIVE := &"initiative"
 const TREE_ATTACK := &"attack"
 const TREE_DEFENSE := &"defense"
-const TREE_LIGHT := &"light" ## Buffs and healing.
+const TREE_LIGHT := &"light" ## Healing and blessings.
 const TREE_DARK := &"dark" ## Hexes.
 const TREE_ARCANE := &"arcane" ## Damage cards.
 const TREES: Array[StringName] = [TREE_INITIATIVE, TREE_ATTACK, TREE_DEFENSE, TREE_LIGHT, TREE_DARK, TREE_ARCANE]
+## What the player calls the cards of each tree: "tier 1 attack abilities".
+const KIND_NAMES: Dictionary[StringName, String] = {
+	TREE_INITIATIVE: "initiative", TREE_ATTACK: "attack", TREE_DEFENSE: "defense", TREE_LIGHT: "blessing",
+	TREE_DARK: "hex", TREE_ARCANE: "arcane",
+}
 
 ## What `perks` may hold: perk -> its number. The first group is carried by the player's troops (StackState.get_perk), the
 ## second belongs to the commander (SkillState.get_perk), and both are 0 without the skill.
@@ -79,6 +85,7 @@ const CARD_GROUPS: Array[StringName] = [
 @export var display_name: String = "" ## Shown at the level-up. [PLACEHOLDER] names.
 @export var description: String = "" ## What it does, for the player. Never names the tree or what the commander thinks.
 @export var tree: StringName = &"" ## One of TREES. Never shown. Empty for a combo.
+@export var opens_tier: int = 0 ## The commander can use the cards of its tree up to this tier. 0 = it opens none.
 @export var requires: Array[StringName] = [] ## Learning ANY one of these opens it. Empty = the start of its tree.
 @export var combo_of: Array[StringName] = [] ## The two trees of a combo. Empty for a skill of a tree.
 @export var needs: StringName = &"" ## One of NEEDS: not offered before the army has such a unit. Empty = always.
@@ -117,6 +124,11 @@ func changes_card(card: CardData) -> bool:
 	return false
 
 
+## "Opens tier 2 attack abilities", or "" when it opens none.
+func describe_opening() -> String:
+	return "Opens tier %d %s abilities" % [opens_tier, KIND_NAMES[tree]] if opens_tier > 0 else ""
+
+
 func is_combo() -> bool:
 	return not combo_of.is_empty()
 
@@ -142,6 +154,8 @@ func validate() -> PackedStringArray:
 			problems.append("a combo needs two different trees of %s, no tree of its own and no requirements" % [TREES])
 	elif not TREES.has(tree):
 		problems.append("tree '%s' is not one of %s" % [tree, TREES])
+	if opens_tier < 0 or opens_tier > CardData.MAX_TIER or (is_combo() and opens_tier != 0):
+		problems.append("opens_tier must be 0 to %d, and 0 for a combo (got %d)" % [CardData.MAX_TIER, opens_tier])
 	if needs != &"" and not NEEDS.has(needs):
 		problems.append("needs '%s' is not one of %s" % [needs, NEEDS])
 	for perk: StringName in perks:
