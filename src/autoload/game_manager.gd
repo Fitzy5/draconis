@@ -230,7 +230,7 @@ func show_next_panel() -> void:
 	if scene != null and not scene.is_node_ready():
 		SceneRouter.scene_changed.connect(func(_scene: Node) -> void: show_next_panel(), CONNECT_ONE_SHOT)
 		return
-	if game == null or is_fighting() or game.is_defeated() or StoryMenu.is_open() or LevelUpMenu.is_open():
+	if game == null or is_fighting() or game.is_defeated() or game.is_out_of_time(get_content().rules) or StoryMenu.is_open() or LevelUpMenu.is_open():
 		return
 	if game.progress.won and not (scene is OverworldView or scene is DungeonView):
 		return # nothing covers the victory screen; a level-up choice waits in the save
@@ -439,11 +439,20 @@ func attach_overworld(view: OverworldView) -> void:
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.hud.base_screen.bought.connect(view.refresh_objects) # threat flags follow the army
-	view.day_started.connect(func(_day: int) -> void: game.on_new_day(get_content()))
+	view.day_started.connect(_on_day_started)
 	view.show_state(game.overworld)
 	var text := take_message()
 	if text != "":
 		view.hud.show_message(text)
+
+
+## End Day: the base gives its gold and creatures, or the last day of a main objective is over and the game is lost.
+func _on_day_started(_day: int) -> void:
+	if game.is_out_of_time(get_content().rules):
+		_drop_panels()
+		SceneRouter.go_to_game_over()
+	else:
+		game.on_new_day(get_content())
 
 
 ## The party is at the base: heals the champions and the commander (GameState.visit_base) and opens the

@@ -185,15 +185,21 @@ extends Resource
 @export var growth_interval_days: int = 0
 
 @export_group("Town")
-## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level), but only on the first `income_days_per_victory` days after a victory (or the start of the
-## game): waiting must not give endless gold.
+## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level). The last days of the main objectives
+## are what makes waiting dear.
 @export var town_income: Array[int] = []
-@export var income_days_per_victory: int = 0
 @export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
 @export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
 @export var item_prices: Array[int] = [] ## Gold for equipment in the shop, by its tier.
 @export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
 @export var shop_days: int = 0 ## Days until the stock changes.
+
+@export_group("Main objectives")
+## What has to be done on the road, in this order, each until the end of its last day, or the game is lost:
+## {"title": String, "guards": [names of the guards on the map, beating one of them is enough; none = take the castle],
+## "last_day": int}.
+@export var main_objectives: Array[Dictionary] = []
+@export var deadline_warning_days: int = 0 ## From this many days left on, the game warns the player.
 
 @export_group("Enemy AI")
 @export var ai_battle_turns: int = 0 ## Turns that BattleAI counts for a trait that lasts the whole battle.
@@ -264,9 +270,15 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"income_days_per_victory"]:
+			"deadline_warning_days"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
+	for i in main_objectives.size():
+		var objective := main_objectives[i]
+		var day_before: Variant = main_objectives[i - 1].get("last_day") if i > 0 else 0
+		if str(objective.get("title", "")).is_empty() or typeof(objective.get("guards")) != TYPE_ARRAY \
+				or typeof(objective.get("last_day")) != TYPE_INT or typeof(day_before) != TYPE_INT or objective["last_day"] <= day_before:
+			problems.append("main_objectives: each needs a title, guards and a last_day after the one before (got %s)" % objective)
 	if stack_mod_min > stack_mod_max:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	_check_reward_weights(problems, "reward_kind_weights", Ids.REWARDS)
