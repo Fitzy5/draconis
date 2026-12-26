@@ -10,7 +10,7 @@ extends SceneTree
 ##     --route=random          random (by seed), forest or marsh
 ##     --places=mix            mix (each place on its way with PLACE_CHANCE, by seed), all (every place, also those on the
 ##                             other route), or none
-##     --trips=1               trips home it may make from beyond the Green Fields (a normal run has one, ROADMAP 4c.4)
+##     --trips=2               trips home it may make from beyond the Green Fields (a normal run has one, ROADMAP 4c.4)
 ##     --probe                 also fight every battle again on copies, with more or fewer enemies (PROBES), to see how
 ##                             strong the player really is against the power rating
 ##     --out=/tmp/runs.jsonl   write one JSON line per run
@@ -88,7 +88,7 @@ func _initialize() -> void:
 	if args.has("--report"):
 		quit(_report(args.slice(args.find("--report") + 1)))
 		return
-	var options := {"seeds": "200", "first": "1", "route": "random", "places": "mix", "trips": "1", "out": ""}
+	var options := {"seeds": "200", "first": "1", "route": "random", "places": "mix", "trips": "2", "out": ""}
 	var is_new_game := args.has("--new-game")
 	if is_new_game:
 		args.remove_at(args.find("--new-game"))
@@ -177,8 +177,10 @@ func _play_run(seed_value: int, route: String, places: String) -> void:
 	_run["power"] = roundi(_own_power())
 	_run["gold_left"] = _world.get_resource(Ids.RESOURCE_GOLD)
 	_run["army"] = {}
+	_run["unit_levels"] = {}
 	for stack in _game.army.stacks:
 		_run["army"][stack.type.id] = stack.count
+		_run["unit_levels"][stack.type.id] = stack.get_level(_content.rules)
 	_run["town"] = _game.settlement.levels.duplicate()
 	_run["cleared"] = _places.filter(func(place: StringName) -> bool: return _game.progress.is_dungeon_cleared(place))
 	_run["friends"] = _game.progress.factions.size()
@@ -539,37 +541,47 @@ func _copy_army(army: Army) -> Army:
 ## can pay of one creature. `counted` = false for a try, which must not be in the run's record.
 func _shop(at_base: bool, counted: bool = true) -> void:
 	if at_base and counted:
-		_improve_town()
+		_improve_town(true)
 	_wear_bag()
-	while true:
-		var gold := _world.get_resource(Ids.RESOURCE_GOLD)
-		var before := _units_power(_game.army, false)
-		var recruits := _best_recruits(gold, before, at_base)
-		var gear := _best_gear(gold, before)
-		# On the road, gold is kept for recruits while they are worth more and a trip home is left.
-		if not at_base and _can_go_home() and gear["worth"] < GEAR_WORTH * recruits["worth"]:
-			return
-		if gear["worth"] <= 0.0 and (not at_base or recruits["worth"] <= 0.0):
-			return
-		var done: ActionResult
-		var record := "spent_gear"
-		if not at_base or gear["worth"] >= recruits["worth"]:
-			done = _game.buy_item(gear["item"], _content)
-			if done.ok:
-				_game.equip_item(gear["type"], _content.gear.get_by_id(gear["item"]) as GearData, _content.rules)
-		else:
-			record = "spent_recruits"
-			done = _game.recruiting.buy(recruits["type"], recruits["amount"], _game.army, _world, _content.units, _content.rules)
-		if not done.ok:
-			_finish("stuck")
-			return
-		if counted:
-			_run[record] += gold - _world.get_resource(Ids.RESOURCE_GOLD)
+	while _shop_once(at_base, counted):
+		pass
+	if at_base and counted:
+		_improve_town(false)
 
 
-## Builds, and buys abilities and equipment for Jan and the heroes, with gold to spare.
-func _improve_town() -> void:
-	var buildings := _content.buildings.get_all()
+## One purchase of _shop; false when there is nothing worth buying.
+func _shop_once(at_base: bool, counted: bool) -> bool:
+	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
+	var before := _units_power(_game.army, false)
+	var recruits := _best_recruits(gold, before, at_base)
+	var gear := _best_gear(gold, before)
+	# On the road, gold is kept for recruits while they are worth more and a trip home is left.
+	if not at_base and _can_go_home() and gear["worth"] < GEAR_WORTH * recruits["worth"]:
+		return false
+	if gear["worth"] <= 0.0 and (not at_base or recruits["worth"] <= 0.0):
+		return false
+	var done: ActionResult
+	var record := "spent_gear"
+	if not at_base or gear["worth"] >= recruits["worth"]:
+		done = _game.buy_item(gear["item"], _content)
+		if done.ok:
+			_game.equip_item(gear["type"], _content.gear.get_by_id(gear["item"]) as GearData, _content.rules)
+	else:
+		record = "spent_recruits"
+		done = _game.recruiting.buy(recruits["type"], recruits["amount"], _game.army, _world, _content.units, _content.rules)
+	if not done.ok:
+		_finish("stuck")
+		return false
+	if counted:
+		_run[record] += gold - _world.get_resource(Ids.RESOURCE_GOLD)
+	return true
+
+
+## Builds, and buys abilities and equipment for Jan and the heroes, with gold to spare. The town hall comes before the
+## recruits, since it unlocks them and brings income; the rest is paid with what they leave.
+func _improve_town(only_town_hall: bool) -> void:
+	var buildings := _content.buildings.get_all().filter(func(building: BuildingData) -> bool:
+		return not only_town_hall or building.id == Ids.BUILDING_TOWN_HALL)
 	buildings.sort_custom(func(a: BuildingData, b: BuildingData) -> bool: return a.order < b.order)
 	for building: BuildingData in buildings:
 		var price := _game.settlement.next_price(building)
@@ -582,6 +594,8 @@ func _improve_town() -> void:
 			while _game.commander.skills.can_use(card, _content.rules) and _game.collection.count_of(card.id) < CARD_COPIES \
 					and _world.get_resource(Ids.RESOURCE_GOLD) >= LUXURY_RATIO * price and _game.buy_card(building.id, card.id, _content).ok:
 				_run["spent_cards"] += price
+	if only_town_hall:
+		return
 	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 	for item_id: StringName in _game.settlement.stock.duplicate():
 		var item := _content.gear.get_by_id(item_id) as GearData
