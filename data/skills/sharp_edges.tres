@@ -9,6 +9,7 @@ display_name = "Sharp Edges"
 description = "Your troops do 10% more slash and piercing damage."
 tree = &"attack"
 requires = Array[StringName]([&"first_in_line"])
+opens_tier = 2
 perks = Dictionary[StringName, int]({
 &"edge_pct": 10
 })

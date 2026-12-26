@@ -9,6 +9,7 @@ display_name = "First Blood"
 description = "The first attack of each of your troops in a battle does 20% more damage."
 tree = &"initiative"
 requires = Array[StringName]([&"early_start"])
+opens_tier = 3
 perks = Dictionary[StringName, int]({
 &"first_attack_pct": 20
 })

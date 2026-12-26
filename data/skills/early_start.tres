@@ -9,6 +9,7 @@ display_name = "Early Start"
 description = "The first turn of your troops comes twice as soon."
 tree = &"initiative"
 requires = Array[StringName]([&"even_step"])
+opens_tier = 2
 perks = Dictionary[StringName, int]({
 &"early_start": 50
 })

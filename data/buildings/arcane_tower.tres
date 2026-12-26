@@ -4,8 +4,10 @@
 
 [resource]
 script = ExtResource("1_data")
-id = &"forge"
-display_name = "Forge"
-description = "Pay for better weapons and armor for a kind of unit, up to level 5"
+id = &"arcane_tower"
+display_name = "Arcane Tower"
+description = "Sells damage abilities"
 order = 2
-price = 300
+prices = Array[int]([200, 500, 1200])
+town_level = 1
+trees = Array[StringName]([&"arcane"])

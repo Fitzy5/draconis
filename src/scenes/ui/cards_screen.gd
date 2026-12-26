@@ -33,7 +33,7 @@ func refresh() -> void:
 
 ## One entry per kind of card owned, in card id order: {"card_id", "name", "count" (copies),
 ## "drawn" (how many of them are in the combat deck), "cost", "text", "arenas"} ("arenas" is "" when usable in both, else
-## e.g. "Overworld only"), "locked" (the commander cannot play it yet, so it is not drawn). Ids missing from the catalog are listed with their id as the name.
+## e.g. "Overworld only"), "kind" (CardData.describe_kind), "locked" (the commander cannot play it yet, so it is not drawn). Ids missing from the catalog are listed with their id as the name.
 static func describe_pool(cards: CardCollection, catalog: Content, learned: SkillState = null) -> Array[Dictionary]:
 	var counts: Dictionary[StringName, int] = {}
 	var drawn: Dictionary[StringName, int] = {}
@@ -55,6 +55,7 @@ static func describe_pool(cards: CardCollection, catalog: Content, learned: Skil
 			"count": counts[card_id],
 			"drawn": drawn.get(card_id, 0),
 			"locked": data != null and learned != null and not learned.can_use(data, catalog.rules),
+			"kind": data.describe_kind() if data != null else "",
 			"cost": data.cost if data != null else 0,
 			"text": data.description if data != null else "",
 			"arenas": describe_arenas(data.allowed_arenas) if data != null else "",
@@ -79,7 +80,7 @@ func _make_row(entry: Dictionary) -> Control:
 	row.name = "Row_%s" % card_id
 	row.add_count("%d×" % entry["count"])
 	if entry["locked"]:
-		row.add_note("Locked", "You can't use this yet")
+		row.add_note("Locked", "Locked: %s" % String(entry["kind"]).to_lower())
 		row.modulate.a = LOCKED_ALPHA
 	elif entry["drawn"] < entry["count"]:
 		row.add_note("Drawn", "%d not drawn" % (entry["count"] - entry["drawn"]))

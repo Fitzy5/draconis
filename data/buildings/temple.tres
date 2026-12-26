@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://src/core/building_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"temple"
+display_name = "Temple"
+description = "Sells blessings, healing and hexes"
+order = 4
+prices = Array[int]([300, 500, 1200])
+town_level = 2
+trees = Array[StringName]([&"light", &"dark"])

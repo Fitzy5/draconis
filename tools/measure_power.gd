@@ -148,11 +148,6 @@ func _make_player(level: int) -> void:
 	var types: Array = _content.units.get_all().filter(func(type: UnitTypeData) -> bool: return Recruiting.is_for_sale(type) and type.tier <= 2 + level / 3)
 	_dice.shuffle(types)
 	types = types.slice(0, _dice.roll(1, 5))
-	for type: UnitTypeData in types:
-		for path: UpgradePathData in _content.upgrades.get_all():
-			var upgrade := _dice.roll(0, mini(level / 2, UpgradePathData.LEVELS))
-			if upgrade > 0:
-				commander.upgrades.set_level(type.id, path, upgrade)
 	var total := _log_between(UNITS_POWER) * pow(UNITS_GROWTH, level - 1)
 	var counts := _split_power(total, types)
 	for type: UnitTypeData in counts:

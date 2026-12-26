@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-tree = &"light"
+tree = &"initiative"
 description = "All allies get +1 Speed for this battle. Overworld only."
 cost = 2
 rarity = &"uncommon"

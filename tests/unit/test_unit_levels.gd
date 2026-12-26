@@ -9,6 +9,7 @@ func before_all() -> void:
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
 	_rules.crit_chance = 0.0
+	_rules.unit_battles_per_level = 4.0 # of its own, so that balancing the pace does not touch these tests
 
 
 func _type(id: StringName) -> UnitTypeData:

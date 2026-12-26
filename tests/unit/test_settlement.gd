@@ -1,5 +1,5 @@
 extends GutTest
-# The buildings of the base, and the equipment for creature stacks that one of them sells.
+# The buildings of the town and what they sell, and the equipment of creature stacks.
 
 var _content: Content
 var _rules: RulesConfig
@@ -23,24 +23,65 @@ func _set_gold(amount: int) -> void:
 	_game.overworld.resources[Ids.RESOURCE_GOLD] = amount
 
 
-func test_a_new_game_has_the_barracks_and_gold_buys_the_rest() -> void:
-	assert_eq(_game.settlement.built, [Ids.BUILDING_BARRACKS] as Array[StringName])
-	_set_gold(5000)
-	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_BUILT)
-	assert_eq(_game.buy_army_gear(&"honed_weapons", &"swordsman", _content).error, ActionResult.ERR_NOT_BUILT)
-	var forge := _content.buildings.get_by_id(Ids.BUILDING_FORGE) as BuildingData
-	_set_gold(forge.price - 1)
-	assert_eq(_game.build(forge.id, _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
-	_set_gold(forge.price + 5000)
-	assert_true(_game.build(forge.id, _content).ok)
-	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 5000)
-	assert_eq(_game.build(forge.id, _content).error, ActionResult.ERR_NOT_AVAILABLE, "only once")
-	assert_true(_game.buy_upgrade(&"swordsman", &"weapons", _content).ok)
+func test_the_town_hall_opens_buildings_units_and_more_gold() -> void:
+	assert_eq(_game.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1} as Dictionary[StringName, int])
+	assert_eq(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
+	_set_gold(100000)
+	assert_eq(_game.build(Ids.BUILDING_TEMPLE, _content).error, ActionResult.ERR_TOWN_LEVEL)
+	assert_true(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).ok)
+	assert_eq(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).error, ActionResult.ERR_TOWN_LEVEL, "no level above the town's")
+	_game.overworld.place_party(_game.overworld.objects[_game.find_base()]["tile"])
+	assert_eq(_game.recruit(&"cave_bear", 1, _content).error, ActionResult.ERR_TOWN_LEVEL)
+	assert_eq(_game.on_new_day(_content), _rules.town_income[0])
+	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
+	assert_true(_game.build(Ids.BUILDING_TOWN_HALL, _content).ok)
+	var hall := _content.buildings.get_by_id(Ids.BUILDING_TOWN_HALL) as BuildingData
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold - hall.prices[1])
+	assert_true(_game.build(Ids.BUILDING_TEMPLE, _content).ok)
+	assert_true(_game.recruit(&"cave_bear", 1, _content).ok)
+	assert_eq(_game.recruit(&"dragon", 1, _content).error, ActionResult.ERR_TOWN_LEVEL)
+	assert_eq(_game.on_new_day(_content), _rules.town_income[1])
+	assert_true(_game.build(Ids.BUILDING_TOWN_HALL, _content).ok)
+	assert_eq(_game.build(Ids.BUILDING_TOWN_HALL, _content).error, ActionResult.ERR_NOT_AVAILABLE, "three levels")
+
+
+func test_a_building_sells_the_abilities_of_its_trees_up_to_its_level() -> void:
+	assert_eq(_game.buy_card(Ids.BUILDING_ARCANE_TOWER, &"fire_bolt", _content).error, ActionResult.ERR_NOT_BUILT)
+	_set_gold(100000)
+	_game.build(Ids.BUILDING_ARCANE_TOWER, _content)
+	var sold := func() -> Array: return _game.get_cards_for_sale(Ids.BUILDING_ARCANE_TOWER, _content).map(
+		func(card: CardData) -> StringName: return card.id)
+	assert_true(sold.call().has(&"fire_bolt"))
+	assert_false(sold.call().has(&"rain_of_arrows"), "tier 2")
+	assert_false(sold.call().has(&"spark"), "a starting card")
+	assert_eq(_game.buy_card(Ids.BUILDING_ARCANE_TOWER, &"rain_of_arrows", _content).error, ActionResult.ERR_NOT_AVAILABLE)
+	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
+	var owned := _game.collection.count_of(&"fire_bolt")
+	assert_true(_game.buy_card(Ids.BUILDING_ARCANE_TOWER, &"fire_bolt", _content).ok)
+	assert_eq(_game.collection.count_of(&"fire_bolt"), owned + 1)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold - _rules.card_prices[0])
+	_game.build(Ids.BUILDING_TOWN_HALL, _content)
+	_game.build(Ids.BUILDING_ARCANE_TOWER, _content)
+	assert_true(sold.call().has(&"rain_of_arrows"))
+
+
+func test_the_shop_changes_its_random_stock_every_few_days() -> void:
+	_set_gold(100000)
+	assert_true(_game.build(Ids.BUILDING_EQUIPMENT_SHOP, _content).ok)
+	var stock := _game.settlement.stock.duplicate()
+	assert_eq(stock.size(), _rules.shop_size)
+	for item_id in stock:
+		assert_eq(ItemPool.find(item_id, _content).get("tier"), 1, "the level of the town")
+	assert_true(_game.buy_item(stock[0], _content).ok)
+	assert_eq(_game.buy_item(stock[0], _content).error, ActionResult.ERR_NOT_AVAILABLE, "sold")
+	assert_eq(_game.commander.gear.owned.size() + _game.commander.hero_gear.owned.size() + _game.army.gear_bag.size(), 1)
+	for day in range(2, 2 + _rules.shop_days):
+		_game.overworld.day = day
+		_game.on_new_day(_content)
+		assert_eq(_game.settlement.stock.size(), _rules.shop_size - (1 if day <= _rules.shop_days else 0), "day %d" % day)
 
 
 func test_levels_open_places_and_the_equipment_of_a_lost_stack_comes_back() -> void:
-	_game.settlement.built.append(Ids.BUILDING_EQUIPMENT_SHOP)
-	_set_gold(20000)
 	var army := _game.army
 	var stack := army.find_stack(&"swordsman")
 	var places: Array[int] = []
@@ -49,9 +90,9 @@ func test_levels_open_places_and_the_equipment_of_a_lost_stack_comes_back() -> v
 		places.append(stack.get_gear_places(_rules))
 	assert_eq(places, [1, 1, 2, 2, 3] as Array[int])
 	stack.xp = 0.0
-	assert_eq(_game.buy_army_gear(&"honed_weapons", &"swordsman", _content).events[0]["worn_by"], &"swordsman")
-	assert_eq(_game.buy_army_gear(&"padded_jackets", &"swordsman", _content).events[0]["worn_by"], &"", "no place yet: the bag")
-	assert_true(_game.buy_army_gear(&"tempered_weapons", &"swordsman", _content).ok)
+	for item_id: StringName in [&"honed_weapons", &"padded_jackets", &"tempered_weapons"]:
+		army.add_gear(_item(item_id))
+	assert_true(army.equip_gear(&"swordsman", _item(&"honed_weapons"), _rules))
 	assert_eq(stack.gear, [_item(&"honed_weapons")] as Array[ArmyGearData])
 	assert_false(army.equip_gear(&"swordsman", _item(&"tempered_weapons"), _rules))
 	stack.xp = 4 * _rules.unit_battles_per_level
@@ -78,9 +119,10 @@ func test_worn_equipment_raises_the_stack_and_sleeps_with_its_level() -> void:
 		assert_eq(raised.top_hp, raised.type.hp)
 
 
-func test_a_save_from_before_the_buildings_keeps_its_forge() -> void:
-	_game.commander.upgrades.set_level(&"swordsman", _content.upgrades.get_by_id(&"armor") as UpgradePathData, 1)
+func test_a_save_from_before_the_town_hall_still_loads() -> void:
 	var data := SaveSystem.to_dict(_game)
-	data.erase("settlement")
-	assert_eq(SaveSystem.from_dict(data, _content).state.settlement.built,
-		[Ids.BUILDING_BARRACKS, Ids.BUILDING_FORGE] as Array[StringName])
+	data["settlement"] = {"built": ["barracks", "forge", "equipment_shop"]}
+	data["commander"]["upgrades"] = {"swordsman": {"weapons": 2}}
+	var loaded := SaveSystem.from_dict(data, _content)
+	assert_true(loaded.ok, loaded.error)
+	assert_eq(loaded.state.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1, Ids.BUILDING_EQUIPMENT_SHOP: 1} as Dictionary[StringName, int])

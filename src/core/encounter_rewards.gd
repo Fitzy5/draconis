@@ -55,14 +55,10 @@ static func give_offer(game: GameState, content: Content, loot: GameState.Loot) 
 				content.skills, game.army, game.collection)
 
 
-## Picks any piece of equipment without giving it (GearData, HeroGearData or ArmyGearData): for Jan and the heroes those not owned yet, for the soldiers every one. The tier is rolled by
+## Picks any piece of equipment the player can still get (ItemPool), without giving it. The tier is rolled by
 ## reward_gear_tier_weights; soldiers have items of every tier, so there is always one.
 static func pick_gear(tier: int, game: GameState, content: Content) -> Resource:
-	var pool: Array = content.gear.get_all().filter(func(item: GearData) -> bool:
-		return not game.commander.gear.has_item(item.id))
-	pool.append_array(_hero_gear_left(game, content))
-	pool.append_array(content.army_gear.get_all())
-	return _roll_tier(pool, tier, game, content)
+	return _roll_tier(ItemPool.get_left(GearData.MAX_TIER, game, content), tier, game, content)
 
 
 ## Equipment for a hero, given at once. Nothing when all of it is found.
@@ -74,24 +70,22 @@ static func give_hero_gear(tier: int, game: GameState, content: Content, loot: G
 
 ## Puts a picked piece of equipment where it belongs, and names it in `loot`.
 static func give_gear(item: Resource, game: GameState, loot: GameState.Loot) -> void:
+	ItemPool.give(item, game)
 	if item is GearData:
-		game.commander.gear.add_item(item)
 		loot.gear_ids.append(item.id)
 	elif item is HeroGearData:
-		game.commander.hero_gear.add_item(item)
 		loot.hero_gear_ids.append(item.id)
 	elif item is ArmyGearData:
-		game.army.add_gear(item)
 		loot.army_gear_ids.append(item.id)
 
 
 ## The items for heroes that the player does not own yet: those a hero of the army can wear, or all when there are none.
 static func _hero_gear_left(game: GameState, content: Content) -> Array:
-	var left := content.hero_gear.get_all().filter(func(item: HeroGearData) -> bool:
-		return not game.commander.hero_gear.has_item(item.id))
-	var useful := left.filter(func(item: HeroGearData) -> bool:
-		return game.army.champions.any(func(hero: StackState) -> bool: return item.fits(hero.type)))
-	return left if useful.is_empty() else useful
+	var useful := ItemPool.get_left(GearData.MAX_TIER, game, content).filter(func(item: Resource) -> bool:
+		return item is HeroGearData)
+	if not useful.is_empty():
+		return useful
+	return content.hero_gear.get_all().filter(func(item: HeroGearData) -> bool: return not ItemPool.is_owned(item, game))
 
 
 ## One item of `pool` of a tier rolled by reward_gear_tier_weights. When that tier has none: the lower tiers, nearest

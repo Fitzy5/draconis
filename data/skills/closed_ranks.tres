@@ -8,6 +8,7 @@ id = &"closed_ranks"
 display_name = "Closed Ranks"
 description = "Your troops have +5 physical resistance in battle."
 tree = &"defense"
+opens_tier = 1
 troop_flat = Dictionary[StringName, int]({
 &"resist": 5
 })

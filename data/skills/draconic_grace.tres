@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"draconic_grace"
 display_name = "Draconic Grace"
-description = "Cards that strengthen one of your troops also reach a friend right beside it."
+description = "Abilities that strengthen one of your troops also reach a friend right beside it."
 tree = &"light"
 requires = Array[StringName]([&"one_banner", &"warm_hands"])
 perks = Dictionary[StringName, int]({

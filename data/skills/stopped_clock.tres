@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"stopped_clock"
 display_name = "Stall"
-description = "Push an enemy back a full turn."
+description = "Hexes are 10% stronger."
 tree = &"dark"
 requires = Array[StringName]([&"heavy_air"])
+opens_tier = 3
 card_id = &"stall"
 card_copies = 2
+card_group = &"hex"
+card_amount_pct = 10

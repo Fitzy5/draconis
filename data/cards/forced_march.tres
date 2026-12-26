@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"forced_march"
 display_name = "Forced March"
-tree = &"light"
+tree = &"initiative"
 description = "All allies get +3 initiative for this battle."
 cost = 2
 tier = 2

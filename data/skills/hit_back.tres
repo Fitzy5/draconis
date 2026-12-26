@@ -9,6 +9,7 @@ display_name = "Hit Back"
 description = "Your troops do 25% more damage when they strike back."
 tree = &"defense"
 requires = Array[StringName]([&"tough_hides"])
+opens_tier = 3
 perks = Dictionary[StringName, int]({
 &"strike_back_pct": 25
 })

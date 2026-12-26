@@ -6,7 +6,10 @@
 script = ExtResource("1_skill")
 id = &"first_spark"
 display_name = "Fire Bolt"
-description = "Fire damage to one enemy."
+description = "Damage abilities are 10% stronger."
 tree = &"arcane"
+opens_tier = 1
 card_id = &"fire_bolt"
 card_copies = 2
+card_group = &"damage"
+card_amount_pct = 10

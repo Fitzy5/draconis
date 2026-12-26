@@ -1,8 +1,8 @@
 class_name BaseStats
 extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
-##   stack:             type + its upgrades + its equipment (make_unit only) + its traits + the banner + the army passives + the skill Tough Hides (HP)
-##   ally (4d.3):       type + the banner + the army passives; upgrades belong to the army's own stacks
+##   stack:             type + its equipment (make_unit only) + its traits + the banner + the army passives + the skill Tough Hides (HP)
+##   ally (4d.3):       type + the banner + the army passives
 ##   champion:          type + the rank in its class (HeroRanks) + its equipment (HeroGearState) + the banner + the army passives + the hero passives
 ##   commander:         type + armor and relic + the hero passives
 ## Battle setup, auto combat, power rating, threat labels and the screens all read it. In battle the raised block is
@@ -16,13 +16,13 @@ const HERO_PASSIVES: Dictionary[StringName, StringName] = {
 	Ids.STAT_MOV: Ids.PASSIVE_HERO_MOV, Ids.STAT_INI: Ids.PASSIVE_HERO_INI}
 
 
-## The stat block with everything the commander's gear, upgrades and passives add. The same block when nothing changes it,
+## The stat block with everything the commander's gear and passives add. The same block when nothing changes it,
 ## otherwise a copy, because the original is read-only. The commander's maximum HP is not in it: it also grows with
 ## the level (CommanderState.get_max_hp).
-static func raise(type: UnitTypeData, commander: CommanderState, is_ally := false) -> UnitTypeData:
+static func raise(type: UnitTypeData, commander: CommanderState) -> UnitTypeData:
 	var raised := commander.hero_gear.raise(commander.hero_ranks.raise(type), type)
 	for stat in Ids.STACK_STATS:
-		var bonus := _bonus(stat, type, commander, is_ally)
+		var bonus := _bonus(stat, type, commander)
 		if bonus != 0:
 			raised = _writable(raised, type)
 			if stat == Ids.STAT_RESIST:
@@ -30,9 +30,7 @@ static func raise(type: UnitTypeData, commander: CommanderState, is_ally := fals
 				continue
 			# The other stat ids are also the names of the UnitTypeData fields.
 			raised.set(stat, int(raised.get(stat)) + bonus)
-	var hp_pct := 0 if is_ally else commander.upgrades.get_bonus(type.id, Ids.STAT_HP_PCT)
-	if type.kind != Ids.UNIT_KIND_COMMANDER:
-		hp_pct += commander.skills.get_perk(SkillData.PERK_HP_PCT)
+	var hp_pct := 0 if type.kind == Ids.UNIT_KIND_COMMANDER else commander.skills.get_perk(SkillData.PERK_HP_PCT)
 	if hp_pct != 0:
 		raised = _writable(raised, type)
 		raised.hp = roundi(raised.hp * (1.0 + hp_pct / 100.0))
@@ -48,7 +46,7 @@ static func max_hp(type: UnitTypeData, commander: CommanderState) -> int:
 ## a champion keeps its current HP.
 static func make_unit(source: StackState, commander: CommanderState, rules: RulesConfig) -> StackState:
 	var unit := source.copy_for_battle()
-	unit.type = raise(source.type, commander, source.faction != &"")
+	unit.type = raise(source.type, commander)
 	unit.unraised_type = source.type
 	_wear_gear(unit, rules)
 	UnitTraits.apply(unit, rules)
@@ -82,12 +80,12 @@ static func _writable(raised: UnitTypeData, original: UnitTypeData) -> UnitTypeD
 	return raised if raised != original else original.duplicate() as UnitTypeData
 
 
-static func _bonus(stat: StringName, type: UnitTypeData, commander: CommanderState, is_ally: bool) -> int:
+static func _bonus(stat: StringName, type: UnitTypeData, commander: CommanderState) -> int:
 	var bonus := 0
 	if type.kind == Ids.UNIT_KIND_COMMANDER:
 		bonus += commander.gear.get_commander_bonus(stat)
 	else:
-		bonus += commander.gear.get_army_bonus(stat) + (0 if is_ally else commander.upgrades.get_bonus(type.id, stat))
+		bonus += commander.gear.get_army_bonus(stat)
 		if ARMY_PASSIVES.has(stat):
 			bonus += commander.get_passive_bonus(ARMY_PASSIVES[stat])
 	if type.kind != Ids.UNIT_KIND_CREATURE and HERO_PASSIVES.has(stat):

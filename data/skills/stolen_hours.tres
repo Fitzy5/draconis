@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"stolen_hours"
 display_name = "Stolen Hours"
-description = "When a card or ability raises a troop's initiative, the nearest enemy loses 1 initiative for this battle."
+description = "When an ability raises a troop's initiative, the nearest enemy loses 1 initiative for this battle."
 combo_of = Array[StringName]([&"initiative", &"dark"])
 perks = Dictionary[StringName, int]({
 &"ini_drain": 1

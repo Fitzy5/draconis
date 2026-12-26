@@ -83,13 +83,13 @@ func _give_levels(amount: int) -> void:
 
 func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() -> void:
 	var game := GameManager.game
-	_give_levels(100)
+	_give_levels(700)
 	GameManager.show_next_panel()
 	await wait_process_frames(2)
 	assert_true(LevelUpMenu.is_open())
 	assert_true(get_tree().paused, "nothing moves behind the choice")
 	assert_eq(_screen().title, "Level 2!")
-	assert_eq(_screen().gains_label.text, "+20 HP, +1 Knowledge. Pick one:")
+	assert_eq(_screen().gains_label.text, "+40 HP, +2 Knowledge. Pick one:")
 	var offer := game.commander.get_offer()
 	assert_eq(_screen().cards.get_child_count(), 3)
 	assert_false(_screen().close_button.visible, "the choice cannot be skipped")
@@ -116,19 +116,19 @@ func _copies(card_id: StringName) -> int:
 
 func test_two_levels_are_picked_one_after_the_other() -> void:
 	var game := GameManager.game
-	_give_levels(400)
+	_give_levels(2800)
 	GameManager.show_next_panel()
 	assert_eq(_screen().title, "Level 2!")
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_true(LevelUpMenu.is_open())
 	assert_eq(_screen().title, "Level 3!")
-	assert_eq(_screen().gains_label.text, "+20 HP, +1 Ability Power. Pick one:")
+	assert_eq(_screen().gains_label.text, "+40 HP, +2 Ability Power, room for one more hero in battle. Pick one:")
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_false(LevelUpMenu.is_open())
 
 
 func test_an_auto_combat_victory_that_levels_up_opens_the_screen_over_the_overworld() -> void:
-	await _win_by_auto(99)
+	await _win_by_auto(699)
 	assert_true(SceneRouter.current is OverworldView)
 	var commander := GameManager.game.commander
 	assert_gt(commander.level, 1)
@@ -152,7 +152,7 @@ func test_a_victory_in_the_dungeon_opens_the_screen_over_the_dungeon() -> void:
 	SceneRouter.current = dungeon_view
 	_host.add_child(dungeon_view) # opened alone: it takes the game into the first dungeon
 	await wait_process_frames(2)
-	game.commander.xp = 99
+	game.commander.xp = 699
 	game.army.set_creature_count(&"swordsman", 500)
 	var encounter: StringName = GameManager.dungeon_layout.encounters[0]["id"]
 	var view := GameManager.start_dungeon_battle(encounter)
@@ -172,7 +172,7 @@ func test_a_victory_in_the_dungeon_opens_the_screen_over_the_dungeon() -> void:
 
 
 func test_esc_neither_skips_the_choice_nor_opens_the_pause_menu() -> void:
-	_give_levels(100)
+	_give_levels(700)
 	SceneRouter.go_to_overworld()
 	GameManager.show_next_panel()
 	await wait_process_frames(2)
@@ -186,7 +186,7 @@ func test_esc_neither_skips_the_choice_nor_opens_the_pause_menu() -> void:
 
 
 func test_a_saved_pending_choice_comes_back_on_load_with_the_same_cards() -> void:
-	_give_levels(100)
+	_give_levels(700)
 	var offer := GameManager.game.commander.get_offer()
 	assert_eq(GameManager.save_game(1), OK)
 	GameManager.end_game()
