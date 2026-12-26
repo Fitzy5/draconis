@@ -8,7 +8,7 @@ extends RefCounted
 
 var stacks: Array[StackState] = [] ## Creature stacks in the order they joined, each full (top_hp = hp).
 var champions: Array[StackState] = [] ## One per champion type, count 1. A champion is never removed for good.
-var gear_bag: Dictionary[ArmyGearData, int] = {} ## Equipment for stacks that none of them wears -> how many.
+var gear_bag: Dictionary[GearData, int] = {} ## All equipment of the player that nobody wears -> how many.
 
 
 ## Adds `amount` creatures of `definition` (a creature type): merges into the stack of that type, or
@@ -70,34 +70,17 @@ func find_stack(type_id: StringName) -> StackState:
 
 
 ## Puts one more of an item in the bag.
-func add_gear(item: ArmyGearData) -> void:
+func add_gear(item: GearData) -> void:
 	gear_bag[item] = gear_bag.get(item, 0) + 1
 
 
-## True when the stack could put this item on now: it has a free slot and does not wear the same item already.
-func can_wear(stack: StackState, item: ArmyGearData, rules: RulesConfig) -> bool:
-	return stack != null and item != null and not stack.gear.has(item) and stack.gear.size() < stack.get_gear_places(rules)
-
-
-## A stack puts on an item from the bag. False (nothing changes) when the bag has none or can_wear() says no.
-func equip_gear(type_id: StringName, item: ArmyGearData, rules: RulesConfig) -> bool:
-	var stack := find_stack(type_id)
-	if not gear_bag.has(item) or not can_wear(stack, item, rules):
+## Takes one of an item out of the bag. False when there is none.
+func take_gear(item: GearData) -> bool:
+	if not gear_bag.has(item):
 		return false
 	gear_bag[item] -= 1
 	if gear_bag[item] == 0:
 		gear_bag.erase(item)
-	stack.gear.append(item)
-	return true
-
-
-## A stack takes an item off, into the bag. False when it does not wear it.
-func unequip_gear(type_id: StringName, item: ArmyGearData) -> bool:
-	var stack := find_stack(type_id)
-	if stack == null or not stack.gear.has(item):
-		return false
-	stack.gear.erase(item)
-	add_gear(item)
 	return true
 
 

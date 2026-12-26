@@ -35,7 +35,7 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 	content = new_content
 	refresh()
 	open_panel()
-	if not loot.hero_gear_ids.is_empty() or loot.offer_kind == Ids.REWARD_GEAR or loot.champion_id != &"" or loot.faction != &"":
+	if not loot.gear_ids.is_empty() or loot.offer_kind == Ids.REWARD_GEAR or loot.champion_id != &"" or loot.faction != &"":
 		Audio.play(&"gear_found")
 	elif not loot.card_ids.is_empty() or loot.offer_kind == Ids.REWARD_CARD:
 		Audio.play(&"card_gained")
@@ -70,8 +70,8 @@ func refresh() -> void:
 				_count_text(ally.type, ally.count), Visuals.place_name(Ids.OBJECT_RED_CASTLE)])
 	for card_id in loot.card_ids:
 		_add_card(content.cards.get_by_id(card_id) as CardData)
-	for gear_id in loot.hero_gear_ids:
-		_add_gear(content.hero_gear.get_by_id(gear_id))
+	for gear_id in loot.gear_ids:
+		_add_gear(content.gear.get_by_id(gear_id) as GearData)
 	for type_id: StringName in loot.stack_levels:
 		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
 	for type_id: StringName in loot.recovered:
@@ -97,7 +97,7 @@ func _add_choice() -> void:
 		Ids.REWARD_CARD:
 			_add_card(loot.offer_item as CardData, take)
 		Ids.REWARD_GEAR:
-			_add_gear(loot.offer_item, take)
+			_add_gear(loot.offer_item as GearData, take)
 		Ids.REWARD_XP:
 			_add_row(XP_ICON, "+%d XP" % loot.offer_xp, "%s learns more from this battle" % game.commander.type.display_name, take)
 	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "Leave the loot and take the gold", _make_button("TakeGold", "Take gold", true))
@@ -141,16 +141,9 @@ func _add_card(found: CardData, button: Button = null) -> void:
 	finds.add_child(face)
 
 
-## A piece of equipment, whoever it is for.
-func _add_gear(item: Resource, button: Button = null) -> void:
-	var detail := ""
-	if item is GearData:
-		detail = "Equipment for %s: %s" % [game.commander.type.display_name, InventoryScreen.describe_bonuses(item)]
-	elif item is HeroGearData:
-		detail = "%s: %s" % [InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)]
-	elif item is ArmyGearData:
-		detail = "Equipment for soldiers: %s" % UnitSheet.bonus_text(item.bonuses)
-	_add_row(InventoryScreen.item_icon(item.icon), item.display_name, detail + ". Put it on in the inventory.", button)
+func _add_gear(item: GearData, button: Button = null) -> void:
+	_add_row(InventoryScreen.item_icon(item.icon), item.display_name,
+		InventoryScreen.describe_item(item, game, content.rules) + ". Put it on in the inventory.", button)
 
 
 ## A picture, a name with a muted line under it, and a button (may be null).

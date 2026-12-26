@@ -15,8 +15,8 @@ func before_each() -> void:
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 5)
 
 
-func _item(id: StringName) -> ArmyGearData:
-	return _content.army_gear.get_by_id(id) as ArmyGearData
+func _item(id: StringName) -> GearData:
+	return _content.gear.get_by_id(id) as GearData
 
 
 func _set_gold(amount: int) -> void:
@@ -71,10 +71,10 @@ func test_the_shop_changes_its_random_stock_every_few_days() -> void:
 	var stock := _game.settlement.stock.duplicate()
 	assert_eq(stock.size(), _rules.shop_size)
 	for item_id in stock:
-		assert_eq(ItemPool.find(item_id, _content).get("tier"), 1, "the level of the town")
+		assert_eq(_item(item_id).tier, 1, "the level of the town")
 	assert_true(_game.buy_item(stock[0], _content).ok)
 	assert_eq(_game.buy_item(stock[0], _content).error, ActionResult.ERR_NOT_AVAILABLE, "sold")
-	assert_eq(_game.commander.gear.owned.size() + _game.commander.hero_gear.owned.size() + _game.army.gear_bag.size(), 1)
+	assert_eq(_game.army.gear_bag.size(), 1)
 	for day in range(2, 2 + _rules.shop_days):
 		_game.overworld.day = day
 		_game.on_new_day(_content)
@@ -92,12 +92,12 @@ func test_levels_open_places_and_the_equipment_of_a_lost_stack_comes_back() -> v
 	stack.xp = 0.0
 	for item_id: StringName in [&"honed_weapons", &"padded_jackets", &"tempered_weapons"]:
 		army.add_gear(_item(item_id))
-	assert_true(army.equip_gear(&"swordsman", _item(&"honed_weapons"), _rules))
-	assert_eq(stack.gear, [_item(&"honed_weapons")] as Array[ArmyGearData])
-	assert_false(army.equip_gear(&"swordsman", _item(&"tempered_weapons"), _rules))
+	assert_true(_game.equip_item(&"swordsman", _item(&"honed_weapons"), _rules))
+	assert_eq(stack.gear, [_item(&"honed_weapons")] as Array[GearData])
+	assert_false(_game.equip_item(&"swordsman", _item(&"tempered_weapons"), _rules))
 	stack.xp = 4 * _rules.unit_battles_per_level
-	assert_true(army.equip_gear(&"swordsman", _item(&"tempered_weapons"), _rules), "a second weapon fits the second slot")
-	assert_eq(army.gear_bag, {_item(&"padded_jackets"): 1} as Dictionary[ArmyGearData, int])
+	assert_true(_game.equip_item(&"swordsman", _item(&"tempered_weapons"), _rules), "a second weapon fits the second slot")
+	assert_eq(army.gear_bag, {_item(&"padded_jackets"): 1} as Dictionary[GearData, int])
 	army.set_creature_count(&"swordsman", 0)
 	assert_eq(army.gear_bag.size(), 3, "all in the bag")
 
@@ -106,7 +106,8 @@ func test_worn_equipment_raises_the_stack_and_sleeps_with_its_level() -> void:
 	var stack := _game.army.find_stack(&"swordsman")
 	var plain := BaseStats.make_unit(stack, _game.commander, _rules)
 	stack.gear = [_item(&"honed_weapons"), _item(&"padded_jackets")]
-	var weapons := _item(&"honed_weapons").get_bonus(Ids.STAT_ATK)
+	var weapons := roundi(stack.type.atk * _item(&"honed_weapons").get_bonus(Ids.STAT_ATK) / 100.0)
+	assert_gt(weapons, 0)
 	var armor := _item(&"padded_jackets")
 	for level in [1, 5]:
 		stack.xp = (level - 1) * _rules.unit_battles_per_level
@@ -115,7 +116,7 @@ func test_worn_equipment_raises_the_stack_and_sleeps_with_its_level() -> void:
 		assert_eq(raised.type.atk, plain.type.atk + weapons)
 		assert_eq(raised.get_resistance(Ids.DAMAGE_SLASH),
 			plain.get_resistance(Ids.DAMAGE_SLASH) + (armor.get_bonus(Ids.STAT_RESIST) if is_open else 0))
-		assert_eq(raised.type.hp, roundi(plain.type.hp * (1.0 + (armor.get_bonus(Ids.STAT_HP_PCT) if is_open else 0) / 100.0)))
+		assert_eq(raised.type.hp, roundi(plain.type.hp * (1.0 + (armor.get_bonus(Ids.STAT_HP) if is_open else 0) / 100.0)))
 		assert_eq(raised.top_hp, raised.type.hp)
 
 

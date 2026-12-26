@@ -8,6 +8,7 @@ id = &"fire_orb"
 display_name = "Fire Orb"
 icon = &"relic"
 tier = 2
+worn_by = Array[StringName]([&"commander", &"champion"])
 bonuses = Dictionary[StringName, int]({
-&"spell_power": 2
+&"mag": 40
 })

@@ -241,7 +241,7 @@ func test_gear_loads_and_bad_gear_is_refused():
 	banner.is_for_army = true
 	banner.bonuses = {Ids.STAT_HP: 5, Ids.STAT_ATK: 0}
 	var problems := _joined(banner.validate())
-	for text in ["exactly one stat", "'hp' is not one of", "atk must be above 0"]:
+	for text in ["exactly one stat", "worn by the commander", "'hp' is not one of", "atk must be above 0"]:
 		assert_string_contains(problems, text)
 
 

@@ -8,6 +8,7 @@ id = &"crown_of_stars"
 display_name = "Crown of Stars"
 icon = &"relic"
 tier = 3
+worn_by = Array[StringName]([&"commander", &"champion"])
 bonuses = Dictionary[StringName, int]({
-&"spell_power": 4
+&"mag": 60
 })

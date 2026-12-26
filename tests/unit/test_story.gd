@@ -97,7 +97,7 @@ func test_each_friend_sends_a_stack_to_the_final_battle_only() -> void:
 func test_an_ally_and_an_army_stack_of_the_same_type_stay_apart() -> void:
 	var game := _game_at_the_city([Ids.FACTION_MINERS] as Array[StringName])
 	var own := game.army.find_stack(&"swordsman")
-	own.gear.append(_content.army_gear.get_by_id(&"honed_weapons") as ArmyGearData)
+	own.gear.append(_content.gear.get_by_id(&"honed_weapons") as GearData)
 	var own_count := own.count
 	var city := _object(game, "type", Ids.OBJECT_RED_CASTLE)
 	var battle := _begin(game, city, _deploy_all(game, city))
