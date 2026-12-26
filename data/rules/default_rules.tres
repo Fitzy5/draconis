@@ -43,7 +43,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 }
 })
 battle_gold_fraction = 0.06
-starter_card_count = 20
+starter_card_count = 10
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
 &"card": 45,
@@ -83,7 +83,7 @@ first_tough_passive = &"war_band"
 hero_gear_chance = 0.14
 hero_gear_dungeon_tier = 2
 hero_gear_boss_tier = 3
-starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
+starter_cards = Array[StringName]([&"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
