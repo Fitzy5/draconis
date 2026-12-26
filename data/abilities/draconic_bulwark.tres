@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"draconic_bulwark"
 display_name = "Draconic Bulwark"
-description = "Gives the user's whole side a trait for this battle: +{amount} physical resistance."
+description = "The user's whole side gets +{amount} physical resistance for this battle."
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 30

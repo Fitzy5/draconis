@@ -7,7 +7,6 @@ extends FloatingPanel
 signal equip_pressed(item: GearData)
 
 const ICON_SIZE := Vector2(32, 32) ## Icons are 16x16, portraits 32x32.
-const PASSIVE_ICON: Texture2D = preload("res://art/ui/icons/star.png")
 const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.png")
 ## Least width of wrapped text: a label measured before its first layout wraps at every letter and stretches the panel.
 const TEXT_WIDTH := 400.0
@@ -78,7 +77,7 @@ func refresh() -> void:
 			InventoryScreen.describe_hero_slot(item), InventoryScreen.describe_hero_gear(item, content.rules)])
 	for passive_id in loot.passive_ids:
 		var passive := content.passives.get_by_id(passive_id) as PassiveData
-		_add_row(PASSIVE_ICON, passive.display_name, "Permanent: %s" % passive.description)
+		_add_row(TraitStar.STAR, passive.display_name, "Permanent: %s" % passive.description, null, TraitStar.color_of(passive.rarity))
 	for type_id: StringName in loot.stack_levels:
 		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
 	for type_id: StringName in loot.recovered:
@@ -87,8 +86,8 @@ func refresh() -> void:
 
 
 func _add_stack_level(stack: StackState, level: int) -> void:
-	var news := "Pick a trait for them in the Army panel." if stack.has_open_trait(content.rules) \
-		else "Their old traits work again."
+	var news := "Pick what they learn in the Army panel." if stack.has_open_trait(content.rules) \
+		else "What they had learned works again."
 	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
 
 
@@ -115,7 +114,8 @@ func _add_gear(item: GearData) -> void:
 
 
 ## A picture, a name with a muted line under it, and a button (may be null).
-func _add_row(picture: Texture2D, head: String, detail: String, button: Button = null) -> void:
+func _add_row(picture: Texture2D, head: String, detail: String, button: Button = null,
+		tint := Color.WHITE) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelRow"
 	var row := HBoxContainer.new()
@@ -123,6 +123,7 @@ func _add_row(picture: Texture2D, head: String, detail: String, button: Button =
 	panel.add_child(row)
 	var icon := TextureRect.new()
 	icon.texture = picture
+	icon.modulate = tint
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = ICON_SIZE

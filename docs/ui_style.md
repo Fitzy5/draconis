@@ -63,5 +63,8 @@ as the only accent. It is also the theme of the project (`gui/theme/custom`), so
 
 A unit is shown with `UnitFace.create`, an army stack with `UnitFace.chip` (`unit_face.gd`).
 
+A trait is marked with a star in the color of its rarity: `TraitStar` (`trait_star.gd`), or `UnitSheet.STAR` inside a text.
+Only the stat sheet says "Traits"; every other text just says what the thing does.
+
 Buttons show an icon plus a short word. No menus inside menus. Do not set colours, fonts or styles on single
 nodes; add a variation to the theme.

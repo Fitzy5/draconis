@@ -109,7 +109,7 @@ func _refresh_trait_pick() -> void:
 	if stack == null:
 		return
 	var level := stack.traits.size() + 2
-	trait_title.text = "%s, level %d: pick a trait" % [stack.type.display_name, level]
+	trait_title.text = "%s, level %d: pick one" % [stack.type.display_name, level]
 	for unit_trait in stack.trait_offer:
 		trait_choices.add_child(_make_trait_button(stack, unit_trait))
 
@@ -120,6 +120,7 @@ func _make_trait_button(stack: StackState, unit_trait: UnitTraitData) -> Button:
 	var button := Button.new()
 	button.name = "Trait_%s" % unit_trait.id
 	button.text = "%s\n%s\n%s" % [unit_trait.get_tier_name(tier), String(unit_trait.rarity).capitalize(), unit_trait.get_text(tier)]
+	TraitStar.put_on(button, unit_trait.rarity)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
