@@ -119,9 +119,9 @@ func _make_player(level: int) -> void:
 	_game.collection = CardCollection.new()
 	for card_id in rules.starter_cards:
 		_game.collection.add_card(card_id)
-	HeroProgression.add_xp(commander, HeroProgression.xp_for_level(level, rules), _content.cards, _dice, rules, _content.skills,
-		_game.army, _game.collection)
-	while not commander.get_offer().is_empty():
+	for next in range(2, level + 1): # one at a time: an offer depends on the skills learned before
+		HeroProgression.add_xp(commander, HeroProgression.xp_for_level(next, rules) - commander.xp, _content.cards, _dice,
+			rules, _content.skills, null, _game.collection)
 		var offer := commander.get_offer().duplicate()
 		if _dice.chance(0.5):
 			_dice.shuffle(offer)

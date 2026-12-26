@@ -82,9 +82,10 @@ func test_army_sizes_survive_a_save() -> void:
 ## A commander as a run has it at this level: with its Ability Power, its Knowledge and an ability from every offer that has
 ## one, since the level alone adds no power.
 func _reach_level(level: int) -> void:
-	HeroProgression.add_xp(_game.commander, HeroProgression.xp_for_level(level, _content.rules), _content.cards, _game.rng,
-		_content.rules, _content.skills)
-	while not _game.commander.get_offer().is_empty():
+	# One level at a time, as in a run: what is on offer depends on the skills learned before.
+	for next in range(_game.commander.level + 1, level + 1):
+		HeroProgression.add_xp(_game.commander, HeroProgression.xp_for_level(next, _content.rules) - _game.commander.xp,
+			_content.cards, _game.rng, _content.rules, _content.skills, _game.army, _game.collection)
 		var offer := _game.commander.get_offer()
 		var skills := offer.filter(func(id: StringName) -> bool: return _content.skills.has_id(id))
 		assert_true(_game.choose_offer((skills + offer)[0], _content))
