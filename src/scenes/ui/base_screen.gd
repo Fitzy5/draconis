@@ -86,12 +86,9 @@ func _pages() -> Dictionary[Button, Control]:
 	return pages
 
 
-## "Gold 250 · +100 a day for 2 more days".
+## "+150 a day".
 static func describe_income(state: GameState, rules: RulesConfig) -> String:
-	var days := state.progress.paid_days_left
-	if days < 1:
-		return "Win a fight to be paid every day again"
-	return "+%d a day for %d more %s" % [state.get_income(rules), days, "day" if days == 1 else "days"]
+	return "+%d a day" % state.get_income(rules)
 
 
 ## Updates the rows and the army to the game.

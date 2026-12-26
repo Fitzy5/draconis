@@ -3,7 +3,7 @@ extends GutTest
 #   - the final battle starts only after all four last guards are beaten, dungeons cleared or not;
 #   - winning it sets the won state, which survives save and load; losing does not set it;
 #   - a boss gives its rewards once, and a cleared dungeon stays empty after leaving and after save and load;
-#   - broken boss data is refused.
+#   - broken boss data is refused; and a main objective missed by its last day loses the game.
 # Visiting the base heals the commander: test_visit_base.gd.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
@@ -157,3 +157,36 @@ func test_broken_boss_data_is_refused() -> void:
 		assert_string_contains("; ".join(layout.errors), "'boss' needs a", str(boss))
 	assert_string_contains("; ".join(_boss_layout({"card": "firestorm"}, true).errors),
 		"is already the boss")
+
+
+func test_a_missed_main_objective_loses_the_game() -> void:
+	var game := _new_game()
+	var rules := _content.rules
+	var last_days := rules.main_objectives.map(func(objective: Dictionary) -> int: return objective["last_day"])
+	game.overworld.day = last_days[0]
+	assert_eq(game.progress.get_days_left(game.overworld, rules), 0)
+	assert_false(game.is_out_of_time(rules), "the last day still counts")
+	game.overworld.day += 1
+	assert_true(game.is_out_of_time(rules))
+	assert_true(_reload(game).is_out_of_time(rules), "loading does not give more time")
+	_beat_guards(game, ["g1"])
+	assert_eq(game.progress.get_days_left(game.overworld, rules), last_days[1] - game.overworld.day, "the next objective counts")
+	_beat_guards(game, ["g3"]) # either pass will do
+	assert_eq(game.progress.get_objective(game.overworld, rules), rules.main_objectives[2])
+	_beat_guards(game, ["l1", "l2", "l3", "l4"])
+	game.overworld.day = last_days[-1] + 1
+	assert_true(game.is_out_of_time(rules), "the castle has a last day too")
+	game.progress.won = true
+	assert_false(game.is_out_of_time(rules))
+
+
+func test_a_save_from_before_the_deadlines_gets_time_for_its_objective() -> void:
+	var game := _new_game()
+	_beat_guards(game, ["g1"])
+	game.overworld.day = 200
+	var data := SaveSystem.to_dict(game)
+	(data["progress"] as Dictionary).erase("extra_days")
+	var loaded := SaveSystem.from_dict(data, _content).state
+	var objectives := _content.rules.main_objectives
+	assert_eq(loaded.progress.get_days_left(loaded.overworld, _content.rules), objectives[1]["last_day"] - objectives[0]["last_day"])
+	assert_eq(SaveSystem.from_dict({"version": 3}, _content).state.progress.extra_days, 0, "a new game gets none")

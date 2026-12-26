@@ -113,8 +113,19 @@ grow_horizontal = 2
 mouse_filter = 2
 theme = ExtResource("4_theme")
 
-[node name="GoalLabel" type="Label" parent="GoalPanel"]
+[node name="GoalLines" type="VBoxContainer" parent="GoalPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="GoalLabel" type="Label" parent="GoalPanel/GoalLines"]
 unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="DeadlineLabel" type="Label" parent="GoalPanel/GoalLines"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
 horizontal_alignment = 1
 

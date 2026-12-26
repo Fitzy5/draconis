@@ -4,27 +4,45 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
-## Rare level-ups, the town and percentage equipment (2026-12-26)
+## Rare level-ups, the town, percentage equipment and deadlines (2026-12-26)
 
 Jan, heroes and soldiers level far more rarely, mana is limited per battle, soldiers are bought in a town that costs gold to
-build, ranged units have one action a turn and equipment gives percentages. 80 runs (seeds 1-10, 21-30, 41-50, 61-70 and the
-same ones + 200), `--places=mix --trips=2`:
+build and pays every day, ranged units have one action a turn, equipment gives percentages and main objectives have a last
+day. `--places=mix --trips=2`:
 
-| | Won | Jan's level at the end |
-|---|---|---|
-| seeds 1 to 70, used to choose the numbers | 25 of 40 (62%) | 6 in most won runs |
-| seeds 201 to 270, not used before | 30 of 40 (75%) | |
-| **both** | **55 of 80 (69%)** | |
+| | Won |
+|---|---|
+| seeds 1-10, 21-30, 41-50, 61-70, used to choose the numbers | 26 of 40 (65%) |
+| the same + 400, not used before | 28 of 40 (70%) |
+| **both** | **54 of 80 (68%)** |
 
-The target is 40 to 70%, so this is at its easy end. Most lost runs end at Veyra (15 of 25) and L4 (6).
+The target is 40 to 70%, so this is at its easy end. 11 of the 26 lost runs end at Veyra, 4 at L4 and 4 at g2. No run missed a
+deadline; won runs reach Veyra on day 57 to 85, half of them by day 78. Jan ends at level 6 in most won runs.
 
-- **Enemy armies on the map** are a share of their old size, since this map now covers only the first levels: `GUARD_SHARES`
-  and `AREA_SHARES` in `tools/make_overworld.py`. Encounters and dungeons keep their size.
+- **Enemy armies on the map** are a share of their old size, since this map covers only the first levels: `GUARD_SHARES` and
+  `AREA_SHARES` in `tools/make_overworld.py`. Encounters and dungeons keep their size.
 - **The simulated player** used to put its gold into buildings first and won 0 of 40 with half the army. Now it builds the
-  Town Hall, recruits, and only then pays for the rest. It may make two long trips home (`--trips=2`). A real player who
+  Town Hall, recruits, and only then pays for the rest. It may make two long trips home (`--trips=2`, was 1). A real player who
   builds before recruiting can meet the same problem.
-- Soldier stacks end this map mostly at level 1 or 2, because recruits lower the average (measured before percentage equipment).
-- The simulated player hardly buys abilities, so prices of the Arcane Tower, Barracks and Temple are not tested here.
+- **Soldier stacks** end won runs mostly at level 1 or 2 (125 of 187) and rarely above 4 (10), because recruits lower the average.
+- **Not tested here:** the simulated player buys no abilities and ends with about 6,000 to 7,000 gold unspent, so the prices of the Arcane
+  Tower, Barracks and Temple are unmeasured.
+
+## Deadlines of the main objectives (2026-12-26)
+
+The town pays every day again, and each main objective has a last day (`main_objectives`); missing one loses the game. The days come
+from seeds 1 to 36, on the armies of the balance pass that was under way and with the daily gold, without deadlines (27 of 36 won). The simulated player does
+not hurry and makes 2 to 4 trips home:
+
+| Objective | Half of the runs that got there, by day | Slowest run | Last day |
+|---|---|---|---|
+| Clear the road east (g1) | 17 | 22 | **25** |
+| Open a pass to the Ash Mountains (g2 or g3) | 26 | 35 | **40** |
+| Break into the Red Lands (l1) | 52 | 57 | **60** |
+| Take back Veyra | 75 | 86 | **90** |
+
+`tools/simulate_run.gd` ends a run that misses one as "out of time".
+
 
 ## Damage types, traits, skill trees and hero equipment (2026-12-26)
 
