@@ -119,18 +119,23 @@ const REGIONS: Array[StringName] = [
 const PLACE_RED_CASTLE := &"red_castle"
 
 # Gear (4c.5.4).
-const GEAR_WEAPON := &"weapon"
+const GEAR_WEAPON := &"weapon" # heroes only: the commander does not fight
 const GEAR_ARMOR := &"armor"
 const GEAR_BANNER := &"banner" # for the army; the other slots are for the commander
 const GEAR_RELIC := &"relic"
+const GEAR_CHARM := &"charm"
+## What each hero of the army wears (HeroGearData).
+const HERO_GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
 ## What the commander wears.
-const GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
+const GEAR_SLOTS: Array[StringName] = [GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
 const STAT_KNOWLEDGE := &"knowledge" # KN
+const STAT_MAG := &"mag" # what a hero's abilities go by
+const HERO_GEAR_STATS: Array[StringName] = [STAT_HP, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_MAG]
 const GEAR_COMMANDER_STATS: Array[StringName] = [
-	STAT_HP, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
+	STAT_HP, STAT_RESIST, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
 # HP as a percentage of one creature's HP: army upgrades raise it (4g).

@@ -45,6 +45,9 @@ extends Resource
 @export var reward_gear_tier_weights: Dictionary[int, Dictionary] = {}
 @export var tough_reward_tier: int = 0 ## Fights of this reward tier are tough: they give a passive on top.
 @export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
+@export var hero_gear_chance: float = 0.0 ## Chance that a won fight also gives equipment for a hero. Bosses and chests always do.
+@export var hero_gear_dungeon_tier: int = 0 ## Fights in a dungeon have no reward tier: its equipment is rolled as if of this one...
+@export var hero_gear_boss_tier: int = 0 ## ...and that of bosses and chests of this one.
 
 @export_group("Overworld")
 
@@ -135,6 +138,7 @@ extends Resource
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
 @export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
 @export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
+@export var power_commander_offense: float = 0.0 ## The offense of the commander, who never attacks: what its cards are worth.
 @export var power_min_through: float = 0.0 ## defense = HP / the part of physical damage that gets through, never counted below this.
 @export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
 @export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
@@ -264,6 +268,11 @@ func validate() -> PackedStringArray:
 	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
 	if tough_reward_tier < 1 or tough_reward_tier > EncounterRewards.MAX_TIER:
 		problems.append("tough_reward_tier must be 1 to %d (got %d)" % [EncounterRewards.MAX_TIER, tough_reward_tier])
+	if hero_gear_chance < 0.0 or hero_gear_chance > 1.0:
+		problems.append("hero_gear_chance must be 0 to 1 (got %s)" % hero_gear_chance)
+	for field in ["hero_gear_dungeon_tier", "hero_gear_boss_tier"]:
+		if int(get(field)) < 1 or int(get(field)) > EncounterRewards.MAX_TIER:
+			problems.append("%s must be 1 to %d (got %s)" % [field, EncounterRewards.MAX_TIER, get(field)])
 	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
 		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
 			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
@@ -343,7 +352,7 @@ func validate() -> PackedStringArray:
 			problems.append("move_costs: unknown terrain '%s'" % terrain)
 		elif move_costs[terrain] <= 0.0:
 			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
-	for field in ["power_scale", "power_min_through", "power_ini_divisor", "power_ranged_factor",
+	for field in ["power_scale", "power_commander_offense", "power_min_through", "power_ini_divisor", "power_ranged_factor",
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])

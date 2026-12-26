@@ -127,7 +127,7 @@ func validate() -> PackedStringArray:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stealth < 0 or stealth > 100:
 		problems.append("stealth must be 0 to 100 (got %d)" % stealth)
-	if dmg_min < 1:
+	if dmg_min < 1 and kind != Ids.UNIT_KIND_COMMANDER: # who never attacks
 		problems.append("dmg_min must be at least 1 (got %d)" % dmg_min)
 	if dmg_max < dmg_min:
 		problems.append("dmg_max (%d) is below dmg_min (%d)" % [dmg_max, dmg_min])

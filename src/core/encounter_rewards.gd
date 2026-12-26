@@ -5,6 +5,7 @@ extends RefCounted
 ##   A fight of a tier gives one thing: a card, a piece of equipment or a common passive, by reward_kind_weights.
 ##   A tough fight (tough_reward_tier) also gives a passive on top: give_tough_passive.
 ##   A dungeon fight gives a card and has no tier: give_card.
+##   Any fight may give equipment for a hero on top, a boss and a chest always do: roll_hero_gear, give_hero_gear.
 ##   Nothing left of the kind rolled: equipment instead of a passive, a card instead of equipment.
 
 const DEFAULT_TIER := 1 ## Of a guard whose data names no `reward_tier`.
@@ -69,6 +70,35 @@ static func _give_gear(tier: int, game: GameState, content: Content, loot: GameS
 			loot.gear_ids.append(item.id)
 			return
 	give_card(game, content, loot)
+
+
+## Equipment for a hero on top of a won fight: always for a boss, else by hero_gear_chance.
+static func roll_hero_gear(tier: int, is_boss: bool, game: GameState, content: Content, loot: GameState.Loot) -> void:
+	if is_boss:
+		give_hero_gear(content.rules.hero_gear_boss_tier, game, content, loot)
+	elif game.rng.chance(content.rules.hero_gear_chance):
+		give_hero_gear(tier, game, content, loot)
+
+
+## An item for the heroes that the player does not own yet, of a tier rolled like the commander's gear. Those a hero of the
+## army can wear come first. Nothing when all of them are found.
+static func give_hero_gear(tier: int, game: GameState, content: Content, loot: GameState.Loot) -> void:
+	var left := content.hero_gear.get_all().filter(func(item: HeroGearData) -> bool:
+		return not game.commander.hero_gear.has_item(item.id))
+	var useful := left.filter(func(item: HeroGearData) -> bool:
+		return game.army.champions.any(func(hero: StackState) -> bool: return item.fits(hero.type)))
+	if not useful.is_empty():
+		left = useful
+	if left.is_empty():
+		return
+	var rolled: int = _pick_weighted(content.rules.reward_gear_tier_weights[tier], game.rng)
+	for gear_tier: int in range(rolled, 0, -1) + range(rolled + 1, HeroGearData.MAX_TIER + 1):
+		var pool := left.filter(func(item: HeroGearData) -> bool: return item.tier == gear_tier)
+		if not pool.is_empty():
+			var item: HeroGearData = pool[game.rng.roll(0, pool.size() - 1)]
+			game.commander.hero_gear.add_item(item)
+			loot.hero_gear_ids.append(item.id)
+			return
 
 
 ## A found card: a rarity by the level-up weights, then any card of it. Cards the commander can already use come first; only

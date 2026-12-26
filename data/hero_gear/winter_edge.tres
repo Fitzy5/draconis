@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="HeroGearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_gear_data.gd" id="1_gear"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="2_class"]
+[ext_resource type="Resource" path="res://data/classes/knight.tres" id="3_knight"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"winter_edge"
+display_name = "Winter Edge"
+slot = &"weapon"
+tier = 2
+hero_classes = Array[ExtResource("2_class")]([ExtResource("3_knight")])
+bonuses = Dictionary[StringName, int]({
+&"atk": 2
+})
+element = &"cold"

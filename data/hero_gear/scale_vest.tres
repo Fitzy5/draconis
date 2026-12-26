@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeroGearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"scale_vest"
+display_name = "Scale Vest"
+slot = &"armor"
+tier = 2
+bonuses = Dictionary[StringName, int]({
+&"resist": 10
+})
