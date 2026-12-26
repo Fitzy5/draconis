@@ -87,6 +87,11 @@ Columns: 8
 104 102 114	menu_text_disabled
 126 224 138	menu_good
 255 120 104	menu_bad
+232  60  48	card_damage
+240 192  56	card_buff
+168  72 224	card_hex
+ 72 200 104	card_heal
+144 160 180	card_other
 200 200 208	rarity_common
  96 176 255	rarity_uncommon
 200 120 255	rarity_rare

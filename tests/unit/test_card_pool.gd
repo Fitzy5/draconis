@@ -9,9 +9,9 @@ const ALL_ENEMIES := Ids.TARGET_ALL_ENEMIES
 
 # id -> [tier, cost, effect, target, X, turns, stat or damage type, per SP]
 const POOL := {
-	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 0, Ids.STAT_ATK, 0],
+	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 2, Ids.STAT_ATK, 0],
 	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 0, Ids.STAT_RESIST, 0],
-	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 0, Ids.STAT_ATK, 0],
+	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 2, Ids.STAT_ATK, 0],
 	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 0, Ids.STAT_RESIST, 0],
 	&"haste": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ALLY, 4, 0, &"", 0],
 	&"slow": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ENEMY, -4, 0, &"", 0],
