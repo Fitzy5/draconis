@@ -32,6 +32,9 @@ void fragment() {
 	vec2 half_size = land.zw * 0.5;
 	float outside = length(max(abs(world.xz - land.xy - half_size) - half_size, 0.0));
 	vec2 at = world.xz + vec2(TIME * drift, world.y * 7.0);
+	if (outside <= fog_from) {
+		discard; // clear here, and most of the screen is
+	}
 	// The puffs may only bring the border further out, so the land itself is never covered.
 	float puffs = noise(at * 0.35) * 0.65 + noise(at * 0.9) * 0.35;
 	ALBEDO = fog_color.rgb;
