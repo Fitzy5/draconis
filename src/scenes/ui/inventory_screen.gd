@@ -1,10 +1,10 @@
 class_name InventoryScreen
 extends FloatingPanel
-## The inventory screen: who (the commander or a hero, picked at the top), then three sections side by side.
+## The inventory screen: who (the commander, a hero or a creature stack, picked at the top), then three sections side by side.
 ## - Equipment: that unit's stats and what it wears (the commander and the heroes have slots of their own), and under it the passives
 ##   found, which count for the whole party whoever is picked.
 ## - Inventory: the gear nobody wears that the one picked can use, with what wearing it would change.
-## - Abilities: the commander's cards, or a hero's own abilities.
+## - Abilities: the commander's cards, a hero's own abilities, or what a stack has learned at its level-ups.
 ## Things move with a button, the commander's gear also by dragging. The reward panel opens it with the item found on top; the HUD's Inventory
 ## button, I or G open it too, also in a dungeon. The rules stay in CommanderState.
 ## Never opened in a battle.
@@ -12,7 +12,7 @@ extends FloatingPanel
 ## Gear moved: stats and the army's power may have changed.
 signal inventory_changed
 
-const COMMANDER := &"" ## The owner id of the commander; a hero's is its unit type id.
+const COMMANDER := &"" ## The owner id of the commander; a hero's or a stack's is its unit type id.
 const GEAR_KEY := "gear_item" ## Key of the drag data of a gear item: its id.
 const ICON_SIZE := Vector2(32, 32)
 const OWNER_PORTRAIT := 32
@@ -92,8 +92,8 @@ func select(owner_id: StringName) -> void:
 func refresh() -> void:
 	if game == null or content == null:
 		return
-	if _hero() == null:
-		selected = COMMANDER # also when the hero shown has left the army
+	if _hero() == null and _stack() == null:
+		selected = COMMANDER # also when the unit shown has left the army
 	found_label.visible = _found != null
 	if _found != null:
 		found_label.text = "Found: %s (%s)" % [_found.display_name, describe_bonuses(_found)]
@@ -131,6 +131,16 @@ func equip_hero(item_id: StringName) -> bool:
 ## The hero shown takes off what is in a slot.
 func unequip_hero(slot: StringName) -> bool:
 	return _finish(game.commander.unequip_hero_gear(slot, _hero()), &"gear_equip")
+
+
+## The stack shown wears an item from the bag.
+func equip_stack(item: ArmyGearData) -> bool:
+	return _finish(game.army.equip_gear(selected, item, content.rules), &"gear_equip")
+
+
+## The stack shown takes an item off.
+func unequip_stack(item: ArmyGearData) -> bool:
+	return _finish(game.army.unequip_gear(selected, item), &"gear_equip")
 
 
 ## "+2 ATK, 25% cold damage on top", what a hero's item does.
@@ -173,9 +183,14 @@ func describe_change(item: GearData) -> String:
 	return "No change" if parts.is_empty() else ", ".join(parts)
 
 
-## The hero shown, or null for the commander.
+## The hero shown, or null for the commander or a stack.
 func _hero() -> StackState:
 	return null if selected == COMMANDER else game.army.get_champion(selected)
+
+
+## The creature stack shown, or null for the commander or a hero.
+func _stack() -> StackState:
+	return null if selected == COMMANDER else game.army.find_stack(selected)
 
 
 ## The commander's stat with gear (HP is the maximum).
@@ -213,8 +228,8 @@ func _finish(done: bool, sound: StringName) -> bool:
 func _refresh_owners() -> void:
 	_clear(owner_box)
 	owner_box.add_child(_make_owner(COMMANDER, game.commander.type))
-	for hero in game.army.champions:
-		owner_box.add_child(_make_owner(hero.type.id, hero.type))
+	for unit in game.army.champions + game.army.stacks:
+		owner_box.add_child(_make_owner(unit.type.id, unit.type))
 
 
 func _make_owner(owner_id: StringName, type: UnitTypeData) -> Button:
@@ -231,6 +246,9 @@ func _refresh_equipment() -> void:
 	var hero := _hero()
 	var stats: PackedStringArray = []
 	_clear(slot_box)
+	if _stack() != null:
+		_refresh_stack_equipment(_stack())
+		return
 	if hero == null:
 		for stat in Ids.GEAR_COMMANDER_STATS:
 			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _commander_value(stat)])
@@ -253,6 +271,28 @@ func _refresh_equipment() -> void:
 	stats_label.text = "  ".join(stats)
 	if hero != null:
 		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
+
+
+## The stats of a stack and its places for equipment, those it has yet to reach with their level.
+func _refresh_stack_equipment(stack: StackState) -> void:
+	var type := BaseStats.make_unit(stack, game.commander, content.rules).type
+	var stats: PackedStringArray = ["HP %d each" % type.hp]
+	for stat in Ids.GEAR_ARMY_STATS:
+		stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _type_value(type, stat)])
+	stats_label.text = "%d × %s, level %d of %d\n%s" % [stack.count, stack.type.display_name, stack.get_level(content.rules),
+		content.rules.unit_max_level, "  ".join(stats)]
+	var places := stack.get_gear_places(content.rules)
+	for i in maxi(content.rules.army_gear_levels.size(), stack.gear.size()):
+		var opens := "Opens at level %d" % content.rules.army_gear_levels[i]
+		if i >= stack.gear.size():
+			slot_box.add_child(_make_row("Slot_%d" % (i + 1), null, "Slot %d" % (i + 1), "Empty" if i < places else opens, null))
+			continue
+		var item := stack.gear[i]
+		var detail := UnitSheet.bonus_text(item.bonuses)
+		slot_box.add_child(_make_row("Slot_%d" % (i + 1), _slot_icon(item.slot), item.display_name,
+			detail if i < places else "%s. Does nothing until then" % opens, _button("Remove", unequip_stack.bind(item))))
+	equipment_note.show()
+	equipment_note.text = "A stack wears one weapon, one armor and one charm at most."
 
 
 ## "High Wizard, 420 of 3000 XP".
@@ -303,6 +343,9 @@ func _refresh_bag() -> void:
 	var hero := _hero()
 	var hero_items := game.commander.hero_gear.get_bag()
 	var shown := 0
+	if _stack() != null:
+		_refresh_army_bag(_stack())
+		return
 	if hero == null:
 		for item in game.commander.gear.get_bag():
 			bag_box.add_child(_make_item(item))
@@ -316,6 +359,20 @@ func _refresh_bag() -> void:
 			bag_box.add_child(_make_hero_item(item))
 			shown += 1
 	bag_note.text = "Nothing %s can wear yet." % hero.type.display_name if shown == 0 else _count_items(shown)
+
+
+## The equipment for stacks that none of them wears.
+func _refresh_army_bag(stack: StackState) -> void:
+	var total := 0
+	for item: ArmyGearData in game.army.gear_bag:
+		var count := game.army.gear_bag[item]
+		total += count
+		var button := _button("Equip", equip_stack.bind(item))
+		button.disabled = not game.army.can_wear(stack, item, content.rules)
+		bag_box.add_child(_make_row("Item_%s" % item.id, _slot_icon(item.slot),
+			item.display_name if count == 1 else "%s ×%d" % [item.display_name, count],
+			"%s · %s" % [SLOT_NAMES[item.slot], UnitSheet.bonus_text(item.bonuses)], button))
+	bag_note.text = "Nothing for stacks. The Equipment Shop at the base sells it." if total == 0 else _count_items(total)
 
 
 static func _count_items(count: int) -> String:
@@ -343,7 +400,14 @@ func _make_item(item: GearData) -> PanelContainer:
 func _refresh_spells() -> void:
 	_clear(spell_list)
 	var hero := _hero()
-	spell_heading.text = "Ability cards" if hero == null else "Abilities"
+	spell_heading.text = "Ability cards" if selected == COMMANDER else "Abilities"
+	if _stack() != null:
+		var learned := UnitSheet.trait_lines(_stack(), content.rules)
+		spell_note.text = "Learned at its level-ups." if not learned.is_empty() else "It learns something at every level-up."
+		for line in learned:
+			var parts := line.split(": ", true, 1)
+			spell_list.add_child(_make_row("Ability", null, parts[0], parts[1], null))
+		return
 	if hero != null:
 		spell_note.text = "They use the same mana as your cards."
 		for line in UnitSheet.hero_ability_lines(BaseStats.raise(hero.type, game.commander), content.rules):
@@ -390,7 +454,7 @@ func _card_name(instance_id: int) -> String:
 
 
 func _drag_gear(source: Control, item: GearData) -> Variant:
-	if item == null or _hero() != null:
+	if item == null or selected != COMMANDER:
 		return null
 	var preview := _make_row("Preview", _slot_icon(item.slot), item.display_name, "", null)
 	preview.theme = theme

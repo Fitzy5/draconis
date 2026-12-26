@@ -89,6 +89,8 @@ func refresh() -> void:
 func _add_stack_level(stack: StackState, level: int) -> void:
 	var news := "Pick a trait for them in the Army panel." if stack.has_open_trait(content.rules) \
 		else "Their old traits work again."
+	if content.rules.army_gear_levels.has(level):
+		news += " They have room for one more piece of equipment."
 	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
 
 

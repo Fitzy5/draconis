@@ -200,6 +200,8 @@ extends Resource
 @export_group("Unit levels")
 @export var unit_battles_per_level: float = 0.0 ## Won battles for one level of a creature stack.
 @export var unit_max_level: int = 0
+## The levels at which a creature stack gets another place for equipment (ArmyGearData), rising.
+@export var army_gear_levels: Array[int] = []
 @export var trait_offer_size: int = 0 ## Traits to pick from at each level-up (UnitTraits).
 ## Rarity (Ids.TRAIT_RARITIES) -> weight in the offer for level 2, and for the level before the last. In between they move
 ## from one to the other. The last level offers the highest rarity only.
@@ -268,6 +270,10 @@ func validate() -> PackedStringArray:
 	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
 	if tough_reward_tier < 1 or tough_reward_tier > EncounterRewards.MAX_TIER:
 		problems.append("tough_reward_tier must be 1 to %d (got %d)" % [EncounterRewards.MAX_TIER, tough_reward_tier])
+	for i in army_gear_levels.size():
+		if army_gear_levels[i] <= (army_gear_levels[i - 1] if i > 0 else 0) or army_gear_levels[i] > unit_max_level:
+			problems.append("army_gear_levels must rise from 1 to unit_max_level at most (got %s)" % [army_gear_levels])
+			break
 	if hero_gear_chance < 0.0 or hero_gear_chance > 1.0:
 		problems.append("hero_gear_chance must be 0 to 1 (got %s)" % hero_gear_chance)
 	for field in ["hero_gear_dungeon_tier", "hero_gear_boss_tier"]:

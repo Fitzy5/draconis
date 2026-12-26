@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://src/core/building_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"forge"
+display_name = "Forge"
+description = "Pay for better weapons and armor for a kind of unit, up to level 5"
+order = 2
+price = 300

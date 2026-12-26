@@ -10,7 +10,9 @@ extends RefCounted
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "traits": [ids of the traits picked,
-##                         in order], "offer": [trait ids to pick from now]}, ...],
+##                         in order], "offer": [trait ids to pick from now],
+##                         "gear": [ids of the equipment it wears, in the order put on]}, ...],
+##             "gear_bag": {army gear id nobody wears: int >= 1},
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
@@ -21,6 +23,7 @@ extends RefCounted
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
+##    "settlement": {"built": [building ids]},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
@@ -61,6 +64,8 @@ extends RefCounted
 ##
 ## A stack without "traits" (before they came) picks one for each of its levels; magic weapons and shapes of that time are
 ## dropped.
+##
+## A save without "settlement" (before the buildings were bought) has the free buildings, and the forge when it has upgrades.
 ##
 ## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
 ## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
@@ -119,7 +124,11 @@ static func to_dict(state: GameState) -> Dictionary:
 	var stacks: Array = []
 	for stack: StackState in state.army.stacks:
 		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp,
-			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer)})
+			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer),
+			"gear": stack.gear.map(func(item: ArmyGearData) -> String: return String(item.id))})
+	var gear_bag: Dictionary = {}
+	for item: ArmyGearData in state.army.gear_bag:
+		gear_bag[String(item.id)] = state.army.gear_bag[item]
 	var champions: Array = []
 	var hero_xp: Dictionary = {}
 	for champion: StackState in state.army.champions:
@@ -145,7 +154,8 @@ static func to_dict(state: GameState) -> Dictionary:
 	var data: Dictionary = {
 		"version": SAVE_VERSION,
 		"location": LOCATION_DUNGEON if state.location == GameState.Location.DUNGEON else LOCATION_OVERWORLD,
-		"army": {"stacks": stacks, "champions": champions},
+		"army": {"stacks": stacks, "champions": champions, "gear_bag": gear_bag},
+		"settlement": {"built": _to_json_value(state.settlement.built)},
 		"commander": {
 			"type": String(state.commander.type.id),
 			"level": state.commander.level,
@@ -412,6 +422,7 @@ class _Reader:
 			return null
 		_read_army(_block(data, "army", ""), state)
 		_read_commander(_block(data, "commander", ""), state)
+		_read_settlement(data, state)
 		_read_collection(_block(data, "collection", ""), state.collection)
 		_read_overworld(world_data, state)
 		_read_recruiting(_block(data, "recruiting", ""), state)
@@ -441,14 +452,45 @@ class _Reader:
 				army.get_champion(definition.id).top_hp = _int(entry["raw"], "hp", FULL_HP, 1, entry["where"])
 		else:
 			army.champions = state.army.champions
+		var bag := _block(data, "gear_bag", "army")
+		for item_id: Variant in bag:
+			var item := _army_gear(item_id, "army.gear_bag")
+			if item != null:
+				army.gear_bag[item] = _int(bag, item_id, 1, 1, "army.gear_bag")
 		state.army = army
 
-	## XP and the traits of a creature stack.
+	## An item of data/army_gear; null, with an error, when there is none.
+	func _army_gear(item_id: Variant, where: String) -> ArmyGearData:
+		var item := _content.army_gear.get_by_id(StringName(str(item_id))) as ArmyGearData
+		if item == null:
+			errors.append("%s: '%s' is not known equipment" % [where, item_id])
+		return item
+
+	func _read_settlement(data: Dictionary, state: GameState) -> void:
+		if not data.has("settlement"):
+			if not state.commander.upgrades.levels.is_empty():
+				state.settlement.built.append(Ids.BUILDING_FORGE)
+			return
+		var saved := _block(data, "settlement", "")
+		for value: Variant in _list(saved, "built", "settlement") if saved.has("built") else []:
+			var building_id := StringName(str(value))
+			if not _content.buildings.has_id(building_id):
+				errors.append("settlement.built: '%s' is not a known building" % [value])
+			elif not state.settlement.has_building(building_id): # the free ones are there already
+				state.settlement.built.append(building_id)
+
+	## XP, the traits and the equipment of a creature stack.
 	func _read_training(entry: Dictionary, stack: StackState) -> void:
 		var raw: Dictionary = entry["raw"]
 		stack.xp = _number(raw, "xp", 0.0, 0.0, entry["where"])
 		stack.traits = _read_traits(raw, "traits", entry["where"])
 		stack.trait_offer = _read_traits(raw, "offer", entry["where"])
+		for value: Variant in _list(raw, "gear", entry["where"]) if raw.has("gear") else []:
+			var item := _army_gear(value, entry["where"] + ".gear")
+			if item != null and stack.get_gear_of_kind(item.slot) != null:
+				errors.append("%s.gear: two items of the kind '%s'" % [entry["where"], item.slot])
+			elif item != null:
+				stack.gear.append(item)
 
 	func _read_traits(raw: Dictionary, field: String, where: String) -> Array[UnitTraitData]:
 		var traits: Array[UnitTraitData] = []
