@@ -1123,7 +1123,8 @@ Asset rules: check the licence on the pack's own page before importing and recor
 
 #### 4c.5.3 No time pressure
 
-- Enemies never grow and there is no deadline. Waiting for troops at the base is allowed.
+- Enemies never grow. **Since 2026-12-26 (camilo) there are deadlines:** each main objective has a last day (`main_objectives` in
+  the rules file), and missing it loses the game at once. Days to spare are for side dungeons, events and waiting for troops.
 - Running out of food never costs troops [PROPOSAL], so food cannot become a hidden deadline.
 
 #### 4c.5.4 Gear
@@ -1962,8 +1963,8 @@ the starting spells with one champion.
 > `[PLACEHOLDER]` and live in `data/upgrades/` and the rules file.
 
 - **One resource: gold.** It pays for upgrades and for recruiting.
-- **Every day:** +100 gold at End Day. **The limit:** the base only pays for 3 days after a victory; every victory makes it 3
-  again, and a new game starts with 3. So waiting never gives endless money, while 4c.5.3 (no deadline, enemies never grow) stays.
+- **Every day:** gold at End Day, by the level of the town. The old limit (only 3 days after a victory) is gone since 2026-12-26: the
+  deadlines of the main objectives (4c.5.3) are what makes waiting dear.
 - **Every battle:** gold as before (`battle_gold_fraction`).
 - **Upgrades** belong to a unit type the base sells, not to one stack: every stack of that type has them wherever it is, also
   one bought later. They never get lost. Heroes and the commander have none: they have spells and gear.
@@ -2199,7 +2200,7 @@ meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneak
   and its meter empties.
 - **End Day:** groups that are chasing first use the points they have left, then every group gets its full points. A group walking home arrives.
 - **Guards** of passes do not leave their pass, and the 1.5 unit zone stays: nobody sneaks past a guard, but it can be struck first.
-- Enemies still never grow and there is no deadline (4c.5.3).
+- Enemies still never grow (4c.5.3).
 - Where a group is, its points, its meter and its losses are saved.
 
 ### 4j.3 The bigger map

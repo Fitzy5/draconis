@@ -12,7 +12,8 @@ extends CanvasLayer
 ## The Sneak button (or X) makes the party sneak: walking costs more stamina and enemies notice it less (4j.1). The army's
 ## stealth stands under the stamina.
 ## The goal on the road to the city (the red_castle object) stands at the top, and a region's name shows there for a moment when the
-## party walks into it (M16-T3).
+## party walks into it (M16-T3). Under the goal stand the current main objective and the days left for it, in the warning color when
+## they are few. On its last day End Day asks first, because the game would be lost.
 
 const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mouse left the window.
 const BANNER_SECONDS := 2.0 ## How long a region's name stays before it fades.
@@ -26,12 +27,14 @@ const THREAT_NAMES: Dictionary[StringName, String] = {
 
 var view: OverworldView
 var _mouse := NO_MOUSE
+var _warned_day := 0 ## The day on which End Day has warned that it would lose the game.
 var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
 var _region_name := "" ## The region last announced.
 var _banner_tween: Tween
 
 @onready var goal_panel: PanelContainer = %GoalPanel
 @onready var goal_label: Label = %GoalLabel
+@onready var deadline_label: Label = %DeadlineLabel
 @onready var region_banner: Label = %RegionBanner
 @onready var stamina_label: Label = %StaminaLabel
 @onready var resources_panel: PanelContainer = %Resources
@@ -260,6 +263,28 @@ static func describe_goal(progress: RoadProgress, state: OverworldState) -> Stri
 	return "Take back %s" % city if held == 0 else "Take back %s\nVillages still held: %d" % [city, held]
 
 
+## "Beat General Varga: 5 days left (until day 48)"; "" without a main objective.
+static func describe_deadline(game: GameState, rules: RulesConfig) -> String:
+	var objective := game.progress.get_objective(game.overworld, rules)
+	if objective.is_empty():
+		return ""
+	var days := game.progress.get_days_left(game.overworld, rules)
+	if days <= 0:
+		return "%s: LAST DAY" % objective["title"]
+	return "%s: %d %s left (until day %d)" % [objective["title"], days, "day" if days == 1 else "days", game.overworld.day + days]
+
+
+## The line about the main objective and its color.
+func _refresh_deadline() -> void:
+	var game := GameManager.game
+	deadline_label.text = "" if game == null or view.rules == null else describe_deadline(game, view.rules)
+	deadline_label.visible = deadline_label.text != ""
+	if not deadline_label.visible:
+		return
+	var is_close := game.progress.get_days_left(game.overworld, view.rules) <= view.rules.deadline_warning_days
+	deadline_label.theme_type_variation = &"WarningLabel" if is_close else &""
+
+
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.
 func hover_at(screen_position: Vector2) -> void:
 	var object_id := view.object_at_screen(screen_position)
@@ -437,7 +462,9 @@ func refresh() -> void:
 		else "Gold: %s" % BaseScreen.describe_income(GameManager.game, view.rules)
 	var goal := "" if GameManager.game == null else describe_goal(GameManager.game.progress, state)
 	goal_label.text = goal
-	goal_panel.visible = goal != ""
+	_refresh_deadline()
+	goal_panel.visible = goal != "" or deadline_label.visible
+	goal_panel.reset_size()
 	_refresh_commander()
 	_refresh_sneaking()
 	_refresh_base()
@@ -472,15 +499,27 @@ func show_message(text: String) -> void:
 
 
 func _on_end_day_pressed() -> void:
+	var game := GameManager.game
+	if game != null and view.rules != null and not view.is_arriving() and _warned_day != view.state.day \
+			and game.progress.get_days_left(view.state, view.rules) == 0:
+		_warned_day = view.state.day
+		show_message("This is the last day for: %s. Press End Day again to give up, the game is then lost."
+			% game.progress.get_objective(view.state, view.rules)["title"])
+		Audio.play(&"error")
+		return
 	var gold := view.state.get_resource(Ids.RESOURCE_GOLD)
 	var result := view.end_day()
 	if not result.ok:
 		show_message("Cannot end the day")
 		Audio.play(&"error")
 		return
+	if game != null and view.rules != null and game.is_out_of_time(view.rules):
+		return # the game over screen has taken over
 	Audio.play(&"end_day")
-	var income := view.state.get_resource(Ids.RESOURCE_GOLD) - gold
-	show_message(describe_day_events(result.events) + (", +%d gold" % income if income > 0 else ", no gold until you win a fight"))
+	var text := "%s, +%d gold" % [describe_day_events(result.events), view.state.get_resource(Ids.RESOURCE_GOLD) - gold]
+	if game != null and view.rules != null and game.progress.get_days_left(view.state, view.rules) <= view.rules.deadline_warning_days:
+		text += ". %s" % describe_deadline(game, view.rules)
+	show_message(text)
 
 
 ## Stamina for display, to one decimal: 17.55 -> "17.6", 4.0 -> "4".

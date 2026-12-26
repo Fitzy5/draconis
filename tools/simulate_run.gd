@@ -59,7 +59,7 @@ const BUILD_RATIO := 1.5 ## It builds something once it has this many times the 
 const LUXURY_RATIO := 3.0
 const CARD_COPIES := 2
 const GEAR_WORTH := 0.7 ## Away from home equipment must add this share of the power recruits would add for the same gold.
-const MAX_DAYS := 90 ## A run this long is stuck.
+const MAX_DAYS := 120 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
 const PROBES_PER_BATTLE := 2
@@ -432,6 +432,9 @@ func _battle_on_the_way(id: int) -> void:
 
 func _end_day() -> void:
 	var result := _game.end_day(_content)
+	if _game.is_out_of_time(_content.rules):
+		_finish("out of time: %s" % _game.progress.get_objective(_world, _content.rules)["title"])
+		return
 	_run["earned"] += _game.on_new_day(_content)
 	if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 		_battle_on_the_way(result.events[-1]["object_id"])

@@ -105,7 +105,6 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 	game.overworld.stamina = OverworldNav.daily_stamina(content.rules, game.commander)
 	game.recruiting.setup(content.units)
 	game.settlement.setup(content.buildings)
-	game.progress.paid_days_left = content.rules.income_days_per_victory
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
 	game.rng.set_seed(seed_value)
@@ -500,7 +499,7 @@ func is_unlocked(type: UnitTypeData, rules: RulesConfig) -> bool:
 	return type == null or type.tier <= rules.town_unit_tiers[settlement.get_town_level() - 1]
 
 
-## Gold an End Day brings now, while there are paid days left.
+## Gold every End Day brings now.
 func get_income(rules: RulesConfig) -> int:
 	return rules.town_income[settlement.get_town_level() - 1]
 
@@ -513,15 +512,12 @@ func find_base() -> int:
 	return -1
 
 
-## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and, every shop_days days, the shop, and pays the daily gold while there
-## are paid days left (4g). Returns the gold paid.
+## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and, every shop_days days, the shop, and pays the
+## daily gold (4g). Returns the gold paid.
 func on_new_day(content: Content) -> int:
 	recruiting.on_new_day(overworld.day, content.units, content.rules)
 	if settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP) and overworld.day - settlement.stock_day >= content.rules.shop_days:
 		restock_shop(content)
-	if progress.paid_days_left < 1:
-		return 0
-	progress.paid_days_left -= 1
 	overworld.add_resource(Ids.RESOURCE_GOLD, get_income(content.rules))
 	return get_income(content.rules)
 
@@ -731,11 +727,15 @@ func is_defeated() -> bool:
 	return commander == null or commander.current_hp <= 0
 
 
+## True when the last day of a main objective has passed and it is not done: the game is lost (reload from a save).
+func is_out_of_time(rules: RulesConfig) -> bool:
+	return progress.get_days_left(overworld, rules) < 0
+
+
 ## Rolls the find of the fight (4d.5), and removes the beaten enemy group or encounter or marks the dungeon encounter. The
 ## red castle stays on the map, gives nothing, and the game is won.
 func _collect_victory(loot: Loot, is_boss: bool, content: Content) -> void:
 	progress.battles_won += 1
-	progress.paid_days_left = content.rules.income_days_per_victory
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
 		_collect_overworld_victory(pending_encounter["id"], is_boss, loot, content)
 	else:

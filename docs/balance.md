@@ -4,6 +4,21 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Deadlines of the main objectives (2026-12-26)
+
+The town pays every day again, and each main objective has a last day (`main_objectives`); missing one loses the game. The days come
+from seeds 1 to 36, on the armies of the balance pass that was under way and with the daily gold, without deadlines (27 of 36 won). The simulated player does
+not hurry and makes 2 to 4 trips home:
+
+| Objective | Half of the runs that got there, by day | Slowest run | Last day |
+|---|---|---|---|
+| Clear the road east (g1) | 17 | 22 | **25** |
+| Open a pass to the Ash Mountains (g2 or g3) | 26 | 35 | **40** |
+| Break into the Red Lands (l1) | 52 | 57 | **60** |
+| Take back Veyra | 75 | 86 | **90** |
+
+`tools/simulate_run.gd` ends a run that misses one as "out of time".
+
 ## Damage types, traits, skill trees and hero equipment (2026-12-26)
 
 Resistances, soldier traits, the six skill trees, card traits that last the battle, hero abilities paid with mana, hero
