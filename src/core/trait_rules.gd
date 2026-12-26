@@ -9,7 +9,7 @@ static func has(stack: StackState, effect: StringName) -> bool:
 	return find(stack, effect) != null
 
 
-## The special trait of this unit with this effect, or null. Most units have one trait, an enemy commander has passives too.
+## The special trait of this unit with this effect, or null. Most units have one trait; `passives` holds the others.
 static func find(stack: StackState, effect: StringName) -> TraitData:
 	if stack == null:
 		return null
@@ -47,6 +47,14 @@ static func hit_multiplier(battle: BattleState, attacker: StackState, target: St
 	if is_shot and target.statuses.has_effect(StatusEffects.DEFEND):
 		product *= 1.0 - target.get_perk(SkillData.PERK_DEFEND_SHOTS) / 100.0
 	return product
+
+
+## What a shot at a target `distance` tiles away keeps of its damage: less beyond the unit's own range with the trait far_shot.
+static func far_shot_multiplier(attacker: StackState, distance: int) -> float:
+	var far := find(attacker, Ids.SPECIAL_FAR_SHOT)
+	if far == null or not attacker.can_shoot() or distance <= attacker.get_stat(Ids.STAT_ATTACK_RANGE):
+		return 1.0
+	return 1.0 - far.amount / 100.0
 
 
 ## Physical resistance a unit has for standing next to a friend (perk Side by Side), 0 when it stands alone.

@@ -18,7 +18,8 @@ extends RefCounted
 ## ranged_mult 1.0, and the target may retaliate (once until its own next turn, never against
 ## no_retaliation). Retaliation is always melee, even from a ranged stack, and spends no shot.
 ##
-## Range: no attack reaches further than StackState.get_reach() tiles. Within it every shot does full damage.
+## Range: no attack reaches further than StackState.get_reach() tiles. Within it every shot does full damage, except
+## for the trait far_shot (TraitRules.far_shot_multiplier, part of the caller's pct_mods).
 ##
 ## Roll order (fixed, so seeds are reproducible): attack damage, attack crit, then (if it happens)
 ## retaliation damage, retaliation crit. Every attack uses exactly two rolls.
@@ -128,18 +129,18 @@ static func stack_ranged_multiplier(attacker: StackState, shooter_is_adjacent: b
 
 
 ## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
-## last turn (or its special trait lets it do so every time), not the commander, and the attacker is not no_retaliation.
+## last turn (or its special trait lets it do so every time), and the attacker is not no_retaliation.
 static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
 	if defender == null or attacker == null or attacker.type == null:
 		return false
-	return not defender.is_dead() and defender.can_attack() \
+	return not defender.is_dead() \
 		and (not defender.has_retaliated or TraitRules.has(defender, Ids.SPECIAL_ALWAYS_RETALIATES)) \
 		and not attacker.type.has_trait(Ids.TRAIT_NO_RETALIATION)
 
 
 ## True when `attacker` may attack a target `distance` tiles away (footprint distance).
 static func can_attack_at(attacker: StackState, distance: int) -> bool:
-	return attacker.can_attack() and distance <= attacker.get_reach()
+	return distance <= attacker.get_reach()
 
 
 ## Resolves one full attack and changes both stacks: rolls the attack, spends a shot if it is one, applies

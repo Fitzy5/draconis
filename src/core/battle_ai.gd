@@ -24,7 +24,7 @@ extends RefCounted
 ##      distance for its footprint, or in a straight line when flying). With one action the ability comes first.
 ##   4. DEFEND with an action that is left over.
 ## A commander, on either side, is careful while its army lives: it only attacks when it gains more than it loses, and does not
-## advance; the player's never attacks at all (StackState.can_attack). Retaliation never stops any other unit, so battles always move on.
+## advance. Retaliation never stops any other unit, so battles always move on.
 ## UnitTypeData.ai_profile is not read: having shots left or not decides how a stack plays (4b.4.2).
 ##
 ## Cards (simulated commanders): call choose_card() and play the answer until it returns {}, then choose_actions().
@@ -77,7 +77,7 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 		actions.append(CombatAction.attack(unit_id, attack.target_id))
 		return actions
 
-	var may_walk := not careful and stack.can_attack() and battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE
+	var may_walk := not careful and battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE
 	if may_walk and (ability == null or left > 1):
 		view.place = _approach(view, places)
 		if view.place != stack.anchor:
@@ -97,7 +97,7 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 ## arguments of BattleState.play_card(). {} when no card is worth playing or none can be played (not the
 ## commander's turn, no card left to play this turn, commander down, battle over). One card at a time, because each
 ## one changes the battle: play it and ask again. It takes the card with the most value it can pay for and never saves
-## mana for a later turn [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
+## mana for a later turn or for a hero [PLACEHOLDER] (ties: cheaper, then lower instance id). Drawing comes last,
 ## and only while the deck has cards the next hand would not hold anyway.
 static func choose_card(battle: BattleState) -> Dictionary:
 	if battle == null:
@@ -159,7 +159,8 @@ static func _best_attack(view: View, places: Dictionary[Vector2i, int]) -> Attac
 			var distance := distances[foe.unit_id]
 			if not Damage.can_attack_at(stack, distance):
 				continue
-			var value := view.attack_value(foe, has_adjacent, walked) + view.cone_value(place, foe, has_adjacent, walked)
+			var value := view.attack_value(foe, has_adjacent, walked, distance) \
+				+ view.cone_value(place, foe, has_adjacent, walked, distance)
 			sum += value
 			if target_id == -1 or value > target_value:
 				target_id = foe.unit_id
@@ -280,7 +281,7 @@ class View:
 	var place := Vector2i.ZERO ## Where the user will stand when it finishes its turn.
 	var friends: Array[StackState] = [] ## Living units on the user's side, the user included.
 	var foes: Array[StackState] = []
-	var _attack_values: Dictionary[Vector3i, float] = {}
+	var _attack_values: Dictionary[Vector4i, float] = {}
 	var _threats: Dictionary[int, float] = {}
 	var _power_per_hp: Dictionary[UnitTypeData, float] = {} ## By stat block: the player's may be raised.
 
@@ -314,25 +315,27 @@ class View:
 
 	## One attack of the user on `foe` after walking this many tiles, retaliation and special traits
 	## included. `walked` only matters to a unit that charges.
-	func attack_value(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
-		var key := Vector3i(foe.unit_id, int(enemy_adjacent), walked)
+	func attack_value(foe: StackState, enemy_adjacent: bool, walked: int, distance: int) -> float:
+		var far := TraitRules.far_shot_multiplier(user, distance)
+		var key := Vector4i(foe.unit_id, int(enemy_adjacent), walked, int(far < 1.0))
 		if not _attack_values.has(key):
-			_attack_values[key] = _work_out_attack(foe, enemy_adjacent, walked)
+			_attack_values[key] = _work_out_attack(foe, enemy_adjacent, walked, far)
 		return _attack_values[key]
 
 	## What a mass attack on `foe` from this place takes from the others in its cone.
-	func cone_value(from: Vector2i, foe: StackState, enemy_adjacent: bool, walked: int) -> float:
+	func cone_value(from: Vector2i, foe: StackState, enemy_adjacent: bool, walked: int, distance: int) -> float:
 		var value := 0.0
 		var cone := AttackShape.cone_targets(battle, user, from, foe)
 		if cone.is_empty():
 			return value
-		var hit := Damage.expected_unresisted(user, enemy_adjacent, _multiplier(user, foe, walked), battle.rules)
+		var hit := Damage.expected_unresisted(user, enemy_adjacent,
+			_multiplier(user, foe, walked) * TraitRules.far_shot_multiplier(user, distance), battle.rules)
 		for other in cone:
 			value += hp_value(other, AttackShape.cone_amount(user, other, hit, battle.rules))
 		return value
 
-	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int) -> float:
-		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked),
+	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int, far: float) -> float:
+		var amount := Damage.expected_stack_damage(user, foe, enemy_adjacent, _multiplier(user, foe, walked) * far,
 			battle.rules)
 		var value := hp_value(foe, amount)
 		if TraitRules.has(user, Ids.SPECIAL_SPLASH):

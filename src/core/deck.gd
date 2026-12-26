@@ -3,9 +3,9 @@ extends RefCounted
 ## The combat deck for one battle: draw pile, hand, discard pile and mana. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand and draws a new one, and
-## gain_mana() adds to the mana that is left.
-## Empty draw pile: shuffle the discard pile into it (with the game Rng), unless is_last_time.
+## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand and draws a new one. The mana is for the whole
+## battle; only equipment gives some back (gain_mana).
+## Empty draw pile: shuffle the discard pile into it (with the game Rng).
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
 ## Deck only moves cards and spends mana. What a card does is BattleCards' job. Owned by BattleState.
 
@@ -16,7 +16,6 @@ var hand: Array[int] = []
 var discard_pile: Array[int] = []
 var mana: int = 0
 var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (draw cards).
-var is_last_time := false ## The discard pile stays where it is: every card comes at most once more.
 var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 
 
@@ -34,7 +33,6 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng, skills: Ski
 	_card_data.clear()
 	mana = 0
 	next_hand_bonus = 0
-	is_last_time = false
 	if collection == null or cards == null or rng == null:
 		push_error("Deck.build: collection, cards and rng are all required (got %s %s %s)" % [collection, cards, rng])
 		return
@@ -93,7 +91,7 @@ func draw(count: int, rng: Rng) -> int:
 	var drawn := 0
 	while drawn < count:
 		if draw_pile.is_empty():
-			if discard_pile.is_empty() or is_last_time:
+			if discard_pile.is_empty():
 				break
 			if not _reshuffle(rng):
 				break

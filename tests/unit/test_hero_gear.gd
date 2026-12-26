@@ -158,23 +158,15 @@ func test_equipment_survives_the_save_and_the_commanders_old_weapon_goes_to_the_
 	assert_eq(loaded.state.commander.gear.equipped.keys(), [Ids.GEAR_RELIC])
 
 
-func test_the_commander_never_attacks_and_never_strikes_back():
+func test_the_commander_attacks_and_strikes_back():
 	var battle := _battle(_commander([]), _hero(&"knight"))
 	battle.stacks[3].anchor = battle.stacks[1].anchor + Vector2i(2, 0)
 	assert_eq(battle.get_distance(battle.stacks[1], battle.stacks[3]), 1)
 	_run_to(battle, 1)
-	assert_eq(battle.get_attack_targets(1), [] as Array[int])
-	assert_eq(battle.apply_action(CombatAction.attack(1, 3)).error, ActionResult.ERR_INVALID_ACTION)
-	_run_to(battle, 3)
 	var enemy_hp := battle.stacks[3].get_total_hp()
-	var hp := battle.stacks[1].get_total_hp()
+	assert_true(battle.apply_action(CombatAction.attack(1, 3)).ok)
+	assert_lt(battle.stacks[3].get_total_hp(), enemy_hp)
+	_run_to(battle, 3)
+	enemy_hp = battle.stacks[3].get_total_hp()
 	assert_true(battle.apply_action(CombatAction.attack(3, 1)).ok)
-	assert_lt(battle.stacks[1].get_total_hp(), hp, "but it can be hit")
-	assert_eq(battle.stacks[3].get_total_hp(), enemy_hp)
-	# Alone it plays its cards once more, and then the battle is lost instead of going on for ever.
-	battle.deal_damage(battle.stacks[2], 10000)
-	for i in 100:
-		if battle.is_battle_over:
-			break
-		battle.apply_action(CombatAction.defend(battle.active_unit_id))
-	assert_eq(battle.outcome, Ids.SIDE_ENEMY)
+	assert_lt(battle.stacks[3].get_total_hp(), enemy_hp, "it strikes back")

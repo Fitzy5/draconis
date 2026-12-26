@@ -20,7 +20,7 @@ commander's attack about cancel out. Half of the lost runs end at L4, the other 
 
 The odds were too kind: over 1,391 battles of `tools/measure_power.gd`, a fight shown as even was won 29% of the time. A learned skill is worth
 about 5% of the army's power, not 12% (`hero_bonus_skill_weight`), and better cards on average hardly count
-(`hero_bonus_tier_weight` 0.5 to 0.3). `power_commander_offense` fits as it is. Odds shown and battles won, after the change:
+(`hero_bonus_tier_weight` 0.5 to 0.3). `power_commander_offense` fits as it is (gone since: the commander attacks again, with the same offense). Odds shown and battles won, after the change:
 
 | Shown | 4% | 29% | 50% | 71% | 95% |
 |---|---|---|---|---|---|

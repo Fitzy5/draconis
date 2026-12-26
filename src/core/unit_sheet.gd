@@ -85,9 +85,23 @@ static func use_reason(battle: BattleState, kind: StringName) -> String:
 	return "Already done this turn"
 
 
-## "Shield Line: Friends right next to it get +5 physical resistance.", empty for a unit without a special trait.
+## "Shield Line: Friends right next to it get +5 physical resistance.", one line per special trait, empty for a unit without any.
 static func special_line(type: UnitTypeData) -> String:
-	return "" if type.special == null else STAR + "%s: %s" % [type.special.display_name, type.special.get_text()]
+	var lines: PackedStringArray = []
+	for line in passive_lines(type):
+		lines.append(STAR + line)
+	return "\n".join(lines)
+
+
+## "8", "any", or "8 (far 16)" with the trait far_shot.
+static func range_text(stack: StackState) -> String:
+	var reach := stack.get_reach()
+	var own := maxi(1, stack.get_stat(Ids.STAT_ATTACK_RANGE))
+	if reach == StackState.ANY_RANGE:
+		return "any"
+	if reach <= own:
+		return str(reach)
+	return "%d (far %d)" % [own, reach]
 
 
 ## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +5 physical resistance while it lives."
@@ -188,7 +202,7 @@ static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringAr
 
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.special == null else "%s\n%s" % [first_line, break_lines(special_line(type))]
+	return first_line if type.get_specials().is_empty() else "%s\n%s" % [first_line, break_lines(special_line(type))]
 
 
 ## Tooltips do not wrap by themselves.
@@ -212,8 +226,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
 	if stack.temp_hp > 0:
 		result.append(_row("Temporary HP", str(stack.temp_hp)))
-	if stack.can_attack():
-		result.append_array(_attack_rows(battle, stack))
+	result.append_array(_attack_rows(battle, stack))
 	if type.kind == Ids.UNIT_KIND_CREATURE and stack.side == Ids.SIDE_HERO and stack.faction == &"":
 		result.append(_row("Unit level", str(stack.get_level(battle.rules))))
 		var worn: PackedStringArray = []
@@ -223,9 +236,11 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 			result.append(_row("Equipment", ", ".join(worn)))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
 	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
-	if stack.can_attack():
-		result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
-			else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
+	result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
+		else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
+	var reach := stack.get_reach()
+	if reach != StackState.ANY_RANGE and TraitRules.far_shot_multiplier(stack, reach) < 1.0:
+		result.append(_row("Far range", "%d, %d%% damage" % [reach, roundi(100.0 * TraitRules.far_shot_multiplier(stack, reach))]))
 	if type.is_ranged():
 		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
@@ -237,8 +252,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Ability power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
-	if stack.can_attack():
-		result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
+	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	var names: Dictionary[String, StringName] = {}
 	for trait_id: StringName in type.traits:
 		names[String(trait_id).capitalize()] = Ids.RARITY_COMMON

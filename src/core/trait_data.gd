@@ -19,6 +19,7 @@ const FIELDS_BY_EFFECT: Dictionary[StringName, Array] = {
 	Ids.SPECIAL_THORNS: ["amount"],
 	Ids.SPECIAL_ARMOR: ["amount"],
 	Ids.SPECIAL_LONG_SHOT: [],
+	Ids.SPECIAL_FAR_SHOT: ["amount", "limit"],
 	Ids.SPECIAL_ALWAYS_RETALIATES: [],
 }
 const NUMBER_FIELDS: Array[String] = ["amount", "limit", "every", "radius", "turns"]
@@ -32,6 +33,7 @@ const AURA_STATS: Array[StringName] = [Ids.STAT_ATK, Ids.STAT_RESIST]
 @export var effect: StringName = &"" ## One of Ids.SPECIAL_EFFECTS, which say what `amount` means.
 @export var amount: int = 0
 @export var limit: int = 0 ## gang_up: the most it adds, in percent. multiply: the most it adds, in percent of the stack at the start.
+## far_shot: how far it shoots, in percent of its range (200 = double).
 @export var every: int = 0 ## multiply: every this many of the stack's own turns.
 @export var radius: int = 0 ## aura and tend: how many tiles away it reaches (1 = right next to the unit).
 @export var turns: int = 0 ## hit_status: how many of the target's own turns it lasts.
@@ -77,4 +79,6 @@ func validate() -> PackedStringArray:
 		problems.append("%s does not use stat (got '%s')" % [effect, stat])
 	if effect == Ids.SPECIAL_ARMOR and amount >= 100:
 		problems.append("armor must stay below 100 (got %d)" % amount)
+	if effect == Ids.SPECIAL_FAR_SHOT and (amount >= 100 or limit <= 100):
+		problems.append("far_shot needs amount below 100 and limit above 100 (got %d, %d)" % [amount, limit])
 	return problems
