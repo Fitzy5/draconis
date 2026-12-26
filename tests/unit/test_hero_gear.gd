@@ -104,6 +104,14 @@ func test_the_red_thread_brings_mana_and_the_staff_makes_class_powers_cheaper():
 	assert_true(commander.equip_hero_gear(&"deep_well_staff", mage))
 	var after := BaseStats.raise(mage.type, commander).abilities.map(func(ability: AbilityData) -> int: return ability.mana_cost)
 	assert_eq(after, [before[0], before[1] - 1])
+	# In battle it can really use the power, and pays the lower price.
+	battle = _battle(commander, mage)
+	_run_to(battle, 2)
+	battle.deck.mana = after[1]
+	var used := battle.apply_action(CombatAction.ability(2, mage.type.hero_classes[0].power.id, 3))
+	assert_true(used.ok, used.error)
+	assert_eq(battle.deck.mana, 0)
+	assert_true(used.events.any(func(event: Dictionary) -> bool: return event["type"] == BattleState.EVENT_DAMAGED))
 
 
 func test_bosses_always_give_equipment_somebody_can_wear_and_each_item_comes_once():

@@ -53,6 +53,7 @@ static func make_unit(source: StackState, commander: CommanderState, rules: Rule
 	UnitTraits.apply(unit, rules)
 	commander.hero_gear.apply_perks(unit)
 	unit.shots_left = unit.type.shots
+	unit.refill_abilities() # with the powers of its class
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE and not unit.is_dead():
 		unit.top_hp += unit.type.hp - source.type.hp
 	return unit

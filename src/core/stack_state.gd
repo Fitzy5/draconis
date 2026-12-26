@@ -67,7 +67,7 @@ static func from_type(new_unit_id: int, definition: UnitTypeData, new_side: Stri
 	stack.top_hp = definition.hp
 	stack.start_count = new_count
 	stack.shots_left = definition.shots
-	stack._refill_abilities()
+	stack.refill_abilities()
 	return stack
 
 
@@ -89,7 +89,7 @@ func copy_for_battle() -> StackState:
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
 	copy.perks = perks.duplicate()
-	copy._refill_abilities()
+	copy.refill_abilities()
 	return copy
 
 
@@ -364,7 +364,8 @@ func _total(stat: StringName, replaced_source: StringName, replacement_add: int,
 	return total if stat == Ids.STAT_RESIST else maxi(0, total)
 
 
-func _refill_abilities() -> void:
+## All uses of every ability of its type, class powers included.
+func refill_abilities() -> void:
 	ability_uses.clear()
 	if type != null:
 		for ability: AbilityData in type.abilities:
