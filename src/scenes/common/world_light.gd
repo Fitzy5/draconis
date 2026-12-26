@@ -14,6 +14,7 @@ const FOG_SHADER := preload("res://src/scenes/common/fog_bank.gdshader")
 const DAY_SUN_ENERGY := 2.1 ## Strong, because a sun this low only grazes the ground.
 const DUNGEON_SUN_ENERGY := 1.3
 const SHADOW_REACH := 2.4 ## With shadows_follow_zoom: how far shadows are cast, times the distance of the camera.
+const SHADOW_MOST := 90.0 ## And never further than this.
 const LAND_SIZE := 800.0
 const LAND_DEPTH := 0.3 ## Below the bottom of every tile (they sit on or just under y = 0).
 const FOG_SHEETS: Array[float] = [0.15, 0.6, 1.1, 1.7, 2.4] ## Heights. Trees and peaks stick out of the fog.
@@ -55,7 +56,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _zoom_rig != null:
-		sun.directional_shadow_max_distance = _zoom_rig.distance * SHADOW_REACH
+		sun.directional_shadow_max_distance = minf(_zoom_rig.distance * SHADOW_REACH, SHADOW_MOST)
 
 
 func _day_environment() -> Environment:
