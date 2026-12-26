@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"deep_well_staff"
+display_name = "Deep Well Staff"
+icon = &"gear"
+tier = 3
+worn_by = Array[StringName]([&"champion"])
+bonuses = Dictionary[StringName, int]({
+&"mag": 25
+})
+class_power_discount = 1

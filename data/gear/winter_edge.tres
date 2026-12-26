@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"winter_edge"
+display_name = "Winter Edge"
+icon = &"gear"
+tier = 2
+worn_by = Array[StringName]([&"commander", &"champion"])
+bonuses = Dictionary[StringName, int]({
+&"atk": 20
+})
+element = &"cold"

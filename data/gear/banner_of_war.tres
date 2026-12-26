@@ -7,8 +7,9 @@ script = ExtResource("1_gear")
 id = &"banner_of_war"
 display_name = "Banner of War"
 icon = &"banner"
-is_for_army = true
 tier = 3
+worn_by = Array[StringName]([&"commander"])
+is_for_army = true
 bonuses = Dictionary[StringName, int]({
-&"atk": 3
+&"atk": 30
 })

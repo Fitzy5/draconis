@@ -129,19 +129,13 @@ const REGIONS: Array[StringName] = [
 const PLACE_RED_CASTLE := &"red_castle"
 
 # Gear (4c.5.4).
-# Commander stats that are not stack stats.
+# Stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
-const STAT_SPELL_POWER := &"spell_power" # SP
-const STAT_KNOWLEDGE := &"knowledge" # KN
-const STAT_MAG := &"mag" # what a hero's abilities go by
-const HERO_GEAR_STATS: Array[StringName] = [STAT_HP, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV, STAT_MAG]
-const GEAR_COMMANDER_STATS: Array[StringName] = [
-	STAT_HP, STAT_RESIST, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
-]
-const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
-# HP as a percentage of one creature's HP: equipment of stacks raises it.
-const STAT_HP_PCT := &"hp_pct"
-const ARMY_GEAR_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
+const STAT_MAG := &"mag" # what a hero's abilities go by; for the commander SP
+const GEAR_STATS: Array[StringName] = [STAT_ATK, STAT_HP, STAT_MAG, STAT_INI, STAT_RESIST, STAT_MOV]
+const GEAR_POINT_STATS: Array[StringName] = [STAT_RESIST, STAT_MOV] # the others go up by a percentage
+const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_INI, STAT_RESIST, STAT_MOV] # what a banner can raise
+const GEAR_WEARERS: Array[StringName] = [UNIT_KIND_COMMANDER, UNIT_KIND_CHAMPION, UNIT_KIND_CREATURE]
 
 # The random find of a won fight, which the player takes or leaves for gold (4d.5).
 const REWARD_CARD := &"card"

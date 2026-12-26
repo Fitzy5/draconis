@@ -1,11 +1,12 @@
 extends Control
 ## Main menu (M8-T1, a floating panel since M20-T2) over a slowly turning view of the map (MapBackdrop):
-## New Game, Continue, Sound, Look, Quit.
+## New Game, Continue, Sound, Display, Look, Quit.
 ##   New Game starts with the starter army and starter cards from the rules data on the overworld.
 ##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none.
 ##   The line under it says which slot, day and save time it will load, or that the only saves are from an older
 ##   version of the game.
 ##   Sound opens the volume panel (M21-T2).
+##   Display opens the choice of fullscreen and resolution.
 ##   Look opens the sliders of the filter over the 3D view (WorldFilter).
 ##   Quit closes the game.
 ## All game logic goes through GameManager; this only shows buttons and sends clicks.
@@ -21,6 +22,8 @@ var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests s
 @onready var continue_info: Label = %ContinueInfo
 @onready var sound_button: Button = %SoundButton
 @onready var sound_panel: SoundPanel = %SoundPanel
+@onready var display_button: Button = %DisplayButton
+@onready var display_panel: DisplayPanel = %DisplayPanel
 @onready var look_button: Button = %LookButton
 @onready var look_panel: LookPanel = %LookPanel
 @onready var quit_button: Button = %QuitButton
@@ -32,6 +35,7 @@ func _ready() -> void:
 	new_game_button.pressed.connect(_on_new_game_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
 	sound_button.pressed.connect(sound_panel.open_panel)
+	display_button.pressed.connect(display_panel.open_panel)
 	look_button.pressed.connect(look_panel.open_panel)
 	quit_button.pressed.connect(_on_quit_pressed)
 	refresh()

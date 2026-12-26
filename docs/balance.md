@@ -4,6 +4,28 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Rare level-ups, the town and percentage equipment (2026-12-26)
+
+Jan, heroes and soldiers level far more rarely, mana is limited per battle, soldiers are bought in a town that costs gold to
+build, ranged units have one action a turn and equipment gives percentages. 80 runs (seeds 1-10, 21-30, 41-50, 61-70 and the
+same ones + 200), `--places=mix --trips=2`:
+
+| | Won | Jan's level at the end |
+|---|---|---|
+| seeds 1 to 70, used to choose the numbers | 25 of 40 (62%) | 6 in most won runs |
+| seeds 201 to 270, not used before | 30 of 40 (75%) | |
+| **both** | **55 of 80 (69%)** | |
+
+The target is 40 to 70%, so this is at its easy end. Most lost runs end at Veyra (15 of 25) and L4 (6).
+
+- **Enemy armies on the map** are a share of their old size, since this map now covers only the first levels: `GUARD_SHARES`
+  and `AREA_SHARES` in `tools/make_overworld.py`. Encounters and dungeons keep their size.
+- **The simulated player** used to put its gold into buildings first and won 0 of 40 with half the army. Now it builds the
+  Town Hall, recruits, and only then pays for the rest. It may make two long trips home (`--trips=2`). A real player who
+  builds before recruiting can meet the same problem.
+- Soldier stacks end this map mostly at level 1 or 2, because recruits lower the average (measured before percentage equipment).
+- The simulated player hardly buys abilities, so prices of the Arcane Tower, Barracks and Temple are not tested here.
+
 ## Damage types, traits, skill trees and hero equipment (2026-12-26)
 
 Resistances, soldier traits, the six skill trees, card traits that last the battle, hero abilities paid with mana, hero

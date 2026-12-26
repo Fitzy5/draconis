@@ -188,7 +188,7 @@ func buy_item(item_id: StringName) -> ActionResult:
 		Audio.play(&"error")
 		return result
 	refresh()
-	message_label.text = "%s is in the Inventory" % ItemPool.find(item_id, content).get("display_name")
+	message_label.text = "%s is in the Inventory" % (content.gear.get_by_id(item_id) as GearData).display_name
 	Audio.play(&"gear_equip")
 	bought.emit()
 	return result
@@ -295,22 +295,13 @@ func _refresh_shop() -> void:
 	var days := maxi(game.settlement.stock_day + content.rules.shop_days - game.overworld.day, 1)
 	shop_note.text = "New stock in %d %s. A higher town level brings better items." % [days, "day" if days == 1 else "days"]
 	for item_id in game.settlement.stock:
-		var item := ItemPool.find(item_id, content)
-		if ItemPool.is_owned(item, game):
+		var item := content.gear.get_by_id(item_id) as GearData
+		if ItemPool.is_taken(item, game):
 			continue # found in a fight since
-		var row := _make_offer_row(gear_box, "Item_%s" % item_id, item.get("display_name"), _describe_item(item),
-			InventoryScreen.item_icon(item.get("icon")), buy_item.bind(item_id))
+		var row := _make_offer_row(gear_box, "Item_%s" % item_id, item.display_name, InventoryScreen.describe_item(item, game, content.rules),
+			InventoryScreen.item_icon(item.icon), buy_item.bind(item_id))
 		item_rows[item_id] = row
 		_refresh_price(row, ItemPool.price(item, content.rules))
-
-
-## "For Jan: +2 SP".
-func _describe_item(item: Resource) -> String:
-	if item is GearData:
-		return "For %s: %s" % [game.commander.type.display_name, InventoryScreen.describe_bonuses(item)]
-	if item is HeroGearData:
-		return "%s: %s" % [InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)]
-	return "For soldiers: %s" % UnitSheet.bonus_text((item as ArmyGearData).bonuses)
 
 
 static func _clear(box: Container) -> void:
