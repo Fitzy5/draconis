@@ -55,6 +55,7 @@ as the only accent. It is also the theme of the project (`gui/theme/custom`), so
 | `RegionTitle`, `BattleTitle` (Label) | The big words over the world |
 | `MutedLabel` (Label) | Secondary text |
 | `AccentLabel` (Label) | A gold line in a HUD piece (the dungeon's loot line) |
+| `WarningLabel` (Label) | A warning in a HUD piece: red (few days left for the main objective) |
 | `HintLabel` (Label) | A hint written straight on the 3D view: outlined so it reads on any ground |
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
 | `ChosenButton` (Button) | The button of the thing being aimed or chosen: thick gold frame |

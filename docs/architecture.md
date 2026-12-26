@@ -308,7 +308,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `icon`, `tier`, `bonuses` (stat → flat bonus), `is_for_army`, `get_bonus`, `validate`. The 9 items are in `data/gear/`. |
 | `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `is_worn`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
 | `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, some items for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards`: after fights and in chests. |
-| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `paid_days_left`, `places` (a `Place` per dungeon id: switches, shortcut, chest, enemies that stay away; `get_place`); `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
+| `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `extra_days`, `places` (a `Place` per dungeon id: switches, shortcut, chest, enemies that stay away; `get_place`); `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`; the main objectives: `get_objective`, `get_days_left`, `give_time`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
 Also new: `GameState.get_battle_place(source_id)` (region id, dungeon id or `red_castle`, for the arena's look),
@@ -492,7 +492,7 @@ all of it is in play. Formats are in `data/README.md`.
 
 | State | Owner | Save block | Used by |
 |---|---|---|---|
-| Days the base still pays | `GameState.progress.paid_days_left` | `progress.paid_days_left` | M25-T1 |
+| Extra days for the main objectives (old saves) | `GameState.progress.extra_days` | `progress.extra_days` | |
 | XP of the heroes in their classes | `CommanderState.hero_ranks` (`HeroRanks`: champion id → XP) | `commander.hero_xp` | M30 |
 | Abilities learned from the hidden skill tree | `CommanderState.skills` (`SkillState`) | `commander.skills` | M23-T1, section 9 |
 | Passives and how often each was found | `CommanderState.passives` (`PassiveState`) | `commander.passives` | M22-T2 (found), M22-T3 (effects), M22-T8 (list) |
@@ -555,7 +555,9 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
 - `PowerRating.stack_power` and `champion_power` rate a stack as it is. For a unit of the army outside battle pass
   `BaseStats.make_unit(...)`; `army_power` does, and counts only the strongest champions that fit the hero places.
 - Recruit with `GameState.recruit`, which needs the party at the base. `GameState.on_new_day(content)` runs after every End Day:
-  it restocks the base and pays the daily gold while `progress.paid_days_left` lasts; a victory fills that up again.
+  it restocks the base and pays the daily gold.
+- Main objectives (`RulesConfig.main_objectives`) have a last day. `GameState.is_out_of_time(rules)` is true once the current one is
+  missed; `GameManager` then opens the game over screen instead of beginning the day. `OverworldHud` shows the days left.
 - `BaseScreen` (`src/scenes/ui/base_screen.*`) shows both. While it is open `OverworldCamera.show_place()` holds the camera on
   the base, and `leave_place()` takes it back.
 - Places: `CommanderState.get_stack_places(arena, rules)` and `get_hero_places(arena, rules)`, also on `Deployment`.

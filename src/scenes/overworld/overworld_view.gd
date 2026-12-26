@@ -32,7 +32,7 @@ signal base_reached(object_id: int)
 ## The party stopped on the red castle (sent when the walk ends, or on a click on the castle it stands on).
 ## GameManager starts the final battle there when the castle is ready (M17-T5).
 signal castle_reached(object_id: int)
-## End Day began a new day (sent before state_changed). GameManager restocks the base and pays the daily gold (GameState.on_new_day).
+## End Day began a new day (sent before state_changed). GameManager restocks the base and pays the daily gold (GameState.on_new_day), or ends a game that is out of time.
 signal day_started(day: int)
 
 const NO_TILE := Vector2i(-1, -1) ## Returned by tile_at_screen when no tile is hit.
@@ -730,6 +730,8 @@ func end_day() -> ActionResult:
 		mouse_input.clear_preview()
 		_end_group_walks()
 		day_started.emit(state.day)
+		if _is_running_game() and GameManager.game.is_out_of_time(rules):
+			return result # the game over screen is taking over
 		if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 			play_events(result.events)
 		else: # a walk that is still being shown goes on

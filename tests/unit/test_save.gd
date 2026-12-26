@@ -114,7 +114,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
 	game.commander.gear.equipped.append(game.commander.gear.find_item(&"chain_mail"))
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
-	# The town and equipment for the stacks: one worn, two of the same in the bag. One paid day left.
+	# The town and equipment for the stacks: one worn, two of the same in the bag. Three extra days for the objectives.
 	world.add_resource(Ids.RESOURCE_GOLD, 3000)
 	for building_id: StringName in [Ids.BUILDING_TOWN_HALL, Ids.BUILDING_ARCANE_TOWER, Ids.BUILDING_EQUIPMENT_SHOP]:
 		assert_true(game.build(building_id, _content).ok)
@@ -129,7 +129,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		game.roll_trait_offers(_content)
 		var swords := game.army.find_stack(&"swordsman")
 		assert_true(game.pick_trait(&"swordsman", swords.trait_offer[i].id, _content))
-	game.progress.paid_days_left = 1
+	game.progress.extra_days = 3
 	# Act 1 (M22-T1): passives, a friendly faction, story moments shown.
 	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
 		assert_true(game.commander.passives.add(_content.passives.get_by_id(passive_id) as PassiveData))
@@ -192,7 +192,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
 	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
 	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
-	assert_eq(loaded.progress.paid_days_left, original.progress.paid_days_left, "paid days")
+	assert_eq(loaded.progress.extra_days, original.progress.extra_days, "extra days")
 	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
 		"passives and times found")
 	assert_eq(loaded.progress.factions, original.progress.factions, "friendly factions")
@@ -475,7 +475,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"GearState": ["owned", "equipped"],
 		"PassiveState": ["found"],
 		"SkillState": ["learned"],
-		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
+		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "extra_days", "factions", "seen_beats", "places"],
 		"Recruiting": ["available", "last_growth_day"],
 		"CardCollection": ["_cards", "equipped", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
@@ -891,7 +891,7 @@ func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
 func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	var data := SaveSystem.to_dict(_played_game())
 	(data["commander"] as Dictionary).erase("passives")
-	(data["progress"] as Dictionary).erase("paid_days_left")
+	(data["progress"] as Dictionary).erase("extra_days")
 	(data["progress"] as Dictionary).erase("factions")
 	(data["progress"] as Dictionary).erase("seen_beats")
 	(data["overworld"] as Dictionary).erase("visited_regions")
@@ -900,7 +900,6 @@ func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	assert_true(result.state.commander.passives.found.is_empty())
 	assert_true(result.state.progress.factions.is_empty() and result.state.progress.seen_beats.is_empty())
 	assert_eq(result.state.commander.gear.owned.size(), 3, "the items found are still there")
-	assert_eq(result.state.progress.paid_days_left, _content.rules.income_days_per_victory)
 
 
 func test_corrupt_army_or_commander_is_an_error() -> void:

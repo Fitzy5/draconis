@@ -36,7 +36,7 @@ extends RefCounted
 ##                                        a full day's), "killed": {unit id: int >= 1} (by strikes)}}],
 ##                  "sneaking": bool},
 ##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
-##                 "paid_days_left": int >= 0 (End Days that still bring gold),
+##                 "extra_days": int >= 0 (added to the last days of the main objectives),
 ##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown],
 ##                 "places": {dungeon id: {"switches": [ids that are on], "shortcut": bool, "chest": bool (taken),
 ##                                         "beaten": [encounter ids that stay away]}} only places where something was done},
@@ -51,7 +51,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, main objectives with time enough for the current one (RoadProgress.give_time), and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped;
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
@@ -196,7 +196,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"cleared_dungeons": _to_json_value(state.progress.cleared_dungeons),
 			"battles_won": state.progress.battles_won,
 			"won": state.progress.won,
-			"paid_days_left": state.progress.paid_days_left,
+			"extra_days": state.progress.extra_days,
 			"factions": _to_json_value(state.progress.factions),
 			"seen_beats": _to_json_value(state.progress.seen_beats),
 			"places": _places_to_dict(state.progress.places),
@@ -602,7 +602,6 @@ class _Reader:
 			if not FileAccess.file_exists(DungeonData.path_for(dungeon_id)) or not state.progress.mark_dungeon_cleared(dungeon_id):
 				errors.append("progress.cleared_dungeons: '%s' is not a known dungeon listed once" % [value])
 		state.progress.battles_won = _int(data, "battles_won", 0, 0, "progress")
-		state.progress.paid_days_left = _int(data, "paid_days_left", state.progress.paid_days_left, 0, "progress")
 		if typeof(data.get("won", false)) != TYPE_BOOL:
 			errors.append("progress.won must be true or false")
 		else:
@@ -617,6 +616,10 @@ class _Reader:
 			if not _content.story.has_id(beat_id) or not state.progress.mark_beat_seen(beat_id):
 				errors.append("progress.seen_beats: '%s' is not a known story moment listed once" % [value])
 		_read_places(_block(data, "places", "progress"), state.progress)
+		if data.has("extra_days"):
+			state.progress.extra_days = _int(data, "extra_days", 0, 0, "progress")
+		else:
+			state.progress.give_time(state.overworld, _content.rules)
 
 	## What was done in each place. Every id must be in its layout.
 	func _read_places(data: Dictionary, progress: RoadProgress) -> void:

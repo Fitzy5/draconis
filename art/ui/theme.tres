@@ -304,3 +304,5 @@ VScrollBar/styles/grabber = SubResource("scroll_grab")
 VScrollBar/styles/grabber_highlight = SubResource("scroll_grab_on")
 VScrollBar/styles/grabber_pressed = SubResource("scroll_grab_on")
 VScrollBar/styles/scroll = SubResource("scroll")
+WarningLabel/base_type = &"Label"
+WarningLabel/colors/font_color = Color(1, 0.4706, 0.4078, 1)

@@ -75,15 +75,11 @@ func test_banner_passives_and_a_spell_add_up() -> void:
 	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].type, plain, "enemies get nothing, also of the same type")
 
 
-func test_the_daily_gold_stops_until_the_next_victory() -> void:
-	var days := _rules.income_days_per_victory
+func test_the_daily_gold_comes_every_day() -> void:
 	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	for day in days + 2:
-		assert_eq(_game.on_new_day(_content), _rules.town_income[0] if day < days else 0)
-	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + days * _rules.town_income[0])
-	_win(_begin([&"swordsman"]))
-	assert_eq(_game.progress.paid_days_left, days)
-	assert_eq(_game.on_new_day(_content), _rules.town_income[0])
+	for day in 10: # without winning a fight
+		assert_eq(_game.on_new_day(_content), _rules.town_income[0])
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + 10 * _rules.town_income[0])
 
 
 func test_wins_pay_the_passives() -> void:
