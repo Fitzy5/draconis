@@ -14,7 +14,7 @@ const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 const NO_TILE := BattleCards.NO_TILE
 const RANGED := {"attack_range": 4, "shots": 5}
-const RANGED_HERO := {"attack_range": 4, "shots": 5, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## Has 2 actions.
+const RANGED_HERO := {"attack_range": 4, "shots": 5, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## One action, like every ranged unit.
 
 var _content: Content
 var _rules: RulesConfig ## The real rules without crits.
@@ -257,8 +257,8 @@ func test_a_shooter_in_range_shoots_without_moving():
 
 
 func test_a_shooter_steps_just_into_range():
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 1, RANGED_HERO]], 3)), "move (9, 5), attack 2")
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 10, RANGED]], 3)), "move (9, 5)", "one action: it shoots next turn")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 1, RANGED_HERO]], 3)), "move (9, 5)", "one action: it shoots next turn")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(12, 5), 10, RANGED]], 3)), "move (9, 5)")
 
 
 func test_a_shooter_out_of_range_walks_closer():
@@ -266,8 +266,8 @@ func test_a_shooter_out_of_range_walks_closer():
 		"8 tiles short, MOV 4")
 
 
-func test_a_shooter_steps_away_from_an_adjacent_enemy():
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 1, RANGED_HERO]], 3)), "move (7, 4), attack 2")
+func test_a_shooter_beside_an_enemy_shoots_rather_than_step_away():
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 1, RANGED_HERO]], 3)), "attack 2", "one action")
 
 
 func test_a_boxed_in_shooter_shoots_anyway():
@@ -275,10 +275,12 @@ func test_a_boxed_in_shooter_shoots_anyway():
 	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 10, RANGED]], 3, walls)), "attack 2")
 
 
-func test_without_shots_it_fights_hand_to_hand():
+func test_without_shots_it_fights_hand_to_hand_for_its_one_action():
 	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, RANGED]], 3)
 	battle.stacks[3].shots_left = 0
-	assert_eq(_choice(battle), "move (6, 5), attack 2")
+	assert_eq(_choice(battle), "move (6, 5)")
+	battle.stacks[3].anchor = Vector2i(6, 5)
+	assert_eq(_choice(battle), "attack 2")
 
 
 # --- Abilities ------------------------------------------------------------------------------
