@@ -32,13 +32,13 @@ func test_a_rank_raises_stats_and_brings_the_powers() -> void:
 	assert_same(BaseStats.raise(iria, game.commander), iria, "rank 1 changes nothing")
 	game.commander.hero_ranks.xp[&"mage"] = wizard.rank_xp[2]
 	var arch := BaseStats.raise(iria, game.commander)
-	assert_eq([arch.get_class_title(), arch.mag, arch.abilities], ["Arch Wizard", iria.mag + 2, [wizard.power]])
+	assert_eq([arch.get_class_title(), arch.mag, arch.abilities], ["Arch Wizard", iria.mag + 2, iria.abilities + [wizard.power]])
 	game.commander.hero_ranks.xp[&"mage"] = wizard.rank_xp[4]
 	var draconic := BaseStats.raise(iria, game.commander)
-	assert_eq([draconic.get_class_title(), draconic.hp, draconic.abilities], ["Draconic Wizard", 90, [wizard.power, wizard.ultimate]])
+	assert_eq([draconic.get_class_title(), draconic.hp, draconic.abilities], ["Draconic Wizard", 90, iria.abilities + [wizard.power, wizard.ultimate]])
 	var stack := StackState.from_type(1, draconic, Ids.SIDE_HERO, 1)
 	assert_eq(BattleCards.ability_amount(wizard.ultimate, stack, _content.rules), 10 + 6 * 9, "the whole MAG, without the cap of 5")
-	assert_eq(iria.abilities.size(), 0, "the definition stays as it was")
+	assert_eq(iria.abilities.size(), 1, "the definition stays as it was")
 
 
 func test_a_victory_trains_those_who_fought_and_half_as_much_the_others() -> void:

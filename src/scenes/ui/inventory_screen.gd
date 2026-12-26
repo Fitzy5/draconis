@@ -4,12 +4,12 @@ extends FloatingPanel
 ## - Equipment: that unit's stats and what it wears (only the commander has gear slots), and under it the passives
 ##   found, which count for the whole party whoever is picked.
 ## - Inventory: the gear nobody wears, with what wearing it would change.
-## - Spells: the commander's deck, or a hero's spell slots and the spells that can go in them.
+## - Abilities: the commander's cards, or a hero's own abilities.
 ## Things move with a button or by dragging. The reward panel opens it with the item found on top; the HUD's Inventory
-## button, I or G open it too, also in a dungeon. The rules stay in CommanderState and CardCollection.
+## button, I or G open it too, also in a dungeon. The rules stay in CommanderState.
 ## Never opened in a battle.
 
-## Gear or spells moved: stats, the deck and the army's power may have changed.
+## Gear moved: stats and the army's power may have changed.
 signal inventory_changed
 
 const COMMANDER := &"" ## The owner id of the commander; a hero's is its unit type id.
@@ -36,7 +36,7 @@ const STAT_NAMES: Dictionary[StringName, String] = {
 
 var game: GameState
 var content: Content
-var selected := COMMANDER ## Whose equipment and spells are shown.
+var selected := COMMANDER ## Whose equipment and abilities are shown.
 var _found: GearData ## The item a fight just gave; null when opened by hand.
 
 @onready var found_label: Label = %Found
@@ -49,9 +49,8 @@ var _found: GearData ## The item a fight just gave; null when opened by hand.
 @onready var bag_note: Label = %BagNote
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_box: VBoxContainer = %Bag
-@onready var spell_slots: VBoxContainer = %SpellSlots
+@onready var spell_heading: Label = %SpellHeading
 @onready var spell_note: Label = %SpellNote
-@onready var spell_scroll: ScrollContainer = %SpellScroll
 @onready var spell_list: VBoxContainer = %SpellList
 
 
@@ -59,11 +58,9 @@ func _ready() -> void:
 	super()
 	for label: Label in [stats_label, equipment_note, bag_note, spell_note]:
 		label.custom_minimum_size.x = TEXT_WIDTH
-	# The whole inventory column takes worn gear back, and the whole spell list takes a hero's spell back.
+	# The whole inventory column takes worn gear back.
 	for target: Control in [bag_scroll, bag_box]:
 		target.set_drag_forwarding(Callable(), _can_drop_in_bag, _drop_in_bag)
-	for target: Control in [spell_scroll, spell_list]:
-		target.set_drag_forwarding(Callable(), _can_drop_in_spells, _drop_in_spells)
 
 
 func open(new_game_state: GameState, new_content: Content, found: GearData = null) -> void:
@@ -76,7 +73,7 @@ func open(new_game_state: GameState, new_content: Content, found: GearData = nul
 	open_panel()
 
 
-## Shows another unit's equipment and spells.
+## Shows another unit's equipment and abilities.
 func select(owner_id: StringName) -> void:
 	selected = owner_id
 	refresh()
@@ -106,17 +103,6 @@ func equip(item_id: StringName) -> bool:
 ## The commander takes off what is in a slot.
 func unequip(slot: StringName) -> bool:
 	return _finish(game.commander.unequip_gear(slot, content.rules), &"gear_equip")
-
-
-## Gives a spell to the hero shown. With the hero's slots full, `replacing` goes back to the commander.
-func give_spell(instance_id: int, replacing := -1) -> bool:
-	return _finish(_hero() != null and game.collection.place_in_slot(
-		instance_id, selected, content.rules.champion_card_slots, replacing), &"card_play")
-
-
-## Takes a spell from its hero, back to the commander.
-func take_spell(instance_id: int) -> bool:
-	return _finish(game.collection.unslot_card(instance_id), &"card_play")
 
 
 ## "+2 ATK, +1 SP", or "army +3 ATK" for a banner.
@@ -225,14 +211,14 @@ func _refresh_equipment() -> void:
 		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
 
 
-## "High Wizard, 420 of 3000 XP", then the powers of the class.
+## "High Wizard, 420 of 3000 XP".
 func _describe_class(type: UnitTypeData) -> String:
 	var ranks := game.commander.hero_ranks
 	var raised := BaseStats.raise(type, game.commander)
 	var text := raised.get_class_title()
 	if not type.hero_classes.is_empty() and ranks.get_rank(type) < HeroClassData.RANKS:
 		text += ", %d of %d XP" % [ranks.xp.get(type.id, 0), type.hero_classes[0].rank_xp[ranks.get_rank(type)]]
-	return "\n".join(PackedStringArray([text]) + UnitSheet.class_power_lines(raised, content.rules))
+	return text
 
 
 func _make_gear_slot(slot: StringName) -> PanelContainer:
@@ -284,77 +270,31 @@ func _make_item(item: GearData) -> PanelContainer:
 	return row
 
 
-## The commander: every spell of the deck. A hero: its slots, then the spells that can go in them.
+## The commander: every ability card, and which of them there are more of. A hero: its own abilities and their price.
 func _refresh_spells() -> void:
-	_clear(spell_slots)
 	_clear(spell_list)
-	var cards := game.collection
 	var hero := _hero()
-	var free: Array[StringName] = [] ## Kinds of card with a copy outside the heroes' slots.
-	var free_count := 0
+	spell_heading.text = "Ability cards" if hero == null else "Abilities"
+	if hero != null:
+		spell_note.text = "They use the same mana as your cards."
+		for line in UnitSheet.hero_ability_lines(BaseStats.raise(hero.type, game.commander), content.rules):
+			var parts := line.split(": ", true, 1)
+			spell_list.add_child(_make_row("Ability", null, parts[0], parts[1], null))
+		return
+	var cards := game.collection
+	var counts: Dictionary[StringName, int] = {}
 	for instance_id in cards.get_instance_ids():
-		if cards.get_slot_owner(instance_id) != &"":
-			continue
-		free_count += 1
-		if not free.has(cards.get_card_id(instance_id)):
-			free.append(cards.get_card_id(instance_id))
-	free.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	var has_room := false
-	if hero == null:
-		var lent := cards.size() - free_count
-		spell_note.text = "%d with the commander" % free_count
-		if lent > 0:
-			spell_note.text += ", %d with heroes" % lent
-		if not game.army.champions.is_empty():
-			spell_note.text += ". Pick a hero above to give them cards."
-	else:
-		var slotted := cards.get_slotted(selected)
-		var slot_count := content.rules.champion_card_slots
-		has_room = slotted.size() < slot_count
-		for index in slot_count:
-			spell_slots.add_child(_make_spell_slot(index, slotted[index] if index < slotted.size() else -1))
-		spell_note.text = "The commander's ability cards" if has_room \
-			else "The commander's ability cards. Drag one onto a slot to swap."
-	for card_id in free:
-		spell_list.add_child(_make_spell(card_id, hero != null, has_room))
-
-
-func _make_spell_slot(index: int, instance_id: int) -> PanelContainer:
-	var box: PanelContainer
-	if instance_id == -1:
-		box = _make_row("Empty", null, "Empty slot", "", null)
-	else:
-		var face := _make_face(instance_id)
-		face.head.add_child(_button("Take", func() -> void: take_spell(instance_id)))
-		box = face
-	box.name = "SpellSlot_%d" % index
-	box.set_drag_forwarding(
-		func(_at: Vector2) -> Variant: return _drag_spell(box, instance_id),
-		func(_at: Vector2, data: Variant) -> bool:
-			return game.collection.can_place_in_slot(
-				CardFace.dragged(data), selected, content.rules.champion_card_slots, instance_id),
-		func(_at: Vector2, data: Variant) -> void: give_spell(CardFace.dragged(data), instance_id))
-	return box
-
-
-func _make_spell(card_id: StringName, for_hero: bool, has_room: bool) -> PanelContainer:
-	var copy := CardFace.free_copy(game.collection, card_id)
-	var face := _make_face(copy)
-	face.name = "Spell_%s" % card_id
-	var count := game.collection.get_instance_ids().filter(func(id: int) -> bool:
-		return game.collection.get_card_id(id) == card_id and game.collection.get_slot_owner(id) == &"").size()
-	if count > 1:
-		face.add_count("%d×" % count)
-	if not for_hero:
-		return face
-	var give := _button("Give", func() -> void: give_spell(copy))
-	give.disabled = not has_room
-	face.head.add_child(give)
-	face.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	face.set_drag_forwarding(
-		func(_at: Vector2) -> Variant: return _drag_spell(face, copy),
-		_can_drop_in_spells, _drop_in_spells)
-	return face
+		var card_id := cards.get_card_id(instance_id)
+		counts[card_id] = counts.get(card_id, 0) + 1
+	spell_note.text = "%d with the commander" % cards.size()
+	var ids := counts.keys()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	for card_id: StringName in ids:
+		var face := _make_face(CardFace.find_copy(cards, card_id))
+		face.name = "Spell_%s" % card_id
+		if counts[card_id] > 1:
+			face.add_count("%d×" % counts[card_id])
+		spell_list.add_child(face)
 
 
 ## A card with its cost, name and rules text.
@@ -406,20 +346,6 @@ func _can_drop_in_bag(_at: Vector2, data: Variant) -> bool:
 
 func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 	unequip(_dragged_gear_slot(data))
-
-
-func _drag_spell(source: Control, instance_id: int) -> Variant:
-	if instance_id == -1:
-		return null
-	return CardFace.drag(source, instance_id, _card_of(instance_id), _card_name(instance_id), theme)
-
-
-func _can_drop_in_spells(_at: Vector2, data: Variant) -> bool:
-	return game != null and game.collection.get_slot_owner(CardFace.dragged(data)) != &""
-
-
-func _drop_in_spells(_at: Vector2, data: Variant) -> void:
-	take_spell(CardFace.dragged(data))
 
 
 # --- Building blocks ------------------------------------------------------------------------

@@ -138,10 +138,7 @@ func check_faction_allies() -> PackedStringArray:
 ## Problems with the cards a new game starts with (empty = fine): each must exist.
 func check_starter_cards() -> PackedStringArray:
 	var problems := PackedStringArray()
-	var ids := rules.starter_cards.duplicate()
-	for champion_id: StringName in rules.starter_champion_cards:
-		ids.append_array(rules.starter_champion_cards[champion_id])
-	for card_id: StringName in ids:
+	for card_id: StringName in rules.starter_cards:
 		if not cards.has_id(card_id):
 			problems.append("starter cards: '%s' is not in the card catalog" % card_id)
 	return problems

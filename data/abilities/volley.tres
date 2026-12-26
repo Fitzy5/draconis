@@ -14,3 +14,4 @@ damage_type = &"piercing"
 allowed_arenas = Array[StringName]([&"overworld"])
 per_sp = 2
 uses_per_battle = 2
+mana_cost = 2

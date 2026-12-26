@@ -1,16 +1,13 @@
 class_name ArmyScreen
 extends FloatingPanel
-## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its card slots, the cards
-## that can go in them, and the creature stacks. A stack that reached a level has its new traits to pick from under them, one stack at a time.
-## A card is dragged from the list into a slot (on a filled slot
-## it replaces that card), or from one champion to another; dragging it back to the list, or the slot's X button,
-## takes it out. A slotted card is not in the commander's deck. Opened from the overworld HUD (Army button or
-## T). The rules stay in CardCollection; this only shows the game and sends the order.
+## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its abilities and what they cost, and the
+## creature stacks. A stack that reached a level has its new traits to pick from under them, one stack at a time.
+## Opened from the overworld HUD (Army button or T). This only shows the game and sends the order.
 
-## A card went into or out of a slot, or a stack picked a trait: the commander's deck and the army's power changed.
-signal slots_changed
+## A stack picked a trait: the army's power changed.
+signal army_changed
 
-const SLOT_SIZE := Vector2(180, 40)
+const ABILITY_WIDTH := 340.0
 const NAME_WIDTH := 206.0
 const TRAIT_SIZE := Vector2(180, 96)
 
@@ -19,8 +16,6 @@ var content: Content
 
 @onready var heading: Label = %Heading
 @onready var champion_rows: VBoxContainer = %Rows
-@onready var card_scroll: ScrollContainer = %Scroll
-@onready var card_list: GridContainer = %List
 @onready var army_label: Label = %ArmyLabel
 @onready var army_box: HFlowContainer = %Army
 @onready var trait_pick: Control = %TraitPick
@@ -31,9 +26,6 @@ var content: Content
 func _ready() -> void:
 	super()
 	(%AutoPick as Button).pressed.connect(auto_pick)
-	# The whole card column takes a slotted card back.
-	for target: Control in [card_scroll, card_list]:
-		target.set_drag_forwarding(Callable(), _can_drop_on_list, _drop_on_list)
 
 
 func open(new_game_state: GameState, new_content: Content) -> void:
@@ -51,36 +43,7 @@ func refresh() -> void:
 	_clear(champion_rows)
 	for champion in game.army.champions:
 		champion_rows.add_child(_make_champion_row(champion))
-	_refresh_cards()
 	_refresh_army()
-
-
-## Puts a card in a champion's slot. With the slots full, `replacing` is taken out to make room. False
-## (nothing changes) when the champion is not in the army or the collection refuses.
-func slot(champion_id: StringName, instance_id: int, replacing: int = -1) -> bool:
-	if not _can_slot(champion_id, instance_id, replacing):
-		return false
-	game.collection.place_in_slot(instance_id, champion_id, content.rules.champion_card_slots, replacing)
-	_changed()
-	return true
-
-
-## Takes a card out of its champion's slot. False when it is not in one.
-func unslot(instance_id: int) -> bool:
-	if game == null or not game.collection.unslot_card(instance_id):
-		return false
-	_changed()
-	return true
-
-
-## The slot `index` (0-based) of a champion on screen, or null.
-func get_slot(champion_id: StringName, index: int) -> Control:
-	return champion_rows.find_child("Slot_%s_%d" % [champion_id, index], true, false) as Control
-
-
-## The list row a kind of card is dragged from, or null.
-func get_card_row(card_id: StringName) -> Control:
-	return card_list.get_node_or_null("Card_%s" % card_id) as Control
 
 
 ## "2 of 4 heroes can fight (1 in dungeons)": the hero places, never more than there are heroes.
@@ -91,20 +54,13 @@ func _describe_heroes() -> String:
 	var text := "%d of %d %s can fight" % [outside, heroes, "hero" if heroes == 1 else "heroes"]
 	if inside != outside:
 		text += " (%d in dungeons)" % inside
-	return text + ". Drag a card into a slot."
+	return text + ". Their abilities use the same mana as your cards."
 
 
 func _changed() -> void:
 	Audio.play(&"card_play")
 	refresh() # the old controls are only queued for deletion, so this is safe from their own signals
-	slots_changed.emit()
-
-
-func _can_slot(champion_id: StringName, instance_id: int, replacing: int) -> bool:
-	if game == null or game.army.get_champion(champion_id) == null:
-		return false
-	return game.collection.can_place_in_slot(
-		instance_id, champion_id, content.rules.champion_card_slots, replacing)
+	army_changed.emit()
 
 
 func _make_champion_row(champion: StackState) -> PanelContainer:
@@ -118,103 +74,13 @@ func _make_champion_row(champion: StackState) -> PanelContainer:
 	var face := UnitFace.create(type, "HP %d · MAG %d" % [champion.top_hp, type.mag], "Stats", NAME_WIDTH)
 	(face.find_child("Name", true, false) as Label).text = "%s, %s" % [type.display_name, type.get_class_title()]
 	row.add_child(face)
-	var slotted := game.collection.get_slotted(type.id)
-	for index in content.rules.champion_card_slots:
-		row.add_child(_make_slot(type.id, index, slotted[index] if index < slotted.size() else -1))
+	var abilities := _label("Abilities", "\n".join(UnitSheet.hero_ability_lines(type, content.rules)))
+	abilities.theme_type_variation = &"MutedLabel"
+	abilities.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	abilities.custom_minimum_size.x = ABILITY_WIDTH
+	abilities.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(abilities)
 	return panel
-
-
-## A card face when the slot is filled, else an empty box.
-func _make_slot(champion_id: StringName, index: int, instance_id: int) -> PanelContainer:
-	var box: PanelContainer
-	if instance_id == -1:
-		box = PanelContainer.new()
-		box.theme_type_variation = &"PanelRow"
-		var label := _label("Card", "Empty slot")
-		label.theme_type_variation = &"MutedLabel"
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(label)
-	else:
-		var face := CardFace.create(_card_of(instance_id), _card_name(instance_id), "Card", CardFace.Picture.NONE)
-		face.name_label.clip_text = true
-		face.tooltip_text = _card_text(instance_id)
-		var remove := Button.new()
-		remove.name = "Remove"
-		remove.text = "×"
-		remove.tooltip_text = "Take the card out"
-		remove.focus_mode = Control.FOCUS_NONE
-		remove.custom_minimum_size = Vector2(28, 28)
-		remove.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		remove.pressed.connect(func() -> void: unslot(instance_id))
-		face.head.add_child(remove)
-		box = face
-	box.name = "Slot_%s_%d" % [champion_id, index]
-	box.custom_minimum_size = SLOT_SIZE
-	box.set_meta("instance_id", instance_id)
-	box.set_drag_forwarding(
-		func(_at: Vector2) -> Variant: return _drag(box, instance_id),
-		func(_at: Vector2, data: Variant) -> bool:
-			return _can_slot(champion_id, CardFace.dragged(data), instance_id),
-		func(_at: Vector2, data: Variant) -> void: slot(champion_id, CardFace.dragged(data), instance_id))
-	return box
-
-
-## One row per kind of card not in a slot: how many, its cost and how many are in the commander's deck.
-## Dragging the row takes one copy, a deck copy last.
-func _refresh_cards() -> void:
-	_clear(card_list)
-	var cards := game.collection
-	var free: Dictionary[StringName, Array] = {} ## Card id -> instance ids outside the slots.
-	for instance_id in cards.get_instance_ids():
-		if cards.get_slot_owner(instance_id) != &"":
-			continue
-		var card_id := cards.get_card_id(instance_id)
-		if not free.has(card_id):
-			free[card_id] = []
-		free[card_id].append(instance_id)
-	var ids: Array = free.keys()
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	for card_id: StringName in ids:
-		card_list.add_child(_make_card_row(card_id, free[card_id]))
-	if ids.is_empty():
-		var none := _label("None", "Every card is in a slot")
-		none.theme_type_variation = &"MutedLabel"
-		card_list.add_child(none)
-
-
-func _make_card_row(card_id: StringName, instance_ids: Array) -> PanelContainer:
-	var in_deck := 0
-	for instance_id: int in instance_ids:
-		if game.collection.is_equipped(instance_id):
-			in_deck += 1
-	var copy := CardFace.free_copy(game.collection, card_id)
-	var box := CardFace.create(_card_of(copy), _card_name(copy))
-	box.name = "Card_%s" % card_id
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
-	box.set_meta("instance_id", copy)
-	box.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	box.tooltip_text = "%s\n%d in the commander's deck" % [_card_text(copy), in_deck]
-	box.name_label.clip_text = true
-	box.add_count("%d×" % instance_ids.size())
-	box.set_drag_forwarding(
-		func(_at: Vector2) -> Variant: return _drag(box, copy),
-		_can_drop_on_list, _drop_on_list)
-	return box
-
-
-func _drag(source: Control, instance_id: int) -> Variant:
-	if instance_id == -1:
-		return null
-	return CardFace.drag(source, instance_id, _card_of(instance_id), _card_name(instance_id), theme)
-
-
-func _can_drop_on_list(_at: Vector2, data: Variant) -> bool:
-	return game != null and game.collection.get_slot_owner(CardFace.dragged(data)) != &""
-
-
-func _drop_on_list(_at: Vector2, data: Variant) -> void:
-	unslot(CardFace.dragged(data))
 
 
 func _refresh_army() -> void:
@@ -273,21 +139,6 @@ func auto_pick() -> void:
 	if stack != null:
 		game.auto_pick_traits(stack.type.id, content)
 		_changed()
-
-
-func _card_of(instance_id: int) -> CardData:
-	return game.commander.skills.improve_card(
-		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
-
-
-func _card_text(instance_id: int) -> String:
-	var card := _card_of(instance_id)
-	return card.description if card != null else ""
-
-
-func _card_name(instance_id: int) -> String:
-	var card := _card_of(instance_id)
-	return card.display_name if card != null else String(game.collection.get_card_id(instance_id))
 
 
 func _clear(container: Container) -> void:

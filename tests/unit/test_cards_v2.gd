@@ -2,13 +2,12 @@ extends GutTest
 # M10-T4: the commander's cards in the v2 battle (battle_state.gd, battle_cards.gd, deck.gd, effect_data.gd). Acceptance:
 #   - every commander turn has a new hand and 2 more mana, and one card may be played in it (camilo, 2026-12-24);
 #     the hand has 2 cards at level 1 and grows with the level; waiting puts the turn off, it does not give a new one;
-#   - a (champion card) cycle ends exactly when the rule says: a slow stack lengthens it, the safety cap ends it;
 #   - commander cards are refused on any turn but the commander's own;
 #   - each effect type has exact numbers; damage and healing scale with SP; an area hits every stack touching it.
 #
 # Exact numbers use made-up types (_type): HP 10, damage 3, ATK = DEF, INI 10, no crits. Unit ids: 1 = the
 # commander, then the placements, then the enemies. The tests of what cards do play several in a row, so _rules lets the
-# commander draw 5 and play 9 a turn; the tests of the turn rule use the real numbers (_real_rules)
+# commander draw 5 and play 9 a turn; the tests of the turn rule use _real_rules, with mana numbers of their own
 # with a hand of 2, so that a deck of 8 lasts four turns.
 
 const OVERWORLD := Ids.ARENA_OVERWORLD
@@ -29,6 +28,9 @@ func before_all():
 	_real_rules.crit_chance = 0.0
 	_real_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
 	_real_rules.commander_start_hand_size = 2
+	_real_rules.mana_base = 5
+	_real_rules.mana_start = 0
+	_real_rules.mana_per_turn = 2
 	_rules = _real_rules.duplicate()
 	_rules.commander_start_hand_size = 5
 	_rules.commander_cards_per_turn = 9
@@ -160,8 +162,8 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 func _snapshot(battle: BattleState) -> String:
 	var deck := battle.deck
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.is_battle_over, battle.outcome,
-		battle.event_log.size(), battle.rng.get_state(), battle.timeline.now, battle.cycle, battle.cycle_started_at,
-		battle.get_cycle_waiting(), battle.get_cards_left(), battle.is_commander_waiting(), deck.draw_pile, deck.hand,
+		battle.event_log.size(), battle.rng.get_state(), battle.timeline.now,
+		 battle.get_cards_left(), battle.is_commander_waiting(), deck.draw_pile, deck.hand,
 		deck.discard_pile, deck.mana, deck.next_hand_bonus]
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
@@ -245,17 +247,15 @@ func test_the_commander_plays_one_card_a_turn_and_gets_a_new_hand_every_turn():
 
 
 func test_the_other_units_turns_give_no_card():
-	# The stack acts twice as often as the commander: its turns end cycles, which used to bring a new hand.
+	# The stack acts twice as often as the commander.
 	var battle := _real_battle(_bolts(8), 1, 1, 5)
 	_run_to(battle, COMMANDER)
 	_play(battle, battle.deck.hand[0], 3)
 	_next(battle)
-	var cycle := battle.cycle
 	var hands := _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()
 	while battle.active_unit_id != COMMANDER:
 		assert_eq([battle.deck.hand.size(), _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()], [0, hands])
 		_next(battle)
-	assert_gt(battle.cycle, cycle)
 	assert_eq(battle.get_cards_left(), 1)
 
 
@@ -319,168 +319,13 @@ func test_the_turn_numbers_come_from_the_rules():
 		assert_string_contains(text, "%s must be at least 1 (got 0)" % field)
 
 
-## Replays the log against the rule written down separately: which stacks have had a turn since the last cycle
-## ended, and how long ago that was. Returns the length of every finished cycle.
-func _check_cycles(battle: BattleState) -> Array[float]:
-	var lengths: Array[float] = []
-	var acted := {}
-	var fallen := {}
-	var started := 0.0
-	var now := 0.0
-	var problems: Array[String] = []
-	var log := battle.event_log
-	for i in log.size():
-		var event := log[i]
-		match event["type"]:
-			BattleState.EVENT_WENT_DOWN:
-				fallen[event["unit_id"]] = true
-			BattleState.EVENT_TURN_STARTED:
-				now = event["time"]
-				if now - started >= 250.0001:
-					problems.append("turn at %s, but the cycle began at %s" % [now, started])
-			BattleState.EVENT_TURN_ENDED:
-				acted[event["unit_id"]] = true
-				var waiting := false
-				var counted := 0
-				for id: int in battle.stacks:
-					if id != COMMANDER and battle.stacks[id].side == HERO and not fallen.has(id):
-						counted += 1
-						waiting = waiting or not acted.has(id)
-				if counted == 0:
-					waiting = not acted.has(COMMANDER)
-				var after := i + 1
-				if after < log.size() and log[after]["type"] == BattleState.EVENT_HAND_DISCARDED:
-					after += 1 # the end of a commander's turn
-				var ended: bool = after < log.size() and log[after]["type"] == BattleState.EVENT_CYCLE_ENDED
-				if after == log.size() or log[after]["type"] in [BattleState.EVENT_BATTLE_ENDED, BattleState.EVENT_STATUS_REMOVED]:
-					continue # the battle is over
-				if not waiting:
-					if not ended:
-						problems.append("everybody acted by %s and the cycle went on" % now)
-				elif ended:
-					# Only the cap may end it: the turn that follows is 250 or more after the cycle began.
-					var next := log.slice(i).filter(func(e: Dictionary) -> bool:
-						return e["type"] == BattleState.EVENT_TURN_STARTED)
-					if next[0]["time"] - started < 249.9999:
-						problems.append("cycle ended at %s with stacks still waiting" % now)
-					now = next[0]["time"]
-			BattleState.EVENT_CYCLE_ENDED:
-				if event["cycle"] != lengths.size() + 1:
-					problems.append("cycle %s ended after %d others" % [event["cycle"], lengths.size()])
-				lengths.append(now - started)
-				started = now
-				acted.clear()
-	assert_eq(problems, [] as Array[String])
-	return lengths
-
-
-## A battle in which nobody attacks, for `turns` turns.
-func _quiet_battle(inis: Array, turns: int, seed_value: int = 1) -> BattleState:
-	var placements: Array = []
-	for i in inis.size():
-		placements.append(_at(_made(StringName("h%d" % i), 10, HERO, {"ini": inis[i]}), Vector2i(2, i * 2)))
-	var battle := _started(_config([_bolt()], placements, [_made(&"x", 10, ENEMY)], seed_value))
-	for i in turns:
-		_next(battle)
-	return battle
-
-
-func test_a_cycle_ends_when_every_stack_has_had_a_turn():
-	for seed_value in 20:
-		var battle := _quiet_battle([10, 10, 14], 100, seed_value)
-		var lengths := _check_cycles(battle)
-		assert_gt(lengths.size(), 5)
-		assert_eq(battle.cycle, lengths.size() + 1)
-
-
-func test_a_slow_stack_makes_every_cycle_longer():
-	var fast := _check_cycles(_quiet_battle([10, 10], 120))
-	var slow := _check_cycles(_quiet_battle([10, 5], 120))
-	for length in fast.slice(1):
-		assert_almost_eq(length, 100.0, 0.001, "two INI 10 stacks: a cycle every 1000 / 10")
-	for length in slow.slice(1):
-		assert_almost_eq(length, 200.0, 0.001, "one INI 5 stack: a cycle every 1000 / 5")
-	assert_gt(fast.size(), 10)
-	assert_gt(slow.size(), 5)
-
-
-func test_the_safety_cap_ends_a_cycle_a_very_slow_stack_would_hold_up():
-	# INI 2 acts every 500. INI 10 and the enemy act every 100, so some turn starts within 100 of the cap.
-	var battle := _quiet_battle([10, 2], 200)
-	var lengths := _check_cycles(battle)
-	assert_gt(lengths.size(), 10)
-	var capped := 0
-	for length in lengths:
-		assert_lt(length, 350.0)
-		capped += 1 if length >= 249.999 else 0
-	assert_gt(capped, 5, "most cycles end by the cap")
-	# The cap ends a cycle before the turn it is noticed on, so a champion acting then has its cards back.
-	var log := battle.event_log
-	for i in log.size():
-		if log[i]["type"] == BattleState.EVENT_CYCLE_ENDED:
-			assert_true(log[i + 1]["type"] in [&"hand_drawn", &"turn_started"], "between two turns")
-
-
-func test_the_cap_comes_from_the_rules():
-	assert_eq(_content.rules.cycle_cap_time, 250.0)
-	var config := _config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 2}), Vector2i(2, 0))], [_made(&"x", 10, ENEMY)])
-	config.rules = _rules.duplicate()
-	config.rules.cycle_cap_time = 10000.0
-	var battle := _started(config)
-	while battle.timeline.now < 1400.0:
-		_next(battle)
-	assert_lt(battle.cycle, 5, "without the cap only the INI 2 stack's turns end cycles")
-	var bad: RulesConfig = _rules.duplicate()
-	bad.cycle_cap_time = 0.0
-	assert_string_contains(" ".join(bad.validate()), "cycle_cap_time must be above 0")
-
-
-func test_the_commander_does_not_hold_a_cycle_up_and_waiting_counts_as_a_turn():
-	var battle := _started(_config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 40}), Vector2i(2, 0)),
-		_at(_made(&"b", 10, HERO, {"ini": 40}), Vector2i(2, 2))], [_made(&"x", 10, ENEMY, {"ini": 1})]))
-	for i in 12:
-		var waiting := battle.get_cycle_waiting()
-		assert_false(waiting.has(COMMANDER))
-		var unit_id := battle.active_unit_id
-		var before := battle.cycle
-		battle.apply_action(CombatAction.wait(unit_id))
-		var was_last := waiting.size() == 1 and waiting[0] == unit_id
-		assert_eq(battle.cycle, before + (1 if was_last else 0))
-	assert_gt(battle.cycle, 3)
-
-
-func test_a_stack_that_falls_stops_holding_the_cycle_up():
-	var battle := _started(_config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 40}), Vector2i(2, 0)),
-		_at(_made(&"b", 10, HERO, {"ini": 5}), Vector2i(2, 2))], [_made(&"x", 10, ENEMY, {"ini": 40})], 3))
-	_run_to(battle, 2)
-	_next(battle)
-	assert_eq([battle.cycle, battle.get_cycle_waiting()], [1, [3] as Array[int]])
-	_kill(battle, 3)
-	assert_eq(battle.cycle, 1, "checked when a turn ends")
-	_next(battle)
-	assert_eq(battle.cycle, 2)
-
-
-func test_a_commander_alone_ends_a_cycle_every_own_turn():
-	var battle := _started(_config([_bolt()], [], [_made(&"x", 10, ENEMY)]))
-	assert_eq(battle.get_cycle_waiting(), [COMMANDER] as Array[int])
-	for i in 5:
-		_run_to(battle, COMMANDER)
-		var before := battle.cycle
-		_next(battle)
-		assert_eq(battle.cycle, before + 1)
-	_check_cycles(battle)
-
-
 func test_no_new_hand_once_the_commander_is_down():
 	var battle := _battle([_bolt(), _bolt()])
 	_next(battle)
 	_kill(battle, COMMANDER)
 	var hands := _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()
-	var cycle := battle.cycle
 	for i in 30:
 		_next(battle)
-	assert_gt(battle.cycle, cycle + 2, "cycles go on for the champions")
 	assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), hands)
 	_refused(battle, ActionResult.ERR_COMMANDER_DOWN, 1, 4)
 
@@ -1020,7 +865,6 @@ func _play_out(seed_value: int, check: bool) -> String:
 		battle.apply_action(CombatAction.wait(unit_id) if targets.is_empty()
 			else CombatAction.attack(unit_id, targets[dice.roll(0, targets.size() - 1)]))
 	if check:
-		_check_cycles(battle)
 		for id: int in battle.stacks:
 			assert_between(battle.stacks[id].count, 0, battle.stacks[id].start_count)
 			assert_eq(battle.is_battle_over or battle.timeline.has_unit(id), battle.is_battle_over or not battle.stacks[id].is_dead())
@@ -1032,7 +876,7 @@ func test_random_battles_with_cards_follow_the_rules_and_replay_from_the_seed():
 	for seed_value in 6:
 		var text := _play_out(seed_value, true)
 		assert_eq(_play_out(seed_value, false), text, "seed %d replays" % seed_value)
-		for kind in ["ini_up", "damage_pct_up", "healed", "next_hand_raised", "timeline_changed", "cycle_ended"]:
+		for kind in ["ini_up", "damage_pct_up", "healed", "next_hand_raised", "timeline_changed"]:
 			if text.contains(kind):
 				effects[kind] = true
-	assert_eq(effects.size(), 6, "the battles use the cards")
+	assert_eq(effects.size(), 5, "the battles use the cards")

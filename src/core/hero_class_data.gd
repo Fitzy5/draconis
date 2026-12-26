@@ -17,6 +17,7 @@ const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also
 ## What each rank gives in total, not on top of the one before: RANKS entries, the first one empty.
 @export var rank_bonuses: Array[Dictionary] = []
 @export var power: AbilityData = null ## Learned at POWER_RANK.
+@export var shape: StringName = &"" ## The attack shape a hero of the player learns at POWER_RANK, one of Ids.SHAPES.
 @export var ultimate: AbilityData = null ## Learned at the last rank.
 
 
@@ -44,7 +45,7 @@ func get_powers(rank: int) -> Array[AbilityData]:
 
 ## The stat block of a unit with its classes at these ranks (same order as type.hero_classes): bonuses of several classes
 ## add up, and it knows the powers of all of them. The same block when nothing changes, otherwise a copy that remembers
-## the ranks (class_ranks).
+## the ranks (class_ranks). Only a hero of the player learns the attack shape: a miniboss mixes classes.
 static func raise(type: UnitTypeData, ranks: Array[int]) -> UnitTypeData:
 	if type.hero_classes.is_empty() or ranks.max() <= 1:
 		return type
@@ -57,6 +58,8 @@ static func raise(type: UnitTypeData, ranks: Array[int]) -> UnitTypeData:
 		for bonus: StringName in bonuses:
 			totals[bonus] = totals.get(bonus, 0) + int(bonuses[bonus])
 		raised.abilities.append_array(type.hero_classes[i].get_powers(ranks[i]))
+		if type.kind == Ids.UNIT_KIND_CHAMPION and ranks[i] >= POWER_RANK:
+			raised.shape = type.hero_classes[i].shape
 	for stat in FLAT_BONUSES:
 		raised.set(stat, int(type.get(stat)) + totals.get(stat, 0))
 	if totals.has(Ids.STAT_RESIST):
@@ -95,4 +98,8 @@ func validate() -> PackedStringArray:
 			continue
 		for problem in ability.validate():
 			problems.append("%s: %s" % [field, problem])
+		if ability.mana_cost < 1:
+			problems.append("%s: a hero's ability needs a mana_cost" % field)
+	if not Ids.SHAPES.has(shape):
+		problems.append("shape '%s' is not an attack shape" % shape)
 	return problems

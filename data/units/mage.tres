@@ -4,6 +4,8 @@
 [ext_resource type="Resource" path="res://data/traits/melting_fire.tres" id="9_special"]
 [ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
 [ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_class"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="11_ability_script"]
+[ext_resource type="Resource" path="res://data/abilities/flame_burst.tres" id="11_ability"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -23,6 +25,7 @@ size = 1
 damage_type = &"blunt"
 element = &"fire"
 mag = 4
+abilities = Array[ExtResource("11_ability_script")]([ExtResource("11_ability")])
 special = ExtResource("9_special")
 resistances = Dictionary[StringName, int]({
 &"piercing": -30,

@@ -82,8 +82,7 @@ func test_each_friend_sends_a_stack_to_the_final_battle_only() -> void:
 			assert_eq([sent[0].side, sent[0].count], [Ids.SIDE_HERO, _content.rules.faction_allies[ally.faction]["count"]])
 			assert_true(battle.timeline.has_unit(sent[0].unit_id), "it gets turns")
 		odds.append(AutoCombat.preview(battle))
-		own_power.append(PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(),
-			_content.rules, Ids.ARENA_OVERWORLD, allies))
+		own_power.append(PowerRating.army_power(game.army, game.commander, 1.0, _content.rules, Ids.ARENA_OVERWORLD, allies))
 
 		var types := game.army.stacks.map(func(stack: StackState) -> StringName: return stack.type.id)
 		ForceBattle.win(battle)

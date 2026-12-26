@@ -184,16 +184,6 @@ static func preview_timeline(battle: BattleState, instance_id: int, target_id: i
 		target_tile)
 
 
-## preview_timeline for a card in the slots of the active champion (4b.4.13): the current order when it cannot
-## be played like this. Changes nothing.
-static func preview_champion_timeline(battle: BattleState, unit_id: int, instance_id: int, target_id: int,
-		count: int, target_tile: Vector2i = NO_TILE) -> Array[int]:
-	if check_champion_card(battle, unit_id, instance_id, target_id, target_tile) != ActionResult.ERR_NONE:
-		return battle.preview_turns(count)
-	return _timeline_after(battle, battle.get_champion_card(instance_id), battle.stacks[unit_id].type.mag,
-		target_id, count, target_tile)
-
-
 ## The turns that would follow a checked card played with this power.
 static func _timeline_after(battle: BattleState, card: CardData, power: int, target_id: int, count: int,
 		target_tile: Vector2i) -> Array[int]:
@@ -238,8 +228,15 @@ static func ability_for(ability: AbilityData, stack: StackState, rules: RulesCon
 	return filled
 
 
+## Whether the unit can pay for the ability: ERR_NONE, ERR_NOT_ENOUGH_MANA or ERR_NO_USES_LEFT.
+static func check_price(battle: BattleState, stack: StackState, ability: AbilityData) -> StringName:
+	if battle.pays_mana(stack):
+		return ActionResult.ERR_NONE if battle.deck.mana >= ability.mana_cost else ActionResult.ERR_NOT_ENOUGH_MANA
+	return ActionResult.ERR_NONE if stack.get_uses_left(ability.id) > 0 else ActionResult.ERR_NO_USES_LEFT
+
+
 ## Why this unit cannot use the ability on this target (&"" = it can), the first that applies: ERR_UNKNOWN_UNIT;
-## ERR_UNIT_DOWN; ERR_INVALID_ACTION (it does not know the ability); ERR_NO_USES_LEFT; then check_use()'s.
+## ERR_UNIT_DOWN; ERR_INVALID_ACTION (it does not know the ability); ERR_NOT_ENOUGH_MANA (a hero) or ERR_NO_USES_LEFT; then check_use()'s.
 ## Whose turn it is does not matter here: BattleState.check_action checks that first.
 static func check_ability(battle: BattleState, unit_id: int, ability_id: StringName, target_id: int = NO_TARGET,
 		target_tile: Vector2i = NO_TILE) -> StringName:
@@ -251,32 +248,10 @@ static func check_ability(battle: BattleState, unit_id: int, ability_id: StringN
 	var ability := stack.type.get_ability(ability_id)
 	if ability == null:
 		return ActionResult.ERR_INVALID_ACTION
-	if stack.get_uses_left(ability_id) < 1:
-		return ActionResult.ERR_NO_USES_LEFT
+	var paid := check_price(battle, stack, ability)
+	if paid != ActionResult.ERR_NONE:
+		return paid
 	return check_use(battle, ability, stack.side, target_id, target_tile)
-
-
-## Why this champion cannot play this card from its slots now (&"" = it can), the first that applies:
-## ERR_BATTLE_OVER; ERR_INVALID_ACTION (not started); ERR_UNKNOWN_UNIT; ERR_UNIT_DOWN; ERR_NOT_ACTIVE_UNIT;
-## ERR_NOT_SLOTTED (not in this unit's slots); ERR_ALREADY_ACTED (it played a card
-## this turn); ERR_NO_ACTIONS; ERR_ALREADY_PLAYED (not back yet); ERR_COMMANDER_DOWN (a draw card:
-## nobody is left to play the commander's hand [PLACEHOLDER]); then check_use()'s. Mana does not matter.
-static func check_champion_card(battle: BattleState, unit_id: int, instance_id: int, target_id: int = NO_TARGET,
-		target_tile: Vector2i = NO_TILE) -> StringName:
-	var locked := battle.check_unit_turn(unit_id)
-	if locked != ActionResult.ERR_NONE:
-		return locked
-	if not battle.get_champion_cards(unit_id).has(instance_id):
-		return ActionResult.ERR_NOT_SLOTTED
-	var spent := battle.check_use_left(BattleState.CARD_USE)
-	if spent != ActionResult.ERR_NONE:
-		return spent
-	if battle.is_champion_card_played(instance_id):
-		return ActionResult.ERR_ALREADY_PLAYED
-	var card := battle.get_champion_card(instance_id)
-	if card.effect == Ids.EFFECT_DRAW and battle.is_commander_down():
-		return ActionResult.ERR_COMMANDER_DOWN
-	return check_use(battle, card, battle.stacks[unit_id].side, target_id, target_tile)
 
 
 # --- Internals ------------------------------------------------------------------------------

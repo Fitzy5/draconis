@@ -94,7 +94,7 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 
 func _snapshot(battle: BattleState) -> String:
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.is_battle_over, battle.event_log.size(),
-		battle.rng.get_state(), battle.timeline.now, battle.cycle]
+		battle.rng.get_state(), battle.timeline.now]
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.anchor, stack.get_total_hp(), stack.ability_uses, stack.statuses.get_effects().size(),

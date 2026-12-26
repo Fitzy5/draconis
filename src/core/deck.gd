@@ -68,6 +68,14 @@ func gain_mana(amount: int, max_mana: int) -> void:
 	mana = maxi(mini(mana + amount, max_mana), 0)
 
 
+## Takes the price of a hero's ability from the mana. The caller has checked that it is there.
+func pay(cost: int) -> void:
+	if cost < 0 or cost > mana:
+		push_error("Deck.pay: cannot pay %d of %d mana" % [cost, mana])
+		return
+	mana -= cost
+
+
 ## Moves every card in hand to the discard pile (unplayed cards at the end of a turn).
 func discard_hand() -> void:
 	discard_pile.append_array(hand)

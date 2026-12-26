@@ -134,7 +134,7 @@ func test_one_card_a_turn_from_a_hand_of_five() -> void:
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
 	assert_true(left.disabled)
 	assert_string_contains(left.tooltip_text, "already used an ability card this turn")
-	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +2 mana", "5, and 2 from Quick Draw")
+	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +3 mana", "5, and 2 from Quick Draw; 3 fill the mana")
 	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _pass_to_commander()
 	assert_eq(hand.get_shown_ids().size(), 7)
@@ -185,12 +185,14 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 	var ability: AbilityData = knight.type.abilities[0]
 	var button := _view.abilities.get_ability_button(ability.id)
 	assert_not_null(button)
-	assert_string_contains((button.get_node("Rows/Name") as Label).text, "(%d left)" % ability.uses_per_battle)
-	var uses := knight.get_uses_left(ability.id)
+	assert_string_contains((button.get_node("Rows/Name") as Label).text, "(%d mana)" % ability.mana_cost)
+	_state.deck.mana = 5
+	_view.abilities.refresh()
+	button = _view.abilities.get_ability_button(ability.id)
 	button.pressed.emit()
 	if ability.needs_target_choice():
 		_view.battle_input.unit_picked.emit(BattleCards.valid_targets(_state, ability, Ids.SIDE_HERO)[0])
-	assert_eq(knight.get_uses_left(ability.id), uses - 1)
+	assert_eq(_state.deck.mana, 5 - ability.mana_cost)
 	assert_eq(_state.get_actions_left(), 1, "it cost one of the champion's two actions")
 
 
@@ -232,8 +234,7 @@ func test_threat_flags_use_the_size_of_the_group() -> void:
 	var view := (load("res://src/scenes/overworld/overworld.tscn") as PackedScene).instantiate() as OverworldView
 	add_child_autofree(view)
 	var game := GameManager.game
-	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(),
-		_content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, 1.0, _content.rules)
 	var labels: Dictionary[StringName, bool] = {}
 	for object_id: int in game.overworld.objects:
 		var entry: Dictionary = game.overworld.objects[object_id]

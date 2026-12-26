@@ -8,11 +8,10 @@ extends RefCounted
 ##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
 ##   stack_power    = creature_power * total_HP / HP                   (wounded stacks count less)
 ##                    * what the damage, the element and the attack shape from its traits add
-##   champion_power = stack_power of the champion (count 1) * (1 + slot_w * slotted cards)
 ##   commander      = creature_power of its stat block with its maximum HP * current_hp / maximum HP     (gear included)
 ##   hero_bonus     = sp_kn_w * (SP + KN) + skill_w * learned abilities + tier_w * (average card tier - 1)
 ##   combine(p...)  = (p1^c + p2^c + ...)^(1/c)                        (c = combine exponent, a little above 1)
-##   army_power     = combine(stack powers, champion powers) * (1 + hero_bonus) + commander unit power
+##   army_power     = combine(powers of the stacks and champions) * (1 + hero_bonus) + commander unit power
 ##   group_power    = combine(stack powers)                            (an enemy group)
 ## combine: the same creatures in one big stack win more often than spread over many small ones, which fall one by one.
 ## The numbers were fitted to about 15,000 simulated battles so that equal powers win half of the time (docs/balance.md).
@@ -70,17 +69,6 @@ static func _training(stack: StackState, rules: RulesConfig) -> float:
 	return factor * sqrt((1.0 + stack.get_element_share(rules)) / (1.0 + natural))
 
 
-## Power of a champion with `slotted_cards` cards in its slots (a wounded champion counts less).
-static func champion_power(champion: StackState, slotted_cards: int, rules: RulesConfig) -> float:
-	if slotted_cards < 0:
-		push_error("PowerRating.champion_power: slotted_cards must not be negative (got %d)" % slotted_cards)
-		return 0.0
-	if champion == null or rules == null:
-		push_error("PowerRating.champion_power: needs a champion and rules")
-		return 0.0
-	return stack_power(champion, rules) * (1.0 + rules.power_champion_slot_weight * slotted_cards)
-
-
 ## The commander's own unit power: creature formula with its real maximum HP (levels and gear raise it), scaled by the
 ## share of it that is left, so a hurt commander counts less. 0 at 0 HP.
 ## `hp` replaces current_hp during a battle, where the commander's HP is in its stack.
@@ -109,10 +97,10 @@ static func hero_bonus(commander: CommanderState, average_card_tier: float, rule
 
 
 ## Whole player army, for a battle in `arena`: every stack, and the strongest champions that fit the hero places there.
-## `slotted_by_champion`: champion type id -> number of slotted cards (missing = 0). `allies`: stacks that friendly
+## `allies`: stacks that friendly
 ## factions send to that battle (FactionAllies).
 static func army_power(army: Army, commander: CommanderState, average_card_tier: float,
-		slotted_by_champion: Dictionary[StringName, int], rules: RulesConfig,
+		rules: RulesConfig,
 		arena: StringName = Ids.ARENA_OVERWORLD, allies: Array[StackState] = []) -> float:
 	if army == null or commander == null or rules == null:
 		push_error("PowerRating.army_power: needs an army, a commander and rules")
@@ -122,8 +110,7 @@ static func army_power(army: Army, commander: CommanderState, average_card_tier:
 		units.append(stack_power(BaseStats.make_unit(stack, commander, rules), rules))
 	var heroes: Array[float] = []
 	for champion in army.champions:
-		heroes.append(champion_power(BaseStats.make_unit(champion, commander, rules),
-			int(slotted_by_champion.get(champion.type.id, 0)), rules))
+		heroes.append(stack_power(BaseStats.make_unit(champion, commander, rules), rules))
 	heroes.sort()
 	heroes.reverse()
 	units.append_array(heroes.slice(0, commander.get_hero_places(arena, rules)))
