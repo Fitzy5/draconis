@@ -125,17 +125,6 @@ const REGIONS: Array[StringName] = [
 const PLACE_RED_CASTLE := &"red_castle"
 
 # Gear (4c.5.4).
-const GEAR_WEAPON := &"weapon" # heroes only: the commander does not fight
-const GEAR_ARMOR := &"armor"
-const GEAR_BANNER := &"banner" # for the army; the other slots are for the commander
-const GEAR_RELIC := &"relic"
-const GEAR_CHARM := &"charm"
-## What each hero of the army wears (HeroGearData).
-const HERO_GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
-## What the commander wears.
-const GEAR_SLOTS: Array[StringName] = [GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
-## The kinds of equipment for creature stacks (ArmyGearData).
-const ARMY_GEAR_KINDS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP

@@ -216,7 +216,7 @@ func _build_rows() -> void:
 			building.description, null, build.bind(building.id))
 	for item: ArmyGearData in _sorted(content.army_gear, _comes_first):
 		gear_rows[item.id] = _make_offer_row(gear_box, "Gear_%s" % item.id, item.display_name,
-			UnitSheet.bonus_text(item.bonuses), load(InventoryScreen.SLOT_ICONS[item.slot]) as Texture2D, buy_gear.bind(item.id))
+			UnitSheet.bonus_text(item.bonuses), InventoryScreen.item_icon(item.icon), buy_gear.bind(item.id))
 	var for_sale: Array[UnitTypeData] = []
 	for resource in content.units.get_all():
 		var definition := resource as UnitTypeData
@@ -236,9 +236,9 @@ func _build_rows() -> void:
 		upgrade_rows[definition.id] = row
 
 
-## Equipment by kind, then the cheap ones first.
+## Equipment by tier, then the cheap ones first.
 static func _comes_first(a: ArmyGearData, b: ArmyGearData) -> bool:
-	return a.tier < b.tier if a.slot == b.slot else Ids.ARMY_GEAR_KINDS.find(a.slot) < Ids.ARMY_GEAR_KINDS.find(b.slot)
+	return a.tier < b.tier if a.tier != b.tier else a.price < b.price
 
 
 static func _sorted(catalog: DataCatalog, order: Callable) -> Array:

@@ -6,7 +6,7 @@
 script = ExtResource("1_gear")
 id = &"chain_mail"
 display_name = "Chain Mail"
-slot = &"armor"
+icon = &"army"
 tier = 1
 bonuses = Dictionary[StringName, int]({
 &"hp": 40

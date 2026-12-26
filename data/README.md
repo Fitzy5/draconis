@@ -306,16 +306,16 @@ that added them:
 
 ## Hero equipment: `HeroGearData` (`data/hero_gear/*.tres`)
 
-What the heroes of the army wear. Each item exists once per game. All names and numbers are [PLACEHOLDER].
+What the heroes of the army wear, `equipment_slots` (3) each. Any item fits any slot. Each item exists once per game. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
-| `slot` | StringName | `weapon`, `armor` or `charm` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
 | `tier` | int | rolled like the commander's gear (`reward_gear_tier_weights`) | 1 to 3 |
 | `hero_classes` | Array[HeroClassData] | who can wear it | empty = every hero |
 | `bonuses` | Dictionary[StringName, int] | `hp`, `atk`, `resist`, `ini`, `mov`, `mag` -> flat bonus | each above 0 |
-| `element` | StringName | the element of the wearer's attack | weapons only |
+| `element` | StringName | the element of the wearer's attack; of two such items the one found last counts | listed |
 | `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `InventoryScreen.PERK_TEXTS` | each above 0 |
 | `class_power_discount` | int | the powers of its class cost this much less mana | 0 or more |
 
@@ -324,17 +324,18 @@ In the rules: `hero_gear_chance` (0.14, any won fight), `hero_gear_boss_tier` (3
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
-The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
+The commander's items (ROADMAP 4c.5.4). The commander wears `equipment_slots` (3); any item fits any slot. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `slot` | StringName | `armor`, `banner` or `relic` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
+| `is_for_army` | bool | a banner: the bonus goes to the army, not to the commander | |
 | `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
-Armor and relic change the commander: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
+Items for the commander change: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
 one of `atk`, `resist`, `ini`, `mov` on every stack of the army. `knowledge` (mana at the start of a
 battle, and the most that can be saved up) is legal but no item uses it yet.
 
@@ -355,13 +356,13 @@ bought, shown once it stands.
 
 ## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
 
-What the Equipment Shop sells for creature stacks. Any stack can wear any item, one of each kind at most. No elements: those are
+What the Equipment Shop sells for creature stacks. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
 traits. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
-| `slot` | StringName | its kind: `weapon`, `armor` or `charm` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
 | `tier` | int | place in the shop | 1 to 3 |
 | `price` | int | gold | above 0 |
 | `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
@@ -588,7 +589,7 @@ Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list
 {"id": "overworld_03", "width": 168, "height": 56,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34],
- "start_resources": {"gold": 400},
+ "start_resources": {"gold": 0},
  "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
  "objects": [{"type": "encounter", "tile": [14, 24], "encounter_id": "wolves_at_the_farm"}, ...]}
 ```

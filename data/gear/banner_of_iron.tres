@@ -6,7 +6,8 @@
 script = ExtResource("1_gear")
 id = &"banner_of_iron"
 display_name = "Banner of Iron"
-slot = &"banner"
+icon = &"banner"
+is_for_army = true
 tier = 2
 bonuses = Dictionary[StringName, int]({
 &"resist": 5

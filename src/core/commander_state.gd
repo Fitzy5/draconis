@@ -108,16 +108,16 @@ func get_speed() -> int:
 
 ## Wears an owned item (GearState.equip). HP gear raises only the maximum, and swapping it out caps current_hp at
 ## the new one: taking gear off never brings the commander below 1 HP. False when the item cannot be worn.
-func equip_gear(item_id: StringName, rules: RulesConfig) -> bool:
-	if not gear.equip(item_id):
+func equip_gear(item_id: StringName, rules: RulesConfig, instead_of: StringName = &"") -> bool:
+	if not gear.equip(item_id, rules.equipment_slots, instead_of):
 		return false
 	current_hp = mini(current_hp, get_max_hp(rules))
 	return true
 
 
-## Takes off the item in a slot, with the same HP rule. False when the slot is empty.
-func unequip_gear(slot: StringName, rules: RulesConfig) -> bool:
-	if not gear.unequip(slot):
+## Takes off a worn item, with the same HP rule. False when it is not worn.
+func unequip_gear(item_id: StringName, rules: RulesConfig) -> bool:
+	if not gear.unequip(item_id):
 		return false
 	current_hp = mini(current_hp, get_max_hp(rules))
 	return true
@@ -125,17 +125,18 @@ func unequip_gear(slot: StringName, rules: RulesConfig) -> bool:
 
 ## A hero of the army puts on an item from the bag (HeroGearState.equip). HP gear raises only the maximum, and the hero's HP
 ## never stays above it. False when it cannot wear the item.
-func equip_hero_gear(item_id: StringName, hero: StackState) -> bool:
-	if not hero_gear.equip(item_id, hero.type):
+func equip_hero_gear(item_id: StringName, hero: StackState, rules: RulesConfig) -> bool:
+	if not hero_gear.equip(item_id, hero.type, rules.equipment_slots):
 		return false
 	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
 	return true
 
 
-## Takes off the item in a slot of a hero, with the same HP rule. False when the slot is empty.
-func unequip_hero_gear(slot: StringName, hero: StackState) -> bool:
-	if not hero_gear.unequip(hero.type.id, slot):
+## Takes an item off the hero who wears it, with the same HP rule. False when this hero does not.
+func unequip_hero_gear(item_id: StringName, hero: StackState) -> bool:
+	if hero_gear.wearers.get(item_id, &"") != hero.type.id:
 		return false
+	hero_gear.unequip(item_id)
 	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
 	return true
 
