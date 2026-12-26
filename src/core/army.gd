@@ -74,17 +74,12 @@ func add_gear(item: ArmyGearData) -> void:
 	gear_bag[item] = gear_bag.get(item, 0) + 1
 
 
-## True when the stack could put this item on now: in the place of one of the same kind, or in a free place.
+## True when the stack could put this item on now: it has a free slot and does not wear the same item already.
 func can_wear(stack: StackState, item: ArmyGearData, rules: RulesConfig) -> bool:
-	if stack == null or item == null or stack.gear.has(item):
-		return false
-	var worn := stack.get_gear_of_kind(item.slot)
-	var places := stack.get_gear_places(rules)
-	return stack.gear.find(worn) < places if worn != null else stack.gear.size() < places
+	return stack != null and item != null and not stack.gear.has(item) and stack.gear.size() < stack.get_gear_places(rules)
 
 
-## A stack puts on an item from the bag; one of the same kind goes back there. False (nothing changes) when the bag has none
-## or can_wear() says no.
+## A stack puts on an item from the bag. False (nothing changes) when the bag has none or can_wear() says no.
 func equip_gear(type_id: StringName, item: ArmyGearData, rules: RulesConfig) -> bool:
 	var stack := find_stack(type_id)
 	if not gear_bag.has(item) or not can_wear(stack, item, rules):
@@ -92,12 +87,7 @@ func equip_gear(type_id: StringName, item: ArmyGearData, rules: RulesConfig) -> 
 	gear_bag[item] -= 1
 	if gear_bag[item] == 0:
 		gear_bag.erase(item)
-	var worn := stack.get_gear_of_kind(item.slot)
-	if worn == null:
-		stack.gear.append(item)
-	else:
-		stack.gear[stack.gear.find(worn)] = item
-		add_gear(worn)
+	stack.gear.append(item)
 	return true
 
 

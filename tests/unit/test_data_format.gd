@@ -232,19 +232,13 @@ func test_content_reports_missing_rules_file():
 	assert_string_contains(_joined(content.errors), "missing or not a RulesConfig")
 
 
-func test_gear_loads_three_tiers_per_slot_and_bad_gear_is_refused():
+func test_gear_loads_and_bad_gear_is_refused():
 	var gear := Content.load_default().gear
 	assert_eq(gear.errors.size(), 0, _joined(gear.errors))
-	var tiers: Dictionary[StringName, Array] = {}
-	for item: GearData in gear.get_all():
-		tiers.get_or_add(item.slot, []).append(item.tier)
-	for slot in Ids.GEAR_SLOTS:
-		tiers[slot].sort()
-		assert_eq(tiers[slot], [1, 2, 3], "one item per tier for %s" % slot)
 	var banner := GearData.new()
 	banner.id = &"bad"
 	banner.display_name = "Bad"
-	banner.slot = Ids.GEAR_BANNER
+	banner.is_for_army = true
 	banner.bonuses = {Ids.STAT_HP: 5, Ids.STAT_ATK: 0}
 	var problems := _joined(banner.validate())
 	for text in ["exactly one stat", "'hp' is not one of", "atk must be above 0"]:
