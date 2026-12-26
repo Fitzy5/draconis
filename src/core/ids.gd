@@ -106,6 +106,12 @@ const MAP_OBJECT_TYPES: Array[StringName] = [
 	OBJECT_ENEMY_GROUP, OBJECT_DUNGEON_ENTRANCE, OBJECT_TOWN, OBJECT_RED_CASTLE, OBJECT_ENCOUNTER, OBJECT_LANDMARK,
 ]
 
+# Buildings of the player's settlement (BuildingData). What each one is for is in GameState.
+const BUILDING_BARRACKS := &"barracks" # recruit
+const BUILDING_FORGE := &"forge" # buy_upgrade
+const BUILDING_EQUIPMENT_SHOP := &"equipment_shop" # buy_army_gear
+const BUILDINGS: Array[StringName] = [BUILDING_BARRACKS, BUILDING_FORGE, BUILDING_EQUIPMENT_SHOP]
+
 # Regions of the road map (4c.4). Every tile of a map with regions belongs to one.
 const REGION_GREEN_FIELDS := &"green_fields"
 const REGION_OLD_FOREST := &"old_forest"
@@ -128,6 +134,8 @@ const GEAR_CHARM := &"charm"
 const HERO_GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
 ## What the commander wears.
 const GEAR_SLOTS: Array[StringName] = [GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
+## The kinds of equipment for creature stacks (ArmyGearData).
+const ARMY_GEAR_KINDS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP

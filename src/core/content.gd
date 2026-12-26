@@ -16,6 +16,8 @@ const DEFAULT_UPGRADES_DIR := "res://data/upgrades"
 const DEFAULT_UNIT_TRAITS_DIR := "res://data/unit_traits"
 const DEFAULT_SKILLS_DIR := "res://data/skills"
 const DEFAULT_HERO_GEAR_DIR := "res://data/hero_gear"
+const DEFAULT_BUILDINGS_DIR := "res://data/buildings"
+const DEFAULT_ARMY_GEAR_DIR := "res://data/army_gear"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
@@ -23,6 +25,8 @@ var classes := DataCatalog.new() ## HeroClassData by id: the classes of the hero
 var units := DataCatalog.new() ## UnitTypeData by id: creatures, champions and the commander.
 var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4).
 var hero_gear := DataCatalog.new() ## HeroGearData by id: what the heroes wear.
+var army_gear := DataCatalog.new() ## ArmyGearData by id: what the equipment shop sells for creature stacks.
+var buildings := DataCatalog.new() ## BuildingData by id: the settlement.
 var encounters := DataCatalog.new() ## EncounterData by id (4d.4).
 var story := DataCatalog.new() ## StoryBeatData by id (4d.3).
 var passives := DataCatalog.new() ## PassiveData by id (4d.6).
@@ -38,7 +42,8 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
 		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
 		skills_dir: String = "", upgrades_dir: String = "", classes_dir: String = "",
-		unit_traits_dir: String = "", hero_gear_dir: String = "") -> Content:
+		unit_traits_dir: String = "", hero_gear_dir: String = "", buildings_dir: String = "",
+		army_gear_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -69,6 +74,12 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not hero_gear_dir.is_empty():
 		content.hero_gear.load_dir(hero_gear_dir, HeroGearData)
 		content.errors.append_array(content.hero_gear.errors)
+	if not buildings_dir.is_empty():
+		content.buildings.load_dir(buildings_dir, BuildingData)
+		content.errors.append_array(content.buildings.errors)
+	if not army_gear_dir.is_empty():
+		content.army_gear.load_dir(army_gear_dir, ArmyGearData)
+		content.errors.append_array(content.army_gear.errors)
 	if not encounters_dir.is_empty():
 		content.encounters.load_dir(encounters_dir, EncounterData)
 		content.errors.append_array(content.encounters.errors)
@@ -100,7 +111,8 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
 		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR, DEFAULT_UPGRADES_DIR,
-		DEFAULT_CLASSES_DIR, DEFAULT_UNIT_TRAITS_DIR, DEFAULT_HERO_GEAR_DIR)
+		DEFAULT_CLASSES_DIR, DEFAULT_UNIT_TRAITS_DIR, DEFAULT_HERO_GEAR_DIR, DEFAULT_BUILDINGS_DIR,
+		DEFAULT_ARMY_GEAR_DIR)
 
 
 ## Gives every enemy commander with classes the stats and powers of its ranks. Their files hold what they have without them.

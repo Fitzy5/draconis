@@ -226,8 +226,21 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return _make_castle(entry)
 		Ids.OBJECT_ENCOUNTER:
 			return _make_encounter(entry["encounter_id"])
+		Ids.OBJECT_TOWN:
+			return _make_base(entry)
 		_:
 			return ModelLibrary.object(entry)
+
+
+## The player's base with the buildings that stand: its scene has a node named after each building that is bought.
+func _make_base(entry: Dictionary) -> Node3D:
+	var base := ModelLibrary.object(entry)
+	if _is_running_game():
+		for building_id in Ids.BUILDINGS:
+			var part := base.find_child(building_id, true, false) as Node3D
+			if part != null:
+				part.visible = GameManager.game.settlement.has_building(building_id)
+	return base
 
 
 ## The city the last battle is fought for (red_castle in the rules), with a light that shows it from far off.

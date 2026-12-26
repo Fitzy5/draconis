@@ -29,6 +29,7 @@ extends SceneTree
 ##     a trip is left (--trips), buys the creatures and upgrades that add the most power for its gold, and walks back. A
 ##     trip it still has is used before the last stretch;
 ##   - on the road it buys an upgrade when that is about as good as recruits (UPGRADE_WORTH), or when it will not go home;
+##   - at the base it builds what it can pay with gold to spare (BUILD_RATIO), and buys equipment for its stacks like upgrades;
 ##   - deploys its strongest units and every friendly faction, wears its best gear, gives its heroes the best equipment they
 ##     can wear, picks level-up offers by PICK_RANK and lets the game pick the traits of its soldiers.
 ## It does not choose targets better than BattleAI, or reload a save: one lost battle ends the run. A person should do a
@@ -53,6 +54,7 @@ const HURT := 0.35 ## Share of the commander's HP below which it goes home to he
 const WORTH_AT_LEAST := 0.2 ## And by this share however near home is.
 const WAIT_DAYS := 2 ## Days it waits at the base for new creatures when it has gold for them (WAIT_GOLD).
 const WAIT_GOLD := 500
+const BUILD_RATIO := 1.5 ## It builds something once it has this many times the price.
 const UPGRADE_WORTH := 0.7 ## Away from home an upgrade must add this share of the power recruits would add for the same gold.
 const MAX_DAYS := 90 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
@@ -146,7 +148,8 @@ func _play_run(seed_value: int, route: String, places: String) -> void:
 			_places.append(place)
 	_run = {"seed": seed_value, "route": route, "places": places, "end": "stuck", "day": 0, "trips": [], "wanted": _places.size(),
 		"castle_day": 0, "level": 1, "castle_level": 0, "battles": [], "probes": [], "strikes": [], "cleared": [], "chased": 0,
-		"earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
+		"earned": 0, "spent_recruits": 0, "spent_upgrades": 0,
+		"spent_gear": 0, "spent_buildings": 0}
 	_visit_base()
 	_clear_region(&"green_fields")
 	_visit_base()
@@ -493,6 +496,7 @@ func _power_after_shopping() -> float:
 	var army := _game.army
 	var available := _game.recruiting.available
 	var levels := _game.commander.upgrades.levels
+	var built := _game.settlement.built
 	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 	var hp := _game.commander.current_hp
 	_game.army = _copy_army(army)
@@ -500,12 +504,14 @@ func _power_after_shopping() -> float:
 		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
 	_game.recruiting.available = available.duplicate()
 	_game.commander.upgrades.levels = levels.duplicate(true)
+	_game.settlement.built = built.duplicate()
 	_game.commander.current_hp = _game.commander.get_max_hp(_content.rules)
 	_shop(true, false)
 	var power := _own_power()
 	_game.army = army
 	_game.recruiting.available = available
 	_game.commander.upgrades.levels = levels
+	_game.settlement.built = built
 	_game.commander.current_hp = hp
 	_world.resources[Ids.RESOURCE_GOLD] = gold
 	return power
@@ -515,20 +521,35 @@ func _copy_army(army: Army) -> Army:
 	var copy := Army.new()
 	for stack in army.stacks:
 		copy.add_creatures(stack.type, stack.count, _content.rules)
+		copy.stacks[-1].xp = stack.xp
+		copy.stacks[-1].traits = stack.traits.duplicate()
+		copy.stacks[-1].gear = stack.gear.duplicate()
 	for champion in army.champions:
 		copy.add_champion(champion.type)
 		copy.get_champion(champion.type.id).top_hp = champion.top_hp
+	copy.gear_bag = army.gear_bag.duplicate()
 	return copy
 
 
-## Buys, again and again, whatever adds the most power on the field for its price: an upgrade level or, `at_base`, all it
+## Buys, again and again, whatever adds the most power on the field for its price: an upgrade level, equipment or, `at_base`, all it
 ## can pay of one creature. `counted` = false for a try, which must not be in the run's record.
 func _shop(at_base: bool, counted: bool = true) -> void:
+	if at_base:
+		for building: BuildingData in _content.buildings.get_all():
+			var purse := _world.get_resource(Ids.RESOURCE_GOLD)
+			if purse >= BUILD_RATIO * building.price and _game.build(building.id, _content).ok and counted:
+				_run["spent_buildings"] += building.price
+				_run["built_day_" + building.id] = _world.day
+	_wear_bag()
 	while true:
 		var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 		var before := _units_power(_game.army, false)
 		var recruits := _best_recruits(gold, before, at_base)
 		var upgrade := _best_upgrade(gold, before)
+		var gear := _best_gear(gold, before)
+		var is_gear: bool = gear["worth"] > upgrade["worth"]
+		if is_gear:
+			upgrade = gear
 		# On the road, gold is kept for recruits while they are worth more and a trip home is left.
 		if not at_base and _can_go_home() and upgrade["worth"] < UPGRADE_WORTH * recruits["worth"]:
 			return
@@ -537,7 +558,11 @@ func _shop(at_base: bool, counted: bool = true) -> void:
 		var done: ActionResult
 		var record := "spent_upgrades"
 		if not at_base or upgrade["worth"] >= recruits["worth"]:
-			done = _game.buy_upgrade(upgrade["type"], upgrade["path"], _content)
+			if is_gear:
+				record = "spent_gear"
+				done = _game.buy_army_gear(gear["item"], gear["type"], _content)
+			else:
+				done = _game.buy_upgrade(upgrade["type"], upgrade["path"], _content)
 		else:
 			record = "spent_recruits"
 			done = _game.recruiting.buy(recruits["type"], recruits["amount"], _game.army, _world, _content.units, _content.rules)
@@ -568,6 +593,8 @@ func _best_recruits(gold: int, before: float, at_base: bool) -> Dictionary:
 ## {"type", "path", "worth": power per gold} of the upgrade level that adds the most.
 func _best_upgrade(gold: int, before: float) -> Dictionary:
 	var best := {"type": &"", "path": &"", "worth": 0.0}
+	if not _game.settlement.has_building(Ids.BUILDING_FORGE):
+		return best
 	var upgrades := _game.commander.upgrades
 	for stack in _game.army.stacks:
 		if not Recruiting.is_for_sale(stack.type):
@@ -583,6 +610,36 @@ func _best_upgrade(gold: int, before: float) -> Dictionary:
 			if worth > best["worth"]:
 				best = {"type": stack.type.id, "path": path.id, "worth": worth}
 	return best
+
+
+## {"type", "item", "worth": power per gold} of the equipment that adds the most.
+func _best_gear(gold: int, before: float) -> Dictionary:
+	var best := {"type": &"", "item": &"", "worth": 0.0}
+	if not _game.settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
+		return best
+	for stack in _game.army.stacks:
+		for item: ArmyGearData in _content.army_gear.get_all():
+			if item.price > gold or not _game.army.can_wear(stack, item, _content.rules):
+				continue
+			var worn := stack.gear.duplicate()
+			var same := stack.get_gear_of_kind(item.slot)
+			if same != null:
+				stack.gear[stack.gear.find(same)] = item
+			else:
+				stack.gear.append(item)
+			var worth := (_units_power(_game.army, false) - before) / item.price
+			stack.gear = worn
+			if worth > best["worth"]:
+				best = {"type": stack.type.id, "item": item.id, "worth": worth}
+	return best
+
+
+## Equipment of stacks that fell goes to the strongest ones with room for it.
+func _wear_bag() -> void:
+	for item: ArmyGearData in _game.army.gear_bag.keys():
+		for stack in _strongest(_game.army.stacks, _game.army.stacks.size(), false):
+			if stack.get_gear_of_kind(item.slot) == null and _game.army.equip_gear(stack.type.id, item, _content.rules):
+				break
 
 
 ## True while a trip home from here is allowed. In the Green Fields home is near, so trips from there do not count.
@@ -833,7 +890,8 @@ func _try_new_game(seeds: int) -> void:
 
 func _start_new_game_run(seed_value: int) -> void:
 	_start_game(seed_value)
-	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_upgrades": 0}
+	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_upgrades": 0,
+		"spent_gear": 0, "spent_buildings": 0}
 	_visit_base()
 	_world.stamina = OverworldNav.daily_stamina(_content.rules, _game.commander)
 

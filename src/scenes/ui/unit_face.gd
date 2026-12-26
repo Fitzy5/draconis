@@ -45,7 +45,7 @@ static func chip(stack: StackState, rules: RulesConfig = null) -> PanelContainer
 		var level := _label("Level", "Lv %d" % stack.get_level(rules))
 		level.theme_type_variation = &"MutedLabel"
 		row.add_child(level)
-		box.tooltip_text += "\n" + UnitSheet.level_line(stack, rules)
+		box.tooltip_text += "\n" + UnitSheet.level_line(stack, rules) + "\n" + UnitSheet.gear_line(stack, rules)
 	return box
 
 
