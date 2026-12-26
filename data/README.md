@@ -187,7 +187,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `per_sp` | int | added to X per point of SP (or a champion's MAG) | `damage` and `heal` only, 0 or more |
 | `stat` | StringName | stat changed | `modify_stat` only: `atk`, `resist` (points of physical resistance, never percent), `mov`, `attack_range` or `ini` |
 | `is_percent` | bool | `amount` is a percentage of the stat, base plus gear: 40 = x1.4, -40 = x0.6 | `modify_stat` only; `amount` above -100 |
-| `duration_turns` | int | how many of the affected unit's own turns it lasts | `modify_stat`, `modify_initiative` and `damage_pct`: at least 1 |
+| `duration_turns` | int | how many of the affected unit's own turns it lasts; 0 = the whole battle, as every card and ability of the game | `modify_stat`, `modify_initiative` and `damage_pct` |
 | `damage_type` | StringName | damage type | `damage` only: `piercing`, `slash`, `blunt`, `cold`, `earth`, `fire` or `energy` |
 | `area_size` | int | width in tiles, for target `area` (3 = the chosen tile and the 6 around it) | odd; only with target `area` |
 | `chain_count`, `chain_percent` | int | after the chosen enemy, the damage jumps to this many other enemies, nearest first, for this share of it (Chain Lightning: 2 and 50) | `damage` to `enemy` only; both or neither |
@@ -220,14 +220,13 @@ Example:
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-description = "+1 Speed to all allies for 2 of their turns. Overworld only."
+description = "Gives all allies a trait for this battle: +1 Speed. Overworld only."
 cost = 2
 rarity = &"uncommon"
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 1
 stat = &"mov"
-duration_turns = 2
 allowed_arenas = Array[StringName]([&"overworld"])
 ```
 
@@ -451,7 +450,7 @@ one file cannot show.
 | `card_id`, `card_copies` | A card it gives, and how many |
 | `troop_pct`, `troop_flat` | Stat -> % or points more for every stack and champion in battle |
 | `card_group` | Cards it changes: `buff`, `buff_atk`, `buff_def`, `initiative`, `heal`, `whole_army`, `damage` or `hex` |
-| `card_amount_pct`, `card_extra_turns`, `card_cost_cut` | What it changes: % stronger (not for `hex`), turns longer, mana less (never below 1) |
+| `card_amount_pct`, `card_cost_cut` | What it changes: % stronger, mana less (never below 1) |
 | `perks` | Rule of the battle it changes -> number (`SkillData.PERKS` says what each one is) |
 
 ## Visuals: `data/visuals/`

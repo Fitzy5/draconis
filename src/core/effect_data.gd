@@ -15,7 +15,8 @@ extends Resource
 @export var stat: StringName = &"" ## modify_stat only: which stat (one of Ids.STACK_STATS).
 ## modify_stat only: X is a percentage of the unit's stat (base plus gear) instead of points: 40 = x1.4, -30 = x0.7.
 @export var is_percent: bool = false
-## modify_stat, modify_initiative and damage_pct: how many of the affected unit's own turns it lasts.
+## modify_stat, modify_initiative and damage_pct (is_trait): how many of the affected unit's own turns it lasts. 0 = the whole
+## battle, like every card and ability of the game.
 @export var duration_turns: int = 0
 @export var damage_type: StringName = &"" ## damage only: one of Ids.DAMAGE_TYPES.
 ## Arenas it can be used in. Blocked in the current arena = greyed out and rejected.
@@ -36,6 +37,16 @@ const _TARGETS_BY_EFFECT := {
 	Ids.EFFECT_ACT_NOW: [Ids.TARGET_ALLY],
 	Ids.EFFECT_DELAY: [Ids.TARGET_ENEMY],
 }
+
+
+## True when it gives its targets a trait: it changes a number of theirs.
+func is_trait() -> bool:
+	return effect == Ids.EFFECT_MODIFY_STAT or effect == Ids.EFFECT_MODIFY_INITIATIVE or effect == Ids.EFFECT_DAMAGE_PCT
+
+
+## How many of the target's turns it lasts, StatusEffects.WHOLE_BATTLE for the rest of the battle.
+func get_turns() -> int:
+	return duration_turns if duration_turns > 0 else StatusEffects.WHOLE_BATTLE
 
 
 ## True when it may be used in this arena (one of Ids.ARENAS).
@@ -91,8 +102,6 @@ func _validate_effect_fields(problems: PackedStringArray) -> void:
 				problems.append("modify_stat needs stat to be one of %s (got '%s')" % [Ids.STACK_STATS, stat])
 			if amount == 0:
 				problems.append("modify_stat needs a non-zero amount")
-			if duration_turns < 1:
-				problems.append("modify_stat needs duration_turns of at least 1 (got %d)" % duration_turns)
 			if is_percent and stat == Ids.STAT_RESIST:
 				problems.append("resistance changes by points: is_percent must be false")
 			if is_percent and amount <= -100:
@@ -102,8 +111,6 @@ func _validate_effect_fields(problems: PackedStringArray) -> void:
 				problems.append("%s needs a non-zero amount" % effect)
 			if effect == Ids.EFFECT_DAMAGE_PCT and amount <= -100:
 				problems.append("damage_pct must stay above -100 (got %d)" % amount)
-			if duration_turns < 1:
-				problems.append("%s needs duration_turns of at least 1 (got %d)" % [effect, duration_turns])
 		Ids.EFFECT_ACT_NOW, Ids.EFFECT_DELAY:
 			if amount != 0:
 				problems.append("%s does not use amount (got %d, leave it 0)" % [effect, amount])

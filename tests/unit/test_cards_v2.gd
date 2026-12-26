@@ -603,6 +603,26 @@ func test_modify_stat_lasts_the_units_own_turns():
 	assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 5, "gone on the third")
 
 
+func test_a_trait_without_turns_lasts_the_battle_and_the_stronger_one_counts():
+	var raise := {"stat": Ids.STAT_ATK, "is_percent": true}
+	var battle := _battle([_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 40})),
+		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 20, "id": &"weaker"})),
+		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 100, "id": &"stronger"}))])
+	var ally := battle.stacks[2]
+	var base := ally.get_base_stat(Ids.STAT_ATK)
+	_play(battle, 1, 2)
+	for turn in 6:
+		_run_to(battle, 2)
+		assert_eq(ally.get_stat(Ids.STAT_ATK), roundi(base * 1.4), "own turn %d" % (turn + 1))
+		_next(battle)
+	_run_to(battle, COMMANDER)
+	assert_true(_of_type(_play(battle, 2, 2), BattleState.EVENT_STATUS_ADDED).is_empty(), "20% adds nothing to 40%")
+	assert_eq(ally.get_stat(Ids.STAT_ATK), roundi(base * 1.4))
+	_run_to(battle, COMMANDER)
+	_play(battle, 3, 2)
+	assert_eq(ally.get_stat(Ids.STAT_ATK), base * 2)
+
+
 func test_damage_pct_changes_attacks_and_retaliations():
 	var battle := _battle([_card(Ids.EFFECT_DAMAGE_PCT, Ids.TARGET_ALL_ALLIES, {"amount": 20, "duration_turns": 2}),
 		_card(Ids.EFFECT_DAMAGE_PCT, Ids.TARGET_ENEMY, {"id": &"dread", "amount": -20, "duration_turns": 5}),
@@ -916,7 +936,7 @@ func test_card_fields_are_validated():
 		[{"area_size": 3}, "area_size is only for"], [{"chain_count": 2}, "needs chain_percent"],
 		[{"chain_percent": 50}, "needs chain_count"],
 		[{"target": Ids.TARGET_ALL_ENEMIES, "chain_count": 2, "chain_percent": 50}, "only for damage to one enemy"],
-		[haste, "needs duration_turns"],
+		[haste.merged({"duration_turns": -1}), "duration_turns must not be negative"],
 		[{"effect": Ids.EFFECT_DAMAGE_PCT, "amount": 0, "duration_turns": 1}, "needs a non-zero amount"],
 		[{"effect": Ids.EFFECT_DAMAGE_PCT, "amount": -100, "duration_turns": 1}, "above -100"],
 		[{"effect": Ids.EFFECT_ACT_NOW, "target": Ids.TARGET_ALLY}, "does not use amount"],

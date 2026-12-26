@@ -56,12 +56,12 @@ const AI_RANGED := &"ranged"
 const AI_PROFILES: Array[StringName] = [AI_MELEE, AI_RANGED]
 
 # Card effects (4b.4.6). One effect per card [PLACEHOLDER]. See data/README.md for the fields each one uses.
-const EFFECT_MODIFY_STAT := &"modify_stat" # +X / -X to a stat for N turns
+const EFFECT_MODIFY_STAT := &"modify_stat" # +X / -X to a stat for N turns or the whole battle
 const EFFECT_HEAL := &"heal" # restore X HP
 const EFFECT_DAMAGE := &"damage" # deal X damage of a damage type
 const EFFECT_DRAW := &"draw" # draw X cards
-const EFFECT_DAMAGE_PCT := &"damage_pct" # +X% / -X% damage dealt for N turns
-const EFFECT_MODIFY_INITIATIVE := &"modify_initiative" # +X / -X INI for N turns
+const EFFECT_DAMAGE_PCT := &"damage_pct" # +X% / -X% damage dealt for N turns or the whole battle
+const EFFECT_MODIFY_INITIATIVE := &"modify_initiative" # +X / -X INI for N turns or the whole battle
 const EFFECT_ACT_NOW := &"act_now" # the unit acts next
 const EFFECT_DELAY := &"delay" # the unit is pushed back one full interval
 const CARD_EFFECTS: Array[StringName] = [

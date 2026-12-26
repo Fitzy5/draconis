@@ -113,7 +113,7 @@ static func commander_brief(commander: StackState) -> String:
 	var spells: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
 		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
-	return "Passives: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
+	return "Traits: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
 
 
 ## "Level 5 of 10, 3 more won battles to the next. Traits: Hard Strikes II, Quick." for a stack of the army.
@@ -262,6 +262,9 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"
 			line.brief = "to next turn"
+		elif effect.turns_left >= StatusEffects.WHOLE_BATTLE:
+			line.duration = "this battle"
+			line.brief = "this battle"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
 			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]

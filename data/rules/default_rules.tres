@@ -158,6 +158,7 @@ cone_half_angle = 60.0
 cone_max_length = 3
 concentrated_bonus = 0.25
 concentrated_resist_ignored = 0.25
+ai_battle_turns = 4
 unit_battles_per_level = 4.0
 unit_max_level = 10
 trait_offer_size = 3

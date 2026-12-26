@@ -21,7 +21,11 @@ extends RefCounted
 ## Defend is the effect kind DEFEND: RulesConfig.defend_resist more physical resistance until the next turn.
 ## BattleState calls on_owner_turn_start() at the start of the owner's turn.
 
+## A trait from a card or an ability (WHOLE_BATTLE turns) never runs out. A weaker one of the same kind does not replace it
+## (is_outdone): the callers ask first.
+
 const DEFEND := &"defend"
+const WHOLE_BATTLE := 1000000 ## Turns of an effect that lasts until the battle ends.
 
 
 ## One active effect.
@@ -101,7 +105,8 @@ func on_owner_turn_start(owner: StackState) -> Array[StringName]:
 			owner.remove_modifier(effect.kind)
 			removed.append(effect.kind)
 		else:
-			effect.turns_left -= 1
+			if effect.turns_left < WHOLE_BATTLE:
+				effect.turns_left -= 1
 			kept.append(effect)
 	_effects = kept
 	return removed
@@ -134,6 +139,19 @@ func clear(owner: StackState) -> Array[StringName]:
 
 func has_effect(kind: StringName) -> bool:
 	return _index_of(kind) >= 0
+
+
+## What the active effect of this kind multiplies its stats by, 1.0 without one.
+func get_mult(kind: StringName) -> float:
+	var index := _index_of(kind)
+	return 1.0 if index < 0 else _effects[index].mult
+
+
+## True when the unit has a stronger effect of this kind for the whole battle, so that this one would change nothing.
+func is_outdone(kind: StringName, add: int, mult: float) -> bool:
+	var index := _index_of(kind)
+	return index >= 0 and _effects[index].turns_left >= WHOLE_BATTLE \
+		and (absi(_effects[index].add) > absi(add) or absf(_effects[index].mult - 1.0) > absf(mult - 1.0))
 
 
 ## True while an effect lowers a stat of the unit, whoever put it there.

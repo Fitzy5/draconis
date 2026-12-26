@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"steady_voice"
 display_name = "Steady Voice"
-description = "Cards that strengthen your troops last 1 turn longer."
+description = "Cards that strengthen your troops are 10% stronger."
 tree = &"light"
 card_group = &"buff"
-card_extra_turns = 1
+card_amount_pct = 10
