@@ -2052,6 +2052,10 @@ Price factor by the unit's tier: 1, 1.5, 2, 3, 4.
 
 ## 4i. The dark look (M27)
 
+> **Changed by camilo on 2026-12-26:** the picture is clear again, without smear, in very fine pixels; colors are muted and darker than
+> normal; buildings and figures are much slimmer and taller. Where the text below says smeared or "few big pixels", this wins. How it
+> is made: `docs/art_guide.md` ("The style in short").
+
 > Asked for by camilo on 2026-12-25: "a very smeared pixelated dark style" and "make the style change a bigger overhaul". It
 > **replaces the bright style of 4c.3**; the packs, models and rules for units stay. camilo makes the final models, animations,
 > textures, UI and sounds later, so this phase restyles what exists and prepares the places for that art. No new detailed
