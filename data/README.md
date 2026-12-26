@@ -341,6 +341,33 @@ battle, and the most that can be saved up) is legal but no item uses it yet.
 Ids: `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
 
+## Buildings: `BuildingData` (`data/buildings/*.tres`)
+
+The buildings of the base. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
+bought, shown once it stands.
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id` | StringName | `barracks` (recruit), `forge` (army upgrades), `equipment_shop` (army equipment) | in `Ids.BUILDINGS`: each needs code that uses it |
+| `display_name`, `description` | String | shown on the base screen | not empty |
+| `order` | int | place on the base screen, lowest first | |
+| `price` | int | gold | 0 = a new game has it |
+
+## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
+
+What the Equipment Shop sells for creature stacks. Any stack can wear any item, one of each kind at most. No elements: those are
+traits. All names and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id`, `display_name` | | unique id (file name), name in the UI | not empty |
+| `slot` | StringName | its kind: `weapon`, `armor` or `charm` | listed |
+| `tier` | int | place in the shop | 1 to 3 |
+| `price` | int | gold | above 0 |
+| `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
+
+In the rules: `army_gear_levels` (1, 5, 10), the levels at which a stack gets another slot.
+
 ## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
 
 The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. All names and numbers are [PLACEHOLDER].

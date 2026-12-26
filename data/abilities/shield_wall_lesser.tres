@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"shield_wall_lesser"
 display_name = "Shield Wall"
-description = "Gives an allied stack a trait for this battle: +1 physical resistance per Swordsman, up to 15."
+description = "An allied stack gets +1 physical resistance per Swordsman, up to 15 for this battle."
 effect = &"modify_stat"
 target = &"ally"
 amount = 15

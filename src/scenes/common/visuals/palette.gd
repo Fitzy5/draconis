@@ -113,6 +113,10 @@ const MISSING := Color.MAGENTA ## Shown for a name that is not here, so that a t
 @export var menu_text_disabled: Color
 @export var menu_good: Color ## Healing, raised numbers.
 @export var menu_bad: Color ## Damage, lowered numbers.
+@export var rarity_common: Color ## The star of a trait (TraitStar), by its rarity.
+@export var rarity_uncommon: Color
+@export var rarity_rare: Color
+@export var rarity_legendary: Color
 
 static var _shared: Palette
 

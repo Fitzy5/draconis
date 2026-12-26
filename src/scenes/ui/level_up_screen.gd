@@ -69,6 +69,7 @@ func _show_combo(combo: SkillData) -> void:
 	_clear_cards()
 	var face := CardFace.create(null, combo.display_name, "Name", CardFace.Picture.ABOVE)
 	face.name = "Combo_%s" % combo.id
+	face.add_star(Ids.RARITY_LEGENDARY)
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var frame := Control.new() # keeps the size of the other cards, however long the text is
 	frame.custom_minimum_size = COMBO_SIZE
@@ -124,6 +125,8 @@ func _make_card(card_id: StringName) -> Button:
 	var face := CardFace.create(card, card.display_name if skill == null else skill.display_name, "Name",
 		CardFace.Picture.ABOVE)
 	face.name = "Face"
+	if card == null: # a permanent ability is a trait of the commander
+		face.add_star(Ids.RARITY_COMMON)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(face)

@@ -4,6 +4,7 @@ extends RefCounted
 ## and debuffs). It only reads the BattleState; the scenes draw what it returns.
 
 const HP_SHORT := "%d/%d HP"
+const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
 ## What a bonus to one stat of a creature stack says (Ids.UPGRADE_STATS).
 const BONUS_TEXTS: Dictionary[StringName, String] = {
@@ -23,6 +24,12 @@ class EffectLine:
 	var duration: String ## How long it still lasts, in the unit's own turns.
 	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
+	var is_trait: bool ## Given for the battle by a card or an ability.
+
+
+	## The mark in front of it: the star of a trait, or whether it helps.
+	func get_mark() -> String:
+		return STAR if is_trait else "▲ " if is_buff else "▼ "
 
 
 ## One "name: value" line. `base` is the unit type's own value, before items, passives and effects; empty when
@@ -32,6 +39,7 @@ class Row:
 	var label: String
 	var value: String
 	var base: String
+	var traits: Dictionary[String, StringName] ## Of the row "Traits": each name with its rarity.
 	var change: int ## 1 raised, -1 lowered, 0 as written.
 
 
@@ -79,7 +87,7 @@ static func use_reason(battle: BattleState, kind: StringName) -> String:
 
 ## "Shield Line: Friends right next to it get +5 physical resistance.", empty for a unit without a special trait.
 static func special_line(type: UnitTypeData) -> String:
-	return "" if type.special == null else "%s: %s" % [type.special.display_name, type.special.get_text()]
+	return "" if type.special == null else STAR + "%s: %s" % [type.special.display_name, type.special.get_text()]
 
 
 ## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +5 physical resistance while it lives."
@@ -99,7 +107,7 @@ static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bo
 		if in_battle:
 			casts = "%d of %s left" % [commander.get_uses_left(spell.id), casts]
 		var amount := absi(BattleCards.ability_amount(spell, commander, rules))
-		lines.append("%s (%s): %s" % [spell.display_name, casts, spell.description.format({"amount": amount})])
+		lines.append("%s (%s): %s" % [spell.display_name, casts, _ability_text(spell, amount)])
 	return lines
 
 
@@ -110,24 +118,30 @@ static func hero_ability_lines(type: UnitTypeData, rules: RulesConfig) -> Packed
 	var stack := StackState.from_type(-1, type, Ids.SIDE_HERO, 1)
 	for ability in type.abilities:
 		lines.append("%s (%d mana): %s" % [ability.display_name, ability.mana_cost,
-			ability.description.format({"amount": absi(BattleCards.ability_amount(ability, stack, rules))})])
+			_ability_text(ability, absi(BattleCards.ability_amount(ability, stack, rules)))])
 	if type.shape != &"":
 		lines.append(SHAPE_TEXTS[type.shape])
 	return lines
+
+
+## What an ability does; a star comes first when it gives a trait for the battle.
+static func _ability_text(ability: AbilityData, amount: int) -> String:
+	return (STAR if ability.is_trait() else "") + ability.description.format({"amount": amount})
 
 
 ## The names of an enemy commander's passives and of its spells with the casts left, for the unit panel.
 static func commander_brief(commander: StackState) -> String:
 	var passives: PackedStringArray = []
 	for passive in commander.type.get_specials():
-		passives.append(passive.display_name)
+		passives.append(STAR + passive.display_name)
 	var spells: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
 		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
-	return "Traits: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
+	return "%s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
 
 
-## "Level 5 of 10, 3 more won battles to the next. Traits: Hard Strikes II, Quick." for a stack of the army.
+## "Level 5 of 10, 3 more won battles to the next.", then a line for each of its traits. The player never reads the word "trait"
+## outside the stat sheet: every other text says what it does.
 static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	var level := stack.get_level(rules)
 	var line := "Level %d of %d" % [level, rules.unit_max_level]
@@ -136,10 +150,10 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
 	line += "."
 	for text in trait_lines(stack, rules):
-		line += "\n" + text
+		line += "\n" + STAR + text
 	var asleep := stack.traits.size() - stack.get_active_traits(rules).size()
 	if asleep > 0:
-		line += "\n%d trait%s asleep until the stack has its levels back." % [asleep, "" if asleep == 1 else "s"]
+		line += "\n%d more once the stack has its levels back." % asleep
 	return line
 
 
@@ -225,14 +239,15 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
 	if stack.can_attack():
 		result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
-	var names: PackedStringArray = []
+	var names: Dictionary[String, StringName] = {}
 	for trait_id: StringName in type.traits:
-		names.append(String(trait_id).capitalize())
+		names[String(trait_id).capitalize()] = Ids.RARITY_COMMON
 	var tiers := UnitTraits.tiers(stack, battle.rules)
 	for unit_trait in tiers:
-		names.append(unit_trait.get_tier_name(tiers[unit_trait]))
+		names[unit_trait.get_tier_name(tiers[unit_trait])] = unit_trait.rarity
 	if not names.is_empty():
-		result.append(_row("Traits", ", ".join(names)))
+		result.append(_row("Traits", ", ".join(names.keys())))
+		result[-1].traits = names
 	if type.has_trait(Ids.TRAIT_SPLIT):
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
@@ -305,6 +320,7 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		line.text = ", ".join(parts)
 		if effect.kind == StatusEffects.DEFEND:
 			line.text = "Defend: " + line.text
+		line.is_trait = effect.kind != StatusEffects.DEFEND
 		line.is_buff = effect.add > 0 or effect.mult > 1.0
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"

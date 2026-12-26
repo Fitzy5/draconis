@@ -348,6 +348,10 @@ func _make_card(instance_id: int) -> Button:
 	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	badge.add_child(cost)
+	if card.is_trait():
+		var star := TraitStar.create(card.rarity)
+		picture.add_child(star)
+		star.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
 	var name_label := _label("Name", card.display_name)
 	name_label.clip_text = true
 	rows.add_child(name_label)

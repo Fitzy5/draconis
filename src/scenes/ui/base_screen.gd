@@ -268,6 +268,7 @@ func _refresh_shop() -> void:
 	for stack in game.army.stacks:
 		var button := _button("Buyer_%s" % stack.type.id, stack.type.display_name, pick_buyer.bind(stack.type.id))
 		button.icon = Portraits.load_for(stack.type.portrait)
+		button.add_theme_constant_override("icon_max_width", int(UnitFace.PORTRAIT_SIZE.x))
 		button.toggle_mode = true
 		button.set_pressed_no_signal(stack.type.id == gear_buyer)
 		buyer_box.add_child(button)

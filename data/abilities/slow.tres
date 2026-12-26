@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"slow"
 display_name = "Slow"
-description = "Gives one of your units a bad trait for this battle: -{amount} initiative."
+description = "One of your units gets -{amount} initiative for this battle."
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4

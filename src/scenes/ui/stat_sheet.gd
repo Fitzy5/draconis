@@ -43,13 +43,17 @@ func refresh() -> void:
 		var name_label := _label(row.label)
 		name_label.theme_type_variation = &"MutedLabel"
 		stats_grid.add_child(name_label)
+		if not row.traits.is_empty():
+			name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			stats_grid.add_child(_trait_list(row.traits))
+			continue
 		var value := _label(row.value if row.base.is_empty() else "%s (base %s)" % [row.value, row.base])
 		value.name = "Value_%s" % row.label.validate_node_name()
 		if row.change != 0:
 			value.add_theme_color_override("font_color", Palette.shared().menu_good if row.change > 0 else Palette.shared().menu_bad)
 		stats_grid.add_child(value)
 	var leads := stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER
-	special_label.text = "\n".join(UnitSheet.passive_lines(stack.type)) if leads else UnitSheet.special_line(stack.type)
+	special_label.text = UnitSheet.STAR + ("\n" + UnitSheet.STAR).join(UnitSheet.passive_lines(stack.type)) if leads else UnitSheet.special_line(stack.type)
 	spells_label.text = "\n".join(UnitSheet.spell_lines(stack, _battle.rules, true)) if leads else ""
 	for part: Control in [passives_title, spells_title, spells_label]:
 		part.visible = leads
@@ -59,7 +63,7 @@ func refresh() -> void:
 	_clear(effects_box)
 	var lines := UnitSheet.effects(stack)
 	for line in lines:
-		var label := _label("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.duration])
+		var label := _label("%s%s (%s)" % [line.get_mark(), line.text, line.duration])
 		label.add_theme_color_override("font_color", Palette.shared().menu_good if line.is_buff else Palette.shared().menu_bad)
 		effects_box.add_child(label)
 	if lines.is_empty():
@@ -68,6 +72,19 @@ func refresh() -> void:
 		effects_box.add_child(none)
 	reset_size()
 	_keep_inside()
+
+
+## One line per trait, with the star of its rarity.
+func _trait_list(traits: Dictionary[String, StringName]) -> VBoxContainer:
+	var list := VBoxContainer.new()
+	list.name = "Value_Traits"
+	list.add_theme_constant_override("separation", 0)
+	for trait_name in traits:
+		var line := HBoxContainer.new()
+		line.add_child(TraitStar.create(traits[trait_name]))
+		line.add_child(_label(trait_name))
+		list.add_child(line)
+	return list
 
 
 func _label(text: String) -> Label:

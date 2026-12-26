@@ -118,6 +118,12 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.upgrades.set_level(&"swordsman", weapons, 5)
 	game.commander.upgrades.set_level(&"swordsman", _content.upgrades.get_by_id(&"armor") as UpgradePathData, 2)
 	game.commander.upgrades.set_level(&"dragon", weapons, 1)
+	# Buildings and equipment for the stacks: one worn, two of the same in the bag.
+	world.add_resource(Ids.RESOURCE_GOLD, 1500)
+	assert_true(game.build(Ids.BUILDING_EQUIPMENT_SHOP, _content).ok)
+	for buyer: StringName in [&"swordsman", &"", &""]:
+		assert_true(game.buy_army_gear(&"marching_boots", buyer, _content).ok)
+	world.add_resource(Ids.RESOURCE_GOLD, -150)
 	# Unit levels: XP that is not whole, traits picked and one more on offer.
 	game.army.find_stack(&"swordsman").xp = 17.375
 	for i in 2:
@@ -179,7 +185,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 			var b: StackState = pair[1][i]
 			assert_eq(a.type, b.type, "unit %d type" % i)
 			assert_eq([a.count, a.start_count, a.top_hp, a.side], [b.count, b.start_count, b.top_hp, b.side], "unit %d" % i)
-			assert_eq([a.xp, a.traits, a.trait_offer], [b.xp, b.traits, b.trait_offer], "unit %d XP and traits" % i)
+			assert_eq([a.xp, a.traits, a.trait_offer, a.gear], [b.xp, b.traits, b.trait_offer, b.gear], "unit %d training" % i)
 	assert_eq(loaded.commander.type, original.commander.type, "commander type")
 	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
@@ -196,6 +202,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.overworld.visited_regions, original.overworld.visited_regions, "regions entered")
 	assert_eq([loaded.progress.cleared_dungeons, loaded.progress.battles_won, loaded.progress.won],
 		[original.progress.cleared_dungeons, original.progress.battles_won, original.progress.won], "road progress")
+	assert_eq([loaded.settlement.built, loaded.army.gear_bag], [original.settlement.built, original.army.gear_bag], "base and bag")
 	# Recruiting (M12-T3).
 	assert_eq(loaded.recruiting.available, original.recruiting.available, "creatures for sale")
 	assert_eq(loaded.recruiting.last_growth_day, original.recruiting.last_growth_day, "last growth day")
@@ -458,9 +465,11 @@ func test_other_refused_saves_are_not_old_saves() -> void:
 ## fails this test until it is saved (and added to to_dict, the reader and _assert_same_game) or listed.
 func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var saved := {
-		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng"],
-		"Army": ["stacks", "champions"],
-		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer"], # creature stacks are full between battles: top_hp only for champions
+		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng",
+			"settlement"],
+		"Settlement": ["built"],
+		"Army": ["stacks", "champions", "gear_bag"],
+		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
 			"upgrades", "passives", "skills", "hero_ranks", "hero_gear"],
 		"HeroRanks": ["xp"],

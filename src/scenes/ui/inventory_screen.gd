@@ -330,12 +330,12 @@ func _make_hero_slot(hero: StackState, slot: StringName) -> PanelContainer:
 func _refresh_passives() -> void:
 	_clear(passive_box)
 	var found := game.commander.passives.found
-	passives_heading.text = "Traits" if not found.is_empty() else "Traits: none found yet"
+	passives_heading.text = "Permanent bonuses" if not found.is_empty() else "Permanent bonuses: none yet"
 	for passive: PassiveData in found:
 		var times := found[passive]
-		passive_box.add_child(_make_row("Passive_%s" % passive.id, null,
+		passive_box.add_child(_make_row("Passive_%s" % passive.id, TraitStar.STAR,
 			passive.display_name if times == 1 else "%s ×%d" % [passive.display_name, times],
-			passive.description, null))
+			passive.description, null, TraitStar.color_of(passive.rarity)))
 
 
 func _refresh_bag() -> void:
@@ -486,7 +486,7 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 
 ## An icon (may be null), a name with a muted line under it (may be empty), and a button (may be null).
 func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: String,
-		button: Button) -> PanelContainer:
+		button: Button, tint := Color.WHITE) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = node_name
 	panel.theme_type_variation = &"PanelRow"
@@ -498,6 +498,7 @@ func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: S
 	if icon != null:
 		var picture := TextureRect.new()
 		picture.texture = icon
+		picture.modulate = tint
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.custom_minimum_size = ICON_SIZE

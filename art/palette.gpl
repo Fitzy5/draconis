@@ -70,7 +70,6 @@ Columns: 8
  92 173 255	outline_player
 255  69  51	outline_enemy
 255 237 153	outline_active
-217 224 204	grid
   5   5   8	blocked
  88 160 255	reach
 255  64  48	target
@@ -88,3 +87,7 @@ Columns: 8
 104 102 114	menu_text_disabled
 126 224 138	menu_good
 255 120 104	menu_bad
+200 200 208	rarity_common
+ 96 176 255	rarity_uncommon
+200 120 255	rarity_rare
+255 160  40	rarity_legendary
