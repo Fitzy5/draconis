@@ -9,6 +9,7 @@ display_name = "Tough Hides"
 description = "Your troops and heroes have 10% more HP."
 tree = &"defense"
 requires = Array[StringName]([&"closed_ranks"])
+opens_tier = 2
 perks = Dictionary[StringName, int]({
 &"hp_pct": 10
 })

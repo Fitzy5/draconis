@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"ambush_orders"
 display_name = "Ambush Orders"
-tree = &"light"
+tree = &"initiative"
 description = "An ally acts next."
 cost = 1
 tier = 2

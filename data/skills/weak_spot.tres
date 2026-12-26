@@ -9,6 +9,7 @@ display_name = "Weak Spot"
 description = "Concentrated attacks of your troops ignore half of the target's resistance."
 tree = &"attack"
 requires = Array[StringName]([&"heavy_hands"])
+opens_tier = 3
 needs = &"concentrated"
 perks = Dictionary[StringName, int]({
 &"resist_ignored_pct": 50

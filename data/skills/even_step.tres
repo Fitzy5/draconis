@@ -8,6 +8,7 @@ id = &"even_step"
 display_name = "Even Step"
 description = "Your troops have +1 initiative in battle."
 tree = &"initiative"
+opens_tier = 1
 troop_flat = Dictionary[StringName, int]({
 &"ini": 1
 })

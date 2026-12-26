@@ -18,9 +18,10 @@ extends Resource
 ## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
-## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander. War Band adds to the start.
+## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander.
 @export var hero_places_start: int = 0
-@export var hero_places_max: int = 0 ## Never more than this, whatever the passives add.
+@export var hero_place_levels: Array[int] = [] ## Levels of the commander that each bring one more hero place.
+@export var hero_places_max: int = 0 ## Never more than this, whatever the levels and passives add.
 @export var hero_places_dungeon_max: int = 0 ## The most in a dungeon.
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
@@ -175,7 +176,6 @@ extends Resource
 @export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
 @export var offer_started_skills: int = 0 ## How many of them come from trees the player has started; the rest from new trees.
 @export var combo_tree_skills: int = 0 ## Skills in each of its two trees that a combo needs.
-@export var card_tier_skills: Array[int] = [] ## Skills in its tree that open a card, by its tier (tier 1 first).
 @export var card_strength_per_skill: int = 0 ## % that every skill of its tree adds to a card.
 @export var max_hex_percent: int = 0 ## A card never lowers a stat by more % than this.
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
@@ -282,6 +282,8 @@ func validate() -> PackedStringArray:
 	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
 		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
 			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
+	if hero_place_levels.any(func(level: int) -> bool: return level < 2):
+		problems.append("hero_place_levels must be levels from 2 on (got %s)" % [hero_place_levels])
 	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
@@ -388,8 +390,6 @@ func validate() -> PackedStringArray:
 	for field in ["xp_level_base", "offer_card_count", "offer_tier_step", "combo_tree_skills", "max_hex_percent"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	if card_tier_skills.size() != CardData.MAX_TIER or card_tier_skills.min() < 1:
-		problems.append("card_tier_skills needs a number of at least 1 for each of the %d tiers" % CardData.MAX_TIER)
 	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "card_strength_per_skill"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])

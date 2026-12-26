@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"open_storm"
 display_name = "Draconic Lightning"
-description = "Lightning that jumps between enemies."
+description = "Damage abilities are 10% stronger."
 tree = &"arcane"
 requires = Array[StringName]([&"dark_sky", &"deeper_burn"])
+opens_tier = 3
 card_id = &"chain_lightning"
 card_copies = 2
+card_group = &"damage"
+card_amount_pct = 10

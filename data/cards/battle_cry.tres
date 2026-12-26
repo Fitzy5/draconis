@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"battle_cry"
 display_name = "Battle Cry"
-tree = &"light"
+tree = &"attack"
 description = "An ally gets +40% attack for this battle. Overworld only."
 cost = 1
 rarity = &"common"

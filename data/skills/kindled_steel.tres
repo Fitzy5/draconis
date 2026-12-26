@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"kindled_steel"
 display_name = "Kindled Steel"
-description = "After you play a damage card, troops whose attack carries the same element do 20% more damage until your next turn."
+description = "After you play a damage ability, troops whose attack carries the same element do 20% more damage until your next turn."
 combo_of = Array[StringName]([&"arcane", &"attack"])
 perks = Dictionary[StringName, int]({
 &"element_echo_pct": 20

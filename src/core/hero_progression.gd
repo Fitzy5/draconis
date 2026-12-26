@@ -3,7 +3,7 @@ extends RefCounted
 ## Commander XP, levels and level-up card offers (ROADMAP 4b.4.11). Stateless: the state is in
 ## CommanderState (level, xp, SP, KN, pending_offers), which GameState saves.
 ##   XP from a victory      = power of the enemy creatures killed / xp_power_divisor
-##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (100, 300, 600, 1000, ...)
+##   XP to go from L to L+1 = xp_level_base * L * (L + 1) / 2   (500, 1500, 3000, 5000, ...)
 ##   each level reached: more max HP, SP on odd levels, KN on even levels, and an offer of 3 different cards
 ##   with tier <= 1 + floor(level / offer_tier_step), weighted by rarity, rolled with the game Rng.
 ## With the skills of the hidden trees, an offer holds skills instead of cards: roll_level_offer.
@@ -21,7 +21,7 @@ static func xp_for_victory(killed_power: float, rules: RulesConfig, commander: C
 
 
 ## Total XP needed to reach `level` (level 1 needs 0): the steps from every level before it added up,
-## which is xp_level_base * (level - 1) * level * (level + 1) / 6   (0, 100, 400, 1000, 2000, ...).
+## which is xp_level_base * (level - 1) * level * (level + 1) / 6   (0, 500, 2000, 5000, 10000, ...).
 static func xp_for_level(level: int, rules: RulesConfig) -> int:
 	if level < 1 or rules == null:
 		push_error("HeroProgression.xp_for_level: needs rules and a level of at least 1 (got %d)" % level)
@@ -121,10 +121,12 @@ static func _take_skills(offer: Array[StringName], pool: Array[SkillData], most:
 		offer.append(skill.id)
 
 
-## False for a skill that would change nothing for this player now: it improves cards nobody has, or units the army does
-## not have. Without an army or a collection to look at, that part is not checked.
+## False for a skill that would change nothing for this player now: it opens no new tier of cards, and it improves cards nobody
+## has or units the army does not have. Without an army or a collection to look at, that part is not checked.
 static func _is_useful(skill: SkillData, commander: CommanderState, cards: DataCatalog, rules: RulesConfig, army: Army,
 		collection: CardCollection) -> bool:
+	if skill.opens_tier > commander.skills.get_open_tier(skill.tree) or skill.card_id != &"":
+		return true
 	if skill.card_group != &"" and collection != null:
 		return collection.get_instance_ids().any(func(id: int) -> bool:
 			var card := cards.get_by_id(collection.get_card_id(id)) as CardData

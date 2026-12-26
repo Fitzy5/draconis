@@ -8,6 +8,7 @@ id = &"first_in_line"
 display_name = "First in Line"
 description = "Your troops have 20% more attack in battle."
 tree = &"attack"
+opens_tier = 1
 troop_pct = Dictionary[StringName, int]({
 &"atk": 20
 })

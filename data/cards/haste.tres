@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"haste"
 display_name = "Haste"
-tree = &"light"
+tree = &"initiative"
 description = "An ally gets +4 initiative for this battle."
 cost = 1
 tier = 1

@@ -9,6 +9,7 @@ display_name = "Raised Shields"
 description = "Shots do half damage to your troops while they defend."
 tree = &"defense"
 requires = Array[StringName]([&"closed_ranks"])
+opens_tier = 2
 perks = Dictionary[StringName, int]({
 &"defend_shots_pct": 50
 })

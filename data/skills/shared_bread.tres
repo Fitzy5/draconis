@@ -6,8 +6,9 @@
 script = ExtResource("1_skill")
 id = &"shared_bread"
 display_name = "Shared Bread"
-description = "Healing cards cost 1 less mana, but at least 1."
+description = "Healing abilities cost 1 less mana, but at least 1."
 tree = &"light"
 requires = Array[StringName]([&"steady_voice"])
+opens_tier = 2
 card_group = &"heal"
 card_cost_cut = 1

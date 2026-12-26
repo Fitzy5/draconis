@@ -53,10 +53,11 @@ func get_stack_places(arena: StringName, rules: RulesConfig) -> int:
 	return rules.get_deploy_slots(arena) + get_passive_bonus(Ids.PASSIVE_STACK_PLACES)
 
 
-## Champions that can be deployed in an arena ("hero size", 4d.6): hero_places_start, plus passives (War Band), at
-## most hero_places_max, and at most hero_places_dungeon_max in a dungeon. The commander takes no place.
+## Champions that can be deployed in an arena ("hero size", 4d.6): hero_places_start, plus one for each of
+## hero_place_levels reached, plus passives (War Band), at most hero_places_max, and at most hero_places_dungeon_max in a dungeon. The commander takes no place.
 func get_hero_places(arena: StringName, rules: RulesConfig) -> int:
-	var places := mini(rules.hero_places_start + get_passive_bonus(Ids.PASSIVE_HERO_PLACES), rules.hero_places_max)
+	var from_levels := rules.hero_place_levels.filter(func(needed: int) -> bool: return needed <= level).size()
+	var places := mini(rules.hero_places_start + from_levels + get_passive_bonus(Ids.PASSIVE_HERO_PLACES), rules.hero_places_max)
 	return mini(places, rules.hero_places_dungeon_max) if arena == Ids.ARENA_DUNGEON else places
 
 

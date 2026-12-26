@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"heavy_air"
 display_name = "Slow"
-description = "An enemy acts less often."
+description = "Hexes are 10% stronger."
 tree = &"dark"
 requires = Array[StringName]([&"long_shadow"])
+opens_tier = 2
 card_id = &"slow"
 card_copies = 2
+card_group = &"hex"
+card_amount_pct = 10

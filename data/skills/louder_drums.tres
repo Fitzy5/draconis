@@ -6,8 +6,9 @@
 script = ExtResource("1_skill")
 id = &"louder_drums"
 display_name = "Louder Drums"
-description = "Cards that raise your troops' attack are 25% stronger."
+description = "Abilities that strengthen your troops are 20% stronger."
 tree = &"light"
 requires = Array[StringName]([&"steady_voice"])
-card_group = &"buff_atk"
-card_amount_pct = 25
+opens_tier = 2
+card_group = &"buff"
+card_amount_pct = 20

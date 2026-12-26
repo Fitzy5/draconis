@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"embolden"
 display_name = "Embolden"
-tree = &"light"
+tree = &"attack"
 description = "An ally gets +25% attack for this battle."
 cost = 1
 rarity = &"common"

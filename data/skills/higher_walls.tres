@@ -6,8 +6,9 @@
 script = ExtResource("1_skill")
 id = &"higher_walls"
 display_name = "Higher Walls"
-description = "Cards that raise your troops' resistance are 25% stronger."
+description = "Abilities that raise your troops' resistance are 25% stronger."
 tree = &"light"
 requires = Array[StringName]([&"steady_voice"])
+opens_tier = 2
 card_group = &"buff_def"
 card_amount_pct = 25

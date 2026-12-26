@@ -9,6 +9,7 @@ display_name = "Wide Swings"
 description = "Mass attacks of your troops do 65% of the damage to the others they hit."
 tree = &"attack"
 requires = Array[StringName]([&"sharp_edges"])
+opens_tier = 3
 needs = &"mass"
 perks = Dictionary[StringName, int]({
 &"cone_share_pct": 65
