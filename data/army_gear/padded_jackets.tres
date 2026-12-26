@@ -6,7 +6,7 @@
 script = ExtResource("1_data")
 id = &"padded_jackets"
 display_name = "Padded Jackets"
-slot = &"armor"
+icon = &"army"
 tier = 1
 price = 200
 bonuses = Dictionary[StringName, int]({

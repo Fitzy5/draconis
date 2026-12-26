@@ -66,12 +66,13 @@ func test_a_hero_wears_what_its_class_can_and_only_while_worn_it_counts():
 	var knight := _hero(&"knight")
 	var bare := BaseStats.raise(knight.type, commander)
 	var ranger := _hero(&"archer")
-	assert_false(commander.equip_hero_gear(&"cinder_bow", knight), "a Ranger's")
-	assert_false(commander.equip_hero_gear(&"red_thread", knight), "not found yet")
-	assert_true(commander.equip_hero_gear(&"dragonhide_cloak", knight))
-	assert_false(commander.equip_hero_gear(&"dragonhide_cloak", ranger), "somebody wears it")
-	assert_true(commander.equip_hero_gear(&"dragon_lance", knight))
-	assert_true(commander.equip_hero_gear(&"winter_edge", knight), "takes the place of the lance")
+	assert_false(commander.equip_hero_gear(&"cinder_bow", knight, _rules), "a Ranger's")
+	assert_false(commander.equip_hero_gear(&"red_thread", knight, _rules), "not found yet")
+	assert_true(commander.equip_hero_gear(&"dragonhide_cloak", knight, _rules))
+	assert_false(commander.equip_hero_gear(&"dragonhide_cloak", ranger, _rules), "somebody wears it")
+	assert_true(commander.equip_hero_gear(&"dragon_lance", knight, _rules))
+	assert_true(commander.unequip_hero_gear(&"dragon_lance", knight))
+	assert_true(commander.equip_hero_gear(&"winter_edge", knight, _rules))
 	assert_eq(commander.hero_gear.get_bag().map(func(item: HeroGearData) -> StringName: return item.id),
 		[&"dragon_lance", &"cinder_bow"])
 	var raised := BaseStats.raise(knight.type, commander)
@@ -81,7 +82,7 @@ func test_a_hero_wears_what_its_class_can_and_only_while_worn_it_counts():
 	assert_eq([unit.get_element(_rules), unit.get_element_share(_rules)], [Ids.DAMAGE_COLD, _rules.element_share])
 	assert_eq(BaseStats.raise(ranger.type, commander), ranger.type, "nothing for anybody else")
 	knight.top_hp = raised.hp
-	assert_true(commander.unequip_hero_gear(Ids.GEAR_ARMOR, knight))
+	assert_true(commander.unequip_hero_gear(&"dragonhide_cloak", knight))
 	assert_eq(knight.top_hp, bare.hp, "never above the maximum")
 	assert_eq(knight.type.get_resistance(Ids.DAMAGE_BLUNT), _type(&"knight").get_resistance(Ids.DAMAGE_BLUNT))
 
@@ -89,7 +90,7 @@ func test_a_hero_wears_what_its_class_can_and_only_while_worn_it_counts():
 func test_the_red_thread_brings_mana_and_the_staff_makes_class_powers_cheaper():
 	var commander := _commander([&"red_thread", &"deep_well_staff"])
 	var knight := _hero(&"knight")
-	assert_true(commander.equip_hero_gear(&"red_thread", knight))
+	assert_true(commander.equip_hero_gear(&"red_thread", knight, _rules))
 	var battle := _battle(commander, knight)
 	_run_to(battle, 2)
 	battle.deck.mana = 1
@@ -101,7 +102,7 @@ func test_the_red_thread_brings_mana_and_the_staff_makes_class_powers_cheaper():
 	var mage := _hero(&"mage")
 	commander.hero_ranks.xp[&"mage"] = mage.type.hero_classes[0].rank_xp[HeroClassData.POWER_RANK - 1]
 	var before := BaseStats.raise(mage.type, commander).abilities.map(func(ability: AbilityData) -> int: return ability.mana_cost)
-	assert_true(commander.equip_hero_gear(&"deep_well_staff", mage))
+	assert_true(commander.equip_hero_gear(&"deep_well_staff", mage, _rules))
 	var after := BaseStats.raise(mage.type, commander).abilities.map(func(ability: AbilityData) -> int: return ability.mana_cost)
 	assert_eq(after, [before[0], before[1] - 1])
 	# In battle it can really use the power, and pays the lower price.
@@ -144,7 +145,7 @@ func test_equipment_survives_the_save_and_the_commanders_old_weapon_goes_to_the_
 	var knight := game.army.get_champion(&"knight")
 	for item_id: StringName in [&"padded_coat", &"swift_feather"]:
 		game.commander.hero_gear.add_item(_content.hero_gear.get_by_id(item_id) as HeroGearData)
-	assert_true(game.commander.equip_hero_gear(&"padded_coat", knight))
+	assert_true(game.commander.equip_hero_gear(&"padded_coat", knight, _rules))
 	knight.top_hp = BaseStats.max_hp(knight.type, game.commander)
 	var data: Dictionary = SaveSystem.to_dict(game)
 	data["commander"]["gear"] = {"owned": ["dragon_lance", "old_tome"], "equipped": {"weapon": "dragon_lance", "relic": "old_tome"}}
@@ -155,7 +156,7 @@ func test_equipment_survives_the_save_and_the_commanders_old_weapon_goes_to_the_
 		[&"dragon_lance", &"padded_coat", &"swift_feather"])
 	assert_eq(gear.wearers, {&"padded_coat": &"knight"} as Dictionary[StringName, StringName])
 	assert_eq(loaded.state.army.get_champion(&"knight").top_hp, knight.top_hp, "with the HP of the coat")
-	assert_eq(loaded.state.commander.gear.equipped.keys(), [Ids.GEAR_RELIC])
+	assert_eq(loaded.state.commander.gear.equipped.map(func(item: GearData) -> StringName: return item.id), [&"old_tome"])
 
 
 func test_the_commander_never_attacks_and_never_strikes_back():

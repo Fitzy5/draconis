@@ -1,14 +1,14 @@
 class_name ArmyGearData
 extends Resource
 ## One piece of equipment for a creature stack, sold at the equipment shop. One file per item in `data/army_gear/<id>.tres`.
-## Read-only at runtime; what the player has is in Army.gear_bag and StackState.gear. Any stack can wear any item, and the
-## player can buy as many of one as they like. It never carries an element: those are traits (UnitTraitData).
+## Read-only at runtime; what the player has is in Army.gear_bag and StackState.gear. Any stack can wear any item in any
+## slot, but not the same one twice, and the player can buy as many of one as they like. It never carries an element: those are traits (UnitTraitData).
 
 const MAX_TIER := GearData.MAX_TIER
 
 @export var id: StringName ## Unique across data/army_gear. Saves refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
-@export var slot: StringName ## Its kind, one of Ids.ARMY_GEAR_KINDS. A stack wears one of each kind at most.
+@export var icon: StringName ## Name of its picture in art/ui/icons.
 @export var tier: int = 1 ## 1 to MAX_TIER: its place in the shop.
 @export var price: int = 0 ## Gold.
 @export var bonuses: Dictionary[StringName, int] = {} ## Ids.UPGRADE_STATS -> bonus for every creature of the stack, above 0.
@@ -25,8 +25,8 @@ func validate() -> PackedStringArray:
 		problems.append("id is empty")
 	if display_name.strip_edges().is_empty():
 		problems.append("display_name is empty")
-	if not Ids.ARMY_GEAR_KINDS.has(slot):
-		problems.append("slot '%s' is not one of %s" % [slot, Ids.ARMY_GEAR_KINDS])
+	if icon == &"":
+		problems.append("icon is empty")
 	if tier < 1 or tier > MAX_TIER:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if price < 1:

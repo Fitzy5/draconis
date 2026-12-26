@@ -138,12 +138,12 @@ func _dungeon_entrance() -> int:
 
 # --- the base and the army --------------------------------------------------------------------------------
 
-## Walks to the base and buys as many RECRUIT as the gold of a new game pays for.
+## Walks to the base and buys as many RECRUIT as some gold pays for.
 func _recruit_at_base() -> void:
 	var game := GameManager.game
 	var view := SceneRouter.current as OverworldView
+	game.overworld.add_resource(Ids.RESOURCE_GOLD, 400) # a new game has none
 	var amount := game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	assert_gt(amount, 0, "a new game has some gold")
 	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
 		return entry["type"] == Ids.OBJECT_TOWN)
 	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
