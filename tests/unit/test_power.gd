@@ -20,6 +20,7 @@ var rules: RulesConfig
 func before_each():
 	rules = load(RULES_PATH).duplicate()
 	rules.power_combine_exponent = 1.0
+	rules.commander_hp_per_level = 20
 	rules.hero_bonus_sp_kn_weight = 0.01
 	rules.hero_bonus_skill_weight = 0.03
 	rules.hero_bonus_tier_weight = 0.05
