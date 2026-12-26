@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ArmyGearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/army_gear_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"masterwork_weapons"
+display_name = "Masterwork Weapons"
+slot = &"weapon"
+tier = 3
+price = 1100
+bonuses = Dictionary[StringName, int]({
+&"atk": 8
+})

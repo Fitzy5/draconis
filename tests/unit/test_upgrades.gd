@@ -15,6 +15,7 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 5)
+	_game.settlement.built.append(Ids.BUILDING_FORGE)
 	_game.army.stacks.clear()
 	_game.army.add_creatures(_type(&"swordsman"), 30, _rules)
 	_game.army.add_creatures(_type(&"bowman"), 20, _rules)

@@ -22,6 +22,7 @@ enum Location { OVERWORLD, DUNGEON }
 var army := Army.new() ## Creature stacks and champions.
 var commander: CommanderState ## The player's hero. Set by new_game().
 var recruiting := Recruiting.new() ## Creatures for sale at the base (M12-T3). Stocked by new_game().
+var settlement := Settlement.new() ## The buildings of the base. Set up by new_game().
 var collection := CardCollection.new()
 var overworld := OverworldState.new()
 var progress := RoadProgress.new() ## Dungeons cleared, battles won, game won (4c.5.1).
@@ -32,6 +33,7 @@ var rng := Rng.new()
 ## {"source": "overworld" or "dungeon", "id": object id (int) or encounter id (StringName)}. Empty when none.
 var pending_encounter: Dictionary = {}
 
+const EVENT_ARMY_GEAR_BOUGHT := &"army_gear_bought" ## See buy_army_gear().
 const SOURCE_OVERWORLD := &"overworld"
 const SOURCE_DUNGEON := &"dungeon"
 ## The map a new game starts on.
@@ -95,6 +97,7 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		return null
 	game.overworld.stamina = OverworldNav.daily_stamina(content.rules, game.commander)
 	game.recruiting.setup(content.units)
+	game.settlement.setup(content.buildings)
 	game.progress.paid_days_left = content.rules.income_days_per_victory
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
@@ -312,12 +315,42 @@ func get_battle_place(source_id: Variant) -> StringName:
 
 
 ## Buys the next level of an upgrade path for a unit type (UpgradeState.buy), from anywhere. Every stack of that type has
-## it at once. Refused during a battle (ERR_INVALID_ACTION).
+## it at once. Refused during a battle (ERR_INVALID_ACTION) and without a forge (ERR_NOT_BUILT).
 func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> ActionResult:
 	if is_battle_pending():
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if not settlement.has_building(Ids.BUILDING_FORGE):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
 	return commander.upgrades.buy(content.units.get_by_id(type_id) as UnitTypeData,
 		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
+
+
+## Buys a building for the base (Settlement.build), from anywhere. Refused during a battle (ERR_INVALID_ACTION).
+func build(building_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	return settlement.build(content.buildings.get_by_id(building_id) as BuildingData, overworld)
+
+
+## Buys one item of equipment for creature stacks, from anywhere. The stack `type_id` puts it on when it can (Army.can_wear),
+## otherwise it goes to the bag. Event: army_gear_bought {"item": StringName, "worn_by": StringName (empty = in the bag),
+## "cost": int, "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION),
+## without the shop (ERR_NOT_BUILT), no such item (ERR_INVALID_TARGET), too little gold (ERR_NOT_ENOUGH_GOLD).
+func buy_army_gear(item_id: StringName, type_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if not settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	var item := content.army_gear.get_by_id(item_id) as ArmyGearData
+	if item == null:
+		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
+	if item.price > overworld.get_resource(Ids.RESOURCE_GOLD):
+		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
+	overworld.add_resource(Ids.RESOURCE_GOLD, -item.price)
+	army.add_gear(item)
+	var is_worn := army.equip_gear(type_id, item, content.rules)
+	return ActionResult.success([{"type": EVENT_ARMY_GEAR_BOUGHT, "item": item_id, "worn_by": type_id if is_worn else &"",
+		"cost": item.price, "gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
 
 
 ## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next
@@ -350,10 +383,12 @@ func roll_trait_offers(content: Content) -> void:
 
 
 ## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
-## bought from afar.
+## bought from afar. ERR_NOT_BUILT without barracks.
 func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
 	if get_base_at_party() == -1:
 		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
+	if not settlement.has_building(Ids.BUILDING_BARRACKS):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
 	return recruiting.buy(type_id, amount, army, overworld, content.units, content.rules)
 
 

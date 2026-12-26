@@ -6,6 +6,10 @@ extends RefCounted
 const HP_SHORT := "%d/%d HP"
 const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
+## What a bonus to one stat of a creature stack says (Ids.UPGRADE_STATS).
+const BONUS_TEXTS: Dictionary[StringName, String] = {
+	Ids.STAT_ATK: "+%d ATK", Ids.STAT_RESIST: "+%d resistance", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
+	Ids.STAT_MOV: "+%d Speed"}
 ## What the attack shape of a hero does.
 const SHAPE_TEXTS: Dictionary[StringName, String] = {
 	Ids.SHAPE_MASS: "Mass: attacks also hit the other enemies in a cone, for part of the damage.",
@@ -153,6 +157,26 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	return line
 
 
+## "+6 resistance, +12% HP": what an upgrade level or a piece of equipment gives a creature stack.
+static func bonus_text(bonuses: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for stat in Ids.UPGRADE_STATS:
+		if bonuses.get(stat, 0) > 0:
+			parts.append(BONUS_TEXTS[stat] % bonuses[stat])
+	return ", ".join(parts)
+
+
+## "Equipment, 1 of 2 slots: Honed Weapons (+3 ATK)."
+static func gear_line(stack: StackState, rules: RulesConfig) -> String:
+	var worn := stack.get_active_gear(rules)
+	var places := stack.get_gear_places(rules)
+	var names: PackedStringArray = []
+	for item in worn:
+		names.append("%s (%s)" % [item.display_name, bonus_text(item.bonuses)])
+	return "Equipment, %d of %d slot%s%s" % [worn.size(), places, "" if places == 1 else "s",
+		"" if names.is_empty() else ": " + ", ".join(names)]
+
+
 ## The working traits of a stack, one text each: "Hard Strikes II: +20% damage with every attack."
 static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringArray:
 	var lines: PackedStringArray = []
@@ -192,6 +216,11 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append_array(_attack_rows(battle, stack))
 	if type.kind == Ids.UNIT_KIND_CREATURE and stack.side == Ids.SIDE_HERO and stack.faction == &"":
 		result.append(_row("Unit level", str(stack.get_level(battle.rules))))
+		var worn: PackedStringArray = []
+		for item in stack.get_active_gear(battle.rules):
+			worn.append(item.display_name)
+		if not worn.is_empty():
+			result.append(_row("Equipment", ", ".join(worn)))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
 	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
 	if stack.can_attack():
