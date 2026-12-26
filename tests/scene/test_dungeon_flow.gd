@@ -57,6 +57,8 @@ func _walk_into_dungeon() -> Array:
 	overworld.mouse_input.click_tile(tile) # preview
 	overworld.mouse_input.click_tile(tile) # move
 	assert_eq(world.get_party_tile(), tile, "party walked onto the entrance")
+	await wait_until(func() -> bool: return StoryMenu.encounter_panel.visible, 3.0, "its story opens")
+	StoryMenu.encounter_panel.step_in_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens")
 	var view := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)

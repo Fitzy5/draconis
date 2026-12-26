@@ -133,7 +133,7 @@ func test_the_map_holds_act_1_and_all_15_places() -> void:
 	assert_gte(counts[Ids.OBJECT_LANDMARK], 40, "landmarks")
 	counts.erase(Ids.OBJECT_LANDMARK)
 	assert_eq(counts, {Ids.OBJECT_TOWN: 1, Ids.OBJECT_DUNGEON_ENTRANCE: 15, Ids.OBJECT_ENEMY_GROUP: 41,
-		Ids.OBJECT_RED_CASTLE: 1, Ids.OBJECT_ENCOUNTER: 15} as Dictionary[StringName, int])
+		Ids.OBJECT_RED_CASTLE: 1, Ids.OBJECT_ENCOUNTER: 16} as Dictionary[StringName, int])
 	var met: Array = _ids_of(Ids.OBJECT_ENCOUNTER).map(func(id: int) -> StringName:
 		return StringName(_world.objects[id]["encounter_id"]))
 	for encounter_id in _content.encounters.get_ids():

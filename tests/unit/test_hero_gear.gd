@@ -114,28 +114,21 @@ func test_the_red_thread_brings_mana_and_the_staff_makes_class_powers_cheaper():
 	assert_true(used.events.any(func(event: Dictionary) -> bool: return event["type"] == BattleState.EVENT_DAMAGED))
 
 
-func test_bosses_always_give_equipment_somebody_can_wear_and_each_item_comes_once():
+func test_chests_give_equipment_somebody_can_wear_and_each_item_comes_once():
 	var game := GameState.new_game(_content, [], 5)
 	var fitting := _content.hero_gear.get_all().filter(func(item: HeroGearData) -> bool:
 		return game.army.champions.any(func(hero: StackState) -> bool: return item.fits(hero.type)))
 	var count := _content.hero_gear.get_all().size()
 	for i in count:
 		var loot := GameState.Loot.new()
-		EncounterRewards.roll_hero_gear(1, true, game, _content, loot)
+		EncounterRewards.give_hero_gear(3, game, _content, loot)
 		assert_eq(loot.hero_gear_ids.size(), 1)
 		if i < fitting.size():
 			assert_true(fitting.has(_content.hero_gear.get_by_id(loot.hero_gear_ids[0])), "what the army can use comes first")
 	assert_eq(game.commander.hero_gear.owned.size(), count)
 	var last := GameState.Loot.new()
-	EncounterRewards.roll_hero_gear(1, true, game, _content, last)
+	EncounterRewards.give_hero_gear(3, game, _content, last)
 	assert_eq(last.hero_gear_ids.size(), 0, "nothing is left")
-	var found := 0
-	for i in 1000:
-		game.commander.hero_gear = HeroGearState.new()
-		var loot := GameState.Loot.new()
-		EncounterRewards.roll_hero_gear(1, false, game, _content, loot)
-		found += loot.hero_gear_ids.size()
-	assert_almost_eq(found / 1000.0, _content.rules.hero_gear_chance, 0.04, "any other fight")
 
 
 func test_equipment_survives_the_save_and_the_commanders_old_weapon_goes_to_the_heroes():

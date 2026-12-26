@@ -350,8 +350,7 @@ func _show_result() -> void:
 	var note := "Your losses:"
 	if result.player_won:
 		var summary := state.get_result()
-		note = "Gold +%d    XP +%d\nYour losses:" % [GameState.victory_gold(summary, state.rules, state.commander),
-			HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)]
+		note = "XP +%d\nYour losses:" % HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)
 	auto_panel.title = "Battle over"
 	auto_panel.show_outcome(state, result, note)
 	auto_panel.open_panel()

@@ -121,7 +121,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
 	assert_eq(view.auto_panel.headline_label.text, AutoPanel.WIN_TEXT)
-	assert_string_contains(view.auto_panel.note_label.text, "Gold +%d" % gold)
+	assert_string_contains(view.auto_panel.note_label.text, "XP +")
 	var loots: Array[GameState.Loot] = []
 	GameManager.battle_finished.connect(func(_battle: BattleState, loot: GameState.Loot) -> void: loots.append(loot),
 		CONNECT_ONE_SHOT)
@@ -143,10 +143,9 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	assert_gt(gold, 0)
 	assert_eq(loots.size(), 1)
 	var loot: GameState.Loot = loots[0]
-	assert_eq(loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size(), 1, "one reward")
+	assert_eq([loot.card_ids.size(), loot.gear_ids.size()], [0, 0], "the gold instead of the find")
 	var message: String = overworld.hud.message_label.text
-	assert_string_starts_with(message, "Victory: +%d gold, " % gold)
-	assert_string_contains(message, "XP")
+	assert_eq(message, "Took %d gold" % gold)
 
 
 func test_auto_on_the_deployment_screen_settles_the_battle_in_the_game() -> void:

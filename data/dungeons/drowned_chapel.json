@@ -1,6 +1,7 @@
 {
   "id": "drowned_chapel",
   "display_name": "Drowned Chapel",
+  "text": "The marsh rose in one night and took the chapel up to its windows. The bell still rings under the water, and the drowned still come when it does. Cultists wade between the pews and teach them new prayers.",
   "look": "crypt",
   "size": "small",
   "cell_size": 3.0,

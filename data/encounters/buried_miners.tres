@@ -10,7 +10,7 @@ text = "The miners of Cinder Row laid down their picks, so House Corvane's gobli
 closing_text = "The miners come out blinking, and Cinder Row is theirs again. \"Three lords have owned this mountain,\" the eldest tells Jan, \"and you are the first one who has seen it from inside.\" Jan says he is no lord. His father dug in a mine like this one."
 stars = 2
 army = Dictionary[StringName, int]({
-&"goblin": 67,
-&"storm_shaman": 17
+&"goblin": 90,
+&"storm_shaman": 24
 })
 faction = &"miners"

@@ -129,7 +129,7 @@ func test_victory_returns_to_the_exact_spot_and_the_enemies_are_gone() -> void:
 	assert_false(back.player.frozen, "can walk again")
 	assert_false(back.transition.visible)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + won_gold)
-	assert_string_starts_with(back.hud_message.text, "Victory: +%d gold" % won_gold)
+	assert_string_starts_with(back.hud_message.text, "Took %d gold" % won_gold)
 	assert_true(back.hud_message.visible)
 	# Walking on through where the skeletons stood starts no battle.
 	back.player.scripted_move = Vector2(0.0, 1.0)

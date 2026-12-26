@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## Format (JSON):
 ##   {"id": same as the file name, "display_name": shown in the HUD,
+##    "text": the story shown at the entrance before the player steps in (optional here; every place on the map has one),
 ##    "cell_size": metres per cell (> 0), "wall_height": metres (> 0),
 ##    "start_facing": "north" | "east" | "south" | "west" (where the player looks on entering),
 ##    "rooms": [{"name": String, "rect": [x, y, width, height]}, ...] (named areas, for the HUD and later tasks),
@@ -58,6 +59,7 @@ const FACING_YAW: Dictionary[String, float] = {
 
 var id: StringName = &""
 var display_name: String = ""
+var text: String = "" ## The story at the entrance.
 var width: int = 0
 var height: int = 0
 var cell_size: float = 0.0
@@ -276,6 +278,7 @@ func _read(data: Dictionary) -> void:
 	display_name = str(data.get("display_name", ""))
 	if display_name == "":
 		errors.append("display_name must not be empty")
+	text = str(data.get("text", ""))
 	cell_size = _read_positive(data, "cell_size")
 	wall_height = _read_positive(data, "wall_height")
 	var facing := str(data.get("start_facing", ""))

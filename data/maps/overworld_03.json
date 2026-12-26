@@ -219,7 +219,7 @@
     {"type": "enemy_group", "tile": [163, 48], "enemies": ["hydra", "cultist"], "army": {"hydra": 2, "cultist": 99}},
     {"type": "enemy_group", "tile": [136, 25], "enemies": ["swordsman", "acolyte"], "army": {"swordsman": 64, "acolyte": 32}},
     {"type": "enemy_group", "tile": [135, 9], "enemies": ["griffin", "bowman"], "army": {"griffin": 14, "bowman": 48}},
-    {"type": "landmark", "tile": [6, 48], "landmark_id": "windmill", "name": "Miller's Hill", "text": "The sails turn all night. Nobody has asked the miller why."},
+    {"type": "encounter", "tile": [6, 48], "encounter_id": "the_mill"},
     {"type": "landmark", "tile": [4, 12], "landmark_id": "graves", "name": "The old graveyard", "text": "The newest stone has no name yet, and the hole is still open."},
     {"type": "landmark", "tile": [5, 5], "landmark_id": "old_camp", "name": "A cold camp", "text": "The ashes are a week old. The boots by the fire are not."},
     {"type": "landmark", "tile": [6, 38], "landmark_id": "fishing_spot", "name": "The quiet pond", "text": "He has sat here since morning. The bucket is empty, and he is content."},

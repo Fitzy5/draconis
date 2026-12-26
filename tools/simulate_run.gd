@@ -56,6 +56,7 @@ const WAIT_DAYS := 2 ## Days it waits at the base for new creatures when it has 
 const WAIT_GOLD := 500
 const BUILD_RATIO := 1.5 ## It builds something once it has this many times the price.
 const UPGRADE_WORTH := 0.7 ## Away from home an upgrade must add this share of the power recruits would add for the same gold.
+const CARD_COPIES := 2
 const MAX_DAYS := 90 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
@@ -409,7 +410,6 @@ func _walk_to(id: int) -> void:
 					var left := _enemy_power(_game.get_enemy_army(event["object_id"])) if event["left"] > 0 else 0.0
 					_note_strike(_group_name(event["object_id"], group), killed + left, left, 1)
 				OverworldState.EVENT_GROUP_DESTROYED:
-					_run["earned"] += (event["loot"] as GameState.Loot).gold
 					_after_victory()
 				OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 					if event["object_id"] == id:
@@ -747,7 +747,7 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 		_finish("stuck")
 		return false
 	var won := battle.outcome == Ids.SIDE_HERO
-	_run["earned"] += _game.apply_battle_result(battle.get_result(), _content).gold
+	_game.apply_battle_result(battle.get_result(), _content)
 	for stack in _game.army.stacks:
 		_game.auto_pick_traits(stack.type.id, _content)
 	(_run["battles"] as Array).append({"name": name, "day": _world.day, "own": roundi(own), "enemy": roundi(enemy),
@@ -762,9 +762,20 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 
 
 func _after_victory() -> void:
+	_choose_loot()
 	_wear_best_gear()
 	_pick_offers()
 	_shop(false)
+
+
+## Takes equipment and XP, and an ability it has fewer than CARD_COPIES of. Otherwise the gold.
+func _choose_loot() -> void:
+	var loot := _game.pending_loot
+	if loot == null:
+		return
+	var take_gold := loot.offer_kind == Ids.REWARD_CARD and _game.collection.count_of(loot.offer_item.id) >= CARD_COPIES
+	_game.choose_loot(take_gold, _content)
+	_run["earned"] += loot.gold
 
 
 ## The strongest units and all allies, fighters in front and shooters behind them, each as close to the middle row as it

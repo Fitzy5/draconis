@@ -373,8 +373,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_false(game.overworld.objects.has(encounter), "the encounter is gone")
 	assert_eq(game.overworld.party_pos, encounter_pos, "the party stands where it was")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
-	assert_gt(game.collection.size() - 20 + game.commander.gear.owned.size() + game.commander.passives.found.size(), 0,
-		"a reward found")
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.level, 1, "the first victory is worth a level")
 	assert_gt(_cards_played, 0, "the commander cast spells")

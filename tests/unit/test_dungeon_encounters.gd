@@ -165,6 +165,7 @@ func test_victory_marks_the_encounter_and_keeps_the_pose() -> void:
 	var gold := game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	var loot := game.apply_battle_result(battle.get_result(), _content)
 	assert_not_null(loot)
+	assert_true(game.choose_loot(true, _content))
 	assert_gt(loot.gold, 0)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + loot.gold)
 	assert_true(game.dungeon.is_encounter_defeated(encounter_id), "encounter beaten")

@@ -1,6 +1,7 @@
 {
   "id": "burnt_town",
   "display_name": "The Burnt Town",
+  "text": "The town paid its taxes late, so the soldiers burned it, and then they stayed. Their captain keeps the town's treasure in the last house that has a door. The people who lived here watch from the hill.",
   "look": "burnt_town",
   "size": "big",
   "cell_size": 3.0,
