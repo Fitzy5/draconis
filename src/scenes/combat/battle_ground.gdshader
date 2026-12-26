@@ -15,7 +15,7 @@ uniform float shore_shade = 0.55;
 varying vec3 world;
 varying vec3 world_normal;
 
-const float PIXELS = 16.0; // per tile, half as many as the pictures have
+const float PIXELS = 64.0; // per tile, half as many as the pictures have
 
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -33,7 +33,7 @@ void vertex() {
 }
 
 void fragment() {
-	float grain = hash(floor(UV * PIXELS)) * 0.6 + hash(floor(UV * PIXELS / 3.0) + 7.0) * 0.4 - 0.5;
+	float grain = hash(floor(UV * PIXELS)) * 0.6 + hash(floor(UV * PIXELS / 4.0) + 7.0) * 0.4 - 0.5;
 	vec3 color = texture(land, UV).rgb;
 	// Bare ground is a softer picture, or its dots would repeat all over the field.
 	vec3 bare = mix(texture(worn, UV).rgb, textureLod(worn, UV, 5.0).rgb, worn_calm) * worn_shade;

@@ -10,6 +10,7 @@ extends FloatingPanel
 	&"pixel_size": %PixelSizeSlider,
 	&"smear": %SmearSlider,
 	&"darkness": %DarknessSlider,
+	&"muted": %MutedSlider,
 	&"colors": %ColorsSlider,
 }
 

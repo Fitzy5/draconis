@@ -23,8 +23,6 @@ const HILL_HEIGHT := 1.3
 const HILL_TOP := 2.9
 const HILL_FOOT := 5.4
 
-const ROAD_SHINE := 1.0 ## How much the road shines by itself, times `shine` in ground.gdshader.
-
 ## Palette colors by region: the open ground, what grows on it, the rock of the mountains and their tops. A map without
 ## regions uses &"". The other grounds are mixed from these in _ground_colors(), and road and shore are the same everywhere.
 const GROUNDS: Dictionary[StringName, Array] = {
@@ -212,7 +210,6 @@ static func _ground_colors(names: Array) -> Dictionary:
 		"slope": ground.lerp(rock, 0.55).darkened(0.15),
 		"rock": rock.lerp(ground, 0.4),
 		"peak": Palette.color(names[3]),
-		"road": Palette.shared().road,
 		"shore": Palette.shared().shore,
 	}
 
@@ -264,9 +261,8 @@ func _color_at(point: Vector2, height: float) -> Color:
 		color = color.darkened(clampf((GROUND - height) * 1.6, 0.0, 0.45))
 	var road := 1.0 - smoothstep(ROAD_HALF_WIDTH - 0.08, ROAD_HALF_WIDTH + 0.08,
 		_road_distance(point.lerp(bent, 0.3)))
-	color = color.lerp(palette["road"], road)
 	color *= 1.0 + _rough.get_noise_2d(point.x * 3.0 + 31.0, point.y * 3.0) * 0.16
-	color.a = road * ROAD_SHINE # not a see-through ground: see ground.gdshader
+	color.a = road # not a see-through ground: see ground.gdshader
 	return color
 
 
@@ -277,6 +273,8 @@ func _add_ground() -> void:
 		_cache_meshes = _make_meshes()
 	var material := ShaderMaterial.new()
 	material.shader = load("res://src/scenes/overworld/ground.gdshader")
+	var road := Palette.shared().road
+	material.set_shader_parameter(&"road_color", Vector3(road.r, road.g, road.b))
 	for i in _cache_meshes.size():
 		var piece := MeshInstance3D.new()
 		piece.name = "Ground%d" % i

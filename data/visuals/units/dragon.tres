@@ -1,12 +1,15 @@
-[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitLook" format=3]
 
 [ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+[ext_resource type="Resource" path="res://data/visuals/builds/dragon.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = &"dragon"
 model = "res://art/models/creatures/Dragon.fbx"
-scale = 0.36
+build = ExtResource("2")
+scale = 0.38
+stretch = Vector3(0.8, 1.2, 1)
 paint = Dictionary[StringName, StringName]({&"Main": &"stone_dark", &"Wings": &"stone_red", &"Claws": &"bone"})
 glow = Dictionary[StringName, StringName]({&"Belly": &"fire", &"Eyes": &"glow_eyes"})
 clips = Dictionary[StringName, StringName]({&"idle": &"DragonArmature|Dragon_Flying", &"walk": &"DragonArmature|Dragon_Flying", &"attack": &"DragonArmature|Dragon_Attack", &"hit": &"DragonArmature|Dragon_Hit", &"death": &"DragonArmature|Dragon_Death"})

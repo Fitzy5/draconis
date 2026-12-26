@@ -19,6 +19,8 @@ const PERSON_CLIPS: Array[String] = ["res://art/models/animations/Rig_Medium_Gen
 	"res://art/models/animations/Rig_Medium_Simulation.glb", "res://art/models/animations/Rig_Medium_CombatMelee.glb",
 	"res://art/models/animations/Rig_Medium_CombatRanged.glb"]
 
+const PERSON_BUILD: BodyBuild = preload("res://data/visuals/builds/human.tres")
+
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
 
 
@@ -42,24 +44,26 @@ static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 		pose.add_child(_fallback_unit(unit_id, look))
 		return model
 	body.name = "Body"
-	body.scale = Vector3.ONE * look.scale
+	body.scale = look.stretch * look.scale
 	body.rotation.y = deg_to_rad(look.turn_degrees)
+	if look.build != null:
+		look.build.apply_to(body)
 	_recolour(body, look.tint)
 	_hold(body, look.held, look.held_scale)
 	_paint(body, look)
 	_add_glow_points(body, look)
 	if look.gold_trim:
-		_add_gold_trim(body)
+		_add_gold_trim(body, look.build)
 	pose.add_child(body)
 	var mount := _instance(look.mount)
 	if mount != null:
 		mount.name = "Mount"
-		mount.scale = Vector3.ONE * look.mount_scale
+		mount.scale = look.mount_stretch * look.mount_scale
 		_paint(mount, look)
 		pose.add_child(mount)
 		body.position = look.seat
-		model.add_player(_make_player(mount, [], look.mount_clips, false), look.mount_clips)
-	model.add_player(_make_player(body, look.clip_sources, look.clips, mount != null), look.clips)
+		model.add_player(_make_player(mount, [], look.mount_clips, false, null), look.mount_clips)
+	model.add_player(_make_player(body, look.clip_sources, look.clips, mount != null, look.build), look.clips)
 	return model
 
 
@@ -113,7 +117,7 @@ static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
 	if look == null:
 		return root
 	if look.ground_size != Vector2.ZERO:
-		root.add_child(PrimitiveModels.ground_patch(Palette.color(look.ground_color), look.ground_size))
+		root.add_child(PrimitiveModels.ground_patch(look.ground_color, look.ground_size))
 	for piece in look.pieces:
 		var node := _piece(piece, visuals)
 		if node == null:
@@ -139,6 +143,7 @@ static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
 		return null
 	if piece.animation != &"":
 		var person := UnitLook.new()
+		person.build = PERSON_BUILD
 		person.model = piece.model
 		person.tint = piece.tint
 		person.held = piece.held
@@ -179,7 +184,7 @@ static func _fallback_unit(unit_id: StringName, look: UnitLook) -> Node3D:
 	if built == null:
 		return PrimitiveModels.unit(unit_id)
 	built.name = "Body"
-	built.scale = Vector3.ONE * look.scale
+	built.scale = look.stretch * look.scale
 	return built
 
 
@@ -232,7 +237,7 @@ static func _color_for(names: Array[String], colors: Dictionary[StringName, Stri
 	for pattern: StringName in colors:
 		for part in names:
 			if part.match(pattern):
-				return colors[pattern]
+				return colors[pattern] # &"" leaves the part as it is
 	return &""
 
 
@@ -248,8 +253,9 @@ static func _add_glow_points(body: Node3D, look: UnitLook) -> void:
 			ball.height = look.glow_point_size * 2.0
 			ball.radial_segments = 8
 			ball.rings = 3
-			_add_trim(attachment, "Glow", ball, PrimitiveModels.glowing(Palette.color(look.glow_point_color)))
-			(attachment.get_child(-1) as Node3D).position = point
+			var glow := _add_trim(attachment, "Glow", ball, PrimitiveModels.glowing(Palette.color(look.glow_point_color)))
+			glow.scale = _stretch_of(look.build, bone)
+			glow.position = point * glow.scale
 
 
 static func _skeleton(body: Node3D) -> Skeleton3D:
@@ -282,37 +288,42 @@ static func _hold(body: Node3D, held: Dictionary[StringName, String], size: Vect
 		attachment.add_child(item)
 
 
-static func _add_gold_trim(body: Node3D) -> void:
+static func _add_gold_trim(body: Node3D, build: BodyBuild) -> void:
 	var skeleton := _skeleton(body)
 	var gold := PrimitiveModels.matte(Palette.shared().gold)
 	for bone: String in ["upperarm.l", "upperarm.r"]:
 		var shoulder := _attach(skeleton, bone)
 		if shoulder != null:
 			var ball := SphereMesh.new()
-			ball.radius = 0.2
-			ball.height = 0.3
-			_add_trim(shoulder, "Trim", ball, gold)
+			ball.radius = 0.19
+			ball.height = 0.24
+			_add_trim(shoulder, "Trim", ball, gold).scale = _stretch_of(build, bone)
 	var waist := _attach(skeleton, "spine")
 	if waist != null:
 		var belt := CylinderMesh.new()
 		belt.top_radius = 0.43
 		belt.bottom_radius = 0.43
-		belt.height = 0.14
-		_add_trim(waist, "Trim", belt, gold)
+		belt.height = 0.07
+		_add_trim(waist, "Trim", belt, gold).scale = _stretch_of(build, "spine")
 
 
-static func _add_trim(parent: Node3D, node_name: String, mesh: PrimitiveMesh, material: Material) -> void:
+static func _stretch_of(build: BodyBuild, bone: String) -> Vector3:
+	return build.stretch_of(bone) if build != null else Vector3.ONE
+
+
+static func _add_trim(parent: Node3D, node_name: String, mesh: PrimitiveMesh, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = node_name
 	mesh.material = material
 	node.mesh = mesh
 	parent.add_child(node)
+	return node
 
 
 ## An AnimationPlayer for `body` holding the clips the look names, taken from the model itself and from `sources`.
 ## Null when there is nothing to play.
 static func _make_player(body: Node3D, sources: Array[String], clips: Dictionary[StringName, StringName],
-		seated: bool) -> AnimationPlayer:
+		seated: bool, build: BodyBuild) -> AnimationPlayer:
 	var found := {}
 	var root := NodePath("..")
 	var own := body.find_children("*", "AnimationPlayer", true, false)
@@ -325,6 +336,10 @@ static func _make_player(body: Node3D, sources: Array[String], clips: Dictionary
 			found[StringName(animation)] = player.get_animation(animation)
 	for source in sources:
 		found.merge(_clips_of(source))
+	if build != null:
+		for animation_name: StringName in found:
+			if clips.values().has(animation_name): # once each, also when two clips are the same animation
+				found[animation_name] = build.fit_clip(found[animation_name], _skeleton(body))
 	var library := AnimationLibrary.new()
 	var sit: Animation = found.get(clips.get(UnitLook.CLIP_IDLE, &""))
 	for clip: StringName in clips:

@@ -34,7 +34,7 @@ vec4 straight(vec4 c) {
 
 void fragment() {
 	vec2 window = 1.0 / SCREEN_PIXEL_SIZE;
-	float side = max(1.0, min(pixel_size, WIDEST) * window.y / DESIGN_HEIGHT);
+	float side = max(1.0, floor(min(pixel_size, WIDEST) * window.y / DESIGN_HEIGHT + 0.01));
 	vec2 cell = floor(FRAGCOORD.xy / side);
 	vec4 here = unit_at(cell, side, window);
 

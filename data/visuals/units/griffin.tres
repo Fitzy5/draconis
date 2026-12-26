@@ -1,11 +1,12 @@
-[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitLook" format=3]
 
 [ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
 id = &"griffin"
-scale = 1
+scale = 1.0
+stretch = Vector3(0.78, 1.22, 1)
 strike_at = 0.55
 hit_effect = "res://src/scenes/combat/effects/hit_claws.tscn"
 step_sound = &"wing_flap"

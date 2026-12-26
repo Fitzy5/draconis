@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+[ext_resource type="Script" path="res://src/scenes/common/yard_material.gd" id="31_yard"]
 [ext_resource type="PackedScene" path="res://art/models/nature/tent_detailedClosed.glb" id="1"]
 [ext_resource type="PackedScene" path="res://art/models/nature/tent_smallOpen.glb" id="2"]
 [ext_resource type="PackedScene" path="res://art/models/props/tent.gltf" id="3"]
@@ -19,9 +20,10 @@
 [ext_resource type="PackedScene" path="res://art/models/buildings/building_church_green.gltf" id="16"]
 [ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
 
-[sub_resource type="StandardMaterial3D" id="dirt"]
-script = ExtResource("30_palette")
+[sub_resource type="ShaderMaterial" id="dirt"]
+script = ExtResource("31_yard")
 color_name = &"road"
+radius = 1.5
 
 [sub_resource type="StandardMaterial3D" id="flame"]
 script = ExtResource("30_palette")
@@ -38,7 +40,7 @@ material = SubResource("dirt")
 top_radius = 1.5
 bottom_radius = 1.62
 height = 0.03
-radial_segments = 14
+radial_segments = 32
 
 [sub_resource type="CylinderMesh" id="fire"]
 material = SubResource("flame")

@@ -450,14 +450,14 @@ no path or volume is in code.
 ### 7.5b The look of the 3D view
 
 The `WorldFilter` autoload (`src/autoload/world_filter.gd`, shader in `src/scenes/common/world_filter.gdshader`) lays the dark,
-smeared, pixelated look over the 3D view of every scene; no scene needs to know about it. Its canvas layer is -1, so
+finely pixelated look (some presets also smear) over the 3D view of every scene; no scene needs to know about it. Its canvas layer is -1, so
 everything on a `Control` or a `CanvasLayer` of 0 or more stays sharp. Every `Label3D` is drawn again on top by a second
-camera while the filter is on; other things in the 3D world are smeared. The numbers are a `ScreenLook`, kept in the
+camera while the filter is on; other things in the 3D world are not. The numbers are a `ScreenLook`, kept in the
 section `look` of `user://settings.cfg` and changed on the `LookPanel` (main menu, pause menu) or switched with L. In a new
 install it is on, with the preset `WorldFilter.DEFAULT_PRESET`. A camera in the group `soft_filter` (the map's) sees the
 look softened by `data/visuals/map_softening.tres`: a share of each of the four numbers, so presets and
-sliders still count. A look can bring its own (`map_softening`; "Clear paint" and "Wet ink" do). When you change the numbers of a ready-made
-look, add the old ones to its `former_values`: players who still have them saved then get the new ones.
+sliders still count. A look can bring its own (`map_softening`; "Clear paint" and "Wet ink" do). When a new
+default should reach players who have an older look saved, raise `WorldFilter.LOOK_VERSION`: they start from it once.
 
 Characters are smeared less than the scene: `ScreenLook.character_smear` is the share left on every model given to
 `outline_unit()`, found with the silhouettes that the outlines are made from. Things such as levers and the chest pass

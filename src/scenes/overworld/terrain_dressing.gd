@@ -11,10 +11,10 @@ const ROCKS: Array[String] = ["stone_tallA", "stone_tallC", "stone_largeA"]
 const TREE_SPOTS: Array[Vector2] = [Vector2(-0.27, -0.25), Vector2(0.27, 0.24)] ## From the tile centre.
 const CLEAR_RADIUS := 0.85 ## No scenery this close to a map object, so it stays visible.
 const CHUNK := 20.0 ## World units along one side of a batch.
-const TUFT := "tuft"
-const REED := "reed"
-const FLOWER := "flower"
-const PEBBLE := "pebble"
+const TUFT := PlantShapes.TUFT
+const REED := PlantShapes.REED
+const FLOWER := PlantShapes.FLOWER
+const PEBBLE := PlantShapes.PEBBLE
 
 ## By region (&"" for a map without regions): tree species, palette colors, and the chance per open tile of each extra.
 const LOOKS: Dictionary[StringName, Dictionary] = {
@@ -164,15 +164,8 @@ static func _add_models(parent: Node3D, group_name: String, placed: Dictionary[A
 				node = node.get_parent()
 			var mesh := part.mesh.duplicate() as Mesh
 			for surface in mesh.get_surface_count():
-				var material := mesh.surface_get_material(surface).duplicate() as StandardMaterial3D
-				var part_name := material.resource_name.to_lower()
-				if part_name.contains("leaf"):
-					material.albedo_color = Palette.color(look["leaves"])
-				elif part_name.contains("bark") or part_name.contains("wood"):
-					material.albedo_color = Palette.color(look["bark"])
-				elif part_name.contains("stone"):
-					material.albedo_color = Palette.color(look["stone"])
-				mesh.surface_set_material(surface, material)
+				mesh.surface_set_material(surface, PlaceMaterials.nature(mesh.surface_get_material(surface),
+					Palette.color(look["leaves"]), Palette.color(look["bark"]), Palette.color(look["stone"])))
 			_add_batches(group, mesh, placed[key], local)
 		source.free()
 
@@ -182,38 +175,5 @@ static func _add_plants(parent: Node3D, placed: Dictionary[Array, Array]) -> voi
 	var group := _add_group(parent, "Plants")
 	for key: Array in placed:
 		var look := LOOKS[key[1] as StringName]
-		var mesh := CylinderMesh.new()
-		mesh.radial_segments = 5
-		mesh.rings = 0
-		var color: Color = Palette.color(look["tuft"])
-		var lift := 0.0
-		match key[0]:
-			TUFT:
-				mesh.top_radius = 0.0
-				mesh.bottom_radius = 0.09
-				mesh.height = 0.18
-				lift = 0.09
-			REED:
-				mesh.top_radius = 0.015
-				mesh.bottom_radius = 0.06
-				mesh.height = 0.42
-				color = color.darkened(0.2)
-				lift = 0.21
-			FLOWER:
-				mesh.top_radius = 0.06
-				mesh.bottom_radius = 0.02
-				mesh.height = 0.08
-				color = Palette.color(look["flower"])
-				lift = 0.1
-			PEBBLE:
-				mesh.top_radius = 0.05
-				mesh.bottom_radius = 0.11
-				mesh.height = 0.09
-				color = Palette.color(look["stone"])
-				lift = 0.04
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		material.roughness = 1.0
-		mesh.material = material
-		_add_batches(group, mesh, placed[key], Transform3D(Basis.IDENTITY, Vector3(0.0, lift, 0.0)),
-			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		var mesh := PlantShapes.make(key[0], Palette.color(look["tuft"]), Palette.color(look["flower"]), Palette.color(look["stone"]))
+		_add_batches(group, mesh, placed[key], Transform3D.IDENTITY, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

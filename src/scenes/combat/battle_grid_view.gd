@@ -104,7 +104,7 @@ const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 ## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
 const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
 const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 72, 2: 96} ## The count of a small unit would hide it at the size of the others.
-const LABEL_RISE: Dictionary[int, float] = {1: 1.5, 2: 1.3} ## Name and HP sit this many capsule heights up, clear of heads.
+const LABEL_RISE: Dictionary[int, float] = {1: 1.85, 2: 1.45} ## Name and HP sit this many capsule heights up, clear of heads.
 const HASTE_IDLE_RATE := 1.7
 const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
