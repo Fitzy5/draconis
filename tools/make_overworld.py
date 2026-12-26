@@ -258,7 +258,7 @@ OBJECTS += [group(*(c + 0.5 for c in CROSSROADS[name]), army) for name, army in 
 
 # The armies above were sized when Jan reached level 12 here. Now this map ends around level 6 and soldiers gain few traits,
 # so every army is this share of its size (docs/balance.md): by guard, else by how far east it stands.
-GUARD_SHARES = {"g1": 0.7, "g2": 0.5, "g3": 0.5, "l1": 0.32, "l2": 0.35, "l3": 0.3, "l4": 0.12, "castle": 0.38}
+GUARD_SHARES = {"g1": 0.7, "g2": 0.5, "g3": 0.5, "l1": 0.32, "l2": 0.35, "l3": 0.22, "l4": 0.12, "castle": 0.38}
 AREA_SHARES = [(48, 0.85), (91, 0.65), (128, 0.45), (999, 0.35)]
 for entry in OBJECTS:
     if "army" in entry:
