@@ -610,7 +610,7 @@ func _best_units(army: Army, in_dungeon: bool) -> Array[StackState]:
 
 
 func _unit_power(unit: StackState) -> float:
-	var raised := BaseStats.make_unit(unit, _game.commander)
+	var raised := BaseStats.make_unit(unit, _game.commander, _content.rules)
 	return PowerRating.champion_power(raised, _game.collection.get_slotted(unit.type.id).size(), _content.rules)
 
 
@@ -707,6 +707,8 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 		return false
 	var won := battle.outcome == Ids.SIDE_HERO
 	_run["earned"] += _game.apply_battle_result(battle.get_result(), _content).gold
+	for stack in _game.army.stacks:
+		_game.auto_pick_traits(stack.type.id, _content)
 	(_run["battles"] as Array).append({"name": name, "day": _world.day, "own": roundi(own), "enemy": roundi(enemy),
 		"won": won, "left": snappedf(_units_power(_game.army, in_dungeon) / units_before, 0.01),
 		"commander": snappedf(float(_game.commander.current_hp) / _game.commander.get_max_hp(_content.rules), 0.01),

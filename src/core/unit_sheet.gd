@@ -116,24 +116,29 @@ static func commander_brief(commander: StackState) -> String:
 	return "Passives: %s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
 
 
-## "Level 5 of 10, 3 more won battles to the next. Knows mass attacks." for a stack of the army.
+## "Level 5 of 10, 3 more won battles to the next. Traits: Hard Strikes II, Quick." for a stack of the army.
 static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	var level := stack.get_level(rules)
 	var line := "Level %d of %d" % [level, rules.unit_max_level]
 	if level < rules.unit_max_level:
 		var left := ceili(level * rules.unit_battles_per_level - stack.xp - 0.0001)
 		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
-	var shape := stack.get_shape(rules)
-	return line + "." if shape == &"" else "%s. %s." % [line, shape_text(shape, rules)]
+	line += "."
+	for text in trait_lines(stack, rules):
+		line += "\n" + text
+	var asleep := stack.traits.size() - stack.get_active_traits(rules).size()
+	if asleep > 0:
+		line += "\n%d trait%s asleep until the stack has its levels back." % [asleep, "" if asleep == 1 else "s"]
+	return line
 
 
-## What a shape does, for the player.
-static func shape_text(shape: StringName, rules: RulesConfig) -> String:
-	if shape == Ids.SHAPE_MASS:
-		return "Mass: other enemies in a cone up to %d tiles long take %d%%" % [
-			rules.cone_max_length, roundi(rules.cone_share * 100.0)]
-	return "Concentrated: +%d%% damage and ignores %d%% of the target's resistance" % [
-		roundi(rules.concentrated_bonus * 100.0), roundi(rules.concentrated_resist_ignored * 100.0)]
+## The working traits of a stack, one text each: "Hard Strikes II: +20% damage with every attack."
+static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var tiers := UnitTraits.tiers(stack, rules)
+	for unit_trait in tiers:
+		lines.append("%s: %s" % [unit_trait.get_tier_name(tiers[unit_trait]), unit_trait.get_text(tiers[unit_trait])])
+	return lines
 
 
 ## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
@@ -190,18 +195,21 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
 	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
-	if not type.traits.is_empty():
-		var names: PackedStringArray = []
-		for trait_id: StringName in type.traits:
-			names.append(String(trait_id).capitalize())
+	var names: PackedStringArray = []
+	for trait_id: StringName in type.traits:
+		names.append(String(trait_id).capitalize())
+	var tiers := UnitTraits.tiers(stack, battle.rules)
+	for unit_trait in tiers:
+		names.append(unit_trait.get_tier_name(tiers[unit_trait]))
+	if not names.is_empty():
 		result.append(_row("Traits", ", ".join(names)))
 	if type.has_trait(Ids.TRAIT_SPLIT):
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
 	for weak: bool in [true, false]:
-		var names := resistance_text(stack, battle.rules, weak)
-		if not names.is_empty():
-			result.append(_row("Weak to" if weak else "Resists", names))
+		var types := resistance_text(stack, weak)
+		if not types.is_empty():
+			result.append(_row("Weak to" if weak else "Resists", types))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 		return result # its spells have their own part of the sheet
 	for ability: AbilityData in type.abilities:
@@ -212,10 +220,10 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 
 ## The damage types a unit is weak to, or those it resists, with their percentages now: "slash 55, piercing 15". Three equal
 ## physical types are "physical 15"; 100 or more is "immune to cold".
-static func resistance_text(stack: StackState, rules: RulesConfig, weak: bool) -> String:
+static func resistance_text(stack: StackState, weak: bool) -> String:
 	var values: Dictionary[StringName, int] = {}
 	for damage_type in Ids.DAMAGE_TYPES:
-		values[damage_type] = stack.get_resistance(damage_type, rules)
+		values[damage_type] = stack.get_resistance(damage_type)
 	var first := values[Ids.PHYSICAL_TYPES[0]]
 	if Ids.PHYSICAL_TYPES.all(func(physical: StringName) -> bool: return values[physical] == first):
 		for physical in Ids.PHYSICAL_TYPES:

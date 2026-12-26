@@ -198,14 +198,13 @@ extends Resource
 @export_group("Unit levels")
 @export var unit_battles_per_level: float = 0.0 ## Won battles for one level of a creature stack.
 @export var unit_max_level: int = 0
-@export var unit_weapon_level: int = 0 ## Level from which a stack can use the magic weapon and armor of its type.
-@export var unit_shape_level: int = 0 ## Level at which a stack learns its shape (mass or concentrated).
-## Magic weapon level -> extra damage as a share of the hit, in place of element_share, first level first.
-@export var magic_weapon_shares: Array[float] = []
-## Magic armor level -> points of resistance to its element, first level first.
-@export var magic_armor_resists: Array[int] = []
-@export var magic_item_prices: Array[int] = [] ## Gold for each level of a magic weapon or armor, for a tier 1 unit (upgrade_tier_price_factors).
-## Look of a free settlement (landmark id) -> the element its mage tower teaches.
+@export var trait_offer_size: int = 0 ## Traits to pick from at each level-up (UnitTraits).
+## Rarity (Ids.TRAIT_RARITIES) -> weight in the offer for level 2, and for the level before the last. In between they move
+## from one to the other. The last level offers the highest rarity only.
+@export var trait_weights_first: Dictionary[StringName, float] = {}
+@export var trait_weights_last: Dictionary[StringName, float] = {}
+@export var trait_tower_factor: float = 0.0 ## How much more often a trait of an element comes up once its settlement is free.
+## Look of a free settlement (landmark id) -> the element of its mage tower.
 @export var settlement_elements: Dictionary[StringName, StringName] = {}
 
 @export_group("Saves")
@@ -253,7 +252,7 @@ func validate() -> PackedStringArray:
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap", "champion_card_slots",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
-			"unit_max_level", "unit_weapon_level", "unit_shape_level"]:
+			"unit_max_level", "trait_offer_size"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
@@ -396,10 +395,11 @@ func validate() -> PackedStringArray:
 	for tier in range(1, UnitTypeData.MAX_TIER + 1):
 		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
 			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
-	if magic_weapon_shares.is_empty() or magic_weapon_shares.size() != magic_item_prices.size() \
-			or magic_armor_resists.size() != magic_item_prices.size() or magic_weapon_shares.min() <= 0.0 \
-			or magic_armor_resists.min() < 1 or magic_item_prices.min() < 1:
-		problems.append("magic_weapon_shares, magic_armor_resists and magic_item_prices need one number above 0 for each level")
+	for weights: Dictionary[StringName, float] in [trait_weights_first, trait_weights_last]:
+		if weights.size() != Ids.TRAIT_RARITIES.size() or not weights.has_all(Ids.TRAIT_RARITIES) or weights.values().min() < 0.0:
+			problems.append("trait_weights_first and trait_weights_last need a weight of 0 or more for each of %s" % [Ids.TRAIT_RARITIES])
+	if trait_tower_factor < 1.0:
+		problems.append("trait_tower_factor must be at least 1 (got %s)" % trait_tower_factor)
 	for look: StringName in settlement_elements:
 		if not Ids.ELEMENTS.has(settlement_elements[look]):
 			problems.append("settlement_elements: unknown element '%s'" % settlement_elements[look])

@@ -1,7 +1,7 @@
 class_name BaseStats
 extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
-##   stack:             type + its upgrades + the banner + the army passives + the skill Tough Hides (HP)
+##   stack:             type + its upgrades + its traits + the banner + the army passives + the skill Tough Hides (HP)
 ##   ally (4d.3):       type + the banner + the army passives; upgrades belong to the army's own stacks
 ##   champion:          type + the rank in its class (HeroRanks) + the banner + the army passives + the hero passives
 ##   commander:         type + weapon, armor and relic + the hero passives
@@ -44,18 +44,14 @@ static func max_hp(type: UnitTypeData, commander: CommanderState) -> int:
 	return raise(type, commander).hp
 
 
-## A battle copy of a stack or champion of the army with its raised stats and the magic weapon and armor of its type. A creature's extra HP is there at once;
+## A battle copy of a stack or champion of the army with its raised stats and traits. A creature's extra HP is there at once;
 ## a champion keeps its current HP.
-static func make_unit(source: StackState, commander: CommanderState) -> StackState:
+static func make_unit(source: StackState, commander: CommanderState, rules: RulesConfig) -> StackState:
 	var unit := source.copy_for_battle()
 	unit.type = raise(source.type, commander, source.faction != &"")
 	unit.unraised_type = source.type
+	UnitTraits.apply(unit, rules)
 	unit.shots_left = unit.type.shots
-	if source.faction == &"":
-		unit.weapon_element = commander.upgrades.get_magic_element(Ids.MAGIC_WEAPON, source.type.id)
-		unit.weapon_level = commander.upgrades.get_magic_level(Ids.MAGIC_WEAPON, source.type.id)
-		unit.armor_element = commander.upgrades.get_magic_element(Ids.MAGIC_ARMOR, source.type.id)
-		unit.armor_level = commander.upgrades.get_magic_level(Ids.MAGIC_ARMOR, source.type.id)
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE and not unit.is_dead():
 		unit.top_hp += unit.type.hp - source.type.hp
 	return unit

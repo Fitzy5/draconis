@@ -227,9 +227,9 @@ also saves it**: `test_save.gd` lists every saved field and fails when a new one
   `push_error` is for programmer errors (unknown stat id, calling a stub). GUT fails any test that triggers one.
 - **Randomness**: only `Rng`. Never `randi()`, `randf()`, `Array.shuffle()` or `pick_random()` in `src/`.
   `Audio` has an `Rng` of its own for its takes, so a sound never moves the game's dice.
-- **Damage types**: an attack has a physical type (`UnitTypeData.damage_type`: piercing, slash, blunt) and may carry an element (`StackState.get_element(rules)`: its nature or a magic weapon), which adds `get_element_share(rules)` of the hit. `Damage.type_multiplier` puts both together with the target's resistances. A card or ability deals one type.
-- **Resistance**: there is no DEF. `StackState.get_resistance(type, rules)` is the percent of a damage type kept out: the unit's own number, plus `STAT_RESIST` modifiers (gear, auras, cards, Defend) for the three physical types, plus magic armor for its element. Below 0 is weak; 100 is immune and takes 0 damage.
-- **Unit levels**: a creature stack gets 1 XP per won battle it survived (`StackState.xp`, the average over its creatures, so `Army.add_creatures` brings it down). `StackState.get_level(rules)` decides what counts: the magic weapon of its type (`UpgradeState.magic`) from `unit_weapon_level`, its attack shape (`AttackShape`: mass or concentrated) from `unit_shape_level`. Below that both are kept but do nothing.
+- **Damage types**: an attack has a physical type (`UnitTypeData.damage_type`: piercing, slash, blunt) and may carry an element (`StackState.get_element(rules)`: its nature or a trait), which adds `get_element_share(rules)` of the hit. `Damage.type_multiplier` puts both together with the target's resistances. A card or ability deals one type.
+- **Resistance**: there is no DEF. `StackState.get_resistance(type)` is the percent of a damage type kept out: the unit's own number (with gear, upgrades and traits), plus `STAT_RESIST` modifiers (gear, auras, cards, Defend) for the three physical types. Below 0 is weak; 100 is immune and takes 0 damage.
+- **Unit levels and traits**: a creature stack gets 1 XP per won battle it survived (`StackState.xp`, the average over its creatures, so `Army.add_creatures` brings it down). Every level after the first is one pick of three `UnitTraitData` (`UnitTraits.roll_offer`, kept in `StackState.trait_offer`; `GameState.pick_trait`). `StackState.traits` holds the picks in order and `get_active_traits(rules)` those of the levels the stack has now; the others sleep. `BaseStats.make_unit` puts them on the battle copy; element and attack shape are read from the picks. `TraitData` is something else: the one special trait a unit is born with.
 - **Numbers**: from `RulesConfig` or the definitions, never literals in rules code. A resistance of 100 = immune
   and "range 1 = melee" are definitions of the format, not tunable numbers.
 - **Hex grid**: only `Hex`, the footprints in `Grid` and `OverworldNav.tile_centre` / `tile_of` know the shape of the tiles.
@@ -599,7 +599,7 @@ trait does sends `trait_used` and then the usual events; a status has the kind `
 
 ## 9. The hidden skill trees (M23, six trees since 2026-12-25)
 
-The commander's abilities (ROADMAP 4e in the progress tracker): two paths, light (troops) and dark (damage spells and hexes).
+The commander's abilities (ROADMAP 4e in the progress tracker): six hidden trees (`SkillData.TREES`) and their combos.
 The player never sees the tree, a path or a requirement. An ability is only ever shown as a choice at a level-up.
 
 | Class | File | What it is |

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"heart_of_stone"
+display_name = "Heart of Stone"
+description = "Attacks do {amount}% extra earth damage."
+rarity = &"legendary"
+effect = &"element_pct"
+amounts = Array[int]([60])
+damage_types = Array[StringName]([&"earth"])

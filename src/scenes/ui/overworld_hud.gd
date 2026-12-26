@@ -190,6 +190,14 @@ func _on_bought() -> void:
 	view.state_changed.emit()
 
 
+## "Army (2)" while two stacks have a trait to pick.
+func _refresh_army_button() -> void:
+	var waiting := 0
+	if view.army != null and view.rules != null:
+		waiting = view.army.stacks.filter(func(stack: StackState) -> bool: return stack.has_open_trait(view.rules)).size()
+	army_button.text = "Army" if waiting == 0 else "Army (%d)" % waiting
+
+
 ## The base screen only stays while the party stands still; gold and stock stay current.
 func _refresh_base() -> void:
 	if not base_screen.visible:
@@ -442,6 +450,7 @@ func refresh() -> void:
 	_refresh_commander()
 	_refresh_sneaking()
 	_refresh_base()
+	_refresh_army_button()
 	if army_screen.visible:
 		army_screen.refresh()
 	if inventory_screen.visible:

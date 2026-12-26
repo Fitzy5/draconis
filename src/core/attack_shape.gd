@@ -1,7 +1,7 @@
 class_name AttackShape
 extends RefCounted
-## Mass and concentrated attacks: the shape a creature stack learns at its last level (StackState.get_shape). Stateless,
-## no dice. Slash units learn mass, blunt units concentrated, and the player picks one of the two for piercing units.
+## Mass and concentrated attacks: a trait of the highest rarity gives a creature stack its shape (StackState.get_shape).
+## Stateless, no dice. Slash units can learn mass, blunt units concentrated, piercing units one of the two.
 ##   mass:         the target takes the whole hit, every other enemy in a cone behind and beside it cone_share of it.
 ##                 The cone opens from the attacker towards the target and is as long as its range, at most
 ##                 cone_max_length tiles. Friends in it are not hit.
@@ -9,20 +9,6 @@ extends RefCounted
 ## A retaliation never has a shape.
 
 const EDGE_TOLERANCE := 0.01 ## Radians: a tile exactly on the edge of the cone is in it.
-
-
-## The shapes units of this type can learn. Two = the player picks. None for heroes and the commander.
-static func choices(type: UnitTypeData) -> Array[StringName]:
-	if type == null or type.kind != Ids.UNIT_KIND_CREATURE:
-		return []
-	match type.damage_type:
-		Ids.DAMAGE_PIERCING:
-			return [Ids.SHAPE_MASS, Ids.SHAPE_CONCENTRATED]
-		Ids.DAMAGE_SLASH:
-			return [Ids.SHAPE_MASS]
-		Ids.DAMAGE_BLUNT:
-			return [Ids.SHAPE_CONCENTRATED]
-	return []
 
 
 ## The other enemies a mass attack on `target` from this place also hits, ascending by id. Empty for any other attack.

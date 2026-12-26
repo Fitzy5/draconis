@@ -9,59 +9,7 @@ extends RefCounted
 ## A level was bought. {"type", "unit_type": StringName, "path": StringName, "level": int (now), "cost": int (gold),
 ## "gold_left": int}
 const EVENT_UPGRADE_BOUGHT := &"upgrade_bought"
-## A level of a magic weapon or armor was bought. {"type", "item": one of Ids.MAGIC_ITEMS, "unit_type": StringName, "element": StringName, "level": int (now),
-## "cost": int (gold), "gold_left": int}
-const EVENT_MAGIC_BOUGHT := &"magic_bought"
-
 var levels: Dictionary[StringName, Dictionary] = {} ## Unit type id -> {UpgradePathData: level, 1 or more}.
-
-## The magic weapon and armor of the unit types, bought at the mage towers of free settlements: one of Ids.MAGIC_ITEMS ->
-## unit type id -> {"element": one of Ids.ELEMENTS, "level": int}.
-var magic: Dictionary[StringName, Dictionary] = {Ids.MAGIC_WEAPON: {}, Ids.MAGIC_ARMOR: {}}
-
-
-## Every stack of the type has it, but only one of unit_weapon_level or more can use it (StackState).
-func set_magic(item: StringName, type_id: StringName, element: StringName, level: int) -> void:
-	magic[item][type_id] = {"element": element, "level": level}
-
-
-func get_magic_element(item: StringName, type_id: StringName) -> StringName:
-	return magic[item].get(type_id, {}).get("element", &"")
-
-
-func get_magic_level(item: StringName, type_id: StringName) -> int:
-	return magic[item].get(type_id, {}).get("level", 0)
-
-
-## The level the next purchase of this element gives: one more of the same, or the first of another, which replaces it.
-func next_magic_level(item: StringName, type_id: StringName, element: StringName) -> int:
-	return get_magic_level(item, type_id) + 1 if get_magic_element(item, type_id) == element else 1
-
-
-## Gold for it, or 0 when that element is at the last level.
-func next_magic_price(item: StringName, type: UnitTypeData, element: StringName, rules: RulesConfig) -> int:
-	var level := next_magic_level(item, type.id, element)
-	if level > rules.magic_item_prices.size():
-		return 0
-	return roundi(rules.magic_item_prices[level - 1] * rules.upgrade_tier_price_factors[type.tier])
-
-
-## Buys the next level of a magic weapon or armor. Fails and changes nothing, checked in this order: a unit the base does not sell
-## (ERR_INVALID_TARGET), no free settlement teaches the element or the last level is reached (ERR_NOT_AVAILABLE), too
-## little gold (ERR_NOT_ENOUGH_GOLD).
-func buy_magic(item: StringName, type: UnitTypeData, element: StringName, overworld: OverworldState, rules: RulesConfig) -> ActionResult:
-	if not Recruiting.is_for_sale(type):
-		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
-	var cost := next_magic_price(item, type, element, rules)
-	if cost == 0 or not overworld.is_element_taught(element, rules):
-		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
-	if cost > overworld.get_resource(Ids.RESOURCE_GOLD):
-		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
-	overworld.add_resource(Ids.RESOURCE_GOLD, -cost)
-	set_magic(item, type.id, element, next_magic_level(item, type.id, element))
-	return ActionResult.success([{"type": EVENT_MAGIC_BOUGHT, "item": item, "unit_type": type.id, "element": element,
-		"level": get_magic_level(item, type.id), "cost": cost, "gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
-
 
 func get_level(type_id: StringName, path: UpgradePathData) -> int:
 	return levels.get(type_id, {}).get(path, 0)

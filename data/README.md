@@ -342,17 +342,33 @@ The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. A
 The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
 and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
 
-Unit levels, magic weapons and attack shapes are in the rules file too, all [PLACEHOLDER]:
+Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
 
 | Field | Meaning |
 |---|---|
 | `unit_battles_per_level` (4), `unit_max_level` (10) | won battles for one level, and the last level |
-| `unit_weapon_level` (5), `unit_shape_level` (10) | levels for magic weapons and for mass or concentrated attacks |
-| `magic_weapon_shares` (25%, 35%, 50%), `magic_armor_resists` (20, 35, 50), `magic_item_prices` (400, 900, 2,000) | each level of a magic weapon (share of the hit) and of magic armor (resistance to its element); the price goes by `upgrade_tier_price_factors` |
-| `settlement_elements` | look of a free settlement (landmark id) -> the element its mage tower teaches |
+| `trait_offer_size` (3) | traits to pick from at each level-up |
+| `trait_weights_first`, `trait_weights_last` | rarity -> weight in the offer at level 2 and at level 9; in between they move from one to the other. Level 10 offers legendary traits only |
+| `trait_tower_factor` (3) | how much more often a trait of an element comes up once the settlement with its mage tower is free |
+| `settlement_elements` | look of a free settlement (landmark id) -> the element of its mage tower |
 | `cone_share` (50%), `cone_half_angle` (60), `cone_max_length` (3) | mass attacks |
 | `concentrated_bonus` (25%), `concentrated_resist_ignored` (25%) | concentrated attacks |
 | `power_shape_factor` (1.15) | what a shape adds to the power of a stack |
+
+## Unit traits (`data/unit_traits/<id>.tres`, `UnitTraitData`)
+
+What a creature stack picks at its level-ups. All names and numbers are [PLACEHOLDER]. The trait a unit is born with is in
+`data/traits/`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id`, `display_name`, `description` | | `{amount}` in the text is the number of the tier |
+| `rarity` | StringName | `common`, `uncommon`, `rare` or `legendary` |
+| `weight` | int | how often it comes up next to the others of its rarity |
+| `effect` | StringName | `damage_pct`, `hp_pct`, `resist`, `ini`, `mov`, `strike_back_pct`, `element_pct`, `regrowth_pct` or `shape` |
+| `amounts` | Array[int] | what each tier gives **in total**; one entry = one tier; empty for `shape` |
+| `damage_types` | Array[StringName] | `resist`: the types it is for; `element_pct`: its element |
+| `shape`, `only_for` | | the attack shape, and the physical types of the units that can have it (empty = all) |
 
 ## Encounters: `EncounterData` (`data/encounters/*.tres`)
 

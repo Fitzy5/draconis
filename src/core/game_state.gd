@@ -322,22 +322,33 @@ func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> 
 		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
 
 
-## Buys the next level of a magic weapon or armor for a unit type (UpgradeState.buy_magic), from anywhere. Refused during a battle
-## (ERR_INVALID_ACTION).
-func buy_magic(item: StringName, type_id: StringName, element: StringName, content: Content) -> ActionResult:
-	if is_battle_pending():
-		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	return commander.upgrades.buy_magic(item, content.units.get_by_id(type_id) as UnitTypeData, element, overworld, content.rules)
-
-
-## Picks the shape a piercing stack learns at its last level, once and for good. False when there is nothing to pick.
-func pick_shape(type_id: StringName, shape: StringName, content: Content) -> bool:
+## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next
+## open pick. False when it is not on offer.
+func pick_trait(type_id: StringName, trait_id: StringName, content: Content) -> bool:
 	var stack := army.find_stack(type_id)
-	if is_battle_pending() or stack == null or not stack.can_pick_shape(content.rules) \
-			or not AttackShape.choices(stack.type).has(shape):
+	if is_battle_pending() or stack == null or not stack.has_open_trait(content.rules):
 		return false
-	stack.shape = shape
-	return true
+	for unit_trait in stack.trait_offer:
+		if unit_trait.id == trait_id:
+			stack.traits.append(unit_trait)
+			stack.trait_offer.clear()
+			UnitTraits.roll_offer(stack, content.unit_traits, overworld.get_taught_elements(content.rules), rng, content.rules)
+			return true
+	return false
+
+
+## Picks every open trait of a stack by itself (UnitTraits.best_of).
+func auto_pick_traits(type_id: StringName, content: Content) -> void:
+	var stack := army.find_stack(type_id)
+	while stack != null and not stack.trait_offer.is_empty():
+		if not pick_trait(type_id, UnitTraits.best_of(stack).id, content):
+			return
+
+
+## Rolls what the stacks with an open pick can choose from, where that is not done yet.
+func roll_trait_offers(content: Content) -> void:
+	for stack in army.stacks:
+		UnitTraits.roll_offer(stack, content.unit_traits, overworld.get_taught_elements(content.rules), rng, content.rules)
 
 
 ## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
@@ -512,6 +523,7 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		_train_heroes(loot, result, content.rules)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
 			content.skills, army, collection)
+		roll_trait_offers(content)
 	pending_encounter.clear()
 	return loot
 
