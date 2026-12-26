@@ -49,7 +49,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `kind` | StringName | `creature`, `champion`, `commander` or `enemy_commander` (`Ids.UNIT_KINDS`) | listed |
 | `hp` | int | HP of one creature | at least 1 |
 | `atk` | int | attack skill: each point above or below `stack_atk_average` (5) is 5% damage | 0 or more |
-| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
+| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max`; the commander has none, it never attacks |
 | `ini` | int | initiative | at least 1 |
 | `mov` | int | Speed: tiles per move; the commander's also sets the stamina per day on the map | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
@@ -282,7 +282,7 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_atk_average` (5), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_resist` (15) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.5), `hero_bonus_skill_weight` (0.12, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_commander_offense` (7.2: in place of the attack the commander does not have), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.5), `hero_bonus_skill_weight` (0.12, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
@@ -304,6 +304,24 @@ that added them:
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
 | M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
 
+## Hero equipment: `HeroGearData` (`data/hero_gear/*.tres`)
+
+What the heroes of the army wear. Each item exists once per game. All names and numbers are [PLACEHOLDER].
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id`, `display_name` | | unique id (file name), name in the UI | not empty |
+| `slot` | StringName | `weapon`, `armor` or `charm` | listed |
+| `tier` | int | rolled like the commander's gear (`reward_gear_tier_weights`) | 1 to 3 |
+| `hero_classes` | Array[HeroClassData] | who can wear it | empty = every hero |
+| `bonuses` | Dictionary[StringName, int] | `hp`, `atk`, `resist`, `ini`, `mov`, `mag` -> flat bonus | each above 0 |
+| `element` | StringName | the element of the wearer's attack | weapons only |
+| `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `InventoryScreen.PERK_TEXTS` | each above 0 |
+| `class_power_discount` | int | the powers of its class cost this much less mana | 0 or more |
+
+In the rules: `hero_gear_chance` (0.14, any won fight), `hero_gear_boss_tier` (3: bosses and chests, which always give one),
+`hero_gear_dungeon_tier` (2: other fights in a dungeon).
+
 ## Gear: `GearData` (`data/gear/*.tres`)
 
 The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
@@ -312,15 +330,15 @@ The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names 
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `slot` | StringName | `weapon`, `armor`, `banner` or `relic` | listed |
+| `slot` | StringName | `armor`, `banner` or `relic` | listed |
 | `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
-Weapon, armor and relic change the commander: `hp`, `atk`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
+Armor and relic change the commander: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
 one of `atk`, `resist`, `ini`, `mov` on every stack of the army. `knowledge` (mana at the start of a
 battle, and the most that can be saved up) is legal but no item uses it yet.
 
-Ids: `iron_sword`, `rune_blade`, `dragon_lance`; `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
+Ids: `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iron`,
 `banner_of_war`; `old_tome`, `fire_orb`, `crown_of_stars`.
 
 ## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)

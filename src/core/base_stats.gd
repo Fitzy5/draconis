@@ -3,8 +3,8 @@ extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
 ##   stack:             type + its upgrades + its traits + the banner + the army passives + the skill Tough Hides (HP)
 ##   ally (4d.3):       type + the banner + the army passives; upgrades belong to the army's own stacks
-##   champion:          type + the rank in its class (HeroRanks) + the banner + the army passives + the hero passives
-##   commander:         type + weapon, armor and relic + the hero passives
+##   champion:          type + the rank in its class (HeroRanks) + its equipment (HeroGearState) + the banner + the army passives + the hero passives
+##   commander:         type + armor and relic + the hero passives
 ## Battle setup, auto combat, power rating, threat labels and the screens all read it. In battle the raised block is
 ## StackState.type, so spells multiply it: final = (raised base + flat effects) * multipliers. Enemies never go through
 ## here. So does the daily stamina (CommanderState.get_speed).
@@ -20,7 +20,7 @@ const HERO_PASSIVES: Dictionary[StringName, StringName] = {
 ## otherwise a copy, because the original is read-only. The commander's maximum HP is not in it: it also grows with
 ## the level (CommanderState.get_max_hp).
 static func raise(type: UnitTypeData, commander: CommanderState, is_ally := false) -> UnitTypeData:
-	var raised := commander.hero_ranks.raise(type)
+	var raised := commander.hero_gear.raise(commander.hero_ranks.raise(type), type)
 	for stat in Ids.STACK_STATS:
 		var bonus := _bonus(stat, type, commander, is_ally)
 		if bonus != 0:
@@ -51,7 +51,9 @@ static func make_unit(source: StackState, commander: CommanderState, rules: Rule
 	unit.type = raise(source.type, commander, source.faction != &"")
 	unit.unraised_type = source.type
 	UnitTraits.apply(unit, rules)
+	commander.hero_gear.apply_perks(unit)
 	unit.shots_left = unit.type.shots
+	unit.refill_abilities() # with the powers of its class
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE and not unit.is_dead():
 		unit.top_hp += unit.type.hp - source.type.hp
 	return unit

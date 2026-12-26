@@ -282,6 +282,7 @@ func apply_action(action: CombatAction) -> ActionResult:
 			_cleanse(stack, stack.get_perk(SkillData.PERK_DEFEND_CLEANSES))
 		CombatAction.WAIT:
 			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
+	_gain_mana_for_kills(stack)
 	if action.ends_turn():
 		_end_turn(action.type == CombatAction.WAIT)
 	else:
@@ -309,6 +310,8 @@ func check_action(action: CombatAction) -> StringName:
 			var target: StackState = stacks.get(action.target_id)
 			if target == null or target.is_dead() or target.side == stack.side:
 				return ActionResult.ERR_INVALID_TARGET
+			if not stack.can_attack():
+				return ActionResult.ERR_INVALID_ACTION
 			if not Damage.can_attack_at(stack, get_distance(stack, target)):
 				return ActionResult.ERR_OUT_OF_RANGE
 		CombatAction.ABILITY:
@@ -993,6 +996,16 @@ func _do_ability(stack: StackState, ability: AbilityData, target_id: int, target
 		"amount": filled.amount, "uses_left": stack.ability_uses[ability.id]})
 	for event: Dictionary in BattleCards.apply_card(self, filled, 0, target_id, target_tile, stack.side):
 		_emit(event)
+
+
+## The mana a hero's equipment gives for every enemy stack its action defeated.
+func _gain_mana_for_kills(stack: StackState) -> void:
+	var gain := stack.get_perk(SkillData.PERK_MANA_PER_KILL)
+	if gain == 0 or not pays_mana(stack) or stack.is_dead():
+		return
+	for event in _pending:
+		if event["type"] == EVENT_WENT_DOWN and stacks[event["unit_id"]].side == Ids.SIDE_ENEMY:
+			deck.gain_mana(gain, commander.get_max_mana(rules))
 
 
 # --- Helpers --------------------------------------------------------------------------------

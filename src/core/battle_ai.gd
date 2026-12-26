@@ -24,7 +24,7 @@ extends RefCounted
 ##      distance for its footprint, or in a straight line when flying). With one action the ability comes first.
 ##   4. DEFEND with an action that is left over.
 ## A commander, on either side, is careful while its army lives: it only attacks when it gains more than it loses, and does not
-## advance. Retaliation never stops any other unit, so battles always move on.
+## advance; the player's never attacks at all (StackState.can_attack). Retaliation never stops any other unit, so battles always move on.
 ## UnitTypeData.ai_profile is not read: having shots left or not decides how a stack plays (4b.4.2).
 ##
 ## Cards (simulated commanders): call choose_card() and play the answer until it returns {}, then choose_actions().
@@ -77,7 +77,7 @@ static func choose_actions(battle: BattleState, unit_id: int) -> Array[CombatAct
 		actions.append(CombatAction.attack(unit_id, attack.target_id))
 		return actions
 
-	var may_walk := not careful and battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE
+	var may_walk := not careful and stack.can_attack() and battle.check_use_left(CombatAction.ATTACK) == ActionResult.ERR_NONE
 	if may_walk and (ability == null or left > 1):
 		view.place = _approach(view, places)
 		if view.place != stack.anchor:

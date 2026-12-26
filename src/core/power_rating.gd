@@ -3,6 +3,7 @@ extends RefCounted
 ## Army strength as one number (ROADMAP 4b.4.8), for auto combat (4b.4.9), overworld threat labels
 ## and XP (4b.4.11). Stateless; every weight comes from RulesConfig (data/rules/default_rules.tres).
 ##   offense        = avg(DMG) * (1 + atk_w * ATK) * (INI / ini_divisor) * ranged_f * trait_f
+##                    (the commander never attacks: power_commander_offense * INI / ini_divisor)
 ##   defense        = HP / (part of physical damage that gets through, the average of its three types, at least min_through)
 ##   stat_power     = scale * sqrt(offense * defense) * (1 + ability_w * abilities)
 ##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
@@ -36,8 +37,10 @@ static func stat_power(definition: UnitTypeData, rules: RulesConfig) -> float:
 		push_error("PowerRating.stat_power: needs a unit type and rules")
 		return 0.0
 	var avg_dmg := (definition.dmg_min + definition.dmg_max) / 2.0
-	var offense := avg_dmg * (1.0 + rules.power_atk_weight * definition.atk) \
-		* (definition.ini / rules.power_ini_divisor)
+	var strength := avg_dmg * (1.0 + rules.power_atk_weight * definition.atk)
+	if definition.kind == Ids.UNIT_KIND_COMMANDER:
+		strength = rules.power_commander_offense
+	var offense := strength * (definition.ini / rules.power_ini_divisor)
 	if definition.is_ranged():
 		offense *= rules.power_ranged_factor
 	for trait_id: StringName in definition.traits:
@@ -61,10 +64,11 @@ static func stack_power(stack: StackState, rules: RulesConfig) -> float:
 
 
 ## What the traits a stat block does not show, element, shape and damage, make of a stack's power. An element from its nature is
-## in its power_factor already.
+## in its power_factor already; one from a hero's weapon is not.
 static func _training(stack: StackState, rules: RulesConfig) -> float:
 	var factor := rules.power_shape_factor if stack.get_shape(rules) != &"" else 1.0
-	var natural := rules.element_share if stack.type.element != &"" else 0.0
+	var own_type := stack.unraised_type if stack.unraised_type != null else stack.type
+	var natural := rules.element_share if own_type.element != &"" else 0.0
 	factor *= sqrt(1.0 + UnitTraits.total(stack, UnitTraitData.EFFECT_DAMAGE, rules) / 100.0)
 	return factor * sqrt((1.0 + stack.get_element_share(rules)) / (1.0 + natural))
 

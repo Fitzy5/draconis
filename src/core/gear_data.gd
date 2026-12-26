@@ -2,11 +2,11 @@ class_name GearData
 extends Resource
 ## Definition of one gear item (ROADMAP 4c.5.4). One file per item in `data/gear/<id>.tres`.
 ## Read-only at runtime; which items the player has and wears is GearState (owned by CommanderState).
-## Weapon, armor and relic change the commander; a banner changes one stat of every stack in the army.
+## Armor and relic change the commander; a banner changes one stat of every stack in the army.
 
 const MAX_TIER := 3
 
-@export var id: StringName ## Unique across data/gear, e.g. &"iron_sword". Saves, maps and dungeons refer to it.
+@export var id: StringName ## Unique across data/gear, e.g. &"chain_mail". Saves, maps and dungeons refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
 @export var slot: StringName ## One of Ids.GEAR_SLOTS.
 @export var tier: int = 1 ## 1 to MAX_TIER. Dungeon bosses give tier 3.

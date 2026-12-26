@@ -128,18 +128,18 @@ static func stack_ranged_multiplier(attacker: StackState, shooter_is_adjacent: b
 
 
 ## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
-## last turn (or its special trait lets it do so every time), and the attacker is not no_retaliation.
+## last turn (or its special trait lets it do so every time), not the commander, and the attacker is not no_retaliation.
 static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
 	if defender == null or attacker == null or attacker.type == null:
 		return false
-	return not defender.is_dead() \
+	return not defender.is_dead() and defender.can_attack() \
 		and (not defender.has_retaliated or TraitRules.has(defender, Ids.SPECIAL_ALWAYS_RETALIATES)) \
 		and not attacker.type.has_trait(Ids.TRAIT_NO_RETALIATION)
 
 
 ## True when `attacker` may attack a target `distance` tiles away (footprint distance).
 static func can_attack_at(attacker: StackState, distance: int) -> bool:
-	return distance <= attacker.get_reach()
+	return attacker.can_attack() and distance <= attacker.get_reach()
 
 
 ## Resolves one full attack and changes both stacks: rolls the attack, spends a shot if it is one, applies

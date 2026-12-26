@@ -448,6 +448,8 @@ func describe_loot(loot: GameState.Loot) -> String:
 		text += ", new cards: " + ", ".join(names)
 	for gear_id in loot.gear_ids:
 		text += ", found: " + (get_content().gear.get_by_id(gear_id) as GearData).display_name
+	for gear_id in loot.hero_gear_ids:
+		text += ", found for a hero: " + (get_content().hero_gear.get_by_id(gear_id) as HeroGearData).display_name
 	for passive_id in loot.passive_ids:
 		text += ", new trait: " + (get_content().passives.get_by_id(passive_id) as PassiveData).display_name
 	if loot.xp > 0:

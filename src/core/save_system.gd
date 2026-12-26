@@ -16,6 +16,7 @@ extends RefCounted
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
+##                  "hero_gear": {"owned": [hero gear ids, in the order found], "worn": {owned id: hero unit type id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
@@ -154,6 +155,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"hp": state.commander.current_hp,
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
+			"hero_gear": _hero_gear_to_dict(state.commander.hero_gear),
 			"upgrades": _upgrades_to_dict(state.commander.upgrades),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
@@ -225,6 +227,13 @@ static func _gear_to_dict(gear: GearState) -> Dictionary:
 	for slot: StringName in gear.equipped:
 		equipped[String(slot)] = String(gear.equipped[slot].id)
 	return {"owned": gear.owned.map(func(item: GearData) -> String: return String(item.id)), "equipped": equipped}
+
+
+static func _hero_gear_to_dict(gear: HeroGearState) -> Dictionary:
+	var worn: Dictionary = {}
+	for item_id in gear.wearers:
+		worn[String(item_id)] = String(gear.wearers[item_id])
+	return {"owned": gear.owned.map(func(item: HeroGearData) -> String: return String(item.id)), "worn": worn}
 
 
 static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
@@ -465,6 +474,7 @@ class _Reader:
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
+		commander.hero_gear = _read_hero_gear(data, state)
 		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
@@ -489,16 +499,39 @@ class _Reader:
 		var gear := GearState.new()
 		var owned: Array = _list(data, "owned", "commander.gear") if data.has("owned") else []
 		for value: Variant in owned:
+			if _content.hero_gear.has_id(StringName(str(value))):
+				continue # a weapon from before they were for heroes: _read_hero_gear
 			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
 			if not gear.add_item(item):
 				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
 		var equipped := _block(data, "equipped", "commander.gear")
 		for slot: Variant in equipped:
+			if _content.hero_gear.has_id(StringName(str(equipped[slot]))):
+				continue
 			var item := gear.find_item(StringName(str(equipped[slot])))
 			if item == null or item.slot != StringName(str(slot)):
 				errors.append("commander.gear.equipped: '%s' is not an owned item for slot '%s'" % [equipped[slot], slot])
 			else:
 				gear.equipped[item.slot] = item
+		return gear
+
+	## The weapons an old save has among the commander's gear come first.
+	func _read_hero_gear(data: Dictionary, state: GameState) -> HeroGearState:
+		var gear := HeroGearState.new()
+		var old := _block(data, "gear", "commander")
+		for value: Variant in _list(old, "owned", "commander.gear") if old.has("owned") else []:
+			gear.add_item(_content.hero_gear.get_by_id(StringName(str(value))) as HeroGearData)
+		var saved := _block(data, "hero_gear", "commander")
+		for value: Variant in _list(saved, "owned", "commander.hero_gear") if saved.has("owned") else []:
+			if not gear.add_item(_content.hero_gear.get_by_id(StringName(str(value))) as HeroGearData):
+				errors.append("commander.hero_gear.owned: '%s' is not a known item listed once" % [value])
+		var worn := _block(saved, "worn", "commander.hero_gear")
+		for item_id: Variant in worn:
+			var hero := state.army.get_champion(StringName(str(worn[item_id])))
+			var item := gear.find_item(StringName(str(item_id)))
+			if hero == null or item == null or gear.get_equipped(hero.type.id, item.slot) != null \
+					or not gear.equip(item.id, hero.type):
+				errors.append("commander.hero_gear.worn: '%s' cannot be worn by '%s'" % [item_id, worn[item_id]])
 		return gear
 
 	func _read_upgrades(data: Dictionary) -> UpgradeState:
