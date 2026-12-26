@@ -63,6 +63,7 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 	for id: StringName in [&"first_in_line", &"sharp_edges", &"steady_voice"]:
 		game.commander.skills.learn(_skill(id))
 	game.army.find_stack(SWORDS).traits.assign([_content.unit_traits.get_by_id(&"mass")])
+	game.collection.add_card(&"battle_cry")
 	for with_mass: bool in [false, true]:
 		game.army.find_stack(SWORDS).xp = 4.0 if with_mass else 0.0
 		var seen: Array[StringName] = []
@@ -70,7 +71,7 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 			seen.append_array(HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills,
 				_rng(seed_value), _content.rules, game.army, game.collection))
 		assert_eq(seen.has(&"wide_swings"), with_mass, "it needs a unit that knows mass")
-		assert_true(seen.has(&"louder_drums"), "Embolden gets stronger")
+		assert_true(seen.has(&"louder_drums"), "Battle Cry gets stronger")
 		assert_false(seen.has(&"shared_bread"), "Soothe costs 1 already")
 
 
