@@ -11,17 +11,20 @@ display_name = "Fixture Archer"
 kind = &"champion"
 hp = 40
 atk = 12
-def = 10
 dmg_min = 6
 dmg_max = 9
 ini = 11
 mov = 4
 attack_range = 6
 shots = 12
-damage_type = &"ice"
+damage_type = &"piercing"
+element = &"cold"
 mag = 2
-resistances = Dictionary[StringName, float]({
-&"lightning": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 20,
+&"slash": 20,
+&"blunt": 20,
+&"energy": -50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_chant")])
 tier = 1

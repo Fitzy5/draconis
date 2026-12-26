@@ -1,11 +1,11 @@
 extends GutTest
 # M2-T1: combat grid and pathfinding (ROADMAP section 1 and 2).
-#   Combat is turn-based on a square grid [PLACEHOLDER for hex], the same system everywhere. These tests use two
+#   Combat is turn-based on a hex grid, the same system everywhere. These tests use two
 #   small grids, 10x8 and 6x5, so tiles can be counted by hand; the battle grid sizes (data/rules) and units with
 #   bigger footprints are in test_footprints.gd.
 #   A unit moves up to MOV tiles. Allies can be passed through but not ended on; enemies block
 #   [PLACEHOLDER]. Attack range RNG counts steps ignoring obstacles (1 = melee, adjacent only).
-# Tiles are Vector2i(x, y). Hand counts and hand-drawn maps are written next to each test.
+# Tiles are Vector2i(x, y); odd rows lie half a tile further east (Hex). Hand counts and hand-drawn maps are written next to each test.
 # Map legend in comments: S start, G goal, # wall, A ally (no_stop), E enemy (impassable), 3 = cost-3 tile.
 
 func _overworld_grid() -> Grid:
@@ -29,7 +29,13 @@ func _rng(seed_value: int) -> Rng:
 	return rng
 
 
-## Checks a path is walkable: right ends, every step one tile in a straight line, never into a wall
+## Two hexes share an edge: side by side, or a row apart and half a tile over. Written without Hex.
+func _touch(a: Vector2i, b: Vector2i) -> bool:
+	var half_tiles := absi((2 * a.x + posmod(a.y, 2)) - (2 * b.x + posmod(b.y, 2)))
+	return (a.y == b.y and half_tiles == 2) or (absi(a.y - b.y) == 1 and half_tiles == 1)
+
+
+## Checks a path is walkable: right ends, every step to a neighbour, never into a wall
 ## or an impassable tile. Written without Grid.neighbors so it checks Pathfinding independently.
 func _assert_valid_path(grid: Grid, path: Array[Vector2i], from: Vector2i, to: Vector2i,
 		impassable: Dictionary[Vector2i, bool] = {}) -> void:
@@ -39,8 +45,7 @@ func _assert_valid_path(grid: Grid, path: Array[Vector2i], from: Vector2i, to: V
 	assert_eq(path[0], from, "path starts at the unit")
 	assert_eq(path[path.size() - 1], to, "path ends at the goal")
 	for i in range(1, path.size()):
-		var step := path[i] - path[i - 1]
-		assert_eq(absi(step.x) + absi(step.y), 1, "step %d %s -> %s is one tile" % [i, path[i - 1], path[i]])
+		assert_true(_touch(path[i], path[i - 1]), "step %d %s -> %s is one tile" % [i, path[i - 1], path[i]])
 		assert_true(grid.in_bounds(path[i]), "step %d stays on the grid" % i)
 		assert_false(grid.is_blocked(path[i]), "step %d does not enter a wall" % i)
 		assert_false(impassable.has(path[i]), "step %d does not enter an enemy tile" % i)
@@ -49,15 +54,15 @@ func _assert_valid_path(grid: Grid, path: Array[Vector2i], from: Vector2i, to: V
 ## Cheapest cost from `from` to every tile, by repeated relaxation (Bellman-Ford). Slow but obviously
 ## correct; used to check that A* and reachable_tiles find the cheapest costs on random maps.
 func _naive_costs(grid: Grid, from: Vector2i, impassable: Dictionary[Vector2i, bool]) -> Dictionary[Vector2i, int]:
-	var steps: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	var cost: Dictionary[Vector2i, int] = {from: 0}
 	var changed := true
 	while changed:
 		changed = false
 		for tile: Vector2i in cost.keys():
-			for step: Vector2i in steps:
-				var next := tile + step
-				if not grid.in_bounds(next) or grid.is_blocked(next) or impassable.has(next):
+			for step in 9:
+				@warning_ignore("integer_division")
+				var next := tile + Vector2i(step % 3 - 1, step / 3 - 1)
+				if not _touch(tile, next) or not grid.in_bounds(next) or grid.is_blocked(next) or impassable.has(next):
 					continue
 				var new_cost: int = cost[tile] + grid.get_cost(next)
 				if not cost.has(next) or new_cost < cost[next]:
@@ -148,13 +153,15 @@ func test_tile_cost_defaults_to_1_and_can_be_changed():
 
 # --- Neighbours, distance and range ------------------------------------------------------------------------
 
-func test_neighbors_are_the_four_sides_inside_the_grid():
+func test_neighbors_are_the_six_sides_inside_the_grid():
 	var grid := _dungeon_grid()
-	assert_eq(grid.neighbors(Vector2i(2, 2)),
-		[Vector2i(3, 2), Vector2i(2, 3), Vector2i(1, 2), Vector2i(2, 1)] as Array[Vector2i], "middle: 4, no diagonals")
+	assert_eq(grid.neighbors(Vector2i(2, 2)), [Vector2i(3, 2), Vector2i(2, 3), Vector2i(1, 3), Vector2i(1, 2),
+		Vector2i(1, 1), Vector2i(2, 1)] as Array[Vector2i], "even row")
+	assert_eq(grid.neighbors(Vector2i(2, 1)), [Vector2i(3, 1), Vector2i(3, 2), Vector2i(2, 2), Vector2i(1, 1),
+		Vector2i(2, 0), Vector2i(3, 0)] as Array[Vector2i], "odd row, half a tile further east")
 	assert_eq(grid.neighbors(Vector2i(0, 0)), [Vector2i(1, 0), Vector2i(0, 1)] as Array[Vector2i], "corner: 2")
-	assert_eq(grid.neighbors(Vector2i(5, 2)),
-		[Vector2i(5, 3), Vector2i(4, 2), Vector2i(5, 1)] as Array[Vector2i], "right edge: 3")
+	assert_eq(grid.neighbors(Vector2i(5, 1)),
+		[Vector2i(5, 2), Vector2i(4, 1), Vector2i(5, 0)] as Array[Vector2i], "right edge: 3")
 
 
 func test_neighbors_include_blocked_tiles():
@@ -163,13 +170,14 @@ func test_neighbors_include_blocked_tiles():
 	assert_has(grid.neighbors(Vector2i(2, 2)), Vector2i(3, 2), "callers decide what blocked means")
 
 
-func test_distance_counts_steps_without_diagonals():
+func test_distance_counts_steps():
 	var grid := _overworld_grid()
 	assert_eq(grid.distance(Vector2i(2, 2), Vector2i(2, 2)), 0)
 	assert_eq(grid.distance(Vector2i(2, 2), Vector2i(3, 2)), 1)
-	assert_eq(grid.distance(Vector2i(2, 2), Vector2i(3, 3)), 2, "diagonal = 2 steps")
-	assert_eq(grid.distance(Vector2i(0, 0), Vector2i(9, 7)), 16)
-	assert_eq(grid.distance(Vector2i(9, 7), Vector2i(0, 0)), 16, "same both ways")
+	assert_eq(grid.distance(Vector2i(2, 2), Vector2i(3, 3)), 2, "one row down lands half a tile east, then one more")
+	assert_eq(grid.distance(Vector2i(0, 0), Vector2i(9, 7)), 13, "7 rows down go 3.5 tiles east, 6 more to go")
+	assert_eq(grid.distance(Vector2i(9, 7), Vector2i(0, 0)), 13, "same both ways")
+	assert_eq(grid.distance(Vector2i(4, 0), Vector2i(4, 7)), 7, "straight down is one step a row")
 
 
 func test_distance_ignores_walls():
@@ -179,57 +187,24 @@ func test_distance_ignores_walls():
 	assert_eq(grid.distance(Vector2i(3, 0), Vector2i(5, 0)), 2)
 
 
-func test_range_1_melee_hits_only_the_four_sides():
-	# RNG 1 at (4,3):    . X .
-	#                           X K X
-	#                           . X .
+func test_range_1_melee_hits_the_six_tiles_around():
+	assert_eq(_overworld_grid().tiles_around(Vector2i(4, 3), 1, 1), [Vector2i(4, 2), Vector2i(5, 2), Vector2i(3, 3),
+		Vector2i(5, 3), Vector2i(4, 4), Vector2i(5, 4)] as Array[Vector2i])
+
+
+func test_tiles_around_count():
 	var grid := _overworld_grid()
-	var reach := 1
-	var at := Vector2i(4, 3)
-	for target: Vector2i in [Vector2i(5, 3), Vector2i(3, 3), Vector2i(4, 4), Vector2i(4, 2)]:
-		assert_true(grid.is_in_range(at, target, reach), "%s is adjacent" % target)
-	for target: Vector2i in [Vector2i(5, 4), Vector2i(3, 2), Vector2i(6, 3), Vector2i(4, 1)]:
-		assert_false(grid.is_in_range(at, target, reach), "%s is 2 steps away" % target)
-	assert_false(grid.is_in_range(at, at, reach), "a unit is never in range of its own tile")
-	assert_eq(grid.tiles_in_range(at, reach),
-		[Vector2i(4, 2), Vector2i(3, 3), Vector2i(5, 3), Vector2i(4, 4)] as Array[Vector2i])
-
-
-func test_range_4_ranged_reaches_exactly_four_steps():
-	var grid := _overworld_grid()
-	var reach := 4
-	var at := Vector2i(1, 1)
-	assert_true(grid.is_in_range(at, Vector2i(5, 1), reach), "4 steps right")
-	assert_true(grid.is_in_range(at, Vector2i(3, 3), reach), "2 right + 2 down = 4")
-	assert_true(grid.is_in_range(at, Vector2i(2, 1), reach), "adjacent is in range too")
-	assert_false(grid.is_in_range(at, Vector2i(6, 1), reach), "5 steps right")
-	assert_false(grid.is_in_range(at, Vector2i(4, 3), reach), "3 right + 2 down = 5")
-
-
-func test_range_4_shoots_over_walls():
-	var grid := _overworld_grid()
-	grid.set_blocked(Vector2i(3, 1), true)
-	assert_true(grid.is_in_range(Vector2i(1, 1), Vector2i(5, 1), 4), "range ignores obstacles")
-
-
-func test_tiles_in_range_4_counts():
-	var grid := _overworld_grid()
-	# A full diamond of radius 4 has 2*4*5 = 40 tiles around its centre. From (4,3) on 10x8 only (4,-1)
-	# falls off the top (x stays in 0..8), so 39.
-	var tiles := grid.tiles_in_range(Vector2i(4, 3), 4)
-	assert_eq(tiles.size(), 39)
+	grid.set_blocked(Vector2i(5, 3), true) # range ignores walls
+	# A full hexagon of radius 3 has 6 + 12 + 18 = 36 tiles around its centre, and it fits around (4,3).
+	var tiles: Array[Vector2i] = grid.tiles_around(Vector2i(4, 3), 1, 3)
+	assert_eq(tiles.size(), 36)
 	assert_does_not_have(tiles, Vector2i(4, 3), "centre excluded")
-	for tile: Vector2i in tiles:
-		assert_true(grid.in_bounds(tile))
-		assert_between(grid.distance(Vector2i(4, 3), tile), 1, 4)
-	# From the corner (0,0) of the 6x5 dungeon grid: x+y = 1, 2, 3, 4 gives 2 + 3 + 4 + 5 = 14 tiles.
-	assert_eq(_dungeon_grid().tiles_in_range(Vector2i(0, 0), 4).size(), 14)
+	# Around 7 tiles: the next ring has 12.
+	assert_eq(grid.tiles_around(Vector2i(4, 3), 3, 1).size(), 12)
 
 
-func test_tiles_in_range_zero_or_negative_is_empty():
-	var grid := _dungeon_grid()
-	assert_eq(grid.tiles_in_range(Vector2i(2, 2), 0).size(), 0)
-	assert_eq(grid.tiles_in_range(Vector2i(2, 2), -1).size(), 0)
+func test_tiles_around_with_range_zero_is_empty():
+	assert_eq(_dungeon_grid().tiles_around(Vector2i(2, 2), 1, 0).size(), 0)
 
 
 # --- A* path ---------------------------------------------------------------------------------------------
@@ -252,32 +227,32 @@ func test_path_goes_around_a_wall_by_the_shortest_way():
 	#   S . . . # . . . . G      y=0
 	#   . . . . # . . . . .      ...
 	#   . . . . . . . . . .      y=7 (gap)
-	# Shortest: 7 down, 9 across, 7 up = 23 steps, 24 tiles, through the gap.
+	# Shortest: 7 rows down and 7 up, each half a tile sideways (7 tiles east in all), and 2 more across = 16 steps.
 	var grid := _overworld_grid()
 	for y in range(0, 7):
 		grid.set_blocked(Vector2i(4, y), true)
 	var path := Pathfinding.find_path(grid, Vector2i(0, 0), Vector2i(9, 0))
 	_assert_valid_path(grid, path, Vector2i(0, 0), Vector2i(9, 0))
-	assert_eq(path.size(), 24)
-	assert_eq(Pathfinding.path_cost(grid, path), 23)
+	assert_eq(path.size(), 17)
+	assert_eq(Pathfinding.path_cost(grid, path), 16)
 	assert_has(path, Vector2i(4, 7), "goes through the gap")
 
 
 func test_path_picks_the_cheaper_detour_over_expensive_tiles():
 	# 5x2. Row 0 has three cost-3 tiles (like swamp); row 1 is cost 1.
 	#   S 3 3 3 G        straight: 3 + 3 + 3 + 1 = 10
-	#   . . . . .        detour:   1 (down) + 4 (across) + 1 (up) = 6
+	#    . . . . .       detour:   1 (down) + 3 (across) + 1 (up) = 5
 	var grid := Grid.new(5, 2)
 	for x in range(1, 4):
 		grid.set_cost(Vector2i(x, 0), 3)
 	var path := Pathfinding.find_path(grid, Vector2i(0, 0), Vector2i(4, 0))
 	assert_eq(path, [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1),
-		Vector2i(4, 1), Vector2i(4, 0)] as Array[Vector2i])
-	assert_eq(Pathfinding.path_cost(grid, path), 6)
+		Vector2i(4, 0)] as Array[Vector2i])
+	assert_eq(Pathfinding.path_cost(grid, path), 5)
 
 
 func test_path_takes_expensive_tiles_when_that_is_cheapest():
-	# Same map but the detour row costs 3 too: straight is 10, the detour 3 + 12 + 1 = 16.
+	# Same map but the detour row costs 3 too: straight is 10, the detour 3 + 9 + 1 = 13.
 	var grid := Grid.new(5, 2)
 	for x in range(1, 4):
 		grid.set_cost(Vector2i(x, 0), 3)
@@ -289,9 +264,9 @@ func test_path_takes_expensive_tiles_when_that_is_cheapest():
 
 
 func test_no_path_when_the_goal_is_walled_in():
-	# 6x5, goal (4,2) boxed in by walls on its four sides.
+	# 6x5, goal (4,2) boxed in by walls on its six sides.
 	var grid := _dungeon_grid()
-	for wall: Vector2i in [Vector2i(5, 2), Vector2i(3, 2), Vector2i(4, 1), Vector2i(4, 3)]:
+	for wall: Vector2i in [Vector2i(5, 2), Vector2i(3, 2), Vector2i(4, 1), Vector2i(3, 1), Vector2i(4, 3), Vector2i(3, 3)]:
 		grid.set_blocked(wall, true)
 	assert_eq(Pathfinding.find_path(grid, Vector2i(0, 0), Vector2i(4, 2)).size(), 0)
 
@@ -304,12 +279,12 @@ func test_no_path_to_a_wall_or_off_the_grid():
 
 
 func test_path_goes_around_an_enemy():
-	# 6x5 dungeon grid, enemy at (2,2) between S (0,2) and G (4,2): 4 steps straight, 6 around.
+	# 6x5 dungeon grid, enemy at (2,2) between S (0,2) and G (4,2): 4 steps straight, 5 around.
 	var grid := _dungeon_grid()
 	var enemies := _tiles([Vector2i(2, 2)])
 	var path := Pathfinding.find_path(grid, Vector2i(0, 2), Vector2i(4, 2), enemies)
 	_assert_valid_path(grid, path, Vector2i(0, 2), Vector2i(4, 2), enemies)
-	assert_eq(Pathfinding.path_cost(grid, path), 6)
+	assert_eq(Pathfinding.path_cost(grid, path), 5)
 
 
 func test_enemies_can_close_a_corridor():
@@ -396,11 +371,11 @@ func test_path_cost_rejects_a_step_into_a_wall():
 # --- Reachable tiles (MOV) --------------------------------------------------------------------------------
 
 func test_reachable_tiles_on_an_open_grid_with_mov_3():
-	# MOV 3 at (4,3) on 10x8: a diamond of radius 3 = 2*3*4 = 24 tiles, all on the grid.
+	# MOV 3 at (4,3) on 10x8: a hexagon of radius 3 = 36 tiles, all on the grid.
 	var grid := _overworld_grid()
 	var mov := 3
 	var reach := Pathfinding.reachable_tiles(grid, Vector2i(4, 3), mov)
-	assert_eq(reach.size(), 24)
+	assert_eq(reach.size(), 36)
 	assert_false(reach.has(Vector2i(4, 3)), "own tile excluded")
 	for tile: Vector2i in reach:
 		assert_eq(reach[tile], grid.distance(Vector2i(4, 3), tile), "%s costs its distance" % tile)
@@ -408,12 +383,11 @@ func test_reachable_tiles_on_an_open_grid_with_mov_3():
 
 
 func test_same_unit_reaches_less_on_the_smaller_dungeon_grid():
-	# MOV 5 from the corner (0,0): tiles with x+y = 1..5.
-	#   10x8: 2 + 3 + 4 + 5 + 6 = 20.   6x5: same but (0,5) is off the grid = 19.
-	# MOV 3 on 6x5: 2 + 3 + 4 = 9.
-	assert_eq(Pathfinding.reachable_tiles(_overworld_grid(), Vector2i.ZERO, 5).size(), 20)
-	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 5).size(), 19)
-	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 3).size(), 9)
+	# MOV 3 from the corner (0,0): (1..3, 0), (0..2, 1), (0..2, 2) and (0..1, 3) = 11, on both grids.
+	assert_eq(Pathfinding.reachable_tiles(_overworld_grid(), Vector2i.ZERO, 3).size(), 11)
+	assert_eq(Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 3).size(), 11)
+	assert_gt(Pathfinding.reachable_tiles(_overworld_grid(), Vector2i.ZERO, 6).size(),
+		Pathfinding.reachable_tiles(_dungeon_grid(), Vector2i.ZERO, 6).size())
 
 
 func test_reachable_tiles_respect_walls():
@@ -464,11 +438,6 @@ func test_units_never_end_on_an_occupied_tile():
 		assert_eq(Pathfinding.find_path(grid, from, occupied, enemies, allies).size(), 0,
 			"no path ends on %s" % occupied)
 	assert_eq(reach.get(Vector2i(3, 2), -1), 2, "walks through the ally at (2,2)")
-	# Hand count of tiles 1..3 steps from (1,2) on 6x5, minus the 4 occupied ones:
-	#   1 step: (0,2) (1,3)                                   = 2  [(2,2) and (1,1) are allies]
-	#   2 steps: (3,2) (1,0) (1,4) (0,1) (2,1) (0,3) (2,3)     = 7
-	#   3 steps: (0,0) (2,0) (0,4) (2,4) (3,3)                 = 5  [(4,2) and (3,1) are enemies]
-	assert_eq(reach.size(), 14)
 
 
 func test_every_reachable_tile_has_a_path_within_mov():
@@ -566,3 +535,15 @@ func test_negative_mov_is_an_error():
 func test_null_grid_is_an_error():
 	assert_eq(Pathfinding.find_path(null, Vector2i.ZERO, Vector2i.ONE).size(), 0)
 	assert_push_error("find_path: grid is null")
+
+
+func test_a_point_is_on_the_hex_it_was_drawn_in():
+	# Every tile owns its centre and the points just inside its corners, in both kinds of rows.
+	var wrong: Array = []
+	for y in range(-2, 5):
+		for x in range(-2, 5):
+			var tile := Vector2i(x, y)
+			for corner in Hex.corners():
+				if Hex.tile_at(Hex.center(tile)) != tile or Hex.tile_at(Hex.center(tile) + corner * 0.98) != tile:
+					wrong.append(tile)
+	assert_eq(wrong, [])

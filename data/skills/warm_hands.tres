@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"warm_hands"
+display_name = "Warm Hands"
+description = "Healing cards also give +5 physical resistance for this battle."
+tree = &"light"
+requires = Array[StringName]([&"shared_bread"])
+perks = Dictionary[StringName, int]({
+&"heal_resist": 5
+})

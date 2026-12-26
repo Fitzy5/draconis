@@ -6,7 +6,8 @@
 script = ExtResource("1_card")
 id = &"rain_of_arrows"
 display_name = "Rain of Arrows"
-description = "Deal 5 physical damage to all enemies, plus 2 per Spell Power."
+tree = &"arcane"
+description = "Deal 5 piercing damage to all enemies, plus 2 per Ability Power."
 cost = 3
 tier = 2
 rarity = &"common"
@@ -14,4 +15,4 @@ effect = &"damage"
 target = &"all_enemies"
 amount = 5
 per_sp = 2
-damage_type = &"physical"
+damage_type = &"piercing"

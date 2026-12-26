@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="1_class"]
+[ext_resource type="Resource" path="res://data/abilities/poisoned_blade.tres" id="2_power"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_ambush.tres" id="3_ultimate"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"rogue"
+rank_names = PackedStringArray("Rogue", "High Rogue", "Arch Rogue", "High Arch Rogue", "Draconic Rogue")
+rank_xp = Array[int]([0, 600, 3000, 9000, 20000])
+rank_bonuses = Array[Dictionary]([{}, {
+&"hp_pct": 10,
+&"dmg_pct": 20,
+&"atk": 2,
+&"ini": 1,
+&"resist": 2
+}, {
+&"hp_pct": 20,
+&"dmg_pct": 40,
+&"atk": 4,
+&"ini": 1,
+&"resist": 2
+}, {
+&"hp_pct": 35,
+&"dmg_pct": 70,
+&"atk": 6,
+&"ini": 2,
+&"mag": 1,
+&"resist": 4
+}, {
+&"hp_pct": 50,
+&"dmg_pct": 100,
+&"atk": 8,
+&"ini": 3,
+&"mov": 1,
+&"mag": 1,
+&"resist": 6
+}])
+power = ExtResource("2_power")
+ultimate = ExtResource("3_ultimate")
+shape = &"concentrated"

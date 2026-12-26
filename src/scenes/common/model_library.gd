@@ -14,6 +14,11 @@ const LOOPED: Array[StringName] = [UnitLook.CLIP_IDLE, UnitLook.CLIP_WALK]
 const CODE_SECONDS: Dictionary = {UnitLook.CLIP_HIT: 0.35, UnitLook.CLIP_DEATH: 0.5, UnitLook.CLIP_ATTACK: 0.55,
 	UnitLook.CLIP_ATTACK_MELEE: 0.55} ## See _move_by_code.
 
+## Where a person of an EncounterLook gets its animation from.
+const PERSON_CLIPS: Array[String] = ["res://art/models/animations/Rig_Medium_General.glb",
+	"res://art/models/animations/Rig_Medium_Simulation.glb", "res://art/models/animations/Rig_Medium_CombatMelee.glb",
+	"res://art/models/animations/Rig_Medium_CombatRanged.glb"]
+
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
 
 
@@ -21,7 +26,10 @@ static var _clip_cache: Dictionary = {} # source scene path -> {animation name: 
 static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 	if visuals == null:
 		visuals = Visuals.shared()
-	var look := visuals.units.get_by_id(unit_id) as UnitLook
+	return _unit_from(unit_id, visuals.units.get_by_id(unit_id) as UnitLook)
+
+
+static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 	var model := UnitModel.new()
 	model.name = "Unit"
 	model.set_meta("unit_id", unit_id)
@@ -36,8 +44,10 @@ static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 	body.name = "Body"
 	body.scale = Vector3.ONE * look.scale
 	body.rotation.y = deg_to_rad(look.turn_degrees)
-	_recolour(body, look.tint, look.texture)
-	_hold(body, look.held)
+	_recolour(body, look.tint)
+	_hold(body, look.held, look.held_scale)
+	_paint(body, look)
+	_add_glow_points(body, look)
 	if look.gold_trim:
 		_add_gold_trim(body)
 	pose.add_child(body)
@@ -45,6 +55,7 @@ static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 	if mount != null:
 		mount.name = "Mount"
 		mount.scale = Vector3.ONE * look.mount_scale
+		_paint(mount, look)
 		pose.add_child(mount)
 		body.position = look.seat
 		model.add_player(_make_player(mount, [], look.mount_clips, false), look.mount_clips)
@@ -56,8 +67,19 @@ static func unit(unit_id: StringName, visuals: Visuals = null) -> UnitModel:
 static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	if visuals == null:
 		visuals = Visuals.shared()
+	if entry["type"] == Ids.OBJECT_LANDMARK:
+		var landmark := visuals.landmarks.get_by_id(entry["landmark_id"]) as EncounterLook
+		var scenery := scene(landmark, visuals) if landmark != null else PrimitiveModels.flag(Color.WHITE)
+		scenery.name = "Landmark"
+		return scenery
 	var look := visuals.get_object_look(entry)
 	var body := _instance(look.model) if look != null else null
+	if body == null and entry["type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
+		var entrance := visuals.get_entrance(StringName(entry.get("dungeon_id", "")))
+		if entrance != null:
+			var place := scene(entrance, visuals)
+			place.name = "Entrance"
+			return place
 	if body == null:
 		return _fallback_object(entry)
 	var model := Node3D.new()
@@ -65,21 +87,63 @@ static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	body.name = "Body"
 	body.scale = Vector3.ONE * look.scale
 	body.rotation.y = deg_to_rad(look.turn_degrees)
-	_recolour(body, look.tint, "")
+	_recolour(body, look.tint)
 	model.add_child(body)
 	return model
 
 
+## The people, props and ground of an encounter or a landmark, without the enemy. Without a look, or with models that
+## are missing, it has less in it or nothing.
+static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
+	if visuals == null:
+		visuals = Visuals.shared()
+	var root := Node3D.new()
+	root.name = "Scene"
+	if look == null:
+		return root
+	if look.ground_size != Vector2.ZERO:
+		root.add_child(PrimitiveModels.ground_patch(Palette.color(look.ground_color), look.ground_size))
+	for piece in look.pieces:
+		var node := _piece(piece, visuals)
+		if node == null:
+			continue
+		node.name = "Piece"
+		node.position = piece.position
+		node.rotation_degrees = piece.turn
+		node.scale = piece.scale
+		root.add_child(node, true)
+	return root
+
+
+static func _piece(piece: ScenePiece, visuals: Visuals) -> Node3D:
+	if piece.unit != &"":
+		var look := visuals.units.get_by_id(piece.unit) as UnitLook
+		if look != null and piece.animation != &"":
+			look = look.duplicate() as UnitLook
+			look.clips = {UnitLook.CLIP_IDLE: piece.animation}
+		return _unit_from(piece.unit, look)
+	if not ResourceLoader.exists(piece.model):
+		return null
+	if piece.animation != &"":
+		var person := UnitLook.new()
+		person.model = piece.model
+		person.tint = piece.tint
+		person.held = piece.held
+		person.clip_sources = PERSON_CLIPS
+		person.clips = {UnitLook.CLIP_IDLE: piece.animation}
+		return _unit_from(&"", person)
+	var prop := _instance(piece.model)
+	if prop != null:
+		if piece.model.begins_with(PrimitiveModels.NATURE):
+			PrimitiveModels.paint_nature(prop)
+		_recolour(prop, piece.tint)
+	return prop
+
+
 static func _fallback_object(entry: Dictionary) -> Node3D:
 	match entry["type"]:
-		Ids.OBJECT_RESOURCE_PILE:
-			return PrimitiveModels.pile(entry["resource"])
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			return PrimitiveModels.cave()
-		Ids.OBJECT_CARD_PICKUP:
-			return PrimitiveModels.card_pedestal()
-		Ids.OBJECT_GEAR_CHEST:
-			return PrimitiveModels.chest()
 		Ids.OBJECT_ENEMY_GROUP:
 			var group := PrimitiveModels.unit(&"")
 			group.name = "EnemyGroup"
@@ -113,10 +177,9 @@ static func _instance(path: String) -> Node3D:
 	return scene.instantiate() as Node3D if scene != null else null
 
 
-## Gives the model its own materials with the tint multiplied in and the texture replaced.
-static func _recolour(body: Node3D, tint: Color, texture: String) -> void:
-	var replacement: Texture2D = load(texture) if texture != "" and ResourceLoader.exists(texture) else null
-	if tint == Color.WHITE and replacement == null:
+## Gives the model its own materials with the tint multiplied in.
+static func _recolour(body: Node3D, tint: Color) -> void:
+	if tint == Color.WHITE:
 		return
 	for node in body.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
@@ -126,9 +189,54 @@ static func _recolour(body: Node3D, tint: Color, texture: String) -> void:
 				continue
 			material = material.duplicate() as BaseMaterial3D
 			material.albedo_color *= tint
-			if replacement != null:
-				material.albedo_texture = replacement
 			mesh.set_surface_override_material(surface, material)
+
+
+## Gives the parts named in the look's `paint` and `glow` flat materials in those palette colors.
+static func _paint(body: Node3D, look: UnitLook) -> void:
+	if look.paint.is_empty() and look.glow.is_empty():
+		return
+	var worn: Texture2D = load(look.texture) if look.texture != "" and ResourceLoader.exists(look.texture) else null
+	for node in body.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		for surface in mesh.mesh.get_surface_count():
+			var old := mesh.get_active_material(surface)
+			var names: Array[String] = [String(mesh.name), old.resource_name if old != null else ""]
+			var glowing := _color_for(names, look.glow)
+			if glowing != &"":
+				mesh.set_surface_override_material(surface, PrimitiveModels.glowing(Palette.color(glowing)))
+				continue
+			var painted := _color_for(names, look.paint)
+			if painted == &"":
+				continue
+			var material := PrimitiveModels.matte(Palette.color(painted))
+			if mesh.skin != null: # what it holds is painted from another sheet
+				material.albedo_texture = worn
+			mesh.set_surface_override_material(surface, material)
+
+
+static func _color_for(names: Array[String], colors: Dictionary[StringName, StringName]) -> StringName:
+	for pattern: StringName in colors:
+		for part in names:
+			if part.match(pattern):
+				return colors[pattern]
+	return &""
+
+
+static func _add_glow_points(body: Node3D, look: UnitLook) -> void:
+	var skeleton := _skeleton(body)
+	for bone: StringName in look.glow_points:
+		var attachment := _attach(skeleton, String(bone))
+		if attachment == null:
+			continue
+		for point in look.glow_points[bone]:
+			var ball := SphereMesh.new()
+			ball.radius = look.glow_point_size
+			ball.height = look.glow_point_size * 2.0
+			ball.radial_segments = 8
+			ball.rings = 3
+			_add_trim(attachment, "Glow", ball, PrimitiveModels.glowing(Palette.color(look.glow_point_color)))
+			(attachment.get_child(-1) as Node3D).position = point
 
 
 static func _skeleton(body: Node3D) -> Skeleton3D:
@@ -146,7 +254,7 @@ static func _attach(skeleton: Skeleton3D, bone: String) -> BoneAttachment3D:
 	return attachment
 
 
-static func _hold(body: Node3D, held: Dictionary[StringName, String]) -> void:
+static func _hold(body: Node3D, held: Dictionary[StringName, String], size: Vector3) -> void:
 	var skeleton := _skeleton(body)
 	for bone: StringName in held:
 		var item := _instance(held[bone])
@@ -157,15 +265,13 @@ static func _hold(body: Node3D, held: Dictionary[StringName, String]) -> void:
 			item.free()
 			continue
 		item.name = "Held"
+		item.scale = size
 		attachment.add_child(item)
 
 
 static func _add_gold_trim(body: Node3D) -> void:
 	var skeleton := _skeleton(body)
-	var gold := StandardMaterial3D.new()
-	gold.albedo_color = PrimitiveModels.GOLD
-	gold.metallic = 0.6
-	gold.roughness = 0.35
+	var gold := PrimitiveModels.matte(Palette.shared().gold)
 	for bone: String in ["upperarm.l", "upperarm.r"]:
 		var shoulder := _attach(skeleton, bone)
 		if shoulder != null:
@@ -259,6 +365,7 @@ class UnitModel:
 
 	var pose: Node3D ## Moved by the code animations; the node itself is the screen's to place and scale.
 	var current: StringName = UnitLook.CLIP_IDLE
+	var idle_rate := 1.0 ## The pace of the idle clip: a hastened or slowed unit (M18-T7).
 	var _players: Array[AnimationPlayer] = []
 	var _names: Array[Dictionary] = [] # per player: CLIP_ id -> animation name
 	var _tween: Tween
@@ -288,6 +395,8 @@ class UnitModel:
 
 	## `speed` hurries the clip, except one that is also the idle (a rider sitting, a dragon flying).
 	func play(clip: StringName, speed := 1.0) -> void:
+		if clip == UnitLook.CLIP_IDLE:
+			speed *= idle_rate
 		current = clip
 		_speed = speed
 		if not is_inside_tree():
@@ -309,7 +418,7 @@ class UnitModel:
 			_tween.set_speed_scale(speed)
 
 	func _ready() -> void:
-		play(current, _speed)
+		play(current, 1.0 if current == UnitLook.CLIP_IDLE else _speed)
 
 	func _on_finished(_animation: StringName, player: AnimationPlayer) -> void:
 		if current != UnitLook.CLIP_DEATH and player == _players[0]:

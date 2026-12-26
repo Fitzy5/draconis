@@ -1,34 +1,40 @@
 class_name Deck
 extends RefCounted
-## The combat deck for one battle: draw pile, hand, discard pile and energy. Built from the
+## The combat deck for one battle: draw pile, hand, discard pile and mana. Built from the
 ## equipped cards only. Cards are tracked by CardCollection instance id. Card count is conserved:
 ## draw pile + hand + discard = cards in the deck (size()), always.
-## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand, draws a new one and refills the energy.
-## Empty draw pile: shuffle the discard pile into it (with the game Rng).
+## Each commander turn (ROADMAP 4b.4.4): deal_hand() discards the old hand and draws a new one, and
+## gain_mana() adds to the mana that is left.
+## Empty draw pile: shuffle the discard pile into it (with the game Rng), unless is_last_time.
 ## The top of the draw pile is index 0: draw() takes draw_pile[0].
-## Deck only moves cards and spends energy. What a card does is BattleCards' job. Owned by BattleState.
+## Deck only moves cards and spends mana. What a card does is BattleCards' job. Owned by BattleState.
 
-const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, energy (left after paying)
+const EVENT_CARD_SPENT := &"card_spent" # instance_id, card_id, cost, mana (left after paying)
 
 var draw_pile: Array[int] = []
 var hand: Array[int] = []
 var discard_pile: Array[int] = []
-var energy: int = 0
+var mana: int = 0
 var next_hand_bonus: int = 0 ## Extra cards the next deal_hand() draws (draw cards).
+var is_last_time := false ## The discard pile stays where it is: every card comes at most once more.
 var _card_data: Dictionary[int, CardData] = {} ## Instance id -> definition.
 
 
 ## Builds and shuffles the draw pile from the collection's equipped cards. Anything from an
-## earlier build is cleared first and energy goes to 0. Equipped cards whose card id is not in
+## earlier build is cleared first and mana goes to 0. Equipped cards whose card id is not in
 ## `cards` are left out with an error (a broken save or a deleted card file must not crash a battle).
 ## Cards are taken in ascending instance id order before the shuffle, so a seed fixes the order.
-func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
+## `skills` are what the commander has learned: cards it cannot use yet (SkillState.can_use) stay out, and the others may be
+## better (improve_card). null = every card, as it is. They need `rules`.
+func build(collection: CardCollection, cards: DataCatalog, rng: Rng, skills: SkillState = null,
+		rules: RulesConfig = null) -> void:
 	draw_pile.clear()
 	hand.clear()
 	discard_pile.clear()
 	_card_data.clear()
-	energy = 0
+	mana = 0
 	next_hand_bonus = 0
+	is_last_time = false
 	if collection == null or cards == null or rng == null:
 		push_error("Deck.build: collection, cards and rng are all required (got %s %s %s)" % [collection, cards, rng])
 		return
@@ -38,21 +44,38 @@ func build(collection: CardCollection, cards: DataCatalog, rng: Rng) -> void:
 		if card == null:
 			push_error("Deck.build: card '%s' (instance %d) is not in the card catalog" % [card_id, instance_id])
 			continue
-		_card_data[instance_id] = card
+		if skills != null and not skills.can_use(card, rules):
+			continue
+		_card_data[instance_id] = card if skills == null else skills.improve_card(card, rules)
 		draw_pile.append(instance_id)
 	rng.shuffle(draw_pile)
 
 
 ## The hand of a new commander turn: discard the old one, draw `hand_size` plus next_hand_bonus (which is then used
-## up), energy = `max_energy` (unspent energy is lost).
-func deal_hand(hand_size: int, max_energy: int, rng: Rng) -> void:
+## up). Mana is not touched.
+func deal_hand(hand_size: int, rng: Rng) -> void:
 	if hand_size < 0 or rng == null:
 		push_error("Deck.deal_hand: needs a hand size of 0 or more and an rng (got %d, %s)" % [hand_size, rng])
 		return
 	discard_hand()
 	draw(hand_size + next_hand_bonus, rng)
 	next_hand_bonus = 0
-	energy = maxi(max_energy, 0)
+
+
+## Adds mana to what is left, up to `max_mana`.
+func gain_mana(amount: int, max_mana: int) -> void:
+	if amount < 0:
+		push_error("Deck.gain_mana: amount must not be negative (got %d)" % amount)
+		return
+	mana = maxi(mini(mana + amount, max_mana), 0)
+
+
+## Takes the price of a hero's ability from the mana. The caller has checked that it is there.
+func pay(cost: int) -> void:
+	if cost < 0 or cost > mana:
+		push_error("Deck.pay: cannot pay %d of %d mana" % [cost, mana])
+		return
+	mana -= cost
 
 
 ## Moves every card in hand to the discard pile (unplayed cards at the end of a turn).
@@ -70,7 +93,7 @@ func draw(count: int, rng: Rng) -> int:
 	var drawn := 0
 	while drawn < count:
 		if draw_pile.is_empty():
-			if discard_pile.is_empty():
+			if discard_pile.is_empty() or is_last_time:
 				break
 			if not _reshuffle(rng):
 				break
@@ -79,23 +102,23 @@ func draw(count: int, rng: Rng) -> int:
 	return drawn
 
 
-## True if the card is in hand and energy covers its cost (arena checks are BattleCards').
+## True if the card is in hand and mana covers its cost (arena checks are BattleCards').
 func can_afford(instance_id: int) -> bool:
 	if not hand.has(instance_id):
 		return false
 	var card := get_card(instance_id)
-	return card != null and energy >= card.cost
+	return card != null and mana >= card.cost
 
 
 ## Spends the card's cost and moves it from hand to the discard pile. Fails without changes if
-## the card is not in hand (ERR_NOT_IN_HAND) or energy is too low (ERR_NOT_ENOUGH_ENERGY).
+## the card is not in hand (ERR_NOT_IN_HAND) or mana is too low (ERR_NOT_ENOUGH_MANA).
 func spend(instance_id: int) -> ActionResult:
 	if not hand.has(instance_id):
 		return ActionResult.failure(ActionResult.ERR_NOT_IN_HAND)
 	var card := get_card(instance_id)
-	if energy < card.cost:
-		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_ENERGY)
-	energy -= card.cost
+	if mana < card.cost:
+		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_MANA)
+	mana -= card.cost
 	hand.erase(instance_id)
 	discard_pile.append(instance_id)
 	var events: Array[Dictionary] = [{
@@ -103,7 +126,7 @@ func spend(instance_id: int) -> ActionResult:
 		"instance_id": instance_id,
 		"card_id": card.id,
 		"cost": card.cost,
-		"energy": energy,
+		"mana": mana,
 	}]
 	return ActionResult.success(events)
 

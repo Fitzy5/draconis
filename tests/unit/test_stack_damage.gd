@@ -1,8 +1,8 @@
 extends GutTest
 # M9-T3: stack damage, retaliation and ranged shots (ROADMAP 4b.4.2).
 #   base   = count * roll (roll in [DMG_MIN, DMG_MAX])
-#   mod    = clamp(1 + 0.05 * (ATK - DEF), 0.3, 3.0)
-#   damage = max(1, round(base * mod * resist * ranged_mult * pct_mods * crit))
+#   mod    = clamp(1 + 0.05 * (ATK - 5), 0.3, 3.0)
+#   damage = max(1, round(base * mod * (1 - resistance / 100) * ranged_mult * pct_mods * crit))
 # Numbers come from data/rules/default_rules.tres. Hand-calculated cases use DMG_MIN == DMG_MAX so the
 # damage roll is fixed, and force the 5% crit roll off (or on) with a copy of the rules. Every case still
 # runs through a seeded Rng, and one case checks a real damage range against a replayed seed.
@@ -28,13 +28,13 @@ func _rng() -> Rng:
 	return rng
 
 
-func _type(id: StringName, atk: int = 5, def: int = 5, dmg: int = 3, hp: int = 10) -> UnitTypeData:
+func _type(id: StringName, atk: int = 5, resistance: int = 0, dmg: int = 3, hp: int = 10) -> UnitTypeData:
 	var t := UnitTypeData.new()
 	t.id = id
 	t.display_name = String(id).capitalize()
 	t.hp = hp
 	t.atk = atk
-	t.def = def
+	t.add_physical_resistance(resistance)
 	t.dmg_min = dmg
 	t.dmg_max = dmg
 	t.ini = 8
@@ -46,7 +46,7 @@ func _type(id: StringName, atk: int = 5, def: int = 5, dmg: int = 3, hp: int = 1
 
 
 func _ranged_type(id: StringName, attack_range: int = 6, shots: int = 10, dmg: int = 3) -> UnitTypeData:
-	var t := _type(id, 5, 5, dmg)
+	var t := _type(id, 5, 0, dmg)
 	t.attack_range = attack_range
 	t.shots = shots
 	return t
@@ -56,14 +56,14 @@ func _stack(t: UnitTypeData, count: int, side: StringName = Ids.SIDE_HERO) -> St
 	return StackState.from_type(1 if side == Ids.SIDE_HERO else 2, t, side, count)
 
 
-func _enemy(count: int = 50, def: int = 5, hp: int = 10) -> StackState:
-	return _stack(_type(&"goblin", 5, def, 3, hp), count, Ids.SIDE_ENEMY)
+func _enemy(count: int = 50, resistance: int = 0, hp: int = 10) -> StackState:
+	return _stack(_type(&"goblin", 5, resistance, 3, hp), count, Ids.SIDE_ENEMY)
 
 
-func _amount(attacker: StackState, target: StackState, distance: int = 1, adjacent: bool = false,
+func _amount(attacker: StackState, target: StackState, adjacent: bool = false,
 		pct: float = 1.0, rules: RulesConfig = null) -> int:
 	var r := rules if rules != null else _rules
-	return Damage.roll_stack_attack(attacker, target, distance, adjacent, pct, _rng(), r).amount
+	return Damage.roll_stack_attack(attacker, target, adjacent, pct, _rng(), r).amount
 
 
 # --- Data -----------------------------------------------------------------------------------------
@@ -73,7 +73,6 @@ func test_rules_file_has_the_stack_numbers():
 	assert_almost_eq(rules.stack_atk_weight, 0.05, 0.0001)
 	assert_almost_eq(rules.stack_mod_min, 0.3, 0.0001)
 	assert_almost_eq(rules.stack_mod_max, 3.0, 0.0001)
-	assert_almost_eq(rules.long_range_multiplier, 0.5, 0.0001)
 	assert_almost_eq(rules.shooter_adjacent_multiplier, 0.5, 0.0001)
 	assert_eq(" | ".join(rules.validate()), "")
 
@@ -87,63 +86,57 @@ func test_rules_reject_inverted_stack_mod_clamp():
 
 # --- Hand-calculated cases ------------------------------------------------------------------------
 
-func test_case_01_equal_atk_def_is_count_times_roll():
+func test_case_01_average_atk_is_count_times_roll():
 	# 10 * 3 * mod 1.0 = 30
-	assert_eq(_amount(_stack(_type(&"swordsman", 5), 10), _enemy(50, 5)), 30)
+	assert_eq(_amount(_stack(_type(&"swordsman", 5), 10), _enemy(50)), 30)
 
 
-func test_case_02_atk_advantage_adds_five_percent_per_point():
-	# ATK 10 vs DEF 4: mod = 1 + 0.05 * 6 = 1.3; 10 * 3 * 1.3 = 39
-	assert_almost_eq(Damage.stack_attack_mod(10, 4, _rules), 1.3, 0.0001)
-	assert_eq(_amount(_stack(_type(&"swordsman", 10), 10), _enemy(50, 4)), 39)
+func test_case_02_atk_adds_five_percent_per_point():
+	# ATK 11: mod = 1 + 0.05 * 6 = 1.3; 10 * 3 * 1.3 = 39
+	assert_almost_eq(Damage.stack_attack_mod(11, _rules), 1.3, 0.0001)
+	assert_eq(_amount(_stack(_type(&"swordsman", 11), 10), _enemy(50)), 39)
 
 
 func test_case_03_mod_clamps_at_0_3():
-	# ATK 0 vs DEF 20: 1 - 1.0 = 0.0 -> clamped to 0.3; 10 * 3 * 0.3 = 9
-	assert_almost_eq(Damage.stack_attack_mod(0, 20, _rules), 0.3, 0.0001)
-	assert_almost_eq(Damage.stack_attack_mod(0, 100, _rules), 0.3, 0.0001)
-	assert_eq(_amount(_stack(_type(&"swordsman", 0), 10), _enemy(50, 20)), 9)
+	# ATK 0 when 20 is average: 1 - 1.0 = 0.0 -> clamped to 0.3; 10 * 3 * 0.3 = 9
+	_rules.stack_atk_average = 20
+	assert_almost_eq(Damage.stack_attack_mod(0, _rules), 0.3, 0.0001)
+	assert_eq(_amount(_stack(_type(&"swordsman", 0), 10), _enemy(50)), 9)
 
 
 func test_case_04_mod_clamps_at_3_0():
-	# ATK 60 vs DEF 0: 1 + 3.0 = 4.0 -> clamped to 3.0; 10 * 3 * 3.0 = 90
-	assert_almost_eq(Damage.stack_attack_mod(60, 0, _rules), 3.0, 0.0001)
-	assert_almost_eq(Damage.stack_attack_mod(40, 0, _rules), 3.0, 0.0001, "exactly 1 + 2.0")
-	assert_eq(_amount(_stack(_type(&"swordsman", 60), 10), _enemy(50, 0)), 90)
+	# ATK 65: 1 + 3.0 = 4.0 -> clamped to 3.0; 10 * 3 * 3.0 = 90
+	assert_almost_eq(Damage.stack_attack_mod(65, _rules), 3.0, 0.0001)
+	assert_almost_eq(Damage.stack_attack_mod(45, _rules), 3.0, 0.0001, "exactly 1 + 2.0")
+	assert_eq(_amount(_stack(_type(&"swordsman", 65), 10), _enemy(50)), 90)
 
 
 func test_case_05_shot_within_range_is_full_damage():
-	# RNG 6, distance 6: 10 * 3 = 30
+	# 10 * 3 = 30, as far as the range goes
 	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
-	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, 6, false, _rules), 1.0, 0.0001)
-	assert_eq(_amount(bowmen, _enemy(), 6), 30)
+	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, false, _rules), 1.0, 0.0001)
+	assert_eq(Damage.resolve_stack_attack(bowmen, _enemy(), 6, false, 1.0, 1.0, _rng(), _rules).attack.amount, 30)
 
 
-func test_case_06_shot_beyond_range_is_half():
-	# RNG 6, distance 7: 10 * 3 * 0.5 = 15
+func test_case_06_shot_beyond_range_is_refused():
 	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
-	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, 7, false, _rules), 0.5, 0.0001)
-	assert_eq(_amount(bowmen, _enemy(), 7), 15)
+	assert_true(Damage.can_attack_at(bowmen, 6))
+	assert_false(Damage.can_attack_at(bowmen, 7))
+	var goblins := _enemy()
+	assert_false(Damage.resolve_stack_attack(bowmen, goblins, 7, false, 1.0, 1.0, _rng(), _rules).valid)
+	assert_push_error("the target is 7 tiles away, out of range (6)")
+	assert_eq([goblins.get_total_hp(), bowmen.shots_left], [500, 10], "nothing happened")
 
 
 func test_case_07_shooter_with_adjacent_enemy_is_half():
-	# distance 3 (in range), enemy next to the shooter: 10 * 3 * 0.5 = 15
+	# Enemy next to the shooter: 10 * 3 * 0.5 = 15
 	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
-	assert_eq(_amount(bowmen, _enemy(), 3, true), 15)
-	# A shot at an adjacent target is also "enemy adjacent": same half.
-	assert_eq(_amount(bowmen, _enemy(), 1, true), 15)
-
-
-func test_case_08_long_range_and_adjacent_both_apply():
-	# 10 * 3 * 0.5 * 0.5 = 7.5 -> round half away from zero = 8
-	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
-	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, 9, true, _rules), 0.25, 0.0001)
-	assert_eq(_amount(bowmen, _enemy(), 9, true), 8)
+	assert_eq(_amount(bowmen, _enemy(), true), 15)
 
 
 func test_case_09_crit_is_one_and_a_half():
 	# 10 * 3 * 1.5 = 45
-	var result := Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), 1, false, 1.0, _rng(), _crit_rules)
+	var result := Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), false, 1.0, _rng(), _crit_rules)
 	assert_true(result.crit)
 	assert_true(result.hit, "stacks have no miss roll")
 	assert_eq(result.amount, 45)
@@ -152,43 +145,47 @@ func test_case_09_crit_is_one_and_a_half():
 func test_case_10_percent_mods_multiply():
 	var swordsmen := _stack(_type(&"swordsman"), 10)
 	# Battle Hymn +20%: 30 * 1.2 = 36
-	assert_eq(_amount(swordsmen, _enemy(), 1, false, 1.2), 36)
+	assert_eq(_amount(swordsmen, _enemy(), false, 1.2), 36)
 	# Hymn on the attacker and Dread on it: 30 * 1.2 * 0.8 = 28.8 -> 29
-	assert_eq(_amount(swordsmen, _enemy(), 1, false, 1.2 * 0.8), 29)
+	assert_eq(_amount(swordsmen, _enemy(), false, 1.2 * 0.8), 29)
 
 
-func test_case_11_resistance_and_weakness():
-	var mages_type := _type(&"battle_mage", 5, 5, 3)
-	mages_type.damage_type = Ids.DAMAGE_FIRE
+func test_case_11_physical_type_and_element():
+	# 10 * 3 = 30 blunt, and the element adds 25% of it; each part meets its own weakness or resistance.
+	var mages_type := _type(&"battle_mage")
+	mages_type.damage_type = Ids.DAMAGE_BLUNT
+	mages_type.element = Ids.DAMAGE_FIRE
 	var mages := _stack(mages_type, 10)
-	var resists := _enemy()
-	resists.type.resistances = {Ids.DAMAGE_FIRE: 0.5}
-	var weak := _enemy()
-	weak.type = _type(&"mummy")
-	weak.type.resistances = {Ids.DAMAGE_FIRE: 1.5, Ids.DAMAGE_PHYSICAL: 0.5}
-	assert_eq(_amount(mages, resists), 15, "10 * 3 * 0.5")
-	assert_eq(_amount(mages, weak), 45, "10 * 3 * 1.5; the physical resistance does not count for fire")
+	assert_eq(_amount(mages, _enemy()), 38, "30 + 7.5")
+	var target := _enemy()
+	target.type.resistances = {Ids.DAMAGE_FIRE: -50, Ids.DAMAGE_BLUNT: 50, Ids.DAMAGE_SLASH: -50}
+	assert_eq(_amount(mages, target), 26, "30 * 0.5 + 7.5 * 1.5 = 26.25; the slash weakness does not count")
+	assert_eq(_amount(_stack(_type(&"swordsman"), 10), target), 45, "30 * 1.5, no element")
+	target.type.resistances = {Ids.DAMAGE_FIRE: 20, Ids.DAMAGE_BLUNT: 100}
+	assert_eq(_amount(mages, target), 6, "immune to blunt: only 7.5 * 0.8 of fire")
+	target.type.resistances = {Ids.DAMAGE_FIRE: 100, Ids.DAMAGE_BLUNT: 120}
+	assert_eq(_amount(mages, target), 0, "immune to both: nothing, not even the smallest hit")
 
 
 func test_case_12_never_below_one():
-	# 1 * 1 * 0.3 = 0.3 -> round 0 -> at least 1
-	var lone := _stack(_type(&"peasant", 0, 5, 1), 1)
-	assert_eq(_amount(lone, _enemy(50, 20)), 1)
+	# 1 * 1 * 0.75 * 0.4 = 0.3 -> round 0 -> at least 1
+	var lone := _stack(_type(&"peasant", 0, 0, 1), 1)
+	assert_eq(_amount(lone, _enemy(50, 60)), 1)
 
 
 func test_case_13_everything_together():
-	# 20 bowmen, roll 2, ATK 9 vs DEF 3 -> mod 1.3, target weak 1.5, beyond range 0.5, +20%, crit 1.5:
+	# 20 bowmen, roll 2, ATK 11 -> mod 1.3, target weak 1.5, enemy next to them 0.5, +20%, crit 1.5:
 	# 20 * 2 * 1.3 * 1.5 * 0.5 * 1.2 * 1.5 = 70.2 -> 70
 	var bowman_type := _ranged_type(&"bowman", 8, 10, 2)
-	bowman_type.atk = 9
-	var target := _enemy(50, 3)
-	target.type.resistances = {Ids.DAMAGE_PHYSICAL: 1.5}
-	var result := Damage.roll_stack_attack(_stack(bowman_type, 20), target, 10, false, 1.2, _rng(), _crit_rules)
+	bowman_type.atk = 11
+	var target := _enemy(50)
+	target.type.resistances = {Ids.DAMAGE_SLASH: -50}
+	var result := Damage.roll_stack_attack(_stack(bowman_type, 20), target, true, 1.2, _rng(), _crit_rules)
 	assert_eq(result.amount, 70)
 
 
 func test_case_14_stat_modifiers_count():
-	# Battle Cry +4 ATK on a 5 ATK stack vs DEF 5: mod 1.2; 10 * 3 * 1.2 = 36
+	# Battle Cry +4 ATK on a 5 ATK stack: mod 1.2; 10 * 3 * 1.2 = 36
 	var swordsmen := _stack(_type(&"swordsman"), 10)
 	swordsmen.set_modifier(&"battle_cry", Ids.STAT_ATK, 4)
 	assert_eq(_amount(swordsmen, _enemy()), 36)
@@ -204,7 +201,7 @@ func test_case_15_seeded_damage_range_replays_exactly():
 	var roll := replay.roll(2, 4)
 	var crit := replay.chance(rules.crit_chance)
 	var expected := roundi(7 * roll * (rules.crit_multiplier if crit else 1.0))
-	var result := Damage.roll_stack_attack(_stack(t, 7), _enemy(), 1, false, 1.0, _rng(), rules)
+	var result := Damage.roll_stack_attack(_stack(t, 7), _enemy(), false, 1.0, _rng(), rules)
 	assert_eq(result.amount, expected)
 	assert_eq(result.crit, crit)
 	assert_between(result.amount, 14, 42)
@@ -212,7 +209,7 @@ func test_case_15_seeded_damage_range_replays_exactly():
 
 func test_rolls_use_exactly_two_numbers():
 	var rng := _rng()
-	Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), 1, false, 1.0, rng, _rules)
+	Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), false, 1.0, rng, _rules)
 	var replay := _rng()
 	replay.roll(3, 3)
 	replay.chance(0.0)
@@ -223,10 +220,10 @@ func test_expected_damage_uses_the_middle_roll_and_no_crit():
 	var t := _type(&"skirmisher")
 	t.dmg_min = 2
 	t.dmg_max = 4
-	# 10 * 3 (middle of 2-4) * 1.0 = 30; a shot beyond range would halve it, but this is melee.
-	assert_almost_eq(Damage.expected_stack_damage(_stack(t, 10), _enemy(), 1, false, 1.0, _crit_rules), 30.0, 0.0001)
+	# 10 * 3 (middle of 2-4) * 1.0 = 30; an enemy next to a shooter halves it.
+	assert_almost_eq(Damage.expected_stack_damage(_stack(t, 10), _enemy(), false, 1.0, _crit_rules), 30.0, 0.0001)
 	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
-	assert_almost_eq(Damage.expected_stack_damage(bowmen, _enemy(), 7, false, 1.0, _rules), 15.0, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(bowmen, _enemy(), true, 1.0, _rules), 15.0, 0.0001)
 
 
 func test_bad_input_is_refused_without_rolls():
@@ -234,9 +231,9 @@ func test_bad_input_is_refused_without_rolls():
 	var before := rng.get_state()
 	var dead := _enemy(1)
 	dead.take_damage(100)
-	assert_eq(Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), dead, 1, false, 1.0, rng, _rules).amount, 0)
+	assert_eq(Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), dead, false, 1.0, rng, _rules).amount, 0)
 	assert_push_error("target stack is dead")
-	assert_eq(Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), 1, false, -1.0, rng, _rules).amount, 0)
+	assert_eq(Damage.roll_stack_attack(_stack(_type(&"swordsman"), 10), _enemy(), false, -1.0, rng, _rules).amount, 0)
 	assert_push_error("pct_mods must not be negative")
 	assert_eq(rng.get_state(), before)
 
@@ -343,15 +340,15 @@ func test_each_shot_spends_one_until_none_left_then_melee():
 	var goblins := _enemy(500)
 	for i in 3:
 		assert_true(bowmen.can_shoot())
-		assert_true(Damage.can_attack_at(bowmen, 12))
-		var shot := Damage.resolve_stack_attack(bowmen, goblins, 12, false, 1.0, 1.0, _rng(), _rules)
+		assert_true(Damage.can_attack_at(bowmen, 6))
+		var shot := Damage.resolve_stack_attack(bowmen, goblins, 6, false, 1.0, 1.0, _rng(), _rules)
 		assert_true(shot.was_shot)
-		assert_eq(shot.attack.amount, 15, "beyond RNG: 10 * 3 * 0.5")
+		assert_eq(shot.attack.amount, 30)
 		assert_eq(bowmen.shots_left, 2 - i)
 	assert_false(bowmen.can_shoot(), "out of shots")
-	assert_false(Damage.can_attack_at(bowmen, 12))
+	assert_false(Damage.can_attack_at(bowmen, 2))
 	assert_true(Damage.can_attack_at(bowmen, 1))
-	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, 12, true, _rules), 1.0, 0.0001,
+	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, true, _rules), 1.0, 0.0001,
 		"melee has no ranged multiplier")
 
 
@@ -363,7 +360,7 @@ func test_out_of_shots_ranged_attack_is_refused():
 	var rng := _rng()
 	var state_before := rng.get_state()
 	var refused := Damage.resolve_stack_attack(bowmen, goblins, 4, false, 1.0, 1.0, rng, _rules)
-	assert_push_error("a melee attack needs distance 1")
+	assert_push_error("the target is 4 tiles away, out of range (1)")
 	assert_false(refused.valid)
 	assert_eq(goblins.get_total_hp(), hp_before)
 	assert_eq(rng.get_state(), state_before, "a refused attack uses no rolls")
@@ -388,7 +385,7 @@ func test_melee_stack_cannot_attack_from_afar():
 	assert_false(swordsmen.can_shoot())
 	assert_false(Damage.can_attack_at(swordsmen, 2))
 	var outcome := Damage.resolve_stack_attack(swordsmen, _enemy(), 2, false, 1.0, 1.0, _rng(), _rules)
-	assert_push_error("a melee attack needs distance 1")
+	assert_push_error("the target is 2 tiles away, out of range (1)")
 	assert_false(outcome.valid)
 
 
@@ -410,7 +407,7 @@ func test_ten_thousand_attacks_stay_in_range_and_crit_at_the_rules_rate():
 	var crits := 0
 	var bad := []
 	for i in 10000:
-		var result := Damage.roll_stack_attack(attacker, target, 1, false, 1.0, rng, rules)
+		var result := Damage.roll_stack_attack(attacker, target, false, 1.0, rng, rules)
 		var low := 30 if result.crit else 20
 		if result.amount < low or result.amount > low * 2:
 			bad.append([i, result.amount])

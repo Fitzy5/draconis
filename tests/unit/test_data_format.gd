@@ -55,13 +55,13 @@ func test_rules_reject_inverted_ranges_and_bad_terrain():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
 	rules.stack_mod_min = 1.2
 	rules.stack_mod_max = 0.8
-	rules.loot_cards_min = 3
-	rules.loot_cards_max = 1
+	rules.reward_kind_weights = {1: {&"card": 1}, 2: {&"gold": 1}, 3: {&"gear": 1}} as Dictionary[int, Dictionary]
 	rules.crit_chance = 1.5
 	rules.move_costs = {&"lava": 1.0, Ids.TERRAIN_GRASS: 0.0}
 	var text := _joined(rules.validate())
 	assert_string_contains(text, "stack_mod_min")
-	assert_string_contains(text, "loot_cards_min")
+	assert_string_contains(text, "reward_kind_weights: tier 2 has a bad entry 'gold'")
+	assert_string_contains(text, "reward_kind_weights: tier 2 needs a weight above 0")
 	assert_string_contains(text, "crit_chance must be between 0 and 1")
 	assert_string_contains(text, "unknown terrain 'lava'")
 	assert_string_contains(text, "grass must cost above 0")
@@ -76,7 +76,7 @@ func test_rules_reject_bad_starter_army_champions_and_cards():
 	var text := _joined(rules.validate())
 	assert_string_contains(text, "starter_army must have 1 to army_max_stacks (7) stacks (got 0)")
 	assert_string_contains(text, "starter_champions is empty")
-	assert_string_contains(text, "starter_cards must list starter_card_count (10) cards (got 9)")
+	assert_string_contains(text, "starter_cards must list starter_card_count (20) cards (got 9)")
 	rules.starter_army = {&"wolf": 0} as Dictionary[StringName, int]
 	rules.starter_champions = [&"knight", &"knight"] as Array[StringName]
 	text = _joined(rules.validate())
@@ -95,13 +95,13 @@ func test_fixture_unit_loads_with_its_fields():
 	assert_not_null(archer)
 	assert_eq(archer.display_name, "Fixture Archer")
 	assert_eq(archer.kind, Ids.UNIT_KIND_CHAMPION)
-	assert_eq([archer.hp, archer.atk, archer.def, archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
-		[40, 12, 10, 6, 9, 11, 4, 2])
+	assert_eq([archer.hp, archer.atk, archer.get_resistance(Ids.DAMAGE_SLASH), archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
+		[40, 12, 20, 6, 9, 11, 4, 2])
 	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
 	assert_eq(archer.shots, 12)
-	assert_eq(archer.damage_type, Ids.DAMAGE_ICE)
-	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_LIGHTNING), 1.5, 0.0001, "listed weakness")
-	assert_almost_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 1.0, 0.0001, "unlisted type is neutral")
+	assert_eq([archer.damage_type, archer.element], [Ids.DAMAGE_PIERCING, Ids.DAMAGE_COLD])
+	assert_eq(archer.get_resistance(Ids.DAMAGE_ENERGY), -50, "listed weakness")
+	assert_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 0, "unlisted type is neutral")
 	assert_eq(archer.get_ability(&"fixture_war_chant").amount, 2)
 
 
@@ -128,7 +128,7 @@ func test_each_starter_effect_shape_is_valid():
 	# The six starter effects from ROADMAP section 2, written in this format.
 	var atk_up := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY)
 	var def_down := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY)
-	def_down.stat = Ids.STAT_DEF
+	def_down.stat = Ids.STAT_RESIST
 	def_down.amount = -2
 	var heal := _valid_card(Ids.EFFECT_HEAL, Ids.TARGET_ALLY)
 	var fire := _valid_card(Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY)
@@ -148,11 +148,11 @@ func test_card_validation_catches_each_problem():
 	var bad_modify := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY)
 	bad_modify.stat = &"luck"
 	bad_modify.amount = 0
-	bad_modify.duration_turns = 0
+	bad_modify.duration_turns = -1
 	var text := _joined(bad_modify.validate())
 	assert_string_contains(text, "modify_stat needs stat")
 	assert_string_contains(text, "modify_stat needs a non-zero amount")
-	assert_string_contains(text, "modify_stat needs duration_turns")
+	assert_string_contains(text, "duration_turns must not be negative")
 
 	var bad_damage := _valid_card(Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY)
 	bad_damage.damage_type = &""
@@ -259,7 +259,8 @@ func test_combat_action_constructors():
 	assert_false(move.ends_turn(), "moving leaves the action still to take")
 	var attack := CombatAction.attack(3, 7)
 	assert_eq(attack.target_id, 7)
-	assert_true(attack.ends_turn())
+	assert_false(attack.ends_turn(), "BattleState ends it when nothing is left to do")
+	assert_true(CombatAction.end_turn(3).ends_turn())
 	assert_true(CombatAction.defend(3).ends_turn())
 	assert_true(CombatAction.wait(3).ends_turn())
 

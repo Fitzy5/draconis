@@ -502,7 +502,7 @@ killed, and has far more HP than any other unit.
 | Player | Party of up to 6 heroes | One commander hero on the grid (killable, much more HP than any unit), plus an army of up to **7 stacks** [PROPOSAL] |
 | Heroes | The 6 party heroes | The 6 heroes become **champions**: strong single units, deployable like a stack, each with its own equipped cards that the commander cannot use (4b.4.13) |
 | Units | One unit per hero/enemy | Stacks: a unit type and a count. The top creature can be wounded |
-| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. A new hand every commander turn, one card played per turn, hand of 2 that grows with levels (see 4b.4.4). Energy from the commander's Knowledge |
+| Cards | Party deck, 5 cards and 3 energy per round | Commander's deck, played only on the **commander's own turns** on the timeline. A new hand every commander turn, one card played per turn, hand of 5 (see 4b.4.4). Energy from the commander's Knowledge |
 | Turn order | d20 + SPD each round | Initiative timeline: fast units act more often; cards can move units on it |
 | Grid | Overworld 10x8, dungeon 6x5, 1 tile per unit | About 2.5x the area: overworld **16x13**, dungeon **10x8**; units take 1x1, 2x2 or 3x3 tiles |
 | Battle start | Everyone fights | Deployment: choose which stacks and champions fight (up to 5 on the overworld, 3 in dungeons; a champion takes one slot) and place them [PROPOSAL]. The commander always fights |
@@ -540,7 +540,7 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 | ATK / DEF | Attack and defense skill (compared against each other) |
 | DMG_MIN / DMG_MAX | Damage of one creature's attack |
 | INI | Initiative: how often it acts on the timeline |
-| MOV | Tiles per turn |
+| MOV | Tiles per move (one action, 4b.4.3) |
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
 | SHOTS | Ranged attacks per battle |
 | SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
@@ -580,6 +580,18 @@ first turn at = random in [0, interval]        (the opening roll is kept as a ra
 after a turn  : next_at += interval
 wait          : next_at += interval / 2        (act again later, not skip)
 ```
+
+**Actions of a turn** (camilo, 2026-12-24; counts and details [PLACEHOLDER], `actions_per_turn` in the rules file):
+
+- A creature stack has **1 action**; hero units (champions and the commander) have **2**, on either side.
+- Moving, shooting, an ability and a card cost 1 action each. **A melee attack on an enemy in reach is free.** So melee
+  units can walk and strike, or strike and walk; a stack of shooters moves or shoots.
+- Any order. Move, attack, ability and card at most once a turn each, so nobody walks or strikes twice.
+- Defend costs an action and ends the turn. Wait needs an action left and puts the rest of the turn off: what was already
+  done still counts. A player can also end the turn early. It ends by itself when nothing is left to do.
+- **Melee reaches the 8 tiles around a unit**, corners too, also for bigger units, retaliation, sweeps and "an enemy is
+  adjacent to the shooter". Walking still goes in 4 directions, and shooting range is counted as before.
+
 - The unit with the lowest `next_at` acts. Ties: higher INI, then the player's side, then lower id.
 - Changing INI mid-battle rescales the time still to wait: `remaining = remaining * old_INI / new_INI`.
   So a Haste card visibly moves a unit forward on the bar at once.
@@ -597,22 +609,22 @@ could be played in a turn.
 - The commander is just another unit on the timeline (camilo, 2026-12-18): commander cards are played **only on the
   commander's own turn**, which comes from its INI like any unit's.
 - **Every commander turn starts with a new hand, and one card of it may be played** (camilo, 2026-12-24). What is left is
-  discarded when the turn ends. On that turn the commander may also move, and then attack, defend or wait (playing a card
-  does not end the turn). So more commander turns (Haste) mean more spells.
-- **Hand size: 2 at level 1** (camilo, 2026-12-24), and 1 more on levels 2, 4, 6, ... [PLACEHOLDER]:
-  `2 + floor(level / 2)`.
+  discarded when the turn ends. The card costs one of the commander's 2 actions (4b.4.3), so it may also move, and a melee
+  attack is free. So more commander turns (Haste) mean more spells.
+- **Hand size: 5** at every level (camilo, 2026-12-24, 4f).
 - Waiting only puts the turn off: the commander keeps its hand, and a card already played still counts [PLACEHOLDER].
 - A draw card makes the commander's **next** hand bigger by its number [PLACEHOLDER]: with one card a turn, cards drawn
   into the current hand could not be played.
-- Energy is full at the start of every commander turn: `3 + floor(Knowledge / 2)`. No card costs more than 3, so with one
-  card a turn energy does not limit anything now [open question 20].
+- **Energy builds up** (camilo, 2026-12-24): a battle starts with `floor(Knowledge / 2)`, each commander turn adds 2, up to
+  `5 + floor(Knowledge / 2)`, and what is not spent stays [PLACEHOLDER]. So the first turn has 3 and the most is 6 at
+  Knowledge 2. Cards cost 1 to 5 by how strong they are, so a strong one has to be saved up for. Waiting adds nothing.
 - Champions play their own slotted cards on their own turns (4b.4.13).
 - A **cycle** now only counts for champion cards: it ends when every living player stack and champion on the grid has
   taken at least one turn since the last cycle ended, or after 250 time units [PROPOSAL].
 
 #### 4b.4.5 The commander on the grid
 
-- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: move, play one card (4b.4.4), then a weak attack, defend or wait.
+- One unit, SIZE 2 (mounted) [PROPOSAL], its own turn on the timeline like any unit: 2 actions (4b.4.3) to move, play one card (4b.4.4) or defend, and a weak free melee attack.
 - Stats: HP 250 (+20 per level; more than any single creature, a Dragon has 220), ATK 4, DEF 4, DMG 4 to 8, INI 9, MOV 5, plus **Spell Power (SP)** and **Knowledge (KN)**,
   both starting at 2.
 - The commander can be attacked and killed (camilo, 2026-12-18). If the commander goes down, no more commander cards this battle, but the stacks and champions fight on (confirmed by camilo). After a victory the commander is back at 1 HP.
@@ -623,7 +635,7 @@ could be played in a turn.
 
 | Effect | Example | Formula |
 |---|---|---|
-| modify_stat (kept) | +4 ATK to a stack, 3 turns | flat |
+| modify_stat (changed by camilo, 2026-12-24) | +40% ATK to a stack, 3 turns | `is_percent`: (base stat + gear) x (1 + X / 100). A raise and a lowering multiply each other; a second raise of the same stat replaces the first. Flat (+X) only for switched-off cards |
 | damage_pct (new) | All allies +20% damage, 2 turns | `pct_mods` in 4b.4.2 |
 | modify_initiative (new) | +4 INI to a stack, 3 turns | rescales wait (4b.4.3) |
 | act_now / delay (new) | Ally acts next / enemy pushed back | 4b.4.3 |
@@ -634,9 +646,11 @@ could be played in a turn.
 
 #### 4b.4.7 Unit abilities (lesser versions of hero spells)
 
-- An ability is the stack's action for its turn, as now, with **uses per battle** (usually 1 or 2).
+- An ability costs one action (4b.4.3), with **uses per battle** (usually 1 or 2).
 - Strength scales with the stack: `amount = per_creature * count`, capped at the matching card's value with SP 5.
   Example: 10 Battle Mages cast Ember for `2 * 10 = 20` fire damage.
+- Shield Wall is a percentage too: the Knight's gives all allies +40% DEF, the Swordsmen's 4% per creature up to 40%
+  [PLACEHOLDER].
 - Enemy AI uses abilities too.
 
 #### 4b.4.8 Power rating (for auto combat, overworld threat labels and XP)
@@ -644,22 +658,25 @@ could be played in a turn.
 ```
 offense         = avg(DMG) * (1 + 0.05 * ATK) * (INI / 10) * ranged_f * trait_f
 defense         = HP * (1 + 0.05 * DEF)
-creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities))
+creature_power  = round(10 * sqrt(offense * defense) * (1 + 0.1 * number_of_abilities) * power_factor)
 stack_power     = creature_power * total_HP / HP          (wounded stacks count less)
-hero_bonus      = 0.03 * (SP + KN) + 0.02 * level + 0.05 * (average card tier - 1)
-army_power      = (sum(stack_power) + sum(champion_power)) * (1 + hero_bonus) + commander unit power
+hero_bonus      = 0.02 * (SP + KN) + 0.12 * learned abilities + 0.5 * (average card tier - 1)
+combine(p...)   = (p1^1.15 + p2^1.15 + ...)^(1 / 1.15)    (one big stack beats the same power in many small ones)
+army_power      = combine(stack_power, champion_power) * (1 + hero_bonus) + commander unit power
+group_power     = combine(stack_power)                    (an enemy group)
 ```
-`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. Worked examples with the roster below:
-Swordsman about 70, Bowman about 61, Cave Bear about 262, Hydra about 845, Dragon about 2,240.
-So roughly 32 Swordsmen = 1 Dragon.
+`ranged_f` = 1.4 if ranged, `trait_f` = 1.2 flying, 1.3 multi_strike, 1.2 split. `power_factor` is per unit (`data/units/`):
+what it proved to be worth in simulated battles beyond its stats. The numbers are fitted to about 24,000 of them; fit them again
+after a change of the battle rules (docs/balance.md, "The strength rating, fitted again"). Examples: Swordsman 65, Bowman 76, Cave Bear 262,
+Hydra 1,479, Dragon 3,357.
 
-Overworld threat label from `enemy_power / player_power`: under 0.5 Weak, under 0.9 Even-ish, under 1.3 Strong, else Deadly.
+Overworld threat label from `enemy_power / player_power`: under 0.6 Weak, under 0.95 Even-ish, under 1.25 Strong, else Deadly.
 
 #### 4b.4.9 Auto combat
 
 ```
 r       = player_power / enemy_power
-p_win   = r^2 / (r^2 + 1)        (equal = 50%, double = 80%, triple = 90%)
+p_win   = r^8 / (r^8 + 1)        (equal = 50%, a tenth stronger = 68%, a quarter = 86%, half = 96%)
 winner  = roll Rng.chance(p_win)
 winner loses   clamp(0.5 * (loser_power / winner_power)^1.5, 0.02, 0.9) of its total HP,
                spread over its stacks in proportion to their power, whole creatures removed;
@@ -676,14 +693,15 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Paths: any-angle search (straight lines in any direction) on a nav grid 2 cells per unit, then smoothed. Objects
   are circles (radius 0.6) the path goes around, except the one clicked.
 - Enemy groups have a 1.5 unit zone: a path that enters it stops there and starts the battle.
-- `daily stamina = 20 base + 10 horse + 2 * clamp(slowest stack MOV - 4, -2, 2)`; slow heavy armies march less.
+- `daily stamina = 15 + 3 * (the commander's Speed - 5)`, with gear and passives; the army does not slow it. Speed is the
+  stat called MOV in this file and `mov` in the data: tiles per move in battle.
 - End Day: each creature stack eats 1 food per day [PROPOSAL]; running out costs nothing (4c.5.3).
 
 #### 4b.4.11 Levels
 
 - XP from a victory = total power of the enemy creatures killed / 10 (no separate XP numbers to maintain).
 - XP to reach the next level from level L = `100 * L * (L + 1) / 2` (100, 300, 600, 1000, ...).
-- Each level: +10 commander HP, +1 SP on odd levels, +1 KN and +1 card in hand (4b.4.4) on even levels, and **pick 1 of 3 cards** offered.
+- Each level: +10 commander HP, +1 SP on odd levels, +1 KN on even levels, and **pick 1 of 3 cards** offered.
 - Offer: 3 different cards from the pool with `tier <= 1 + floor(level / 3)`, weighted common 60 / uncommon 30 /
   rare 10, rolled with the game Rng. The pending choice is saved, so quitting cannot reroll it.
 
@@ -699,11 +717,13 @@ The odds are shown before the player confirms. Available at the deployment scree
 - Knight, Archer, Mage, Cleric, Rogue and Shaman are **champions**: one unit each (count is always 1, never merged
   or recruited), SIZE 1, much stronger than one creature but weaker than the commander. They keep their current
   abilities (Shield Wall, Volley, Prayer, Call Lightning) as innate abilities.
-- The game starts with all 6 [PROPOSAL]. Champions are kept apart from the 7 army stacks; deploying one uses one of
+- **The game starts with one: the Cleric**, with empty slots (4f) (camilo, 2026-12-24: one hero besides the
+  player). The other five stay in the data for later encounters to give out. Champions are kept apart from the 7 army stacks; deploying one uses one of
   the deployment slots (5 overworld, 3 dungeon).
 - **Champion cards**: each champion has **2 card slots** [PROPOSAL]. Cards are moved from the collection into a slot on
   the army screen; a card in a champion slot is **not** in the commander's deck. On its turn a champion may play one of
-  its cards as its action instead of attacking (no energy). Each slotted card can be used once per cycle (4b.4.4) [PROPOSAL].
+  its cards for one of its 2 actions (no energy), one card a turn. A slotted card that costs N is back after N cycles
+  (4b.4.4) [PLACEHOLDER], so a strong spell is not free every cycle.
   The champion's own MAG replaces SP in the card formula.
 - A champion at 0 HP is down for the rest of the battle. Champions never die for good: a fallen champion is out for that
   battle only and comes back afterwards (camilo, 2026-12-18), with 1 HP [PROPOSAL]; it heals by resting a day at the base.
@@ -739,20 +759,33 @@ Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, siz
 `split`: the first time a stack is hit and survives it becomes two, each with 66% of its creatures (camilo). Bears, Hydras and Dragons can
 also appear as enemies. Huge (size 3) units cannot be deployed in dungeons [PROPOSAL] (they do not fit the crypt).
 
-Starter army [PROPOSAL]: 30 Swordsmen, 20 Bowmen, 10 Acolytes, plus the 6 champions. Starter deck: the 10 current starter cards, adapted.
+Starter army (camilo, 2026-12-24: one hero, one melee and one ranged unit): the Cleric (4b.4.13), 10 Swordsmen
+and 6 Bowmen [PLACEHOLDER counts]. Acolytes are recruited at the base. The starting spells are in 4f.
 
 #### Card pool
 
+A new game starts with the four basic spells of 4f. All 28 cards below are found by random chance (camilo, 2026-12-24).
+Heals and spells that raise or lower attack and defense, by a percentage of the unit's stat [PLACEHOLDER numbers]:
+
+| Effect | Weak (tier 1, common) | Strong (tier 2, uncommon) | Whole side (tier 3, rare) |
+|---|---|---|---|
+| Heal | Mend, cost 1: 15 + 5 x SP | Greater Mend, cost 3: 40 + 15 x SP | Healing Rain, cost 5: 20 + 8 x SP each |
+| Raise ATK | Battle Cry, cost 1: +40%. Overworld only | War Fury, cost 3: +100% | War Song, cost 4: +80% |
+| Raise DEF | Iron Hide, cost 1: +40% | Stone Skin, cost 3: +100% | Shield Chant, cost 5: +80% |
+| Lower ATK | Weaken, cost 1: -40% | Cripple, cost 3: -75% | Terror, cost 4: -50% |
+| Lower DEF | Sunder, cost 1: -40% | Shatter, cost 2: -75% | Ruin, cost 3: -60% |
+
+One-unit spells last 3 turns of the unit, whole-side ones 2. Costs come from an estimate of the HP each spell saves or takes
+against typical groups, about 25 HP per energy.
+
+The other 13 cards (`is_obtainable = false` in a card's file keeps it from being found; `Content.obtainable_cards()` lists
+what can be):
+
 | Card | Tier | Cost | Effect |
 |---|---|---|---|
-| Battle Cry (kept) | 1 | 1 | +4 ATK to a stack for 3 turns. Overworld only |
-| Iron Hide | 1 | 1 | +4 DEF to a stack for 3 turns |
-| Weaken | 1 | 1 | -4 ATK to an enemy stack for 3 turns |
-| Sunder (kept) | 1 | 1 | -4 DEF to an enemy stack for 3 turns |
 | Haste | 1 | 1 | +4 INI to a stack for 3 turns |
 | Slow | 1 | 1 | -4 INI to an enemy stack for 3 turns |
 | Fire Bolt (kept) | 1 | 2 | 10 + 4 x SP fire damage to an enemy stack |
-| Mend (kept) | 1 | 1 | Heal 15 + 5 x SP HP on a stack |
 | Quick Draw (kept) | 1 | 1 | The next hand has 2 more cards |
 | Rally (kept) | 1 | 2 | +1 MOV to all allies for 2 turns. Overworld only |
 | Battle Hymn | 2 | 2 | All allies +20% damage for 2 turns |
@@ -960,11 +993,11 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 13 | Morale/luck as a system, or only as card themes? | Card themes only |
 | 14 | Is it fine that old saves stop loading? | Yes |
 | 15 | Map size: with a horse the party moves ~30 units a day on a 40x40 map. Make the map bigger? | Keep 40x40, numbers in data |
-| 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each |
+| 16 | Do champions count against deployment slots, or deploy on top of them? | One slot each. **Changed (camilo, 2026-12-24):** heroes have their own few places from M22-T3 on (4d.6) |
 | 17 | Can a champion die for good, or always come back after a battle? | **Answered:** killed for that battle only, always comes back |
-| 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots, each card once per cycle |
+| 18 | How many card slots per champion, and how often can a champion reuse a card? | 2 slots; a card that costs N is back after N cycles |
 | 19 | Do champions level up too? | No, only the commander, in this phase |
-| 20 | With one spell per turn every card is affordable (costs are 1 to 3, energy at least 3). Drop energy, or make it carry over or refill slowly so dear cards need saving up? | Kept as it is: full every turn, limits nothing |
+| 20 | With one spell per turn every card is affordable (costs are 1 to 3, energy at least 3). Drop energy, or make it carry over or refill slowly so dear cards need saving up? | **Answered (2026-12-24):** costs follow how strong a spell is, and energy builds up over turns (4b.4.4) |
 
 ---
 
@@ -973,6 +1006,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 > Asked for by camilo on 2026-12-23: a graphics overhaul, the missing gameplay, and an overworld that is a path from
 > the start to a final red castle, with encounters and a couple of dungeons on the way. Keep it simple.
 > This phase starts after M14, except M20-T1 and M20-T2 (UI), which can start now. Where it differs from sections 1 to 4b, **this section wins** from M15 onward.
+> Section 4d (M22) gives the road a story and replaces the chests, piles, food and the fights beside the road.
 > Graphics choices are Claude's to make (camilo). camilo answered the main gameplay questions (4c.6);
 > details marked **[PROPOSAL]** are defaults that camilo can change. All names and numbers are `[PLACEHOLDER]` and live in `data/`.
 
@@ -1004,8 +1038,11 @@ effects and one consistent UI style.
 
 ### 4c.3 Art direction
 
-**Style:** bright, chunky low-poly, flat colours, like a painted board game. One style everywhere matters more than
-detail.
+> **Replaced by the dark look of 4i** (camilo, 2026-12-25). The packs and the model for each unit below still hold.
+
+**Style:** dark, smeared and pixelated, over chunky low-poly models with few, large parts. Dark ground; what matters is pale or
+glows. The rules are in 4i, every colour is in `data/visuals/palette.tres`, and `docs/art_guide.md` says how camilo's own art goes
+in. One style everywhere matters more than detail.
 
 | Piece | Choice |
 |---|---|
@@ -1016,9 +1053,9 @@ detail.
 | Dragon | [Quaternius Animated Monsters](https://quaternius.itch.io/lowpoly-animated-monsters) (CC0, FBX): flying, attack, hit and death clips. No idle or walk, so it hovers with the flying clip |
 | Wolf, horse | [Quaternius Ultimate Animated Animals](https://quaternius.com/packs/ultimateanimatedanimals.html) (CC0, glTF, 12 animals; confirm both are in it when importing) |
 | Bear, griffin, hydra | An improved model built from simple parts in the same colours. Public domain only (camilo, 2026-12-23): no CC-BY models. Possible CC0 starting points are in the asset list named in M15-T2 |
-| Light | One warm sun with soft shadows, a sky, light fog that hides the map edge; dungeons are dark with warm torches |
+| Light | A low, cold sun with long shadows under a heavy sky, thick fog that hides the map edge, strong warm light around fires; dungeons are dark with bright pools around the torches (M27-T2) |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
-| UI | Floating panels with one Godot theme: dark, slightly see-through, rounded, thin gold border, one readable font, the M11-T7 portraits. Rules in 4c.8 |
+| UI | Floating panels with one Godot theme: dark pixel art without smear, hard square edges, gold as the one accent, a pixel font that is easy to read (M27-T6). How panels behave: 4c.8 |
 
 Model for each unit [PLACEHOLDER]; the stack unit is plain, its champion is 15% bigger with gold trim:
 
@@ -1058,8 +1095,7 @@ Asset rules: check the licence on the pack's own page before importing and recor
 - Size 120x40 tiles, same v2 map format. Mountains, water and cliffs form the edges, so there is no visible void.
 - **Guards** stand in passes narrower than their 1.5 unit zone, so the road cannot be crossed without fighting them.
 - **Pace:** troops come only from the home base, so walking home has to stay possible: the straight walk to the castle
-  takes 4 to 5 days on either route. A normal run with one route, its loot, both dungeons and one trip home takes 14
-  to 18. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
+  takes 8 to 10 days on either route (camilo halved the stamina). A normal run was 14 to 18 days before that. Stamina and terrain numbers are retuned in `data/rules/` to hit this.
 - **Difficulty** rises along the road. Guard army power against the player's expected power there: G1 0.5, G2 0.7, G3
   0.6, then the last stretch 0.75, 0.8, 0.85, 0.9, and 1.0 for the castle.
 - Troop losses carry over between the last stretch's fights. The player may walk back to the base to recruit, at the
@@ -1069,8 +1105,9 @@ Asset rules: check the licence on the pack's own page before importing and recor
 
 #### 4c.5.1 Dungeons, final battle and winning
 
-- The last fight of each dungeon is a **boss**. Beating it gives a tier 3 gear item and a rare card, and marks the
+- The last fight of each dungeon is a **boss**. Beating it gives a rare card (no gear since 2026-12-24, see 4d.5), and marks the
   dungeon cleared for good (today a second visit starts it fresh; a cleared one stays empty).
+- **Changed by 4j.4** (2026-12-25): the spell is in a treasure room, and solved puzzles are kept.
 - Dungeons are optional: their loot makes the end easier, but the castle needs no key.
 - Once the last guard (L4) is beaten, visiting the castle starts the final battle.
 - The final battle is a **normal battle** with the normal overworld rules, no walls or special siege rules (camilo,
@@ -1105,8 +1142,9 @@ Asset rules: check the licence on the pack's own page before importing and recor
 | Banner | Banner of Haste: army +1 INI | Banner of Iron: army +2 DEF | Banner of War: army +3 ATK |
 | Relic | Old Tome: +1 SP [PLACEHOLDER] | Fire Orb: +2 SP | Crown of Stars: +4 SP [PLACEHOLDER] |
 
-Old Tome was +1 KN and Crown of Stars +2 SP, +2 KN. Knowledge only raises energy, and with one spell per turn energy
-limits nothing (4b.4.4), so M17-T3 turned each point of KN into SP. The power rating counts both the same.
+Old Tome was +1 KN and Crown of Stars +2 SP, +2 KN. M17-T3 turned each point of KN into SP because energy limited nothing
+then. Since 2026-12-24 energy limits again (4b.4.4) and SP only helps heals while the damage spells are switched off, so
+these two items should get their Knowledge back when gear is next changed. The power rating counts both the same.
 
 ### 4c.6 Questions answered by camilo
 
@@ -1158,7 +1196,7 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
   - Acceptance: the map in 4c.4 loads and a new game starts on it. Tests check that the castle is reachable once the
     guards are gone; that no path reaches it past any living guard; that each last-stretch army is stronger than the
     one before; that both routes reach the second dungeon on their own; that every chest and dungeon is reachable;
-    that the straight walk costs 4 to 5 days of stamina on each route; and that every tile belongs to one of the 5
+    that the straight walk costs 8 to 10 days of stamina on each route; and that every tile belongs to one of the 5
     regions.
   - Model: **Opus 5.6 / high**. Deps: M15-T1.
 - **M16-T2: Terrain that looks like land**
@@ -1289,19 +1327,22 @@ draw calls in the busiest view, read from Godot's `Performance` monitor and writ
 
 #### M19: Finish
 
+M19 comes after M22 (4d), which changes the map, the rewards and the starting army.
+
 - **M19-T1: Balance the whole road**
   - Files: `tools/simulate_run.gd`, `data/maps/overworld_02.json`, `data/rules/default_rules.tres`, `docs/balance.md`
   - Acceptance: a headless simulated player walks the road, takes a random route, walks home to recruit when its army
-    is weak, levels up, equips gear and fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18
+    is weak, levels up, takes encounters,
+    equips the commander and the army, and fights with the real rules. Over 200 seeds it reaches the castle in 14 to 18
     days and wins the final battle in 40% to 70% of runs; neither route wins more than 15 points more often than the
     other, and runs that skip both dungeons still win sometimes, but less often. Results go in `docs/balance.md`; only
     numbers in `data/` change.
-  - Model: **Opus 5.6 / high**. Deps: M17-T4, M17-T5.
+  - Model: **Opus 5.6 / high**. Deps: M17-T4, M17-T5, M22-T9.
 - **M19-T2: Full playthrough test**
   - Acceptance: one seeded run through the real scenes: new game → guard 1 → dungeon 1 and its boss → forest route:
-    chest and gear → walk home and recruit → dungeon 2 and its boss → last stretch → save and load → final battle →
-    victory screen → main menu. The PR has a screenshot of each step.
-  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T4, M18-T8, M20-T6.
+    an encounter that brings a champion, an army item equipped → walk home and recruit →
+    dungeon 2 and its boss → last stretch → save and load → the battle for Veyra with a friendly faction → victory screen → main menu. The PR has a screenshot of each step.
+  - Model: **Opus 5.6 / high**. Deps: M19-T1, M16-T3, M18-T2, M18-T4, M18-T8, M20-T6, M22-T9.
 
 #### M20: UI overhaul (floating menus)
 
@@ -1549,6 +1590,808 @@ camilo can swap any of them.
 | Cards and menus | `cards/`, `ui/` |
 | Overworld and dungeons | `overworld/`, `dungeon/` |
 | Short jingles | `jingles/`: battle won, battle lost, level up, gear found, dungeon cleared |
+
+---
+
+## 4d. Phase 4: The story of act 1, encounters, passives and army equipment (M22)
+
+> Asked for by camilo on 2026-12-24. Where it differs from sections 1 to 4c, **this section wins**. M22 comes **before
+> M19** (balance and full playthrough). camilo left the details to Claude: details marked **[PROPOSAL]** are defaults
+> camilo can change, and all names, stories and numbers are `[PLACEHOLDER]` and live in `data/`.
+> **The story and all its game texts are in `/mnt/project-files/story/act-1.md`** (from camilo's draft in the same folder).
+> Planned elsewhere, not here: actions per turn with diagonal attacks, and the starting spells, their costs and multipliers.
+
+### 4d.1 What changes, in one paragraph
+
+The road gets a story (order changed by camilo on 2026-12-25). A rival house takes Veyra from the Draconis family in one night. Leo Draconis and
+his sister escape and hide, and he takes a job as a soldier in a private army, the Lantern Company. The player is Jan, one of its lesser leaders
+(camilo, 2026-12-25), and Leo serves in his squad. When the Company's leader sells Leo, the soldiers choose Jan as their captain. He frees three
+settlements whose people become friends, learns what the two houses did to each other, and retakes the city: the red castle of the old plan. Nothing lies around on the map any more: no gold, food or wood piles, no
+chests, no card pedestals. In their place stand **encounters**, small scenes with a few lines of story, such as wolves
+harassing a peasant. Winning one gives a random card, piece of equipment or permanent passive, and some bring a champion or
+a faction. The army's own equipment is bought at the base (4g).
+
+**The rule for every text (camilo):** Leo's real thoughts and goals stay hidden and ambiguous, from Jan too. Texts say what Leo does and says,
+never what he thinks or wants. Section 2 of the story file has the details. Its "for writers only" note never goes into the
+game, its data files or their comments.
+
+### 4d.2 Decisions this phase adds or changes
+
+| Topic | Before | Now |
+|---|---|---|
+| Story | none | Act 1, told in 16 short story moments and 15 encounters. A placeholder to play and balance with (camilo, 2026-12-25) |
+| Player | "Commander" | Jan, a sergeant and then captain of the Lantern Company (camilo). Leo Draconis travels with him in the story and has no unit |
+| Final battle | The red castle | The city of Veyra. Still a normal battle, but the friendly factions fight on the player's side (4d.3) |
+| Finds on the map | 20 resource piles, 7 gear chests, 2 card pedestals | None (camilo). 15 encounters instead |
+| Fights beside the road | 8 groups with no story | Replaced by the encounters. The 7 guards and 2 dungeons stay, as part of the story |
+| Rewards | Chests hold a fixed item; every win gives 1 to 2 random cards | Random: a card, equipment or a passive (camilo), by the tier of the fight (4d.5) |
+| Starting party | 30 Swordsmen, 20 Bowmen, 10 Acolytes and 6 champions | 10 Swordsmen, 6 Bowmen and the Cleric (camilo, 2026-12-24) |
+| Champions | All 6 from the start | 1 from the start (camilo): the Cleric, Odell. The other 5 are met in encounters [PROPOSAL] |
+| Deployment | Up to 5 units on the overworld and 3 in dungeons; a champion takes one of these places | Those places are for stacks only. Heroes (champions) have their own **hero places**: 1 at the start, growing to 3, at most 2 in dungeons (camilo asked for few, growing over the game; the numbers are [PROPOSAL]). The commander always fights and takes none |
+| Permanent passives | none | 12, found by chance or by beating tough fights (camilo), see 4d.6 |
+| Equipment | 4 slots on the commander | The same. Soldiers get paid upgrades at the base instead of items (camilo), see 4g |
+| Gold | Piles and wins | Wins and a daily income that needs victories to go on (camilo; limit in 4g). `battle_gold_fraction` 0.15 -> 0.20, and 400 gold at the start |
+| Food and wood | Piles; food is eaten, wood does nothing | Both removed from the game [PROPOSAL]: nothing gives them any more, and running out never cost anything |
+| Older saves | Version 2 | Version 3. Older saves show the "old save" message [PROPOSAL], as in 4b.7 #14 |
+
+**The armies, gold and prices in the game are the ones of M19-T1 (`docs/balance.md`);** the numbers in 4d and 4g are what it started from.
+
+**Gold check:** on one route the old map paid about 12,700 to 13,100 gold, 3,200 to 4,500 of it from piles. With the armies
+below and 0.20, the new one pays about 13,300 to 13,700, the starting gold included. The smaller armies of 2026-12-24 pay less than that; M19-T1 has the last word.
+
+### 4d.3 The map, region by region
+
+The 120x40 ground of M16-T1 stays: one road, a fork in the middle, passes that cannot be walked around. It already has the
+shape of the story, and its walking times and passes are tested. What changes is everything that stands on it.
+
+```
+ 1 GREEN FIELDS            2 OLD FOREST: the uncle, the Oakwardens        4 ASH MOUNTAINS          5 RED LANDS
+ [Company camp]          +-------------- G2 ---------------------+        the two roads meet        the way home
+   |                     |                                       |        again; the Deep Guild
+   +--- G1 --- Old Crypt + (the road splits: uncle or sister?)   +--- Ember Mine ------------ L1 - L2 - L3 - L4 [VEYRA]
+        ^                |                                       |                                          gate
+        Jan leads the    +-------------- G3 ---------------------+
+        Company          3 RIVER MARSH: the sister, the Reed Clans
+```
+
+| Region | What the story does there | Guards (power) | New to look at |
+|---|---|---|---|
+| Green Fields | Leo soldiers in Jan's squad under a false name; people remember a better Company. After G1 Captain Harl has sold Leo, and the Company chooses Jan | G1: 23 Skeletons, 15 Goblins, 7 Wolves (2,638) | The base is the Company's camp: tents, fire, lantern banners. A village, a chapel, farms |
+| Old Forest | The search for Bastian, Leo's uncle | G2, red banner patrol: 16 Swordsmen, 11 Bowmen, 4 Cave Bears (2,951) | The great oak, watch platforms of the Oakwardens |
+| River Marsh | The search for Iria, Leo's sister | G3, red banner patrol: 17 Swordsmen, 8 Storm Shamans, 14 Cultists (2,973) | Jetties, canoes, houses on stilts, the stone circle |
+| Ash Mountains | Cinder Row digs iron for House Corvane; Captain Harl can be caught | none | A mining village, refugees from Veyra on the road |
+| Red Lands | Occupied land: four battles up to the city gate | L1 outpost: 26 Swordsmen, 26 Bowmen (3,588). L2 griffin riders: 6 Griffins, 14 Skirmishers, 10 Storm Shamans (3,912). L3 the beasts of House Corvane: 2 Hydras, 20 Swordsmen, 10 Battle Mages (4,320). L4 the gate: 4 Griffins, 26 Swordsmen, 14 Battle Mages (4,712) | Burnt farms, red banners along the road |
+| Veyra | The city on its hill. L4 stands in the pass before it, which becomes the city gate | Castle Lord (Lord Corvane), Dragon, Hydra, 11 Swordsmen, 10 Battle Mages (6,774) | Walls, gate, houses and the castle, seen from region 4 |
+
+- **Uncle or sister:** the fork is a story choice. Whoever was not found is in the prison wagon in the Red Lands, so nobody is lost
+  for good and a run on one route still ends with 5 of the 6 champions.
+- **Guards** and encounters are weaker than before, because a game starts with a much smaller party (4d.2): about half as strong
+  in the Green Fields, two thirds in the forest and the marsh, little less in the Red Lands. M19-T1 tunes them.
+- **Landmarks** (village, jetties, burnt farms and so on) are map objects without a function: paths go around them, and
+  hovering shows their name and one line of text.
+- **Friendly factions [PROPOSAL]:** each faction helped on the road sends one stack to the battle for Veyra: Oakwardens 30 Bowmen,
+  Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen. The player places and leads them. They take no deployment slot, count
+  in the odds, and go home afterwards. Without any friend the battle can still be fought with the Company alone.
+- **Settlements:** Highbough (`great_oak`), Lowwater (`stone_circle`) and Cinder Row (`buried_miners`) stand under red banners
+  until that encounter is won, and under the Company's lantern afterwards.
+- **HUD goal:** "Earn your pay: follow the road east" until G1 falls, then "Take back Veyra" with the number of villages still held, then "The road to Veyra 2 / 4".
+- **Story moments** are shown once each: three for a new game (the night at the castle, the hiding, the job), two after G1, one on
+  entering each other region, L4 beaten, and Veyra taken (on the victory screen). The five big dungeons each tell a piece of what the houses
+  Draconis and Corvane did to each other: Old Crypt, hollow tower, sunken town, Ember Mine, burnt town.
+
+### 4d.4 Encounters
+
+How one plays:
+
+1. The scene is visible on the map: who needs help, the strongest enemy, and the threat-coloured flag of enemy groups.
+2. An encounter has no zone. Nothing happens until the player walks onto it, so it never blocks the road.
+3. A panel shows the title, the story, the enemies with their threat, and 1 to 3 stars for the reward. Buttons: **Step in** and
+   **Walk on**. "Walk on" leaves the encounter where it is, for later.
+4. Step in opens the normal deployment screen. Auto combat works too. Losing is game over, as in any fight.
+5. After the win a panel shows the closing text and the reward, with an **Equip** button for equipment. The scene leaves
+   the map.
+
+Places are fixed and reuse spots of today's piles, chests and groups, all already reachable; only the rewards are random
+[PROPOSAL]. The texts are in section 6 of the story file. Power uses the 4b.4.8 formula of 2026-12-24; for scale, a new
+game (4d.2) has about 2,250, and about 4,400 after the first recruits.
+
+| Id | Region, place | Stars | Enemies (power) | What it is | Brings |
+|---|---|---|---|---|---|
+| `wolves_at_the_farm` | Green Fields 14.6, 24.4 | 1 | 12 Wolves (1,080) | Wolves harass a peasant (camilo's example) | |
+| `goblin_toll` | Green Fields 19.4, 33.5 | 1 | 20 Goblins (960) | A toll on the lane, with a permit from the Company | |
+| `chapel_bell` | Green Fields 8.4, 11.6 | 2 | 20 Skeletons (1,120) | A thief in a bell tower, surrounded by the dead | Rogue (Pim) |
+| `meadow_bear` | Green Fields 14.5, 9.6 | 3 | 4 Cave Bears, 6 Wolves (1,588) | Bears the Company was paid to drive out | |
+| `uncles_stand` | Old Forest 41.4, 9.4 | 2 | 13 Swordsmen, 14 Bowmen (1,855) | Red banners have caught the uncle | Knight (Bastian) |
+| `great_oak` | Old Forest 50.4, 17.0 | 2 | 20 Cultists, 10 Skeletons (1,680) | Cultists want to burn the oldest tree | Archer (Wren), Oakwardens |
+| `griffin_nest` | Old Forest 44.6, 3.4 | 3 | 18 Skirmishers, 22 Bowmen (2,674) | Poachers at a griffin's nest | |
+| `sisters_ferry` | River Marsh 51.6, 22.5 | 2 | 16 Skirmishers, 13 Cultists (1,912) | Hired blades have caught the sister's ferry | Mage (Iria) |
+| `stone_circle` | River Marsh 55.5, 25.5 | 2 | 23 Cultists, 12 Skeletons (1,960) | A shaman alone between old stones | Shaman (Oru), Reed Clans |
+| `thing_in_the_reeds` | River Marsh 42.4, 36.4 | 3 | 2 Hydras, 24 Goblins (2,842) | Goblins feed a hydra family | |
+| `buried_miners` | Ash Mountains 74.5, 6.5 | 2 | 50 Goblins, 12 Storm Shamans (3,720) | Miners behind a rockslide | Deep Guild |
+| `old_captain` | Ash Mountains 84.6, 5.6 | 2 | 28 Swordsmen, 16 Battle Mages (3,900) | Captain Harl and the men who took red gold | |
+| `dragons_doorstep` | Ash Mountains 86.5, 34.4 | 3 | 2 Dragons, 15 Goblins (5,196) | Refugees camp before the wrong cave | |
+| `prison_wagon` | Red Lands 97.5, 21.5 | 2 | 30 Swordsmen, 30 Bowmen (4,140) | Prisoners on the way to Veyra | Knight or Mage, whoever is missing |
+| `deserters` | Red Lands 103.5, 18.5 | 3 | 2 Hydras, 40 Skeletons, 14 Battle Mages (5,456) | City guards who would not kneel | |
+
+- 15 encounters: 2 with one star, 8 with two, 5 with three (the **tough** ones). A run on one route meets 12.
+- A champion joins at full HP, on top of the random reward. An encounter lists its champions in order and the first one not
+  in the army joins; when all are there already, it gives only the reward and its own closing text.
+
+### 4d.5 Rewards [PROPOSAL]
+
+Every victory still gives gold and XP. The 1 to 2 random cards per win are replaced by one roll on this table, by the
+**reward tier** of the fight:
+
+| Tier | Card | Equipment | Passive | Equipment tier 1 / 2 / 3 | Fights |
+|---|---|---|---|---|---|
+| 1 | 45% | 45% | 10% | 80 / 20 / 0 | One-star encounters, guard G1 |
+| 2 | 35% | 45% | 20% | 25 / 60 / 15 | Two-star encounters, guards G2, G3, L1 to L4 |
+| 3, tough | 50% | 50% | always one, on top | 0 / 40 / 60 | Three-star encounters |
+
+- **Dungeons give spells (camilo, 2026-12-24)** and nothing else, so they have no tier: one rolled card per fight, and the boss its
+  fixed card. camilo will design the dungeons later, as bigger challenges with puzzles.
+- **Passives** from a tough fight come from the rare ones first, while any are left; the very first one is always War Band. By chance, only common ones are found.
+- **Equipment** is one of the commander's 12 items, without what the player owns. Army items are not found: soldiers'
+  equipment is paid for at the base (camilo, 2026-12-24). Crown of Stars and Dragon Lance are now normal finds [PROPOSAL]. Nothing left in a tier: the next lower one, then the higher ones.
+- Nothing left of the rolled kind: equipment instead of a passive, a card instead of equipment.
+- **Cards** are rolled by rarity (the level-up weights) from the cards that are in play at this stage of the game. Only
+  `Content.obtainable_cards()` count, so a basic spell (4f) never drops.
+- All rolls use the game's saved `Rng`. The castle gives no roll: it ends the game.
+
+### 4d.6 Permanent passives [PROPOSAL]
+
+A passive counts from the moment it is found, for the whole game. It cannot be taken off and needs no slot. "Heroes" are
+the commander and the champions; "army" is every stack and champion.
+
+| Passive | Kind | Effect |
+|---|---|---|
+| Veteran Drill | common | Army +1 ATK |
+| Thick Skin | common | Army +1 DEF |
+| Long March | common | +3 stamina a day |
+| Quick Learner | common | +15% XP |
+| Spoils of War | common | +15% gold from victories |
+| Field Medic | common | After a win each stack gets back 10% of the creatures it lost there, rounded down |
+| Healing Hands | common | Healing spells and abilities heal 20% more |
+| War Band (found up to 2 times) | rare | **Hero size:** +1 hero place in battle each time |
+| Wide Front | rare | One more stack can be deployed, on the overworld and in dungeons |
+| Quick Mind | rare | +1 card in the commander's hand |
+| Deep Focus | rare | +1 energy at the start of a battle |
+| Swift Heroes | rare | Heroes +1 MOV and +1 INI |
+
+**Hero size (camilo, 2026-12-24)** is how many heroes of the party can be deployed. It stays well below the army and grows
+over the game:
+
+- All champions met so far travel with the army, but only as many as there are hero places can be put on the field. The
+  player picks which ones on the deployment screen.
+- 1 place at the start, +1 for each War Band, so 3 at most. Dungeons allow 2 at most. All three numbers are in the rules data.
+- **The first tough fight won always gives the first War Band.** The second comes from the rare passives as usual [PROPOSAL].
+- A hero place cannot be used for a stack, nor a stack place for a hero. The friendly factions at Veyra take neither.
+
+### 4d.7 Base stats, and the army items that were dropped
+
+- **Dropped (camilo, 2026-12-24):** the 12 army items found on the road. Soldiers' equipment is paid for at the base instead: two
+  upgrade paths per unit, section 4g. The commander keeps weapon, armor, banner and relic (4c.5.4).
+- **What still holds:** spells multiply the raised value:
+  `base = unit type + upgrades + banner + passives`, `final = (base + flat effects) * spell multipliers`.
+
+### 4d.8 Open questions only camilo can answer
+
+| # | Question | What the plan assumes meanwhile |
+|---|---|---|
+| 1 | With no resources on the map, does gold for recruiting come from winning fights? | **Answered (2026-12-24):** one resource, from every turn and every battle (4g) |
+| 2 | What does "hero size" mean: bigger, stronger heroes, more heroes, or a bigger hand? | **Answered (2026-12-24):** how many heroes can be deployed. Much fewer than the army, growing over the game (4d.6) |
+| 3 | Do the names and invented parts of the story fit? (list in section 7 of the story file) | **Answered (2026-12-24):** the names will do for now. They stay in data, so changing one is quick |
+
+### 4d.9 Milestone and tasks
+
+Same rules and test budget as before. "The combat notes" are the two changes being built on 2026-12-24: actions per turn, and
+the starting spells with one champion.
+
+| When | Tasks |
+|---|---|
+| **Right away** | M22-T1 and M22-T6, side by side |
+| After T1 | M22-T5. Also M22-T2 (needs the starting spells merged) and M22-T3 (needs both combat notes merged) |
+| After T2 | M22-T4 and M22-T7 |
+| After T3 | M22-T8 |
+| Last | M22-T9, which changes the map. Until then the game stays playable as it is |
+
+#### M22: Story, encounters, passives and army equipment
+
+- **M22-T1: Data and saved state for the story, encounters, passives and army items**
+  - Goal: The formats, the data files and the saved fields, so that the other tasks can run in parallel. Nothing changes in
+    play yet.
+  - Files: `src/core/encounter_data.gd`, `src/core/story_beat_data.gd`, `src/core/passive_data.gd`,
+    `src/core/passive_state.gd`, `src/core/gear_data.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`,
+    `src/core/road_progress.gd`, `src/core/content.gd`, `src/core/ids.gd`, `src/core/overworld_state.gd` (field check only),
+    `src/core/save_system.gd`, `data/encounters/*.tres`, `data/story/*.tres`, `data/passives/*.tres`, `data/gear/*.tres`,
+    `tests/unit/test_encounter_data.gd`, `tests/unit/test_save.gd`, `docs/architecture.md`, `data/README.md`
+  - Acceptance: `Content` loads the 15 encounters, 9 story moments, 12 passives and 12 army items with the values of 4d.4,
+    4d.6 and 4d.7 and the texts of the story file, and refuses unknown units, champions, factions, stats and tiers. An encounter
+    has a closing text per champion where the story file gives one. The map object types `encounter` (`encounter_id`) and
+    `landmark` (`landmark_id`, name, text) are legal. New saved fields: `commander.passives` (passive id -> times found),
+    `commander.gear.army` (unit type id -> owned item id), `progress.factions` and `progress.seen_beats`. All are optional in the
+    file, so today's saves still load. The gear screen does not offer army items to the commander. `test_road_map.gd` lists the
+    object types it expects by name, because the new ones are not on the map yet. The architecture document names the task that
+    fills in each part. Tests (at most 5): the real data loads, bad data is refused, the new fields survive a save round trip.
+  - Model: **Opus 5.6 / high**. Deps: M17-T3. Merge main often: the combat notes also touch `save_system.gd` and `ids.gd`.
+- **M22-T2: Encounter fights and rewards (logic)**
+  - Files: `src/core/encounter_rewards.gd`, `src/core/game_state.gd` (battle start and victory), `src/core/rules_config.gd`,
+    `data/rules/default_rules.tres`, `data/dungeons/*.json` and `src/core/dungeon_data.gd` (reward tier per fight),
+    `tests/unit/test_encounters.gd`
+  - Acceptance: standing on an encounter, its fight can be begun and applied like an enemy group's, by hand or by auto combat;
+    a win removes it from the map, a refusal changes nothing. Every victory gives exactly what 4d.5 says for its tier, with all
+    weights in the rules data, and `Loot` names each thing found, the champion and the faction included. The champion rule of
+    4d.4 holds, also for the prison wagon with one, both or neither relative in the army. The first tough win gives War Band. Guards have a `reward_tier` with a
+    default of 1. The 1 to 2 random cards are gone, and the loot tests of that old rule are rewritten to the new one (4b.3).
+    Tests (at most 5): one seeded win per tier, empty pools fall back as written, the prison wagon, and a save made before a
+    fight gives the same reward after loading.
+  - Model: **Opus 5.6 / high**. Deps: M22-T1, and the starting spells change merged (`Content.obtainable_cards()`, the Cleric
+    as the only starting champion).
+- **M22-T3: Army items and passives in the rules (logic)**
+  - Files: `src/core/base_stats.gd`, `src/core/gear_state.gd`, `src/core/commander_state.gd`, `src/core/battle_state.gd`
+    (setup only), `src/core/power_rating.gd`, `src/core/deployment.gd`, `src/core/hero_progression.gd`,
+    `src/core/overworld_nav.gd` (daily stamina), `src/core/game_state.gd` (champion HP, base healing, gold, Field Medic),
+    `src/core/rules_config.gd`, `data/rules/default_rules.tres`, `src/scenes/combat/deployment_view.gd`,
+    `tests/unit/test_army_items.gd`
+  - Acceptance: one place, `BaseStats`, turns a unit type into its raised base (item, banner, passives), and battle, auto
+    combat, power rating, threat labels and stat sheets all read it. Spells multiply the raised base. Every line of 4d.6 and
+    4d.7 has its effect, exactly. Deployment has separate stack and hero places, as in 4d.6: the rules refuse too many of either,
+    the deployment screen shows both counts, and army power (threat labels, odds) counts only the strongest champions that fit
+    the hero places. Tests of the old rule "a champion takes a slot" are rewritten to the new one (4b.3). Equipping, swapping and removing never leave a bonus behind; the item of a wiped-out stack is
+    back in the bag; Long Bows are refused on a melee unit; a champion's current HP follows the commander's rule. Enemies get
+    nothing. Tests (at most 5): an item on a stack through a real battle, items plus banner plus passive plus a spell
+    multiplier, champion HP, the item of a lost stack, and the passives that change counts (deployment, hand, stamina).
+  - Model: **Opus 5.6 / high**. Deps: M22-T1, and both combat notes merged (they change `battle_state.gd`, stats and energy).
+- **M22-T4: Friendly factions at Veyra, and when story moments show (logic)**
+  - Files: `src/core/faction_allies.gd`, `src/core/story_beats.gd`, `src/core/deployment.gd`, `src/core/battle_state.gd` (setup and
+    result only), `src/core/game_state.gd`, `src/core/road_progress.gd`, `data/rules/default_rules.tres`,
+    `src/scenes/combat/deployment_view.gd`, `tests/unit/test_story.gd`
+  - Acceptance: in the battle for Veyra, and only there, each friendly faction's stack can be placed without using a stack or hero place, is led
+    by the player, counts in the odds and the threat label, and never changes the army afterwards, also when the player has a
+    stack of the same type. Each story moment of 4d.3 becomes due once, at its trigger, and stays seen after saving and
+    loading; two due at once come in order. `get_goal` gives the new HUD goals. Tests (at most 5): the battle with none, one
+    and all three factions, same-type stacks, and the story moments over a save.
+  - Model: **Opus 5.6 / high**. Deps: M22-T2, and the actions per turn change merged.
+- **M22-T5: Encounter scenes and landmarks (3D)**
+  - Files: `src/scenes/common/visuals/encounter_look.gd`, `data/visuals/encounters/*.tres`, `data/visuals/landmarks/*.tres`,
+    `src/scenes/common/model_library.gd`, `src/scenes/overworld/overworld_view.gd`, `art/models/`, `art/CREDITS.md`
+  - Acceptance: each of the 15 encounters has its own small scene, set up from data: who needs help (a KayKit character or the
+    champion's model), one or two props that tell the story, and the strongest enemy with the red ring and threat flag. A scene
+    is at most 2 units wide and easy to tell from a guard. The landmarks of the 4d.3 table have models too. Props come from the
+    packs already in `/mnt/project-files/`: Kenney Nature Kit (campfire, canoe, logs, fences, bridges), KayKit Medieval
+    Hexagon (tent, wheelbarrow, sacks, crates, homes, church, mine, `building_destroyed`, lily pads) and KayKit Dungeon. A
+    missing look falls back to the enemy and its flag. No tests; one picture with all scenes in the PR. The map does not change
+    yet.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T1.
+- **M22-T6: The city of Veyra and the Company's camp (3D)**
+  - Files: `src/scenes/overworld/overworld_view.gd` (castle and base only), `src/scenes/overworld/terrain_view.gd` (hill only),
+    `data/visuals/objects/town.tres`, `data/visuals/objects/red_castle.tres`, `src/scenes/combat/arena_red_castle.tscn`,
+    `src/scenes/ui/overworld_hud.gd` (names only), `art/models/`, `art/CREDITS.md`
+  - Acceptance: the red castle is a small walled city on its hill, with gate, houses, towers and red banners, still seen from
+    region 4; the base is a camp with tents, a fire and blue banners with a lantern. The tooltips say "Veyra" and "Lantern Company
+    camp". The final battlefield looks like a city square. The ids `red_castle` and `town` and all rules stay. No tests; one
+    screenshot of each.
+  - Model: Sonnet 5.6 / medium. Deps: M16-T3, M18-T2.
+- **M22-T7: Story and reward panels**
+  - Files: `src/scenes/ui/encounter_panel.*`, `src/scenes/ui/story_panel.*`, `src/scenes/ui/reward_panel.*`,
+    `src/autoload/game_manager.gd`, `src/scenes/overworld/overworld_view.gd` (arrival only), `src/scenes/ui/overworld_hud.gd`,
+    `src/scenes/ui/victory.*`
+  - Acceptance: 4d.4 steps 3 to 5 work with an encounter placed for the check: story, enemies, threat, stars, Step in and Walk on;
+    then the closing text with each reward shown as itself (card face, item with its bonus and an Equip button, passive with
+    its effect, champion portrait, faction with what it will send). Guards and dungeon fights show their reward in the same
+    panel. The story panel shows a due story moment; the victory screen shows the last one. After one fight the order is
+    reward, level-up choice, story moment. The tooltip shows title, threat and stars. The panels follow 4c.8 and use the
+    existing sounds (`encounter_start`, `gear_found`, `card_gained`, `chest_open`). No tests; one quick look and one screenshot.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T2. The story panel also needs M22-T4: until it is merged, open it with one moment by
+    hand to check it, and connect it afterwards in the same PR.
+- **M22-T8: Passives and hero places on the screens**
+  - Changed on 2026-12-24: camilo wants soldiers' equipment paid for at the base (an offensive and a defensive path, 5 levels
+    each, for every unit). So there are no item slots for army units or heroes on the screens. The upgrades and the base
+    screen are their own task.
+  - Files: `src/scenes/ui/inventory_screen.*`, `src/scenes/ui/army_screen.*`
+  - Acceptance: the Inventory screen lists the passives found with their effects, under Equipment, whoever is picked. The Army
+    screen says how many heroes can fight ("2 of 4 heroes can fight"). Stat sheets show raised stats with the base value
+    beside them. The Inventory screen cannot be used during a battle. No tests; one quick look and one screenshot.
+  - Model: Sonnet 5.6 / medium. Deps: M22-T3.
+- **M22-T9: Put the story on the map and remove the piles and chests**
+  - Files: `data/maps/overworld_02.json`, `data/dungeons/*.json`, `data/rules/default_rules.tres`, `data/units/` (names only),
+    `src/core/overworld_state.gd`, `src/core/overworld_map_data.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`,
+    `src/core/ids.gd`, `src/scenes/ui/overworld_hud.*`, `src/autoload/game_manager.gd`, `data/visuals/objects/`,
+    `data/README.md`, `docs/architecture.md`, the tests named below
+  - Acceptance: the map holds the camp, 2 dungeons, 7 guards, Veyra, the 15 encounters and the landmarks of 4d.3, and nothing else.
+    Guards have the armies of 4d.3 and the reward tiers of 4d.5; dungeon armies stay as they are (cut to 50% and 75% on 2026-12-24). Champions and the commander
+    show their story names. Gold: 400 at the start and `battle_gold_fraction` 0.20, on top of the daily gold of 4g (it stays). Food and wood are gone from rules, HUD and
+    End Day. The object types `resource_pile`, `gear_chest` and `card_pickup`, `overworld_01`, and their code and looks are
+    deleted. `SAVE_VERSION` is 3 and a version 2 file gives the "old save" message. The route checks of `test_road_map.gd`
+    (guards, 4 to 5 days, everything reachable, last stretch stronger each time) pass unchanged. Tests of the removed rules are
+    deleted or moved to encounters, each listed in the PR with its reason (4b.3): `test_overworld.gd`,
+    `test_overworld_map.gd`, `test_overworld_nav.gd`, `test_road_map.gd` (object types), `test_save.gd`, `test_recruiting.gd`,
+    `test_gear.gd`, `test_game_state.gd` and the scene tests that fetch a pile, the smoke test among them, which now plays one
+    encounter. No text in the game says what Leo thinks or wants (read them all once). In the running game: one encounter from
+    walking up to the reward, with one screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M22-T2 to M22-T8.
+
+9 tasks: 5 Opus, 4 Sonnet.
+
+---
+
+## 4f. The spell pool and the spells of the heroes (M24)
+
+> Asked for by camilo on 2026-12-24: a new game starts with 5 basic buff spells (the same spell repeated), 5 damage spells, 5
+> heals for one unit and 5 hexes; the hand is always 5 cards; heroes can equip spells, on a screen that shows the pool the
+> player draws from and the spells assigned to the heroes; every spell of before is found by random chance.
+> Names and numbers are `[PLACEHOLDER]`. This replaces the starting cards of 4b.4.13 and 4b.5 and the hand size of 4b.4.4.
+
+- **The pool** is every card the player owns that no hero holds. A new game has 20 cards: five copies each of four basic
+  spells. The heroes start with empty slots.
+
+| Basic spell | Cost | Effect |
+|---|---|---|
+| Embolden | 1 | An ally's ATK +25% for 3 of its turns |
+| Spark | 1 | 6 + 3 x SP fire damage to an enemy |
+| Soothe | 1 | Heal an ally 10 + 4 x SP |
+| Jinx | 1 | An enemy's ATK -25% for 3 of its turns |
+
+- **Hand:** 5 cards on every commander turn, at every level. Still one card played per turn (4b.4.4). Only a draw card or a found
+  passive adds to it.
+- **Found by chance:** all 28 spells of 4b.5, damage spells included, from level-ups, fights, pedestals and bosses. The four
+  basic spells are never found (`is_obtainable = false`).
+- **Heroes:** a spell equipped on a hero leaves the pool, so the player no longer draws it. The hero casts it on its own turn,
+  without energy (4b.4.13).
+- **Spells screen** (Spells button or C): the pool on the left, every hero with its 2 slots on the right. Spells move with a
+  button or by dragging.
+
+#### M24: Spell pool
+
+- **M24-T1: Starting pool, hand of 5 and the Spells screen**
+  - Files: `data/cards/`, `data/visuals/spells/`, `data/rules/default_rules.tres`, `src/core/commander_state.gd`,
+    `src/core/rules_config.gd`, `src/core/content.gd`, `src/scenes/ui/cards_screen.*`, `src/scenes/ui/overworld_hud.*`
+  - Acceptance: a new game has exactly the pool above; the hand is 5 at every level; rewards and level-ups give any of the 28
+    spells of 4b.5 and never a basic one; a spell equipped on a hero on the Spells screen leaves the pool, and taking it back
+    returns it; older saves still load with the cards they had. One screenshot of the screen.
+  - Model: **Opus 5.6 / high**. Deps: M23-T1.
+
+---
+
+## 4g. The base screen and the army upgrades (M25)
+
+> Asked for by camilo on 2026-12-24: soldiers' equipment is made at the base with one single resource, earned every turn and
+> from every battle. Every unit has two upgrade paths, an offensive one (like swords) and a defensive one (armor), with 5
+> levels each. They are paid on the base screen from anywhere and count at once. Opening it zooms the camera in on the base,
+> with the panel on the left. This **replaces the army items of 4d.7**. The rest is **[PROPOSAL]**; numbers are
+> `[PLACEHOLDER]` and live in `data/upgrades/` and the rules file.
+
+- **One resource: gold.** It pays for upgrades and for recruiting.
+- **Every day:** +100 gold at End Day. **The limit:** the base only pays for 3 days after a victory; every victory makes it 3
+  again, and a new game starts with 3. So waiting never gives endless money, while 4c.5.3 (no deadline, enemies never grow) stays.
+- **Every battle:** gold as before (`battle_gold_fraction`).
+- **Upgrades** belong to a unit type the base sells, not to one stack: every stack of that type has them wherever it is, also
+  one bought later. They never get lost. Heroes and the commander have none: they have spells and gear.
+- They raise base stats, together with banner and passives; spells multiply the raised value (4d.7).
+
+| Level | Weapons (in total) | Armor (in total) | Price for a tier 1 unit |
+|---|---|---|---|
+| 1 | +2 ATK | +1 DEF, +6% HP | 60 |
+| 2 | +4 ATK | +2 DEF, +12% HP | 150 |
+| 3 | +6 ATK | +3 DEF, +18% HP | 350 |
+| 4 | +8 ATK | +4 DEF, +24% HP | 800 |
+| 5 | +10 ATK | +5 DEF, +30% HP | 1800 |
+
+Price factor by the unit's tier: 1, 1.5, 2, 3, 4.
+
+- **Base screen** (Base button or B, on the overworld): the camera glides to the base and back when it closes; the panel stands
+  on the left with two tabs, Upgrades and Recruit. Upgrades work from anywhere. Recruiting and healing still need the party at
+  the base (4c.5.2); walking there opens the screen on Recruit.
+
+#### M25: Base and upgrades
+
+- **M25-T1: Army upgrades, daily gold and the base screen**
+  - Files: `src/core/upgrade_path_data.gd`, `src/core/upgrade_state.gd`, `src/core/base_stats.gd`, `src/core/game_state.gd`,
+    `src/core/road_progress.gd`, `src/core/save_system.gd`, `src/core/rules_config.gd`, `src/core/gear_data.gd`,
+    `src/core/gear_state.gd`, `data/upgrades/*.tres`, `data/gear/` (army items deleted), `src/scenes/ui/base_screen.*` (was
+    `recruit_screen.*`), `src/scenes/ui/overworld_hud.*`, `src/scenes/overworld/overworld_camera.gd`, `tests/unit/test_upgrades.gd`
+  - Acceptance: everything above, exactly. The army items are gone from code and data, and older saves that hold some still
+    load without them. Tests (at most 5): prices and refusals, upgrades in a real battle with banner, passive and spell, the
+    daily gold and its limit, a save round trip. One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M22-T3.
+
+---
+
+## 4h. Special traits (M26)
+
+> Asked for by camilo on 2026-12-24: every unit has a special trait, for example a passive like a defense aura for the units
+> right next to a footman, or wolves that multiply every few turns. The traits below are **[PROPOSAL]**; names and numbers are
+> `[PLACEHOLDER]` in `data/traits/`.
+
+- Every unit type has one, for both sides: army units, enemies, champions and the commander.
+- It comes on top of what a unit already had (flying, the Hydra's sweep, the Wolf's split, abilities).
+- "Friends" are the living units on the same side, the unit itself not counted. "Right next to" includes corners.
+- The same aura from two units counts once. A unit's own attack sets off its trait; striking back does not, but damage bonuses
+  and armor count then too.
+- New wolves only last for the battle: no XP, gold or creatures afterwards. The two halves of a split pack each keep growing.
+- Auto combat and threat labels go by power, which does not count the special traits yet (M19-T1).
+
+| Unit | Trait | What it does |
+|---|---|---|
+| Commander | Rallying Presence | Friends within 3 tiles get +2 ATK. |
+| Knight | Heavy Plate | Melee hits do 20% less damage to them. |
+| Archer | Eagle Eye | Shots do full damage at any distance. |
+| Mage | Melting Fire | Attacks melt armor: -2 DEF for 2 turns. |
+| Cleric | Guiding Light | At the start of the Cleric's turn the most hurt friend within 3 tiles heals 18 HP. |
+| Rogue | Backstab | +25% damage for each friend next to the target, up to +50%. |
+| Shaman | Numbing Shock | Attacks numb the target: -2 INI for 1 turn. |
+| Swordsman | Shield Line | Friends right next to it get +2 DEF. |
+| Bowman | Pinning Shot | Its attacks slow the target: -1 MOV for 1 turn. |
+| Skirmisher | Running Start | +5% damage for every tile it walked this turn. |
+| Acolyte | Kind Hands | At the start of its turn it heals the most hurt friend right next to it: 1 HP per Acolyte. |
+| Battle Mage | Spreading Fire | Enemies right next to its target take 25% of the damage too. |
+| Storm Shaman | Storm Skin | Whoever hits it in melee takes 20% of that damage back. |
+| Cave Bear | Wounded Rage | The more HP it has lost, the harder it hits: up to +20% damage. |
+| Griffin | Ever Watchful | Strikes back every time it is hit in melee, not just once a turn. |
+| Hydra | Growing Heads | Heals 10% of its full HP at the start of its turn. |
+| Dragon | Dragon Fear | Enemies within 2 tiles have -3 ATK. |
+| Goblin | Gang Up | +5% damage for each friend next to its target, up to +15%. |
+| Skeleton | Hollow Bones | Shots do 10% less damage to it. |
+| Wolf | Growing Pack | Once every 3 turns the pack grows by 10%, up to +30% in one battle. |
+| Cultist | Blood Price | Heals itself for 10% of the damage it does. |
+| Castle Lord | Red Command | Friends within 3 tiles get +2 ATK. |
+
+#### M26: Special traits
+
+- **M26-T1: A special trait for every unit**
+  - Files: `src/core/trait_data.gd`, `src/core/trait_rules.gd`, `src/core/battle_state.gd`, `src/core/damage.gd`,
+    `src/core/stack_state.gd`, `src/core/battle_ai.gd`, `src/core/unit_sheet.gd`, `data/traits/*.tres`, `data/units/*.tres`,
+    battle panels and tooltips, `tests/unit/test_special_traits.gd`
+  - Acceptance: every unit in `data/units` has the trait of the table and it works for both sides; the player can read it in the
+    battle panel, the stat sheet and the tooltips of the army, base and deployment screens; the first three fights are still
+    won by a new game's army.
+  - Model: **Opus 5.6 / high**. Deps: M22-T3.
+
+---
+
+## 4i. The dark look (M27)
+
+> Asked for by camilo on 2026-12-25: "a very smeared pixelated dark style" and "make the style change a bigger overhaul". It
+> **replaces the bright style of 4c.3**; the packs, models and rules for units stay. camilo makes the final models, animations,
+> textures, UI and sounds later, so this phase restyles what exists and prepares the places for that art. No new detailed
+> models. Everything below is **[PROPOSAL]**.
+
+**The filter** (PR #133, done outside the tasks): the `WorldFilter` autoload smears, pixelates, darkens and limits the colors of
+the 3D view; four ready-made looks in `data/visuals/screen_looks/` and sliders on the Look panel. camilo picks the numbers.
+
+Rules of the style:
+
+- **Shapes before detail.** The filter eats anything smaller than a few big pixels: strong outlines, few parts, large patches.
+- **Dark ground, pale or glowing things that matter.** Units, lights, magic and places to visit stand out by brightness, not by
+  color alone. Player blue and enemy red stay.
+- **What the player must read is never smeared:** texts, numbers, grid, reach, targets and paths are drawn over the filter.
+- **Menus are pixel art without smear:** hard edges, no rounded corners, a pixel font that is easy to read, dark with one accent.
+- **Colors come from one place,** `data/visuals/palette.tres`, never from a scene or script.
+- **Every piece of art can be replaced by dropping in a file,** without code. `docs/art_guide.md` says where, how big and how.
+- The game must stay playable with the filter off.
+
+#### M27: The dark look
+
+- **M27-T1: Palette, rules and art guide**
+  - Files: `src/scenes/common/visuals/palette.gd`, `data/visuals/palette.tres`, `src/autoload/world_filter.gd`, `docs/art_guide.md`,
+    `docs/ui_style.md`, `ROADMAP.md` 4c.3
+  - Acceptance: one palette with named colors for ground, stone, plants, water, sky, fog, fire, magic by kind, both sides, and
+    menus. The filter is on in a new install, with the numbers camilo chose ("Wet ink" until then). The guide tells camilo for
+    each kind of art (unit model and clips, prop, ground texture, card picture, portrait, icon, menu frame, font, sound) the
+    path, size, format and Blender or Aseprite export settings; each was tried once with a test file. No scene is restyled yet.
+  - Model: **Opus 5.6 / high**. Deps: PR #133.
+- **M27-T2: Light, fog and sky**
+  - Files: `src/scenes/common/world_light.gd`, `world_light.tscn`, `environment_day.tres`, `environment_dungeon.tres`
+  - Acceptance: a low, cold sun with long shadows under a heavy sky, thick fog that hides the edge of the land, and strong warm
+    light around fires; dungeons are dark with bright pools around the torches, and the way forward can always be seen.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T3: A battlefield you can read**
+  - Files: `src/autoload/world_filter.gd`, `src/scenes/combat/battle_grid_view.gd`, `src/scenes/combat/deployment_view.gd`,
+    `src/scenes/overworld/overworld_view.gd` (path preview only)
+  - Acceptance: grid, reach, targets, base rings and the path preview are drawn over the filter without covering the units; every
+    unit has an outline in its side's color that shows with all four ready-made looks. The unit whose turn it is stands out.
+  - Model: **Opus 5.6 / high**. Deps: PR #133.
+- **M27-T4: Units**
+  - Files: `data/visuals/units/`, `src/scenes/common/primitive_models.gd`, `built_beasts.gd`, `model_library.gd`,
+    `src/scenes/combat/unit_visual.gd`
+  - Acceptance: all units have dark, worn colors with one pale or glowing part each (eyes, blade, staff), told apart at battle
+    distance with "Wet ink". Set by the look files, so a model of camilo's replaces one by changing its path.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T5: Spells, hits and status effects**
+  - Files: `src/scenes/combat/effects/`, `data/visuals/spells/`, `data/visuals/projectiles/`
+  - Acceptance: few large glowing square particles in the palette's magic colors, with trails the filter can smear; each kind
+    (fire, frost, healing, buff, debuff) is recognised at a glance. Timing and rules stay the same.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T6: Menus and font**
+  - Files: `art/ui/theme.tres`, `art/fonts/`, `src/scenes/ui/floating_panel.*`, `src/scenes/ui/transition.*`, other
+    `src/scenes/ui/` files only for colors that are not in the theme
+  - Acceptance: every menu and HUD uses the pixel font (CC0 or OFL, with é, ñ and the symbols in use) and square pixel frames
+    from one picture file; texts fit at 1280x720 and are sharp at 1920x1080. The change of scene smears to black.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T7: Cards, portraits and icons**
+  - Files: `src/scenes/ui/card_face.gd`, `src/scenes/ui/unit_face.gd`, `tools/make_portraits.py`, `art/portraits/`, `art/ui/icons/`,
+    `art/cards/`
+  - Acceptance: cards have a place for a pixel picture (`art/cards/<card id>.png`, a plain sign by kind of spell when missing);
+    portraits and icons are redrawn as simple pixel pictures in the palette. One file replaces one picture.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T8: Battlefields and dungeons**
+  - Files: `src/scenes/combat/arena.gd`, `arena_*.tscn`, `src/scenes/dungeon/`
+  - Acceptance: grounds, walls and props take the palette and coarse pixel textures from `art/textures/`; every battlefield and
+    both dungeons are still told apart, and the field in the middle is calm so units stand out.
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1.
+- **M27-T9: The map**
+  - Files: `src/scenes/overworld/terrain_view.gd`, `terrain_dressing.gd`, `water.gdshader`, `src/scenes/overworld/places/`,
+    `data/visuals/objects/`, `data/visuals/landmarks/`, `data/visuals/encounters/`
+  - Acceptance: every region has its own dark colors, the pale mountains and the empty land around them included; the road and the
+    places to visit are the brightest things on the map and can be found with "Wet ink".
+  - Model: **Sonnet 5.6 / medium**. Deps: M27-T1, M22-T9 (it changes the map now).
+- **M27-T10: The whole game in one style**
+  - Acceptance: every screen looked at once with the chosen look and with the filter off; what sticks out is fixed. Frame rate
+    measured on camilo's computer. One contact sheet.
+  - Model: **Opus 5.6 / high**. Deps: M27-T2 to M27-T9.
+
+Side by side: T1 and T3 can start right away. After T1: T2, T4, T5, T6, T7 and T8 at the same time, since they share no files.
+
+---
+
+## 4j. A living overworld (M28)
+
+> Asked for by camilo on 2026-12-25: enemies that chase and go home again, with movement points shown when pointing at them; a map
+> twice the size, more populated, with less open field and enemies at the crossroads; 5 dungeons with big spells and 10 with
+> lesser ones, which can also be towns or other places; simple placeholder puzzles; a meter that fills near enemies, sneaking,
+> and striking before the battle, on the map and in first person. How it works in detail below is **[PROPOSAL]**; numbers are
+> `[PLACEHOLDER]` and live in `data/rules/`, `data/units/` and the map and dungeon files.
+
+### 4j.1 The meter, sneaking and striking first
+
+- **Every enemy group has its own meter,** 0 to full, drawn over it. It fills while the party is within its **notice range** and falls
+  again outside. Full means it has seen you: **the battle starts at once.** At half full the group starts to **chase**. A chasing
+  group that touches the party starts the battle too, whatever the meter says. While the party walks away from a chasing group on
+  the map its meter fills at a fifth of the speed, so that it has to catch the party and the party can get away.
+- **Closeness:** the meter fills at half speed at the edge of the range and at one and a half times the speed right next to the group.
+- **On the map time only passes while the party walks,** so standing still is always safe. In first person it runs in real time.
+- **Stealth, 0 to 100,** is one stat of the whole army, shown on the army screen and the HUD:
+
+```
+average    = sum(unit stealth * count) / sum(count)      (commander and each champion count as 5)
+stealth    = average * size / (size + creatures and heroes)      size: 40 on the map, 400 in a dungeon
+meter fill = base * closeness * (1 - stealth / 100) * (sneaking factor, if sneaking)
+```
+
+- So the same army hides far worse on the map than in a dungeon, where only a few go ahead. Worked examples:
+
+| Army | Average | On the map | In a dungeon |
+|---|---|---|---|
+| New game: 10 Swordsmen, 6 Bowmen, Cleric, commander | 34 | 24 | 33 |
+| 120 Swordsmen, 60 Skirmishers, Cleric, commander | 43 | 8 | 29 |
+
+- Unit stealth: Rogue 90, Skirmisher 70, Archer, Bowman and Griffin 45, Cleric, Mage, Shaman and Acolyte 35, Swordsman, commander,
+  Battle Mage and Storm Shaman 30, Knight 15, Cave Bear 20, Hydra and Dragon 5. Enemy-only units have it too, for later.
+- **Sneaking:** a Sneak button (or hold Ctrl in first person). On the map walking costs 1.5 times the stamina and the meter fills at
+  0.6; in a dungeon the player walks at half speed and it fills at 0.4.
+- **Striking first** kills enemies before the battle. Its strength is a share of the army's power (4b.4.8), taken off the group
+  as whole creatures, weakest first:
+
+| | On the map | In first person |
+|---|---|---|
+| How | Click a group and reach it before its meter is full | Left click with the sword within 2.5 m, as often as you manage before the meter is full |
+| Strength | 8% of the army's power, once | 3% of the army's power per hit, one hit every 0.7 s; each hit fills the meter by 0.12 |
+| Afterwards | The battle starts with those who are left | The fight goes on in first person until the meter is full, then the battle starts with those who are left |
+
+- Nobody left: no battle, and the full gold, XP and reward of a victory. Creatures killed first count for gold and XP either way.
+- **Guards of passes, bosses and the castle** cannot be struck below half of their army. The castle and encounters have no meter.
+- **First person:** enemies only see what is in front of them and not behind walls. They stand or walk a short round, look where they walk
+  (today they always stare at the player), chase at half meter and go back when they lose the player.
+
+| Number | On the map | In a dungeon |
+|---|---|---|
+| Notice range | 5 units | 9 m |
+| Base fill | 0.40 per unit walked | 0.35 per second |
+| Falls outside the range | 0.15 per unit walked | 0.15 per second |
+
+### 4j.2 Enemies that move on the map
+
+- A group has **movement points per day:** `8 + 2 * clamp(slowest MOV - 4, -2, 2)`, so 6 for Skeletons and 12 for Skirmishers. Terrain
+  costs them the same as the party. Pointing at a group shows points left and full, its home, its meter and its threat.
+- It moves **together with the party:** for each stamina point the party spends, a chasing group spends up to
+  `slowest MOV of the group / slowest MOV of the army`. Wolves catch heavy armies, Skeletons do not.
+- It **gives up** when the party is 8 units away, when it is 12 units from home, or when its points are used up. Then it walks home,
+  and its meter empties.
+- **End Day:** groups that are chasing first use the points they have left, then every group gets its full points. A group walking home arrives.
+- **Guards** of passes do not leave their pass, and the 1.5 unit zone stays: nobody sneaks past a guard, but it can be struck first.
+- Enemies still never grow and there is no deadline (4c.5.3).
+- Where a group is, its points, its meter and its losses are saved.
+
+### 4j.3 The bigger map
+
+- **Size:** 168 x 56 tiles, twice the land of today's 120 x 40, as `overworld_03`. Chosen by camilo on
+  2026-12-25 (not 240 x 80).
+- The story, the five regions, the fork, the guards and the castle stay (4d.3). Saves made on `overworld_02` keep playing on it.
+- **Crossroads:** the road is no longer one line. Each region gets side roads and at least 3 crossroads, 15 or more in all. **An enemy
+  group stands at each,** except at those next to the base.
+- **Less open field without more walls** (camilo asked for less blocked land the same day): the fields fill with things to walk between.
+  Villages, farms with hedges, ruins, camps, small woods, ponds, bridges. At least 70% of the map can be walked on, no point of it
+  is more than 8 units from a place, group or landmark, and no bare grass is more than 8 tiles wide.
+- **What stands on it, at least:**
+
+| Kind | Today | New map |
+|---|---|---|
+| Dungeons and places to enter | 2 | 15 (3 per region) |
+| Encounters | 15 | 15 |
+| Guards of passes and the castle | 8 | 8 |
+| Groups at crossroads | 0 | 13 |
+| Roaming groups near roads and places | 0 | 15 |
+| Landmarks (villages, farms, ruins) | 17 | 40 |
+
+- **Trip:** the straight walk to the castle takes 10 to 12 days. Daily stamina stays at the 15 camilo asked for; it is not raised for the bigger map.
+
+### 4j.4 Dungeons, towns and other places
+
+- **15 places entered in first person:** in each region one **big** one with a big spell and two **small** ones with a lesser spell.
+  The Old Crypt and the Ember Mine become two of the big ones.
+- **Not only dungeons.** A place has a look: crypt, mine, cave, town street, tower, camp, ruin or burnt town. Outdoor looks have sky instead
+  of a ceiling and house fronts, fences or rocks instead of walls. The rules inside are the same.
+- **The placeholder puzzle,** in every place: **three switches** hidden in three rooms open the **treasure room**. The treasure is the
+  chest with the spell. Behind it a door opens **a shortcut to the entrance**, from the inside only.
+- **Small:** about 21 x 13 cells, 4 rooms, 1 or 2 fights. **Big:** about 41 x 31 cells, 8 to 10 rooms, 4 or 5 fights, the boss in front
+  of the treasure room. In a big one one switch is behind a fight, one behind a locked side door that the second opens.
+- **Kept for good:** switches, opened doors, the shortcut and the emptied chest. Beaten enemies come back when the party leaves
+  before taking the treasure, and stay away afterwards. This replaces "entered again, a dungeon starts fresh" (4c.5.1).
+- **Rewards:** the chest gives the fixed spell. Fights still give one rolled spell each (4d.5); the boss itself no longer gives the fixed one.
+
+| Region | Big place (big spell) | Small places (lesser spells) |
+|---|---|---|
+| Green Fields | Old Crypt, crypt: War Song | Millbrook mill cellar, cave: Greater Mend. Bandit camp, camp: Quick Draw |
+| Old Forest | The hollow tower, tower: Chain Lightning | Oakwarden ruin, ruin: Stone Skin. Wolf cave, cave: Haste |
+| River Marsh | The sunken town, town street: Ruin | Stilt village, town street: Slow. Drowned chapel, crypt: Cripple |
+| Ash Mountains | Ember Mine, mine: Healing Rain | Miners' camp, camp: Shatter. Watchtower, tower: Rally |
+| Red Lands | The burnt town, burnt town: Firestorm | Red outpost, camp: War Fury. Broken abbey, ruin: Battle Hymn |
+
+Names are `[PLACEHOLDER]`. Big spells are rare ones, lesser spells uncommon ones.
+
+#### M28: A living overworld
+
+- **M28-T1: Stealth, the meter and the first strike (rules only)**
+  - Files: `src/core/notice_meter.gd` and `src/core/first_strike.gd` (new), `src/core/unit_type_data.gd`, `src/core/army.gd`,
+    `src/core/rules_config.gd`, `data/rules/default_rules.tres`, `data/units/*.tres`, `tests/unit/test_stealth.gd`
+  - Acceptance: everything in 4j.1 that needs no map or room, for both the map and dungeons: army stealth with the two worked examples,
+    how the meter fills and falls, and what a strike leaves of an enemy army (guards and bosses keep half). No scene and no save
+    changes; the next tasks call it. Tests (at most 5).
+  - Model: **Opus 5.6 / high**. Deps: none.
+- **M28-T2: Groups that chase and go home (rules and save)**
+  - Files: `src/core/enemy_march.gd` (new), `src/core/overworld_state.gd`, `src/core/overworld_nav.gd`, `src/core/game_state.gd`,
+    `src/core/save_system.gd`, `src/core/rules_config.gd`, `tests/unit/test_enemy_march.gd`
+  - Acceptance: 4j.2 and the map half of 4j.1, on today's map: groups notice, chase, give up and go home while the party walks and on
+    End Day; a full meter or a touch starts the battle; a strike comes before it; killing all of them wins without one. Everything
+    comes out as events for the view. Guards still cannot be passed. Older saves load, with every group at home. Tests (at most 5).
+  - Model: **Opus 5.6 / high**. Deps: M28-T1.
+- **M28-T3: The chase on the map (what the player sees)**
+  - Files: `src/scenes/overworld/overworld_view.gd`, `overworld_input.gd`, `src/scenes/overworld/notice_marker.gd` (new),
+    `src/scenes/ui/overworld_hud.*`, `src/scenes/ui/army_screen.*`, `src/autoload/game_manager.gd`
+  - Acceptance: groups walk while the party walks; the meter is over each group that has noticed something and is drawn over the
+    filter; pointing at a group shows its movement points, home, threat and notice range; the path preview shows where a range is
+    entered; Sneak button and the army's stealth; a short strike animation that says how many fell. One screenshot.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T2.
+- **M28-T4: Switches, treasure room and shortcut, with one small and one big placeholder**
+  - Files: `src/core/dungeon_data.gd`, `src/core/dungeon_state.gd`, `src/core/road_progress.gd`, `src/core/game_state.gd`,
+    `src/core/save_system.gd`, `src/scenes/dungeon/dungeon_view.gd`, `src/scenes/dungeon/switch.gd`, `door.gd` and
+    `treasure_chest.gd` (new), `data/dungeons/place_small.json`, `place_big.json` (new), `data/README.md`,
+    `tests/unit/test_dungeon_puzzle.gd`
+  - Acceptance: 4j.4 without the looks: new parts of the layout file (`switches`, `doors` and what opens them, `chest`, `shortcut`,
+    `look`, `size`), a check on load that every place can be solved, use with E, an "x of 3 switches" text on the HUD, and what
+    is kept for good in the save. Both placeholders can be played from entrance to treasure and back by the shortcut; the Old Crypt and the
+    Ember Mine work as before until M28-T8. Tests (at most 5). One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: none.
+- **M28-T5: Sneaking and striking in first person**
+  - Files: `src/scenes/dungeon/encounter_trigger.gd`, `fp_controller.gd`, `dungeon_view.gd`, `src/scenes/dungeon/enemy_watch.gd` and
+    `sword.gd` (new), `src/core/dungeon_state.gd`, `src/core/game_state.gd`, `src/core/save_system.gd`,
+    `tests/unit/test_dungeon_strike.gd`
+  - Acceptance: the first-person half of 4j.1: enemies look, walk their round, chase and go back; the meter runs in real time and stops at walls;
+    Ctrl sneaks; a left click strikes and figures fall as their share of the group dies; the battle starts with those left, or not at
+    all; losses are saved. The left click still captures a freed mouse first. Tests (at most 5). One screenshot.
+  - Model: **Opus 5.6 / high**. Deps: M28-T1, M28-T4.
+- **M28-T6: The land of the bigger map**
+  - Files: `data/maps/overworld_03.json` (new), `tools/make_overworld.py` (new), `src/core/overworld_nav.gd` (speed only),
+    `src/core/game_state.gd` (`DEFAULT_MAP_PATH`), `data/rules/default_rules.tres` (stamina), `src/scenes/overworld/terrain_view.gd`,
+    `terrain_dressing.gd`, `overworld_camera.gd`, `data/README.md`, tests that name `overworld_02`
+  - Acceptance: size, regions, roads, crossroads, walkable share and trip length of 4j.3, with today's places, guards and encounters moved
+    to where the story needs them. The passes still cannot be walked around. The path preview follows the mouse without
+    stutter (under 10 ms per path) and the map opens in under 3 seconds more than today. Old saves load on their old map. The tests of
+    the road map check the new one. One picture of the whole map for camilo.
+  - Model: **Opus 5.6 / high**. Deps: none. The size is settled: 168 x 56.
+- **M28-T7: Looks for towns, towers, camps and caves**
+  - Files: `src/scenes/dungeon/dungeon_look.gd`, `dungeon_view.gd` (ceiling and light only), `data/visuals/landmarks/`,
+    `data/visuals/objects/` (entrances), `src/scenes/overworld/places/`
+  - Acceptance: the 8 looks of 4j.4, chosen by `look` in the layout file and tried on both placeholders, each told apart at a glance with
+    "Wet ink"; outdoor looks have sky and daylight. An entrance on the map for each look. Simple models and existing packs only, colors
+    from the palette. One contact sheet.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4.
+- **M28-T8: The 5 big places**
+  - Files: `data/dungeons/` (5 files, the Old Crypt and the Ember Mine among them), `tests/unit/test_dungeon_content.gd`
+  - Acceptance: the big column of 4j.4, each with its own layout and enemies that fit its region, solvable, with its spell in the chest.
+    Each was walked through once from entrance to treasure.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4, M28-T7.
+- **M28-T9: The 10 small places**
+  - Files: `data/dungeons/` (10 new files)
+  - Acceptance: the small column of 4j.4, as in M28-T8. At least four different room plans, so they do not feel like one place ten times.
+  - Model: **Sonnet 5.6 / medium**. Deps: M28-T4, M28-T7.
+- **M28-T10: Fill the map**
+  - Files: `data/maps/overworld_03.json`, `tools/make_overworld.py`, `data/visuals/landmarks/`, `tests/unit/test_road_map.gd`
+  - Acceptance: everything in the table of 4j.3 stands on the map: 15 entrances, a group at each crossroads, roaming groups, landmarks with a
+    name and a line of text each. The rules for open field hold, checked by the tool. No roaming group reaches the base or a guard's
+    pass. One picture of each region.
+  - Model: **Opus 5.6 / high**. Deps: M28-T2, M28-T6, M28-T8, M28-T9.
+- **M28-T11: Balance the bigger world**
+  - Files: `tools/simulate_run.gd`, `data/rules/`, `data/maps/overworld_03.json`, `data/dungeons/`, `docs/balance.md`
+  - Acceptance: the simulated player also meets chasing groups, strikes first and visits a mix of places. 40% to 70% of 200 runs win,
+    neither route more than 15 points ahead; visiting all 15 places helps but is not needed; a new game's army beats or
+    escapes every group of the Green Fields. New target for the day of reaching Veyra written down.
+  - Model: **Opus 5.6 / high**. Deps: M28-T3, M28-T5, M28-T10.
+- **M28-T12: Play it all once**
+  - Acceptance: one game from the start to Veyra through the real scenes with real input, with a chase escaped, a group sneaked past,
+    a group killed by strikes on the map and in first person, a big and a small place solved, and a save loaded in the middle of a chase. What breaks is fixed.
+  - Model: **Opus 5.6 / high**. Deps: M28-T11.
+
+Side by side: **T1, T4 and T6 start right away.** After T1: T2. After T4: T5 and T7 (T7 only touches ceiling and light in
+`dungeon_view.gd`; the second to merge resolves). After T2: T3. After T7: T8 and T9 together. Then T10, T11 and T12 one after another.
+T2 and T4 both change `game_state.gd` and `save_system.gd`: keep the changes in separate functions and merge `main` before the PR.
+
+---
+
+## 4k. Enemy commanders (M29)
+
+Asked for by camilo on 2026-12-25: "I want enemy commanders with a limited amount of spells and passives that are visible on inspect."
+
+- An enemy commander is a unit of its own kind (`enemy_commander`): one person, on the field with its army, two actions a turn.
+- **Spells:** at most 3, each with a fixed number of casts per battle, one cast a turn, no energy. They are abilities whose size comes from
+  the commander's MAG. **Passives:** at most 3, counting its special trait; most of them reach the whole army.
+- A commander stays behind its army: it only attacks when it gains more than it loses, and advances when it is alone.
+  When it falls, its passives and spells are gone; the rest of its army fights on.
+- **Inspecting:** in battle, pointing at it shows its passives and spells with the casts left, and the stat sheet (Alt + right click)
+  has their full text and numbers. On the map, pointing at the group shows who leads it and what they know.
+- Who has one: the seven guards of the passes, the bosses of the big places and Veyra (Lord Corvane). Names are titles, so one type can lead
+  more than one army. Saved games keep the armies they were made with.
+- Not part of this: hiding a commander's spells behind an intel resource (see `IDEAS.md`).
+
+#### M29: Enemy commanders
+
+- **M29-T1: Enemy commanders with spells and passives**
+  - Files: `src/core/` (`ids`, `unit_type_data`, `trait_rules`, `battle_state`, `battle_cards`, `battle_ai`, `unit_sheet`), `data/units/`, `data/abilities/`,
+    `data/traits/`, `data/maps/overworld_03.json` through `tools/make_overworld.py`, `data/dungeons/`, stat sheet, unit panel, map tooltip
+  - Acceptance: the armies above have a commander that casts its spells, never more often than it may; its passives work and end when it
+    falls; both can be read in battle and on the map. Win rate of simulated runs stays near what it was. At most 5 new tests, one screenshot.
+  - Model: **Opus 5.6 / high**. Deps: hex battles (PR #163), power rating (PR #164).
+
+---
+
+## 4l. Hero classes and minibosses (M30)
+
+Asked for by camilo on 2026-12-25: five classes of heroes with ranks "like wizard, high wizard, arch wizard, high arch wizard, draconic
+wizard", draconic names for the other strongest powers, and three minibosses made like the heroes but multiclass. Numbers are [PLACEHOLDER].
+
+- **Classes:** Knight, Wizard, Cleric, Ranger, Rogue. Each has five ranks: the plain name, High, Arch, High Arch, Draconic. A hero keeps their own name
+  and has one class: Bastian Knight, Iria and Oru Wizard, Odell Cleric, Wren Ranger, Pim Rogue.
+- **Ranks** come with the hero's own XP (0, 600, 3,000, 9,000, 20,000). Heroes who fight get the whole XP of a victory, the others half. Every rank raises
+  stats; Arch brings the power of the class, Draconic its ultimate, both with the whole MAG:
+
+  | Class | Power (Arch) | Ultimate (Draconic) |
+  |---|---|---|
+  | Knight | Battle Oath | Draconic Bulwark |
+  | Wizard | Arcane Bolt | Draconic Fire |
+  | Cleric | Lasting Light | Draconic Blessing |
+  | Ranger | Splitting Arrow | Draconic Volley |
+  | Rogue | Poisoned Blade | Draconic Ambush |
+
+- **Names:** the rare tier 3 spells and the two last abilities of the hidden skill tree are called Draconic too. Only their names changed, not their ids.
+- **Minibosses:** enemy commanders (4k) with two classes at fixed ranks, so their stats and spells come from the same files as the heroes'.
+
+  | Miniboss | Classes | Where |
+  |---|---|---|
+  | Captain Harl, the old leader of the Company | Arch Knight and Arch Rogue | encounter `old_captain` |
+  | General Varga, sent to end the rebellion | High Arch Knight and High Arch Ranger | L3 |
+  | Chancellor Merrin, outside the castle | Draconic Wizard and Arch Cleric | L4 |
+
+- The commander (Jan) has no class: Jan grows by level-ups.
 
 ---
 

@@ -6,11 +6,12 @@
 script = ExtResource("1_ability")
 id = &"volley"
 display_name = "Volley"
-description = "Deal 5 physical damage to all enemies, plus 2 per MAG. Overworld only (needs open sky)."
+description = "Deal 5 piercing damage to all enemies, plus 2 per MAG. Overworld only (needs open sky)."
 effect = &"damage"
 target = &"all_enemies"
 amount = 5
-damage_type = &"physical"
+damage_type = &"piercing"
 allowed_arenas = Array[StringName]([&"overworld"])
 per_sp = 2
 uses_per_battle = 2
+mana_cost = 2

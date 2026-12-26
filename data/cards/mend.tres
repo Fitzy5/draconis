@@ -6,7 +6,8 @@
 script = ExtResource("1_card")
 id = &"mend"
 display_name = "Mend"
-description = "Heal an ally for 15 HP, plus 5 per Spell Power."
+tree = &"light"
+description = "Heal an ally for 15 HP, plus 5 per Ability Power."
 cost = 1
 rarity = &"common"
 effect = &"heal"

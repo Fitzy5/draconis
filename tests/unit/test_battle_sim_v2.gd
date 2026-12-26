@@ -11,6 +11,7 @@ extends GutTest
 # A BattleWatcher checks the live battle after every event. Every 10th seed is played twice: the logs must match.
 # The last tests break a battle by hand to show that the watcher notices, so a pass means something.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 const SEEDS := 25
@@ -27,7 +28,7 @@ var _rules: RulesConfig
 
 func before_all():
 	_content = Content.load_default()
-	_rules = _content.rules
+	_rules = AllChampions.with_places(_content.rules)
 	assert_true(_content.is_valid(), "game data loads: %s" % [_content.errors])
 
 
@@ -88,8 +89,8 @@ class BattleWatcher:
 				if covered.has(tile):
 					problems.append("%s: units %d and %d share %s" % [where, covered[tile], id, tile])
 				covered[tile] = id
-		if battle.deck != null and (battle.deck.energy < 0 or battle.deck.total_cards() != battle.deck.size()):
-			problems.append("%s: energy %d, %d of %d cards" % [where, battle.deck.energy, battle.deck.total_cards(),
+		if battle.deck != null and (battle.deck.mana < 0 or battle.deck.total_cards() != battle.deck.size()):
+			problems.append("%s: mana %d, %d of %d cards" % [where, battle.deck.mana, battle.deck.total_cards(),
 				battle.deck.size()])
 
 
@@ -134,7 +135,7 @@ func _setup_for_seed(seed_value: int, arena: StringName) -> BattleState.Setup:
 		var placement := BattleState.Placement.new()
 		placement.source = _stack_worth(type, chooser.roll(STACK_POWER.x, STACK_POWER.y), HERO) \
 			if type.kind == Ids.UNIT_KIND_CREATURE else StackState.from_type(-1, type, HERO, 1)
-		placement.anchor = Vector2i(_rules.deploy_columns - type.size, next_row)
+		placement.anchor = Vector2i(_rules.deploy_columns - mini(type.size, 2), next_row + int(type.size == 3))
 		next_row += type.size
 		player_power += PowerRating.stack_power(placement.source, _rules)
 		config.placements.append(placement)
@@ -179,11 +180,14 @@ func _play_setup(config: BattleState.Setup, max_turns: int) -> BattleWatcher:
 			card = BattleAI.choose_card(battle)
 		if watcher.turns != turn or battle.is_battle_over: # a card ended the turn
 			continue
-		for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
-			var result := battle.apply_action(action)
-			if not result.ok:
-				watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
-				return watcher
+		for asked in 5: # what it does next depends on how the last order went
+			if watcher.turns != turn or battle.is_battle_over:
+				break
+			for action: CombatAction in BattleAI.choose_actions(battle, battle.active_unit_id):
+				var result := battle.apply_action(action)
+				if not result.ok:
+					watcher.problems.append("turn %d: %s refused (%s)" % [turn, action.to_dict(), result.error])
+					return watcher
 		if watcher.turns == turn and not battle.is_battle_over:
 			watcher.problems.append("turn %d did not end" % turn)
 			return watcher

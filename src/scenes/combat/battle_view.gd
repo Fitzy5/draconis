@@ -11,8 +11,9 @@ extends Node3D
 ## Every event of the state goes through BattlePlayback (M18-T5), which plays them on the field one after another.
 ## Orders, the enemy's next order and the HUD wait for it (is_busy).
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
-## active unit and the energy; the card fan in the middle; bottom right the active unit's abilities over the
+## active unit and the mana; the card fan in the middle; bottom right the active unit's abilities over the
 ## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
+## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
 ## Alt + right click on a unit opens its stat sheet.
 
 signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
@@ -60,13 +61,14 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var timeline_bar: TimelineBar = $Hud/TimelineBar
 @onready var battle_hand: BattleHand = $Hud/BattleHand
 @onready var unit_panel: UnitInfoPanel = $Hud/Corner/UnitPanel
-@onready var energy_panel: EnergyPanel = $Hud/Corner/EnergyPanel
+@onready var mana_panel: ManaPanel = $Hud/Corner/ManaPanel
 @onready var turn_label: Label = unit_panel.turn_label
 @onready var wait_button: Button = $Hud/Orders/Wait
 @onready var defend_button: Button = $Hud/Orders/Defend
 @onready var abilities: BattleAbilities = $Hud/Actions/Abilities
 @onready var shot_label: Label = $Hud/Shot
 @onready var auto_button: Button = $Hud/Orders/Auto
+@onready var speed_button: Button = $Hud/Speed
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 @onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
 
@@ -83,9 +85,11 @@ func _ready() -> void:
 	battle_input.view = self
 	battle_hand.setup(self, timeline_bar)
 	abilities.setup(self)
-	battle_input.shot_aimed.connect(_show_shot)
+	battle_input.attack_aimed.connect(_show_attack)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
 	auto_button.pressed.connect(open_auto)
+	set_fast(BattleSpeed.load_fast())
+	speed_button.pressed.connect(_on_speed_pressed)
 	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
@@ -123,10 +127,12 @@ func show_state(new_state: BattleState) -> void:
 		_start_count[unit_id] = state.stacks[unit_id].count
 	battle_hand.deal_pending = true
 	grid_view.place = _battle_place()
+	if GameManager.game != null and not GameManager.game.pending_encounter.is_empty():
+		grid_view.arena_seed = BattleGridView.seed_for(GameManager.game.pending_encounter["id"])
 	grid_view.build(state)
 	PlaceSound.battle(GameManager.game, grid_view.place)
-	camera_rig.frame_grid(ceili(state.grid.width * BattleGridView.TILE),
-		ceili(state.grid.height * BattleGridView.TILE))
+	var field := BattleGridView.field_size(state.grid)
+	camera_rig.frame_grid(ceili(field.x), ceili(field.y))
 	_clear_the_hud()
 	_show_turn()
 	battle_input.refresh()
@@ -147,10 +153,9 @@ func _clear_the_hud() -> void:
 	var free := Rect2(FIELD_SIDE, FIELD_TOP, window.x - FIELD_SIDE * 2.0, window.y - FIELD_TOP - FIELD_BOTTOM)
 	if free.size.x <= 0.0 or free.size.y <= 0.0:
 		return # no room to fit into (a tiny test window): keep the framed view
-	var width := state.grid.width * BattleGridView.TILE
-	var depth := state.grid.height * BattleGridView.TILE
-	var corners: Array[Vector3] = [Vector3.ZERO, Vector3(width, 0.0, 0.0), Vector3(0.0, 0.0, depth),
-		Vector3(width, 0.0, depth)]
+	var field := BattleGridView.field_size(state.grid)
+	var corners: Array[Vector3] = [Vector3.ZERO, Vector3(field.x, 0.0, 0.0), Vector3(0.0, 0.0, field.y),
+		Vector3(field.x, 0.0, field.y)]
 	camera.v_offset = 0.0
 	for attempt in 4:
 		var shown := _screen_rect(corners)
@@ -174,6 +179,8 @@ func _screen_rect(points: Array[Vector3]) -> Rect2:
 func _show_unit() -> void:
 	if state == null:
 		return
+	if not is_busy():
+		grid_view.active_unit = state.active_unit_id
 	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
 	if is_busy() and hovered == BattleGridView.NO_UNIT:
 		return # the state already has the next unit active: keep the one that acts on the field
@@ -211,6 +218,32 @@ func resolve_auto() -> void:
 	stat_sheet.close()
 	battle_input.refresh() # no orders are left to show on the field
 	auto_panel.show_result(state, result)
+
+
+## Shows the battle at the normal or the fast speed: animations, effects, numbers and the pauses of the enemy. The
+## whole game's clock runs faster for it, so leaving the battle puts it back.
+func set_fast(fast: bool) -> void:
+	var rate := grid_view.timing.fast_rate if fast else 1.0
+	Engine.time_scale = rate
+	speed_button.text = "%dx" % roundi(rate)
+
+
+func _on_speed_pressed() -> void:
+	var fast := Engine.time_scale == 1.0
+	set_fast(fast)
+	BattleSpeed.save_fast(fast)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+## Shows the rest of the order that is being played at once. False when nothing is.
+func skip_animation() -> bool:
+	if not is_busy():
+		return false
+	playback.skip()
+	return true
 
 
 ## True while the field still plays what the last order did. Nobody gives orders then.
@@ -278,8 +311,10 @@ func _process(delta: float) -> void:
 		return
 	grid_view.declutter_labels(camera)
 	var ready := battle_input.ready_unit() != null
-	wait_button.disabled = not ready
+	var can_act := ready and state.get_actions_left() > 0
+	wait_button.disabled = not can_act
 	defend_button.disabled = not ready
+	defend_button.text = "◆ Defend" if can_act or not ready else "■ End turn"
 	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
@@ -291,7 +326,8 @@ func _process(delta: float) -> void:
 			_give_ai_order()
 
 
-## The next order of the computer's turn: the walk first, the action once it has arrived.
+## The next order of the computer's turn: the walk first, the rest once it has arrived. BattleAI is asked again while
+## the unit still has its turn.
 func _give_ai_order() -> void:
 	if _ai_orders.is_empty() or _ai_orders[0].unit_id != state.active_unit_id:
 		_ai_orders = BattleAI.choose_actions(state, state.active_unit_id)
@@ -314,8 +350,8 @@ func _show_result() -> void:
 	var note := "Your losses:"
 	if result.player_won:
 		var summary := state.get_result()
-		note = "Gold +%d    XP +%d\nYour losses:" % [GameState.victory_gold(summary, state.rules),
-			HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules)]
+		note = "Gold +%d    XP +%d\nYour losses:" % [GameState.victory_gold(summary, state.rules, state.commander),
+			HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)]
 	auto_panel.title = "Battle over"
 	auto_panel.show_outcome(state, result, note)
 	auto_panel.open_panel()
@@ -328,28 +364,41 @@ func _on_result_read() -> void:
 		auto_finished.emit(state)
 
 
-## The label at the cursor over an enemy the active shooter would shoot: full or half damage, and why.
-func _show_shot(unit_id: int, screen_position: Vector2) -> void:
+## The label at the cursor over an enemy the active unit might attack: that it is out of range, or for a shot how hard it
+## hits and how many are left.
+func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
-	shot_label.visible = unit != null and unit_id != BattleGridView.NO_UNIT
-	if not shot_label.visible:
+	shot_label.hide()
+	if unit == null or unit_id == BattleGridView.NO_UNIT or not unit.can_attack():
 		return
-	var target: StackState = state.stacks[unit_id]
-	var distance := state.get_distance(unit, target)
-	var adjacent := state.has_adjacent_enemy(unit)
-	var multiplier := Damage.stack_ranged_multiplier(unit, distance, adjacent, state.rules)
-	var word := "Full damage"
-	if multiplier < 1.0:
-		word = "Half damage (enemy adjacent)" if adjacent else "Half damage (too far)"
-	shot_label.text = "» %s\n%d shots left" % [word, unit.shots_left]
-	shot_label.modulate = Color.WHITE if multiplier >= 1.0 else Color(1.0, 0.7, 0.35)
+	var distance := state.get_distance(unit, state.stacks[unit_id])
+	var in_range := Damage.can_attack_at(unit, distance)
+	if in_range and not unit.can_shoot():
+		return
+	var weak := not in_range
+	if in_range:
+		weak = Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules) < 1.0
+		shot_label.text = "» %s\n%d shots left" % ["Half damage (enemy adjacent)" if weak else "Full damage", unit.shots_left]
+	else:
+		shot_label.text = "» Out of range\n%d tiles away, range %d" % [distance, unit.get_reach()]
+	shot_label.modulate = Color(1.0, 0.7, 0.35) if weak else Color.WHITE
 	shot_label.position = screen_position + Vector2(18, 10)
+	shot_label.show()
 
 
-## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT.
+## The unit whose capsule is under a screen position, or BattleGridView.NO_UNIT. A smaller unit whose own tiles are under
+## the mouse comes before a big one in front of it: behind a hydra it could not be pointed at anywhere else.
 func unit_at(screen_position: Vector2) -> int:
-	return grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
+	var unit_id := grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
 		camera.project_ray_normal(screen_position))
+	var point: Variant = ground_point(screen_position)
+	if unit_id == BattleGridView.NO_UNIT or point == null:
+		return unit_id
+	var behind := state.get_stack_at(BattleGridView.world_to_tile(point))
+	if behind != null and behind.type.size < state.stacks[unit_id].type.size \
+			and grid_view.unit_nodes.has(behind.unit_id): # not a new half that has not appeared yet
+		return behind.unit_id
+	return unit_id
 
 
 ## The point of the floor under a screen position (Vector3), or null when it is off the grid.
@@ -430,7 +479,7 @@ func _refresh_hud() -> void:
 
 func _refresh_hand() -> void:
 	battle_hand.refresh()
-	energy_panel.show_state(state)
+	mana_panel.show_state(state)
 
 
 func _on_playback_finished() -> void:

@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"straw"
+
+[sub_resource type="SphereMesh" id="g1"]
+material = SubResource("m1")
+radius = 0.22
+height = 0.34
+radial_segments = 10
+rings = 5
+
+[sub_resource type="SphereMesh" id="g2"]
+material = SubResource("m1")
+radius = 0.17
+height = 0.28
+radial_segments = 10
+rings = 5
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"straw"
+
+[sub_resource type="SphereMesh" id="g3"]
+material = SubResource("m2")
+radius = 0.17
+height = 0.26
+radial_segments = 10
+rings = 5
+
+[node name="Hay" type="Node3D"]
+
+[node name="Heap" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.08, 0)
+mesh = SubResource("g1")
+
+[node name="Heap2" type="MeshInstance3D" parent="."]
+position = Vector3(0.02, 0.06, 0.2)
+mesh = SubResource("g2")
+
+[node name="Heap3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.02, 0.06, -0.2)
+mesh = SubResource("g3")

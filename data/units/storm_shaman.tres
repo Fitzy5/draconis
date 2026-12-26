@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/static.tres" id="3_static"]
+[ext_resource type="Resource" path="res://data/traits/storm_skin.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -11,22 +12,29 @@ display_name = "Storm Shaman"
 kind = &"creature"
 hp = 12
 atk = 5
-def = 4
 dmg_min = 3
 dmg_max = 5
 ini = 10
 mov = 4
+stealth = 30
 attack_range = 6
 shots = 8
 size = 1
-damage_type = &"lightning"
+damage_type = &"blunt"
+element = &"energy"
 mag = 0
-resistances = Dictionary[StringName, float]({
-&"lightning": 0.5,
-&"fire": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 10,
+&"slash": 10,
+&"blunt": 10,
+&"earth": -50,
+&"fire": -50,
+&"energy": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_static")])
 tier = 2
+power_factor = 1.091
 gold_cost = 85
 weekly_growth = 5
 portrait = "res://art/portraits/storm_shaman.png"

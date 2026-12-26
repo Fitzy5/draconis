@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"shield_chant"
+display_name = "Draconic Scales"
+tree = &"light"
+description = "All allies get +25 physical resistance for this battle."
+cost = 5
+tier = 3
+rarity = &"rare"
+effect = &"modify_stat"
+target = &"all_allies"
+amount = 25
+stat = &"resist"

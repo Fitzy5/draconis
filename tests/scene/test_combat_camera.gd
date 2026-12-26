@@ -45,7 +45,7 @@ func test_pan_moves_the_focus_and_stays_in_bounds():
 	assert_gt(_cam.position.x, start.x, "D moves the view east")
 	for i in 100:
 		_cam.pan(Vector2(1.0, 1.0).normalized(), 0.1)
-	assert_eq(_cam.position, Vector3(32.0, 0.0, 26.0), "focus stops at the grid edge")
+	assert_eq(_cam.position, Vector3(33.0, 0.0, 24.0), "focus stops at the grid edge")
 
 
 func test_right_drag_rotates_and_tilts():

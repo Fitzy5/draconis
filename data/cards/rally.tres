@@ -6,7 +6,8 @@
 script = ExtResource("1_card")
 id = &"rally"
 display_name = "Rally"
-description = "+1 MOV to all allies for 2 of their turns. Overworld only."
+tree = &"light"
+description = "All allies get +1 Speed for this battle. Overworld only."
 cost = 2
 rarity = &"uncommon"
 effect = &"modify_stat"
@@ -14,4 +15,3 @@ target = &"all_allies"
 amount = 1
 stat = &"mov"
 allowed_arenas = Array[StringName]([&"overworld"])
-duration_turns = 2

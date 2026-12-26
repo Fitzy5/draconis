@@ -17,13 +17,14 @@ signal auto_finished(battle: BattleState)
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const TILE := BattleGridView.TILE
 const DRAG_THRESHOLD := 8.0 ## Pixels the mouse moves before a press counts as a drag.
+const EDGE_ROOM := 1.15 ## The camera stands this much farther back, so units in the first column are not cut by the window.
 const GHOST_OFFSET := Vector2(14, 14)
 ## [PLACEHOLDER] look of the footprint under a dragged unit.
 const DROP_OK_COLOR := Color(0.3, 1.0, 0.35, 0.65)
 const DROP_REFUSED_COLOR := Color(1.0, 0.2, 0.15, 0.65)
 ## [PLACEHOLDER] preview fight when the scene is opened alone.
 const DEMO_SEED := 1
-const DEMO_GROUP_TILE := Vector2i(14, 24) ## The wolves nearest the start of overworld_02.
+const DEMO_GROUP_TILE := Vector2i(37, 27) ## The first guard (g1) of overworld_03.
 const DEMO_ENTRANCE_TYPE := &"dungeon_entrance"
 
 @export var demo_arena: StringName = Ids.ARENA_OVERWORLD ## Preview only: "overworld" or "dungeon".
@@ -54,13 +55,14 @@ var _drop_marker: MeshInstance3D
 
 func _ready() -> void:
 	grid_view.animate = false
+	grid_view.compact_labels = true # the names would cover the small units, so only the unit pointed at has one
 	_drop_marker = MeshInstance3D.new()
 	_drop_marker.name = "DropMarker"
-	_drop_marker.mesh = BoxMesh.new()
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_drop_marker.material_override = material
+	WorldFilter.draw_over(_drop_marker)
 	_drop_marker.hide()
 	add_child(_drop_marker)
 	army_panel.unit_pressed.connect(press_unit)
@@ -84,15 +86,21 @@ func open(new_game: GameState, new_source_id: Variant, new_enemy_ids: Array[Stri
 		_start()
 
 
-## The top-left tile a unit of this size would take if dropped at a screen position (the footprint centred
-## under the mouse, kept on the grid), or BattleState.AUTO_ANCHOR off the grid.
+## The anchor a unit of this size would take if dropped at a screen position (the footprint centred nearest
+## to the mouse that is on the grid), or BattleState.AUTO_ANCHOR off the grid.
 func anchor_at(screen_position: Vector2, size: int) -> Vector2i:
 	var point: Variant = ground_point(screen_position)
 	if point == null:
 		return BattleState.AUTO_ANCHOR
-	var corner := Vector2(point.x, point.z) / TILE - Vector2.ONE * (size * 0.5 - 0.5)
-	return Vector2i(corner.floor()).clamp(Vector2i.ZERO,
-		Vector2i(preview.grid.width - size, preview.grid.height - size))
+	var best := BattleState.AUTO_ANCHOR
+	var best_distance := INF
+	for y in preview.grid.height:
+		for x in preview.grid.width:
+			var distance := BattleGridView.footprint_center(Vector2i(x, y), size).distance_squared_to(point)
+			if distance < best_distance and preview.grid.footprint_in_bounds(Vector2i(x, y), size):
+				best = Vector2i(x, y)
+				best_distance = distance
+	return best
 
 
 ## The point of the floor under a screen position (Vector3), or null when it is off the grid.
@@ -110,6 +118,7 @@ func press_unit(unit: StackState, screen_position: Vector2) -> void:
 	var reason := deployment.unavailable_reason(unit)
 	if not reason.is_empty():
 		army_panel.set_message("%s: %s." % [unit.type.display_name, reason.to_lower()])
+		Audio.play(&"error")
 		return
 	_press(unit, false, screen_position)
 
@@ -133,7 +142,7 @@ func drag_to(screen_position: Vector2) -> void:
 		return
 	var problem := deployment.check_commander(anchor) if _held_commander \
 		else deployment.check_place(_held, anchor)
-	(_drop_marker.mesh as BoxMesh).size = Vector3(size * TILE * 0.95, 0.04, size * TILE * 0.95)
+	_drop_marker.mesh = HexMesh.footprint(size, TILE, 0.95)
 	(_drop_marker.material_override as StandardMaterial3D).albedo_color = \
 		DROP_OK_COLOR if problem.is_empty() else DROP_REFUSED_COLOR
 	_drop_marker.position = BattleGridView.footprint_center(anchor, size) + Vector3(0.0, 0.08, 0.0)
@@ -157,6 +166,7 @@ func release(screen_position: Vector2) -> bool:
 	var anchor := anchor_at(screen_position, size)
 	if anchor == BattleState.AUTO_ANCHOR:
 		army_panel.set_message("Drop units on the blue tiles.")
+		Audio.play(&"error")
 		return false
 	return move_commander(anchor) if commander_held else place(unit, anchor)
 
@@ -184,6 +194,7 @@ func remove_unit(unit: StackState) -> bool:
 		return false
 	army_panel.set_message("")
 	_redraw()
+	Audio.play(&"back")
 	return true
 
 
@@ -259,7 +270,18 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _process(_delta: float) -> void:
+	if preview != null:
+		grid_view.declutter_labels(camera)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if deployment != null and event is InputEventMouseMotion:
+		var pointed := _unit_at(event.position)
+		var pointed_units: Array[int] = []
+		if pointed != BattleGridView.NO_UNIT:
+			pointed_units.append(pointed)
+		grid_view.named = pointed_units
 	if deployment == null or not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:
@@ -280,6 +302,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## The commander's or a deployed unit's battle id under a screen position, or NO_UNIT (enemies too).
 func _placed_unit_at(screen_position: Vector2) -> int:
+	var unit_id := _unit_at(screen_position)
+	if unit_id == BattleGridView.NO_UNIT or preview.stacks[unit_id].side != Ids.SIDE_HERO:
+		return BattleGridView.NO_UNIT
+	return unit_id
+
+
+## The battle id of the unit of either side under a screen position, or NO_UNIT.
+func _unit_at(screen_position: Vector2) -> int:
 	var unit_id := grid_view.unit_at_ray(camera.project_ray_origin(screen_position),
 		camera.project_ray_normal(screen_position))
 	if unit_id == BattleGridView.NO_UNIT:
@@ -287,8 +317,6 @@ func _placed_unit_at(screen_position: Vector2) -> int:
 		if point != null:
 			var stack := preview.get_stack_at(BattleGridView.world_to_tile(point))
 			unit_id = stack.unit_id if stack != null else BattleGridView.NO_UNIT
-	if unit_id == BattleGridView.NO_UNIT or preview.stacks[unit_id].side != Ids.SIDE_HERO:
-		return BattleGridView.NO_UNIT
 	return unit_id
 
 
@@ -311,16 +339,20 @@ func _over_panel(screen_position: Vector2) -> bool:
 func _apply(problem: String, type: UnitTypeData) -> bool:
 	if not problem.is_empty():
 		army_panel.set_message(_explain(problem, type))
+		Audio.play(&"error")
 		return false
 	army_panel.set_message("")
 	_redraw()
+	Audio.play(&"unit_place")
 	return true
 
 
 ## BattleState's reason in the player's words: names instead of ids and no tile numbers.
 func _explain(problem: String, type: UnitTypeData) -> String:
-	if problem.contains("fit in a battle here"):
-		return "Only %d units can fight here. Take one back first." % deployment.get_slots()
+	if problem.contains(BattleState.TOO_MANY_STACKS):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_stack_places(), "stack", "stacks")
+	if problem.contains(BattleState.TOO_MANY_HEROES):
+		return "Only %d %s can fight here. Take one back first." % _count(deployment.get_hero_places(), "hero", "heroes")
 	if problem.contains("outside the deployment zone"):
 		return "%s must stand on the blue tiles." % type.display_name
 	if problem.contains("overlaps"):
@@ -328,19 +360,26 @@ func _explain(problem: String, type: UnitTypeData) -> String:
 	return "%s cannot stand there: %s." % [type.display_name, problem]
 
 
+static func _count(amount: int, one: String, many: String) -> Array:
+	return [amount, one if amount == 1 else many]
+
+
 func _start() -> void:
 	var arena := Ids.ARENA_DUNGEON if game.location == GameState.Location.DUNGEON else Ids.ARENA_OVERWORLD
 	deployment = Deployment.create(arena, game.army, game.commander,
-		GameState.make_enemy_stacks(enemy_ids, content), content.rules)
+		GameState.make_enemy_stacks(enemy_ids, content), content.rules, game.get_allies(source_id, content))
 	if deployment == null:
 		return
 	army_panel.show_army(deployment)
 	grid_view.place = game.get_battle_place(source_id)
+	grid_view.arena_seed = BattleGridView.seed_for(source_id)
 	PlaceSound.deployment(grid_view.place)
 	_redraw()
-	camera_rig.frame_grid(ceili(preview.grid.width * TILE), ceili(preview.grid.height * TILE))
+	var field := BattleGridView.field_size(preview.grid)
+	camera_rig.frame_grid(ceili(field.x), ceili(field.y))
+	camera_rig.set_home_distance(camera_rig.distance * EDGE_ROOM)
 	_clear_the_panel()
-	hint_label.text = "Deploy your army, then press Fight. WASD moves the view, right-drag turns it, R resets."
+	hint_label.text = "Deploy your army, then press Fight. Point at a unit for its name. WASD moves the view, right-drag turns it, R resets."
 
 
 func _set_fight(new_game: GameState, new_source_id: Variant, new_enemy_ids: Array[StringName],

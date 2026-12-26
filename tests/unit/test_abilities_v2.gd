@@ -11,7 +11,7 @@ const NO_TILE := BattleCards.NO_TILE
 
 # id: [effect, target, X at the cap (the card in 4b.4.6 / 4b.5 at SP 5), per_creature, uses]
 const STACK_ABILITIES := {
-	&"shield_wall_lesser": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 4, 1, 1], # Iron Hide: +4 DEF
+	&"shield_wall_lesser": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 15, 1, 1], # Iron Hide: +15 resistance
 	&"prayer_lesser": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 40, 2, 2], # Mend: 15 + 5 * 5
 	&"ember": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 30, 2, 2], # Fire Bolt: 10 + 4 * 5
 	&"static": [Ids.EFFECT_MODIFY_INITIATIVE, Ids.TARGET_ENEMY, -4, 1, 2], # Slow: -4 INI
@@ -19,7 +19,7 @@ const STACK_ABILITIES := {
 }
 # champion: [ability, X with its own MAG, uses]
 const CHAMPION_ABILITIES := {
-	&"knight": [&"shield_wall", 3, 1],
+	&"knight": [&"shield_wall", 15, 1],
 	&"archer": [&"volley", 7, 2], # 5 + 2 * MAG 1
 	&"cleric": [&"prayer", 23, 2], # 8 + 5 * MAG 3
 	&"shaman": [&"call_lightning", 22, 2], # 10 + 4 * MAG 3
@@ -57,7 +57,7 @@ func _battle(player: Array, enemies: Array, seed_value: int = 1, arena: StringNa
 	for i in player.size():
 		var placement := BattleState.Placement.new()
 		placement.source = player[i]
-		placement.anchor = Vector2i(3 - player[i].type.size, i * 3)
+		placement.anchor = Vector2i(2 if player[i].type.size == 1 else 1, i * 3 + int(player[i].type.size == 3))
 		config.placements.append(placement)
 	config.enemies.assign(enemies)
 	config.rng = Rng.new()
@@ -94,7 +94,7 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 
 func _snapshot(battle: BattleState) -> String:
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.is_battle_over, battle.event_log.size(),
-		battle.rng.get_state(), battle.timeline.now, battle.cycle]
+		battle.rng.get_state(), battle.timeline.now]
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.anchor, stack.get_total_hp(), stack.ability_uses, stack.statuses.get_effects().size(),
@@ -124,8 +124,8 @@ func test_the_stack_abilities_hold_the_numbers_of_the_plan():
 		assert_eq(ability.validate(), PackedStringArray())
 		assert_eq([ability.effect, ability.target, BattleCards.scaled_amount(ability, _rules.ability_sp_cap),
 			ability.per_creature, ability.uses_per_battle], expected, String(id))
-	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").duration_turns], [&"def", 2])
-	assert_eq(_ability(&"static").duration_turns, 2)
+	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").duration_turns], [&"resist", 0])
+	assert_eq(_ability(&"static").duration_turns, 0)
 	assert_eq([_ability(&"ember").damage_type, _ability(&"fire_breath").damage_type], [&"fire", &"fire"])
 	assert_eq(_ability(&"fire_breath").area_size, 3)
 
@@ -170,7 +170,7 @@ func test_the_amount_scales_with_the_count_up_to_the_cap():
 			[&"ember", &"battle_mage", 14, 28], [&"ember", &"battle_mage", 15, 30], [&"ember", &"battle_mage", 16, 30],
 			[&"ember", &"battle_mage", 500, 30],
 			[&"prayer_lesser", &"acolyte", 10, 20], [&"prayer_lesser", &"acolyte", 19, 38], [&"prayer_lesser", &"acolyte", 21, 40],
-			[&"shield_wall_lesser", &"swordsman", 3, 3], [&"shield_wall_lesser", &"swordsman", 30, 4],
+			[&"shield_wall_lesser", &"swordsman", 3, 3], [&"shield_wall_lesser", &"swordsman", 30, 15],
 			[&"static", &"storm_shaman", 1, -1], [&"static", &"storm_shaman", 3, -3], [&"static", &"storm_shaman", 9, -4],
 			[&"fire_breath", &"dragon", 1, 15], [&"fire_breath", &"dragon", 2, 23]]:
 		assert_eq(BattleCards.ability_amount(_ability(case[0]), _stack(case[1], case[2]), _rules), case[3], str(case))
@@ -213,6 +213,7 @@ func test_uses_per_battle_run_out():
 	assert_eq(_of_type(_use(battle, 2, &"ember", 3), BattleState.EVENT_ABILITY_USED)[0]["uses_left"], 0)
 	_run_to(battle, 2)
 	_refused(battle, CombatAction.ability(2, &"ember", 3), ActionResult.ERR_NO_USES_LEFT)
+	battle.stacks[3].anchor = Vector2i(7, 1) # within its range
 	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "it can still attack")
 	_use(battle, 4, &"ember", 2)
 
@@ -248,12 +249,13 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 
 
 func test_a_unit_may_move_first_and_then_use_an_ability():
-	var battle := _battle([_stack(&"battle_mage", 10)], [_stack(&"hydra", 1, ENEMY)])
+	var battle := _battle([_stack(&"archer")], [_stack(&"hydra", 1, ENEMY)])
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(3, 0))).ok)
-	assert_eq(battle.active_unit_id, 2)
-	_use(battle, 2, &"ember", 3)
-	assert_eq(battle.stacks[3].get_total_hp(), 120)
+	assert_eq(battle.active_unit_id, 2, "a champion has two actions")
+	_use(battle, 2, &"volley")
+	assert_lt(battle.stacks[3].get_total_hp(), 140)
+	assert_ne(battle.active_unit_id, 2)
 
 
 func test_prayer_brings_back_creatures_lost_in_this_battle():
@@ -266,19 +268,15 @@ func test_prayer_brings_back_creatures_lost_in_this_battle():
 	assert_eq(battle.stacks[3].get_total_hp(), 60, "never above the start of the battle")
 
 
-func test_shield_wall_covers_two_turns_of_the_ally():
+func test_shield_wall_lasts_the_battle():
 	var battle := _battle([_stack(&"swordsman", 30), _stack(&"bowman", 5)], [_stack(&"goblin", 5, ENEMY)])
 	var added := _of_type(_use(battle, 2, &"shield_wall_lesser", 3), BattleState.EVENT_STATUS_ADDED)[0]
-	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]], [3, &"def_up", 4, 2])
-	var turns := 0
-	while battle.stacks[3].statuses.has_effect(&"def_up") and turns < 10:
+	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]],
+		[3, &"resist_up", 15, StatusEffects.WHOLE_BATTLE])
+	for turn in 5:
 		_run_to(battle, 3)
-		if battle.stacks[3].statuses.has_effect(&"def_up"):
-			turns += 1
-			assert_eq(battle.stacks[3].get_stat(Ids.STAT_DEF), 7, "3 + 4")
+		assert_eq(battle.stacks[3].get_stat(Ids.STAT_RESIST), 15)
 		battle.apply_action(CombatAction.wait(3))
-	assert_eq(turns, 2)
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_DEF), 3)
 
 
 func test_static_pushes_an_enemy_back_on_the_timeline():
@@ -293,15 +291,15 @@ func test_static_pushes_an_enemy_back_on_the_timeline():
 	assert_almost_eq(battle.timeline.get_next_at(3), now + left * 12.0 / 8.0, 0.001)
 
 
-func test_fire_breath_hits_every_stack_in_the_square_friends_too():
+func test_fire_breath_hits_every_stack_in_the_area_friends_too():
 	var battle := _battle([_stack(&"dragon", 1), _stack(&"swordsman", 20)], [_stack(&"goblin", 20, ENEMY),
 		_stack(&"skeleton", 20, ENEMY), _stack(&"cave_bear", 2, ENEMY)])
-	battle.stacks[3].anchor = Vector2i(8, 6)
+	battle.stacks[3].anchor = Vector2i(9, 6)
 	battle.stacks[4].anchor = Vector2i(9, 7)
-	battle.stacks[5].anchor = Vector2i(12, 7) # outside: the square is (8..10, 6..8)
-	battle.stacks[6].anchor = Vector2i(10, 8) # one corner inside
+	battle.stacks[5].anchor = Vector2i(11, 7) # 2 tiles from the centre
+	battle.stacks[6].anchor = Vector2i(10, 8) # one tile inside
 	_run_to(battle, 2)
-	battle.stacks[2].anchor = Vector2i(0, 0)
+	battle.stacks[2].anchor = Vector2i(1, 1)
 	var events := _use(battle, 2, &"fire_breath", NO_TARGET, Vector2i(9, 7))
 	assert_eq([events[0]["target_id"], events[0]["target_tile"], events[0]["amount"]], [NO_TARGET, Vector2i(9, 7), 15])
 	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
@@ -426,7 +424,7 @@ func test_random_battles_keep_to_the_uses_and_the_cap():
 
 func _random_action(battle: BattleState, stack: StackState, dice: Rng) -> CombatAction:
 	for ability: AbilityData in stack.type.abilities:
-		if stack.get_uses_left(ability.id) > 0 and dice.chance(0.5):
+		if battle.check_use_left(CombatAction.ABILITY) == ActionResult.ERR_NONE and stack.get_uses_left(ability.id) > 0 and dice.chance(0.5):
 			var target := NO_TARGET
 			if ability.needs_target_choice():
 				var targets := BattleCards.valid_targets(battle, ability, stack.side)

@@ -1,14 +1,14 @@
 extends GutTest
 # M10-T4: the commander's cards in the v2 battle (battle_state.gd, battle_cards.gd, deck.gd, effect_data.gd). Acceptance:
-#   - every commander turn has a new hand and full energy, and one card may be played in it (camilo, 2026-12-24);
+#   - every commander turn has a new hand and 2 more mana, and one card may be played in it (camilo, 2026-12-24);
 #     the hand has 2 cards at level 1 and grows with the level; waiting puts the turn off, it does not give a new one;
-#   - a (champion card) cycle ends exactly when the rule says: a slow stack lengthens it, the safety cap ends it;
 #   - commander cards are refused on any turn but the commander's own;
 #   - each effect type has exact numbers; damage and healing scale with SP; an area hits every stack touching it.
 #
 # Exact numbers use made-up types (_type): HP 10, damage 3, ATK = DEF, INI 10, no crits. Unit ids: 1 = the
 # commander, then the placements, then the enemies. The tests of what cards do play several in a row, so _rules lets the
-# commander draw 5 and play 9 a turn; the tests of the turn rule use the real numbers (_real_rules).
+# commander draw 5 and play 9 a turn; the tests of the turn rule use _real_rules, with mana numbers of their own
+# with a hand of 2, so that a deck of 8 lasts four turns.
 
 const OVERWORLD := Ids.ARENA_OVERWORLD
 const DUNGEON := Ids.ARENA_DUNGEON
@@ -18,7 +18,7 @@ const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits, with a hand of 5 and 9 cards a turn.
+var _rules: RulesConfig ## The real rules without crits, with a hand of 5, 9 cards and 12 actions a turn.
 var _real_rules: RulesConfig ## The real rules without crits.
 
 
@@ -26,9 +26,17 @@ func before_all():
 	_content = Content.load_default()
 	_real_rules = _content.rules.duplicate()
 	_real_rules.crit_chance = 0.0
+	_real_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
+	_real_rules.commander_start_hand_size = 2
+	_real_rules.mana_base = 5
+	_real_rules.mana_start = 0
+	_real_rules.mana_per_turn = 2
 	_rules = _real_rules.duplicate()
 	_rules.commander_start_hand_size = 5
 	_rules.commander_cards_per_turn = 9
+	_rules.mana_base = 3 # with KN 2 the mana is 4 on every turn, so that costs do not get in the way
+	_rules.mana_per_turn = 4
+	_rules.actions_per_turn = {Ids.UNIT_KIND_COMMANDER: 12, Ids.UNIT_KIND_CHAMPION: 2, Ids.UNIT_KIND_CREATURE: 1}
 
 
 # --- Helpers --------------------------------------------------------------------------------
@@ -43,7 +51,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -122,7 +130,7 @@ func _started(config: BattleState.Setup) -> BattleState:
 func _battle(cards: Array, seed_value: int = 1) -> BattleState:
 	var battle := _started(_config(cards,
 		[_at(_made(&"a", 10, HERO), Vector2i(2, 0)), _at(_made(&"b", 10, HERO), Vector2i(2, 2))],
-		[_made(&"x", 10, ENEMY), _made(&"y", 10, ENEMY, {"resistances": {&"fire": 1.5} as Dictionary[StringName, float]}),
+		[_made(&"x", 10, ENEMY), _made(&"y", 10, ENEMY, {"resistances": {&"fire": -50} as Dictionary[StringName, int]}),
 			_made(&"z", 10, ENEMY)], seed_value))
 	_run_to(battle, COMMANDER)
 	return battle
@@ -154,9 +162,9 @@ func _of_type(events: Array[Dictionary], type: StringName) -> Array[Dictionary]:
 func _snapshot(battle: BattleState) -> String:
 	var deck := battle.deck
 	var parts: Array = [battle.active_unit_id, battle.active_has_moved, battle.is_battle_over, battle.outcome,
-		battle.event_log.size(), battle.rng.get_state(), battle.timeline.now, battle.cycle, battle.cycle_started_at,
-		battle.get_cycle_waiting(), battle.get_cards_left(), battle.is_commander_waiting(), deck.draw_pile, deck.hand,
-		deck.discard_pile, deck.energy, deck.next_hand_bonus]
+		battle.event_log.size(), battle.rng.get_state(), battle.timeline.now,
+		 battle.get_cards_left(), battle.is_commander_waiting(), deck.draw_pile, deck.hand,
+		deck.discard_pile, deck.mana, deck.next_hand_bonus]
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.count, stack.top_hp, stack.get_damage_multiplier(), stack.statuses.get_effects().size(),
@@ -209,11 +217,11 @@ func test_the_hand_is_dealt_when_the_commanders_turn_starts():
 			assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size()], [0, 8], "nothing before its first turn")
 			assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), 0)
 		_run_to(battle, COMMANDER)
-		assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size(), battle.deck.energy], [2, 6, 4])
+		assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size(), battle.deck.mana], [2, 6, 3])
 		var types := battle.event_log.map(func(event: Dictionary) -> StringName: return event["type"])
 		var dealt := types.find(BattleState.EVENT_HAND_DRAWN)
-		assert_eq(battle.event_log[dealt], {"type": &"hand_drawn", "instance_ids": battle.deck.hand, "energy": 4},
-			"KN 2: 3 + 1 energy")
+		assert_eq(battle.event_log[dealt], {"type": &"hand_drawn", "instance_ids": battle.deck.hand, "mana": 3},
+			"KN 2: 1 at the start and 2 a turn")
 		assert_eq([types[dealt + 1], battle.event_log[dealt + 1]["unit_id"]], [&"turn_started", COMMANDER])
 
 
@@ -224,7 +232,7 @@ func test_the_commander_plays_one_card_a_turn_and_gets_a_new_hand_every_turn():
 	for turn in 4:
 		_run_to(battle, COMMANDER)
 		var hand := battle.deck.hand.duplicate()
-		assert_eq([hand.size(), battle.deck.energy, battle.get_cards_left()], [2, 4, 1], "turn %d" % turn)
+		assert_eq([hand.size(), battle.deck.mana, battle.get_cards_left()], [2, 3 + turn, 1], "turn %d: +2, 1 spent" % turn)
 		for instance_id: int in hand:
 			assert_false(seen.has(instance_id), "a new card")
 		seen.append_array(hand)
@@ -239,17 +247,15 @@ func test_the_commander_plays_one_card_a_turn_and_gets_a_new_hand_every_turn():
 
 
 func test_the_other_units_turns_give_no_card():
-	# The stack acts twice as often as the commander: its turns end cycles, which used to bring a new hand.
+	# The stack acts twice as often as the commander.
 	var battle := _real_battle(_bolts(8), 1, 1, 5)
 	_run_to(battle, COMMANDER)
 	_play(battle, battle.deck.hand[0], 3)
 	_next(battle)
-	var cycle := battle.cycle
 	var hands := _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()
 	while battle.active_unit_id != COMMANDER:
 		assert_eq([battle.deck.hand.size(), _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()], [0, hands])
 		_next(battle)
-	assert_gt(battle.cycle, cycle)
 	assert_eq(battle.get_cards_left(), 1)
 
 
@@ -265,7 +271,7 @@ func test_waiting_puts_the_turn_off_with_its_hand_and_its_card():
 	_play(battle, hand[0], 3)
 	assert_true(battle.apply_action(CombatAction.wait(COMMANDER)).ok)
 	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand, battle.deck.energy], [[hand[1]] as Array[int], 3])
+	assert_eq([battle.deck.hand, battle.deck.mana], [[hand[1]] as Array[int], 2])
 	_refused(battle, ActionResult.ERR_CARD_LIMIT, hand[1], 3)
 	assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), draws, "waiting brings no cards")
 	_next(battle)
@@ -286,16 +292,11 @@ func test_a_faster_commander_casts_more_often():
 	assert_between(plays.call(20), 20, 21)
 
 
-func test_the_hand_grows_with_the_level():
-	var commander := CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _real_rules)
-	var sizes: Array[int] = []
+func test_the_hand_is_5_cards_at_every_level():
+	var commander := CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)
 	for level in range(1, 9):
 		commander.level = level
-		sizes.append(commander.get_hand_size(_real_rules))
-	assert_eq(sizes, [2, 3, 3, 4, 4, 5, 5, 6] as Array[int], "2, and 1 more on levels 2, 4, 6, 8")
-	var battle := _real_battle(_bolts(8), 4)
-	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand.size(), battle.get_cards_left()], [4, 1], "more to choose from, still one to play")
+		assert_eq(commander.get_hand_size(_content.rules), 5, "level %d" % level)
 
 
 func test_a_small_deck_deals_what_it_has():
@@ -309,167 +310,13 @@ func test_a_small_deck_deals_what_it_has():
 
 func test_the_turn_numbers_come_from_the_rules():
 	var rules := _content.rules
-	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size, rules.hand_size_level_step], [1, 2, 2])
+	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size], [1, 5])
 	var bad: RulesConfig = rules.duplicate()
 	bad.commander_cards_per_turn = 0
 	bad.commander_start_hand_size = 0
-	bad.hand_size_level_step = 0
 	var text := "\n".join(bad.validate())
-	for field in ["commander_cards_per_turn", "commander_start_hand_size", "hand_size_level_step"]:
+	for field in ["commander_cards_per_turn", "commander_start_hand_size"]:
 		assert_string_contains(text, "%s must be at least 1 (got 0)" % field)
-
-
-## Replays the log against the rule written down separately: which stacks have had a turn since the last cycle
-## ended, and how long ago that was. Returns the length of every finished cycle.
-func _check_cycles(battle: BattleState) -> Array[float]:
-	var lengths: Array[float] = []
-	var acted := {}
-	var fallen := {}
-	var started := 0.0
-	var now := 0.0
-	var problems: Array[String] = []
-	var log := battle.event_log
-	for i in log.size():
-		var event := log[i]
-		match event["type"]:
-			BattleState.EVENT_WENT_DOWN:
-				fallen[event["unit_id"]] = true
-			BattleState.EVENT_TURN_STARTED:
-				now = event["time"]
-				if now - started >= 250.0001:
-					problems.append("turn at %s, but the cycle began at %s" % [now, started])
-			BattleState.EVENT_TURN_ENDED:
-				acted[event["unit_id"]] = true
-				var waiting := false
-				var counted := 0
-				for id: int in battle.stacks:
-					if id != COMMANDER and battle.stacks[id].side == HERO and not fallen.has(id):
-						counted += 1
-						waiting = waiting or not acted.has(id)
-				if counted == 0:
-					waiting = not acted.has(COMMANDER)
-				var after := i + 1
-				if after < log.size() and log[after]["type"] == BattleState.EVENT_HAND_DISCARDED:
-					after += 1 # the end of a commander's turn
-				var ended: bool = after < log.size() and log[after]["type"] == BattleState.EVENT_CYCLE_ENDED
-				if after == log.size() or log[after]["type"] in [BattleState.EVENT_BATTLE_ENDED, BattleState.EVENT_STATUS_REMOVED]:
-					continue # the battle is over
-				if not waiting:
-					if not ended:
-						problems.append("everybody acted by %s and the cycle went on" % now)
-				elif ended:
-					# Only the cap may end it: the turn that follows is 250 or more after the cycle began.
-					var next := log.slice(i).filter(func(e: Dictionary) -> bool:
-						return e["type"] == BattleState.EVENT_TURN_STARTED)
-					if next[0]["time"] - started < 249.9999:
-						problems.append("cycle ended at %s with stacks still waiting" % now)
-					now = next[0]["time"]
-			BattleState.EVENT_CYCLE_ENDED:
-				if event["cycle"] != lengths.size() + 1:
-					problems.append("cycle %s ended after %d others" % [event["cycle"], lengths.size()])
-				lengths.append(now - started)
-				started = now
-				acted.clear()
-	assert_eq(problems, [] as Array[String])
-	return lengths
-
-
-## A battle in which nobody attacks, for `turns` turns.
-func _quiet_battle(inis: Array, turns: int, seed_value: int = 1) -> BattleState:
-	var placements: Array = []
-	for i in inis.size():
-		placements.append(_at(_made(StringName("h%d" % i), 10, HERO, {"ini": inis[i]}), Vector2i(2, i * 2)))
-	var battle := _started(_config([_bolt()], placements, [_made(&"x", 10, ENEMY)], seed_value))
-	for i in turns:
-		_next(battle)
-	return battle
-
-
-func test_a_cycle_ends_when_every_stack_has_had_a_turn():
-	for seed_value in 20:
-		var battle := _quiet_battle([10, 10, 14], 100, seed_value)
-		var lengths := _check_cycles(battle)
-		assert_gt(lengths.size(), 5)
-		assert_eq(battle.cycle, lengths.size() + 1)
-
-
-func test_a_slow_stack_makes_every_cycle_longer():
-	var fast := _check_cycles(_quiet_battle([10, 10], 120))
-	var slow := _check_cycles(_quiet_battle([10, 5], 120))
-	for length in fast.slice(1):
-		assert_almost_eq(length, 100.0, 0.001, "two INI 10 stacks: a cycle every 1000 / 10")
-	for length in slow.slice(1):
-		assert_almost_eq(length, 200.0, 0.001, "one INI 5 stack: a cycle every 1000 / 5")
-	assert_gt(fast.size(), 10)
-	assert_gt(slow.size(), 5)
-
-
-func test_the_safety_cap_ends_a_cycle_a_very_slow_stack_would_hold_up():
-	# INI 2 acts every 500. INI 10 and the enemy act every 100, so some turn starts within 100 of the cap.
-	var battle := _quiet_battle([10, 2], 200)
-	var lengths := _check_cycles(battle)
-	assert_gt(lengths.size(), 10)
-	var capped := 0
-	for length in lengths:
-		assert_lt(length, 350.0)
-		capped += 1 if length >= 249.999 else 0
-	assert_gt(capped, 5, "most cycles end by the cap")
-	# The cap ends a cycle before the turn it is noticed on, so a champion acting then has its cards back.
-	var log := battle.event_log
-	for i in log.size():
-		if log[i]["type"] == BattleState.EVENT_CYCLE_ENDED:
-			assert_true(log[i + 1]["type"] in [&"hand_drawn", &"turn_started"], "between two turns")
-
-
-func test_the_cap_comes_from_the_rules():
-	assert_eq(_content.rules.cycle_cap_time, 250.0)
-	var config := _config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 2}), Vector2i(2, 0))], [_made(&"x", 10, ENEMY)])
-	config.rules = _rules.duplicate()
-	config.rules.cycle_cap_time = 10000.0
-	var battle := _started(config)
-	while battle.timeline.now < 1400.0:
-		_next(battle)
-	assert_lt(battle.cycle, 5, "without the cap only the INI 2 stack's turns end cycles")
-	var bad: RulesConfig = _rules.duplicate()
-	bad.cycle_cap_time = 0.0
-	assert_string_contains(" ".join(bad.validate()), "cycle_cap_time must be above 0")
-
-
-func test_the_commander_does_not_hold_a_cycle_up_and_waiting_counts_as_a_turn():
-	var battle := _started(_config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 40}), Vector2i(2, 0)),
-		_at(_made(&"b", 10, HERO, {"ini": 40}), Vector2i(2, 2))], [_made(&"x", 10, ENEMY, {"ini": 1})]))
-	for i in 12:
-		var waiting := battle.get_cycle_waiting()
-		assert_false(waiting.has(COMMANDER))
-		var unit_id := battle.active_unit_id
-		var before := battle.cycle
-		battle.apply_action(CombatAction.wait(unit_id))
-		var was_last := waiting.size() == 1 and waiting[0] == unit_id
-		assert_eq(battle.cycle, before + (1 if was_last else 0))
-	assert_gt(battle.cycle, 3)
-
-
-func test_a_stack_that_falls_stops_holding_the_cycle_up():
-	var battle := _started(_config([_bolt()], [_at(_made(&"a", 10, HERO, {"ini": 40}), Vector2i(2, 0)),
-		_at(_made(&"b", 10, HERO, {"ini": 5}), Vector2i(2, 2))], [_made(&"x", 10, ENEMY, {"ini": 40})], 3))
-	_run_to(battle, 2)
-	_next(battle)
-	assert_eq([battle.cycle, battle.get_cycle_waiting()], [1, [3] as Array[int]])
-	_kill(battle, 3)
-	assert_eq(battle.cycle, 1, "checked when a turn ends")
-	_next(battle)
-	assert_eq(battle.cycle, 2)
-
-
-func test_a_commander_alone_ends_a_cycle_every_own_turn():
-	var battle := _started(_config([_bolt()], [], [_made(&"x", 10, ENEMY)]))
-	assert_eq(battle.get_cycle_waiting(), [COMMANDER] as Array[int])
-	for i in 5:
-		_run_to(battle, COMMANDER)
-		var before := battle.cycle
-		_next(battle)
-		assert_eq(battle.cycle, before + 1)
-	_check_cycles(battle)
 
 
 func test_no_new_hand_once_the_commander_is_down():
@@ -477,15 +324,13 @@ func test_no_new_hand_once_the_commander_is_down():
 	_next(battle)
 	_kill(battle, COMMANDER)
 	var hands := _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()
-	var cycle := battle.cycle
 	for i in 30:
 		_next(battle)
-	assert_gt(battle.cycle, cycle + 2, "cycles go on for the champions")
 	assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), hands)
 	_refused(battle, ActionResult.ERR_COMMANDER_DOWN, 1, 4)
 
 
-# --- Whose turn, and energy --------------------------------------------------------------------
+# --- Whose turn, and mana --------------------------------------------------------------------
 
 func test_commander_cards_are_refused_on_every_other_turn():
 	var battle := _battle([_bolt()])
@@ -501,14 +346,16 @@ func test_commander_cards_are_refused_on_every_other_turn():
 	assert_eq(seen.size(), 5, "tried on the turn of every other unit")
 
 
-func test_energy_is_full_every_turn_and_nothing_is_saved_up():
-	var battle := _battle(_bolts(5, {"cost": 1, "amount": 1, "per_sp": 0}))
-	for spent in [3, 0, 1, 4]:
+func test_mana_is_saved_up_for_a_dear_card():
+	# The real rules, KN 2: 1 mana at the start, 2 more a turn, at most 6. A card of cost 4 has to be saved up for.
+	var battle := _real_battle(_bolts(8, {"cost": 4, "amount": 1, "per_sp": 0}))
+	for turn: Array in [[3, false], [5, true], [3, false], [5, false], [6, false], [6, true], [4, true], [2, false]]:
 		_run_to(battle, COMMANDER)
-		assert_eq(battle.deck.energy, 4)
-		for i in spent:
-			var events := _play(battle, battle.deck.hand[0], 4)
-			assert_eq([events[0]["type"], events[0]["cost"], events[0]["energy"]], [&"card_played", 1, 3 - i])
+		assert_eq(battle.deck.mana, turn[0])
+		if turn[1]:
+			_play(battle, battle.deck.hand[0], 3)
+		elif battle.deck.mana < 4:
+			_refused(battle, ActionResult.ERR_NOT_ENOUGH_MANA, battle.deck.hand[0], 3)
 		_next(battle)
 
 
@@ -518,7 +365,7 @@ func test_cards_a_move_and_an_action_fit_in_one_turn():
 	assert_eq(battle.active_unit_id, COMMANDER, "a card does not end the turn")
 	assert_true(battle.apply_action(CombatAction.move(COMMANDER, battle.get_reachable_anchors(COMMANDER).keys()[-1])).ok)
 	_play(battle, 2, 4)
-	_refused(battle, ActionResult.ERR_NOT_ENOUGH_ENERGY, 3, 4)
+	_refused(battle, ActionResult.ERR_NOT_ENOUGH_MANA, 3, 4)
 	_refused(battle, ActionResult.ERR_NOT_IN_HAND, 1, 4)
 	assert_eq(battle.deck.discard_pile, [1, 2] as Array[int])
 	assert_true(_next(battle).ok)
@@ -531,7 +378,7 @@ func test_refusals_come_in_the_documented_order():
 	_refused(battle, ActionResult.ERR_ARENA_BLOCKED, 1, 99)
 	_refused(battle, ActionResult.ERR_INVALID_TARGET, 2, 99)
 	_refused(battle, ActionResult.ERR_INVALID_TARGET, 2, 2)
-	_refused(battle, ActionResult.ERR_NOT_ENOUGH_ENERGY, 2, 4)
+	_refused(battle, ActionResult.ERR_NOT_ENOUGH_MANA, 2, 4)
 	_kill(battle, 4)
 	_refused(battle, ActionResult.ERR_INVALID_TARGET, 2, 4)
 
@@ -547,28 +394,44 @@ func test_the_card_limit_comes_after_whose_turn_it_is_and_before_the_card():
 
 func test_deal_hand_checks_its_input_and_keeps_every_card():
 	var deck := Deck.new()
-	deck.deal_hand(2, 4, null)
+	deck.deal_hand(2, null)
 	assert_push_error("needs a hand size of 0 or more and an rng")
-	deck.deal_hand(-1, 4, _rng(1))
+	deck.deal_hand(-1, _rng(1))
 	assert_push_error("needs a hand size of 0 or more and an rng")
 	var config := _config(_bolts(7), [], [])
 	deck.build(config.collection, config.cards, _rng(1))
 	for i in 10:
 		deck.next_hand_bonus = i % 3
-		deck.deal_hand(5, 4 + i, config.rng)
-		assert_eq([deck.hand.size(), deck.energy, deck.next_hand_bonus, deck.total_cards()], [5 + i % 3, 4 + i, 0, 7])
+		deck.deal_hand(5, config.rng)
+		assert_eq([deck.hand.size(), deck.next_hand_bonus, deck.total_cards()], [5 + i % 3, 0, 7])
 
 
 # --- Effects, exact numbers -----------------------------------------------------------------------
+
+func test_a_percentage_multiplies_the_stat_with_its_gear():
+	var raise := {"stat": Ids.STAT_ATK, "is_percent": true, "duration_turns": 3}
+	var battle := _battle([_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 100})),
+		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 50, "id": &"weaker"}))])
+	var ally := battle.stacks[2]
+	var base := ally.get_base_stat(Ids.STAT_ATK)
+	ally.set_modifier(&"gear", Ids.STAT_ATK, 3)
+	_play(battle, 1, 2)
+	assert_eq(ally.get_stat(Ids.STAT_ATK), (base + 3) * 2, "base and gear, doubled")
+	ally.set_modifier(&"atk_down", Ids.STAT_ATK, 0, 0.5)
+	assert_eq(ally.get_stat(Ids.STAT_ATK), base + 3, "x2 and x0.5 cancel out")
+	ally.remove_modifier(&"atk_down")
+	_play(battle, 2, 2)
+	assert_eq(ally.get_stat(Ids.STAT_ATK), roundi((base + 3) * 1.5), "a second raise replaces the first")
+
 
 func test_modify_stat_lasts_the_units_own_turns():
 	var battle := _battle([_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY,
 		{"stat": Ids.STAT_ATK, "amount": 4, "duration_turns": 2}),
 		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ENEMIES,
-			{"id": &"sunder_all", "stat": Ids.STAT_DEF, "amount": -4, "duration_turns": 3})])
+			{"id": &"sunder_all", "stat": Ids.STAT_RESIST, "amount": -4, "duration_turns": 3})])
 	var events := _play(battle, 1, 2)
 	assert_eq(events, [
-		{"type": &"card_played", "unit_id": 1, "instance_id": 1, "card_id": &"modify_stat", "cost": 0, "energy": 4,
+		{"type": &"card_played", "unit_id": 1, "instance_id": 1, "card_id": &"modify_stat", "cost": 0, "mana": 4,
 			"target_id": 2, "target_tile": Vector2i(-1, -1)},
 		{"type": &"status_added", "unit_id": 2, "kind": &"atk_up", "stat": &"atk", "add": 4, "mult": 1.0, "turns": 2},
 	] as Array[Dictionary])
@@ -576,13 +439,33 @@ func test_modify_stat_lasts_the_units_own_turns():
 	_play(battle, 2)
 	for id in [4, 5, 6]:
 		battle.stacks[id].statuses.remove(battle.stacks[id], StatusEffects.DEFEND) # from the wait for this turn
-		assert_eq(battle.stacks[id].get_stat(Ids.STAT_DEF), 1)
+		assert_eq(battle.stacks[id].get_stat(Ids.STAT_RESIST), -4)
 	for turn in 2:
 		_run_to(battle, 2)
 		assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 9, "own turn %d" % (turn + 1))
 		_next(battle)
 	_run_to(battle, 2)
 	assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 5, "gone on the third")
+
+
+func test_a_trait_without_turns_lasts_the_battle_and_the_stronger_one_counts():
+	var raise := {"stat": Ids.STAT_ATK, "is_percent": true}
+	var battle := _battle([_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 40})),
+		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 20, "id": &"weaker"})),
+		_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, raise.merged({"amount": 100, "id": &"stronger"}))])
+	var ally := battle.stacks[2]
+	var base := ally.get_base_stat(Ids.STAT_ATK)
+	_play(battle, 1, 2)
+	for turn in 6:
+		_run_to(battle, 2)
+		assert_eq(ally.get_stat(Ids.STAT_ATK), roundi(base * 1.4), "own turn %d" % (turn + 1))
+		_next(battle)
+	_run_to(battle, COMMANDER)
+	assert_true(_of_type(_play(battle, 2, 2), BattleState.EVENT_STATUS_ADDED).is_empty(), "20% adds nothing to 40%")
+	assert_eq(ally.get_stat(Ids.STAT_ATK), roundi(base * 1.4))
+	_run_to(battle, COMMANDER)
+	_play(battle, 3, 2)
+	assert_eq(ally.get_stat(Ids.STAT_ATK), base * 2)
 
 
 func test_damage_pct_changes_attacks_and_retaliations():
@@ -690,8 +573,8 @@ func _play_and_check_damage(battle: BattleState, row: Array) -> void:
 func test_card_damage_ignores_stats_and_percentages_and_is_at_least_one():
 	var battle := _battle([_bolt({"amount": 1, "per_sp": 0}), _card(Ids.EFFECT_DAMAGE_PCT, Ids.TARGET_ALL_ALLIES,
 		{"amount": 100, "duration_turns": 2}), _bolt({"id": &"ten", "per_sp": 0})])
-	battle.stacks[4].type.resistances[Ids.DAMAGE_FIRE] = 0.1
-	battle.stacks[6].type.def = 50
+	battle.stacks[4].type.resistances[Ids.DAMAGE_FIRE] = 90
+	battle.stacks[6].type.add_physical_resistance(50)
 	_play(battle, 2)
 	assert_eq(_play(battle, 1, 4)[1]["amount"], 1, "1 x 0.1 still hurts")
 	assert_eq(_play(battle, 3, 6)[1]["amount"], 10)
@@ -753,20 +636,20 @@ func _storm(fields: Dictionary = {}) -> CardData:
 	return _bolt(all)
 
 
-func test_an_area_hits_every_stack_touching_the_square():
+func test_an_area_hits_every_stack_touching_it():
 	var battle := _battle([_storm()])
-	# Square centred on (8, 6): x 7..9, y 5..7.
-	battle.stacks[COMMANDER].anchor = Vector2i(5, 4) # 2x2: covers up to (6, 5), one column short
-	battle.stacks[2].anchor = Vector2i(9, 7) # a corner of the square, own side
-	battle.stacks[3].anchor = Vector2i(10, 8) # touches only the outside corner
+	# The area is (8, 6) and the 6 tiles around it: (7..8, 5), (7..9, 6) and (7..8, 7).
+	battle.stacks[COMMANDER].anchor = Vector2i(5, 6) # size 2: covers up to (6, 6), one column short
+	battle.stacks[2].anchor = Vector2i(8, 7) # own side
+	battle.stacks[3].anchor = Vector2i(9, 7) # 2 tiles from the centre
 	battle.stacks[4].anchor = Vector2i(8, 6)
 	battle.stacks[5].anchor = Vector2i(7, 5)
 	battle.stacks[6].anchor = Vector2i(8, 4)
 	var targets: Array[int] = [2, 4, 5]
 	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets)
-	battle.stacks[COMMANDER].anchor = Vector2i(6, 4)
+	battle.stacks[COMMANDER].anchor = Vector2i(6, 6)
 	targets = [1, 2, 4, 5]
-	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets, "one tile of the 2x2 rider is enough")
+	assert_eq(BattleCards.area_targets(battle, Vector2i(8, 6), 3), targets, "one tile of the rider is enough")
 	var events := _play(battle, 1, NO_TARGET, Vector2i(8, 6))
 	assert_eq([events[0]["target_id"], events[0]["target_tile"]], [NO_TARGET, Vector2i(8, 6)])
 	assert_eq(_of_type(events, BattleState.EVENT_DAMAGED).map(func(e: Dictionary) -> Array: return [e["unit_id"], e["amount"]]),
@@ -790,7 +673,7 @@ func test_area_targets_match_a_tile_by_tile_count():
 		var expected: Array[int] = []
 		for id: int in battle.stacks:
 			for tile in battle.grid.footprint_tiles(battle.stacks[id].anchor, battle.stacks[id].type.size):
-				if maxi(absi(tile.x - centre.x), absi(tile.y - centre.y)) <= area / 2 and not expected.has(id):
+				if battle.grid.distance(tile, centre) <= area / 2 and not expected.has(id):
 					expected.append(id)
 		assert_eq(BattleCards.area_targets(battle, centre, area), expected)
 
@@ -898,7 +781,7 @@ func test_card_fields_are_validated():
 		[{"area_size": 3}, "area_size is only for"], [{"chain_count": 2}, "needs chain_percent"],
 		[{"chain_percent": 50}, "needs chain_count"],
 		[{"target": Ids.TARGET_ALL_ENEMIES, "chain_count": 2, "chain_percent": 50}, "only for damage to one enemy"],
-		[haste, "needs duration_turns"],
+		[haste.merged({"duration_turns": -1}), "duration_turns must not be negative"],
 		[{"effect": Ids.EFFECT_DAMAGE_PCT, "amount": 0, "duration_turns": 1}, "needs a non-zero amount"],
 		[{"effect": Ids.EFFECT_DAMAGE_PCT, "amount": -100, "duration_turns": 1}, "above -100"],
 		[{"effect": Ids.EFFECT_ACT_NOW, "target": Ids.TARGET_ALLY}, "does not use amount"],
@@ -914,7 +797,7 @@ func test_every_card_in_the_game_can_be_played():
 	for card: CardData in _content.cards.get_all():
 		var battle := _battle([card])
 		battle.commander.knowledge = 20
-		battle.deck.energy = 20
+		battle.deck.mana = 20
 		var targets := BattleCards.valid_targets(battle, card)
 		_play(battle, 1, NO_TARGET if targets.is_empty() else targets[-1], battle.stacks[4].anchor)
 
@@ -982,7 +865,6 @@ func _play_out(seed_value: int, check: bool) -> String:
 		battle.apply_action(CombatAction.wait(unit_id) if targets.is_empty()
 			else CombatAction.attack(unit_id, targets[dice.roll(0, targets.size() - 1)]))
 	if check:
-		_check_cycles(battle)
 		for id: int in battle.stacks:
 			assert_between(battle.stacks[id].count, 0, battle.stacks[id].start_count)
 			assert_eq(battle.is_battle_over or battle.timeline.has_unit(id), battle.is_battle_over or not battle.stacks[id].is_dead())
@@ -994,7 +876,7 @@ func test_random_battles_with_cards_follow_the_rules_and_replay_from_the_seed():
 	for seed_value in 6:
 		var text := _play_out(seed_value, true)
 		assert_eq(_play_out(seed_value, false), text, "seed %d replays" % seed_value)
-		for kind in ["ini_up", "damage_pct_up", "healed", "next_hand_raised", "timeline_changed", "cycle_ended"]:
+		for kind in ["ini_up", "damage_pct_up", "healed", "next_hand_raised", "timeline_changed"]:
 			if text.contains(kind):
 				effects[kind] = true
-	assert_eq(effects.size(), 6, "the battles use the cards")
+	assert_eq(effects.size(), 5, "the battles use the cards")

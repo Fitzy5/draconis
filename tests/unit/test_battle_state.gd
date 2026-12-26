@@ -7,6 +7,7 @@ extends GutTest
 # Tests with exact numbers use made-up types (_type) with a fixed damage roll (dmg_min = dmg_max), ATK = DEF
 # (so the attack modifier is 1.0) and rules without crits: damage = count * dmg. The rest uses the real roster.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const OVERWORLD := Ids.ARENA_OVERWORLD
 const DUNGEON := Ids.ARENA_DUNGEON
 const HERO := Ids.SIDE_HERO
@@ -20,6 +21,7 @@ func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
 	_rules.crit_chance = 0.0
+	_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
 
 
 # --- Helpers --------------------------------------------------------------------------------
@@ -43,7 +45,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -116,7 +118,7 @@ func _snapshot(battle: BattleState) -> String:
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
 		parts.append([id, stack.count, stack.top_hp, stack.anchor, stack.shots_left, stack.has_retaliated,
-			stack.get_stat(Ids.STAT_DEF), battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
+			stack.get_stat(Ids.STAT_RESIST), battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
 	return str(parts)
 
 
@@ -141,11 +143,11 @@ func test_new_commander_has_the_starting_numbers():
 	assert_eq(commander.get_max_hp(_rules), 250)
 
 
-func test_max_energy_is_3_plus_half_of_knowledge_rounded_down():
+func test_max_mana_is_8_plus_half_of_knowledge_rounded_down():
 	var commander := _commander()
-	for pair: Array in [[0, 3], [1, 3], [2, 4], [3, 4], [5, 5], [8, 7]]:
+	for pair: Array in [[0, 8], [1, 8], [2, 9], [3, 9], [5, 10], [8, 12]]:
 		commander.knowledge = pair[0]
-		assert_eq(commander.get_max_energy(_rules), pair[1], "KN %d" % pair[0])
+		assert_eq(commander.get_max_mana(_rules), pair[1], "KN %d" % pair[0])
 
 
 func test_higher_level_commander_fights_with_the_higher_maximum():
@@ -191,12 +193,12 @@ func test_setup_places_the_commander_the_deployment_and_the_enemies():
 	assert_eq(battle.stacks.keys(), [1, 2, 3, 4, 5], "commander, placements, enemies")
 	assert_eq(battle.commander_unit_id, 1)
 	assert_eq(battle.stacks[1].type.id, &"commander")
-	assert_eq(battle.stacks[1].anchor, Vector2i(0, 5), "size 2 in column 0; rows 5-6 and 6-7 are the middle, upper wins")
+	assert_eq(battle.stacks[1].anchor, Vector2i(0, 6), "size 2 in columns 0 and 1, from the middle row")
 	assert_eq([battle.stacks[2].type.id, battle.stacks[2].count, battle.stacks[2].anchor], [&"swordsman", 30, Vector2i(2, 0)])
 	assert_eq([battle.stacks[3].type.id, battle.stacks[3].top_hp, battle.stacks[3].anchor], [&"knight", 50, Vector2i(0, 12)])
 	assert_eq([battle.stacks[4].type.id, battle.stacks[4].count, battle.stacks[4].side], [&"goblin", 12, ENEMY])
-	assert_eq(battle.stacks[5].anchor, Vector2i(14, 5), "the size 2 bear is placed first")
-	assert_eq(battle.stacks[4].anchor, Vector2i(15, 7), "the goblins next to it, closest free row to the middle")
+	assert_eq(battle.stacks[5].anchor, Vector2i(14, 6), "the size 2 bear is placed first")
+	assert_eq(battle.stacks[4].anchor, Vector2i(15, 5), "the goblins next to it, closest free row to the middle")
 	for id in [2, 3, 4]:
 		assert_eq(battle.stacks[id].unit_id, id)
 	battle.stacks[2].take_damage(100)
@@ -218,50 +220,47 @@ func test_the_commander_can_fight_alone_and_be_placed_by_hand():
 		_refused(config, "outside the deployment zone")
 
 
-func test_a_champion_takes_one_of_the_deployment_slots():
-	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"skirmisher"]
+func test_stacks_and_heroes_have_their_own_places():
+	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"skirmisher", &"battle_mage"]
 	var placements: Array = []
 	for i in ids.size():
 		placements.append(_at(_stack(ids[i], 5), Vector2i(2, i)))
-	placements.append(_at(_stack(&"knight"), Vector2i(2, 4)))
+	placements.append(_at(_stack(&"knight"), Vector2i(2, 5)))
 	var config := _config(placements, _goblins())
-	assert_eq(BattleState.check_setup(config), "", "4 stacks and 1 champion fill the 5 slots")
-	config.placements.append(_at(_stack(&"mage"), Vector2i(2, 5)))
-	_refused(config, "6 units deployed, but only 5 fit")
-	config.placements.pop_back()
-	config.placements[4] = _at(_stack(&"battle_mage", 5), Vector2i(2, 4))
-	assert_eq(BattleState.check_setup(config), "", "5 stacks")
-	config.placements.append(_at(_stack(&"knight"), Vector2i(2, 5)))
-	_refused(config, "6 units deployed, but only 5 fit")
+	assert_eq(BattleState.check_setup(config), "", "5 stacks and 1 champion")
+	config.placements.append(_at(_stack(&"mage"), Vector2i(2, 6)))
+	_refused(config, "2 heroes deployed, but only 1 fit")
+	config.placements[6] = _at(_stack(&"wolf", 5), Vector2i(2, 6))
+	_refused(config, "6 stacks deployed, but only 5 fit")
 
 
-func test_dungeons_have_three_slots():
-	var config := _config([_at(_stack(&"swordsman", 5), Vector2i(2, 0)), _at(_stack(&"knight"), Vector2i(2, 1)),
-		_at(_stack(&"mage"), Vector2i(2, 2))], _goblins(), DUNGEON)
+func test_dungeons_have_three_stack_places_and_one_for_a_hero():
+	var config := _config([_at(_stack(&"swordsman", 5), Vector2i(2, 0)), _at(_stack(&"bowman", 5), Vector2i(2, 1)),
+		_at(_stack(&"acolyte", 5), Vector2i(2, 2)), _at(_stack(&"mage"), Vector2i(2, 3))], _goblins(), DUNGEON)
 	assert_eq(BattleState.check_setup(config), "")
-	config.placements.append(_at(_stack(&"rogue"), Vector2i(2, 3)))
-	_refused(config, "4 units deployed, but only 3 fit")
+	config.placements.append(_at(_stack(&"skirmisher", 5), Vector2i(2, 4)))
+	_refused(config, "4 stacks deployed, but only 3 fit")
 
 
 func test_tiles_outside_the_left_three_columns_are_refused():
 	for case: Array in [[&"swordsman", Vector2i(3, 0)], [&"swordsman", Vector2i(-1, 0)], [&"swordsman", Vector2i(0, 13)],
 			[&"swordsman", Vector2i(15, 6)], [&"cave_bear", Vector2i(2, 0)], [&"cave_bear", Vector2i(0, 12)],
-			[&"dragon", Vector2i(1, 0)], [&"dragon", Vector2i(0, 11)]]:
+			[&"dragon", Vector2i(2, 1)], [&"dragon", Vector2i(1, 0)], [&"dragon", Vector2i(0, 11)]]:
 		_refused(_config([_at(_stack(case[0]), case[1])], _goblins()), "%s at %s is outside the deployment zone" % case)
-	for case: Array in [[&"swordsman", Vector2i(2, 12)], [&"cave_bear", Vector2i(1, 11)], [&"dragon", Vector2i(0, 10)]]:
+	for case: Array in [[&"swordsman", Vector2i(2, 12)], [&"cave_bear", Vector2i(1, 11)], [&"dragon", Vector2i(1, 11)]]:
 		assert_eq(BattleState.check_setup(_config([_at(_stack(case[0]), case[1])], _goblins())), "", "%s at %s" % case)
 
 
 func test_overlaps_and_blocked_tiles_are_refused():
 	_refused(_config([_at(_stack(&"swordsman"), Vector2i(1, 1)), _at(_stack(&"bowman"), Vector2i(1, 1))], _goblins()),
 		"bowman at (1, 1) overlaps")
-	_refused(_config([_at(_stack(&"cave_bear"), Vector2i(0, 0)), _at(_stack(&"bowman"), Vector2i(1, 1))], _goblins()),
-		"bowman at (1, 1) overlaps")
-	var config := _config([_at(_stack(&"swordsman"), Vector2i(1, 1))], _goblins())
+	_refused(_config([_at(_stack(&"cave_bear"), Vector2i(0, 0)), _at(_stack(&"bowman"), Vector2i(0, 1))], _goblins()),
+		"bowman at (0, 1) overlaps")
+	var config := _config([_at(_stack(&"swordsman"), Vector2i(1, 0))], _goblins())
 	config.commander_anchor = Vector2i(0, 0)
 	_refused(config, "commander at (0, 0) overlaps")
 	config = _config([_at(_stack(&"cave_bear"), Vector2i(0, 0))], _goblins())
-	config.blocked_tiles = [Vector2i(1, 1)]
+	config.blocked_tiles = [Vector2i(0, 1)]
 	_refused(config, "cave_bear at (0, 0) stands on a blocked tile")
 
 
@@ -269,7 +268,7 @@ func test_huge_units_are_refused_in_dungeons_only():
 	_refused(_config([_at(_stack(&"hydra"), Vector2i(0, 0))], _goblins(), DUNGEON), "hydra is too big for a dungeon")
 	_refused(_config([], [_stack(&"dragon", 1, ENEMY)], DUNGEON), "dragon is too big for a dungeon")
 	assert_eq(BattleState.check_setup(_config([_at(_stack(&"cave_bear"), Vector2i(0, 0))], _goblins(), DUNGEON)), "")
-	assert_eq(BattleState.check_setup(_config([_at(_stack(&"hydra"), Vector2i(0, 0))],
+	assert_eq(BattleState.check_setup(_config([_at(_stack(&"hydra"), Vector2i(1, 1))],
 		[_stack(&"dragon", 1, ENEMY)])), "")
 
 
@@ -278,11 +277,11 @@ func test_the_commander_goes_where_the_deployment_leaves_room():
 		_goblins(), DUNGEON)
 	var battle := BattleState.new()
 	assert_true(battle.setup(config))
-	# Column 0 rows 3 to 5 are taken: anchors 2 to 5 do not fit there, and 1 is closer to the middle (3) than 6.
+	# Column 0 rows 3 to 5 are taken: rows 2 to 5 do not fit there, and row 1 is closer to the middle than row 6.
 	assert_eq(battle.stacks[1].anchor, Vector2i(0, 1))
 	config = _config([_at(_stack(&"swordsman"), Vector2i(1, 1)), _at(_stack(&"bowman"), Vector2i(1, 3)),
 		_at(_stack(&"acolyte"), Vector2i(1, 5))], _goblins(), DUNGEON)
-	config.blocked_tiles = [Vector2i(1, 7)]
+	config.blocked_tiles = [Vector2i(1, 0), Vector2i(1, 2), Vector2i(1, 4), Vector2i(1, 6), Vector2i(1, 7)]
 	_refused(config, "no room for the commander")
 
 
@@ -321,7 +320,7 @@ func test_bad_setups_are_refused():
 
 
 func test_enemies_that_do_not_fit_are_refused_and_never_enter_the_players_zone():
-	# Dungeon: columns 3 to 9, 8 rows. Three columns of anchors (8, 6, 4) with rows 3, 1 and 5 each = 9 bears.
+	# Dungeon: columns 3 to 9, 8 rows = 56 tiles, and a bear takes 3: never more than 18.
 	var bears: Array = []
 	for i in 9:
 		bears.append(_stack(&"cave_bear", 1, ENEMY))
@@ -329,7 +328,8 @@ func test_enemies_that_do_not_fit_are_refused_and_never_enter_the_players_zone()
 	assert_true(battle.setup(_config([], bears, DUNGEON)))
 	for stack in battle.get_stacks_on_side(ENEMY):
 		assert_gt(stack.anchor.x, 2)
-	bears.append(_stack(&"cave_bear", 1, ENEMY))
+	for more in 10:
+		bears.append(_stack(&"cave_bear", 1, ENEMY))
 	_refused(_config([], bears, DUNGEON), "no room for the enemy cave_bear on the 10 x 8 grid")
 
 
@@ -347,6 +347,17 @@ func test_second_setup_and_wrong_start_are_refused():
 	assert_eq(battle.start().error, ActionResult.ERR_INVALID_ACTION)
 	assert_null(battle.get_result())
 	assert_push_error("the battle is not over")
+
+
+## The tiles of a footprint, spelled out: odd rows lie half a tile further east.
+func _covers(anchor: Vector2i, size: int) -> Array[Vector2i]:
+	var x := anchor.x + (anchor.y & 1) # below and to the right
+	if size == 1:
+		return [anchor]
+	if size == 2:
+		return [anchor, anchor + Vector2i(1, 0), Vector2i(x, anchor.y + 1)]
+	return [anchor + Vector2i(-1, 0), anchor, anchor + Vector2i(1, 0), Vector2i(x - 1, anchor.y - 1),
+		Vector2i(x, anchor.y - 1), Vector2i(x - 1, anchor.y + 1), Vector2i(x, anchor.y + 1)]
 
 
 ## Random deployments against a second, tile by tile reading of the rules.
@@ -368,17 +379,16 @@ func test_random_deployments_are_judged_like_a_simple_tile_check():
 			var anchor := Vector2i(dice.roll(0, 3 - mini(stack.type.size, 2)), dice.roll(0, height - 1))
 			placements.append(_at(stack, anchor))
 			legal = legal and not (in_dungeon and stack.type.size == 3)
-			for dx in stack.type.size:
-				for dy in stack.type.size:
-					var tile := anchor + Vector2i(dx, dy)
-					legal = legal and tile.x < 3 and tile.y < height and not covered.has(tile)
-					covered[tile] = true
-		legal = legal and placements.size() <= (3 if in_dungeon else 5)
+			for tile: Vector2i in _covers(anchor, stack.type.size):
+				legal = legal and tile.x >= 0 and tile.x < 3 and tile.y >= 0 and tile.y < height and not covered.has(tile)
+				covered[tile] = true
+		var heroes := placements.filter(func(placement: BattleState.Placement) -> bool:
+			return placement.source.type.kind == Ids.UNIT_KIND_CHAMPION).size()
+		legal = legal and heroes <= 1 and placements.size() - heroes <= (3 if in_dungeon else 5)
 		var commander_fits := false
 		for x in 2:
 			for y in height - 1:
-				commander_fits = commander_fits or not [Vector2i(x, y), Vector2i(x + 1, y), Vector2i(x, y + 1),
-					Vector2i(x + 1, y + 1)].any(func(tile: Vector2i) -> bool: return covered.has(tile))
+				commander_fits = commander_fits or not _covers(Vector2i(x, y), 2).any(func(tile: Vector2i) -> bool: return covered.has(tile))
 		var problem := BattleState.check_setup(_config(placements, _goblins(), arena))
 		assert_eq(problem.is_empty(), legal and commander_fits, "seed %d: '%s'" % [seed_value, problem])
 		accepted += 1 if problem.is_empty() else 0
@@ -407,7 +417,57 @@ func test_turns_come_from_the_timeline():
 				expected.end_turn(expected.get_active_unit(), _rules)
 
 
-func test_a_turn_is_one_move_then_one_action():
+func test_a_creature_has_one_action_and_a_free_melee_attack():
+	# Walk and strike, or strike and walk; one attack a turn.
+	for walks_first: bool in [true, false]:
+		var battle := _duel()
+		battle.stacks[2].anchor = Vector2i(5, 5)
+		battle.stacks[3].anchor = Vector2i(8, 6) if walks_first else Vector2i(6, 6)
+		var walk := CombatAction.move(2, Vector2i(7, 5) if walks_first else Vector2i(4, 5))
+		var strike := CombatAction.attack(2, 3)
+		assert_true(battle.apply_action(walk if walks_first else strike).ok)
+		assert_eq([battle.active_unit_id, battle.get_actions_left()], [2, 0 if walks_first else 1])
+		assert_eq(battle.check_action(CombatAction.defend(2)),
+			ActionResult.ERR_NO_ACTIONS if walks_first else ActionResult.ERR_NONE)
+		if not walks_first:
+			assert_eq(battle.check_action(strike), ActionResult.ERR_ALREADY_ACTED)
+		var events := battle.apply_action(strike if walks_first else walk).events
+		assert_eq(_of_type(events, BattleState.EVENT_TURN_ENDED).size(), 1, "nothing left to do")
+	var far := _duel()
+	far.stacks[3].anchor = Vector2i(9, 0)
+	assert_eq(_of_type(far.apply_action(CombatAction.move(2, Vector2i(4, 0))).events, BattleState.EVENT_TURN_ENDED).size(),
+		1, "nobody in reach: the walk was its turn")
+
+
+func test_a_shot_costs_an_action():
+	var bow := {"attack_range": 5, "shots": 9}
+	var battle := _duel(bow)
+	assert_eq(_of_type(battle.apply_action(CombatAction.attack(2, 3)).events, BattleState.EVENT_TURN_ENDED).size(), 1)
+	_run_to(battle, 2)
+	battle.apply_action(CombatAction.move(2, Vector2i(2, 2)))
+	assert_ne(battle.active_unit_id, 2, "moved, so no shot")
+	battle = _started(_config([_at(_stack(&"archer"), Vector2i(2, 0))], [_made(&"b", 80, ENEMY)]))
+	_run_to(battle, 2)
+	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(2, 2))).ok)
+	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok, "a champion has two actions")
+	assert_ne(battle.active_unit_id, 2)
+
+
+func test_waiting_keeps_what_was_already_done():
+	var battle := _started(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins()))
+	_run_to(battle, 2)
+	battle.apply_action(CombatAction.move(2, Vector2i(4, 0)))
+	assert_true(battle.apply_action(CombatAction.wait(2)).ok)
+	while battle.active_unit_id != 2:
+		battle.apply_action(CombatAction.defend(battle.active_unit_id))
+	assert_eq([battle.get_actions_left(), battle.check_action(CombatAction.move(2, Vector2i(5, 0)))],
+		[1, ActionResult.ERR_ALREADY_MOVED])
+	battle.apply_action(CombatAction.defend(2))
+	_run_to(battle, 2)
+	assert_eq(battle.get_actions_left(), 2, "a new turn")
+
+
+func test_the_commander_moves_then_defends():
 	var battle := _started(_config([], _goblins()))
 	_run_to(battle, 1)
 	var from := battle.stacks[1].anchor
@@ -438,7 +498,7 @@ func test_units_move_as_whole_footprints_around_the_others():
 	assert_eq(battle.get_reachable_anchors(1)[Vector2i(3, 5)], 3, "rides through its own side")
 	battle.stacks[4].anchor = Vector2i(2, 5) # swap: the enemy stands there instead
 	battle.stacks[2].anchor = Vector2i(2, 12)
-	assert_eq(battle.get_reachable_anchors(1)[Vector2i(3, 5)], 5, "an enemy blocks the way: one row down and around")
+	assert_eq(battle.get_reachable_anchors(1)[Vector2i(3, 5)], 4, "an enemy blocks the way: around it one row down")
 	battle.stacks[3].anchor = Vector2i(0, 5)
 	battle.stacks[1].anchor = Vector2i(0, 9)
 	assert_eq(battle.get_reachable_anchors(3)[Vector2i(3, 5)], 3, "a flyer passes over it")
@@ -473,10 +533,10 @@ func test_defend_raises_def_until_the_units_next_turn():
 	var battle := _started(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins()))
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.defend(2))
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 21, "14 * 1.5")
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 15)
 	assert_eq(_of_type(result.events, BattleState.EVENT_STATUS_ADDED)[0]["kind"], StatusEffects.DEFEND)
 	_run_to(battle, 2)
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_DEF), 14)
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_an_initiative_effect_that_ends_moves_the_unit_on_the_timeline():
@@ -514,14 +574,13 @@ func test_melee_attack_and_retaliation_with_exact_numbers():
 	var result := battle.apply_action(CombatAction.attack(2, 3))
 	# 10 * 3 = 30 off 80: 50 left = 5 creatures. They strike back: 5 * 3 = 15 off 100: 85 = 9 creatures.
 	assert_true(result.ok)
-	assert_eq(result.events.slice(0, 7), [
+	assert_eq(result.events, [
 		{"type": &"attacked", "unit_id": 2, "target_id": 3, "hit": true, "crit": false, "amount": 30, "shot": false},
 		{"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 50},
 		{"type": &"creatures_killed", "unit_id": 3, "killed": 3, "count": 5},
 		{"type": &"retaliated", "unit_id": 3, "target_id": 2, "crit": false, "amount": 15},
 		{"type": &"damaged", "unit_id": 2, "amount": 15, "hp": 85},
-		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9},
-		{"type": &"turn_ended", "unit_id": 2}] as Array[Dictionary])
+		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9}] as Array[Dictionary])
 	assert_eq([battle.stacks[2].count, battle.stacks[2].top_hp], [9, 5])
 	assert_eq(battle.stacks[3].count, 5)
 
@@ -541,6 +600,7 @@ func test_a_stack_strikes_back_once_until_its_own_turn():
 			unanswered += 1 - struck
 			may_strike = false
 			battle.stacks[3].heal(1000)
+			battle.apply_action(CombatAction.end_turn(2))
 		else:
 			may_strike = may_strike or battle.active_unit_id == 3
 			battle.apply_action(CombatAction.defend(battle.active_unit_id))
@@ -548,10 +608,13 @@ func test_a_stack_strikes_back_once_until_its_own_turn():
 	assert_gt(unanswered, retaliations, "about two of three attacks go unanswered")
 
 
-func test_shooters_reach_everyone_until_the_shots_run_out():
+func test_shooters_reach_as_far_as_their_range_until_the_shots_run_out():
 	var bow := {"attack_range": 5, "shots": 2}
 	var battle := _duel(bow, {"hp": 1000})
-	battle.stacks[3].anchor = Vector2i(7, 0) # 5 tiles away: full damage
+	battle.stacks[3].anchor = Vector2i(8, 0) # 6 tiles away
+	assert_eq(battle.get_attack_targets(2), [] as Array[int])
+	assert_eq(battle.check_action(CombatAction.attack(2, 3)), ActionResult.ERR_OUT_OF_RANGE)
+	battle.stacks[3].anchor = Vector2i(7, 0) # 5 tiles away
 	assert_eq(battle.get_attack_targets(2), [3] as Array[int])
 	var result := battle.apply_action(CombatAction.attack(2, 3))
 	assert_eq(result.events[0]["amount"], 30)
@@ -575,16 +638,16 @@ func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
 	var battle := _started(_config([_at(hydra, Vector2i(0, 0))], [_made(&"b", 2, ENEMY), _made(&"c", 2, ENEMY),
 		_made(&"d", 2, ENEMY), _made(&"e", 2, ENEMY)]))
 	battle.stacks[3].anchor = Vector2i(2, 0)
-	battle.stacks[4].anchor = Vector2i(2, 1)
-	battle.stacks[5].anchor = Vector2i(2, 2) # only touches the corner
+	battle.stacks[4].anchor = Vector2i(1, 1)
+	battle.stacks[5].anchor = Vector2i(1, 2)
 	battle.stacks[6].anchor = Vector2i(0, 2)
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 4))
 	var hit := _of_type(result.events, BattleState.EVENT_ATTACKED).map(func(event: Dictionary) -> int: return event["target_id"])
-	assert_eq(hit, [4, 3, 6])
-	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 3, "each strikes back")
-	assert_eq(battle.stacks[2].get_total_hp(), 500 - 3 * 6)
-	assert_eq(battle.stacks[5].get_total_hp(), 20)
+	assert_eq(hit, [4, 3, 5, 6])
+	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 4, "each strikes back")
+	assert_eq(battle.stacks[2].get_total_hp(), 500 - 4 * 6)
+	assert_eq(battle.stacks[5].get_total_hp(), 13)
 	assert_eq(battle.stacks[3].get_total_hp(), 13)
 
 
@@ -616,6 +679,7 @@ func test_a_fallen_stack_leaves_the_grid_and_the_timeline():
 	assert_eq(battle.get_reachable_anchors(3).size(), 0)
 	assert_eq(battle.get_stacks_on_side(ENEMY).size(), 1)
 	assert_eq(battle.get_stacks_on_side(ENEMY, true).size(), 2)
+	battle.apply_action(CombatAction.end_turn(2))
 	_run_to(battle, 2)
 	assert_eq(battle.apply_action(CombatAction.attack(2, 3)).error, ActionResult.ERR_INVALID_TARGET)
 	assert_eq(battle.apply_action(CombatAction.wait(3)).error, ActionResult.ERR_UNIT_DOWN)
@@ -633,7 +697,7 @@ func _with_cards(config: BattleState.Setup) -> BattleState.Setup:
 
 func test_cards_need_the_commanders_own_turn():
 	var battle := _started(_with_cards(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins())))
-	assert_eq(battle.deck.size(), 10, "the deck comes from the equipped cards")
+	assert_eq(battle.deck.size(), 20, "the deck comes from the equipped cards")
 	_run_to(battle, 2)
 	assert_eq(battle.check_card_turn(), ActionResult.ERR_NOT_ACTIVE_UNIT)
 	_run_to(battle, 1)
@@ -671,6 +735,7 @@ func test_commander_down_locks_the_cards_and_the_army_fights_on():
 				battle.stacks[4].anchor = Vector2i(3, 0)
 				targets = battle.get_attack_targets(2)
 			battle.apply_action(CombatAction.attack(2, targets[0]))
+			battle.apply_action(CombatAction.end_turn(2))
 		else:
 			battle.apply_action(CombatAction.defend(battle.active_unit_id))
 	assert_true(battle.is_battle_over)
@@ -708,9 +773,11 @@ func test_defeat_needs_every_player_unit_down():
 
 
 func test_result_has_counts_champion_and_commander_hp_and_killed_power():
-	var battle := _started(_config([_at(_stack(&"swordsman", 30), Vector2i(2, 0)), _at(_stack(&"bowman", 20), Vector2i(2, 1)),
+	var config := _config([_at(_stack(&"swordsman", 30), Vector2i(2, 0)), _at(_stack(&"bowman", 20), Vector2i(2, 1)),
 		_at(_stack(&"knight"), Vector2i(2, 2)), _at(_stack(&"mage"), Vector2i(2, 3))],
-		[_stack(&"goblin", 10, ENEMY), _stack(&"wolf", 4, ENEMY)]))
+		[_stack(&"goblin", 10, ENEMY), _stack(&"wolf", 4, ENEMY)])
+	config.rules = AllChampions.with_places(_rules)
+	var battle := _started(config)
 	_run_to(battle, 2)
 	battle.stacks[1].take_damage(37)
 	battle.stacks[2].take_damage(12 * 7 + 5) # 7 dead and one hurt
@@ -746,13 +813,13 @@ func _play_out(seed_value: int, arena: StringName, check: bool) -> String:
 	for i in 3:
 		var type := _unit(army[i])
 		placements.append(_at(_stack(army[i], 1 if type.kind == Ids.UNIT_KIND_CHAMPION else maxi(1, 200 / type.hp)),
-			Vector2i(3 - type.size, i * (3 if arena == OVERWORLD else 2))))
+			Vector2i(2 if type.size == 1 else 1, i * (3 if arena == OVERWORLD else 2) + int(type.size == 3))))
 	var enemies: Array = []
 	for i in 3:
 		var id := foes[dice.roll(0, foes.size() - 1)]
 		enemies.append(_stack(id, maxi(1, 250 / _unit(id).hp), ENEMY))
 	var config := _config(placements, enemies, arena, seed_value)
-	config.rules = _content.rules
+	config.rules = AllChampions.with_places(_content.rules)
 	var battle := _started(config)
 	var steps := 0
 	while not battle.is_battle_over and steps < 2000:
@@ -775,6 +842,8 @@ func _play_out(seed_value: int, arena: StringName, check: bool) -> String:
 					best_distance = distance
 			if best != unit.anchor:
 				assert_true(battle.apply_action(CombatAction.move(unit.unit_id, best)).ok)
+				if battle.active_unit_id != unit.unit_id:
+					continue
 		var targets := battle.get_attack_targets(unit.unit_id)
 		var action := CombatAction.defend(unit.unit_id) if targets.is_empty() \
 			else CombatAction.attack(unit.unit_id, targets[steps % targets.size()])
@@ -838,7 +907,7 @@ func test_every_event_is_logged_signalled_and_returned():
 func test_status_effects_check_the_stats_of_their_owner():
 	var stack := _stack(&"swordsman", 3)
 	assert_true(stack.statuses.apply_defend(stack, _rules))
-	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_DEF] as Array[StringName], "Defend raises DEF")
+	assert_eq(stack.statuses.get_effects()[0].stats, [Ids.STAT_RESIST] as Array[StringName], "Defend raises resistance")
 	assert_false(stack.statuses.apply(stack, &"res_up", &"res", 1, 1.0, 1))
 	assert_push_error("unknown stat 'res'")
 
@@ -847,11 +916,12 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 	var rules := _content.rules
 	assert_eq([rules.get_deploy_slots(OVERWORLD), rules.get_deploy_slots(DUNGEON), rules.deploy_columns,
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
+	assert_eq([rules.hero_places_start, rules.hero_places_max, rules.hero_places_dungeon_max], [1, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
-		rules.energy_base, rules.energy_per_knowledge], [2, 2, 20, 3, 2])
+		rules.mana_base, rules.mana_per_knowledge], [2, 2, 20, 8, 2])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns", "max_dungeon_unit_size",
-			"energy_per_knowledge", "starter_commander"]:
+			"mana_per_knowledge", "starter_commander"]:
 		assert_string_contains(empty, field)
 	var bad: RulesConfig = rules.duplicate()
 	bad.deploy_columns = 10

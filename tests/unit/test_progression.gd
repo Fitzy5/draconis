@@ -9,9 +9,12 @@ const RARE := Ids.RARITY_RARE
 
 ## Rarity of every card in the pool [PLACEHOLDER].
 const RARITY_OF := {
+	&"embolden": COMMON, &"spark": COMMON, &"soothe": COMMON, &"jinx": COMMON,
 	&"battle_cry": COMMON, &"iron_hide": COMMON, &"weaken": COMMON, &"sunder": COMMON, &"fire_bolt": COMMON,
 	&"mend": COMMON, &"haste": UNCOMMON, &"slow": UNCOMMON, &"quick_draw": UNCOMMON, &"rally": UNCOMMON,
 	&"forced_march": COMMON, &"rain_of_arrows": COMMON, &"battle_hymn": UNCOMMON, &"dread": UNCOMMON,
+	&"greater_mend": UNCOMMON, &"war_fury": UNCOMMON, &"stone_skin": UNCOMMON, &"cripple": UNCOMMON, &"shatter": UNCOMMON,
+	&"healing_rain": RARE, &"war_song": RARE, &"shield_chant": RARE, &"terror": RARE, &"ruin": RARE,
 	&"ambush_orders": RARE, &"stall": UNCOMMON, &"chain_lightning": RARE, &"firestorm": RARE,
 }
 
@@ -122,11 +125,11 @@ func test_a_level_comes_exactly_at_its_threshold() -> void:
 
 func test_levels_give_hp_and_sp_on_odd_and_kn_on_even_levels() -> void:
 	var commander := _commander()
-	# level -> [SP, KN, max HP, max energy]
-	for expected: Array in [[2, 2, 3, 270, 4], [3, 3, 3, 290, 4], [4, 3, 4, 310, 5], [5, 4, 4, 330, 5]]:
+	# level -> [SP, KN, max HP, max mana]
+	for expected: Array in [[2, 2, 3, 270, 9], [3, 3, 3, 290, 9], [4, 3, 4, 310, 10], [5, 4, 4, 330, 10]]:
 		_add(commander, HeroProgression.xp_for_level(expected[0], _rules) - commander.xp)
 		assert_eq([commander.level, commander.spell_power, commander.knowledge, commander.get_max_hp(_rules),
-			commander.get_max_energy(_rules)], expected)
+			commander.get_max_mana(_rules)], expected)
 		assert_eq(commander.current_hp, commander.get_max_hp(_rules), "an unhurt commander stays unhurt")
 
 
@@ -180,7 +183,7 @@ func test_offers_are_3_different_cards_within_the_tier_of_the_level() -> void:
 			if offer.size() != 3 or unique.size() != 3:
 				fail_test("level %d: %s is not 3 different cards" % [level, offer])
 		var allowed := _content.cards.get_ids().filter(
-			func(id: StringName) -> bool: return _tier(id) <= expected_tier[level])
+			func(id: StringName) -> bool: return _tier(id) <= expected_tier[level] and _content.is_card_obtainable(id))
 		assert_eq(_sorted(seen.keys()), _sorted(allowed), "level %d offers every card up to tier %d and no other" % [level, expected_tier[level]])
 
 
@@ -196,8 +199,9 @@ func test_the_first_card_is_common_60_uncommon_30_rare_10_percent() -> void:
 	assert_almost_eq(counts[COMMON] / float(ROLLS), 0.6, 0.02)
 	assert_almost_eq(counts[UNCOMMON] / float(ROLLS), 0.3, 0.02)
 	assert_almost_eq(counts[RARE] / float(ROLLS), 0.1, 0.02)
-	for card_id: StringName in RARITY_OF:
-		var group := RARITY_OF.values().count(RARITY_OF[card_id])
+	var pool: Array = RARITY_OF.keys().filter(func(id: StringName) -> bool: return _content.is_card_obtainable(id))
+	for card_id: StringName in pool:
+		var group := pool.filter(func(id: StringName) -> bool: return RARITY_OF[id] == RARITY_OF[card_id]).size()
 		var share := {COMMON: 0.6, UNCOMMON: 0.3, RARE: 0.1}[RARITY_OF[card_id]] as float / group
 		assert_almost_eq(per_card.get(card_id, 0) / float(ROLLS), share, 0.012, "%s: equal chance inside its rarity" % card_id)
 
@@ -251,14 +255,14 @@ func test_choosing_adds_the_card_equipped_and_moves_to_the_next_offer() -> void:
 	var second: Array = game.commander.pending_offers[1]
 	var before := game.collection.size()
 	var copies := game.collection.count_of(first[1])
-	assert_true(game.choose_offer(first[1]))
+	assert_true(game.choose_offer(first[1], _content))
 	assert_eq(game.collection.size(), before + 1)
 	assert_eq(game.collection.count_of(first[1]), copies + 1)
 	assert_true(game.collection.is_equipped(game.collection.get_instance_ids().back()), "it is in the deck")
 	assert_eq(Array(game.commander.get_offer()), Array(second), "the next level's offer")
-	assert_true(game.choose_offer(second[0]))
+	assert_true(game.choose_offer(second[0], _content))
 	assert_true(game.commander.get_offer().is_empty())
-	assert_false(game.choose_offer(second[0]), "nothing left to pick")
+	assert_false(game.choose_offer(second[0], _content), "nothing left to pick")
 	assert_eq(game.collection.size(), before + 2)
 
 
@@ -269,7 +273,7 @@ func test_a_card_that_is_not_offered_is_refused_and_changes_nothing() -> void:
 	var before := game.collection.size()
 	for card_id: StringName in _content.cards.get_ids() + ([&"", &"joker"] as Array[StringName]):
 		if not offer.has(card_id):
-			assert_false(game.choose_offer(card_id), String(card_id))
+			assert_false(game.choose_offer(card_id, _content), String(card_id))
 	assert_eq(game.collection.size(), before)
 	assert_eq(game.commander.get_offer(), offer)
 
@@ -323,11 +327,15 @@ func test_a_pending_choice_survives_save_and_load_and_cannot_be_rerolled() -> vo
 		var loaded := result.state
 		assert_eq(loaded.commander.pending_offers, offers, "the same cards on load %d" % attempt)
 		assert_eq([loaded.commander.level, loaded.commander.xp], [game.commander.level, game.commander.xp])
-		assert_true(loaded.choose_offer(offers[0][attempt]))
+		assert_true(loaded.choose_offer(offers[0][attempt], _content))
 		assert_eq(Array(loaded.commander.get_offer()), offers[1])
 		var again := SaveSystem.from_json(SaveSystem.to_json(loaded), _content).state
 		assert_eq(again.commander.pending_offers, [offers[1]], "a picked offer does not come back")
-		assert_eq(again.collection.count_of(offers[0][attempt]), game.collection.count_of(offers[0][attempt]) + 1)
+		var skill := _content.skills.get_by_id(offers[0][attempt]) as SkillData
+		if skill != null: # an ability of the skill tree (4e)
+			assert_true(again.commander.skills.has_skill(skill.id))
+		else:
+			assert_eq(again.collection.count_of(offers[0][attempt]), game.collection.count_of(offers[0][attempt]) + 1)
 
 
 func test_a_save_without_offers_has_none_and_a_corrupt_one_is_refused() -> void:
@@ -341,7 +349,7 @@ func test_a_save_without_offers_has_none_and_a_corrupt_one_is_refused() -> void:
 			[["mend"], "commander.pending_offers[0] must be a list of card ids"],
 			[[["mend"], []], "commander.pending_offers[1] must be a list of card ids"],
 			[[["mend", "joker"]], "'joker' is not a known card"],
-			[[["mend", "mend"]], "'mend' is not a known card listed once"],
+			[[["mend", "mend"]], "'mend' is not a known card or ability listed once"],
 			[[["mend", 3]], "'3' is not a known card"]]:
 		var data := full.duplicate(true)
 		data["commander"]["pending_offers"] = case[0]
@@ -391,5 +399,5 @@ func test_bad_calls_report_an_error_and_change_nothing() -> void:
 	assert_push_error("HeroProgression.xp_for_victory")
 	assert_eq(HeroProgression.roll_offer(0, _content.cards, _rng(), _rules).size(), 0)
 	assert_push_error("HeroProgression.roll_offer")
-	assert_false(HeroProgression.choose_offer(commander, &"mend", null))
+	assert_false(HeroProgression.choose_offer(commander, &"mend", null, null, null))
 	assert_push_error("HeroProgression.choose_offer")

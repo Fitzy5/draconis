@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/dark_doorway.tscn"
+position = Vector3(0, 0, 0.08)
+scale = Vector3(1, 1, 1)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/castle/tower-square-base.glb"
+position = Vector3(0, 0, -0.35)
+scale = Vector3(1.1, 0.95, 0.8)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.45, 0, 0.15)
+scale = Vector3(0.7, 1.15, 0.7)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.45, 0, 0.15)
+turn = Vector3(0, 180, 0)
+scale = Vector3(0.7, 1.15, 0.7)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0, 0.8, 0.1)
+turn = Vector3(0, 90, 0)
+scale = Vector3(1, 0.8, 0.6)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(-0.9, 0, 0.35)
+turn = Vector3(0, 20, 0)
+scale = Vector3(0.45, 0.45, 0.45)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.9, 0, 0.3)
+turn = Vector3(0, -15, 0)
+scale = Vector3(0.4, 0.4, 0.4)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.75, 0, 0.65)
+turn = Vector3(0, 30, 0)
+scale = Vector3(0.35, 0.35, 0.35)
+
+[resource]
+script = ExtResource("1")
+id = &"entrance_crypt"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
+ground_size = Vector2(2.4, 2.1)
+ground_color = &"stone_pale"

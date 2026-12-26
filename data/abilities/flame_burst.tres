@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"flame_burst"
+display_name = "Flame Burst"
+description = "Deal 6 fire damage to every stack in an area 3 tiles wide (friends too), plus 3 per MAG."
+effect = &"damage"
+target = &"area"
+amount = 6
+damage_type = &"fire"
+per_sp = 3
+area_size = 3
+uses_per_battle = 2
+mana_cost = 2

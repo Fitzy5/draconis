@@ -1,17 +1,18 @@
 # Art credits
 
-Only CC0 assets. Record pack, author, link and licence for everything imported.
+Only CC0 assets and art made by camilo, and one OFL font. Record pack, author, link and licence for everything imported.
 
 | Files | Pack | Author | Link | Licence |
 |---|---|---|---|---|
-| `fonts/aileron-regular.woff`, `fonts/aileron-bold.woff` (Latin set) | Aileron | Sora Sagano (dotcolon) | https://dotcolon.net/ (files from the npm package `@fontsource/aileron` 5.3.1) | CC0 1.0, see `fonts/LICENSE-aileron.txt` |
-| `models/nature/*.glb` (10 files: trees, rocks, cave, log stack, pumpkin) | Nature Kit 2.1 | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0, see `models/nature/License.txt` |
+| `fonts/menu.ttf`, `fonts/menu_bold.ttf` ("Menu Pixel") | Made from Fusion Pixel 8px Proportional: only the letters the game needs, some redrawn, new spacing, and a bold version | TakWolf | https://github.com/TakWolf/fusion-pixel-font (file from the npm package `@fontsource/fusion-pixel-8px-proportional-sc`) | SIL Open Font License 1.1, see `fonts/LICENSE-menu.txt` |
+| `ui/frames.png`, `ui/slider.png`, `ui/check_on.png`, `ui/check_off.png` | Drawn by `tools/make_frames.py` | this project | | own |
+| `models/nature/*.glb` (23 files: trees, rocks, cave, logs, crops, tents, campfire, canoe, fences, sign, pot) | Nature Kit 2.1 | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0, see `models/nature/License.txt` |
 | `models/castle/*.glb`, `models/castle/Textures/colormap.png` (7 models: towers, wall, flag) | Castle Kit | Kenney | https://kenney.nl/assets/castle-kit | CC0 1.0, see `models/castle/License.txt` |
-| `models/characters/{Knight,Ranger,Rogue,Rogue_Hooded,Mage,Barbarian}.glb` and their textures; `weapons/` (sword, shield, bow, dagger, staff, axe); `mage_white.png` and `goblin_green.png` are recoloured from the pack's textures | Adventurers 2.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-adventurers | CC0 1.0, see `models/characters/License-adventurers.txt` |
+| `models/characters/{Knight,Ranger,Rogue,Rogue_Hooded,Mage,Barbarian}.glb` and their textures; `weapons/` (sword, shield, bow, dagger, staff, axe); `worn_*.png` are made from the pack's textures by `tools/make_worn_textures.py` (`worn_skeleton.png` from Skeletons 1.1) | Adventurers 2.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-adventurers | CC0 1.0, see `models/characters/License-adventurers.txt` |
 | `models/characters/Skeleton_{Warrior,Mage}.glb`; `models/weapons/Skeleton_*` | Skeletons 1.1 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-skeletons | CC0 1.0, see `models/characters/License-skeletons.txt` |
 | `models/animations/Rig_Medium_*.glb` (6 files) | Character Animations 1.1 | Kay Lousberg | https://kaylousberg.itch.io/kaykit-character-animations | CC0 1.0, see `models/animations/License.txt` |
-| `models/buildings/building_castle_{blue,red}.*` | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/buildings/License.txt` |
-| `models/props/resource_lumber.*` | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/props/License.txt` |
-| `models/dungeon/*.gltf` and `.bin` (24 pieces: floors, walls, doorway, pillars, torch, banners, props, chests, coins) | Dungeon Remastered 1.1 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0 1.0, see `models/dungeon/License.txt` |
+| `models/buildings/*.gltf` and `.bin` (21 pieces: red castle, houses, churches, tavern, market, wells, smithy, tower, walls, windmill, mine, ruin, field) | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/buildings/License.txt` |
+| `models/props/*.gltf` and `.bin` (17 pieces: lumber, tent, crates, barrel, sack, wheelbarrow, weapon rack, target, arrows, flags, ladder, water plants) | Medieval Hexagon 1.0 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-medieval-hexagon | CC0 1.0, see `models/props/License.txt` |
+| `models/dungeon/*.gltf` and `.bin` (24 pieces: floors, walls, doorway, pillars, torch, banners, props, chests, coins); `textures/dungeon_*.png` are made from its color sheet by `tools/make_ground_textures.py` | Dungeon Remastered 1.1 (free) | Kay Lousberg | https://kaylousberg.itch.io/kaykit-dungeon-remastered | CC0 1.0, see `models/dungeon/License.txt` |
 | `models/creatures/Wolf.gltf`, `Horse.gltf` | Ultimate Animated Animals | Quaternius | https://quaternius.com/packs/ultimateanimatedanimals.html | CC0 1.0, see `models/creatures/License-animals.txt` |
 | `models/creatures/Dragon.fbx` | Animated Monster Pack | Quaternius | https://opengameart.org/content/lowpoly-animated-monsters | CC0 1.0, see `models/creatures/License-monsters.txt` |

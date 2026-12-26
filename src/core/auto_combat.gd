@@ -2,7 +2,7 @@ class_name AutoCombat
 extends RefCounted
 ## Settles a battle from army power instead of playing it (ROADMAP 4b.4.9). Stateless.
 ##   r      = player_power / enemy_power
-##   p_win  = r^e / (r^e + 1)            (e = auto_win_exponent, 2)
+##   p_win  = r^e / (r^e + 1)            (e = auto_win_exponent)
 ##   winner = Rng.chance(p_win)
 ##   winner loses clamp(auto_loss_scale * (loser / winner)^auto_loss_exponent, auto_loss_min, auto_loss_max)
 ##   of its total HP, spread over its stacks in proportion to their power, whole creatures removed; the
@@ -12,12 +12,11 @@ extends RefCounted
 ## is one write-back path.
 ##
 ## Powers are PowerRating's, on the living units as they stand (wounded stacks count less, battle effects
-## are ignored, the banner counts). The hero bonus is what the commander's skills and cards add, so a fallen commander, whose
+## are ignored, items, the banner and passives count). The hero bonus is what the commander's skills and cards add, so a fallen commander, whose
 ## cards are locked, gives none.
 ##
 ## How the winner's losses are spread:
-##   - Each stack's share of the HP to lose follows its power (without the slotted cards of a champion: a card
-##     must not cost its champion more HP). A share bigger than the stack takes all of it,
+##   - Each stack's share of the HP to lose follows its power. A share bigger than the stack takes all of it,
 ##     and the rest goes to the other stacks.
 ##   - A creature stack loses the whole creatures its share pays for, its wounded top creature first. What the
 ##     shares leave over then buys at most one more creature per stack, the closest to complete first. So the
@@ -65,31 +64,27 @@ static func winner_loss_fraction(winner_power: float, loser_power: float, rules:
 	return clampf(rules.auto_loss_scale * pow(ratio, rules.auto_loss_exponent), rules.auto_loss_min, rules.auto_loss_max)
 
 
-## Power of the player's living units: (stacks + champions) * (1 + hero bonus) + commander (4b.4.8).
-## A champion counts with its slotted cards, also after the commander has fallen: it can still play them.
+## Power of the player's living units: combine(stacks, champions) * (1 + hero bonus) + commander (4b.4.8).
 static func player_power(battle: BattleState) -> float:
 	if not _is_usable(battle, "player_power"):
 		return 0.0
-	var units := 0.0
+	var powers: Array[float] = []
 	for unit in _army_units(battle, Ids.SIDE_HERO):
-		units += PowerRating.champion_power(unit, battle.get_champion_cards(unit.unit_id).size(), battle.rules,
-			battle.commander.gear)
+		powers.append(PowerRating.stack_power(unit, battle.rules))
+	var units := PowerRating.combine(powers, battle.rules)
 	if battle.is_commander_down():
 		return units
 	# The commander's HP during a battle is in its stack; CommanderState keeps the HP from before it.
-	var rider := CommanderState.new()
-	rider.type = battle.commander.type
-	rider.gear = battle.commander.gear
-	rider.current_hp = battle.stacks[battle.commander_unit_id].get_total_hp()
+	var commander_hp := battle.stacks[battle.commander_unit_id].get_total_hp()
 	var bonus := PowerRating.hero_bonus(battle.commander, _average_card_tier(battle.deck), battle.rules)
-	return units * (1.0 + bonus) + PowerRating.commander_power(rider, battle.rules)
+	return units * (1.0 + bonus) + PowerRating.commander_power(battle.commander, battle.rules, commander_hp)
 
 
 ## Power of the living enemy stacks.
 static func enemy_power(battle: BattleState) -> float:
 	if not _is_usable(battle, "enemy_power"):
 		return 0.0
-	return PowerRating.stacks_power(_army_units(battle, Ids.SIDE_ENEMY), battle.rules)
+	return PowerRating.group_power(_army_units(battle, Ids.SIDE_ENEMY), battle.rules)
 
 
 ## The odds for the battle as it stands, without rolling.
@@ -116,8 +111,7 @@ static func resolve(battle: BattleState) -> Result:
 	var winner_power := player if result.player_won else enemy
 	var loser_power := enemy if result.player_won else player
 	var fraction := winner_loss_fraction(winner_power, loser_power, battle.rules)
-	var gear: GearState = battle.commander.gear if result.player_won else null
-	var hp_lost := _winner_losses(_army_units(battle, winner), fraction, battle.rules, gear)
+	var hp_lost := _winner_losses(_army_units(battle, winner), fraction, battle.rules)
 	for stack: StackState in battle.get_stacks_on_side(_other_side(winner)):
 		hp_lost[stack.unit_id] = stack.get_total_hp()
 	if result.player_won and not battle.is_commander_down():
@@ -148,11 +142,9 @@ static func resolve(battle: BattleState) -> Result:
 
 # --- Losses ---------------------------------------------------------------------------------
 
-## HP each of the winner's units loses (unit id -> HP), as described at the top of this file. `gear` is the player's
-## when the player won, else null.
-static func _winner_losses(units: Array[StackState], fraction: float, rules: RulesConfig,
-		gear: GearState) -> Dictionary[int, int]:
-	var shares := _split_by_power(units, fraction, rules, gear)
+## HP each of the winner's units loses (unit id -> HP), as described at the top of this file.
+static func _winner_losses(units: Array[StackState], fraction: float, rules: RulesConfig) -> Dictionary[int, int]:
+	var shares := _split_by_power(units, fraction, rules)
 	var lost: Dictionary[int, int] = {}
 	var left_over := 0.0
 	var creatures: Array[StackState] = []
@@ -185,20 +177,19 @@ static func _winner_losses(units: Array[StackState], fraction: float, rules: Rul
 
 ## `fraction` of the units' total HP, split in proportion to their power (unit id -> HP). No share goes above
 ## the unit's HP: what does not fit is split again over the others.
-static func _split_by_power(units: Array[StackState], fraction: float, rules: RulesConfig,
-		gear: GearState) -> Dictionary[int, float]:
+static func _split_by_power(units: Array[StackState], fraction: float, rules: RulesConfig) -> Dictionary[int, float]:
 	var shares: Dictionary[int, float] = {}
 	var to_lose := 0.0
 	for unit in units:
 		to_lose += fraction * unit.get_total_hp()
 	var open := units.duplicate()
 	while not open.is_empty():
-		var per_power := to_lose / PowerRating.stacks_power(open, rules, gear)
+		var per_power := to_lose / PowerRating.stacks_power(open, rules)
 		var full := open.filter(func(unit: StackState) -> bool:
-			return per_power * PowerRating.stack_power(unit, rules, gear) >= unit.get_total_hp())
+			return per_power * PowerRating.stack_power(unit, rules) >= unit.get_total_hp())
 		if full.is_empty():
 			for unit in open:
-				shares[unit.unit_id] = per_power * PowerRating.stack_power(unit, rules, gear)
+				shares[unit.unit_id] = per_power * PowerRating.stack_power(unit, rules)
 			break
 		for unit: StackState in full:
 			shares[unit.unit_id] = float(unit.get_total_hp())
@@ -241,7 +232,7 @@ static func _apply_loss(battle: BattleState, stack: StackState, amount: int) -> 
 static func _end_battle(battle: BattleState, winner: StringName) -> void:
 	var active := battle.active_unit_id
 	battle.active_unit_id = -1
-	battle.active_has_moved = false
+	battle.active_uses.clear()
 	if active != -1:
 		_emit(battle, {"type": BattleState.EVENT_TURN_ENDED, "unit_id": active})
 	battle.is_battle_over = true

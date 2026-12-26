@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="1_class"]
+[ext_resource type="Resource" path="res://data/abilities/arcane_bolt.tres" id="2_power"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_fire.tres" id="3_ultimate"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"wizard"
+rank_names = PackedStringArray("Wizard", "High Wizard", "Arch Wizard", "High Arch Wizard", "Draconic Wizard")
+rank_xp = Array[int]([0, 600, 3000, 9000, 20000])
+rank_bonuses = Array[Dictionary]([{}, {
+&"hp_pct": 10,
+&"dmg_pct": 15,
+&"atk": 1,
+&"mag": 1,
+&"resist": 2
+}, {
+&"hp_pct": 20,
+&"dmg_pct": 30,
+&"atk": 2,
+&"mag": 2,
+&"resist": 4
+}, {
+&"hp_pct": 35,
+&"dmg_pct": 50,
+&"atk": 3,
+&"mag": 3,
+&"resist": 6
+}, {
+&"hp_pct": 50,
+&"dmg_pct": 80,
+&"atk": 4,
+&"mag": 5,
+&"resist": 8
+}])
+power = ExtResource("2_power")
+ultimate = ExtResource("3_ultimate")
+shape = &"concentrated"

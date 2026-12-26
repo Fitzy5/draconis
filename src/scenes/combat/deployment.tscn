@@ -13,6 +13,8 @@
 script = ExtResource("1_view")
 
 [node name="WorldLight" parent="." instance=ExtResource("20_light")]
+fog_from = 9.0
+fog_to = 26.0
 
 [node name="GridView" type="Node3D" parent="."]
 script = ExtResource("2_grid")

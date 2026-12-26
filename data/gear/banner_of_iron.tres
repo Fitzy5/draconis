@@ -9,5 +9,5 @@ display_name = "Banner of Iron"
 slot = &"banner"
 tier = 2
 bonuses = Dictionary[StringName, int]({
-&"def": 2
+&"resist": 5
 })

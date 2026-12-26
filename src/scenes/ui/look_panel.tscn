@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/ui/look_panel.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
+
+[node name="LookPanel" instance=ExtResource("panel")]
+custom_minimum_size = Vector2(400, 0)
+script = ExtResource("script")
+title = "Look"
+panel_id = &"look"
+
+[node name="OnBox" type="CheckBox" parent="VBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Dark smeared pixels (L)"
+
+[node name="Presets" type="GridContainer" parent="VBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+
+[node name="PixelSizeRow" type="HBoxContainer" parent="VBox/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="VBox/Body/PixelSizeRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Pixel size"
+
+[node name="PixelSizeSlider" type="HSlider" parent="VBox/Body/PixelSizeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Value" type="Label" parent="VBox/Body/PixelSizeRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="SmearRow" type="HBoxContainer" parent="VBox/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="VBox/Body/SmearRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Smear"
+
+[node name="SmearSlider" type="HSlider" parent="VBox/Body/SmearRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Value" type="Label" parent="VBox/Body/SmearRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="DarknessRow" type="HBoxContainer" parent="VBox/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="VBox/Body/DarknessRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Darkness"
+
+[node name="DarknessSlider" type="HSlider" parent="VBox/Body/DarknessRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Value" type="Label" parent="VBox/Body/DarknessRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="ColorsRow" type="HBoxContainer" parent="VBox/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="VBox/Body/ColorsRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Colors"
+
+[node name="ColorsSlider" type="HSlider" parent="VBox/Body/ColorsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Value" type="Label" parent="VBox/Body/ColorsRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="FrameRate" type="Label" parent="VBox/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Frames per second: 60"

@@ -19,10 +19,37 @@ theme_override_constants/h_separation = 16
 theme_override_constants/v_separation = 2
 columns = 2
 
-[node name="Separator" type="HSeparator" parent="VBox/Body" index="2"]
+[node name="PassivesTitle" type="Label" parent="VBox/Body" index="2"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Traits"
+
+[node name="Special" type="Label" parent="VBox/Body" index="3"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="SpellsTitle" type="Label" parent="VBox/Body" index="4"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"AccentLabel"
+text = "Abilities"
+
+[node name="Spells" type="Label" parent="VBox/Body" index="5"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Separator" type="HSeparator" parent="VBox/Body" index="6"]
 layout_mode = 2
 
-[node name="Effects" type="VBoxContainer" parent="VBox/Body" index="3"]
+[node name="Effects" type="VBoxContainer" parent="VBox/Body" index="7"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 2

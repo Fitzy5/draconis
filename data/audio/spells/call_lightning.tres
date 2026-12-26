@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"call_lightning"
 takes = Array[String](["res://audio/spells/call_lightning.ogg"])
-volume_db = -4.5
+volume_db = -5.5
 pitch_spread = 0.03

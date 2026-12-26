@@ -26,13 +26,23 @@ const CLIPS: Array[StringName] = [
 @export var scale: float = 1.0 ## For a 1x1 footprint; champions are 1.15.
 @export_range(-180.0, 180.0) var turn_degrees: float = 0.0 ## Turns a model that does not face +z.
 @export var tint: Color = Color.WHITE ## Multiplied with the model's own colours.
-@export_file var texture: String = "" ## Replaces the model's texture (the white robes of Acolyte and Cleric).
+@export_file var texture: String = "" ## Replaces the model's texture on its painted parts (worn_*.png: only light and dark).
 @export var held: Dictionary[StringName, String] = {} ## Bone name -> scene attached to it (weapon, shield, staff).
+@export var held_scale: Vector3 = Vector3.ONE ## Bigger and thicker than in the pack, or the filter eats a blade.
 @export_file var mount: String = "" ## Scene the unit rides (the commander's horse).
 @export var mount_scale: float = 1.0
 @export var mount_clips: Dictionary[StringName, StringName] = {} ## CLIP_ id -> animation name of the mount.
 @export var seat: Vector3 = Vector3.ZERO ## Where the rider's feet go, in the unit's space.
 @export var gold_trim: bool = false ## Gold belt and shoulder pieces: the champion of a stack unit.
+
+## Colors from the Palette, by the name of a mesh or material of the model, its mount or what it holds. "*" stands for any
+## letters ("Knight_Arm*") and the first line that fits counts. A part that no line names keeps the model's own color.
+@export_group("Colors")
+@export var paint: Dictionary[StringName, StringName] = {}
+@export var glow: Dictionary[StringName, StringName] = {} ## Parts drawn in their full color whatever the light: a blade, eyes.
+@export var glow_points: Dictionary[StringName, PackedVector3Array] = {} ## Bone -> glowing balls added there (eyes, the head of a staff), in the bone's space.
+@export var glow_point_color: StringName = &"glow_eyes"
+@export var glow_point_size: float = 0.1 ## Radius, in the model's own units.
 
 @export_group("Animation")
 @export var clip_sources: Array[String] = [] ## Scenes the clips are taken from when the model has none of its own.
@@ -46,6 +56,15 @@ const CLIPS: Array[StringName] = [
 @export var projectile: StringName = &"" ## ProjectileLook id, for shots. Empty = none.
 @export_file var hit_effect: String = "" ## Scene played on the target when a melee attack lands.
 
+## Sound ids (data/audio, played by Audio). Empty = silent. What a melee blow sounds like when it lands is the `sound`
+## of its hit effect, and a shot's sounds are in its ProjectileLook.
+@export_group("Sound")
+@export var step_sound: StringName = &"" ## Once per tile walked, or per wing beat for a flyer.
+@export var attack_sound: StringName = &"" ## The swing of a melee attack, also a shooter's.
+@export var attack_voice: StringName = &"" ## A cry with every attack, melee or shot. Empty for people.
+@export var hurt_sound: StringName = &""
+@export var death_sound: StringName = &""
+
 
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
@@ -57,6 +76,9 @@ func validate() -> PackedStringArray:
 		problems.append("strike_at must be 0 to 1 (got %s)" % strike_at)
 	if strikes < 1:
 		problems.append("strikes must be at least 1 (got %d)" % strikes)
+	for color_name: StringName in paint.values() + glow.values() + [glow_point_color]:
+		if not Palette.shared().get(color_name) is Color:
+			problems.append("the palette has no color '%s'" % color_name)
 	for clip: StringName in clips:
 		if not CLIPS.has(clip):
 			problems.append("clips: '%s' is not one of %s" % [clip, CLIPS])

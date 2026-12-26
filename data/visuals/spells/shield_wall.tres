@@ -7,4 +7,6 @@ script = ExtResource("1")
 id = &"shield_wall"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
-color = Color(0.8, 0.88, 1, 1)
+color_name = &"magic_buff"
+land_sound = &"shield_wall"
+lasting_effect = "res://src/scenes/combat/effects/status_shields.tscn"

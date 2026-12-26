@@ -15,12 +15,17 @@ signal step_started(step: Step) ## Its results are on the field and its animatio
 signal event_played(event: Dictionary) ## The turn of this event has come, in the order of BattleState.event_log.
 signal finished ## The queue ran empty: the field shows the state again. Not sent for steps that took no time.
 
+const STALL := &"stall" ## The marker of a delayed unit, and its look.
 const NOTE := &"note" ## The kind of a step with an event that shows nothing on the field and takes no time.
 ## Events of these kinds do not give away what a later step will show.
 const HARMLESS: Array[StringName] = [
 	BattleState.EVENT_TIMELINE_CHANGED, BattleState.EVENT_STATUS_ADDED, BattleState.EVENT_STATUS_REMOVED,
 	BattleState.EVENT_NEXT_HAND_RAISED,
 ]
+## The lasting look of what a special trait does to a stat: the one of a card that lowers the same thing.
+const LOOK_OF_TRAIT_STATUS: Dictionary[StringName, StringName] = {
+	Ids.STAT_RESIST: &"sunder", Ids.STAT_INI: &"slow", Ids.STAT_MOV: &"slow",
+}
 const KIND_OF_EVENT: Dictionary[StringName, StringName] = {
 	BattleState.EVENT_MOVED: BattleTiming.WALK,
 	BattleState.EVENT_ATTACKED: BattleTiming.STRIKE, # SHOT when it was one
@@ -75,6 +80,8 @@ var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the ca
 var _sharing := false
 var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
+var _turn_start_id := BattleGridView.NO_UNIT ## The unit whose turn just began, until the sound of an ended status.
+var _look_id: StringName = &"" ## The last card, ability or Defend: what the next status_added looks like.
 
 
 func setup(grid_view: BattleGridView) -> void:
@@ -94,6 +101,8 @@ func reset(new_state: BattleState) -> void:
 	_sharing = false
 	_cast = null
 	_blows.clear()
+	_turn_start_id = BattleGridView.NO_UNIT
+	_look_id = &""
 
 
 ## Queues an event of the state. It plays now when nothing else does.
@@ -124,6 +133,18 @@ func flush() -> void:
 	_end_step()
 	_run_queue()
 	quiet = was_quiet
+	finished.emit()
+
+
+## The player does not want to wait: ends the current step and shows everything that waits at once, numbers included.
+func skip() -> void:
+	if _current == null:
+		return
+	var was_animated := field.animate
+	field.animate = false
+	_end_step()
+	_run_queue()
+	field.animate = was_animated
 	finished.emit()
 
 
@@ -183,10 +204,8 @@ func _effect_of(event: Dictionary) -> EffectData:
 	var effect: EffectData
 	if event["type"] == BattleState.EVENT_ABILITY_USED:
 		effect = state.stacks[event["unit_id"]].type.get_ability(event["ability_id"])
-	else:
-		effect = state.get_champion_card(event["instance_id"])
-		if effect == null and state.deck != null:
-			effect = state.deck.get_card(event["instance_id"])
+	elif state.deck != null:
+		effect = state.deck.get_card(event["instance_id"])
 	return effect
 
 
@@ -232,12 +251,56 @@ func _end_step() -> void:
 			field.settle(event.get("new_unit_id", BattleGridView.NO_UNIT))
 		if step.kind == BattleTiming.DEATH:
 			field.remove_fallen(event["unit_id"])
+		if step.kind == BattleTiming.CAST:
+			_mark_delayed(event)
 	if cut:
 		field.clear_projectiles()
 
 
+## The trait a trait_used event is about.
+func _special_of(event: Dictionary) -> TraitData:
+	return state.stacks[event["unit_id"]].type.get_special(event["trait_id"])
+
+
+## Stall is no status: its marker lands with the spell and goes at the target's next turn.
+func _mark_delayed(event: Dictionary) -> void:
+	var effect := _effect_of(event)
+	if effect != null and effect.effect == Ids.EFFECT_DELAY and event.has("target_id"):
+		field.add_status(event["target_id"], STALL, STALL)
+
+
 ## Puts the numbers and places an event leaves behind on the field.
 func _show_result(kind: StringName, event: Dictionary) -> void:
+	match event["type"]:
+		BattleState.EVENT_TRAIT_USED:
+			_look_id = LOOK_OF_TRAIT_STATUS.get(_special_of(event).stat, &"")
+			if not quiet and field.animate:
+				field.play_trait(_special_of(event))
+		BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_ABILITY_USED:
+			_look_id = event.get("card_id", event.get("ability_id", &""))
+		BattleState.EVENT_DEFENDED:
+			_look_id = StatusEffects.DEFEND
+			if not quiet and field.animate:
+				field.play_defend(event["unit_id"])
+		BattleState.EVENT_STATUS_ADDED:
+			var from_skill: bool = String(event["kind"]).begins_with("skill_") and event["add"] < 0
+			field.add_status(event["unit_id"], event["kind"],
+				LOOK_OF_TRAIT_STATUS.get(event["stat"], &"") if from_skill else _look_id)
+		BattleState.EVENT_STATUS_REMOVED:
+			field.remove_status(event["unit_id"], event["kind"])
+			if event["kind"] != StatusEffects.DEFEND: # it ends every turn
+				_sound_status_end(event["unit_id"])
+		BattleState.EVENT_TURN_STARTED:
+			_turn_start_id = event["unit_id"]
+			if not quiet and field.animate:
+				field.play_turn_start(event["unit_id"])
+			if field.remove_status(event["unit_id"], STALL):
+				_sound_status_end(event["unit_id"])
+		BattleState.EVENT_TURN_ENDED:
+			_turn_start_id = BattleGridView.NO_UNIT
+		BattleState.EVENT_BATTLE_ENDED:
+			for unit_id: int in field.unit_nodes:
+				field.clear_statuses(unit_id)
 	match kind:
 		BattleTiming.WALK:
 			field.place_unit(event["unit_id"], event["path"].back())
@@ -252,9 +315,23 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 			field.split_unit(event["unit_id"], event["new_unit_id"], event["anchor"], event["count"], event["new_count"])
 
 
+## Effects run out as their unit's turn starts: one sound, however many end. Silent when the end of the battle clears
+## them all.
+func _sound_status_end(unit_id: int) -> void:
+	if unit_id != _turn_start_id or quiet or not field.animate:
+		return
+	_turn_start_id = BattleGridView.NO_UNIT
+	field.play_status_end()
+
+
 func _show_number(kind: StringName, event: Dictionary) -> void:
 	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
 		field.show_creatures(event["unit_id"], -event["killed"])
+	if event["type"] == BattleState.EVENT_TEMP_HP:
+		field.show_floating_text(event["unit_id"], "+%d temporary HP" % event["amount"], BattleGridView.HEAL_COLOR)
+	if event["type"] == BattleState.EVENT_TRAIT_USED:
+		field.show_floating_text(event["unit_id"], _special_of(event).display_name,
+			BattleGridView.BADGE_COLOR, BattleGridView.CREATURES_FONT_SIZE, 1.2)
 	match kind:
 		BattleTiming.RETALIATION:
 			field.show_floating_text(event["unit_id"], "Counter!", BattleGridView.COUNTER_COLOR,
@@ -264,7 +341,7 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 		BattleTiming.HEAL:
 			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 			if event.get("revived", 0) > 0:
-				field.show_creatures(event["unit_id"], event["revived"])
+				field.show_creatures(event["unit_id"], event["revived"], event.get("newborn", false))
 		BattleTiming.SPLIT:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 
@@ -274,14 +351,18 @@ func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
 	var blow: Dictionary = _blows.get(unit_id, {})
 	_blows.erase(unit_id)
+	var absorbed: int = event.get("absorbed", 0)
+	if event["amount"] + absorbed == 0:
+		field.show_floating_text(unit_id, "Immune", BattleGridView.DAMAGE_COLOR)
+		return
 	if blow.get("crit", false):
-		field.show_floating_text(unit_id, "%d!" % event["amount"], BattleGridView.CRIT_COLOR,
+		field.show_floating_text(unit_id, "%d!" % (event["amount"] + absorbed), BattleGridView.CRIT_COLOR,
 			BattleGridView.CRIT_FONT_SIZE)
 		return
 	var color := BattleGridView.DAMAGE_COLOR
 	if blow.get("type") == BattleState.EVENT_RETALIATED:
 		color = BattleGridView.COUNTER_COLOR
-	field.show_floating_text(unit_id, str(event["amount"]), color)
+	field.show_floating_text(unit_id, str(event["amount"] + absorbed), color)
 
 
 ## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.
@@ -292,6 +373,8 @@ func _animate(step: Step, event: Dictionary) -> Tween:
 		BattleTiming.WALK:
 			return field.play_walk(unit_id, event["path"])
 		BattleTiming.STRIKE, BattleTiming.RETALIATION:
+			if kind == BattleTiming.RETALIATION:
+				field.play_counter()
 			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
 		BattleTiming.SHOT:
 			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))

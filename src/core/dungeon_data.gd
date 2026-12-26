@@ -12,10 +12,17 @@ extends RefCounted
 ##    "rooms": [{"name": String, "rect": [x, y, width, height]}, ...] (named areas, for the HUD and later tasks),
 ##    "rows": [height strings of width letters; row y, column x = cell (x, y)],
 ##    "encounters": optional [{"id": String, "cell": [x, y], "enemies": [enemy ids], "radius": metres}, ...]}
-## The last fight may add "boss": {"gear": gear id, "card": card id} (4c.5.1): beating it gives both and clears the
-## dungeon for good. At most one encounter has it. The ids are looked up in the catalogs when the boss falls
+## The last fight may add "boss": {"card": card id} (4c.5.1): beating it gives that card and clears the
+## dungeon for good. At most one encounter has it. The id is looked up in the catalog when the boss falls
 ## (GameState), not here.
-## Letters: '#' wall, '.' floor, 'S' floor where the player starts (exactly one), 'X' exit floor (at least one).
+## In a place with a chest the boss is "boss": true instead: the spell is in the chest.
+## The puzzle (M28-T4, ROADMAP 4j.4), all optional, but switches, doors and a shortcut need a chest:
+##    "look": one of LOOKS (what it is made of; "crypt" when missing), "size": "small" | "big",
+##    "switches": [{"id": String, "cell": [x, y], "side": a facing (the wall it hangs on)}, ...],
+##    "doors": [{"id": String, "cell": [x, y], "switches": [ids; the door opens when all of them are on]}, ...],
+##    "chest": {"cell": [x, y], "card": card id},
+##    "shortcut": {"cell": [x, y]} (a door that opens by hand, from the side that cannot be reached at first).
+## Doors and the shortcut fill a floor cell between two walls. Letters: '#' wall, '.' floor, 'S' floor where the player starts (exactly one), 'X' exit floor (at least one).
 ## Cell (x, y) covers world x in [x, x+1) * cell_size and world z in [y, y+1) * cell_size, floor at y = 0:
 ## +x is east and +y (world +z) is south, as on the overworld.
 ## Rules checked on load: every row the same length; only known letters; the outer border is all wall (no way
@@ -25,6 +32,9 @@ extends RefCounted
 ## starts the battle. Each id is unique and not empty; the cell is floor, not the start or an exit; there is at
 ## least one enemy id (checked against the units catalog by the data tests);
 ## radius is above 0 and below 1.5 cells; the zone may not reach the start (so entering never starts a fight).
+## "round": optional [[x, y], ...], cells the enemies walk to in turn, starting and ending at their own (EnemyWatch). Each
+## leg is straight along a row or column over free floor, and as clear of the start as the zone. A boss has none.
+## The puzzle: _check_solvable walks it, so a place that loads can always be finished.
 
 const WALL := "#"
 const FLOOR := "."
@@ -35,6 +45,13 @@ const DUNGEON_DIR := "res://data/dungeons"
 ## Yaw (radians, Godot's rotation.y) for each facing. Yaw 0 looks along -z, which is north here.
 ## Distance kept between an encounter zone and the start cell centre (metres): about a player's width.
 const START_CLEARANCE := 1.0
+const STEPS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+const FACING_STEP: Dictionary[String, Vector2i] = {
+	"north": Vector2i.UP, "west": Vector2i.LEFT, "south": Vector2i.DOWN, "east": Vector2i.RIGHT,
+}
+const LOOKS: Array[StringName] = [&"crypt", &"mine", &"cave", &"town_street", &"tower", &"camp", &"ruin", &"burnt_town"]
+const SIZES: Array[StringName] = [&"small", &"big"]
+const NO_CELL := Vector2i(-1, -1)
 const FACING_YAW: Dictionary[String, float] = {
 	"north": 0.0, "west": PI / 2.0, "south": PI, "east": -PI / 2.0,
 }
@@ -50,15 +67,28 @@ var start_yaw: float = 0.0
 var walls: Dictionary[Vector2i, bool] = {} ## Wall cells (every cell not in here is floor).
 var exits: Array[Vector2i] = []
 var rooms: Array[Dictionary] = [] ## Each: {"name": String, "rect": Rect2i}
-## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float} and, when the
-## file has them, "army" (EnemyArmy) and "boss" ({"gear": StringName, "card": StringName}), in file order.
+## Each: {"id": StringName, "cell": Vector2i, "enemies": Array[StringName], "radius": float}
+## and, when the file has them, "round" (Array[Vector2i]), "army" (EnemyArmy) and "boss" ({"card": StringName}), in file order.
 var encounters: Array[Dictionary] = []
+var look: StringName = LOOKS[0]
+var size: StringName = SIZES[0]
+var switches: Array[Dictionary] = [] ## Each: {"id": StringName, "cell": Vector2i, "side": Vector2i}
+var doors: Array[Dictionary] = [] ## Each: {"id": StringName, "cell": Vector2i, "switches": Array[StringName]}
+var chest: Dictionary = {} ## {"cell": Vector2i, "card": StringName}, or empty.
+var shortcut: Dictionary = {} ## {"cell": Vector2i, "inside": the cell it is opened from}, or empty.
 var errors := PackedStringArray() ## Why the file could not be read. Empty when it is fine.
 
 
 ## File path of a dungeon id.
 static func path_for(dungeon_id: StringName) -> String:
 	return "%s/%s.json" % [DUNGEON_DIR, dungeon_id]
+
+
+## The look of a dungeon, or empty when `dungeon_id` is not one (a region, the castle).
+static func look_of(dungeon_id: StringName) -> StringName:
+	if dungeon_id == &"" or not FileAccess.file_exists(path_for(dungeon_id)):
+		return &""
+	return load_file(path_for(dungeon_id)).look
 
 
 ## Reads a dungeon file. Check is_valid() afterwards: a bad file never crashes, it fills `errors`.
@@ -128,18 +158,93 @@ func room_at(cell: Vector2i) -> int:
 	return -1
 
 
-## Floor cells reachable from the start by stepping north, south, east or west.
-func reachable_cells() -> Dictionary[Vector2i, bool]:
+## True when the wall on this side of a cell holds a switch.
+func has_switch_on(cell: Vector2i, side: Vector2i) -> bool:
+	return switches.any(func(entry: Dictionary) -> bool: return entry["cell"] == cell and entry["side"] == side)
+
+
+## True for the cell of a door, the shortcut or the chest: nothing else may stand there.
+func is_filled(cell: Vector2i) -> bool:
+	return chest.get("cell") == cell or _is_doorway(cell)
+
+
+## True on the side of the shortcut's door that it opens from. The door stands in the middle of its cell.
+func is_inside_shortcut(position: Vector3) -> bool:
+	if shortcut.is_empty():
+		return false
+	var inward: Vector2i = shortcut["inside"] - shortcut["cell"]
+	return (position - cell_to_world(shortcut["cell"])).dot(Vector3(inward.x, 0.0, inward.y)) > 0.0
+
+
+## Floor cells reachable from the start by stepping north, south, east or west, without entering a cell in `closed`.
+## The chest can be walked up to, not through.
+func reachable_cells(closed: Array[Vector2i] = []) -> Dictionary[Vector2i, bool]:
 	var seen: Dictionary[Vector2i, bool] = {start_cell: true}
 	var queue: Array[Vector2i] = [start_cell]
 	while not queue.is_empty():
 		var cell: Vector2i = queue.pop_back()
-		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if chest.get("cell") == cell:
+			continue
+		for step in STEPS:
 			var next := cell + step
-			if not is_wall(next) and not seen.has(next):
+			if not is_wall(next) and not seen.has(next) and not closed.has(next):
 				seen[next] = true
 				queue.append(next)
 	return seen
+
+
+## The shortest way from cell to cell in steps north, south, east or west, both ends included. Empty when there is none
+## without entering a cell in `blocked`.
+func find_path(from: Vector2i, to: Vector2i, blocked: Array[Vector2i] = []) -> Array[Vector2i]:
+	var came_from: Dictionary[Vector2i, Vector2i] = {from: from}
+	var queue: Array[Vector2i] = [from]
+	var at := 0
+	while at < queue.size() and not came_from.has(to):
+		for step in STEPS:
+			var next := queue[at] + step
+			if not is_wall(next) and not blocked.has(next) and not came_from.has(next):
+				came_from[next] = queue[at]
+				queue.append(next)
+		at += 1
+	var path: Array[Vector2i] = []
+	if came_from.has(to):
+		path.append(to)
+		while path[-1] != from:
+			path.append(came_from[path[-1]])
+		path.reverse()
+	return path
+
+
+## True when no wall and no cell in `closed` lies on the straight line between two points on the floor. With a `width` the
+## same must hold for the lines along both sides of it.
+func is_line_clear(from: Vector3, to: Vector3, closed: Array[Vector2i] = [], width := 0.0) -> bool:
+	var a := Vector2(from.x, from.z) / cell_size
+	var b := Vector2(to.x, to.z) / cell_size
+	if width <= 0.0:
+		return _is_ray_clear(a, b, closed)
+	var side := (b - a).normalized().orthogonal() * (width / 2.0 / cell_size)
+	return _is_ray_clear(a + side, b + side, closed) and _is_ray_clear(a - side, b - side, closed)
+
+
+## Goes through the cells on the way in order. Points are in cells.
+func _is_ray_clear(a: Vector2, b: Vector2, closed: Array[Vector2i]) -> bool:
+	var cell := Vector2i(a.floor())
+	var last := Vector2i(b.floor())
+	var way := b - a
+	var step := Vector2i(1 if way.x > 0.0 else -1, 1 if way.y > 0.0 else -1)
+	# Share of the way (0 to 1) at which the next column and the next row begin, and from one to the next.
+	var next_x := INF if way.x == 0.0 else (cell.x + maxi(step.x, 0) - a.x) / way.x
+	var next_y := INF if way.y == 0.0 else (cell.y + maxi(step.y, 0) - a.y) / way.y
+	for i in absi(last.x - cell.x) + absi(last.y - cell.y) + 1:
+		if is_wall(cell) or closed.has(cell):
+			return false
+		if next_x < next_y:
+			cell.x += step.x
+			next_x += absf(1.0 / way.x)
+		else:
+			cell.y += step.y
+			next_y += absf(1.0 / way.y) if way.y != 0.0 else INF
+	return true
 
 
 ## The encounter with this id, or an empty Dictionary.
@@ -181,8 +286,10 @@ func _read(data: Dictionary) -> void:
 	if not _read_rows(data.get("rows")):
 		return
 	_read_rooms(data.get("rooms"))
+	_read_look(data)
 	if not errors.is_empty():
 		return
+	_read_puzzle(data)
 	var reachable := reachable_cells()
 	for y in height:
 		for x in width:
@@ -195,6 +302,8 @@ func _read(data: Dictionary) -> void:
 		if room_at(cell) == -1:
 			errors.append("exit %s must be inside a room" % cell)
 	_read_encounters(data.get("encounters", []))
+	if errors.is_empty() and not chest.is_empty():
+		_check_solvable()
 
 
 func _read_positive(data: Dictionary, key: String) -> float:
@@ -314,6 +423,9 @@ func _read_encounters(value: Variant) -> void:
 		if cell == start_cell or is_exit(cell):
 			errors.append("encounter '%s' cell %s must not be the start or an exit" % [encounter_id, cell])
 			continue
+		if is_filled(cell):
+			errors.append("encounter '%s' cell %s holds a door or the chest" % [encounter_id, cell])
+			continue
 		var enemies_value: Variant = raw.get("enemies")
 		var enemy_ids: Array[StringName] = []
 		if typeof(enemies_value) == TYPE_ARRAY:
@@ -344,7 +456,36 @@ func _read_encounters(value: Variant) -> void:
 			encounter[EnemyArmy.KEY] = raw[EnemyArmy.KEY]
 		if raw.has("boss"):
 			_read_boss(raw["boss"], encounter)
+		if raw.has("round"):
+			_read_round(raw["round"], encounter)
 		encounters.append(encounter)
+
+
+## Checks an encounter's "round" and puts it into `encounter`; problems go to `errors`.
+func _read_round(value: Variant, encounter: Dictionary) -> void:
+	var where := "encounter '%s': 'round'" % encounter["id"]
+	if typeof(value) != TYPE_ARRAY or (value as Array).is_empty() or encounter.has("boss"):
+		errors.append("%s must be a list of cells [x, y], and a boss has none" % where)
+		return
+	var cells: Array[Vector2i] = []
+	for raw: Variant in value:
+		if typeof(raw) != TYPE_ARRAY or (raw as Array).size() != 2 \
+				or (raw as Array).any(func(part: Variant) -> bool: return typeof(part) not in [TYPE_INT, TYPE_FLOAT]):
+			errors.append("%s must be a list of cells [x, y]" % where)
+			return
+		cells.append(Vector2i(int(raw[0]), int(raw[1])))
+	var from: Vector2i = encounter["cell"]
+	for to: Vector2i in cells + [encounter["cell"]]:
+		if to == from or (to.x != from.x and to.y != from.y):
+			errors.append("%s must go along a row or a column from %s to %s" % [where, from, to])
+			return
+		while from != to:
+			from += (to - from).sign()
+			if is_wall(from) or is_exit(from) or is_filled(from) \
+					or cell_to_world(from).distance_to(start_position()) < encounter["radius"] + START_CLEARANCE:
+				errors.append("%s crosses %s, which is not free floor or too close to the start" % [where, from])
+				return
+	encounter["round"] = cells
 
 
 ## Checks an encounter's "boss" value and puts it into `encounter`; problems go to `errors`.
@@ -352,11 +493,155 @@ func _read_boss(value: Variant, encounter: Dictionary) -> void:
 	if not get_boss().is_empty():
 		errors.append("encounter '%s': '%s' is already the boss" % [encounter["id"], get_boss()["id"]])
 		return
-	var boss: Dictionary[String, StringName] = {}
-	for key: String in ["gear", "card"]:
-		var reward: Variant = (value as Dictionary).get(key) if typeof(value) == TYPE_DICTIONARY else null
-		if typeof(reward) != TYPE_STRING or reward == "":
-			errors.append("encounter '%s': 'boss' needs a '%s' id" % [encounter["id"], key])
+	if not chest.is_empty():
+		if typeof(value) != TYPE_BOOL or not value:
+			errors.append("encounter '%s': 'boss' must be true, the ability card is in the chest" % encounter["id"])
 			return
-		boss[key] = StringName(reward)
-	encounter["boss"] = boss
+		encounter["boss"] = {}
+		return
+	var card: Variant = (value as Dictionary).get("card") if typeof(value) == TYPE_DICTIONARY else null
+	if typeof(card) != TYPE_STRING or card == "":
+		errors.append("encounter '%s': 'boss' needs a 'card' id" % encounter["id"])
+		return
+	encounter["boss"] = {"card": StringName(card)}
+
+
+func _read_look(data: Dictionary) -> void:
+	look = StringName(str(data.get("look", look)))
+	if not LOOKS.has(look):
+		errors.append("look must be one of %s (got '%s')" % [LOOKS, look])
+	size = StringName(str(data.get("size", size)))
+	if not SIZES.has(size):
+		errors.append("size must be one of %s (got '%s')" % [SIZES, size])
+
+
+## Reads switches, doors, chest and shortcut.
+func _read_puzzle(data: Dictionary) -> void:
+	for raw in _read_entries(data, "switches"):
+		var where := "switch '%s'" % raw["id"]
+		var cell := _read_puzzle_cell(raw, where)
+		var side: Vector2i = FACING_STEP.get(str(raw.get("side", "")), Vector2i.ZERO)
+		if side == Vector2i.ZERO or (cell != NO_CELL and not is_wall(cell + side)):
+			errors.append("%s needs a 'side' with a wall: one of %s" % [where, FACING_STEP.keys()])
+		elif cell != NO_CELL and has_switch_on(cell, side):
+			errors.append("%s hangs on another switch" % where)
+		switches.append({"id": StringName(raw["id"]), "cell": cell, "side": side})
+	for raw in _read_entries(data, "doors"):
+		var where := "door '%s'" % raw["id"]
+		var opened_by: Array[StringName] = []
+		var ids: Variant = raw.get("switches")
+		for switch_id: Variant in ids if typeof(ids) == TYPE_ARRAY else []:
+			if not switches.any(func(entry: Dictionary) -> bool: return entry["id"] == StringName(str(switch_id))):
+				errors.append("%s: unknown switch '%s'" % [where, switch_id])
+			opened_by.append(StringName(str(switch_id)))
+		if opened_by.is_empty():
+			errors.append("%s needs a list of 'switches' that open it" % where)
+		doors.append({"id": StringName(raw["id"]), "cell": _read_doorway(raw, where), "switches": opened_by})
+	if data.has("shortcut"):
+		if typeof(data["shortcut"]) == TYPE_DICTIONARY:
+			shortcut = {"cell": _read_doorway(data["shortcut"], "the shortcut"), "inside": NO_CELL}
+		else:
+			errors.append("shortcut must be an object")
+	if data.has("chest"):
+		var raw_chest: Dictionary = data["chest"] if typeof(data["chest"]) == TYPE_DICTIONARY else {}
+		var card: Variant = raw_chest.get("card")
+		if typeof(card) != TYPE_STRING or card == "":
+			errors.append("the chest needs a 'card' id")
+		else:
+			chest = {"cell": _read_puzzle_cell(raw_chest, "the chest"), "card": StringName(card)}
+	elif not switches.is_empty() or not doors.is_empty() or not shortcut.is_empty():
+		errors.append("switches, doors and a shortcut need a 'chest'")
+	for entry in switches:
+		if is_filled(entry["cell"]):
+			errors.append("switch '%s' is in the cell of a door or the chest" % entry["id"])
+
+
+## The objects of a list, each with an id of its own.
+func _read_entries(data: Dictionary, key: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if typeof(data.get(key, [])) != TYPE_ARRAY:
+		errors.append("%s must be a list" % key)
+		return entries
+	var ids := {}
+	for raw: Variant in data.get(key, []):
+		if typeof(raw) != TYPE_DICTIONARY or str(raw.get("id", "")) == "" or ids.has(raw["id"]):
+			errors.append("every entry of %s must be an object with an id of its own" % key)
+			continue
+		ids[raw["id"]] = true
+		entries.append(raw)
+	return entries
+
+
+## The "cell" of a part of the puzzle: free floor, not the start or an exit. NO_CELL (with an error) otherwise.
+func _read_puzzle_cell(raw: Dictionary, where: String) -> Vector2i:
+	var value: Variant = raw.get("cell")
+	if typeof(value) != TYPE_ARRAY or (value as Array).size() != 2 \
+			or typeof(value[0]) not in [TYPE_INT, TYPE_FLOAT] or typeof(value[1]) not in [TYPE_INT, TYPE_FLOAT]:
+		errors.append("%s needs a cell [x, y]" % where)
+		return NO_CELL
+	var cell := Vector2i(int(value[0]), int(value[1]))
+	if is_wall(cell) or cell == start_cell or is_exit(cell) or is_filled(cell):
+		errors.append("%s cell %s must be free floor, not the start or an exit" % [where, cell])
+		return NO_CELL
+	return cell
+
+
+## A cell that a door closes: floor on two opposite sides, wall on the other two.
+func _read_doorway(raw: Dictionary, where: String) -> Vector2i:
+	var cell := _read_puzzle_cell(raw, where)
+	if cell == NO_CELL:
+		return cell
+	var across := is_wall(cell + Vector2i.LEFT)
+	if is_wall(cell + Vector2i.RIGHT) != across or is_wall(cell + Vector2i.UP) == across \
+			or is_wall(cell + Vector2i.DOWN) == across:
+		errors.append("%s cell %s must lie between two walls" % [where, cell])
+		return NO_CELL
+	return cell
+
+
+func _is_doorway(cell: Vector2i) -> bool:
+	return shortcut.get("cell") == cell or doors.any(func(door: Dictionary) -> bool: return door["cell"] == cell)
+
+
+## Plays the puzzle: from the start with everything closed, uses every switch it can walk to, until nothing new opens.
+## Also finds the inside of the shortcut.
+func _check_solvable() -> void:
+	var closed: Array[Vector2i] = []
+	for door in doors:
+		closed.append(door["cell"])
+	if not shortcut.is_empty():
+		closed.append(shortcut["cell"])
+	var reached := reachable_cells(closed)
+	if reached.has(chest["cell"]):
+		errors.append("the chest must be behind a door")
+	if not shortcut.is_empty():
+		var beyond: Array[Vector2i] = []
+		for step in STEPS:
+			var next: Vector2i = shortcut["cell"] + step
+			if not is_wall(next) and not reached.has(next):
+				beyond.append(next)
+		if beyond.size() != 1:
+			errors.append("the shortcut must join the way in with a part that is closed at first")
+			return
+		shortcut["inside"] = beyond[0]
+	var used: Dictionary[StringName, bool] = {}
+	var changed := true
+	while changed:
+		changed = false
+		for entry in switches:
+			if reached.has(entry["cell"]):
+				used[entry["id"]] = true
+		for door in doors:
+			if closed.has(door["cell"]) and (door["switches"] as Array).all(func(id: StringName) -> bool: return used.has(id)):
+				closed.erase(door["cell"])
+				changed = true
+		reached = reachable_cells(closed)
+	for entry in switches:
+		if not used.has(entry["id"]):
+			errors.append("switch '%s' can never be reached" % entry["id"])
+		if not doors.any(func(door: Dictionary) -> bool: return entry["id"] in door["switches"]):
+			errors.append("switch '%s' opens nothing" % entry["id"])
+	if not reached.has(chest["cell"]):
+		errors.append("the chest can never be reached")
+	if not shortcut.is_empty() and not reached.has(shortcut["inside"]):
+		errors.append("the shortcut can never be opened")

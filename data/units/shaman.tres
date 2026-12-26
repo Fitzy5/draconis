@@ -3,30 +3,40 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/call_lightning.tres" id="3_call_lightning"]
+[ext_resource type="Resource" path="res://data/traits/numbing_shock.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"shaman"
-display_name = "Shaman"
+display_name = "Oru"
 kind = &"champion"
 hp = 75
 atk = 9
-def = 8
 dmg_min = 8
 dmg_max = 12
 ini = 10
 mov = 4
+stealth = 35
 attack_range = 7
 shots = 12
 size = 1
-damage_type = &"lightning"
+damage_type = &"blunt"
+element = &"energy"
 mag = 3
-resistances = Dictionary[StringName, float]({
-&"lightning": 0.5,
-&"fire": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"fire": -50,
+&"energy": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_call_lightning")])
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
+power_factor = 2.945
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/shaman.png"

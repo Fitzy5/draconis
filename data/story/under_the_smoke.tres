@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"under_the_smoke"
+title = "Under the smoke"
+text = "Here the two roads meet again, and Veyra's smoke can be seen from the pass. House Corvane needs iron, so Cinder Row digs day and night, and nobody there is paid. Captain Harl has been seen on this side of the mountains, spending red gold. There is also a new word on the posters. The Company used to be thieves. Now it is a rebellion, and House Corvane is sending General Varga to end it. Jan's name is spelled wrong. He keeps one anyway."
+order = 11
+trigger = &"region_entered"
+trigger_id = &"ash_mountains"

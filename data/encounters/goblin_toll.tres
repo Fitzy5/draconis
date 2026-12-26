@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"goblin_toll"
+title = "The goblin toll"
+text = "Goblins have tied a rope across the lane and charge a merchant for every wheel on the wagon. They have a permit. It carries the seal of the Lantern Company."
+closing_text = "The merchant gladly pays Jan the toll instead. Odell wants to burn the permit. The signature on it is Captain Harl's. Leo asks if he may keep it."
+stars = 1
+army = Dictionary[StringName, int]({
+&"goblin": 33
+})

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"old_captain"
+title = "The old captain's price"
+text = "Captain Harl waits at a ruined tower with the men who took red gold. \"I sold a soldier called Miller,\" he says. \"How was I to know what he was worth? And you, Jan. Eleven years, and you never once asked me for more pay.\""
+closing_text = "Harl's last contract is on the table. The line for the name is still empty. Jan has no use for it. Leo takes it with him."
+stars = 2
+army = Dictionary[StringName, int]({
+&"captain_harl": 1,
+&"swordsman": 21,
+&"battle_mage": 12
+})

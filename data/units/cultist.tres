@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/blood_price.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -9,22 +10,28 @@ display_name = "Cultist"
 kind = &"creature"
 hp = 8
 atk = 4
-def = 3
 dmg_min = 2
 dmg_max = 3
 ini = 8
 mov = 3
+stealth = 40
 attack_range = 4
 shots = 8
 size = 1
-damage_type = &"fire"
+damage_type = &"blunt"
+element = &"fire"
 mag = 0
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"lightning": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 5,
+&"slash": 5,
+&"blunt": 5,
+&"fire": 50,
+&"energy": -50
 })
 ai_profile = &"ranged"
 tier = 1
+power_factor = 1.150
 gold_cost = 45
 weekly_growth = 0
 portrait = "res://art/portraits/cultist.png"

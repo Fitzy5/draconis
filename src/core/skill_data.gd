@@ -1,0 +1,167 @@
+class_name SkillData
+extends Resource
+## One skill of the commander's six hidden trees, or a combo of two of them. One file per skill in `data/skills/<id>.tres`.
+## Read-only at runtime; which ones the player has learned is SkillState. The player never sees the trees or the
+## requirements: a skill only shows up as a choice at a level-up (HeroProgression.roll_level_offer), and a combo comes by
+## itself, as a surprise, once the player is deep enough in both of its trees.
+## An ability does one or more of these, for the whole game:
+## - gives `card_copies` copies of the card `card_id` once, when it is learned;
+## - raises the army's stats in battle (`troop_pct`, `troop_flat`);
+## - changes every card of one group the player plays (`card_group` with `card_amount_pct`,
+##   `card_cost_cut`);
+## - changes a rule of the battle (`perks`).
+
+const TREE_INITIATIVE := &"initiative"
+const TREE_ATTACK := &"attack"
+const TREE_DEFENSE := &"defense"
+const TREE_LIGHT := &"light" ## Buffs and healing.
+const TREE_DARK := &"dark" ## Hexes.
+const TREE_ARCANE := &"arcane" ## Damage cards.
+const TREES: Array[StringName] = [TREE_INITIATIVE, TREE_ATTACK, TREE_DEFENSE, TREE_LIGHT, TREE_DARK, TREE_ARCANE]
+
+## What `perks` may hold: perk -> its number. The first group is carried by the player's troops (StackState.get_perk), the
+## second belongs to the commander (SkillState.get_perk), and both are 0 without the skill.
+const PERK_HP_PCT := &"hp_pct" ## % more HP for every creature and hero.
+const PERK_EARLY_START := &"early_start" ## The first turn of a battle comes this % sooner.
+const PERK_FIRST_ATTACK := &"first_attack_pct" ## % more damage on a unit's first attack of the battle.
+const PERK_EDGE := &"edge_pct" ## % more slash and piercing damage.
+const PERK_BLUNT_WEAKENS := &"blunt_weakens" ## A blunt attack takes this much physical resistance from its target...
+const PERK_BLUNT_TURNS := &"blunt_weakens_turns" ## ...for this many of its turns.
+const PERK_CONE_SHARE := &"cone_share_pct" ## A mass attack does this % to the others in its cone.
+const PERK_RESIST_IGNORED := &"resist_ignored_pct" ## A concentrated attack ignores this % of the resistance.
+const PERK_ELEMENT := &"element_pct" ## Elements do this % more.
+const PERK_DEFEND_SHOTS := &"defend_shots_pct" ## Shots do this % less to a unit that defends.
+const PERK_SIDE_BY_SIDE := &"side_by_side" ## Physical resistance next to a friend.
+const PERK_STRIKE_BACK := &"strike_back_pct" ## % more damage when striking back.
+const PERK_FIRST_HIT := &"first_hit_pct" ## The first attack a unit takes in a battle does this % less.
+const PERK_TEMP_HP := &"temp_hp" ## Temporary HP when a card or ability raises a unit's initiative: this many...
+const PERK_TEMP_HP_PCT := &"temp_hp_pct" ## ...or this % of the stack's full HP, whichever is higher.
+const PERK_TEMP_HP_GAINS := &"temp_hp_gains" ## A unit holds the temporary HP of this many gains at most.
+const PERK_INI_DRAIN := &"ini_drain" ## The enemy nearest to a unit that gains initiative loses this much.
+const PERK_DEFEND_CLEANSES := &"defend_cleanses" ## Defending removes this many hexes from the unit.
+const PERK_VS_HEXED := &"vs_hexed_pct" ## % more physical damage to a hexed enemy.
+const PERK_ELEMENT_ECHO := &"element_echo_pct" ## % more damage for units with the element of the damage card just played.
+const PERK_CARD_VS_HEXED := &"card_vs_hexed_pct" ## Damage cards do this % more to a hexed enemy.
+const PERK_HEAL_RESIST := &"heal_resist" ## A healing card also gives this much physical resistance.
+const PERK_BUFF_SPREADS := &"buff_spreads" ## Cards that strengthen one friend also reach this many right beside it.
+const PERK_HEX_SPREADS := &"hex_spreads" ## The same for cards that weaken one enemy.
+const PERK_HEXED_HEAL_CUT := &"hexed_heal_cut_pct" ## Hexed enemies are healed this % less.
+const PERK_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the start of its turn. From a unit trait.
+const PERK_MANA_PER_KILL := &"mana_per_kill" ## Mana for each enemy stack it defeats on its own turn. From hero equipment.
+const PERKS: Array[StringName] = [
+	PERK_HP_PCT, PERK_EARLY_START, PERK_FIRST_ATTACK, PERK_EDGE, PERK_BLUNT_WEAKENS, PERK_BLUNT_TURNS, PERK_CONE_SHARE,
+	PERK_RESIST_IGNORED, PERK_ELEMENT, PERK_DEFEND_SHOTS, PERK_SIDE_BY_SIDE, PERK_STRIKE_BACK, PERK_FIRST_HIT, PERK_TEMP_HP,
+	PERK_TEMP_HP_PCT, PERK_TEMP_HP_GAINS, PERK_INI_DRAIN, PERK_DEFEND_CLEANSES, PERK_VS_HEXED,
+	PERK_ELEMENT_ECHO, PERK_CARD_VS_HEXED, PERK_HEAL_RESIST, PERK_BUFF_SPREADS, PERK_HEX_SPREADS,
+	PERK_HEXED_HEAL_CUT, PERK_REGROWTH, PERK_MANA_PER_KILL,
+]
+
+## What the army must have before a skill is worth offering (`needs`).
+const NEEDS_MASS := &"mass" ## A unit that knows mass.
+const NEEDS_CONCENTRATED := &"concentrated"
+const NEEDS_BLUNT := &"blunt" ## A unit that deals blunt damage.
+const NEEDS_ELEMENT := &"element" ## A unit whose attack carries an element.
+const NEEDS: Array[StringName] = [NEEDS_MASS, NEEDS_CONCENTRATED, NEEDS_BLUNT, NEEDS_ELEMENT]
+
+const GROUP_BUFF := &"buff" ## Cards that change a stat of the player's own troops.
+const GROUP_BUFF_ATK := &"buff_atk" ## Those of them that change ATK.
+const GROUP_BUFF_DEF := &"buff_def" ## Those of them that change resistance.
+const GROUP_INITIATIVE := &"initiative" ## Those of them that raise initiative.
+const GROUP_HEAL := &"heal"
+const GROUP_WHOLE_ARMY := &"whole_army" ## Cards that reach every one of the player's troops.
+const GROUP_DAMAGE := &"damage"
+const GROUP_HEX := &"hex" ## Cards aimed at enemies that deal no damage.
+const CARD_GROUPS: Array[StringName] = [
+	GROUP_BUFF, GROUP_BUFF_ATK, GROUP_BUFF_DEF, GROUP_INITIATIVE, GROUP_HEAL, GROUP_WHOLE_ARMY, GROUP_DAMAGE, GROUP_HEX,
+]
+
+@export var id: StringName ## Unique across data/skills and data/cards (a level-up offer mixes both). Saves refer to it.
+@export var display_name: String = "" ## Shown at the level-up. [PLACEHOLDER] names.
+@export var description: String = "" ## What it does, for the player. Never names the tree or what the commander thinks.
+@export var tree: StringName = &"" ## One of TREES. Never shown. Empty for a combo.
+@export var requires: Array[StringName] = [] ## Learning ANY one of these opens it. Empty = the start of its tree.
+@export var combo_of: Array[StringName] = [] ## The two trees of a combo. Empty for a skill of a tree.
+@export var needs: StringName = &"" ## One of NEEDS: not offered before the army has such a unit. Empty = always.
+@export var perks: Dictionary[StringName, int] = {} ## Perk (PERKS) -> number.
+@export var card_id: StringName = &"" ## Card it gives.
+@export var card_copies: int = 0
+@export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
+@export var troop_flat: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> points more for the same units.
+@export var card_group: StringName = &"" ## One of CARD_GROUPS, or empty.
+@export var card_amount_pct: int = 0 ## The group's amount (and its part per Ability Power) is this % higher.
+@export var card_cost_cut: int = 0 ## The group costs this much less mana, but never below 1.
+
+
+## True when this ability changes the card.
+func changes_card(card: CardData) -> bool:
+	var for_own := card.target == Ids.TARGET_ALLY or card.target == Ids.TARGET_ALL_ALLIES
+	var is_buff := for_own and card.is_trait()
+	match card_group:
+		GROUP_BUFF:
+			return is_buff
+		GROUP_BUFF_ATK:
+			return is_buff and card.stat == Ids.STAT_ATK
+		GROUP_BUFF_DEF:
+			return is_buff and card.stat == Ids.STAT_RESIST
+		GROUP_INITIATIVE:
+			return is_buff and (card.effect == Ids.EFFECT_MODIFY_INITIATIVE or card.stat == Ids.STAT_INI)
+		GROUP_HEAL:
+			return card.effect == Ids.EFFECT_HEAL
+		GROUP_WHOLE_ARMY:
+			return card.target == Ids.TARGET_ALL_ALLIES
+		GROUP_DAMAGE:
+			return card.effect == Ids.EFFECT_DAMAGE
+		GROUP_HEX:
+			return (card.target == Ids.TARGET_ENEMY or card.target == Ids.TARGET_ALL_ENEMIES) \
+				and card.effect != Ids.EFFECT_DAMAGE
+	return false
+
+
+func is_combo() -> bool:
+	return not combo_of.is_empty()
+
+
+## True when it would change at least one number of this card as it is now.
+func improves_card(card: CardData) -> bool:
+	return changes_card(card) and ((card_amount_pct > 0 and card.amount != 0)
+		or (card_cost_cut > 0 and card.cost > 1))
+
+
+## Problems with this definition (empty = valid), checked by DataCatalog when a file loads. What needs the other files
+## (requirements, cards) is checked by Content.check_skills.
+func validate() -> PackedStringArray:
+	var problems := PackedStringArray()
+	if String(id).is_empty():
+		problems.append("id is empty")
+	for field: String in ["display_name", "description"]:
+		if String(get(field)).strip_edges().is_empty():
+			problems.append("%s is empty" % field)
+	if is_combo():
+		if tree != &"" or not requires.is_empty() or combo_of.size() != 2 or combo_of[0] == combo_of[1] \
+				or not combo_of.all(TREES.has):
+			problems.append("a combo needs two different trees of %s, no tree of its own and no requirements" % [TREES])
+	elif not TREES.has(tree):
+		problems.append("tree '%s' is not one of %s" % [tree, TREES])
+	if needs != &"" and not NEEDS.has(needs):
+		problems.append("needs '%s' is not one of %s" % [needs, NEEDS])
+	for perk: StringName in perks:
+		if not PERKS.has(perk) or perks[perk] < 1:
+			problems.append("perk '%s' must be one of PERKS with a number above 0 (got %d)" % [perk, perks[perk]])
+	if (card_id == &"") != (card_copies == 0) or card_copies < 0:
+		problems.append("card_id and card_copies go together (got '%s', %d)" % [card_id, card_copies])
+	for bonuses: Dictionary[StringName, int] in [troop_pct, troop_flat]:
+		for stat: StringName in bonuses:
+			if not Ids.STACK_STATS.has(stat):
+				problems.append("troop bonus: '%s' is not one of %s" % [stat, Ids.STACK_STATS])
+			if bonuses[stat] < 1:
+				problems.append("troop bonus: %s must be above 0 (got %d)" % [stat, bonuses[stat]])
+	var changes := [card_amount_pct, card_cost_cut]
+	if changes.min() < 0:
+		problems.append("card changes must not be negative (got %s)" % [changes])
+	if card_group != &"" and not CARD_GROUPS.has(card_group):
+		problems.append("card_group '%s' is not one of %s" % [card_group, CARD_GROUPS])
+	if (card_group == &"") != (changes.max() == 0):
+		problems.append("card_group and at least one card change go together")
+	if card_id == &"" and card_group == &"" and troop_pct.is_empty() and troop_flat.is_empty() and perks.is_empty():
+		problems.append("it does nothing")
+	return problems

@@ -1,0 +1,44 @@
+{
+  "id": "stilt_village",
+  "display_name": "Stilt Village",
+  "look": "town_street",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "west",
+  "rooms": [
+    {"name": "Boardwalk", "rect": [1, 8, 23, 4]},
+    {"name": "Net House", "rect": [4, 3, 5, 4]},
+    {"name": "Reed House", "rect": [10, 3, 5, 4]},
+    {"name": "Ferry Store", "rect": [18, 3, 5, 4]}
+  ],
+  "switches": [
+    {"id": "net_house", "cell": [4, 3], "side": "west"},
+    {"id": "reed_house", "cell": [14, 3], "side": "east"},
+    {"id": "boardwalk", "cell": [1, 11], "side": "south"}
+  ],
+  "doors": [
+    {"id": "ferry_store", "cell": [2, 7], "switches": ["net_house", "reed_house", "boardwalk"]}
+  ],
+  "chest": {"cell": [22, 6], "card": "slow"},
+  "shortcut": {"cell": [19, 7]},
+  "encounters": [
+    {"id": "boardwalk_cultists", "cell": [12, 9], "enemies": ["skirmisher", "cultist"], "army": {"cultist": 50, "skirmisher": 28}, "radius": 1.6, "round": [[4, 9], [4, 8], [12, 8]]},
+    {"id": "reed_house_shamans", "cell": [12, 5], "enemies": ["storm_shaman", "cultist", "cultist"], "army": {"storm_shaman": 19, "cultist": 57}, "radius": 1.6}
+  ],
+  "rows": [
+    "#########################",
+    "##..................#####",
+    "##.################.#####",
+    "##.#.....#.....###.....##",
+    "##.#.....#.....###.....##",
+    "##.#.....#.....###.....##",
+    "##.#.....#.....###.....##",
+    "##.###.#####.######.#####",
+    "#.......................#",
+    "#......................S#",
+    "#.......##.......##....X#",
+    "#.......##.......##.....#",
+    "#########################"
+  ]
+}

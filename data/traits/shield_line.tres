@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"shield_line"
+display_name = "Shield Line"
+description = "Friends right next to it get +{amount} physical resistance."
+effect = &"aura"
+amount = 5
+radius = 1
+stat = &"resist"

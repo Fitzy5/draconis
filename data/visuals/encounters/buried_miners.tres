@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_mine_yellow.gltf"
+position = Vector3(0.1, 0, -0.5)
+scale = Vector3(0.78, 0.78, 0.78)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0, 0.025, 0.1)
+scale = Vector3(0.5, 0.5, 0.5)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0.35, 0.021, 0.08)
+turn = Vector3(0, 70, 0)
+scale = Vector3(0.42, 0.42, 0.42)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_largeA.glb"
+position = Vector3(0.15, 0.22, 0)
+turn = Vector3(0, 140, 0)
+scale = Vector3(0.4, 0.4, 0.4)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(-0.28, 0.0175, 0.02)
+scale = Vector3(0.35, 0.35, 0.35)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/characters/Rogue.glb"
+animation = &"Waving"
+position = Vector3(0.52, 0.12, -0.1)
+scale = Vector3(0.3, 0.3, 0.3)
+tint = Color(0.8, 0.75, 0.7, 1)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+unit = &"goblin"
+position = Vector3(0.7, 0, 0.55)
+turn = Vector3(0, -150, 0)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/props/wheelbarrow.gltf"
+position = Vector3(-0.75, 0, -0.05)
+turn = Vector3(0, 40, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[resource]
+script = ExtResource("1")
+id = &"buried_miners"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
+ground_size = Vector2(2, 1.9)
+ground_color = &"stone_pale"
+enemy_position = Vector3(-0.35, 0, 0.55)
+enemy_turn = 150
+enemy_scale = 0.95

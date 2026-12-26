@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_card")
 id = &"firestorm"
-display_name = "Firestorm"
-description = "Deal 8 fire damage, plus 3 per Spell Power, to everyone in a 3x3 square. Friends too."
+display_name = "Draconic Firestorm"
+tree = &"arcane"
+description = "Deal 8 fire damage, plus 3 per Ability Power, to everyone in an area 3 tiles wide. Friends too."
 cost = 3
 tier = 3
 rarity = &"rare"

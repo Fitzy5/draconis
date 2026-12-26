@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"greater_mend"
+display_name = "Greater Mend"
+tree = &"light"
+description = "Heal an ally for 40 HP, plus 15 per Ability Power."
+cost = 3
+tier = 2
+rarity = &"uncommon"
+effect = &"heal"
+target = &"ally"
+amount = 40
+per_sp = 15

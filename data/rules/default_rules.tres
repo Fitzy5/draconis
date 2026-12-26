@@ -7,26 +7,88 @@ script = ExtResource("1_gg33j")
 crit_chance = 0.05
 crit_multiplier = 1.5
 min_damage = 1
-defend_multiplier = 1.5
+defend_resist = 15
+actions_per_turn = Dictionary[StringName, int]({
+&"champion": 2,
+&"commander": 2,
+&"creature": 1,
+&"enemy_commander": 2
+})
 timeline_scale = 1000.0
 deploy_slots_overworld = 5
 deploy_slots_dungeon = 3
+hero_places_start = 1
+hero_places_max = 3
+hero_places_dungeon_max = 2
 deploy_columns = 3
 max_dungeon_unit_size = 2
-cycle_cap_time = 250.0
 ability_sp_cap = 5
 split_share = 0.66
 split_min_count = 2
-battle_gold_fraction = 0.15
-food_per_stack_per_day = 1
-starter_card_count = 10
-loot_cards_min = 1
-loot_cards_max = 2
-starter_cards = Array[StringName]([&"fire_bolt", &"fire_bolt", &"mend", &"mend", &"sunder", &"sunder", &"battle_cry", &"battle_cry", &"quick_draw", &"rally"])
+faction_allies = Dictionary[StringName, Dictionary]({
+&"forest_people": {
+"count": 30,
+"name": "Oakwardens",
+"unit": &"bowman"
+},
+&"marsh_people": {
+"count": 22,
+"name": "Reed Clans",
+"unit": &"storm_shaman"
+},
+&"miners": {
+"count": 24,
+"name": "Deep Guild",
+"unit": &"swordsman"
+}
+})
+battle_gold_fraction = 0.06
+starter_card_count = 20
+reward_kind_weights = Dictionary[int, Dictionary]({
+1: {
+&"card": 45,
+&"gear": 45,
+&"passive": 10
+},
+2: {
+&"card": 35,
+&"gear": 45,
+&"passive": 20
+},
+3: {
+&"card": 50,
+&"gear": 50,
+&"passive": 0
+}
+})
+reward_gear_tier_weights = Dictionary[int, Dictionary]({
+1: {
+1: 80,
+2: 20,
+3: 0
+},
+2: {
+1: 25,
+2: 60,
+3: 15
+},
+3: {
+1: 0,
+2: 40,
+3: 60
+}
+})
+tough_reward_tier = 3
+first_tough_passive = &"war_band"
+hero_gear_chance = 0.14
+hero_gear_dungeon_tier = 2
+hero_gear_boss_tier = 3
+starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
-power_def_weight = 0.05
+power_commander_offense = 7.2
+power_min_through = 0.1
 power_ini_divisor = 10.0
 power_ranged_factor = 1.4
 power_trait_factors = Dictionary[StringName, float]({
@@ -35,14 +97,14 @@ power_trait_factors = Dictionary[StringName, float]({
 &"split": 1.2
 })
 power_ability_weight = 0.1
-power_champion_slot_weight = 0.1
-hero_bonus_sp_kn_weight = 0.03
-hero_bonus_level_weight = 0.02
-hero_bonus_tier_weight = 0.05
-threat_weak_below = 0.5
-threat_even_below = 0.9
-threat_strong_below = 1.3
-auto_win_exponent = 2.0
+power_combine_exponent = 1.15
+hero_bonus_sp_kn_weight = 0.02
+hero_bonus_tier_weight = 0.3
+hero_bonus_skill_weight = 0.05
+threat_weak_below = 0.6
+threat_even_below = 0.95
+threat_strong_below = 1.25
+auto_win_exponent = 8.0
 auto_loss_scale = 0.5
 auto_loss_exponent = 1.5
 auto_loss_min = 0.02
@@ -52,6 +114,11 @@ xp_level_base = 100
 spell_power_per_odd_level = 1
 knowledge_per_even_level = 1
 offer_card_count = 3
+offer_started_skills = 2
+combo_tree_skills = 3
+card_tier_skills = Array[int]([1, 3, 5])
+card_strength_per_skill = 5
+max_hex_percent = 90
 offer_tier_step = 3
 offer_rarity_weights = Dictionary[StringName, int]({
 &"common": 60,
@@ -59,29 +126,68 @@ offer_rarity_weights = Dictionary[StringName, int]({
 &"uncommon": 30
 })
 growth_interval_days = 7
+income_per_day = 150
+income_days_per_victory = 3
+upgrade_tier_price_factors = Dictionary[int, float]({
+1: 1.0,
+2: 1.5,
+3: 2.0,
+4: 3.0,
+5: 4.0
+})
 army_max_stacks = 7
 battle_grid_overworld = Vector2i(16, 13)
 battle_grid_dungeon = Vector2i(10, 8)
 starter_army = Dictionary[StringName, int]({
-&"swordsman": 30,
-&"bowman": 20,
-&"acolyte": 10
+&"swordsman": 10,
+&"bowman": 6
 })
-starter_champions = Array[StringName]([&"knight", &"archer", &"mage", &"cleric", &"rogue", &"shaman"])
-champion_card_slots = 2
+starter_champions = Array[StringName]([&"cleric"])
+hero_reserve_xp_share = 0.5
 starter_commander = &"commander"
 commander_start_spell_power = 2
 commander_start_knowledge = 2
 commander_hp_per_level = 20
 commander_cards_per_turn = 1
-commander_start_hand_size = 2
-hand_size_level_step = 2
-energy_base = 3
-energy_per_knowledge = 2
+commander_start_hand_size = 5
+mana_base = 8
+mana_start = 2
+mana_per_turn = 4
+mana_per_knowledge = 2
+element_share = 0.25
+cone_share = 0.5
+cone_half_angle = 60.0
+cone_max_length = 3
+concentrated_bonus = 0.25
+concentrated_resist_ignored = 0.25
+ai_battle_turns = 4
+unit_battles_per_level = 4.0
+unit_max_level = 10
+army_gear_levels = Array[int]([1, 5, 10])
+trait_offer_size = 3
+trait_weights_first = Dictionary[StringName, float]({
+&"common": 70.0,
+&"uncommon": 25.0,
+&"rare": 5.0,
+&"legendary": 0.0
+})
+trait_weights_last = Dictionary[StringName, float]({
+&"common": 30.0,
+&"uncommon": 35.0,
+&"rare": 28.0,
+&"legendary": 7.0
+})
+trait_tower_factor = 3.0
+settlement_elements = Dictionary[StringName, StringName]({
+&"mining_village_freed": &"fire",
+&"stilt_houses_freed": &"cold",
+&"tree_village_freed": &"earth"
+})
+power_shape_factor = 1.15
 stack_atk_weight = 0.05
+stack_atk_average = 5
 stack_mod_min = 0.3
 stack_mod_max = 3.0
-long_range_multiplier = 0.5
 shooter_adjacent_multiplier = 0.5
 move_costs = Dictionary[StringName, float]({
 &"forest": 2.0,
@@ -89,11 +195,57 @@ move_costs = Dictionary[StringName, float]({
 &"road": 0.75,
 &"swamp": 3.0
 })
-nav_cells_per_unit = 2
 object_radius = 0.6
 enemy_zone_radius = 1.5
-stamina_base = 20
-stamina_horse = 10
-stamina_per_mov = 2
-stamina_mov_pivot = 4
-stamina_mov_clamp = 2
+stamina_base = 15
+stamina_normal_speed = 5
+stamina_per_speed = 3
+march_points_base = 8.0
+march_points_per_mov = 2.0
+march_mov_pivot = 4
+march_mov_clamp = 2
+march_lose_distance = 8.0
+march_home_distance = 12.0
+stealth_hero_weight = 5
+stealth_army_size = Dictionary[StringName, float]({
+&"dungeon": 400.0,
+&"overworld": 40.0
+})
+notice_range = Dictionary[StringName, float]({
+&"dungeon": 9.0,
+&"overworld": 5.0
+})
+notice_fill = Dictionary[StringName, float]({
+&"dungeon": 0.35,
+&"overworld": 0.4
+})
+notice_fall = Dictionary[StringName, float]({
+&"dungeon": 0.15,
+&"overworld": 0.15
+})
+notice_closeness_near = 1.5
+notice_closeness_far = 0.5
+notice_chase_at = 0.5
+notice_fleeing_factor = 0.2
+sneak_notice_factor = Dictionary[StringName, float]({
+&"dungeon": 0.4,
+&"overworld": 0.6
+})
+sneak_stamina_factor = 1.5
+sneak_speed_factor = 0.5
+strike_power_share = Dictionary[StringName, float]({
+&"dungeon": 0.03,
+&"overworld": 0.08
+})
+strike_guard_share = 0.5
+strike_notice_fill = 0.12
+strike_reach = 2.5
+strike_interval = 0.7
+strike_angle = 100.0
+strike_stagger = 1.0
+watch_view_angle = 120.0
+watch_walk_speed = 1.5
+watch_chase_speed = 4.0
+watch_turn_speed = 240.0
+watch_look_seconds = 4.0
+watch_lose_seconds = 3.0

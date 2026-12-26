@@ -2,6 +2,8 @@ extends GutTest
 ## M10-T3: GameState and the v2 battle. begin_battle() builds a real BattleState from the army, the champions and
 ## the commander; the battle is ended with known losses and apply_battle_result() writes it back.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const SEED := 4242
 
 var _content: Content
@@ -10,12 +12,15 @@ var _layout: DungeonData
 
 func before_all() -> void:
 	_content = Content.load_default()
+	_content.rules = AllChampions.with_places(_content.rules)
 	_layout = DungeonData.load_file(DungeonData.path_for(&"dungeon_01"))
 
 
 func _new_game() -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_not_null(game, "new game builds")
+	AllChampions.add_to(game, _content)
+	BigArmy.add_to(game, _content)
 	return game
 
 
@@ -62,10 +67,10 @@ func _finish(setup: BattleState.Setup, winner: StringName, damage: Dictionary = 
 
 
 func test_new_game_has_the_starter_army_champions_and_commander() -> void:
-	var game := _new_game()
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), SEED)
 	assert_eq(game.army.stacks.map(func(stack: StackState) -> Array: return [stack.type.id, stack.count]),
-		[[&"swordsman", 30], [&"bowman", 20], [&"acolyte", 10]])
-	assert_eq(game.army.champions.size(), 6)
+		[[&"swordsman", 10], [&"bowman", 6]])
+	assert_eq(game.army.champions.map(func(unit: StackState) -> StringName: return unit.type.id), [&"cleric"])
 	assert_eq(game.commander.type.id, &"commander")
 	assert_eq([game.commander.level, game.commander.current_hp], [1, 250])
 
@@ -107,9 +112,9 @@ func test_victory_writes_counts_hp_gold_loot_and_removes_the_group() -> void:
 	assert_eq(game.army.get_champion(&"mage").get_total_hp(), 1, "a fallen champion comes back with 1 HP")
 	assert_eq(game.army.get_champion(&"rogue").get_total_hp(), 11, "not deployed")
 	assert_eq(game.commander.current_hp, 213)
-	assert_eq(loot.gold, 21, "0.15 * (2 * 30 + 2 * 40)")
-	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + 21)
-	assert_between(loot.card_ids.size(), _content.rules.loot_cards_min, _content.rules.loot_cards_max)
+	assert_eq(loot.gold, 8, "0.06 * (2 * 30 + 2 * 40)")
+	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + 8)
+	assert_eq(loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size(), 1, "one reward (4d.5)")
 	assert_eq(game.collection.size(), cards + loot.card_ids.size())
 	assert_false(game.overworld.objects.has(group))
 	assert_eq(game.overworld.objects.size(), objects - 1)
@@ -151,8 +156,12 @@ func test_dungeon_battle_uses_the_dungeon_arena_and_marks_the_encounter() -> voi
 			assert_true(game.enter_dungeon(object_id, _layout))
 			break
 	var encounter: Dictionary = _layout.encounters[0]
-	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], _deployment(game), _content))
-	assert_push_error("4 units deployed, but only 3 fit")
+	var four: Array[BattleState.Placement] = []
+	for id: StringName in [&"swordsman", &"bowman", &"acolyte", &"wolf"]:
+		game.army.add_creatures(_content.units.get_by_id(id) as UnitTypeData, 1, _content.rules)
+		four.append(_at(game.army.find_stack(id), Vector2i(2, four.size())))
+	assert_null(game.begin_battle(encounter["id"], encounter["enemies"], four, _content))
+	assert_push_error("4 stacks deployed, but only 3 fit")
 	assert_false(game.is_battle_pending(), "a refused deployment records nothing")
 	var three := _deployment(game).slice(0, 3)
 	var setup := game.begin_battle(encounter["id"], encounter["enemies"], three, _content)

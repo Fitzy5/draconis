@@ -4,11 +4,11 @@
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
-ground_color = Color(0.33, 0.24, 0.18, 1)
-patch_color = Color(0.44, 0.32, 0.21, 1)
-line_color = Color(0.07, 0.03, 0.01, 0.6)
-bark_color = Color(0.42, 0.27, 0.14, 1)
-stone_color = Color(0.34, 0.26, 0.23, 1)
+ground = "ember_mine"
+field_light = 5.2
+field_light_color = &"torch_light"
+bark_color = &"wood"
+stone_color = &"brick"
 tall = {
 "stone_tallA": [30, 1.8, 3.6],
 "stone_tallC": [30, 1.6, 3.4],
@@ -16,9 +16,23 @@ tall = {
 "dungeon/box_stacked.gltf": [8, 1.0, 1.4]
 }
 low = {
-"ember": [18, 0.03, 0.04],
 "pebble": [160, 0.07, 0.2],
 "stone_largeA": [20, 0.25, 0.6],
 "dungeon/barrel_large.gltf": [6, 0.4, 0.45]
 }
 obstacles = Array[String](["stone_largeA", "dungeon/box_stacked.gltf"])
+worn_ground = "burnt_town"
+worn_patches = 0.45
+hill_height = 6.0
+terraces = 0.7
+rock_color = &"brick"
+liquid = 3
+liquid_glows = true
+rim = {
+"stone_largeA": [26, 0.25, 0.7],
+"pebble": [70, 0.08, 0.2],
+"dungeon/box_stacked.gltf": [4, 0.5, 0.8]
+}
+detail = {
+"pebble": [70, 0.05, 0.12]
+}

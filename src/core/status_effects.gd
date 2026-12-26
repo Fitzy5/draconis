@@ -18,10 +18,14 @@ extends RefCounted
 ## Placeholder rule: applying a kind that is already active refreshes it instead of stacking.
 ## The new values replace the old ones, and the duration becomes the longer of the two, so a
 ## refresh never shortens an effect [PLACEHOLDER].
-## Defend is the effect kind DEFEND: DEF times RulesConfig.defend_multiplier until the next turn.
+## Defend is the effect kind DEFEND: RulesConfig.defend_resist more physical resistance until the next turn.
 ## BattleState calls on_owner_turn_start() at the start of the owner's turn.
 
+## A trait from a card or an ability (WHOLE_BATTLE turns) never runs out. A weaker one of the same kind does not replace it
+## (is_outdone): the callers ask first.
+
 const DEFEND := &"defend"
+const WHOLE_BATTLE := 1000000 ## Turns of an effect that lasts until the battle ends.
 
 
 ## One active effect.
@@ -72,7 +76,7 @@ func apply(owner: StackState, kind: StringName, stat: StringName, add: int, mult
 	return true
 
 
-## Puts the owner in Defend (DEF multiplied by rules.defend_multiplier) until its next turn starts.
+## Puts the owner in Defend (rules.defend_resist more physical resistance) until its next turn starts.
 ## Defending again before then refreshes it (never stacks). Returns false, changing nothing, on bad input.
 func apply_defend(owner: StackState, rules: RulesConfig) -> bool:
 	if not _check_owner(owner, "apply_defend"):
@@ -80,11 +84,11 @@ func apply_defend(owner: StackState, rules: RulesConfig) -> bool:
 	if rules == null:
 		push_error("StatusEffects.apply_defend: rules is null")
 		return false
-	if rules.defend_multiplier <= 0.0:
-		push_error("StatusEffects.apply_defend: defend_multiplier must be above 0 (got %s)" % rules.defend_multiplier)
+	if rules.defend_resist < 1:
+		push_error("StatusEffects.apply_defend: defend_resist must be above 0 (got %d)" % rules.defend_resist)
 		return false
-	var stats: Array[StringName] = [Ids.STAT_DEF]
-	_put(owner, DEFEND, stats, 0, rules.defend_multiplier, 0)
+	var stats: Array[StringName] = [Ids.STAT_RESIST]
+	_put(owner, DEFEND, stats, rules.defend_resist, 1.0, 0)
 	return true
 
 
@@ -101,7 +105,8 @@ func on_owner_turn_start(owner: StackState) -> Array[StringName]:
 			owner.remove_modifier(effect.kind)
 			removed.append(effect.kind)
 		else:
-			effect.turns_left -= 1
+			if effect.turns_left < WHOLE_BATTLE:
+				effect.turns_left -= 1
 			kept.append(effect)
 	_effects = kept
 	return removed
@@ -134,6 +139,32 @@ func clear(owner: StackState) -> Array[StringName]:
 
 func has_effect(kind: StringName) -> bool:
 	return _index_of(kind) >= 0
+
+
+## What the active effect of this kind multiplies its stats by, 1.0 without one.
+func get_mult(kind: StringName) -> float:
+	var index := _index_of(kind)
+	return 1.0 if index < 0 else _effects[index].mult
+
+
+## True when the unit has a stronger effect of this kind for the whole battle, so that this one would change nothing.
+func is_outdone(kind: StringName, add: int, mult: float) -> bool:
+	var index := _index_of(kind)
+	return index >= 0 and _effects[index].turns_left >= WHOLE_BATTLE \
+		and (absi(_effects[index].add) > absi(add) or absf(_effects[index].mult - 1.0) > absf(mult - 1.0))
+
+
+## True while an effect lowers a stat of the unit, whoever put it there.
+func is_hexed() -> bool:
+	return get_first_hex() != &""
+
+
+## The oldest effect that lowers a stat, or empty.
+func get_first_hex() -> StringName:
+	for effect: Effect in _effects:
+		if effect.add < 0 or effect.mult < 1.0:
+			return effect.kind
+	return &""
 
 
 ## Owner's turns the effect still covers, or -1 when that kind is not active. Defend (and any effect on its

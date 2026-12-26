@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"every_name_known"
+display_name = "Draconic Host"
+description = "Your troops have 20% more attack and +5 physical resistance in battle."
+combo_of = Array[StringName]([&"attack", &"defense"])
+troop_pct = Dictionary[StringName, int]({
+&"atk": 20
+})
+troop_flat = Dictionary[StringName, int]({
+&"resist": 5
+})

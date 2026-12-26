@@ -1,0 +1,44 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/scenes/ui/story_menu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="2_layer"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/encounter_panel.tscn" id="3_encounter"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/reward_panel.tscn" id="4_reward"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/story_panel.tscn" id="5_story"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/inventory_screen.tscn" id="6_inventory"]
+
+[node name="StoryMenu" type="CanvasLayer"]
+process_mode = 3
+layer = 40
+visible = false
+script = ExtResource("1_menu")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_layer")
+
+[node name="EncounterPanel" parent="Root" instance=ExtResource("3_encounter")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+
+[node name="RewardPanel" parent="Root" instance=ExtResource("4_reward")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+
+[node name="StoryPanel" parent="Root" instance=ExtResource("5_story")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+
+[node name="InventoryScreen" parent="Root" instance=ExtResource("6_inventory")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0

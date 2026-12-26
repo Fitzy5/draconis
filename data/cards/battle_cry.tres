@@ -6,12 +6,13 @@
 script = ExtResource("1_card")
 id = &"battle_cry"
 display_name = "Battle Cry"
-description = "+4 ATK to an ally for 3 of its turns. Overworld only."
+tree = &"light"
+description = "An ally gets +40% attack for this battle. Overworld only."
 cost = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"ally"
-amount = 4
+amount = 40
 stat = &"atk"
+is_percent = true
 allowed_arenas = Array[StringName]([&"overworld"])
-duration_turns = 3

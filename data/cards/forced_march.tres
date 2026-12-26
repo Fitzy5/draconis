@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"forced_march"
 display_name = "Forced March"
-description = "+3 INI to all allies for 2 of their turns."
+tree = &"light"
+description = "All allies get +3 initiative for this battle."
 cost = 2
 tier = 2
 rarity = &"common"
 effect = &"modify_initiative"
 target = &"all_allies"
 amount = 3
-duration_turns = 2

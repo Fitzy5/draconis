@@ -53,9 +53,11 @@ func _reload(game: GameState) -> GameState:
 	return result.state
 
 
-## dungeon_01 as in its file, but with this "boss" on its last encounter only.
+## dungeon_01 as in its file, but without its puzzle and chest, and with this "boss" on its last encounter only.
 func _boss_layout(boss: Variant, also_on_first := false) -> DungeonData:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DungeonData.path_for(&"dungeon_01")))
+	for key: String in ["switches", "doors", "chest", "shortcut"]:
+		data.erase(key)
 	for encounter: Dictionary in data["encounters"]:
 		encounter.erase("boss")
 	data["encounters"][-1]["boss"] = boss
@@ -72,6 +74,8 @@ func test_the_castle_opens_when_the_last_stretch_is_beaten() -> void:
 			game.progress.mark_dungeon_cleared(&"dungeon_02")
 		var castle := _object(game, "type", Ids.OBJECT_RED_CASTLE)
 		var goals: Array[Dictionary] = []
+		goals.append(game.progress.get_goal(game.overworld))
+		_beat_guards(game, ["g1"])
 		for guard: String in ["l1", "l2", "l3", "l4"]:
 			goals.append(game.progress.get_goal(game.overworld))
 			assert_eq(game.get_enemy_army(castle).size(), 0, "closed before %s falls" % guard)
@@ -80,6 +84,7 @@ func test_the_castle_opens_when_the_last_stretch_is_beaten() -> void:
 			_beat_guards(game, [guard])
 		goals.append(game.progress.get_goal(game.overworld))
 		assert_eq(goals, [
+			{"goal": RoadProgress.GOAL_FOLLOW_ROAD, "step": 0, "total": 0},
 			{"goal": RoadProgress.GOAL_REACH_CASTLE, "step": 0, "total": 0},
 			{"goal": RoadProgress.GOAL_LAST_STRETCH, "step": 2, "total": 4},
 			{"goal": RoadProgress.GOAL_LAST_STRETCH, "step": 3, "total": 4},
@@ -109,7 +114,7 @@ func test_winning_at_the_castle_wins_the_game_and_losing_does_not() -> void:
 
 
 func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
-	var layout := _boss_layout({"gear": "red_aegis", "card": "firestorm"})
+	var layout := _boss_layout({"card": "firestorm"})
 	assert_true(layout.is_valid(), "; ".join(layout.errors))
 	var first: Dictionary = layout.encounters[0]
 	var boss := layout.get_boss()
@@ -121,7 +126,7 @@ func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
 	# Left before the boss falls: nothing is cleared and everyone is back.
 	assert_true(game.enter_dungeon(entrance, layout))
 	var loot := _fight(game, first["id"], first["enemies"])
-	assert_eq(loot.gear_ids.size(), 0)
+	assert_eq([loot.card_ids.size(), loot.gear_ids.size(), loot.passive_ids.size()], [1, 0, 0], "a room gives one spell")
 	assert_true(game.leave_dungeon())
 	assert_true(game.enter_dungeon(entrance, layout))
 	assert_eq(game.dungeon.defeated_encounters.size(), 0)
@@ -129,9 +134,8 @@ func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
 
 	var cards := game.collection.size()
 	loot = _fight(game, boss["id"], boss["enemies"])
-	assert_eq(loot.gear_ids, [&"red_aegis"] as Array[StringName])
-	assert_true(game.commander.gear.has_item(&"red_aegis"))
-	assert_eq(loot.card_ids[-1], &"firestorm")
+	assert_eq(loot.card_ids, [&"firestorm"] as Array[StringName], "its card and nothing rolled")
+	assert_eq([loot.gear_ids.size(), loot.passive_ids.size()], [0, 0], "dungeons give spells only")
 	assert_eq(game.collection.get_card_id(loot.instance_ids[-1]), &"firestorm")
 	assert_eq(game.collection.size(), cards + loot.card_ids.size())
 
@@ -148,9 +152,8 @@ func test_a_boss_pays_once_and_its_dungeon_stays_cleared() -> void:
 
 
 func test_broken_boss_data_is_refused() -> void:
-	for boss: Variant in ["red_aegis", {}, {"gear": "red_aegis"}, {"gear": "", "card": "firestorm"},
-			{"gear": "red_aegis", "card": 3}]:
+	for boss: Variant in ["firestorm", {}, {"card": ""}, {"card": 3}]:
 		var layout := _boss_layout(boss)
 		assert_string_contains("; ".join(layout.errors), "'boss' needs a", str(boss))
-	assert_string_contains("; ".join(_boss_layout({"gear": "red_aegis", "card": "firestorm"}, true).errors),
+	assert_string_contains("; ".join(_boss_layout({"card": "firestorm"}, true).errors),
 		"is already the boss")

@@ -6,4 +6,4 @@
 script = ExtResource("1_sound")
 id = &"turn_enemy"
 takes = Array[String](["res://audio/battle/turn_enemy.ogg"])
-volume_db = -10.0
+volume_db = -13.0

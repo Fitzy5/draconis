@@ -1,0 +1,48 @@
+{
+  "id": "watchtower",
+  "display_name": "Old Watchtower",
+  "look": "tower",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 4.0,
+  "start_facing": "north",
+  "rooms": [
+    {"name": "Gate Floor", "rect": [1, 12, 15, 4]},
+    {"name": "Bow Floor", "rect": [1, 1, 15, 3]},
+    {"name": "Armory", "rect": [13, 5, 3, 6]},
+    {"name": "Beacon Room", "rect": [6, 6, 5, 5]}
+  ],
+  "switches": [
+    {"id": "bow_floor", "cell": [1, 1], "side": "west"},
+    {"id": "armory", "cell": [15, 10], "side": "east"},
+    {"id": "gate_floor", "cell": [1, 15], "side": "south"}
+  ],
+  "doors": [
+    {"id": "beacon", "cell": [12, 8], "switches": ["bow_floor", "armory", "gate_floor"]}
+  ],
+  "chest": {"cell": [8, 8], "card": "rally"},
+  "shortcut": {"cell": [8, 11]},
+  "encounters": [
+    {"id": "bow_floor_deserters", "cell": [7, 2], "enemies": ["bowman", "swordsman", "bowman"], "army": {"swordsman": 29, "bowman": 25}, "radius": 1.6, "round": [[13, 2]]},
+    {"id": "armory_mages", "cell": [14, 7], "enemies": ["battle_mage", "swordsman"], "army": {"battle_mage": 17, "swordsman": 31}, "radius": 1.6}
+  ],
+  "rows": [
+    "#################",
+    "#...............#",
+    "#...............#",
+    "#...............#",
+    "##.##########.###",
+    "##.##########...#",
+    "##.###.....##...#",
+    "##.###.....##...#",
+    "##.###..........#",
+    "##.###.....##...#",
+    "##.###.....##...#",
+    "##.#####.########",
+    "#...............#",
+    "#...#.......#...#",
+    "#.......S.......#",
+    "#.......X.......#",
+    "#################"
+  ]
+}

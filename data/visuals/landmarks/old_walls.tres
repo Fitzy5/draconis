@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/wall_cracked.gltf"
+position = Vector3(-0.3, 0, -0.55)
+scale = Vector3(0.27, 0.27, 0.27)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/wall_arched.gltf"
+position = Vector3(0.75, 0, -0.05)
+turn = Vector3(0, 90, 0)
+scale = Vector3(0.27, 0.27, 0.27)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/pillar.gltf"
+position = Vector3(-0.8, 0, 0.3)
+scale = Vector3(0.25, 0.25, 0.25)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/dungeon/rubble_half.gltf"
+position = Vector3(-0.1, 0, 0.35)
+turn = Vector3(0, 40, 0)
+scale = Vector3(0.22, 0.22, 0.22)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/tree_default.glb"
+position = Vector3(-0.75, 0, -0.2)
+scale = Vector3(0.7, 0.7, 0.7)
+
+[resource]
+script = ExtResource("1")
+id = &"old_walls"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(2.2, 1.9)
+ground_color = &"stone_pale"

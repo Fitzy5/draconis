@@ -4,14 +4,12 @@
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
-ground_color = Color(0.18, 0.29, 0.14, 1)
-patch_color = Color(0.27, 0.33, 0.15, 1)
-line_color = Color(0.02, 0.08, 0.02, 0.55)
-leaf_color = Color(0.09, 0.33, 0.23, 1)
-bark_color = Color(0.33, 0.21, 0.14, 1)
-stone_color = Color(0.44, 0.49, 0.4, 1)
-tuft_color = Color(0.16, 0.36, 0.16, 1)
-flower_color = Color(0.82, 0.3, 0.24, 1)
+stone_color = &"stone"
+ground = "old_forest"
+field_light = 1.8
+leaf_color = &"leaf_forest"
+tuft_color = &"leaf_forest"
+flower_color = &"leaf_red"
 tall = {
 "tree_pineTallA": [91, 4.59, 6.75],
 "tree_pineRoundA": [78, 3.51, 5.4],
@@ -24,3 +22,18 @@ low = {
 "log_stack": [4, 0.3, 0.4]
 }
 obstacles = Array[String](["log_stack", "stone_largeA"])
+worn_ground = "camp"
+worn_patches = 0.42
+hill_height = 2.6
+liquid = 1
+rim = {
+"tuft": [130, 0.2, 0.45],
+"stone_largeA": [14, 0.25, 0.6],
+"stump_round": [10, 0.25, 0.4],
+"log": [7, 0.2, 0.3]
+}
+detail = {
+"tuft": [90, 0.1, 0.19],
+"flower": [30, 0.1, 0.16],
+"pebble": [20, 0.05, 0.1]
+}

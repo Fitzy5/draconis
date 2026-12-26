@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Resource" path="res://data/abilities/fire_bolt.tres" id="4_fire_bolt"]
+[ext_resource type="Resource" path="res://data/abilities/sunder.tres" id="4_sunder"]
+[ext_resource type="Resource" path="res://data/abilities/dread.tres" id="4_dread"]
+[ext_resource type="Resource" path="res://data/traits/burning_zeal.tres" id="9_burning_zeal"]
+[ext_resource type="Resource" path="res://data/traits/spreading_fire.tres" id="9_spreading_fire"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"red_magister"
+display_name = "Red Magister"
+kind = &"enemy_commander"
+hp = 200
+atk = 13
+dmg_min = 20
+dmg_max = 30
+ini = 9
+mov = 4
+stealth = 25
+attack_range = 6
+shots = 8
+size = 1
+damage_type = &"blunt"
+element = &"fire"
+mag = 8
+special = ExtResource("9_burning_zeal")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_spreading_fire")])
+resistances = Dictionary[StringName, int]({
+&"piercing": 20,
+&"slash": 20,
+&"blunt": 20,
+&"cold": -50,
+&"fire": 50
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_fire_bolt"), ExtResource("4_sunder"), ExtResource("4_dread")])
+ai_profile = &"ranged"
+tier = 4
+power_factor = 2.154
+gold_cost = 1000
+weekly_growth = 0
+portrait = "res://art/portraits/red_magister.png"

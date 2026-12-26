@@ -1,0 +1,88 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/raft.tscn"
+position = Vector3(0.2, 0, -0.3)
+turn = Vector3(0, 65, 0)
+scale = Vector3(1.15, 1.15, 1.15)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+unit = &"mage"
+animation = &"Ranged_Magic_Shoot"
+position = Vector3(0.2, 0.13, -0.3)
+turn = Vector3(0, -35, 0)
+scale = Vector3(0.85, 0.85, 0.85)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/barrel.gltf"
+position = Vector3(0.5, 0.13, -0.45)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.65, 0, -0.5)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.45, 0, -0.65)
+turn = Vector3(0, 50, 0)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(0.8, 0, 0.1)
+turn = Vector3(0, 90, 0)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(0.65, 0, 0.35)
+turn = Vector3(0, 20, 0)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.8, 0, -0.2)
+turn = Vector3(0, 70, 0)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(0.1, 0, -0.8)
+turn = Vector3(0, 30, 0)
+scale = Vector3(2.3, 2.3, 2.3)
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+model = "res://art/models/props/waterlily_A.gltf"
+position = Vector3(0.35, 0.02, 0.55)
+scale = Vector3(1.6, 1.6, 1.6)
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+model = "res://art/models/props/waterlily_A.gltf"
+position = Vector3(-0.7, 0.02, 0.1)
+scale = Vector3(1.4, 1.4, 1.4)
+
+[resource]
+script = ExtResource("1")
+id = &"sisters_ferry"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11")])
+ground_size = Vector2(2.05, 1.9)
+ground_color = &"water_glint"
+enemy_position = Vector3(-0.35, 0, 0.45)
+enemy_turn = 140
+enemy_scale = 0.95

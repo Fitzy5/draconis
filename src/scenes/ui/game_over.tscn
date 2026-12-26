@@ -4,8 +4,8 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
 [ext_resource type="Script" path="res://src/scenes/ui/map_backdrop.gd" id="backdrop"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/load.svg" id="load"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/load.png" id="load"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.png" id="home"]
 
 [node name="GameOver" type="Control"]
 layout_mode = 3

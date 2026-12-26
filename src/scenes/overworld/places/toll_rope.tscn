@@ -1,0 +1,93 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"bark"
+
+[sub_resource type="CylinderMesh" id="g1"]
+material = SubResource("m1")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 0.62
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g2"]
+material = SubResource("m1")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 0.62
+radial_segments = 8
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"cloth_pale"
+
+[sub_resource type="CylinderMesh" id="g3"]
+material = SubResource("m2")
+top_radius = 0.014
+bottom_radius = 0.014
+height = 0.43
+radial_segments = 6
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g4"]
+material = SubResource("m2")
+top_radius = 0.014
+bottom_radius = 0.014
+height = 0.43
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+script = ExtResource("30_palette")
+color_name = &"enemy"
+
+[sub_resource type="BoxMesh" id="g5"]
+material = SubResource("m3")
+size = Vector3(0.09, 0.13, 0.01)
+
+[sub_resource type="BoxMesh" id="g6"]
+material = SubResource("m3")
+size = Vector3(0.07, 0.11, 0.01)
+
+[sub_resource type="BoxMesh" id="g7"]
+material = SubResource("m3")
+size = Vector3(0.07, 0.11, 0.01)
+
+[node name="TollRope" type="Node3D"]
+
+[node name="Post" type="MeshInstance3D" parent="."]
+position = Vector3(-0.42, 0.31, 0)
+mesh = SubResource("g1")
+
+[node name="Post2" type="MeshInstance3D" parent="."]
+position = Vector3(0.42, 0.31, 0)
+mesh = SubResource("g2")
+
+[node name="Rope" type="MeshInstance3D" parent="."]
+position = Vector3(-0.21, 0.44, 0)
+rotation = Vector3(0, 0, 1.309)
+mesh = SubResource("g3")
+
+[node name="Rope2" type="MeshInstance3D" parent="."]
+position = Vector3(0.21, 0.44, 0)
+rotation = Vector3(0, 0, -1.309)
+mesh = SubResource("g4")
+
+[node name="Rag" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.33, 0.01)
+mesh = SubResource("g5")
+
+[node name="Rag2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.22, 0.38, 0.01)
+rotation = Vector3(0, 0, -0.174533)
+mesh = SubResource("g6")
+
+[node name="Rag3" type="MeshInstance3D" parent="."]
+position = Vector3(0.22, 0.38, 0.01)
+rotation = Vector3(0, 0, 0.174533)
+mesh = SubResource("g7")

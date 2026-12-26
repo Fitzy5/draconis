@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/ember.tres" id="3_ember"]
+[ext_resource type="Resource" path="res://data/traits/spreading_fire.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -11,23 +12,28 @@ display_name = "Battle Mage"
 kind = &"creature"
 hp = 10
 atk = 7
-def = 3
 dmg_min = 4
 dmg_max = 6
 ini = 9
 mov = 4
+stealth = 30
 attack_range = 6
 shots = 8
 size = 1
-damage_type = &"fire"
+damage_type = &"blunt"
+element = &"fire"
 mag = 0
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"ice": 0.5,
-&"physical": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": -40,
+&"slash": -40,
+&"blunt": -40,
+&"cold": 50,
+&"fire": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_ember")])
 tier = 2
+power_factor = 1.396
 gold_cost = 90
 weekly_growth = 5
 portrait = "res://art/portraits/battle_mage.png"

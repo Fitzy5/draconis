@@ -1,13 +1,34 @@
 extends RefCounted
-## Test helper (M12-T2): a victory that levels the commander up opens the level-up screen, which pauses the game
-## until a card is picked. This picks like a player would: the first card offered, for every offer waiting.
-## Returns the number of cards picked.
+## Test helper (M12-T2, M22-T7): after a victory the reward panel opens, then the level-up choice, then story moments; each
+## pauses the game until it is read or something is picked. This goes through them like a player would: Continue, and
+## the first choice offered for every offer waiting. Returns the number of picks.
 
 
 static func pick_all() -> int:
 	var picked := 0
-	while LevelUpMenu.is_open():
+	while StoryMenu.is_open() or LevelUpMenu.is_open():
+		if StoryMenu.is_open():
+			close_story_panel()
+			continue
+		if LevelUpMenu.screen.continue_button.visible: # a combo was unlocked
+			LevelUpMenu.screen.continue_button.pressed.emit()
+			continue
 		var offer := GameManager.game.commander.get_offer()
 		LevelUpMenu.screen.get_card_button(offer[0]).pressed.emit()
 		picked += 1
 	return picked
+
+
+## Continue on the reward or story panel that is up, if any.
+static func close_story_panel() -> void:
+	if StoryMenu.reward_panel.visible:
+		StoryMenu.reward_panel.continue_button.pressed.emit()
+	elif StoryMenu.story_panel.visible:
+		StoryMenu.story_panel.continue_button.pressed.emit()
+
+
+## Marks the opening of the story as read, for tests that are about something else.
+static func skip_opening(game: GameState) -> void:
+	for beat: StoryBeatData in GameManager.get_content().story.get_all():
+		if beat.trigger == Ids.BEAT_NEW_GAME:
+			game.progress.mark_beat_seen(beat.id)

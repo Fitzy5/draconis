@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://src/core/building_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"equipment_shop"
+display_name = "Equipment Shop"
+description = "Buy equipment for the stacks of your army to wear"
+order = 3
+price = 600

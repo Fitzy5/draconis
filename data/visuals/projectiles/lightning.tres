@@ -5,6 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = &"lightning"
-color = Color(0.7, 0.88, 1, 1)
+color_name = &"magic_lightning"
 metres_per_second = 0.0
 burst = "res://src/scenes/combat/effects/hit_sparks.tscn"
+launch_sound = &"lightning_launch"
+land_sound = &"hit_sparks"

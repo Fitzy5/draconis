@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="1_class"]
+[ext_resource type="Resource" path="res://data/abilities/battle_oath.tres" id="2_power"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_bulwark.tres" id="3_ultimate"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"knight"
+rank_names = PackedStringArray("Knight", "High Knight", "Arch Knight", "High Arch Knight", "Draconic Knight")
+rank_xp = Array[int]([0, 600, 3000, 9000, 20000])
+rank_bonuses = Array[Dictionary]([{}, {
+&"hp_pct": 15,
+&"dmg_pct": 10,
+&"atk": 1,
+&"resist": 4
+}, {
+&"hp_pct": 30,
+&"dmg_pct": 25,
+&"atk": 2,
+&"resist": 8
+}, {
+&"hp_pct": 50,
+&"dmg_pct": 45,
+&"atk": 4,
+&"resist": 12
+}, {
+&"hp_pct": 80,
+&"dmg_pct": 70,
+&"atk": 6,
+&"resist": 18
+}])
+power = ExtResource("2_power")
+ultimate = ExtResource("3_ultimate")
+shape = &"mass"

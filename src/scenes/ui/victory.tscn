@@ -5,8 +5,8 @@
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="layer"]
 [ext_resource type="Script" path="res://src/scenes/ui/map_backdrop.gd" id="backdrop"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/save_load_menu.tscn" id="slots"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/save.svg" id="save"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/home.svg" id="home"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/save.png" id="save"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/home.png" id="home"]
 
 [node name="Victory" type="Control"]
 layout_mode = 3
@@ -33,7 +33,7 @@ script = ExtResource("layer")
 
 [node name="VictoryPanel" parent="Layer" instance=ExtResource("panel")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(600, 0)
 layout_mode = 0
 modal = true
 closable = false
@@ -41,9 +41,10 @@ title = "Victory"
 panel_id = &"victory"
 
 [node name="Text" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(570, 0)
 layout_mode = 2
-text = "The red castle has fallen."
-horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Days" type="Label" parent="Layer/VictoryPanel/VBox/Body"]
 unique_name_in_owner = true

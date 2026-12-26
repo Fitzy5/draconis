@@ -1,10 +1,12 @@
 extends GutTest
-## M7-T1, version 2 in M14-T1: the save format. A played game (moved, battles won on the overworld and in a dungeon, a resource
-## pile collected, cards looted, removed and unequipped, a day ended, dice rolled) is saved and loaded, and
+## M7-T1, version 3 in M22-T9: the save format. A played game (moved, battles won on the overworld and in a dungeon,
+## an encounter reached, cards looted, removed and unequipped, a day ended, dice rolled) is saved and loaded, and
 ## every field is compared one by one. Then: missing fields load with the new-game defaults, and corrupt
 ## files return an error (never a crash, never a push_error). Files go to a test folder under user://,
 ## except one test that checks the real user://saves/slot_N.json path and removes its file afterwards.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
 const TEST_DIR := "user://test_saves_m7"
 ## A real save written by the last version 1 build (new game, one day ended, a hurt hero).
@@ -37,6 +39,8 @@ func _remove_dir(dir: String) -> void:
 func _new_game(seed_value: int = SEED) -> GameState:
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
 	assert_not_null(game, "new game builds")
+	AllChampions.add_to(game, _content)
+	BigArmy.add_to(game, _content)
 	return game
 
 
@@ -78,13 +82,12 @@ func _win_overworld_battle(game: GameState) -> void:
 func _played_game(seed_value: int = SEED) -> GameState:
 	var game := _new_game(seed_value)
 	var world := game.overworld
-	# Collect a resource pile (it leaves the map) by walking onto it.
-	var pile := _object_of_type(game, Ids.OBJECT_RESOURCE_PILE)
-	world.place_party(world.objects[pile]["tile"] + Vector2i(1, 0) if world.is_passable(
-		world.objects[pile]["tile"] + Vector2i(1, 0)) else world.objects[pile]["tile"] + Vector2i(-1, 0))
+	# Walk onto an encounter; it stays on the map.
+	var encounter := _object_of_type(game, Ids.OBJECT_ENCOUNTER)
+	world.place_party(world.objects[encounter]["tile"] + Vector2i(1, 0) if world.is_passable(
+		world.objects[encounter]["tile"] + Vector2i(1, 0)) else world.objects[encounter]["tile"] + Vector2i(-1, 0))
 	world.stamina = 50
-	assert_true(world.move_party_to(world.get_object_pos(pile)).ok, "walked onto the pile")
-	assert_false(world.objects.has(pile), "pile collected")
+	assert_true(world.move_party_to(world.get_object_pos(encounter)).ok, "walked onto the encounter")
 	_win_overworld_battle(game)
 	assert_lt(game.army.find_stack(&"swordsman").count, 30, "the battle cost creatures")
 	# Cards: remove one (its id is never reused) and unequip another.
@@ -92,7 +95,6 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.collection.unequip(5)
 	game.collection.equip(5) # equip order now differs from instance order
 	game.collection.unequip(1)
-	assert_eq(game.collection.slot_card(4, &"mage", _content.rules.champion_card_slots), true, "a card slotted on a champion")
 	# Army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
 	game.army.set_creature_count(&"swordsman", 17)
 	game.army.remove_stack(&"bowman")
@@ -107,19 +109,43 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.commander.pending_offers = [[&"mend", &"haste", &"sunder"] as Array[StringName],
 		[&"dread", &"mend", &"slow"] as Array[StringName]]
 	# Gear and progress on the road (M15-T1): three items found, one worn; the other dungeon cleared, the game won.
-	for item_id: StringName in [&"old_tome", &"iron_sword", &"banner_of_war"]:
+	for item_id: StringName in [&"old_tome", &"chain_mail", &"banner_of_war"]:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.equipped[Ids.GEAR_WEAPON] = game.commander.gear.find_item(&"iron_sword")
+	game.commander.gear.equipped[Ids.GEAR_ARMOR] = game.commander.gear.find_item(&"chain_mail")
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
+	# Upgrades (M25-T1): one unit with both paths, one the army does not have; one paid day left.
+	var weapons := _content.upgrades.get_by_id(&"weapons") as UpgradePathData
+	game.commander.upgrades.set_level(&"swordsman", weapons, 5)
+	game.commander.upgrades.set_level(&"swordsman", _content.upgrades.get_by_id(&"armor") as UpgradePathData, 2)
+	game.commander.upgrades.set_level(&"dragon", weapons, 1)
+	# Buildings and equipment for the stacks: one worn, two of the same in the bag.
+	world.add_resource(Ids.RESOURCE_GOLD, 1500)
+	assert_true(game.build(Ids.BUILDING_EQUIPMENT_SHOP, _content).ok)
+	for buyer: StringName in [&"swordsman", &"", &""]:
+		assert_true(game.buy_army_gear(&"marching_boots", buyer, _content).ok)
+	world.add_resource(Ids.RESOURCE_GOLD, -150)
+	# Unit levels: XP that is not whole, traits picked and one more on offer.
+	game.army.find_stack(&"swordsman").xp = 17.375
+	for i in 2:
+		game.roll_trait_offers(_content)
+		var swords := game.army.find_stack(&"swordsman")
+		assert_true(game.pick_trait(&"swordsman", swords.trait_offer[i].id, _content))
+	game.progress.paid_days_left = 1
+	# Act 1 (M22-T1): passives, a friendly faction, story moments shown.
+	for passive_id: StringName in [&"wide_front", &"war_band", &"war_band"]:
+		assert_true(game.commander.passives.add(_content.passives.get_by_id(passive_id) as PassiveData))
+	assert_true(game.progress.add_faction(Ids.FACTION_MINERS))
+	for beat_id: StringName in [&"the_company", &"night_of_red_banners"]:
+		assert_true(game.progress.mark_beat_seen(beat_id))
 	game.progress.battles_won = 9
 	game.progress.won = true
 	# Recruiting (M12-T3): creatures bought, paid with gold added for it.
 	world.add_resource(Ids.RESOURCE_GOLD, 180)
 	assert_true(game.recruiting.buy(&"skirmisher", 4, game.army, world, _content.units, _content.rules).ok)
-	# A day passes (food eaten), then some stamina is spent and dice are rolled.
-	assert_true(world.end_day(game.army, _content.rules).ok)
-	world.add_resource(Ids.RESOURCE_WOOD, 9)
-	assert_true(world.move_party_to(world.party_pos + Vector2(0.37, 0.21)).ok, "off the tile centre")
+	# A day passes, then some stamina is spent and dice are rolled.
+	assert_true(world.end_day(_content.rules, game.commander).ok)
+	world.add_resource(Ids.RESOURCE_GOLD, 9)
+	assert_true(world.move_party_to(world.party_pos + Vector2(1.0, 0.0)).ok, "a step")
 	world.stamina = 13.25
 	for i in 17:
 		game.rng.d20()
@@ -159,6 +185,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 			var b: StackState = pair[1][i]
 			assert_eq(a.type, b.type, "unit %d type" % i)
 			assert_eq([a.count, a.start_count, a.top_hp, a.side], [b.count, b.start_count, b.top_hp, b.side], "unit %d" % i)
+			assert_eq([a.xp, a.traits, a.trait_offer, a.gear], [b.xp, b.traits, b.trait_offer, b.gear], "unit %d training" % i)
 	assert_eq(loaded.commander.type, original.commander.type, "commander type")
 	assert_eq([loaded.commander.level, loaded.commander.xp, loaded.commander.spell_power, loaded.commander.knowledge,
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
@@ -166,8 +193,16 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
 	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
 	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
+	assert_eq(loaded.commander.upgrades.levels, original.commander.upgrades.levels, "upgrades")
+	assert_eq(loaded.progress.paid_days_left, original.progress.paid_days_left, "paid days")
+	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
+		"passives and times found")
+	assert_eq(loaded.progress.factions, original.progress.factions, "friendly factions")
+	assert_eq(loaded.progress.seen_beats, original.progress.seen_beats, "story moments shown")
+	assert_eq(loaded.overworld.visited_regions, original.overworld.visited_regions, "regions entered")
 	assert_eq([loaded.progress.cleared_dungeons, loaded.progress.battles_won, loaded.progress.won],
 		[original.progress.cleared_dungeons, original.progress.battles_won, original.progress.won], "road progress")
+	assert_eq([loaded.settlement.built, loaded.army.gear_bag], [original.settlement.built, original.army.gear_bag], "base and bag")
 	# Recruiting (M12-T3).
 	assert_eq(loaded.recruiting.available, original.recruiting.available, "creatures for sale")
 	assert_eq(loaded.recruiting.last_growth_day, original.recruiting.last_growth_day, "last growth day")
@@ -177,9 +212,6 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		assert_eq(loaded.collection.get_card_id(instance_id), original.collection.get_card_id(instance_id),
 			"card of instance %d" % instance_id)
 	assert_eq(loaded.collection.equipped, original.collection.equipped, "equipped list, in equip order")
-	for instance_id in original.collection.get_instance_ids():
-		assert_eq(loaded.collection.get_slot_owner(instance_id), original.collection.get_slot_owner(instance_id),
-			"champion slot of instance %d" % instance_id)
 	assert_eq(loaded.collection.get_next_instance_id(), original.collection.get_next_instance_id(), "next id")
 	# Overworld.
 	var w1 := loaded.overworld
@@ -188,7 +220,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 	assert_eq(w1.terrain, w2.terrain, "terrain rebuilt from the map")
 	assert_eq(w1.grid.width, w2.grid.width)
 	assert_eq(w1.grid.height, w2.grid.height)
-	assert_eq(w1.party_pos, w2.party_pos, "exact float position")
+	assert_eq(w1.party_pos, w2.party_pos, "exact position")
 	assert_eq(w1.object_positions, w2.object_positions, "object positions")
 	assert_eq(w1.stamina, w2.stamina, "stamina")
 	assert_eq(w1.day, w2.day, "day")
@@ -240,7 +272,7 @@ func test_dict_has_version_and_every_section() -> void:
 	assert_eq(data["version"], SaveSystem.SAVE_VERSION)
 	for key in ["location", "army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "rng"]:
 		assert_true(data.has(key), "has '%s'" % key)
-	assert_eq(data["overworld"]["map"], "overworld_02", "the map is saved by id, not tile by tile")
+	assert_eq(data["overworld"]["map"], "overworld_03", "the map is saved by id, not tile by tile")
 	assert_false(data["overworld"].has("terrain"))
 	assert_eq(data["army"]["stacks"][0]["type"], String(game.army.stacks[0].type.id), "units are saved by id")
 	assert_false(data.has("party"), "the version 1 party is gone")
@@ -346,11 +378,11 @@ func test_saves_to_the_real_user_saves_folder() -> void:
 	DirAccess.remove_absolute(path)
 
 
-# --- version 2 (M14-T1) ---
+# --- version 3 (M14-T1, M22-T9) ---
 
 ## The M14-T1 acceptance round trip: army, commander, level, pending offer, recruit availability and float position,
 ## through a slot file.
-func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_float_position() -> void:
+func test_version_3_round_trip_keeps_army_commander_level_offer_recruits_and_position() -> void:
 	var game := _new_game()
 	var army := game.army
 	army.set_creature_count(&"bowman", 7)
@@ -365,13 +397,12 @@ func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_flo
 	game.recruiting.available[&"griffin"] = 2
 	game.recruiting.available[&"swordsman"] = 0
 	game.overworld.stamina = 30.0
-	assert_true(game.overworld.move_party_to(game.overworld.party_pos + Vector2(1.37, -0.81)).ok)
+	assert_true(game.overworld.move_party_to(game.overworld.party_pos + Vector2(1.5, -1.0)).ok)
 	var walked_to := game.overworld.party_pos
-	assert_ne(walked_to, OverworldState.tile_centre(game.overworld.get_party_tile()), "not on a tile centre")
 	assert_eq(SaveSystem.save_to_slot(game, 1, TEST_DIR), OK)
 
 	var text := FileAccess.get_file_as_string(SaveSystem.slot_path(1, TEST_DIR))
-	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 2.0, "SAVE_VERSION is 2")
+	assert_eq((JSON.parse_string(text) as Dictionary)["version"], 3.0, "SAVE_VERSION is 3")
 	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
 	assert_true(result.ok, result.error)
 	assert_false(result.is_old_save)
@@ -385,7 +416,7 @@ func test_version_2_round_trip_keeps_army_commander_level_offer_recruits_and_flo
 	assert_eq(loaded.commander.pending_offers, [[&"mend", &"haste", &"sunder"]] as Array[Array], "pending offer")
 	assert_eq(loaded.recruiting.available[&"griffin"], 2, "recruits left")
 	assert_eq(loaded.recruiting.available[&"swordsman"], 0, "sold out stays sold out")
-	assert_eq(loaded.overworld.party_pos, walked_to, "exact float position")
+	assert_eq(loaded.overworld.party_pos, walked_to, "exact position")
 	_assert_same_game(loaded, game)
 	assert_eq(SaveSystem.to_json(loaded), SaveSystem.to_json(game), "saving the loaded game gives the same file")
 
@@ -411,6 +442,18 @@ func test_a_version_1_save_says_it_is_from_an_older_version() -> void:
 	assert_eq(result.error, SaveSystem.OLD_SAVE_ERROR)
 
 
+## Version 2 is the road before the story: its map objects no longer exist (4d.2).
+func test_a_version_2_save_says_it_is_from_an_older_version() -> void:
+	var data := SaveSystem.to_dict(_new_game())
+	data["version"] = 2
+	data["overworld"]["resources"] = {"gold": 5, "food": 18, "wood": 0}
+	data["overworld"]["objects"] = [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "fire_orb"}]
+	var result := SaveSystem.from_dict(data, _content)
+	assert_false(result.ok)
+	assert_true(result.is_old_save)
+	assert_eq(result.error, SaveSystem.OLD_SAVE_ERROR)
+
+
 func test_other_refused_saves_are_not_old_saves() -> void:
 	for data: Dictionary in [{"version": SaveSystem.SAVE_VERSION + 1}, {"version": 0}, {"army": 5}]:
 		var result := SaveSystem.from_dict(data, _content)
@@ -422,29 +465,41 @@ func test_other_refused_saves_are_not_old_saves() -> void:
 ## fails this test until it is saved (and added to to_dict, the reader and _assert_same_game) or listed.
 func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var saved := {
-		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng"],
-		"Army": ["stacks", "champions"],
-		"StackState": ["type", "count", "top_hp"], # creature stacks are full between battles: top_hp only for champions
-		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear"],
+		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng",
+			"settlement"],
+		"Settlement": ["built"],
+		"Army": ["stacks", "champions", "gear_bag"],
+		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
+		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
+			"upgrades", "passives", "skills", "hero_ranks", "hero_gear"],
+		"HeroRanks": ["xp"],
 		"GearState": ["owned", "equipped"],
-		"RoadProgress": ["cleared_dungeons", "battles_won", "won"],
+		"UpgradeState": ["levels"],
+		"PassiveState": ["found"],
+		"SkillState": ["learned"],
+		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
 		"Recruiting": ["available", "last_growth_day"],
-		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
-		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources"],
-		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters"],
+		"CardCollection": ["_cards", "equipped", "_next_instance_id"],
+		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
+			"visited_regions", "marches", "is_sneaking"],
+		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters",
+			"killed"],
 		"Rng": ["_rng"],
 	}
 	var not_saved := {
 		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
 		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
-			"has_split", "split_from", "whole_start_count", # trait split: battle only
+			"has_split", "split_from", "whole_start_count", "turns_taken", "born", "auras", "unraised_type", "perks", "temp_hp", "attacks_made", "hits_taken", # traits and raised stats: battle only
+			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army
 		"OverworldState": ["terrain", "grid", "nav", "_nav_rules", "regions", "region_names"], # rebuilt from the map file and the rules
-		"DungeonState": ["boss"], # read from the layout again
+		"DungeonState": ["boss", "place", "strike_leftover"], # read from the layout again; saved in RoadProgress.places; less than one creature
 	}
 	var game := _played_game_in_dungeon()
 	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
-		"CommanderState": game.commander, "GearState": game.commander.gear, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
+		"CommanderState": game.commander, "GearState": game.commander.gear,
+		"UpgradeState": game.commander.upgrades,
+		"PassiveState": game.commander.passives, "HeroRanks": game.commander.hero_ranks, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}
 	for name_: String in objects:
 		var fields: Array[String] = []
@@ -508,8 +563,8 @@ func test_each_missing_top_level_field_gets_its_default() -> void:
 		var loaded := result.state
 		match key:
 			"army":
-				assert_eq(loaded.army.find_stack(&"bowman").count, 20, "starter army")
-				assert_eq(loaded.army.get_champion(&"mage").get_total_hp(), 60, "champions at full HP")
+				assert_eq(loaded.army.find_stack(&"bowman").count, 6, "starter army")
+				assert_eq(loaded.army.get_champion(&"cleric").get_total_hp(), 90, "the starter champion at full HP")
 				assert_eq(loaded.commander.level, 3, "commander kept")
 			"commander":
 				assert_eq([loaded.commander.level, loaded.commander.current_hp], [1, 250], "a new commander")
@@ -546,7 +601,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	(data["commander"] as Dictionary).erase("hp")
 	(data["collection"] as Dictionary).erase("equipped")
 	(data["collection"] as Dictionary).erase("next_instance")
-	(data["overworld"]["resources"] as Dictionary).erase("wood")
+	(data["overworld"]["resources"] as Dictionary).erase("gold")
 	(data["overworld"] as Dictionary).erase("objects")
 	(data["dungeon"] as Dictionary).erase("position")
 	(data["dungeon"] as Dictionary).erase("yaw")
@@ -558,15 +613,14 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	var fresh := _new_game()
 	assert_eq(loaded.overworld.party_pos, fresh.overworld.party_pos, "missing position: the map's start")
 	assert_eq(loaded.dungeon.entrance_tile, fresh.overworld.get_party_tile(), "missing entrance: where the party is")
-	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(game.army, _content.rules)),
+	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(_content.rules, game.commander)),
 		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
-	assert_eq(loaded.commander.current_hp, 290, "commander without hp: the level-3 maximum")
+	assert_eq(loaded.commander.current_hp, 330, "commander without hp: the level-3 maximum with the armor")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
-	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_WOOD), fresh.overworld.get_resource(Ids.RESOURCE_WOOD),
+	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), fresh.overworld.get_resource(Ids.RESOURCE_GOLD),
 		"missing resource: the new-game amount")
-	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), game.overworld.get_resource(Ids.RESOURCE_GOLD))
 	assert_eq(loaded.overworld.objects.size(), fresh.overworld.objects.size(), "missing objects: the map's")
 	assert_eq(loaded.dungeon.player_position, _layout.start_position(), "missing position: the start")
 	assert_eq(loaded.dungeon.player_yaw, _layout.start_yaw)
@@ -607,7 +661,7 @@ func _with(path: Array, value: Variant) -> Dictionary:
 
 func test_not_json_is_an_error() -> void:
 	_expect_error("", "not valid JSON")
-	_expect_error("{\"version\": 2, \"army\": [", "not valid JSON")
+	_expect_error("{\"version\": 3, \"army\": [", "not valid JSON")
 	_expect_error("this is not a save", "not valid JSON")
 	_expect_error("[1, 2, 3]", "must be a JSON object")
 	_expect_error("42", "must be a JSON object")
@@ -666,12 +720,7 @@ func test_unknown_ids_are_errors() -> void:
 
 func test_state_that_does_not_fit_the_map_is_an_error() -> void:
 	var game := _new_game()
-	var water := Vector2i(-1, -1)
-	for tile: Vector2i in game.overworld.terrain:
-		if game.overworld.terrain[tile] == Ids.TERRAIN_WATER:
-			water = tile
-			break
-	_expect_error(_with(["overworld", "party_pos"], [water.x + 0.5, water.y + 0.5]), "is not on passable terrain")
+	_expect_error(_with(["overworld", "party_pos"], [0.5, 0.5]), "is not on passable terrain") # mountains all around
 	_expect_error(_with(["overworld", "party_pos"], [500, 500]), "is not on passable terrain")
 	var data := SaveSystem.to_dict(game)
 	var objects: Array = data["overworld"]["objects"]
@@ -694,7 +743,7 @@ func test_location_and_dungeon_must_agree() -> void:
 func test_corrupt_slot_file_returns_an_error() -> void:
 	assert_eq(SaveSystem.save_to_slot(_played_game(), 1, TEST_DIR), OK)
 	var file := FileAccess.open(SaveSystem.slot_path(1, TEST_DIR), FileAccess.WRITE)
-	file.store_string("{\"version\": 2, \"army\": {\"stacks\": [{\"type\": \"swor")
+	file.store_string("{\"version\": 3, \"army\": {\"stacks\": [{\"type\": \"swor")
 	file.close()
 	var result := SaveSystem.load_from_slot(1, _content, TEST_DIR)
 	assert_false(result.ok)
@@ -718,8 +767,19 @@ func test_load_without_content_is_an_error() -> void:
 
 func test_map_apply_records_its_id_and_path_for_finds_it() -> void:
 	var game := _new_game()
-	assert_eq(game.overworld.map_id, &"overworld_02")
-	assert_eq(OverworldMapData.path_for(&"overworld_02"), GameState.DEFAULT_MAP_PATH)
+	assert_eq(game.overworld.map_id, &"overworld_03")
+	assert_eq(OverworldMapData.path_for(&"overworld_03"), GameState.DEFAULT_MAP_PATH)
+
+
+func test_a_save_from_before_the_bigger_map_goes_on_on_its_old_map() -> void:
+	var old_map := OverworldMapData.load_file(OverworldMapData.path_for(&"overworld_02"))
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 7, old_map)
+	assert_true(game.overworld.place_party_at(Vector2(88.5, 20.5)), "open ground there, a mountain on the bigger map")
+	var loaded := SaveSystem.from_dict(SaveSystem.to_dict(game), _content)
+	assert_true(loaded.ok, loaded.error)
+	var world: OverworldState = loaded.state.overworld
+	assert_eq([world.map_id, Vector2i(world.grid.width, world.grid.height), world.party_pos, world.objects.size()],
+		[&"overworld_02", Vector2i(120, 40), Vector2(88.5, 20.5), old_map.objects.size()])
 
 
 func test_collection_restore_checks_its_input() -> void:
@@ -740,10 +800,10 @@ func test_restore_object_keeps_the_id_and_checks_it() -> void:
 	var world := game.overworld
 	var free_tile := world.get_party_tile() + Vector2i(0, -1)
 	assert_true(world.is_passable(free_tile) and world.get_object_at(free_tile) == -1, "test tile is free")
-	assert_true(world.restore_object(77, Ids.OBJECT_TOWN, free_tile))
-	assert_eq(world.get_object_at(free_tile), 77)
-	assert_false(world.restore_object(77, Ids.OBJECT_TOWN, world.get_party_tile()))
-	assert_push_error("object id 77 is below 1 or taken")
+	assert_true(world.restore_object(777, Ids.OBJECT_TOWN, free_tile))
+	assert_eq(world.get_object_at(free_tile), 777)
+	assert_false(world.restore_object(777, Ids.OBJECT_TOWN, world.get_party_tile()))
+	assert_push_error("object id 777 is below 1 or taken")
 	assert_false(world.restore_object(0, Ids.OBJECT_TOWN, world.get_party_tile()))
 	assert_push_error("object id 0 is below 1 or taken")
 
@@ -794,10 +854,21 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "is not an owned item for slot 'relic'"],
 			["commander", {"gear": {"owned": ["old_tome"], "equipped": {"weapon": "old_tome"}}}, "for slot 'weapon'"],
 			["progress", {"cleared_dungeons": ["atlantis"]}, "'atlantis' is not a known dungeon listed once"],
+			["commander", {"upgrades": {"knight": {"weapons": 1}}}, "'knight' is not a unit with upgrades"],
+			["commander", {"upgrades": {"swordsman": {"weapons": 6}}}, "'weapons' is not a known path with a level of 1 to 5"],
+			["commander", {"upgrades": {"swordsman": {"boots": 1}}}, "'boots' is not a known path"],
+			["commander", {"passives": {"luck": 1}}, "'luck' is not a known passive"],
+			["commander", {"passives": {"war_band": 3}}, "'war_band' can be found 2 times at most"],
+			["progress", {"factions": ["moon_people"]}, "'moon_people' is not a known faction listed once"],
+			["progress", {"seen_beats": ["the_gate", "the_gate"]}, "'the_gate' is not a known story moment listed once"],
+			["overworld", {"objects": [{"id": 1, "type": "encounter", "tile": [6, 36], "encounter_id": "party"}]},
+				"unknown encounter 'party'"],
+			["overworld", {"objects": [{"id": 1, "type": "landmark", "tile": [6, 36], "landmark_id": "mill", "name": "Mill"}]},
+				"needs a 'text'"],
 			["progress", {"battles_won": -1}, "progress.battles_won"],
 			["progress", {"won": 1}, "progress.won must be true or false"],
 			["overworld", {"objects": [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "excalibur"}]},
-				"unknown gear 'excalibur'"],
+				"unknown object type 'gear_chest'"],
 			["overworld", {"objects": [{"id": 1, "type": "red_castle", "tile": [6, 36], "enemies": ["joker"]}]},
 				"unknown enemy 'joker'"],
 			["overworld", {"objects": [{"id": 1, "type": "enemy_group", "tile": [6, 36], "enemies": ["wolf"],
@@ -805,6 +876,35 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 		var data := full.duplicate(true)
 		data[case[0]] = case[1]
 		_expect_error(data, case[2])
+
+
+func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
+	var game := _new_game()
+	var tile := game.overworld.get_party_tile() + Vector2i(0, -1)
+	var id := game.overworld.add_object(Ids.OBJECT_ENCOUNTER, tile, {"encounter_id": "goblin_toll"})
+	assert_ne(id, -1)
+	assert_ne(game.overworld.add_object(Ids.OBJECT_LANDMARK, tile + Vector2i(0, -1),
+		{"landmark_id": "mill", "name": "Old mill", "text": "The wheel still turns."}), -1)
+	var loaded := _round_trip(game)
+	_assert_same_game(loaded, game)
+	assert_eq(loaded.overworld.objects[id]["encounter_id"], "goblin_toll")
+
+
+## The fields of M22-T1 are optional like all others.
+func test_a_save_without_the_act_1_fields_still_loads() -> void:
+	var data := SaveSystem.to_dict(_played_game())
+	(data["commander"] as Dictionary).erase("passives")
+	(data["commander"] as Dictionary).erase("upgrades")
+	(data["progress"] as Dictionary).erase("paid_days_left")
+	(data["progress"] as Dictionary).erase("factions")
+	(data["progress"] as Dictionary).erase("seen_beats")
+	(data["overworld"] as Dictionary).erase("visited_regions")
+	var result := SaveSystem.from_dict(data, _content)
+	assert_true(result.ok, result.error)
+	assert_true(result.state.commander.passives.found.is_empty() and result.state.commander.upgrades.levels.is_empty())
+	assert_true(result.state.progress.factions.is_empty() and result.state.progress.seen_beats.is_empty())
+	assert_eq(result.state.commander.gear.owned.size(), 3, "the items found are still there")
+	assert_eq(result.state.progress.paid_days_left, _content.rules.income_days_per_victory)
 
 
 func test_corrupt_army_or_commander_is_an_error() -> void:

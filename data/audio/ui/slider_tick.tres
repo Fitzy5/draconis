@@ -7,4 +7,4 @@ script = ExtResource("1_sound")
 id = &"slider_tick"
 takes = Array[String](["res://audio/ui/slider_tick.ogg"])
 bus = &"Interface"
-volume_db = -12.0
+volume_db = -8.5

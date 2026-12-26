@@ -7,6 +7,7 @@ extends GutTest
 ## The battle scene goes into a 1280 x 720 SubViewport so clicks land where a player would click. The commander has
 ## exactly 5 cards and these tests deal hands of 5, so its hand holds all of them.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const SCREEN_SIZE := Vector2i(1280, 720)
 ## Both overworld-only starter cards twice, plus a Fire Bolt allowed everywhere.
@@ -39,8 +40,9 @@ func before_each() -> void:
 func _open(arena: StringName, third: StringName = &"knight") -> void:
 	var config := BattleState.Setup.new()
 	config.arena = arena
-	config.rules = _content.rules.duplicate()
+	config.rules = AllChampions.with_places(_content.rules)
 	config.rules.commander_start_hand_size = DECK.size()
+	config.rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
 	config.rng = Rng.new()
 	config.rng.set_seed(88)
 	config.commander = CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)
@@ -129,10 +131,10 @@ func _snapshot() -> Dictionary:
 			stats.append(unit.get_stat(stat))
 		rows[id] = [unit.get_total_hp(), unit.anchor, stats, effects, unit.ability_uses.duplicate()]
 	return {
-		"active": _state.active_unit_id, "cycle": _state.cycle, "log": var_to_str(_state.event_log),
+		"active": _state.active_unit_id, "log": var_to_str(_state.event_log),
 		"rng": _state.rng.get_state(), "units": rows,
 		"deck": [_state.deck.draw_pile.duplicate(), _state.deck.hand.duplicate(),
-			_state.deck.discard_pile.duplicate(), _state.deck.energy],
+			_state.deck.discard_pile.duplicate(), _state.deck.mana],
 	}
 
 
@@ -165,7 +167,7 @@ func test_overworld_only_cards_are_greyed_out_and_cannot_be_played_in_a_dungeon_
 	await _open(Ids.ARENA_DUNGEON)
 	await _turn_of(&"commander")
 	assert_eq(_state.deck.hand.size(), DECK.size(), "the whole test deck is in hand")
-	assert_gte(_state.deck.energy, 3, "full energy, so cost is not the reason")
+	assert_gte(_state.deck.mana, 3, "full mana, so cost is not the reason")
 	for card_id in OVERWORLD_ONLY_CARDS:
 		for instance_id in _cards_in_hand(card_id):
 			var button := _view.battle_hand.get_card_button(instance_id)
@@ -204,6 +206,8 @@ func test_overworld_only_abilities_are_greyed_out_and_cannot_be_used_in_a_dungeo
 		var champion := await _turn_of(champion_id)
 		assert_true(bar.visible, "%s's ability bar is shown" % champion_id)
 		assert_eq(bar.get_shown_ids(), [ability_id] as Array[StringName])
+		_state.deck.mana = 5
+		bar.refresh()
 		var button := bar.get_ability_button(ability_id)
 		assert_true(button.disabled, "%s is greyed out" % ability_id)
 		assert_eq(button.modulate, AbilityBar.GREYED_MODULATE)
@@ -227,15 +231,17 @@ func test_overworld_only_abilities_are_greyed_out_and_cannot_be_used_in_a_dungeo
 func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 	await _open(Ids.ARENA_DUNGEON)
 	var knight := await _turn_of(&"knight")
+	_state.deck.mana = 5
+	_view.abilities.refresh()
 	var button := _view.abilities.get_ability_button(&"shield_wall")
 	assert_false(button.disabled, "Shield Wall is not greyed out")
 	knight.statuses.clear(knight) # the Defends that passed the turns
 	var archer := _state.get_stacks_on_side(Ids.SIDE_HERO).filter(
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
-	var def_before := archer.get_stat(Ids.STAT_DEF)
+	var def_before := archer.get_stat(Ids.STAT_RESIST)
 	await _click(button)
-	assert_gt(archer.get_stat(Ids.STAT_DEF), def_before, "a real click used Shield Wall")
-	assert_ne(_state.get_active_stack(), knight, "using an ability ended the knight's turn")
+	assert_gt(archer.get_stat(Ids.STAT_RESIST), def_before, "a real click used Shield Wall")
+	assert_eq(_state.get_actions_left(), 1, "using an ability cost one of the knight's two actions")
 
 
 func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -> void:
@@ -244,6 +250,8 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 	var archer := _state.get_stacks_on_side(Ids.SIDE_HERO).filter(
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
 	archer.take_damage(50)
+	_state.deck.mana = 5
+	_view.abilities.refresh()
 	await _click(_view.abilities.get_ability_button(&"prayer"))
 	assert_eq(_view.abilities.selected, &"prayer", "Prayer waits for its target")
 	assert_true(_view.battle_input.picking)
@@ -251,7 +259,7 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 	_view.battle_input.unit_picked.emit(archer.unit_id)
 	await _settle()
 	assert_gt(archer.get_total_hp(), hp, "Prayer healed the archer")
-	assert_ne(_state.get_active_stack(), cleric, "the cleric's turn ended")
+	assert_eq(_state.get_actions_left(), 1, "it cost one of the cleric's two actions")
 
 
 # --- Overworld: the same cards and abilities work ------------------------------------------------
@@ -275,7 +283,7 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var atk := archer.get_stat(Ids.STAT_ATK)
 	await _click(_view.battle_hand.get_card_button(battle_cry))
 	_view.battle_input.unit_picked.emit(archer.unit_id)
-	assert_eq(archer.get_stat(Ids.STAT_ATK), atk + 4)
+	assert_eq(archer.get_stat(Ids.STAT_ATK), roundi(atk * 1.4), "+40%")
 
 	await _turn_of(&"archer")
 	var button := _view.abilities.get_ability_button(&"volley")
@@ -284,4 +292,4 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var hp := skeletons.get_total_hp()
 	await _click(button)
 	assert_lt(skeletons.get_total_hp(), hp, "Volley hit the skeletons")
-	assert_ne(_state.get_active_stack(), archer, "Volley ended the archer's turn")
+	assert_eq(_state.get_actions_left(), 1, "Volley cost one of the archer's two actions")

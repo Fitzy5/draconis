@@ -1,14 +1,14 @@
 extends GutTest
-# M3-T1: card collection, equipped loadout, combat deck and energy (ROADMAP section 2 "Cards").
+# M3-T1: card collection, equipped loadout, combat deck and mana (ROADMAP section 2 "Cards").
 # Acceptance:
 #   - adding a looted card puts it in the collection and (for now) in `equipped`;
 #   - the combat deck is built only from `equipped` (un-equip a card and it never appears in battle);
-#   - each new hand draws the number of cards and sets the energy to the maximum it is given;
+#   - each new hand draws the number of cards and mana builds up to the maximum it is given;
 #   - reshuffle when the draw pile is empty;
 #   - card count is conserved (draw + hand + discard = deck size) after every step of a 30-cycle test;
-#   - a card cannot be played without enough energy.
+#   - a card cannot be played without enough mana.
 # Starter cards (data/cards, ROADMAP section 2 "Starter cards"): battle_cry 1, sunder 1, mend 1,
-# fire_bolt 2, rally 2, quick_draw 1 (energy cost).
+# fire_bolt 2, rally 2, quick_draw 1 (mana cost).
 
 # Ten cards, like a new game: two copies of four cards, one of the other two.
 const STARTER_TEN: Array[StringName] = [
@@ -17,7 +17,7 @@ const STARTER_TEN: Array[StringName] = [
 ]
 
 const HAND := 5 ## Hand size in these tests.
-const ENERGY := 3 ## Max energy of the commander in these tests.
+const MANA := 3 ## Max mana of the commander in these tests.
 
 var _content: Content
 var _rules: RulesConfig
@@ -64,6 +64,12 @@ func _assert_conserved(deck: Deck, expected_ids: Array[int], when: String) -> vo
 	assert_eq(_all_piles(deck), expected_ids, "%s: every card exactly once across the piles" % when)
 
 
+## A new hand, with the mana full.
+func _deal(deck: Deck, rng: Rng) -> void:
+	deck.deal_hand(HAND, rng)
+	deck.gain_mana(MANA, MANA)
+
+
 func _first_affordable(deck: Deck) -> int:
 	for instance_id in deck.hand:
 		if deck.can_afford(instance_id):
@@ -74,8 +80,8 @@ func _first_affordable(deck: Deck) -> int:
 # --- Data ------------------------------------------------------------------------------------------------
 
 func test_card_rules_come_from_data():
-	assert_eq(_rules.commander_start_hand_size, 2, "2 cards a turn at level 1")
-	assert_eq(_rules.energy_base, 3, "3 energy before Knowledge")
+	assert_eq(_rules.commander_start_hand_size, 5, "5 cards a turn")
+	assert_eq([_rules.mana_base, _rules.mana_per_turn], [8, 4], "at most 8 before Knowledge, 4 more a turn")
 
 
 func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
@@ -87,7 +93,7 @@ func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 		var card: CardData = _content.cards.get_by_id(card_id)
 		numbers[card_id] = [card.effect, card.target, card.amount]
 	assert_eq(numbers, {
-		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 4], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -4],
+		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 40], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -15],
 		&"mend": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 15], &"fire_bolt": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 10],
 		&"rally": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES, 1], &"quick_draw": [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
 	})
@@ -102,7 +108,7 @@ func test_no_starter_draw_card_is_free():
 	# A free draw card could be played forever in one cycle (play, draw it back after a reshuffle, repeat).
 	for card: CardData in _content.cards.get_all():
 		if card.effect == Ids.EFFECT_DRAW:
-			assert_gt(card.cost, 0, "%s draws cards, so it must cost energy" % card.id)
+			assert_gt(card.cost, 0, "%s draws cards, so it must cost mana" % card.id)
 
 
 # --- Collection: looting and equipping ------------------------------------------------------------------
@@ -201,7 +207,7 @@ func test_deck_is_built_from_every_equipped_card():
 	assert_eq(deck.draw_pile.size(), 10, "everything starts in the draw pile")
 	assert_eq(deck.hand, [] as Array[int])
 	assert_eq(deck.discard_pile, [] as Array[int])
-	assert_eq(deck.energy, 0, "no energy before the first round")
+	assert_eq(deck.mana, 0, "no mana before the first round")
 	_assert_conserved(deck, collection.get_equipped_ids(), "after build")
 	for instance_id in collection.get_instance_ids():
 		assert_eq(deck.get_card(instance_id).id, collection.get_card_id(instance_id), "instance %d" % instance_id)
@@ -219,7 +225,7 @@ func test_unequipped_card_never_appears_in_battle():
 	assert_null(deck.get_card(5))
 	var rng := _rng(77)
 	for cycle in range(1, 31):
-		deck.deal_hand(HAND, ENERGY, rng)
+		_deal(deck, rng)
 		assert_false(deck.hand.has(5), "cycle %d: un-equipped rally is never drawn" % cycle)
 		assert_false(deck.hand.has(9), "cycle %d: un-equipped mend is never drawn" % cycle)
 		_assert_conserved(deck, in_battle, "cycle %d" % cycle)
@@ -261,13 +267,13 @@ func test_build_again_starts_over():
 	var rng := _rng(3)
 	var deck := Deck.new()
 	deck.build(collection, _content.cards, rng)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	deck.spend(_first_affordable(deck))
 	collection.unequip(1)
 	deck.build(collection, _content.cards, rng)
 	assert_eq(deck.hand, [] as Array[int])
 	assert_eq(deck.discard_pile, [] as Array[int])
-	assert_eq(deck.energy, 0)
+	assert_eq(deck.mana, 0)
 	_assert_conserved(deck, [2, 3, 4, 5, 6, 7, 8, 9, 10] as Array[int], "after the second build")
 
 
@@ -279,40 +285,39 @@ func test_build_without_inputs_reports_and_leaves_an_empty_deck():
 	assert_eq(deck.total_cards(), 0)
 
 
-# --- Cycles: draw 5, energy 3, reshuffle ---------------------------------------------------------------
+# --- Cycles: draw 5, mana 3, reshuffle ---------------------------------------------------------------
 
-func test_cycle_start_draws_five_and_sets_three_energy():
+func test_cycle_start_draws_five_and_sets_three_mana():
 	var deck := _deck(_collection())
 	var top_five := deck.draw_pile.slice(0, 5)
-	deck.deal_hand(HAND, ENERGY, _rng(1))
+	_deal(deck, _rng(1))
 	assert_eq(deck.hand, top_five, "the hand is the top 5 of the draw pile, in order")
 	assert_eq(deck.draw_pile.size(), 5)
 	assert_eq(deck.discard_pile.size(), 0)
-	assert_eq(deck.energy, 3)
+	assert_eq(deck.mana, 3)
 
 
 func test_next_cycle_discards_the_unplayed_hand():
 	var deck := _deck(_collection())
 	var rng := _rng(1)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	var first_hand := deck.hand.duplicate()
 	var second_five := deck.draw_pile.duplicate()
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	assert_eq(deck.discard_pile, first_hand, "unplayed cards go to the discard pile")
 	assert_eq(deck.hand, second_five)
 	assert_eq(deck.draw_pile, [] as Array[int])
 
 
-func test_energy_refills_and_does_not_carry_over():
+func test_mana_builds_up_to_the_maximum():
 	var deck := _deck(_collection())
-	var rng := _rng(1)
-	deck.deal_hand(HAND, ENERGY, rng)
-	deck.deal_hand(HAND, ENERGY, rng)
-	assert_eq(deck.energy, 3, "unspent energy is not added to the next cycle")
-	deck.spend(_first_affordable(deck))
-	assert_lt(deck.energy, 3)
-	deck.deal_hand(HAND, ENERGY, rng)
-	assert_eq(deck.energy, 3, "spent energy is refilled")
+	deck.deal_hand(HAND, _rng(1))
+	assert_eq(deck.mana, 0, "a hand brings no mana")
+	deck.gain_mana(2, 5)
+	deck.gain_mana(2, 5)
+	assert_eq(deck.mana, 4, "what is not spent stays")
+	deck.gain_mana(2, 5)
+	assert_eq(deck.mana, 5, "never above the maximum")
 
 
 func test_empty_draw_pile_reshuffles_the_discard_pile():
@@ -320,11 +325,11 @@ func test_empty_draw_pile_reshuffles_the_discard_pile():
 	# 10 cards in the discard pile, shuffles them into the draw pile and draws 5.
 	var deck := _deck(_collection())
 	var rng := _rng(8)
-	deck.deal_hand(HAND, ENERGY, rng)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
+	_deal(deck, rng)
 	assert_eq(deck.draw_pile.size(), 0)
 	assert_eq(deck.discard_pile.size(), 5)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	assert_eq(deck.hand.size(), 5, "a full hand after the reshuffle")
 	assert_eq(deck.draw_pile.size(), 5, "the other 5 reshuffled cards wait in the draw pile")
 	assert_eq(deck.discard_pile, [] as Array[int], "the discard pile went into the draw pile")
@@ -336,10 +341,10 @@ func test_reshuffle_happens_in_the_middle_of_a_draw():
 	# the 5 discarded cards and draws 3 of them.
 	var deck := _deck(_collection(STARTER_TEN.slice(0, 7)))
 	var rng := _rng(21)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	var first_hand := deck.hand.duplicate()
 	var last_two := deck.draw_pile.duplicate()
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	assert_eq(deck.hand.size(), 5)
 	assert_eq(deck.hand.slice(0, 2), last_two, "the old draw pile is used up before the reshuffle")
 	for instance_id in deck.hand.slice(2):
@@ -355,17 +360,17 @@ func test_reshuffle_order_is_fixed_by_the_seed():
 		var deck := _deck(_collection(), 4)
 		var rng := _rng(4)
 		for _cycle in 3:
-			deck.deal_hand(HAND, ENERGY, rng)
+			_deal(deck, rng)
 		hands.append(deck.hand.duplicate())
 	assert_eq(hands[0], hands[1])
 
 
 func test_small_deck_draws_what_it_has():
 	var deck := _deck(_collection([&"mend", &"sunder", &"rally"]))
-	deck.deal_hand(HAND, ENERGY, _rng(1))
+	_deal(deck, _rng(1))
 	assert_eq(deck.hand.size(), 3, "only 3 cards exist")
-	assert_eq(deck.energy, 3)
-	deck.deal_hand(HAND, ENERGY, _rng(1))
+	assert_eq(deck.mana, 3)
+	_deal(deck, _rng(1))
 	assert_eq(deck.hand.size(), 3, "the same 3 come back after the reshuffle")
 	_assert_conserved(deck, [1, 2, 3] as Array[int], "small deck")
 
@@ -387,52 +392,52 @@ func test_negative_draw_is_refused():
 	assert_eq(deck.hand.size(), 0)
 
 
-func test_empty_deck_still_gets_energy():
+func test_empty_deck_still_gets_mana():
 	var deck := _deck(CardCollection.new())
-	deck.deal_hand(HAND, ENERGY, _rng(1))
+	_deal(deck, _rng(1))
 	assert_eq(deck.hand, [] as Array[int])
-	assert_eq(deck.energy, 3)
+	assert_eq(deck.mana, 3)
 
 
-# --- Energy and playing a card ---------------------------------------------------------------------------
+# --- Mana and playing a card ---------------------------------------------------------------------------
 
 ## A deck of fire_bolt (cost 2) x2 and mend (cost 1), all in hand after one cycle.
 func _small_hand() -> Deck:
 	var deck := _deck(_collection([&"fire_bolt", &"fire_bolt", &"mend"]))
-	deck.deal_hand(HAND, ENERGY, _rng(1))
+	_deal(deck, _rng(1))
 	return deck
 
 
 func test_spend_pays_the_cost_and_discards_the_card():
 	var deck := _small_hand()
-	var result := deck.spend(1) # fire_bolt, cost 2: 3 - 2 = 1 energy left
+	var result := deck.spend(1) # fire_bolt, cost 2: 3 - 2 = 1 mana left
 	assert_true(result.ok)
-	assert_eq(deck.energy, 1)
+	assert_eq(deck.mana, 1)
 	assert_false(deck.hand.has(1))
 	assert_eq(deck.discard_pile, [1] as Array[int])
 	assert_eq(result.events, [{
-		"type": Deck.EVENT_CARD_SPENT, "instance_id": 1, "card_id": &"fire_bolt", "cost": 2, "energy": 1,
+		"type": Deck.EVENT_CARD_SPENT, "instance_id": 1, "card_id": &"fire_bolt", "cost": 2, "mana": 1,
 	}] as Array[Dictionary])
 
 
-func test_cannot_play_a_card_without_enough_energy():
+func test_cannot_play_a_card_without_enough_mana():
 	var deck := _small_hand()
-	assert_true(deck.spend(1).ok) # fire_bolt: 3 -> 1 energy
-	assert_false(deck.can_afford(2), "second fire_bolt costs 2, only 1 energy left")
+	assert_true(deck.spend(1).ok) # fire_bolt: 3 -> 1 mana
+	assert_false(deck.can_afford(2), "second fire_bolt costs 2, only 1 mana left")
 	assert_true(deck.can_afford(3), "mend costs 1")
 	var hand_before := deck.hand.duplicate()
 	var discard_before := deck.discard_pile.duplicate()
 	var result := deck.spend(2)
 	assert_false(result.ok)
-	assert_eq(result.error, ActionResult.ERR_NOT_ENOUGH_ENERGY)
+	assert_eq(result.error, ActionResult.ERR_NOT_ENOUGH_MANA)
 	assert_eq(result.events, [] as Array[Dictionary])
-	assert_eq(deck.energy, 1, "energy unchanged")
+	assert_eq(deck.mana, 1, "mana unchanged")
 	assert_eq(deck.hand, hand_before, "hand unchanged")
 	assert_eq(deck.discard_pile, discard_before, "discard pile unchanged")
 	assert_true(deck.spend(3).ok, "mend is still affordable")
-	assert_eq(deck.energy, 0)
+	assert_eq(deck.mana, 0)
 	assert_false(deck.can_afford(2))
-	assert_eq(deck.spend(2).error, ActionResult.ERR_NOT_ENOUGH_ENERGY, "no energy at all")
+	assert_eq(deck.spend(2).error, ActionResult.ERR_NOT_ENOUGH_MANA, "no mana at all")
 
 
 func test_cannot_play_a_card_before_the_first_cycle():
@@ -444,24 +449,24 @@ func test_cannot_play_a_card_before_the_first_cycle():
 func test_cannot_play_a_card_that_is_not_in_hand():
 	var deck := _deck(_collection())
 	var rng := _rng(1)
-	deck.deal_hand(HAND, ENERGY, rng)
+	_deal(deck, rng)
 	var in_draw_pile := deck.draw_pile[0]
 	assert_false(deck.can_afford(in_draw_pile))
 	var result := deck.spend(in_draw_pile)
 	assert_eq(result.error, ActionResult.ERR_NOT_IN_HAND)
-	assert_eq(deck.energy, 3)
+	assert_eq(deck.mana, 3)
 	var played := _first_affordable(deck)
 	assert_true(deck.spend(played).ok)
-	var energy_after := deck.energy
+	var mana_after := deck.mana
 	assert_eq(deck.spend(played).error, ActionResult.ERR_NOT_IN_HAND, "a played card cannot be played twice")
-	assert_eq(deck.energy, energy_after)
+	assert_eq(deck.mana, mana_after)
 	assert_eq(deck.spend(999).error, ActionResult.ERR_NOT_IN_HAND, "unknown instance")
 
 
 # --- Conservation over a long battle ---------------------------------------------------------------------
 
 func test_card_count_is_conserved_over_thirty_cycles():
-	# Each cycle: start (discard hand, draw 5, energy 3), then play the first affordable card until none is.
+	# Each cycle: start (discard hand, draw 5, mana 3), then play the first affordable card until none is.
 	# A played quick_draw draws its 2 cards, as BattleCards will, so draws also happen mid-cycle.
 	# Conservation is checked after every step.
 	for seed_value in [1, 2, 3]:
@@ -475,20 +480,20 @@ func test_card_count_is_conserved_over_thirty_cycles():
 		var reshuffles := 0
 		for cycle in range(1, 31):
 			var draw_before := deck.draw_pile.size()
-			deck.deal_hand(HAND, ENERGY, rng)
+			_deal(deck, rng)
 			if draw_before < HAND:
 				reshuffles += 1
 			var when := "seed %d cycle %d" % [seed_value, cycle]
 			_assert_conserved(deck, expected, when + " start")
-			assert_eq(deck.energy, ENERGY, when + " energy")
+			assert_eq(deck.mana, MANA, when + " mana")
 			assert_eq(deck.hand.size(), mini(HAND, deck.size()), when + " hand size")
 			var to_play := _first_affordable(deck)
 			while to_play != -1:
 				var card := deck.get_card(to_play)
-				var energy_before := deck.energy
+				var mana_before := deck.mana
 				assert_true(deck.spend(to_play).ok, when + " play")
-				assert_eq(deck.energy, energy_before - card.cost, when + " pays the cost")
-				assert_true(deck.energy >= 0, when + " energy never negative")
+				assert_eq(deck.mana, mana_before - card.cost, when + " pays the cost")
+				assert_true(deck.mana >= 0, when + " mana never negative")
 				_assert_conserved(deck, expected, when + " after playing %s" % card.id)
 				if card.effect == Ids.EFFECT_DRAW:
 					deck.draw(card.amount, rng)

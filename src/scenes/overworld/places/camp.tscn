@@ -1,0 +1,183 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+[ext_resource type="PackedScene" path="res://art/models/nature/tent_detailedClosed.glb" id="1"]
+[ext_resource type="PackedScene" path="res://art/models/nature/tent_smallOpen.glb" id="2"]
+[ext_resource type="PackedScene" path="res://art/models/props/tent.gltf" id="3"]
+[ext_resource type="PackedScene" path="res://art/models/nature/campfire_stones.glb" id="4"]
+[ext_resource type="PackedScene" path="res://art/models/nature/log.glb" id="5"]
+[ext_resource type="PackedScene" path="res://art/models/props/crate_A_big.gltf" id="6"]
+[ext_resource type="PackedScene" path="res://art/models/props/crate_B_small.gltf" id="7"]
+[ext_resource type="PackedScene" path="res://art/models/props/barrel.gltf" id="8"]
+[ext_resource type="PackedScene" path="res://art/models/props/sack.gltf" id="9"]
+[ext_resource type="PackedScene" path="res://art/models/props/weaponrack.gltf" id="10"]
+[ext_resource type="PackedScene" path="res://art/models/props/bucket_arrows.gltf" id="11"]
+[ext_resource type="PackedScene" path="res://art/models/props/target.gltf" id="12"]
+[ext_resource type="PackedScene" path="res://art/models/props/wheelbarrow.gltf" id="13"]
+[ext_resource type="PackedScene" path="res://src/scenes/overworld/places/lantern_banner.tscn" id="14"]
+[ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
+
+[sub_resource type="StandardMaterial3D" id="dirt"]
+script = ExtResource("30_palette")
+color_name = &"road"
+
+[sub_resource type="StandardMaterial3D" id="flame"]
+script = ExtResource("30_palette")
+color_name = &"fire"
+glows = true
+
+[sub_resource type="StandardMaterial3D" id="core"]
+script = ExtResource("30_palette")
+color_name = &"fire_core"
+glows = true
+
+[sub_resource type="CylinderMesh" id="yard"]
+material = SubResource("dirt")
+top_radius = 1.5
+bottom_radius = 1.62
+height = 0.03
+radial_segments = 14
+
+[sub_resource type="CylinderMesh" id="fire"]
+material = SubResource("flame")
+top_radius = 0.0
+bottom_radius = 0.13
+height = 0.36
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="fire_core"]
+material = SubResource("core")
+top_radius = 0.0
+bottom_radius = 0.08
+height = 0.2
+radial_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="canvas"]
+script = ExtResource("30_palette")
+color_name = &"cloth_pale"
+
+[sub_resource type="StandardMaterial3D" id="canvas_seam"]
+script = ExtResource("30_palette")
+color_name = &"straw"
+
+[sub_resource type="StandardMaterial3D" id="blue"]
+script = ExtResource("30_palette")
+color_name = &"player"
+
+[sub_resource type="StandardMaterial3D" id="blue_seam"]
+script = ExtResource("30_palette")
+color_name = &"gold"
+
+[node name="Camp" type="Node3D"]
+
+[node name="Yard" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 0.95, 0, 0.01, 0)
+cast_shadow = 0
+mesh = SubResource("yard")
+
+[node name="CaptainTent" parent="." instance=ExtResource("1")]
+transform = Transform3D(1.7, 0, 0, 0, 1.7, 0, 0, 0, 1.7, 0, 0.07, -1.05)
+
+[node name="tent_detailedClosed" parent="CaptainTent" index="0"]
+surface_material_override/0 = SubResource("blue")
+surface_material_override/2 = SubResource("blue_seam")
+
+[node name="Campfire" parent="." instance=ExtResource("4")]
+transform = Transform3D(1.1, 0, 0, 0, 1.1, 0, 0, 0, 1.1, 0.6, 0.07, 0.75)
+
+[node name="Flame" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.25, 0.75)
+mesh = SubResource("fire")
+
+[node name="Flame2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.5196, 0, 0.3, 0, 0.6, 0, -0.3, 0, 0.5196, 0.67, 0.17, 0.8)
+mesh = SubResource("fire")
+
+[node name="Flame3" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.5416, 0, 0.0955, 0, 0.55, 0, -0.0955, 0, 0.5416, 0.53, 0.16, 0.79)
+mesh = SubResource("fire")
+
+[node name="FlameCore" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.61, 0.16, 0.86)
+mesh = SubResource("fire_core")
+
+[node name="Firelight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.5, 0.85)
+script = ExtResource("20_fire")
+light_energy = 3.5
+omni_range = 5.0
+
+[node name="Log" parent="." instance=ExtResource("5")]
+transform = Transform3D(0, 0, 0.8, 0, 0.8, 0, -0.8, 0, 0, 0.6, 0.05, 1.2)
+
+[node name="Log2" parent="." instance=ExtResource("5")]
+transform = Transform3D(0.7878, 0, 0.1389, 0, 0.8, 0, -0.1389, 0, 0.7878, 0.13, 0.05, 0.75)
+
+[node name="Banner" parent="." instance=ExtResource("14")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, -0.75, 0, -1.2)
+
+[node name="Banner2" parent="." instance=ExtResource("14")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 0.72, 0, -1.2)
+
+[node name="Banner3" parent="." instance=ExtResource("14")]
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, -0.5, 0, 1.35)
+
+[node name="forge" type="Node3D" parent="."]
+
+[node name="Tent" parent="forge" instance=ExtResource("2")]
+transform = Transform3D(1.1491, 0, 0.9642, 0, 1.5, 0, -0.9642, 0, 1.1491, -1.15, 0.07, -0.75)
+
+[node name="tent_smallOpen" parent="forge/Tent" index="0"]
+surface_material_override/0 = SubResource("canvas")
+surface_material_override/1 = SubResource("canvas_seam")
+
+[node name="Tent3" parent="forge" instance=ExtResource("2")]
+transform = Transform3D(0.2605, 0, 1.4772, 0, 1.5, 0, -1.4772, 0, 0.2605, -1.45, 0.07, 0.2)
+
+[node name="tent_smallOpen" parent="forge/Tent3" index="0"]
+surface_material_override/0 = SubResource("canvas")
+surface_material_override/1 = SubResource("canvas_seam")
+
+[node name="WeaponRack" parent="forge" instance=ExtResource("10")]
+transform = Transform3D(1.5321, 0, 1.2856, 0, 2, 0, -1.2856, 0, 1.5321, -0.75, 0.02, -0.35)
+
+[node name="ArrowBucket" parent="forge" instance=ExtResource("11")]
+transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, -1, 0.02, 1)
+
+[node name="Target" parent="forge" instance=ExtResource("12")]
+transform = Transform3D(0.95, 0, 1.6454, 0, 1.9, 0, -1.6454, 0, 0.95, -1.35, 0.02, 0.8)
+
+[node name="equipment_shop" type="Node3D" parent="."]
+
+[node name="Tent2" parent="equipment_shop" instance=ExtResource("2")]
+transform = Transform3D(1.1491, 0, -0.9642, 0, 1.5, 0, 0.9642, 0, 1.1491, 1.2, 0.07, -0.75)
+
+[node name="tent_smallOpen" parent="equipment_shop/Tent2" index="0"]
+surface_material_override/0 = SubResource("canvas")
+surface_material_override/1 = SubResource("canvas_seam")
+
+[node name="SupplyTent" parent="equipment_shop" instance=ExtResource("3")]
+transform = Transform3D(0.2605, 0, -1.4772, 0, 1.5, 0, 1.4772, 0, 0.2605, 1.4, 0.02, 0.2)
+
+[node name="Crate" parent="equipment_shop" instance=ExtResource("6")]
+transform = Transform3D(1.2557, 0, 0.3365, 0, 1.3, 0, -0.3365, 0, 1.2557, 1.35, 0.02, 0.1)
+
+[node name="Crate2" parent="equipment_shop" instance=ExtResource("7")]
+transform = Transform3D(1.3156, 0, -0.4788, 0, 1.4, 0, 0.4788, 0, 1.3156, 1.5, 0.02, 0.35)
+
+[node name="Barrel" parent="equipment_shop" instance=ExtResource("8")]
+transform = Transform3D(1.3, 0, 0, 0, 1.3, 0, 0, 0, 1.3, 1.25, 0.02, 0.4)
+
+[node name="Sack" parent="equipment_shop" instance=ExtResource("9")]
+transform = Transform3D(1.7321, 0, 1, 0, 2, 0, -1, 0, 1.7321, 1.1, 0.02, 0.2)
+
+[node name="Wheelbarrow" parent="equipment_shop" instance=ExtResource("13")]
+transform = Transform3D(1.0285, 0, -1.2257, 0, 1.6, 0, 1.2257, 0, 1.0285, 1.35, 0.02, 0.95)
+
+[editable path="CaptainTent"]
+
+[editable path="forge/Tent"]
+
+[editable path="equipment_shop/Tent2"]
+
+[editable path="forge/Tent3"]

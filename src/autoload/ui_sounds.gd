@@ -10,9 +10,11 @@ const _HOOKED_META := &"has_ui_sounds"
 
 ## Node name -> click id; &"" where what the click does has a sound of its own.
 const CLICKS: Dictionary[StringName, StringName] = {
-	&"BackButton": &"back", &"FightButton": &"confirm", &"OkButton": &"confirm", &"NewGameButton": &"confirm",
+	&"BackButton": &"back", &"Cancel": &"back", &"WalkOnButton": &"back",
+	&"Fight": &"confirm", &"Ok": &"confirm", &"StepInButton": &"confirm", &"NewGameButton": &"confirm",
 	&"ContinueButton": &"confirm",
 	&"CloseButton": &"", &"EndDayButton": &"", &"Buy": &"", &"Equip": &"", &"Remove": &"",
+	&"Give": &"", &"Take": &"",
 }
 
 

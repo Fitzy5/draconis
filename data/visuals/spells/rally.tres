@@ -7,4 +7,6 @@ script = ExtResource("1")
 id = &"rally"
 delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
-color = Color(0.55, 1, 0.55, 1)
+color_name = &"magic_buff"
+land_sound = &"rally"
+lasting_effect = "res://src/scenes/combat/effects/status_feet_wind.tscn"

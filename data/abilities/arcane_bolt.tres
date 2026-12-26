@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"arcane_bolt"
+display_name = "Arcane Bolt"
+description = "Deal {amount} energy damage to one foe."
+effect = &"damage"
+target = &"enemy"
+amount = 20
+per_sp = 6
+damage_type = &"energy"
+uses_per_battle = 2
+mana_cost = 3
+is_class_power = true

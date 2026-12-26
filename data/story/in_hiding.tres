@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"in_hiding"
+title = "In hiding"
+text = "Brother and sister spend the winter in the loft of the mill at Millbrook, under the miller's name. Red riders ask about them, and the miller sells the riders flour. Iria burns every letter she writes. Leo mends the fence and learns the names of the neighbours. In spring the flour runs out, and so does the miller's courage. Iria takes a ferry south, into the marsh, where red riders sink. Leo goes to look for work."
+order = 2
+trigger = &"new_game"

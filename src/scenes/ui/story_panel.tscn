@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/story_panel.gd" id="2_story"]
+
+[node name="StoryPanel" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(600, 0)
+script = ExtResource("2_story")
+modal = true
+open_sound = &"story_open"
+title = "Story"
+panel_id = &"story"
+
+[node name="Text" type="Label" parent="VBox/Body" index="0"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(570, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ContinueButton" type="Button" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 40)
+layout_mode = 2
+size_flags_horizontal = 8
+focus_mode = 0
+text = "Continue"

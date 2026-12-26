@@ -1,0 +1,93 @@
+GIMP Palette
+Name: Game
+Columns: 8
+#
+102 117  63	ground_fields
+ 69  96  64	ground_forest
+104  98  51	ground_marsh
+104 108 122	ground_ash
+126  70  54	ground_red
+ 86  91 116	ground_crypt
+112  85  64	ground_mine
+130 108  68	ground_castle
+110  86  60	dirt
+184 156 116	road
+122 110  82	shore
+ 74  73  88	stone_dark
+122 120 132	stone
+165 162 168	stone_pale
+138  78  68	stone_red
+122  82  66	brick
+ 86 122  60	leaf_fields
+ 46  96  80	leaf_forest
+116 120  58	leaf_marsh
+ 78  74  84	leaf_dead
+138  48  46	leaf_red
+126 140  70	grass_tuft
+200 184 120	flower
+ 70  56  48	bark
+106  78  56	wood
+160 138  80	straw
+ 31  47  64	water_deep
+ 47  76  92	water
+143 176 180	water_glint
+ 28  32  48	sky_top
+ 90  95 112	sky_horizon
+200 208 224	sun
+108 116 144	ambient
+ 85  91 106	fog
+ 20  18  26	fog_dungeon
+255 240 176	fire_core
+255 138  42	fire
+200  60  20	ember
+255 154  72	torch_light
+138 184 255	torch_light_crypt
+ 74  68  80	smoke
+164 174 188	steel
+ 90  98 114	steel_dark
+228 220 192	bone
+196 154 124	skin
+143 200  65	goblin_skin
+ 94  68  52	leather
+ 60  56  72	cloth_dark
+200 194 180	cloth_pale
+ 94  70  56	fur
+ 62 110  92	hide
+224 176  64	gold
+255 216 106	glow_eyes
+255 112  24	magic_fire
+ 72 180 255	magic_frost
+180 164 255	magic_lightning
+ 72 224 112	magic_heal
+255 204  56	magic_buff
+168  60 224	magic_debuff
+232 220 192	magic_physical
+ 63 120 255	player
+140 196 255	player_light
+240  58  48	enemy
+255 138 112	enemy_light
+255 224 112	active
+ 92 173 255	outline_player
+255  69  51	outline_enemy
+255 237 153	outline_active
+  5   5   8	blocked
+ 88 160 255	reach
+255  64  48	target
+200  96 255	spell_target
+ 88 224 104	allowed
+255  74  58	refused
+  8   8  12	menu_back
+ 18  18  26	menu_panel
+ 36  36  47	menu_raised
+ 56  56  70	menu_hover
+ 76  74  88	menu_line
+212 176  92	menu_accent
+236 232 220	menu_text
+168 166 176	menu_text_muted
+104 102 114	menu_text_disabled
+126 224 138	menu_good
+255 120 104	menu_bad
+200 200 208	rarity_common
+ 96 176 255	rarity_uncommon
+200 120 255	rarity_rare
+255 160  40	rarity_legendary

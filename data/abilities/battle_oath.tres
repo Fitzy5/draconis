@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"battle_oath"
+display_name = "Battle Oath"
+description = "The user's whole side gets +{amount}% attack for this battle."
+effect = &"modify_stat"
+target = &"all_allies"
+amount = 25
+stat = &"atk"
+is_percent = true
+uses_per_battle = 1
+mana_cost = 3
+is_class_power = true

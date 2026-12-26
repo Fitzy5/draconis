@@ -6,21 +6,36 @@ extends Node3D
 ## (place_unit, show_total_hp, split_unit, ...), because the state is already ahead; the play_* functions are the
 ## looks that go with it. They return a tween to wait for and never change what the field shows.
 ##
-## One tile is TILE world units. Tile (x, y) has its centre at
-## ((x + 0.5) * TILE, 0, (y + 0.5) * TILE): +x is east (enemy side), +y is south.
-## The ground, grid lines and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
+## The tiles are hexes (Hex), TILE world units wide: +x is east (enemy side), +y is south. No lines are drawn between
+## them (camilo, 2026-12-25); only marked tiles can be told apart from the ground.
+## The ground and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
 ## holding "Base" (a plate over the footprint in the side's colour), "Body" (the unit's model from ModelLibrary,
 ## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (the top creature's HP) and, for creature stacks,
 ## "Badge" (the creature count). A dead unit keeps its node but is hidden.
 ## For picking and label heights a unit counts as a capsule UNIT_FILL of its footprint wide.
 
-const TILE := 2.0 ## World units per grid tile.
+const TILE := 2.0 ## World units a tile is wide.
 const UNIT_FILL := 0.6 ## Capsule width as a share of the footprint's width.
 const CAPSULE_ASPECT := 1.35 ## Capsule height / width.
-const BASE_FILL := 0.92 ## Footprint plate width as a share of the footprint's width.
+const BASE_FILL := 0.92 ## Size of the plate under a unit as a share of its footprint.
 const PICK_MARGIN := 1.15 ## A click this close (in capsule radii) to a capsule picks the unit.
 const NO_UNIT := -1
+## Battle sounds that are not tied to one unit's look (M21-T4).
+const SOUND_COUNTER := &"counter" ## A retaliation, on top of its swing and hit.
+const SOUND_DEFEND := &"defend"
+const SOUND_SPLIT := &"wolf_split"
+const SOUND_CAST_PLAYER := &"cast_player" ## Any card or ability, before the sounds of its SpellLook.
+const SOUND_CAST_ENEMY := &"cast_enemy"
+const SOUND_STATUS_ENDS := &"status_ends"
+const SOUND_TURN_PLAYER := &"turn_player"
+const SOUND_TURN_ENEMY := &"turn_enemy"
+## What a special trait does -> its sound. The others only change numbers and are heard as the blow itself.
+const TRAIT_SOUNDS: Dictionary[StringName, StringName] = {
+	Ids.SPECIAL_MULTIPLY: &"wolf_split", Ids.SPECIAL_REGENERATE: &"trait_heal", Ids.SPECIAL_TEND: &"trait_heal",
+	Ids.SPECIAL_DRAIN: &"trait_heal", Ids.SPECIAL_HIT_STATUS: &"trait_weaken", Ids.SPECIAL_SPLASH: &"hit_fire",
+	Ids.SPECIAL_THORNS: &"hit_sparks",
+}
 ## Look [PLACEHOLDER].
 const PLAYER_COLOR := Color(0.2, 0.4, 0.95)
 const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
@@ -32,13 +47,15 @@ const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
+const IN_RANGE_COLOR := Color(0.25, 0.95, 0.35, 0.45) ## The tiles a unit can attack, while it points at an enemy there.
+const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.45) ## The same tiles, while it points at an enemy beyond them.
 const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
 const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
 const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
 const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
-const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The square an area card covers.
+const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
@@ -55,6 +72,7 @@ const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
 const FALL_SECONDS := 0.4 ## Fire or arrows coming down.
 const SKY := Vector3(1.6, 7.0, 0.5) ## Where they come from, above and beside what they hit.
 const ARROWS_PER_UNIT := 4
+const SPELL_SIZE_PER_TILE := 0.6 ## A spell on a big unit is drawn this much bigger per tile of its footprint.
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
@@ -62,10 +80,15 @@ const FLOAT_RISE := 1.5
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
-const HIGHLIGHT_HEIGHT := 0.02
-## How much bigger than "fills one tile" a model is drawn, by footprint size: small units must stay easy to see.
-const MODEL_BOOST: Dictionary[int, float] = {1: 1.35, 2: 1.1}
-const LABEL_RISE: Dictionary[int, float] = {1: 1.8, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
+const BLOCKED_ALPHA := 0.35 ## Lets the rocks show through.
+const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
+## Model size by footprint size (1.0: a figure about as tall as its footprint is wide). Low enough that units side by side
+## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
+const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
+const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 72, 2: 96} ## The count of a small unit would hide it at the size of the others.
+const LABEL_RISE: Dictionary[int, float] = {1: 1.5, 2: 1.3} ## Name and HP sit this many capsule heights up, clear of heads.
+const HASTE_IDLE_RATE := 1.7
+const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
 const FLY_HEIGHT := 1.6 ## How high a flyer rises on its way.
 const LEAP_HEIGHT := 1.2 ## The new half of a split stack.
@@ -73,7 +96,6 @@ const FLY_BASE_SECONDS := 0.35 ## A flight: lift off and land, plus FLY_TILE_SEC
 const FLY_TILE_SECONDS := 0.08
 const CLIP_SHARE_OF_LIMIT := 0.6 ## A hit or death clip longer than this share of its step's limit is sped up.
 const FLASH_COLOR := Color(1.0, 1.0, 1.0, 0.7) ## A stack about to split.
-const DUST_COLOR := Color(0.72, 0.64, 0.5, 0.85)
 const POP_PIXEL_SIZE := 0.017 ## A count popping after a split (labels rest at 0.01).
 
 signal animations_finished ## The last running walk ended.
@@ -93,6 +115,7 @@ var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
 var place: StringName = &"" ## Where the battle is (GameState.get_battle_place). Set before build().
 var arena: BattleArena
+var arena_seed := BattleArena.DEFAULT_SEED ## Moves the hills and scenery (seed_for). Set before build().
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
 var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
@@ -100,6 +123,15 @@ var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 	set(value):
 		named = value
 		_show_names()
+
+## The unit whose turn it is, or NO_UNIT: its outline is doubled.
+var active_unit := NO_UNIT:
+	set(value):
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], false)
+		active_unit = value
+		if _outlines.has(active_unit):
+			WorldFilter.set_active(_outlines[active_unit], true)
 
 var _arena_key: Array = []
 var _units_root: Node3D
@@ -110,7 +142,15 @@ var _moves: Dictionary[int, Tween] = {} ## Unit id -> its running walk (moves "V
 var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or shake (moves "Body").
 var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
+var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
+var _outlines: Dictionary[int, StandardMaterial3D] = {} ## Unit id -> its outline (WorldFilter.outline_unit).
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
+
+
+## The land of the battle against this encounter (GameState.pending_encounter's id): the same at deployment, in the battle
+## and after loading, and another one for the next encounter.
+static func seed_for(source_id: Variant) -> int:
+	return hash(str(source_id))
 
 
 ## Ground position of a tile's centre.
@@ -119,17 +159,23 @@ static func tile_to_world(tile: Vector2i) -> Vector3:
 
 
 static func world_to_tile(point: Vector3) -> Vector2i:
-	return Vector2i(floori(point.x / TILE), floori(point.z / TILE))
+	return Hex.tile_at(Vector2(point.x, point.z) / TILE)
 
 
-## Ground position of the centre of a size x size footprint whose top-left tile is `anchor`.
+## Ground position of the middle of a footprint (Grid.footprint_tiles) with this anchor.
 static func footprint_center(anchor: Vector2i, size: int) -> Vector3:
-	return Vector3((anchor.x + size * 0.5) * TILE, 0.0, (anchor.y + size * 0.5) * TILE)
+	var middle := Grid.footprint_center(anchor, size) * TILE
+	return Vector3(middle.x, 0.0, middle.y)
 
 
-## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a size x size footprint.
+## Width and depth of a whole battlefield.
+static func field_size(grid: Grid) -> Vector2:
+	return Hex.grid_size(grid.width, grid.height) * TILE
+
+
+## Library models are sized for a 1x1 tile of 1 world unit; this takes one to a footprint of this size.
 static func model_scale(size: int) -> float:
-	return size * TILE * MODEL_BOOST.get(size, 1.0)
+	return size * TILE * MODEL_FILL[size]
 
 
 static func capsule_diameter(size: int) -> float:
@@ -141,10 +187,11 @@ static func capsule_diameter(size: int) -> float:
 ## Vector2i(-1, -1) when none covers it.
 static func anchor_for_point(point: Vector3, anchors: Array[Vector2i], size: int) -> Vector2i:
 	var tile := world_to_tile(point)
+	var grid := Grid.new()
 	var best := Vector2i(-1, -1)
 	var best_distance := INF
 	for anchor in anchors:
-		if not Rect2i(anchor, Vector2i.ONE * size).has_point(tile):
+		if not grid.footprint_tiles(anchor, size).has(tile):
 			continue
 		var distance := footprint_center(anchor, size).distance_squared_to(point)
 		if distance < best_distance:
@@ -171,6 +218,9 @@ func build(new_state: BattleState) -> void:
 	_poses.clear()
 	_turns.clear()
 	_projectiles.clear()
+	_statuses.clear()
+	_outlines.clear()
+	active_unit = NO_UNIT
 	_units_root = _add_root("Units")
 	_highlights_root = _add_root("Highlights")
 	_effects_root = _add_root("Effects")
@@ -263,12 +313,105 @@ func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_cou
 	_shown[unit_id].count = count
 	_draw_unit(unit_id)
 	_draw_unit(new_id)
+	var worn: Dictionary = _statuses.get(unit_id, {})
+	for kind: StringName in worn:
+		add_status(new_id, kind, worn[kind].get_meta("look_id")) # the new half keeps the buffs and debuffs
 
 
 func remove_fallen(unit_id: int) -> void:
 	_shown[unit_id].is_down = true
 	_draw_unit(unit_id)
 	settle(unit_id)
+	clear_statuses(unit_id)
+
+
+# --- Buffs and debuffs ------------------------------------------------------------------------
+
+## Puts the lasting look of a card, ability or Defend (`look_id`, data/visuals/spells) on a unit, until
+## remove_status(). The same kind again replaces it, so nothing doubles. A look without one shows nothing.
+func add_status(unit_id: int, kind: StringName, look_id: StringName) -> void:
+	if not unit_nodes.has(unit_id):
+		return
+	var look := Visuals.shared().spells.get_by_id(look_id) as SpellLook
+	if look == null or look.lasting_effect == "":
+		return
+	var worn: Dictionary = _statuses.get_or_add(unit_id, {})
+	if worn.has(kind):
+		if worn[kind].get_meta("look_id") == look_id:
+			return
+		remove_status(unit_id, kind)
+		worn = _statuses.get_or_add(unit_id, {})
+	var size := state.stacks[unit_id].type.size
+	var marker := (load(look.lasting_effect) as PackedScene).instantiate() as StatusMarker
+	marker.name = "Status_%s" % kind
+	marker.set_meta("look_id", look_id)
+	marker.radius = capsule_diameter(size) * 0.65
+	marker.height = capsule_diameter(size) * CAPSULE_ASPECT
+	marker.facing = 1.0 if state.stacks[unit_id].side == Ids.SIDE_HERO else -1.0
+	var visual := unit_nodes[unit_id].get_node("Visual")
+	marker.hp_label = visual.get_node("HP") as Label3D
+	marker.name_label = visual.get_node("NameLabel") as Label3D
+	visual.add_child(marker)
+	worn[kind] = marker
+	_show_statuses(unit_id)
+
+
+## False when the unit showed no such status.
+func remove_status(unit_id: int, kind: StringName) -> bool:
+	var worn: Dictionary = _statuses.get(unit_id, {})
+	if not worn.has(kind):
+		return false
+	var marker: Node = worn[kind]
+	marker.get_parent().remove_child(marker)
+	marker.queue_free()
+	worn.erase(kind)
+	_show_statuses(unit_id)
+	return true
+
+
+func clear_statuses(unit_id: int) -> void:
+	for kind: StringName in (_statuses.get(unit_id, {}) as Dictionary).keys():
+		remove_status(unit_id, kind)
+
+
+## A buff or debuff ran out.
+func play_status_end() -> void:
+	_play_sound(SOUND_STATUS_ENDS)
+
+
+## The turn of a unit starts.
+func play_turn_start(unit_id: int) -> void:
+	_play_sound(SOUND_TURN_PLAYER if state.stacks[unit_id].side == Ids.SIDE_HERO else SOUND_TURN_ENEMY)
+
+
+## A special trait does something of its own, such as healing.
+func play_trait(special: TraitData) -> void:
+	_play_sound(TRAIT_SOUNDS.get(special.effect, &""))
+
+
+## The block of a defending unit, where its pack has one, and its sound.
+func play_defend(unit_id: int) -> void:
+	_play_sound(SOUND_DEFEND)
+	if unit_nodes.has(unit_id) and get_model(unit_id).has_clip(UnitLook.CLIP_DEFEND):
+		get_model(unit_id).play(UnitLook.CLIP_DEFEND)
+
+
+## Lines up the icons over the unit, and lets it idle faster when hastened or slower when slowed.
+func _show_statuses(unit_id: int) -> void:
+	var markers: Array = (_statuses.get(unit_id, {}) as Dictionary).values()
+	var rate := 1.0
+	for i in markers.size():
+		var marker: StatusMarker = markers[i]
+		marker.set_icon_slot(i, markers.size())
+		if marker.style == StatusMarker.Style.WIND:
+			rate *= HASTE_IDLE_RATE
+		elif marker.style == StatusMarker.Style.FROST:
+			rate *= SLOW_IDLE_RATE
+	var model := get_model(unit_id)
+	if model.idle_rate != rate:
+		model.idle_rate = rate
+		if model.current == UnitLook.CLIP_IDLE:
+			model.play(UnitLook.CLIP_IDLE)
 
 
 static func shots_text(shots_left: int) -> String:
@@ -344,7 +487,7 @@ func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float) ->
 	return Rect2(centre - text_size * 0.5, text_size)
 
 
-## Overlays while a card or ability is aimed: the units that may be picked, the square of an area (`centre`,
+## Overlays while a card or ability is aimed: the units that may be picked, the tiles of an area (`centre`,
 ## `area_size`; none when centre is off the grid) and the units it would hit. Replaces earlier overlays.
 func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE, area_size := 0) -> void:
 	clear_highlights()
@@ -352,20 +495,13 @@ func show_aim(valid: Array[int], hit: Array[int], centre := BattleCards.NO_TILE,
 		if not hit.has(unit_id):
 			_add_unit_highlight("Valid_%d" % unit_id, state.stacks[unit_id], VALID_COLOR)
 	if centre != BattleCards.NO_TILE:
-		@warning_ignore("integer_division")
-		var corner := centre - Vector2i.ONE * (area_size / 2)
-		for y in area_size:
-			for x in area_size:
-				var tile := corner + Vector2i(x, y)
-				if state.grid.in_bounds(tile):
-					_add_highlight("Area_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, AREA_COLOR, 0.02)
+		_add_tiles("Area", BattleCards.area_tiles(state, centre, area_size), AREA_COLOR, 0.02)
 	for unit_id in hit:
 		_add_unit_highlight("Hit_%d" % unit_id, state.stacks[unit_id], HIT_COLOR)
 
 
 func _add_unit_highlight(node_name: String, stack: StackState, color: Color) -> void:
-	_add_highlight(node_name, footprint_center(stack.anchor, stack.type.size), 0.96 * stack.type.size * TILE,
-		color, 0.04)
+	_add_footprint(node_name, stack.anchor, stack.type.size, 0.96, color, 0.04)
 
 
 # --- Looks ----------------------------------------------------------------------------------
@@ -411,6 +547,7 @@ func play_walk(unit_id: int, path: Array) -> Tween:
 			tween.tween_property(visual, "position", to - goal, seconds)
 			tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, next), 0.0, 1.0, minf(TURN_SECONDS, seconds))
 			yaw = next
+			tween.tween_callback(_play_sound.bind(_step_sound(unit_id)))
 		get_model(unit_id).play(UnitLook.CLIP_WALK, _walk_rate(unit_id, seconds))
 	_show_names()
 	tween.finished.connect(_on_walk_finished.bind(unit_id, tween))
@@ -433,6 +570,9 @@ func _fly(unit_id: int, tween: Tween, path: Array) -> void:
 		visual.position = start.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, t))
 		body.position.y = ground + sin(t * PI) * FLY_HEIGHT, 0.0, 1.0, seconds)
 	tween.parallel().tween_method(_set_yaw.bind(unit_id, yaw, _yaw_towards(from, to)), 0.0, 1.0, TURN_SECONDS)
+	# A beat to lift off and one half way.
+	_play_sound(_step_sound(unit_id))
+	tween.parallel().tween_callback(_play_sound.bind(_step_sound(unit_id))).set_delay(seconds * 0.5)
 
 
 ## How long a walker takes per tile: what its walk clip needs at `walk_clip_rate`, kept within the walk's limits.
@@ -442,10 +582,10 @@ func _seconds_per_tile(unit_id: int) -> float:
 	return clampf(wanted, timing.get_length(BattleTiming.WALK), timing.walk_max_per_tile)
 
 
-## The playback speed at which the walk clip's feet keep up with the ground.
+## The playback speed at which the walk clip's feet keep up with the ground, up to walk_max_clip_rate.
 func _walk_rate(unit_id: int, seconds_per_tile: float) -> float:
 	var speed := _ground_speed(unit_id)
-	return TILE / seconds_per_tile / speed if speed > 0.0 else 1.0
+	return minf(TILE / seconds_per_tile / speed, timing.walk_max_clip_rate) if speed > 0.0 else 1.0
 
 
 ## World units per second the unit's walk clip covers at speed 1; 0 when its look does not say.
@@ -473,6 +613,7 @@ func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) ->
 	var lunge := LUNGE * (CLIP_LUNGE if model.has_clip(clip) and attack.type.id != &"commander" else 1.0)
 	_turn(unit_id, _yaw_towards(unit_nodes[unit_id].position, unit_nodes[target_id].position))
 	model.play(clip, rate)
+	_play_attack_sounds(attack, true)
 	tween.tween_property(body, "position", rest + direction * lunge, contact) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.finished.connect(func() -> void:
@@ -489,11 +630,12 @@ func _land(attack: UnitVisual, unit_id: int, target_id: int, crit: bool) -> void
 	var at := _chest(target_id)
 	var size := CRIT_EFFECT_SCALE if crit else 1.0
 	for i in attack.strikes():
-		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1)
+		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1, true)
 	if attack.type.has_trait(Ids.TRAIT_MULTI_STRIKE):
-		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0))
+		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0), 1.0, 0.0,
+			false, true)
 	if crit:
-		_spawn_effect(UnitVisual.CRIT_EFFECT, at)
+		_spawn_effect(UnitVisual.CRIT_EFFECT, at, 1.0, 0.0, false, true)
 
 
 ## Draws, lets go and flies (M18-T6): an arrow on its curve, a fire ball or a bolt. The tween ends when it lands.
@@ -510,6 +652,8 @@ func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween
 	_projectiles.append(node)
 	_turn(from_id, _yaw_towards(node.from, node.to))
 	var tween := _new_pose(from_id)
+	_play_attack_sounds(attack, false)
+	_play_sound(look.draw_sound if look != null else &"")
 	if model.has_clip(UnitLook.CLIP_ATTACK_DRAW):
 		var draw_length := model.clip_length(UnitLook.CLIP_ATTACK_DRAW)
 		var draw := minf(draw_length, timing.draw_max)
@@ -520,34 +664,71 @@ func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween
 	tween.tween_callback(model.play.bind(UnitLook.CLIP_ATTACK, rate))
 	tween.tween_interval(release / rate)
 	tween.tween_callback(node.launch)
+	tween.tween_callback(_play_sound.bind(look.launch_sound if look != null else &""))
 	tween.tween_method(node.place, 0.0, 1.0, node.flight_seconds(seconds * 0.5, timing.flight_max))
 	tween.finished.connect(func() -> void:
 		if look != null:
 			_spawn_effect(look.burst, node.to, CRIT_EFFECT_SCALE if crit else 1.0)
+			_play_sound(look.land_sound)
 		if crit:
-			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to)
+			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to, 1.0, 0.0, false, true)
 		_projectiles.erase(node)
 		node.queue_free()
 		_turn(from_id, home_yaw(from_id), timing.recover))
 	return tween
 
 
-func _spawn_effect(path: String, at: Vector3, size := 1.0, delay := 0.0, mirrored := false) -> void:
+## `sounds`: the effect is a blow and is heard as it appears.
+func _spawn_effect(path: String, at: Vector3, size := 1.0, delay := 0.0, mirrored := false, sounds := false) -> void:
 	if path == "":
 		return
 	if delay > 0.0:
 		var wait := _effects_root.create_tween()
 		wait.tween_interval(delay)
-		wait.tween_callback(_spawn_effect.bind(path, at, size, 0.0, mirrored))
+		wait.tween_callback(_spawn_effect.bind(path, at, size, 0.0, mirrored, sounds))
 		return
 	var effect := (load(path) as PackedScene).instantiate() as HitEffect
 	effect.mirrored = mirrored
 	effect.position = at
 	effect.scale = Vector3.ONE * size
 	_effects_root.add_child(effect)
+	if sounds:
+		_play_sound(effect.sound)
+
+
+## The swing of a melee attack, and the cry of a unit that has one.
+func _play_attack_sounds(attack: UnitVisual, melee: bool) -> void:
+	if attack.look == null:
+		return
+	if melee:
+		_play_sound(attack.look.attack_sound)
+	_play_sound(attack.look.attack_voice)
+
+
+## An empty id is a look without that sound.
+func _play_sound(id: StringName) -> void:
+	if id != &"":
+		Audio.play(id)
+
+
+## The look of a unit, null when it has no file in data/visuals.
+func _unit_look(unit_id: int) -> UnitLook:
+	return Visuals.shared().units.get_by_id(state.stacks[unit_id].type.id) as UnitLook
+
+
+func _step_sound(unit_id: int) -> StringName:
+	var look := _unit_look(unit_id)
+	return look.step_sound if look != null else &""
+
+
+func play_counter() -> void:
+	_play_sound(SOUND_COUNTER)
 
 
 func play_hit(unit_id: int) -> Tween:
+	var look := _unit_look(unit_id) if unit_nodes.has(unit_id) else null
+	if look != null:
+		_play_sound(look.hurt_sound)
 	return _play_clip(unit_id, UnitLook.CLIP_HIT, BattleTiming.HIT)
 
 
@@ -556,8 +737,8 @@ func play_heal(unit_id: int, seconds: float) -> Tween:
 
 
 ## A creature count lost (negative) or brought back, over the unit; one brought back also pops its badge.
-func show_creatures(unit_id: int, change: int) -> void:
-	show_floating_text(unit_id, "+%d back" % change if change > 0 else "%d lost" % -change,
+func show_creatures(unit_id: int, change: int, are_new := false) -> void:
+	show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change if change > 0 else "%d lost" % -change,
 		HEAL_COLOR if change > 0 else BADGE_COLOR, CREATURES_FONT_SIZE, CREATURES_LIFT)
 	if change > 0:
 		_pop_badge(unit_id)
@@ -571,6 +752,7 @@ func play_spell(caster_id: int, look: SpellLook, targets: Array[int], target_id:
 		area_size: int, seconds: float) -> Tween:
 	if not unit_nodes.has(caster_id):
 		return null
+	_play_sound(SOUND_CAST_PLAYER if state.stacks[caster_id].side == Ids.SIDE_HERO else SOUND_CAST_ENEMY)
 	if look == null:
 		return _play_scale(caster_id, CAST_SCALE, seconds)
 	var tween := _new_pose(caster_id)
@@ -611,19 +793,25 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 		hit = [target_id]
 	var shot := Visuals.shared().projectiles.get_by_id(look.projectile) as ProjectileLook
 	var from := _chest(caster_id)
+	var land_sound := look.get_land_sound(shot)
+	_play_sound(look.get_launch_sound(shot))
 	match look.delivery:
 		SpellLook.DELIVERY_CASTER:
 			_spawn_spell_effect(look.effect, from, look.color, CRIT_EFFECT_SCALE)
+			_play_sound(land_sound)
 		SpellLook.DELIVERY_TARGET:
 			for id in hit:
-				_spawn_spell_effect(look.effect, _chest(id), look.color)
+				_spawn_spell_effect(look.effect, _chest(id), look.color,
+					maxf(1.0, state.stacks[id].type.size * SPELL_SIZE_PER_TILE))
+			_play_sound(land_sound)
 		SpellLook.DELIVERY_PROJECTILE:
 			for id in hit:
-				_spell_shot(shot, look, from, _chest(id))
+				_spell_shot(shot, look, from, _chest(id), land_sound)
+				land_sound = &"" # only the first one lands with a sound
 		SpellLook.DELIVERY_CHAIN:
 			var last := from
 			for i in hit.size():
-				_spell_shot(shot, look, last, _chest(hit[i]), CHAIN_GAP * i)
+				_spell_shot(shot, look, last, _chest(hit[i]), land_sound, CHAIN_GAP * i)
 				last = _chest(hit[i])
 		SpellLook.DELIVERY_SKY:
 			for id in hit:
@@ -631,25 +819,24 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 				for i in count:
 					var spread := Vector3.ZERO if count == 1 \
 						else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / count) * 0.45
-					_spell_shot(shot, look, _chest(id) + spread + SKY, _chest(id) + spread, 0.05 * i, FALL_SECONDS)
+					_spell_shot(shot, look, _chest(id) + spread + SKY, _chest(id) + spread, land_sound, 0.05 * i,
+						FALL_SECONDS)
+					land_sound = &""
 		SpellLook.DELIVERY_AREA, SpellLook.DELIVERY_CONE:
-			@warning_ignore("integer_division")
-			var corner := target_tile - Vector2i.ONE * (area_size / 2)
-			for i in area_size * area_size:
-				@warning_ignore("integer_division")
-				var tile := corner + Vector2i(i % area_size, i / area_size)
-				if not state.grid.in_bounds(tile):
-					continue
-				var at := tile_to_world(tile) + Vector3(0.0, 0.4, 0.0)
+			var tiles := BattleCards.area_tiles(state, target_tile, area_size)
+			for i in tiles.size():
+				var at := tile_to_world(tiles[i]) + Vector3(0.0, 0.4, 0.0)
 				if look.delivery == SpellLook.DELIVERY_CONE:
-					_spell_shot(shot, look, from, at, 0.015 * i)
+					_spell_shot(shot, look, from, at, land_sound, 0.015 * i)
 				else:
-					_spell_shot(shot, look, at + SKY, at, 0.04 * ((i * 4) % (area_size * area_size)), FALL_SECONDS)
+					_spell_shot(shot, look, at + SKY, at, land_sound, 0.04 * ((i * 4) % tiles.size()),
+						FALL_SECONDS)
+				land_sound = &""
 
 
 ## One thing of a spell on its way: what the projectile bursts into (else the spell's effect) appears where it lands.
-func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vector3, delay := 0.0,
-		seconds := 0.0) -> void:
+func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vector3, land_sound: StringName,
+		delay := 0.0, seconds := 0.0) -> void:
 	var node := PROJECTILE_SCENE.instantiate() as Projectile
 	node.name = "Projectile_spell_%d" % _effects_root.get_child_count()
 	node.setup(shot, from, to)
@@ -667,6 +854,7 @@ func _spell_shot(shot: ProjectileLook, look: SpellLook, from: Vector3, to: Vecto
 			_spawn_effect(shot.burst, to)
 		else:
 			_spawn_spell_effect(look.effect, to, look.color)
+		_play_sound(land_sound)
 		_projectiles.erase(node)
 		node.queue_free())
 
@@ -696,6 +884,7 @@ func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
 	for half in [unit_id, new_id]:
 		_show_badge(half, false)
 	_flash(unit_id, true)
+	_play_sound(SOUND_SPLIT)
 	_puff(unit_nodes[unit_id].position, seconds)
 	var old_body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
 	var shake := _new_pose(unit_id)
@@ -719,6 +908,9 @@ func play_split(unit_id: int, new_id: int, seconds: float) -> Tween:
 
 ## Falls over (the clip of its look, or a move by code). The unit is still in sight afterwards: see remove_fallen().
 func play_death(unit_id: int) -> Tween:
+	var look := _unit_look(unit_id) if unit_nodes.has(unit_id) else null
+	if look != null:
+		_play_sound(look.death_sound)
 	return _play_clip(unit_id, UnitLook.CLIP_DEATH, BattleTiming.DEATH)
 
 
@@ -779,24 +971,19 @@ func _turn(unit_id: int, yaw: float, delay := 0.0) -> void:
 func _flash(unit_id: int, on: bool) -> void:
 	var material: StandardMaterial3D = _flat_material(FLASH_COLOR) if on else null
 	for mesh in get_model(unit_id).find_children("*", "MeshInstance3D", true, false):
-		(mesh as MeshInstance3D).material_overlay = material
+		if (mesh as MeshInstance3D).layers != WorldFilter.SILHOUETTE_LAYER:
+			(mesh as MeshInstance3D).material_overlay = material
 
 
 func _puff(at: Vector3, seconds: float) -> void:
-	for i in 8:
-		var puff := MeshInstance3D.new()
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.32
-		mesh.height = 0.64
-		puff.mesh = mesh
-		puff.material_override = _flat_material(DUST_COLOR)
+	for i in 6:
+		var puff := GlowShapes.square(0.7, Palette.shared().magic_physical)
 		_effects_root.add_child(puff)
-		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)
+		var direction := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
 		puff.position = at + direction * 0.4 + Vector3(0.0, 0.4, 0.0)
 		var tween := puff.create_tween().set_parallel(true)
 		tween.tween_property(puff, "position", puff.position + direction * 0.8 + Vector3(0.0, 0.5, 0.0), seconds)
-		tween.tween_property(puff, "scale", Vector3.ONE * 1.6, seconds)
-		tween.tween_property(puff.material_override, "albedo_color:a", 0.0, seconds).set_ease(Tween.EASE_IN)
+		tween.tween_property(puff, "scale", Vector3.ONE * 0.01, seconds).set_ease(Tween.EASE_IN)
 		tween.chain().tween_callback(puff.queue_free)
 
 
@@ -846,26 +1033,33 @@ func _chest(unit_id: int) -> Vector3:
 		+ Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.65, 0.0)
 
 
-## Overlays for a turn: a plate under the active unit, one per tile in `reachable`, one under each
+## Overlays for a turn: a plate under the active unit, one over all tiles in `reachable`, one under each
 ## attackable footprint, and the hovered move (a marker per step plus the footprint it would end on).
 ## Replaces earlier overlays. `active` may be null.
 func show_highlights(active: StackState, reachable: Array[Vector2i], attackable: Array[StackState],
 		path: Array[Vector2i] = []) -> void:
 	clear_highlights()
 	if active != null:
-		for tile in state.grid.footprint_tiles(active.anchor, active.type.size):
-			_add_highlight("Active_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, ACTIVE_COLOR)
-	for tile in reachable:
-		_add_highlight("Reach_%d_%d" % [tile.x, tile.y], tile_to_world(tile), 0.9 * TILE, REACHABLE_COLOR)
+		_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
+	_add_tiles("Reach", reachable, REACHABLE_COLOR)
 	for target in attackable:
-		_add_highlight("Target_%d" % target.unit_id, footprint_center(target.anchor, target.type.size),
-			0.96 * target.type.size * TILE, ATTACKABLE_COLOR)
+		_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, ATTACKABLE_COLOR, 0.004)
 	if active != null and path.size() > 1:
 		var size := active.type.size
-		_add_highlight("Preview", footprint_center(path[path.size() - 1], size), 0.9 * size * TILE,
-			PREVIEW_COLOR, 0.01)
+		_add_footprint("Preview", path[path.size() - 1], size, 0.94, PREVIEW_COLOR, 0.01)
 		for i in range(1, path.size()):
-			_add_highlight("Path_%d" % i, footprint_center(path[i], size), 0.3 * TILE, PATH_COLOR, 0.02)
+			_add_highlight("Path_%d" % i, HexMesh.footprint(1, TILE, 0.3), footprint_center(path[i], size), PATH_COLOR, 0.02)
+
+
+## Overlays while the mouse is on an enemy that `active` might attack: every tile within its range, green when `target`
+## is in range and red when it is not. Replaces earlier overlays.
+func show_attack_range(active: StackState, target: StackState) -> void:
+	clear_highlights()
+	var in_range := Damage.can_attack_at(active, state.get_distance(active, target))
+	var color := IN_RANGE_COLOR if in_range else OUT_OF_RANGE_COLOR
+	_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
+	_add_tiles("Range", state.grid.tiles_around(active.anchor, active.type.size, active.get_reach()), color)
+	_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, Color(color, 0.75), 0.01)
 
 
 func clear_highlights() -> void:
@@ -923,16 +1117,29 @@ func _add_root(root_name: String) -> Node3D:
 	return root
 
 
-func _add_highlight(node_name: String, at: Vector3, width: float, color: Color, lift: float = 0.0) -> void:
+func _add_footprint(node_name: String, anchor: Vector2i, size: int, fill: float, color: Color, lift: float) -> void:
+	_add_highlight(node_name, HexMesh.footprint(size, TILE, fill), footprint_center(anchor, size), color, lift)
+
+
+## One mark over all of these tiles.
+func _add_tiles(node_name: String, tiles: Array[Vector2i], color: Color, lift := 0.0) -> void:
+	if tiles.is_empty():
+		return
+	var centres := PackedVector2Array()
+	for tile in tiles:
+		centres.append(Hex.center(tile) * TILE)
+	_add_highlight(node_name, HexMesh.tiles(centres, TILE), Vector3.ZERO, color, lift)
+
+
+func _add_highlight(node_name: String, mesh: Mesh, at: Vector3, color: Color, lift := 0.0) -> void:
 	var node := MeshInstance3D.new()
 	node.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(width, HIGHLIGHT_HEIGHT, width)
 	node.mesh = mesh
 	if not _highlight_materials.has(color):
 		_highlight_materials[color] = _flat_material(color)
 	node.material_override = _highlight_materials[color]
-	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT * 0.5 + 0.02 + lift, 0.0)
+	node.position = at + Vector3(0.0, HIGHLIGHT_HEIGHT + lift, 0.0)
+	WorldFilter.draw_over(node)
 	_highlights_root.add_child(node)
 
 
@@ -956,7 +1163,7 @@ func _stop_walk(unit_id: int) -> void:
 		animations_finished.emit()
 
 
-## The ground, scenery, grid lines and obstacles (M18-T2). Kept while the place and the obstacles stay the same,
+## The ground, scenery and obstacles (M18-T2). Kept while the place and the obstacles stay the same,
 ## so rebuilding the units (every change in deployment) does not rebuild it.
 func _build_arena() -> void:
 	var blocked: Array[Vector2i] = []
@@ -964,7 +1171,7 @@ func _build_arena() -> void:
 		for x in state.grid.width:
 			if state.grid.is_blocked(Vector2i(x, y)):
 				blocked.append(Vector2i(x, y))
-	var key := [place, state.grid.width, state.grid.height, blocked]
+	var key := [place, arena_seed, state.grid.width, state.grid.height, blocked]
 	if arena != null and key == _arena_key:
 		return
 	if arena != null:
@@ -973,7 +1180,25 @@ func _build_arena() -> void:
 	_arena_key = key
 	arena = BattleArena.create(place, state.arena == Ids.ARENA_DUNGEON)
 	add_child(arena)
-	arena.build(state.grid.width, state.grid.height, TILE, blocked)
+	arena.build(field_size(state.grid), TILE, blocked, arena_seed)
+	_add_blocked_over_filter(blocked)
+
+
+## The rocks on blocked tiles are hard to see under some looks of the filter, so dark tiles are drawn over it.
+func _add_blocked_over_filter(blocked: Array[Vector2i]) -> void:
+	if blocked.is_empty():
+		return
+	var centres := PackedVector2Array()
+	for tile in blocked:
+		centres.append(Hex.center(tile) * TILE)
+	var mark := MeshInstance3D.new()
+	mark.name = "BlockedOverFilter"
+	mark.mesh = HexMesh.tiles(centres, TILE)
+	mark.material_override = _flat_material(Color(Palette.shared().blocked, BLOCKED_ALPHA))
+	mark.position.y = 0.008
+	WorldFilter.draw_over(mark)
+	arena.add_child(mark)
+	WorldFilter.show_only_with_filter(mark)
 
 
 func _build_units() -> void:
@@ -997,11 +1222,10 @@ func _add_unit_node(unit_id: int) -> void:
 
 	var plate := MeshInstance3D.new()
 	plate.name = "Base"
-	var plate_mesh := BoxMesh.new()
-	plate_mesh.size = Vector3(BASE_FILL * size * TILE, 0.02, BASE_FILL * size * TILE)
-	plate.mesh = plate_mesh
+	plate.mesh = HexMesh.footprint(size, TILE, BASE_FILL)
 	plate.material_override = _flat_material(Color(color, 0.4))
-	plate.position = Vector3(0.0, 0.011, 0.0)
+	plate.position = Vector3(0.0, 0.021, 0.0)
+	WorldFilter.draw_over(plate)
 	visual.add_child(plate)
 
 	var body := Node3D.new()
@@ -1027,13 +1251,13 @@ func _add_unit_node(unit_id: int) -> void:
 
 	if stack.type.kind == Ids.UNIT_KIND_CREATURE:
 		# Front corner of the footprint on the side facing the other army, so it is not lost behind units.
-		var badge := _label("Badge", str(stack.count), 112, BADGE_COLOR)
+		var badge := _label("Badge", str(stack.count), BADGE_FONT_SIZE.get(size, 112), BADGE_COLOR)
 		badge.outline_size = 40
 		badge.outline_modulate = color.darkened(0.65)
 		badge.render_priority = 2
 		badge.outline_render_priority = 1
-		var corner := size * TILE * 0.5 - 0.35
-		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55, corner)
+		var corner := size * TILE * 0.5 - (0.35 if size > 1 else 0.1)
+		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55 if size > 1 else 0.2, corner)
 		visual.add_child(badge)
 
 	if stack.type.is_ranged():
@@ -1043,6 +1267,7 @@ func _add_unit_node(unit_id: int) -> void:
 
 	_units_root.add_child(node)
 	unit_nodes[unit_id] = node
+	_outlines[unit_id] = WorldFilter.outline_unit(model, stack.side == Ids.SIDE_ENEMY)
 
 
 func _unit_color(stack: StackState) -> Color:
@@ -1079,4 +1304,5 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	var material := _material(color)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.render_priority = GlowShapes.UNDER_LABELS - 5 # marks on the ground are drawn before spells and hits
 	return material

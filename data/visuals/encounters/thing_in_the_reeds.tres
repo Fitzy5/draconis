@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/characters/Rogue.glb"
+animation = &"Sit_Floor_Idle"
+position = Vector3(0.68, 0, 0)
+turn = Vector3(0, -40, 0)
+scale = Vector3(0.33, 0.33, 0.33)
+tint = Color(1, 0.93, 0.8, 1)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/flame.tscn"
+position = Vector3(0.62, 0, 0.5)
+scale = Vector3(0.7, 0.7, 0.7)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/pot_large.glb"
+position = Vector3(0.62, 0.1575, 0.5)
+scale = Vector3(0.75, 0.75, 0.75)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+unit = &"goblin"
+animation = &"Cheering"
+position = Vector3(0.25, 0, 0.68)
+turn = Vector3(0, 170, 0)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.8, 0, -0.4)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.6, 0, -0.7)
+turn = Vector3(0, 50, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(0.35, 0, -0.75)
+turn = Vector3(0, 90, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(0.6, 0, -0.55)
+turn = Vector3(0, 20, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p9"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.85, 0, 0.2)
+turn = Vector3(0, 70, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p10"]
+script = ExtResource("2")
+model = "res://art/models/props/waterplant_B.gltf"
+position = Vector3(-0.1, 0, -0.85)
+turn = Vector3(0, 10, 0)
+scale = Vector3(2.6, 2.6, 2.6)
+
+[sub_resource type="Resource" id="p11"]
+script = ExtResource("2")
+model = "res://art/models/props/waterlily_A.gltf"
+position = Vector3(-0.6, 0.02, 0.6)
+scale = Vector3(1.6, 1.6, 1.6)
+
+[resource]
+script = ExtResource("1")
+id = &"thing_in_the_reeds"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8"), SubResource("p9"), SubResource("p10"), SubResource("p11")])
+ground_size = Vector2(2.05, 1.9)
+ground_color = &"straw"
+enemy_position = Vector3(-0.2, 0, -0.1)
+enemy_turn = 40
+enemy_scale = 0.85

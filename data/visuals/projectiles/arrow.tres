@@ -6,6 +6,10 @@
 script = ExtResource("1")
 id = &"arrow"
 scene = "res://src/scenes/combat/effects/arrow.tscn"
-color = Color(0.45, 0.28, 0.12, 1)
+color_name = &"magic_physical"
+trail = "res://src/scenes/combat/effects/trail_arrow.tscn"
 metres_per_second = 26.0
 arc = 0.18
+draw_sound = &"bow_draw"
+launch_sound = &"bow_release"
+land_sound = &"arrow_hit"

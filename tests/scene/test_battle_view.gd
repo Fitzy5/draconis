@@ -54,21 +54,27 @@ func test_every_unit_node_matches_its_footprint() -> void:
 		var size := stack.type.size
 		sizes[size] = true
 		var node := _node(stack)
-		assert_eq(node.position, Vector3((stack.anchor.x + size * 0.5) * TILE, 0.0, (stack.anchor.y + size * 0.5) * TILE),
+		var middle := Vector3.ZERO
+		var tiles := _state.grid.footprint_tiles(stack.anchor, size)
+		for tile in tiles:
+			middle += BattleGridView.tile_to_world(tile) / tiles.size()
+		assert_almost_eq(node.position, middle, Vector3.ONE * 0.001,
 			"%s stands on the centre of its footprint" % stack.type.id)
 		var model := node.get_node("Visual/Body/Unit") as ModelLibrary.UnitModel
 		assert_eq(model.get_meta("unit_id"), stack.type.id)
 		assert_almost_eq(model.scale.x, BattleGridView.model_scale(size), 0.0001, "%s is scaled to its footprint" % stack.type.id)
-		var plate := (node.get_node("Visual/Base") as MeshInstance3D).mesh as BoxMesh
+		var plate := (node.get_node("Visual/Base") as MeshInstance3D).mesh.get_aabb()
 		assert_between(plate.size.x, 0.85 * size * TILE, size * TILE)
-	assert_eq(sizes.size(), 3, "the preview battle shows 1x1, 2x2 and 3x3 units")
+	assert_eq(sizes.size(), 3, "the preview battle shows units of every size")
 
 
 func test_anchor_for_point_picks_the_footprint_centred_nearest_the_click() -> void:
 	var anchors: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
-	# Tile (1, 1) is under all four 2x2 footprints; the click decides.
-	assert_eq(BattleGridView.anchor_for_point(Vector3(2.2, 0, 2.2), anchors, 2), Vector2i(0, 0))
-	assert_eq(BattleGridView.anchor_for_point(Vector3(3.8, 0, 3.8), anchors, 2), Vector2i(1, 1))
+	# Tile (1, 1) is under the footprints of (1, 0), (0, 1) and (1, 1); the click decides.
+	var tile := BattleGridView.tile_to_world(Vector2i(1, 1))
+	assert_eq(BattleGridView.anchor_for_point(tile + Vector3(0, 0, -0.8), anchors, 2), Vector2i(1, 0))
+	assert_eq(BattleGridView.anchor_for_point(tile + Vector3(-0.7, 0, 0.3), anchors, 2), Vector2i(0, 1))
+	assert_eq(BattleGridView.anchor_for_point(tile + Vector3(0.7, 0, 0.3), anchors, 2), Vector2i(1, 1))
 	assert_eq(BattleGridView.anchor_for_point(Vector3(9.0, 0, 9.0), anchors, 2), Vector2i(-1, -1))
 	assert_eq(BattleGridView.anchor_for_point(Vector3(1.0, 0, 1.0), anchors, 1), Vector2i(0, 0))
 
@@ -91,7 +97,7 @@ func test_hovering_previews_the_whole_footprint() -> void:
 	var target := bear.anchor + Vector2i(2, 0)
 	_view.battle_input.hover_point(BattleGridView.footprint_center(target, 2))
 	var preview := _view.grid_view.get_node("Highlights/Preview") as MeshInstance3D
-	assert_almost_eq((preview.mesh as BoxMesh).size.x, 0.9 * 2 * TILE, 0.0001)
+	assert_between(preview.mesh.get_aabb().size.x, 1.8 * TILE, 2.0 * TILE)
 	assert_almost_eq(preview.position.x, BattleGridView.footprint_center(target, 2).x, 0.0001)
 
 
@@ -124,6 +130,23 @@ func test_real_mouse_click_moves_the_unit() -> void:
 	assert_eq(swords.anchor, target)
 
 
+## In the battle for Veyra an enemy mage starts behind the hydra (found in the full playthrough, M19-T2).
+func test_a_small_unit_hidden_behind_a_big_one_can_be_pointed_at() -> void:
+	_open()
+	var hydra := _find(&"hydra", Ids.SIDE_ENEMY)
+	var goblin := _find(&"goblin", Ids.SIDE_ENEMY)
+	hydra.anchor = Vector2i(11, 5)
+	goblin.anchor = Vector2i(12, 4)
+	_view.grid_view.build(_state)
+	await wait_process_frames(2)
+	var at := _view.camera.unproject_position(BattleGridView.footprint_center(goblin.anchor, 1))
+	var in_front := _view.grid_view.unit_at_ray(_view.camera.project_ray_origin(at), _view.camera.project_ray_normal(at))
+	assert_eq(in_front, hydra.unit_id, "the hydra covers the goblin's tile")
+	assert_eq(_view.battle_input.pointed_unit(at), goblin.unit_id)
+	var on_hydra := _view.camera.unproject_position(BattleGridView.footprint_center(hydra.anchor, 3))
+	assert_eq(_view.battle_input.pointed_unit(on_hydra), hydra.unit_id)
+
+
 func test_walk_animation_ends_on_the_new_footprint() -> void:
 	_open()
 	_view.grid_view.animate = true
@@ -150,6 +173,8 @@ func test_a_wolf_stack_that_splits_shows_a_second_unit() -> void:
 	_open()
 	var wolves := _find(&"wolf", Ids.SIDE_ENEMY)
 	var bow := _find(&"bowman")
+	wolves.anchor = bow.anchor + Vector2i(6, 0)
+	_view.grid_view.sync_units()
 	_pass_to(bow)
 	var before := _view.grid_view.unit_nodes.size()
 	assert_true(_view.battle_input.click_unit(wolves.unit_id))

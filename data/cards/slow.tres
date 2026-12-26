@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"slow"
 display_name = "Slow"
-description = "-4 INI to an enemy for 3 of its turns."
+tree = &"dark"
+description = "An enemy gets -4 initiative for this battle."
 cost = 1
 tier = 1
 rarity = &"uncommon"
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4
-duration_turns = 3

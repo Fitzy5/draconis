@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"weaken"
 display_name = "Weaken"
-description = "-4 ATK to an enemy for 3 of its turns."
+tree = &"dark"
+description = "An enemy gets -40% attack for this battle."
 cost = 1
-tier = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"enemy"
-amount = -4
+amount = -40
 stat = &"atk"
-duration_turns = 3
+is_percent = true

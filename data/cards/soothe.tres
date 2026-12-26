@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"soothe"
+display_name = "Soothe"
+tree = &"light"
+description = "Heal an ally for 10 HP, plus 4 per Ability Power."
+cost = 1
+rarity = &"common"
+effect = &"heal"
+target = &"ally"
+amount = 10
+per_sp = 4
+is_obtainable = false

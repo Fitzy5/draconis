@@ -1,0 +1,48 @@
+{
+  "id": "broken_abbey",
+  "display_name": "Broken Abbey",
+  "look": "ruin",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "west",
+  "rooms": [
+    {"name": "Cloister", "rect": [1, 5, 13, 7]},
+    {"name": "Chapter House", "rect": [1, 1, 11, 3]},
+    {"name": "Refectory", "rect": [1, 13, 15, 3]},
+    {"name": "Library", "rect": [17, 5, 5, 5]}
+  ],
+  "switches": [
+    {"id": "chapter_house", "cell": [1, 1], "side": "west"},
+    {"id": "refectory", "cell": [15, 15], "side": "east"},
+    {"id": "cloister", "cell": [1, 11], "side": "west"}
+  ],
+  "doors": [
+    {"id": "library", "cell": [19, 2], "switches": ["chapter_house", "refectory", "cloister"]}
+  ],
+  "chest": {"cell": [19, 7], "card": "battle_hymn"},
+  "shortcut": {"cell": [14, 8]},
+  "encounters": [
+    {"id": "refectory_soldiers", "cell": [7, 14], "enemies": ["swordsman", "battle_mage", "swordsman"], "army": {"swordsman": 54, "battle_mage": 30, "storm_shaman": 18}, "radius": 1.6, "round": [[13, 14]]},
+    {"id": "chapter_mages", "cell": [11, 2], "enemies": ["battle_mage", "cultist"], "army": {"battle_mage": 41, "cultist": 98}, "radius": 1.6, "round": [[5, 2]]}
+  ],
+  "rows": [
+    "#######################",
+    "#...........###########",
+    "#.....................#",
+    "#...........#########.#",
+    "###.#################.#",
+    "#.............###.....#",
+    "#.#.#.##.#.#..###.....#",
+    "#.............###.....#",
+    "#.#.......#..S........#",
+    "#.............###.....#",
+    "#.#.#.##.#.#..###.....#",
+    "#............X#########",
+    "###.###################",
+    "#...............#######",
+    "#...............#######",
+    "#...............#######",
+    "#######################"
+  ]
+}

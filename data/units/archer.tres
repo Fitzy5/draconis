@@ -3,29 +3,38 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/volley.tres" id="3_volley"]
+[ext_resource type="Resource" path="res://data/traits/eagle_eye.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/ranger.tres" id="10_class"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"archer"
-display_name = "Archer"
+display_name = "Wren"
 kind = &"champion"
 hp = 70
 atk = 13
-def = 7
 dmg_min = 8
 dmg_max = 12
 ini = 10
 mov = 4
+stealth = 45
 attack_range = 10
 shots = 16
 size = 1
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 1
-resistances = Dictionary[StringName, float]({
-&"ice": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"cold": -50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_volley")])
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
+power_factor = 2.357
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/archer.png"

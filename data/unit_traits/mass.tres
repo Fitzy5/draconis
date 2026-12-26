@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"mass"
+display_name = "Mass Attack"
+description = "Attacks also hit the other enemies in a cone, for part of the damage."
+rarity = &"legendary"
+effect = &"shape"
+shape = &"mass"
+only_for = Array[StringName]([&"piercing", &"slash"])

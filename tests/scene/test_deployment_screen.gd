@@ -2,6 +2,8 @@ extends GutTest
 ## Scene test for M11-T2: deployment.tscn lets the player drag stacks from the army panel into the zone,
 ## refuses illegal drops, and Fight starts a BattleState with that layout.
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
+const BigArmy := preload("res://tests/fixtures/big_army.gd")
 var _content: Content
 var _game: GameState
 var _viewport: SubViewport
@@ -16,6 +18,8 @@ func before_all() -> void:
 func before_each() -> void:
 	FloatingPanel.forget_places()
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	AllChampions.add_to(_game, _content)
+	BigArmy.add_to(_game, _content)
 	_group = _game.overworld.get_object_at(DeploymentView.DEMO_GROUP_TILE)
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(1280, 720)
@@ -73,7 +77,7 @@ func test_dragging_three_stacks_in_and_fighting_starts_that_battle() -> void:
 	_drag(_card_point(&"bowman"), _screen(Vector2i(0, 3)))
 	_drag(_card_point(&"acolyte"), _screen(Vector2i(1, 9)))
 	assert_eq(_view.deployment.get_deployed_count(), 3)
-	assert_eq(_view.army_panel.summary_label.text, "Deployed 3 / 5")
+	assert_eq(_view.army_panel.summary_label.text, "Stacks 3 / 5    Heroes 0 / 1")
 	watch_signals(_view)
 	_view.army_panel.fight_button.pressed.emit()
 	assert_signal_emitted(_view, "battle_ready")
@@ -83,7 +87,8 @@ func test_dragging_three_stacks_in_and_fighting_starts_that_battle() -> void:
 	assert_eq(_find(battle, &"acolyte").anchor, Vector2i(1, 9))
 	assert_eq(_find(battle, &"swordsman").count, 30)
 	assert_eq(battle.get_stacks_on_side(Ids.SIDE_HERO).size(), 4, "three stacks and the commander")
-	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].count, 22, "the sized wolf pack")
+	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].type.id, &"goblin_chief", "the commander of guard g1")
+	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[1].count, 34, "the skeletons of guard g1")
 	assert_not_null(battle.get_active_stack(), "the battle is started")
 	assert_true(_game.is_battle_pending())
 
@@ -103,13 +108,13 @@ func test_illegal_drops_are_refused_and_explained() -> void:
 	assert_eq(_view.deployment.get_anchor(swords), Vector2i(2, 4), "a refused move leaves it in place")
 
 
-func test_only_as_many_units_as_there_are_slots() -> void:
-	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"knight", &"archer"]
+func test_only_as_many_heroes_as_there_are_places() -> void:
+	var ids: Array[StringName] = [&"swordsman", &"bowman", &"acolyte", &"knight"]
 	for i in ids.size():
 		assert_true(_view.place(_unit(ids[i]), Vector2i(2, i)))
 	assert_false(_view.place(_unit(&"mage"), Vector2i(2, 8)))
-	assert_string_contains(_view.army_panel.message_label.text, "Only 5 units")
-	assert_true(_view.place(_unit(&"archer"), Vector2i(2, 9)), "a deployed unit can still move")
+	assert_string_contains(_view.army_panel.message_label.text, "Only 1 hero can")
+	assert_true(_view.place(_unit(&"knight"), Vector2i(2, 9)), "a deployed unit can still move")
 
 
 func test_units_move_and_come_back_off_the_field() -> void:
@@ -160,5 +165,5 @@ func test_scene_opened_alone_shows_the_first_fight_in_both_arenas() -> void:
 		view.demo_arena = arena
 		add_child_autofree(view)
 		assert_eq(view.deployment.arena, arena)
-		assert_eq(view.deployment.get_slots(), _content.rules.get_deploy_slots(arena))
+		assert_eq(view.deployment.get_stack_places(), _content.rules.get_deploy_slots(arena))
 		assert_gt(view.deployment.enemies.size(), 0)

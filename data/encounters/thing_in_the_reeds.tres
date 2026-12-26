@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"thing_in_the_reeds"
+title = "The thing in the reeds"
+text = "Goblins feed a hydra with whoever crosses the marsh. Today it is a travelling cook."
+closing_text = "The cook makes soup of it. Everybody feels different afterwards."
+stars = 3
+army = Dictionary[StringName, int]({
+&"hydra": 1,
+&"goblin": 101
+})

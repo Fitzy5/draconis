@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"war_fury"
+display_name = "War Fury"
+tree = &"light"
+description = "An ally gets +100% attack for this battle."
+cost = 3
+tier = 2
+rarity = &"uncommon"
+effect = &"modify_stat"
+target = &"ally"
+amount = 100
+stat = &"atk"
+is_percent = true

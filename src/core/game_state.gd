@@ -7,13 +7,13 @@ extends RefCounted
 ## pending_encounter: SaveSystem refuses to save while a battle is pending.
 ##
 ## Battle handoff, one place each way:
-##   1. begin_battle() checks the enemy group (or dungeon encounter) and the deployment, records pending_encounter
+##   1. begin_battle() checks the enemy group, encounter or dungeon fight and the deployment, records pending_encounter
 ##      and returns a BattleState.Setup from the army, the champions, the commander, the cards and this game's Rng
 ##      (so the dice sequence carries on).
 ##   2. Whoever drives the battle builds a BattleState from it and plays it to the end (or AutoCombat settles it).
 ##   3. apply_battle_result() writes it back: creature counts, champion and commander HP, and on a victory the gold,
-##      1 to 2 random loot cards, XP and the removal of the enemy group. A dungeon boss also gives its rewards and
-##      clears the dungeon; the red castle wins the game (4c.5.1). Either way pending_encounter is cleared.
+##      the reward (EncounterRewards), XP and the removal of the enemy group or encounter. A dungeon boss gives its own
+##      rewards and clears the dungeon; the red castle wins the game (4c.5.1). Either way pending_encounter is cleared.
 ##   cancel_encounter() drops a pending battle that could not be started.
 ## Each level reached leaves a card offer in commander.pending_offers until choose_offer() picks from it (M12-T1).
 
@@ -22,6 +22,7 @@ enum Location { OVERWORLD, DUNGEON }
 var army := Army.new() ## Creature stacks and champions.
 var commander: CommanderState ## The player's hero. Set by new_game().
 var recruiting := Recruiting.new() ## Creatures for sale at the base (M12-T3). Stocked by new_game().
+var settlement := Settlement.new() ## The buildings of the base. Set up by new_game().
 var collection := CardCollection.new()
 var overworld := OverworldState.new()
 var progress := RoadProgress.new() ## Dungeons cleared, battles won, game won (4c.5.1).
@@ -32,10 +33,11 @@ var rng := Rng.new()
 ## {"source": "overworld" or "dungeon", "id": object id (int) or encounter id (StringName)}. Empty when none.
 var pending_encounter: Dictionary = {}
 
+const EVENT_ARMY_GEAR_BOUGHT := &"army_gear_bought" ## See buy_army_gear().
 const SOURCE_OVERWORLD := &"overworld"
 const SOURCE_DUNGEON := &"dungeon"
 ## The map a new game starts on.
-const DEFAULT_MAP_PATH := "res://data/maps/overworld_02.json"
+const DEFAULT_MAP_PATH := "res://data/maps/overworld_03.json"
 
 
 ## What a battle added to the game, for the overworld to report. Empty after a defeat.
@@ -46,7 +48,25 @@ class Loot:
 	var levels_gained: int = 0 ## Levels that XP gave the commander; each one left an offer to pick from.
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
-	var gear_ids: Array[StringName] = [] ## Items a dungeon boss gave, already in commander.gear.
+	var gear_ids: Array[StringName] = [] ## Items found, already in commander.gear.
+	var hero_gear_ids: Array[StringName] = [] ## Equipment for heroes found, already in commander.hero_gear.
+	var passive_ids: Array[StringName] = [] ## Passives found, already in commander.passives.
+	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
+	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
+	var promoted: Array[StringName] = [] ## Champions who reached a new rank in their class.
+	var champion_id: StringName = &"" ## The champion who joined the army. Empty when nobody did.
+	var faction: StringName = &"" ## The faction that became a friend (Ids.FACTIONS). Empty when none did.
+	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
+	var recovered: Dictionary[StringName, int] = {}
+
+	## Creature type id -> the level its stack reached with this battle.
+	var stack_levels: Dictionary[StringName, int] = {}
+
+
+	## Puts a found card into the collection.
+	func add_card(card_id: StringName, collection: CardCollection) -> void:
+		card_ids.append(card_id)
+		instance_ids.append(collection.add_card(card_id))
 
 
 ## A fresh game: the starter army, champions and commander from the rules (starter_army, starter_champions,
@@ -75,8 +95,10 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		game.overworld.add_resource(resource, map_data.start_resources[resource])
 	if not game._add_starter_army(content):
 		return null
-	game.overworld.stamina = OverworldNav.daily_stamina(game.army, content.rules)
+	game.overworld.stamina = OverworldNav.daily_stamina(content.rules, game.commander)
 	game.recruiting.setup(content.units)
+	game.settlement.setup(content.buildings)
+	game.progress.paid_days_left = content.rules.income_days_per_victory
 	for card_id in starter_card_ids:
 		game.collection.add_card(card_id)
 	game.rng.set_seed(seed_value)
@@ -99,7 +121,8 @@ func get_dungeon_entrance(object_id: int) -> StringName:
 ## Goes into the dungeon behind an overworld entrance (M6-T1): the party must be on the entrance tile, on
 ## the overworld, with no battle pending and not defeated, and `layout` must be that entrance's valid dungeon.
 ## Sets `dungeon` (player at the layout's start, facing its start_facing; entrance_tile = the tile the party is on)
-## and location = DUNGEON. A cleared dungeon (progress) is empty: every encounter counts as defeated.
+## and location = DUNGEON. A cleared dungeon (progress) is empty: every encounter counts as defeated. In one with a chest
+## only those beaten by the time the party left with the treasure stay away.
 ## The overworld is left as it is. Returns false and changes nothing otherwise.
 func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 	if location != Location.OVERWORLD or not pending_encounter.is_empty():
@@ -118,10 +141,14 @@ func enter_dungeon(object_id: int, layout: DungeonData) -> bool:
 	if layout == null or not layout.is_valid() or layout.id != dungeon_id:
 		push_error("GameState.enter_dungeon: entrance %d needs a valid layout of '%s'" % [object_id, dungeon_id])
 		return false
+	progress.settle_cleared_place(layout)
 	dungeon = DungeonState.new()
 	dungeon.enter(dungeon_id, overworld.get_party_tile(), layout.start_position(), layout.start_yaw,
-		layout.get_boss())
-	if progress.is_dungeon_cleared(dungeon_id):
+		layout.get_boss(), progress.get_place(dungeon_id))
+	if not layout.chest.is_empty():
+		for encounter_id in dungeon.place.beaten:
+			dungeon.mark_encounter_defeated(encounter_id)
+	elif progress.is_dungeon_cleared(dungeon_id):
 		for encounter in layout.encounters:
 			dungeon.mark_encounter_defeated(encounter["id"])
 	location = Location.DUNGEON
@@ -137,9 +164,117 @@ func leave_dungeon() -> bool:
 		return false
 	if not overworld.place_party(dungeon.entrance_tile):
 		return false
+	if dungeon.place.chest_taken:
+		dungeon.place.beaten = dungeon.defeated_encounters.duplicate()
 	dungeon = null
 	location = Location.OVERWORLD
 	return true
+
+
+## Takes the ability card and a hero's equipment out of the chest of the dungeon the party is in, once, and clears the dungeon (4j.4). Null (nothing
+## changes) when there is no chest here, it is empty, or a battle is pending.
+func open_chest(layout: DungeonData, content: Content) -> Loot:
+	if location != Location.DUNGEON or dungeon == null or layout == null or layout.id != dungeon.dungeon_id \
+			or layout.chest.is_empty() or dungeon.place.chest_taken or not pending_encounter.is_empty():
+		return null
+	var card_id: StringName = layout.chest["card"]
+	if not content.cards.has_id(card_id):
+		push_error("GameState.open_chest: the chest of '%s' holds the unknown card '%s'" % [layout.id, card_id])
+		return null
+	dungeon.place.chest_taken = true
+	progress.mark_dungeon_cleared(layout.id)
+	var loot := Loot.new()
+	loot.from_chest = true
+	loot.add_card(card_id, collection)
+	EncounterRewards.give_hero_gear(content.rules.hero_gear_boss_tier, self, content, loot)
+	return loot
+
+
+## Walks the party toward a point (OverworldState.move_party_to) while the enemy groups notice, chase and go home. When the
+## party reaches the group that was clicked before its meter is full, it strikes first (4j.1): a share of the army's power
+## taken off the group, and group_struck comes before the enemy_zone_entered that starts the battle with those left.
+## When nobody is left there is no battle: the victory is already written into the game, and group_destroyed with its loot
+## ends the events.
+func move_party(point: Vector2, content: Content) -> ActionResult:
+	if location != Location.OVERWORLD or is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var result := overworld.move_party_to(point, get_march_party(content))
+	if not result.ok or result.events[-1]["type"] != OverworldState.EVENT_ENEMY_ZONE_ENTERED:
+		return result
+	var battle: Dictionary = result.events[-1]
+	var object_id: int = battle["object_id"]
+	var march := overworld.marches[object_id]
+	if not battle["is_target"] or march.meter.is_full():
+		return result
+	var power := PowerRating.army_power(army, commander, collection.get_average_tier(content.cards), content.rules, Ids.ARENA_OVERWORLD)
+	var enemy_ids := get_enemy_army(object_id)
+	var whole: Array[StringName] = []
+	if march.is_guard:
+		whole = enemy_ids + EnemyArmy.ids_from({EnemyArmy.KEY: march.killed})
+	var strike := FirstStrike.strike(enemy_ids, FirstStrike.strength(power, Ids.ARENA_OVERWORLD, content.rules), content, whole)
+	if strike == null or strike.killed.is_empty():
+		return result
+	overworld.apply_strike(object_id, strike)
+	var killed: Dictionary[StringName, int] = {}
+	for unit_id in strike.killed:
+		killed[unit_id] = killed.get(unit_id, 0) + 1
+	result.events.pop_back()
+	result.events.append({"type": OverworldState.EVENT_GROUP_STRUCK, "object_id": object_id, "killed": killed,
+		"left": strike.left.size()})
+	if strike.left.is_empty():
+		var all_killed := EnemyArmy.ids_from({EnemyArmy.KEY: march.killed})
+		pending_encounter = {"source": SOURCE_OVERWORLD, "id": object_id}
+		var loot := apply_battle_result(FirstStrike.won_outright(all_killed, commander, content), content)
+		result.events.append({"type": OverworldState.EVENT_GROUP_DESTROYED, "object_id": object_id, "loot": loot})
+	else:
+		result.events.append(battle)
+	return result
+
+
+## One hit of the sword on a group in the dungeon (4j.1): a share of the army's power taken off it. What is too little for
+## the next creature counts for the next hit. A boss keeps half of its army. Events: group_struck {"encounter_id",
+## "killed": {unit id: int}, "left": int}, and when nobody is left group_destroyed {"encounter_id", "loot"}: the victory is
+## then already written into the game. Fails when no such group stands here or a battle is pending.
+func strike_dungeon_group(encounter_id: StringName, layout: DungeonData, content: Content) -> ActionResult:
+	var encounter := layout.get_encounter(encounter_id) if layout != null else {}
+	if location != Location.DUNGEON or dungeon == null or is_battle_pending() or encounter.is_empty() \
+			or layout.id != dungeon.dungeon_id or dungeon.is_encounter_defeated(encounter_id):
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	var power := PowerRating.army_power(army, commander, collection.get_average_tier(content.cards), content.rules, Ids.ARENA_DUNGEON)
+	var strength: float = FirstStrike.strength(power, Ids.ARENA_DUNGEON, content.rules) + dungeon.strike_leftover.get(encounter_id, 0.0)
+	var whole: Array[StringName] = []
+	if encounter.has("boss"):
+		whole = EnemyArmy.ids_from(encounter)
+	var strike := FirstStrike.strike(dungeon.get_army(encounter), strength, content, whole)
+	if strike == null:
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	dungeon.apply_strike(encounter_id, strike)
+	var killed: Dictionary[StringName, int] = {}
+	for unit_id in strike.killed:
+		killed[unit_id] = killed.get(unit_id, 0) + 1
+	var events: Array[Dictionary] = [{"type": OverworldState.EVENT_GROUP_STRUCK, "encounter_id": encounter_id,
+		"killed": killed, "left": strike.left.size()}]
+	if strike.left.is_empty():
+		pending_encounter = {"source": SOURCE_DUNGEON, "id": encounter_id}
+		var result := FirstStrike.won_outright(dungeon.get_killed(encounter_id), commander, content)
+		events.append({"type": OverworldState.EVENT_GROUP_DESTROYED, "encounter_id": encounter_id,
+			"loot": apply_battle_result(result, content)})
+	return ActionResult.success(events)
+
+
+## Ends the day (OverworldState.end_day) with the enemy groups' part of it. on_new_day comes after it.
+func end_day(content: Content) -> ActionResult:
+	return overworld.end_day(content.rules, commander, get_march_party(content))
+
+
+## What the enemy groups on the map see of this army.
+func get_march_party(content: Content) -> EnemyMarch.Party:
+	var party := EnemyMarch.Party.new()
+	party.stealth = army.get_stealth(commander, Ids.ARENA_OVERWORLD, content.rules)
+	party.speed = commander.get_speed()
+	party.units = content.units
+	party.rules = content.rules
+	return party
 
 
 ## Object id of the base (the `town` object, 4b.4.12) the party is standing on, or -1. Only on the overworld.
@@ -162,7 +297,7 @@ func visit_base(content: Content) -> bool:
 	if not pending_encounter.is_empty() or get_base_at_party() == -1:
 		return false
 	for champion in army.champions:
-		champion.top_hp = champion.type.hp
+		champion.top_hp = BaseStats.max_hp(champion.type, commander)
 	commander.current_hp = commander.get_max_hp(content.rules)
 	return true
 
@@ -179,44 +314,101 @@ func get_battle_place(source_id: Variant) -> StringName:
 	return overworld.region_at(overworld.get_party_tile())
 
 
-## Opens the gear chest the party stands on: its item goes into commander.gear and the chest leaves the map.
-## Returns the item, or null (nothing changes) when the object is not a chest the party is on, or a battle is pending.
-## An item already owned still empties the chest and is returned.
-func open_chest(object_id: int, content: Content) -> GearData:
-	if content == null or not content.is_valid():
-		push_error("GameState.open_chest: content did not load")
-		return null
-	var chest: Dictionary = overworld.objects.get(object_id, {})
-	if location != Location.OVERWORLD or not pending_encounter.is_empty() \
-			or chest.get("type") != Ids.OBJECT_GEAR_CHEST or chest["tile"] != overworld.get_party_tile():
-		return null
-	var item := content.gear.get_by_id(StringName(chest["gear_id"])) as GearData
+## Buys the next level of an upgrade path for a unit type (UpgradeState.buy), from anywhere. Every stack of that type has
+## it at once. Refused during a battle (ERR_INVALID_ACTION) and without a forge (ERR_NOT_BUILT).
+func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if not settlement.has_building(Ids.BUILDING_FORGE):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	return commander.upgrades.buy(content.units.get_by_id(type_id) as UnitTypeData,
+		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
+
+
+## Buys a building for the base (Settlement.build), from anywhere. Refused during a battle (ERR_INVALID_ACTION).
+func build(building_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	return settlement.build(content.buildings.get_by_id(building_id) as BuildingData, overworld)
+
+
+## Buys one item of equipment for creature stacks, from anywhere. The stack `type_id` puts it on when it can (Army.can_wear),
+## otherwise it goes to the bag. Event: army_gear_bought {"item": StringName, "worn_by": StringName (empty = in the bag),
+## "cost": int, "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION),
+## without the shop (ERR_NOT_BUILT), no such item (ERR_INVALID_TARGET), too little gold (ERR_NOT_ENOUGH_GOLD).
+func buy_army_gear(item_id: StringName, type_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if not settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	var item := content.army_gear.get_by_id(item_id) as ArmyGearData
 	if item == null:
-		push_error("GameState.open_chest: chest %d holds the unknown item '%s'" % [object_id, chest["gear_id"]])
-		return null
-	commander.gear.add_item(item)
-	overworld.remove_object(object_id)
-	return item
+		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
+	if item.price > overworld.get_resource(Ids.RESOURCE_GOLD):
+		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
+	overworld.add_resource(Ids.RESOURCE_GOLD, -item.price)
+	army.add_gear(item)
+	var is_worn := army.equip_gear(type_id, item, content.rules)
+	return ActionResult.success([{"type": EVENT_ARMY_GEAR_BOUGHT, "item": item_id, "worn_by": type_id if is_worn else &"",
+		"cost": item.price, "gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
 
 
-## Takes the card off the pedestal the party stands on: it joins the collection and the pedestal leaves the map.
-## Returns the card, or null (nothing changes) when the object is not a pedestal the party is on, or a battle is
-## pending.
-func collect_card(object_id: int, content: Content) -> CardData:
-	if content == null or not content.is_valid():
-		push_error("GameState.collect_card: content did not load")
-		return null
-	var pedestal: Dictionary = overworld.objects.get(object_id, {})
-	if location != Location.OVERWORLD or not pending_encounter.is_empty() \
-			or pedestal.get("type") != Ids.OBJECT_CARD_PICKUP or pedestal["tile"] != overworld.get_party_tile():
-		return null
-	var card := content.cards.get_by_id(StringName(pedestal["card_id"])) as CardData
-	if card == null:
-		push_error("GameState.collect_card: pedestal %d holds the unknown card '%s'" % [object_id, pedestal["card_id"]])
-		return null
-	collection.add_card(card.id)
-	overworld.remove_object(object_id)
-	return card
+## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next
+## open pick. False when it is not on offer.
+func pick_trait(type_id: StringName, trait_id: StringName, content: Content) -> bool:
+	var stack := army.find_stack(type_id)
+	if is_battle_pending() or stack == null or not stack.has_open_trait(content.rules):
+		return false
+	for unit_trait in stack.trait_offer:
+		if unit_trait.id == trait_id:
+			stack.traits.append(unit_trait)
+			stack.trait_offer.clear()
+			UnitTraits.roll_offer(stack, content.unit_traits, overworld.get_taught_elements(content.rules), rng, content.rules)
+			return true
+	return false
+
+
+## Picks every open trait of a stack by itself (UnitTraits.best_of).
+func auto_pick_traits(type_id: StringName, content: Content) -> void:
+	var stack := army.find_stack(type_id)
+	while stack != null and not stack.trait_offer.is_empty():
+		if not pick_trait(type_id, UnitTraits.best_of(stack).id, content):
+			return
+
+
+## Rolls what the stacks with an open pick can choose from, where that is not done yet.
+func roll_trait_offers(content: Content) -> void:
+	for stack in army.stacks:
+		UnitTraits.roll_offer(stack, content.unit_traits, overworld.get_taught_elements(content.rules), rng, content.rules)
+
+
+## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
+## bought from afar. ERR_NOT_BUILT without barracks.
+func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
+	if get_base_at_party() == -1:
+		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
+	if not settlement.has_building(Ids.BUILDING_BARRACKS):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	return recruiting.buy(type_id, amount, army, overworld, content.units, content.rules)
+
+
+## Object id of the base, wherever the party is, or -1 on a map without one.
+func find_base() -> int:
+	for object_id: int in overworld.objects:
+		if overworld.objects[object_id]["type"] == Ids.OBJECT_TOWN:
+			return object_id
+	return -1
+
+
+## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and pays the daily gold while there
+## are paid days left (4g). Returns the gold paid.
+func on_new_day(content: Content) -> int:
+	recruiting.on_new_day(overworld.day, content.units, content.rules)
+	if progress.paid_days_left < 1:
+		return 0
+	progress.paid_days_left -= 1
+	overworld.add_resource(Ids.RESOURCE_GOLD, content.rules.income_per_day)
+	return content.rules.income_per_day
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
@@ -231,13 +423,30 @@ func is_castle_ready(object_id: int) -> bool:
 		and RoadProgress.is_castle_open(overworld) and not progress.won
 
 
-## Builds the battle for an enemy group or the red castle (overworld object id, int) or a dungeon encounter
-## (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
-## deployed stacks and champions, each a unit of this game's army; the commander always fights, at
+## The definition of an `encounter` object on the map (4d.4), or null when object_id is not one.
+func get_encounter(object_id: int, content: Content) -> EncounterData:
+	var entry: Dictionary = overworld.objects.get(object_id, {})
+	if entry.get("type") != Ids.OBJECT_ENCOUNTER:
+		return null
+	return content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
+
+
+## The stacks that friendly factions send to a battle against `source_id` (as in begin_battle): one each at the red castle,
+## none anywhere else. New objects on every call; deploy them like units of the army.
+func get_allies(source_id: Variant, content: Content) -> Array[StackState]:
+	if location != Location.OVERWORLD or typeof(source_id) != TYPE_INT \
+			or overworld.objects.get(source_id, {}).get("type") != Ids.OBJECT_RED_CASTLE:
+		return []
+	return FactionAllies.make_stacks(progress.factions, content)
+
+
+## Builds the battle for an enemy group, an encounter the party stands on or the red castle (overworld object
+## id, int) or a dungeon encounter (StringName id), and records it in pending_encounter. The arena follows `location`. `placements` are the
+## deployed stacks and champions, each a unit of this game's army, or at the red castle one of get_allies(); the commander always fights, at
 ## `commander_anchor` (BattleState picks the place by default). Each enemy id is one creature: the same id
 ## listed several times is one stack of that many. The battle uses the equipped cards and this game's Rng.
 ## Returns null (with push_error) and records nothing when a battle is already pending, the source is not a
-## battle, an enemy id is unknown, a placement is not from the army, or BattleState.check_setup() refuses the
+## battle, an enemy id is unknown, a placement is neither from the army nor an ally here, or BattleState.check_setup() refuses the
 ## deployment.
 func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: Array[BattleState.Placement],
 		content: Content, commander_anchor := BattleState.AUTO_ANCHOR) -> BattleState.Setup:
@@ -247,12 +456,14 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	if not pending_encounter.is_empty():
 		push_error("GameState.begin_battle: a battle is already pending: %s" % pending_encounter)
 		return null
-	var problem := _check_battle_source(source_id)
+	var problem := _check_battle_source(source_id, content)
 	if not problem.is_empty():
 		push_error("GameState.begin_battle: " + problem)
 		return null
+	var allies := get_allies(source_id, content)
 	for placement in placements:
-		if placement == null or not (army.stacks.has(placement.source) or army.champions.has(placement.source)):
+		if placement == null or not (army.stacks.has(placement.source) or army.champions.has(placement.source)
+				or (not allies.is_empty() and FactionAllies.is_sent_by(progress.factions, placement.source, content))):
 			push_error("GameState.begin_battle: a deployed unit is not in the army")
 			return null
 	var config := BattleState.Setup.new()
@@ -261,6 +472,10 @@ func begin_battle(source_id: Variant, enemy_ids: Array[StringName], placements: 
 	config.enemies = make_enemy_stacks(enemy_ids, content)
 	if config.enemies.is_empty() and not enemy_ids.is_empty():
 		return null
+	if source == SOURCE_OVERWORLD and overworld.marches.has(source_id):
+		config.killed_before = make_enemy_stacks(EnemyArmy.ids_from({EnemyArmy.KEY: overworld.marches[source_id].killed}), content)
+	elif source == SOURCE_DUNGEON:
+		config.killed_before = make_enemy_stacks(dungeon.get_killed(source_id), content)
 	config.commander = commander
 	config.commander_anchor = commander_anchor
 	config.placements = placements
@@ -293,12 +508,15 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 
 
 ## Writes a finished battle back and clears pending_encounter. Every deployed stack gets the count it has
-## left (top creature healed; 0 = the stack is gone from the army) and every deployed champion its HP, at least
+## left, after a win plus those that passives bring back (Field Medic) (top creature healed; 0 = the stack is gone
+## from the army) and every deployed champion its HP, at least
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
 ## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
-## [PLACEHOLDER]), 1 to 2 random loot cards, and removes the enemy group or marks the dungeon encounter; then the commander's XP for the
+## [PLACEHOLDER]) and the reward of the fight's tier (EncounterRewards), and removes the enemy group or encounter or marks
+## the dungeon encounter; an encounter's champion and faction join too; then the commander's XP for the
 ## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1). It counts in
-## progress.battles_won. A dungeon boss also gives its item and card, once, and the red castle sets progress.won.
+## progress.battles_won. A dungeon fight gives a spell, its boss a fixed one, once, and the red
+## castle sets progress.won.
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -308,47 +526,70 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		push_error("GameState.apply_battle_result: needs a result and the content")
 		return null
 	var victory := result.outcome == Ids.SIDE_HERO
+	var loot := Loot.new()
 	for type_id: StringName in result.counts_left:
-		if not army.set_creature_count(type_id, result.counts_left[type_id]):
+		var stack := army.find_stack(type_id)
+		if stack == null:
 			push_error("GameState.apply_battle_result: no stack of '%s' in the army" % type_id)
+			continue
+		var left := result.counts_left[type_id]
+		if victory:
+			@warning_ignore("integer_division") # rounded down
+			var recovered := (stack.count - left) * commander.get_passive_bonus(Ids.PASSIVE_RECOVER_PCT) / 100
+			if recovered > 0:
+				loot.recovered[type_id] = recovered
+				left += recovered
+		army.set_creature_count(type_id, left)
+		if victory and left > 0:
+			_train_stack(loot, stack, content.rules)
 	for type_id: StringName in result.champion_hp:
 		var champion := army.get_champion(type_id)
 		if champion == null:
 			push_error("GameState.apply_battle_result: no champion '%s' in the army" % type_id)
 			continue
-		champion.top_hp = clampi(result.champion_hp[type_id], 1, champion.type.hp)
+		champion.top_hp = clampi(result.champion_hp[type_id], 1, BaseStats.max_hp(champion.type, commander))
 	commander.current_hp = clampi(result.commander_hp, 1 if victory else 0, commander.get_max_hp(content.rules))
-	var loot := Loot.new()
 	if victory:
-		loot.gold = victory_gold(result, content.rules)
-		_collect_victory(loot, content)
-		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules)
-		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules)
+		loot.gold = victory_gold(result, content.rules, commander)
+		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules, commander)
+		var is_boss := result.defeated_enemies.any(func(enemy: StackState) -> bool:
+			return enemy.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER)
+		_collect_victory(loot, is_boss, content)
+		_train_heroes(loot, result, content.rules)
+		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
+			content.skills, army, collection)
+		roll_trait_offers(content)
 	pending_encounter.clear()
 	return loot
 
 
-## Gold a victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded.
-static func victory_gold(result: BattleState.Result, rules: RulesConfig) -> int:
+## Gold a victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded, with the
+## commander's passives (Spoils of War).
+static func victory_gold(result: BattleState.Result, rules: RulesConfig, commander_state: CommanderState = null) -> int:
 	var beaten_cost := 0
 	for enemy: StackState in result.defeated_enemies:
 		beaten_cost += enemy.type.gold_cost * enemy.start_count
-	return roundi(rules.battle_gold_fraction * beaten_cost)
+	var amount := rules.battle_gold_fraction * beaten_cost
+	return roundi(amount if commander_state == null else commander_state.raise_by_passive(amount, Ids.PASSIVE_GOLD_PCT))
 
 
-## The army of an enemy group or of the red castle (EnemyArmy): one id per creature. Empty when object_id is
-## neither, and for the castle while it cannot be fought (is_castle_ready).
-func get_enemy_army(object_id: int) -> Array[StringName]:
+## The army of an enemy group, an encounter or the red castle (EnemyArmy): one id per creature. Empty when object_id is
+## none of them, and for the castle while it cannot be fought (is_castle_ready). An encounter's army is in its
+## definition, so it needs `content`.
+func get_enemy_army(object_id: int, content: Content = null) -> Array[StringName]:
+	var encounter := get_encounter(object_id, content) if content != null else null
+	if encounter != null:
+		return EnemyArmy.ids_from({EnemyArmy.KEY: encounter.army})
 	var entry: Dictionary = overworld.objects.get(object_id, {})
 	if entry.get("type") != Ids.OBJECT_ENEMY_GROUP and not is_castle_ready(object_id):
 		return [] as Array[StringName]
 	return EnemyArmy.ids_from(entry)
 
 
-## Picks one card of the commander's oldest level-up offer (commander.get_offer()): it joins the collection,
-## equipped, and that offer is gone. False (nothing changes) when the card is not in the offer.
-func choose_offer(card_id: StringName) -> bool:
-	return HeroProgression.choose_offer(commander, card_id, collection)
+## Picks one entry of the commander's oldest level-up offer (commander.get_offer()): a card joins the collection,
+## equipped; an ability is learned. That offer is then gone. False (nothing changes) when it is not in the offer.
+func choose_offer(offer_id: StringName, content: Content) -> bool:
+	return HeroProgression.choose_offer(commander, offer_id, collection, content.skills, content.rules)
 
 
 ## True while a battle has been begun and not yet applied or cancelled (saving is refused then).
@@ -361,59 +602,103 @@ func is_defeated() -> bool:
 	return commander == null or commander.current_hp <= 0
 
 
-## Adds loot.gold, rolls the loot cards (count, then each card from the whole pool, in id order) into `loot`
-## and the collection, and removes the beaten enemy group or marks the dungeon encounter. The red castle stays on
-## the map and the game is won; a dungeon boss gives its rewards.
-func _collect_victory(loot: Loot, content: Content) -> void:
-	var card_ids := content.cards.get_ids()
+## Adds loot.gold, gives the reward of the fight (4d.5), and removes the beaten enemy group or encounter or marks the
+## dungeon encounter. The red castle stays on the map and the game is won; a dungeon boss gives its own rewards.
+func _collect_victory(loot: Loot, is_boss: bool, content: Content) -> void:
 	progress.battles_won += 1
+	progress.paid_days_left = content.rules.income_days_per_victory
 	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
-	if not card_ids.is_empty():
-		var count := rng.roll(content.rules.loot_cards_min, content.rules.loot_cards_max)
-		for i in count:
-			_loot_card(loot, card_ids[rng.roll(0, card_ids.size() - 1)])
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
-		if overworld.objects[pending_encounter["id"]]["type"] == Ids.OBJECT_RED_CASTLE:
-			progress.won = true
-		else:
-			overworld.remove_object(pending_encounter["id"])
-	elif dungeon != null:
-		var encounter_id := StringName(pending_encounter["id"])
-		dungeon.mark_encounter_defeated(encounter_id)
-		if dungeon.boss.get("id") == encounter_id and progress.mark_dungeon_cleared(dungeon.dungeon_id):
-			_collect_boss_rewards(loot, content)
-
-
-func _loot_card(loot: Loot, card_id: StringName) -> void:
-	loot.card_ids.append(card_id)
-	loot.instance_ids.append(collection.add_card(card_id))
-
-
-## The item and the card of the dungeon's boss. An item already owned is not given again.
-func _collect_boss_rewards(loot: Loot, content: Content) -> void:
-	var rewards: Dictionary = dungeon.boss["boss"]
-	var item := content.gear.get_by_id(rewards["gear"]) as GearData
-	if item == null:
-		push_error("GameState: the boss of '%s' gives the unknown item '%s'" % [dungeon.dungeon_id, rewards["gear"]])
-	elif commander.gear.add_item(item):
-		loot.gear_ids.append(item.id)
-	if content.cards.has_id(rewards["card"]):
-		_loot_card(loot, rewards["card"])
+		_collect_overworld_victory(pending_encounter["id"], is_boss, loot, content)
 	else:
-		push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, rewards["card"]])
+		var is_dungeon_boss: bool = dungeon.boss.get("id") == StringName(pending_encounter["id"])
+		_collect_dungeon_victory(StringName(pending_encounter["id"]), loot, content)
+		EncounterRewards.roll_hero_gear(content.rules.hero_gear_dungeon_tier, is_boss or is_dungeon_boss, self, content, loot)
+
+
+func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, content: Content) -> void:
+	var entry: Dictionary = overworld.objects[object_id]
+	var tier: int = entry.get("reward_tier", EncounterRewards.DEFAULT_TIER)
+	match entry["type"]:
+		Ids.OBJECT_RED_CASTLE:
+			progress.won = true
+			return
+		Ids.OBJECT_ENCOUNTER:
+			var encounter := get_encounter(object_id, content)
+			loot.encounter_id = encounter.id
+			tier = encounter.stars
+			EncounterRewards.give(tier, self, content, loot)
+			_join_from(encounter, loot, content)
+			overworld.free_settlements(encounter.id)
+		_:
+			EncounterRewards.give(tier, self, content, loot)
+	EncounterRewards.roll_hero_gear(tier, is_boss, self, content, loot)
+	overworld.remove_object(object_id)
+
+
+## A won battle for a creature stack that fought in it and has creatures left.
+func _train_stack(loot: Loot, stack: StackState, rules: RulesConfig) -> void:
+	var before := stack.get_level(rules)
+	stack.xp += 1.0
+	if stack.get_level(rules) > before:
+		loot.stack_levels[stack.type.id] = stack.get_level(rules)
+
+
+## The XP of a victory for the heroes: all of it for those who fought, a share for the others. A new rank brings its extra HP
+## at once.
+func _train_heroes(loot: Loot, result: BattleState.Result, rules: RulesConfig) -> void:
+	for champion in army.champions:
+		if champion.type.id == loot.champion_id:
+			continue
+		var before := BaseStats.max_hp(champion.type, commander)
+		var share := 1.0 if result.champion_hp.has(champion.type.id) else rules.hero_reserve_xp_share
+		if commander.hero_ranks.add_xp(champion.type, roundi(loot.xp * share)):
+			loot.promoted.append(champion.type.id)
+			champion.top_hp += BaseStats.max_hp(champion.type, commander) - before
+
+
+## The first champion of a won encounter who is not in the army joins it, at full HP and with the XP of a hero who was never deployed, and its faction becomes a friend.
+func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
+	for champion_id in encounter.champions:
+		if army.add_champion(content.units.get_by_id(champion_id) as UnitTypeData):
+			loot.champion_id = champion_id
+			commander.hero_ranks.xp[champion_id] = roundi(commander.xp * content.rules.hero_reserve_xp_share)
+			army.get_champion(champion_id).top_hp = BaseStats.max_hp(army.get_champion(champion_id).type, commander)
+			break
+	if progress.add_faction(encounter.faction):
+		loot.faction = encounter.faction
+
+
+## Dungeons give ability cards, and equipment for heroes (roll_hero_gear): a rolled card for each fight, and the boss, who clears the dungeon, its own.
+## Where there is a chest it holds that spell and clears the dungeon, and the boss is a fight like the others.
+func _collect_dungeon_victory(encounter_id: StringName, loot: Loot, content: Content) -> void:
+	dungeon.mark_encounter_defeated(encounter_id)
+	if dungeon.boss.get("id") != encounter_id or not dungeon.boss["boss"].has("card"):
+		EncounterRewards.give_card(self, content, loot)
+	elif progress.mark_dungeon_cleared(dungeon.dungeon_id):
+		var card_id: StringName = dungeon.boss["boss"]["card"]
+		if content.cards.has_id(card_id):
+			loot.add_card(card_id, collection)
+		else:
+			push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, card_id])
 
 
 ## Why `source_id` is not a battle the party can start where it is now. Empty = it is.
-func _check_battle_source(source_id: Variant) -> String:
+func _check_battle_source(source_id: Variant, content: Content) -> String:
 	if location == Location.OVERWORLD:
 		if typeof(source_id) == TYPE_INT and overworld.objects.get(source_id, {}).get("type") == Ids.OBJECT_RED_CASTLE:
 			if progress.won:
 				return "the red castle has already fallen"
 			if not is_castle_ready(source_id):
 				return "the red castle is closed until the last stretch is beaten"
+		elif typeof(source_id) == TYPE_INT and overworld.objects.get(source_id, {}).get("type") == Ids.OBJECT_ENCOUNTER:
+			if get_encounter(source_id, content) == null:
+				return "unknown encounter '%s'" % overworld.objects[source_id]["encounter_id"]
+			if overworld.objects[source_id]["tile"] != overworld.get_party_tile():
+				return "the party is not on encounter %d" % source_id
 		elif typeof(source_id) != TYPE_INT or not overworld.objects.has(source_id) \
 				or overworld.objects[source_id]["type"] != Ids.OBJECT_ENEMY_GROUP:
-			return "%s is not an enemy group on the overworld" % [source_id]
+			return "%s is not an enemy group or encounter on the overworld" % [source_id]
 	elif dungeon == null:
 		return "location is DUNGEON but there is no dungeon"
 	elif typeof(source_id) != TYPE_STRING_NAME and typeof(source_id) != TYPE_STRING:

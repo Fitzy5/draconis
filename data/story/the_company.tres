@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_company"
+title = "Sergeant Jan"
+text = "Jan has marched with the Lantern Company for eleven years, the last six as a sergeant. That makes him one of its lesser leaders: he gets the worst road in the province, a handful of soldiers, a healer named Odell, and whoever signed up last. This spring it is a young man called Leo Miller, who holds a sword too well for a miller. \"Where did you learn that?\" asks Jan. \"At home,\" says Leo. Captain Harl tells them both to stop talking and march."
+order = 3
+trigger = &"new_game"

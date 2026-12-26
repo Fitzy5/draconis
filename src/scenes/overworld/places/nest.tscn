@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"bark"
+
+[sub_resource type="TorusMesh" id="g1"]
+material = SubResource("m1")
+inner_radius = 0.13
+outer_radius = 0.26
+rings = 20
+ring_segments = 5
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"straw"
+
+[sub_resource type="CylinderMesh" id="g2"]
+material = SubResource("m2")
+top_radius = 0.18
+bottom_radius = 0.16
+height = 0.05
+radial_segments = 12
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+script = ExtResource("30_palette")
+color_name = &"bone"
+
+[sub_resource type="SphereMesh" id="g3"]
+material = SubResource("m3")
+radius = 0.055
+height = 0.14
+radial_segments = 10
+rings = 5
+
+[sub_resource type="SphereMesh" id="g4"]
+material = SubResource("m3")
+radius = 0.055
+height = 0.14
+radial_segments = 10
+rings = 5
+
+[sub_resource type="SphereMesh" id="g5"]
+material = SubResource("m3")
+radius = 0.055
+height = 0.14
+radial_segments = 10
+rings = 5
+
+[node name="Nest" type="Node3D"]
+
+[node name="Rim" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.06, 0)
+mesh = SubResource("g1")
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.03, 0)
+mesh = SubResource("g2")
+
+[node name="Egg1" type="MeshInstance3D" parent="."]
+position = Vector3(0.0614308, 0.12, 0.0335598)
+rotation = Vector3(0, 0, 0.139626)
+mesh = SubResource("g3")
+
+[node name="Egg2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.0599822, 0.12, 0.0360851)
+rotation = Vector3(0, 0, 0.139626)
+mesh = SubResource("g4")
+
+[node name="Egg3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.000867206, 0.12, -0.0699946)
+rotation = Vector3(0, 0, 0.139626)
+mesh = SubResource("g5")

@@ -1,0 +1,44 @@
+{
+  "id": "place_small",
+  "display_name": "Small Test Cellar",
+  "look": "crypt",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "east",
+  "rooms": [
+    {"name": "Cellar", "rect": [1, 6, 6, 6]},
+    {"name": "Store Room", "rect": [1, 1, 6, 3]},
+    {"name": "Guard Room", "rect": [12, 1, 8, 4]},
+    {"name": "Treasure Room", "rect": [12, 6, 7, 5]}
+  ],
+  "switches": [
+    {"id": "cellar", "cell": [1, 11], "side": "west"},
+    {"id": "store", "cell": [1, 1], "side": "north"},
+    {"id": "guard", "cell": [19, 4], "side": "east"}
+  ],
+  "doors": [
+    {"id": "treasure", "cell": [15, 5], "switches": ["cellar", "store", "guard"]}
+  ],
+  "chest": {"cell": [15, 10], "card": "greater_mend"},
+  "shortcut": {"cell": [7, 8]},
+  "encounters": [
+    {"id": "passage_goblins", "cell": [9, 2], "enemies": ["goblin", "goblin"], "army": {"goblin": 10}, "radius": 1.6, "round": [[11, 2]]},
+    {"id": "guard_skeletons", "cell": [15, 2], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 12, "goblin": 8}, "radius": 1.6, "round": [[18, 2], [18, 4], [15, 4]]}
+  ],
+  "rows": [
+    "#####################",
+    "#......#####........#",
+    "#...................#",
+    "#......#####........#",
+    "####.#######........#",
+    "####.##########.#####",
+    "#......#####.......##",
+    "#......#####.......##",
+    "#..................##",
+    "#X.S...#####.......##",
+    "#......#####.......##",
+    "#......##############",
+    "#####################"
+  ]
+}

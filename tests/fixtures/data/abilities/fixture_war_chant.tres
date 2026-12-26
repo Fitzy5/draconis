@@ -13,3 +13,4 @@ amount = 2
 stat = &"atk"
 duration_turns = 1
 allowed_arenas = Array[StringName]([&"overworld"])
+mana_cost = 2

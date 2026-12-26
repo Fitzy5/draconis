@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"long_shadow"
+display_name = "Long Shadow"
+description = "Cards that weaken enemies are 10% stronger."
+tree = &"dark"
+card_group = &"hex"
+card_amount_pct = 10

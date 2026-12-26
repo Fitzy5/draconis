@@ -1,13 +1,11 @@
 class_name GearState
 extends RefCounted
-## The gear the player has found and which of it the commander wears (ROADMAP 4c.5.4). Owned by CommanderState
+## The gear the player has found and what the commander wears of it (ROADMAP 4c.5.4). Owned by CommanderState
 ## (`commander.gear`), so whoever is handed the commander (battle setup, power rating, HUD) also has the gear.
 ## Saved as commander.gear. An item exists once per game: found again, it is not added twice.
-## The bag shown on the gear screen is get_bag(): owned and not worn.
-## Change what is worn through CommanderState.equip_gear / unequip_gear, which also keep the commander's HP legal.
+## The bag shown on the inventory screen is get_bag(). Change what is worn through CommanderState.equip_gear /
+## unequip_gear, which also keep the commander's HP legal. BaseStats works out the raised stats.
 ## Only outside battle: a battle takes its numbers from the gear when it is set up, except SP and KN, which it reads live.
-
-const MODIFIER_SOURCE := &"gear" ## Source of the banner's modifiers on a StackState.
 
 var owned: Array[GearData] = [] ## Every item found, worn ones included, in the order they were found.
 var equipped: Dictionary[StringName, GearData] = {} ## Slot (Ids.GEAR_SLOTS) -> the item worn there. An empty slot has no key.
@@ -58,7 +56,7 @@ func unequip(slot: StringName) -> bool:
 	return equipped.erase(slot)
 
 
-## Sum of what the worn weapon, armor and relic add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
+## Sum of what the worn armor and relic add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
 func get_commander_bonus(stat: StringName) -> int:
 	return _sum(stat, false)
 
@@ -68,42 +66,9 @@ func get_army_bonus(stat: StringName) -> int:
 	return _sum(stat, true)
 
 
-## Puts the banner's bonus on a stack or champion of a battle, as a modifier. Not for the commander [PLACEHOLDER].
-func apply_banner(stack: StackState) -> void:
-	for stat in Ids.GEAR_ARMY_STATS:
-		var bonus := get_army_bonus(stat)
-		if bonus != 0:
-			stack.set_modifier(MODIFIER_SOURCE, stat, bonus)
-
-
-## The stat block of a stack or champion with the banner's bonus in it, for the power rating. The same block when the
-## banner changes nothing; otherwise a copy, because the original is read-only.
-func raise_army_type(type: UnitTypeData) -> UnitTypeData:
-	return _raise(type, Ids.GEAR_ARMY_STATS, true)
-
-
-## The commander's stat block with the ATK, DEF and INI of the worn items in it (a copy, as above). HP is not in it:
-## see CommanderState.get_max_hp.
-func raise_commander_type(type: UnitTypeData) -> UnitTypeData:
-	return _raise(type, [Ids.STAT_ATK, Ids.STAT_DEF, Ids.STAT_INI], false)
-
-
 func _sum(stat: StringName, for_army: bool) -> int:
 	var total := 0
 	for slot: StringName in equipped:
 		if equipped[slot].is_for_army() == for_army:
 			total += equipped[slot].get_bonus(stat)
 	return total
-
-
-## The stat ids used here are also the names of the UnitTypeData fields.
-func _raise(type: UnitTypeData, stats: Array[StringName], for_army: bool) -> UnitTypeData:
-	var raised := type
-	for stat in stats:
-		var bonus := _sum(stat, for_army)
-		if bonus == 0:
-			continue
-		if raised == type:
-			raised = type.duplicate() as UnitTypeData
-		raised.set(stat, int(type.get(stat)) + bonus)
-	return raised

@@ -4,8 +4,13 @@ extends RefCounted
 ## is and this names the ids; the Audio autoload does the crossfades and goes on where a track stopped. A place is a
 ## region id, a dungeon id or Ids.PLACE_RED_CASTLE (GameState.get_battle_place), or &"" on a map without regions.
 
-## Dungeon id -> the name of its tracks.
-const DUNGEON_TRACKS: Dictionary[StringName, StringName] = {&"dungeon_01": &"old_crypt", &"dungeon_02": &"ember_mine"}
+## Look of a dungeon, town or other place entered on foot (DungeonData.LOOKS) -> the name of its tracks.
+const LOOK_TRACKS: Dictionary[StringName, StringName] = {&"crypt": &"old_crypt", &"tower": &"old_crypt",
+	&"mine": &"ember_mine", &"cave": &"ember_mine", &"town_street": Ids.REGION_RIVER_MARSH, &"camp": Ids.REGION_GREEN_FIELDS,
+	&"ruin": Ids.REGION_OLD_FOREST, &"burnt_town": Ids.REGION_RED_LANDS}
+## Places under the open sky in another region than their look suggests: they sound, and their battles look, like that region.
+const REGION_OF: Dictionary[StringName, StringName] = {&"miners_camp": Ids.REGION_ASH_MOUNTAINS,
+	&"red_outpost": Ids.REGION_RED_LANDS, &"broken_abbey": Ids.REGION_RED_LANDS}
 
 
 ## Walking a region or a dungeon.
@@ -57,6 +62,9 @@ static func battle_music(game: GameState) -> StringName:
 static func _here(place: StringName) -> StringName:
 	if place == Ids.PLACE_RED_CASTLE:
 		return Ids.REGION_RED_LANDS
-	if DUNGEON_TRACKS.has(place):
-		return DUNGEON_TRACKS[place]
+	if REGION_OF.has(place):
+		return REGION_OF[place]
+	var look := DungeonData.look_of(place)
+	if LOOK_TRACKS.has(look):
+		return LOOK_TRACKS[look]
 	return place if place != &"" else Ids.REGION_GREEN_FIELDS

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/buildings/building_church_green.gltf"
+position = Vector3(0, 0, -0.2)
+scale = Vector3(1.05, 1.05, 1.05)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/nature/fence_planks.glb"
+position = Vector3(-0.316, 0.04, -0.2)
+turn = Vector3(0, 90, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.72, 0.014, -0.35)
+scale = Vector3(0.28, 0.28, 0.28)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.8, 0.012, 0.05)
+turn = Vector3(0, 30, 0)
+scale = Vector3(0.24, 0.24, 0.24)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallC.glb"
+position = Vector3(0.6, 0.011, 0.3)
+turn = Vector3(0, -20, 0)
+scale = Vector3(0.22, 0.22, 0.22)
+
+[resource]
+script = ExtResource("1")
+id = &"chapel"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5")])
+ground_size = Vector2(2, 1.8)
+ground_color = &"grass_tuft"

@@ -1,28 +1,40 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/backstab.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/rogue.tres" id="10_class"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="11_ability_script"]
+[ext_resource type="Resource" path="res://data/abilities/thrown_knife.tres" id="11_ability"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"rogue"
-display_name = "Rogue"
+display_name = "Pim"
 kind = &"champion"
 hp = 70
 atk = 14
-def = 8
 dmg_min = 9
 dmg_max = 13
 ini = 14
 mov = 6
+stealth = 90
 attack_range = 1
 shots = 0
 size = 1
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 1
-resistances = Dictionary[StringName, float]({
-&"fire": 1.5
+abilities = Array[ExtResource("11_ability_script")]([ExtResource("11_ability")])
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"fire": -50
 })
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
+power_factor = 0.873
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/rogue.png"

@@ -1,0 +1,129 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"wood"
+
+[sub_resource type="BoxMesh" id="g1"]
+material = SubResource("m1")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"wood"
+
+[sub_resource type="BoxMesh" id="g2"]
+material = SubResource("m2")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="BoxMesh" id="g3"]
+material = SubResource("m1")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="BoxMesh" id="g4"]
+material = SubResource("m2")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="BoxMesh" id="g5"]
+material = SubResource("m1")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="BoxMesh" id="g6"]
+material = SubResource("m2")
+size = Vector3(0.11, 0.06, 1)
+
+[sub_resource type="StandardMaterial3D" id="m3"]
+script = ExtResource("30_palette")
+color_name = &"bark"
+
+[sub_resource type="BoxMesh" id="g7"]
+material = SubResource("m3")
+size = Vector3(0.03, 0.03, 1)
+
+[sub_resource type="BoxMesh" id="g8"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="g9"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="g10"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="g11"]
+material = SubResource("m3")
+size = Vector3(0.03, 0.03, 1)
+
+[sub_resource type="BoxMesh" id="g12"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="g13"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[sub_resource type="BoxMesh" id="g14"]
+material = SubResource("m3")
+size = Vector3(0.04, 0.24, 0.04)
+
+[node name="Raft" type="Node3D"]
+
+[node name="Plank1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.3, 0.08, 0)
+mesh = SubResource("g1")
+
+[node name="Plank2" type="MeshInstance3D" parent="."]
+position = Vector3(-0.18, 0.08, 0)
+mesh = SubResource("g2")
+
+[node name="Plank3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.06, 0.08, 0)
+mesh = SubResource("g3")
+
+[node name="Plank4" type="MeshInstance3D" parent="."]
+position = Vector3(0.06, 0.08, 0)
+mesh = SubResource("g4")
+
+[node name="Plank5" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.08, 0)
+mesh = SubResource("g5")
+
+[node name="Plank6" type="MeshInstance3D" parent="."]
+position = Vector3(0.3, 0.08, 0)
+mesh = SubResource("g6")
+
+[node name="Rail1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.33, 0.32, 0)
+mesh = SubResource("g7")
+
+[node name="Post11" type="MeshInstance3D" parent="."]
+position = Vector3(-0.33, 0.2, -0.46)
+mesh = SubResource("g8")
+
+[node name="Post12" type="MeshInstance3D" parent="."]
+position = Vector3(-0.33, 0.2, 0)
+mesh = SubResource("g9")
+
+[node name="Post13" type="MeshInstance3D" parent="."]
+position = Vector3(-0.33, 0.2, 0.46)
+mesh = SubResource("g10")
+
+[node name="Rail2" type="MeshInstance3D" parent="."]
+position = Vector3(0.33, 0.32, 0)
+mesh = SubResource("g11")
+
+[node name="Post21" type="MeshInstance3D" parent="."]
+position = Vector3(0.33, 0.2, -0.46)
+mesh = SubResource("g12")
+
+[node name="Post22" type="MeshInstance3D" parent="."]
+position = Vector3(0.33, 0.2, 0)
+mesh = SubResource("g13")
+
+[node name="Post23" type="MeshInstance3D" parent="."]
+position = Vector3(0.33, 0.2, 0.46)
+mesh = SubResource("g14")

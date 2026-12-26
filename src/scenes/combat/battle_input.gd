@@ -4,11 +4,13 @@ extends Node
 ## CombatAction objects to apply_action(); rules stay in BattleState.
 ##
 ## Orders go to the active unit, except while BattleView plays it with BattleAI (the enemies in the game). In
-## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack. Left click a
+## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack, while it has the actions for it. While the mouse
+## is on an enemy it might attack, the tiles in its range show instead: green when that enemy is in range, red when not. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
-## the click), left click a red enemy to attack it, Space waits, F defends.
+## the click), left click a red enemy to attack it, Space waits, F defends (or ends the turn when no action is left).
 ## While a card or ability is being aimed, the mouse names a unit (`picking`) or a tile (`picking_tile`, area
 ## cards) instead: left click picks it, right click cancels.
+## While the field still plays the last order, a left click skips the rest of it.
 ## Alt + right click on any unit opens its stat sheet, at any time, also while aiming.
 
 signal message(text: String) ## Short feedback line for the hint bar.
@@ -19,8 +21,8 @@ signal unit_picked(unit_id: int)
 signal pick_cancelled
 signal tile_hovered(tile: Vector2i) ## While picking a tile: the one under the mouse, or BattleCards.NO_TILE.
 signal tile_picked(tile: Vector2i)
-## The mouse rests on an enemy the active shooter could shoot (NO_UNIT when it leaves).
-signal shot_aimed(unit_id: int, screen_position: Vector2)
+## The mouse rests on an enemy the active unit could attack if it is in range (NO_UNIT when it leaves).
+signal attack_aimed(unit_id: int, screen_position: Vector2)
 
 const NO_SPOT := Vector2i(-1, -1)
 
@@ -47,10 +49,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		if pointed != _pointed:
 			_pointed = pointed
 			unit_pointed.emit(pointed)
+			refresh()
 	if _is_sheet_click(event):
 		var unit_id := pointed_unit(event.position)
 		if unit_id != BattleGridView.NO_UNIT:
 			view.open_stat_sheet(unit_id)
+		get_viewport().set_input_as_handled()
+		return
+	if _is_left_click(event) and view.skip_animation():
 		get_viewport().set_input_as_handled()
 		return
 	if (picking or picking_tile) and event is InputEventMouse:
@@ -63,8 +69,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var point: Variant = view.ground_point(event.position)
 		if point != null:
 			hover_point(point)
-		aim_shot(event.position)
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		attack_aimed.emit(aimed_enemy(), event.position)
+	elif _is_left_click(event):
 		if click_screen(event.position):
 			get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -75,6 +81,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
 				get_viewport().set_input_as_handled()
+
+
+func _is_left_click(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	return click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT
 
 
 func _is_sheet_click(event: InputEvent) -> bool:
@@ -129,15 +140,14 @@ func pointed_tile(screen_position: Vector2) -> Vector2i:
 	return BattleCards.NO_TILE if point == null else BattleGridView.world_to_tile(point)
 
 
-## Reports the enemy under the mouse when the active unit would shoot it, so the cursor can say how hard.
-func aim_shot(screen_position: Vector2) -> void:
+## The living enemy under the mouse while the active unit can still attack this turn, in range or not; else NO_UNIT.
+func aimed_enemy() -> int:
 	var unit := ready_unit()
-	var unit_id := BattleGridView.NO_UNIT
-	if unit != null and unit.can_shoot():
-		var pointed := pointed_unit(screen_position)
-		if view.state.get_attack_targets(unit.unit_id).has(pointed):
-			unit_id = pointed
-	shot_aimed.emit(unit_id, screen_position)
+	var target: StackState = view.state.stacks.get(_pointed)
+	if unit == null or target == null or not unit.can_attack() or target.is_dead() or target.side == unit.side \
+			or view.state.check_use_left(CombatAction.ATTACK) != ActionResult.ERR_NONE:
+		return BattleGridView.NO_UNIT
+	return _pointed
 
 
 ## The unit that can take orders now: the active one, while nothing is being played and it is not the computer's.
@@ -148,14 +158,14 @@ func ready_unit() -> StackState:
 	return view.state.get_active_stack()
 
 
-## A left click at a screen position: on a unit's capsule it means that unit (unless it is the active one,
-## whose own capsule may hide a tile it can step to), otherwise the ground under the mouse.
+## A left click at a screen position: on an enemy's capsule it means that enemy, otherwise the ground under the mouse.
+## The active unit and its friends may stand in front of a tile it can step to, and that tile is already marked there.
 func click_screen(screen_position: Vector2) -> bool:
 	var unit := ready_unit()
 	if unit == null:
 		return false
 	var unit_id := view.unit_at(screen_position)
-	if unit_id != BattleGridView.NO_UNIT and unit_id != unit.unit_id:
+	if unit_id != BattleGridView.NO_UNIT and view.state.stacks[unit_id].side != unit.side:
 		return click_unit(unit_id)
 	var point: Variant = view.ground_point(screen_position)
 	return point != null and click_point(point)
@@ -183,6 +193,13 @@ func click_unit(unit_id: int) -> bool:
 	var other: StackState = view.state.stacks.get(unit_id)
 	if other == null or other.side == unit.side:
 		return false
+	if not unit.can_attack():
+		message.emit("%s does not fight: play ability cards" % unit.type.display_name)
+		return false
+	var spent := UnitSheet.use_reason(view.state, CombatAction.ATTACK)
+	if not spent.is_empty():
+		message.emit("%s cannot attack: %s" % [unit.type.display_name, spent.to_lower()])
+		return false
 	if not view.state.get_attack_targets(unit.unit_id).has(unit_id):
 		message.emit("%s is out of range" % other.type.display_name)
 		Audio.play(&"error")
@@ -190,15 +207,23 @@ func click_unit(unit_id: int) -> bool:
 	return _send(CombatAction.attack(unit.unit_id, unit_id))
 
 
+## WAIT or DEFEND for the active unit; DEFEND just ends the turn of one with no action left.
 func end_turn_with(action_type: StringName) -> bool:
 	var unit := ready_unit()
 	if unit == null:
 		return false
 	match action_type:
 		CombatAction.WAIT:
+			if view.state.get_actions_left() == 0:
+				message.emit("No action left to wait with: attack, or end the turn")
+				return false
 			return _send(CombatAction.wait(unit.unit_id))
 		CombatAction.DEFEND:
+			if view.state.get_actions_left() == 0:
+				return _send(CombatAction.end_turn(unit.unit_id))
 			return _send(CombatAction.defend(unit.unit_id))
+		CombatAction.END_TURN:
+			return _send(CombatAction.end_turn(unit.unit_id))
 	push_error("BattleInput.end_turn_with: %s does not end a turn here" % action_type)
 	return false
 
@@ -236,6 +261,10 @@ func refresh() -> void:
 	var reachable: Array[Vector2i] = []
 	reachable.assign(covered.keys())
 	reachable.sort()
+	var enemy_id := aimed_enemy()
+	if enemy_id != BattleGridView.NO_UNIT:
+		view.grid_view.show_attack_range(unit, state.stacks[enemy_id])
+		return
 	var targets: Array[StackState] = []
 	for unit_id in state.get_attack_targets(unit.unit_id):
 		targets.append(state.stacks[unit_id])

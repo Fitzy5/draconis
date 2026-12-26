@@ -26,7 +26,7 @@ func _made(id: StringName, count: int, side: StringName, fields: Dictionary = {}
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "def": 5, "dmg_min": 1, "dmg_max": 1, "ini": 10, "mov": 4, "gold_cost": 100}
+	var all := {"hp": 10, "atk": 5, "dmg_min": 1, "dmg_max": 1, "ini": 10, "mov": 4, "gold_cost": 100}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -100,7 +100,7 @@ func test_the_wolf_hits_about_40_percent_harder_than_before() -> void:
 	for target_id: StringName in [&"swordsman", &"bowman", &"acolyte", &"knight", &"commander"]:
 		var target := StackState.from_type(-1, _content.units.get_by_id(target_id), HERO, 1)
 		var damages: Array = [now, before].map(func(type: UnitTypeData) -> float:
-			return Damage.expected_stack_damage(StackState.from_type(-1, type, ENEMY, 100), target, 1, false, 1.0, _rules))
+			return Damage.expected_stack_damage(StackState.from_type(-1, type, ENEMY, 100), target, false, 1.0, _rules))
 		assert_almost_eq(damages[0] / damages[1], 1.4, 0.05, "against %s" % target_id)
 
 
@@ -163,7 +163,7 @@ func test_without_a_free_tile_it_waits_for_a_later_hit() -> void:
 func test_big_units_split_onto_a_free_footprint() -> void:
 	var battle := _battle([_made(&"men", 5, HERO)], [_pack(4, ENEMY, {"size": 2})], {3: Vector2i(8, 6), 2: Vector2i(10, 7)})
 	battle.deal_damage(battle.stacks[3], 1)
-	assert_eq(battle.stacks[4].anchor, Vector2i(8, 4), "(10, 6) is taken by the men")
+	assert_eq(battle.stacks[4].anchor, Vector2i(9, 5), "(10, 6) is taken by the men")
 
 
 func test_the_players_stack_splits_too_and_towards_its_own_edge() -> void:
@@ -179,6 +179,7 @@ func test_a_retaliation_splits_the_attacker_and_the_new_half_does_not_act_at_onc
 	_run_to(battle, 3)
 	var now := battle.timeline.now
 	assert_eq(_splits(battle.apply_action(CombatAction.attack(3, 2)).events).size(), 1)
+	battle.apply_action(CombatAction.end_turn(3))
 	assert_ne(battle.active_unit_id, 4)
 	assert_almost_eq(battle.timeline.get_next_at(3), now + 100.0, 0.001)
 	assert_almost_eq(battle.timeline.get_next_at(4), now + 100.0, 0.001, "1000 / INI 10 later, like the old half")
@@ -227,15 +228,6 @@ func test_healing_brings_back_at_most_66_percent_of_the_start() -> void:
 		assert_eq(battle.stacks[unit_id].count, 8, "66% of 12")
 
 
-func test_the_card_cycle_does_not_wait_for_a_half_whose_stack_had_its_turn() -> void:
-	var battle := _battle([_pack(10, HERO), _made(&"men", 5, HERO)], [_made(&"foe", 5, ENEMY)],
-		{2: Vector2i(8, 6)})
-	_run_to(battle, 2)
-	assert_true(battle.get_cycle_waiting().has(2))
-	battle.deal_damage(battle.stacks[2], 1)
-	assert_false(battle.get_cycle_waiting().has(5), "it split during its own turn")
-
-
 # --- After the battle -----------------------------------------------------------------------
 
 func test_the_player_never_gains_creatures_from_a_split() -> void:
@@ -258,7 +250,7 @@ func test_gold_and_xp_count_the_stack_from_before_the_split() -> void:
 	battle.is_battle_over = true
 	battle.outcome = HERO
 	var result := battle.get_result()
-	assert_eq(GameState.victory_gold(result, _rules), roundi(0.15 * 12 * 100))
+	assert_eq(GameState.victory_gold(result, _rules), roundi(_rules.battle_gold_fraction * 12 * 100))
 	assert_almost_eq(result.killed_enemy_power,
 		12.0 * PowerRating.creature_power(battle.stacks[3].type, _rules), 0.001)
 

@@ -9,6 +9,7 @@ extends Resource
 @export var scale: float = 1.0
 @export_range(-180.0, 180.0) var turn_degrees: float = 0.0
 @export var tint: Color = Color.WHITE
+@export var display_name: String = "" ## What the screens call this place [PLACEHOLDER]. Empty for kinds named elsewhere.
 
 
 func validate() -> PackedStringArray:

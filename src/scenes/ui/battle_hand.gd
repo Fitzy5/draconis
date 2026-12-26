@@ -1,26 +1,24 @@
 class_name BattleHand
 extends Control
-## The commander's hand in a battle (M11-T4): a slim fan of cards showing cost and name (M20-T4). The card under
-## the mouse, or the one being aimed, lifts and grows to show its text. EnergyPanel shows the energy.
+## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7). The card under
+## the mouse, or the one being aimed, lifts and grows to show its text. ManaPanel shows the mana.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
-## one unit or a square is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
+## one unit or an area is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
 ## It only calls BattleState's queries and play_card().
 
-const CARD_SIZE := Vector2(128, 84)
-const LIFTED_HEIGHT := 200.0 ## A lifted card grows upwards to fit its text.
-const FAN_WIDTH := 720.0 ## More cards overlap to stay within this.
+const CARD_SIZE := Vector2(144, 116)
+const TEXT_LEFT := 12.0 ## Beside the gold strip.
+const PADDING := 4.0
+const LIFTED_HEIGHT := 260.0 ## A lifted card grows upwards at least to this, and more to fit a long text.
+const FAN_WIDTH := 680.0 ## More cards overlap to stay within this: the room between the unit panel and the Auto button.
 const CARD_GAP := 4.0
-const FAN_DEGREES := 3.0 ## Tilt between neighbours.
+const FAN_DEGREES := 0.0 ## Tilt between neighbours. Pixel pictures and letters break up when tilted.
 const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
 const LIFT := 8.0
-const COST_COLOR := Color(1.0, 0.85, 0.3)
-const CARD_COLOR := Color(0.16, 0.15, 0.2, 0.96)
-const BORDER_COLOR := Color(0.5, 0.5, 0.55)
-const SELECTED_BORDER := Color(0.75, 0.3, 1.0)
 const GREYED_MODULATE := Color(0.55, 0.55, 0.55, 0.95)
 const DEAL_SECONDS := 0.22
 const DEAL_STAGGER := 0.07
@@ -106,11 +104,13 @@ func unplayable_reason(instance_id: int) -> String:
 	var state := view.state
 	var locked := state.check_card_turn()
 	if locked == ActionResult.ERR_CARD_LIMIT:
-		return "already cast a spell this turn"
+		return "already used an ability card this turn"
+	if locked == ActionResult.ERR_NO_ACTIONS:
+		return "no actions left"
 	if locked != ActionResult.ERR_NONE or view.is_ai_turn():
 		return "only on the commander's turn"
 	if not state.deck.can_afford(instance_id):
-		return "not enough energy"
+		return "not enough mana"
 	var card := state.deck.get_card(instance_id)
 	if not card.is_allowed_in(state.arena):
 		return "not allowed here"
@@ -131,8 +131,8 @@ func hover_card(instance_id: int) -> void:
 	if card.needs_target_choice():
 		view.hint_label.text = "%s: click the card, then point at a unit." % card.display_name
 	elif card.needs_tile_choice():
-		view.hint_label.text = "%s: click the card, then place the %dx%d square." % [card.display_name,
-			card.area_size, card.area_size]
+		view.hint_label.text = "%s: click the card, then place its area, %d tiles wide." % [card.display_name,
+			card.area_size]
 	else:
 		_preview(instance_id, BattleCards.NO_TARGET)
 
@@ -162,7 +162,7 @@ func press_card(instance_id: int) -> void:
 	view.battle_input.picking_tile = card.needs_tile_choice()
 	view.show_aim(card)
 	view.hint_label.text = "%s: %s. Right-click cancels." % [card.display_name,
-		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the square"]
+		"point at a unit, click to play" if card.needs_target_choice() else "click the centre of the area"]
 	refresh()
 
 
@@ -274,7 +274,7 @@ func _layout() -> void:
 		var instance_id: int = card.get_meta("instance_id")
 		var lifted := instance_id == _lifted or instance_id == selected
 		var from_middle := i - (count - 1) * 0.5
-		var height := LIFTED_HEIGHT if lifted else CARD_SIZE.y
+		var height := _lifted_height(card) if lifted else CARD_SIZE.y
 		card.size = Vector2(CARD_SIZE.x, height)
 		card.position = Vector2((size.x - width) * 0.5 + i * step,
 			size.y - height - (LIFT if lifted else maxf(0.0, LIFT - from_middle * from_middle * FAN_DROP)))
@@ -282,6 +282,13 @@ func _layout() -> void:
 		card.rotation_degrees = 0.0 if lifted else from_middle * FAN_DEGREES
 		card.z_index = 1 if lifted else 0
 		(card.get_node("Rows/Text") as Label).visible = lifted
+
+
+func _lifted_height(card: Button) -> float:
+	var text := card.get_node("Rows/Text") as Label
+	var text_size := text.get_theme_font("font").get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT,
+		CARD_SIZE.x - TEXT_LEFT - PADDING, text.get_theme_font_size("font_size"))
+	return maxf(LIFTED_HEIGHT, CARD_SIZE.y + text_size.y + PADDING)
 
 
 func _deal() -> void:
@@ -316,27 +323,39 @@ func _make_card(instance_id: int) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not reason.is_empty()
 	button.tooltip_text = card.description if reason.is_empty() else "%s\n(%s)" % [card.description, reason]
-	var style := StyleBoxFlat.new()
-	style.bg_color = CARD_COLOR
-	style.set_corner_radius_all(8)
-	style.set_border_width_all(3 if instance_id == selected else 1)
-	style.border_color = SELECTED_BORDER if instance_id == selected else BORDER_COLOR
-	for state_name in ["normal", "hover", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state_name, style)
+	button.theme_type_variation = &"ChosenButton" if instance_id == selected else &"HandCard"
 	# The greying is on the content, so the deal animation can fade the whole button.
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	rows.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(PADDING))
+	rows.offset_left = TEXT_LEFT
 	if not reason.is_empty():
 		rows.modulate = GREYED_MODULATE
 	button.add_child(rows)
 	rows.add_theme_constant_override("separation", 0)
-	rows.add_child(_label("Cost", str(card.cost), 18, COST_COLOR))
-	var name_label := _label("Name", card.display_name, 16, Color.WHITE)
+	var picture := CardArt.picture(card, 2)
+	rows.add_child(picture)
+	# The cost sits on the corner of the picture.
+	var badge := ColorRect.new()
+	badge.name = "Badge"
+	badge.color = Palette.shared().menu_back
+	badge.size = Vector2(24, 24)
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.add_child(badge)
+	var cost := _label("Cost", str(card.cost), &"CardCost")
+	cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	badge.add_child(cost)
+	if card.is_trait():
+		var star := TraitStar.create(card.rarity)
+		picture.add_child(star)
+		star.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
+	var name_label := _label("Name", card.display_name)
 	name_label.clip_text = true
 	rows.add_child(name_label)
-	var text := _label("Text", card.description, 16, Color(0.85, 0.85, 0.85))
+	var text := _label("Text", card.description, &"MutedLabel")
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.clip_text = true
@@ -348,11 +367,10 @@ func _make_card(instance_id: int) -> Button:
 	return button
 
 
-func _label(node_name: String, text: String, size: int, color: Color) -> Label:
+func _label(node_name: String, text: String, variation := &"") -> Label:
 	var label := Label.new()
 	label.name = node_name
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
+	label.theme_type_variation = variation
 	return label

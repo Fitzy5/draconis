@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"fire_breath"
 display_name = "Fire Breath"
-description = "Deal 15 fire damage per Dragon, up to 23, to every stack in a 3x3 square (friends too)."
+description = "Deal 15 fire damage per Dragon, up to 23, to every stack in an area 3 tiles wide (friends too)."
 effect = &"damage"
 target = &"area"
 amount = 8

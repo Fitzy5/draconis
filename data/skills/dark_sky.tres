@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"dark_sky"
+display_name = "Rain of Arrows"
+description = "Damage to all enemies."
+tree = &"arcane"
+requires = Array[StringName]([&"first_spark"])
+card_id = &"rain_of_arrows"
+card_copies = 2

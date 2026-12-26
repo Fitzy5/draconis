@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"wolves_at_the_farm"
+title = "Wolves at the farm"
+text = "A pack of wolves is harassing a peasant, who has climbed onto a hay cart and is running out of things to throw."
+closing_text = "The peasant climbs down and digs a bundle out of the hay. \"The Company used to come without being paid,\" they say, and hold it out anyway."
+stars = 1
+army = Dictionary[StringName, int]({
+&"wolf": 14
+})

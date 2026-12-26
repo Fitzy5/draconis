@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
 [ext_resource type="Resource" path="res://data/abilities/fire_breath.tres" id="3_fire_breath"]
+[ext_resource type="Resource" path="res://data/traits/dragon_fear.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -11,22 +12,29 @@ display_name = "Dragon"
 kind = &"creature"
 hp = 220
 atk = 20
-def = 18
 dmg_min = 30
 dmg_max = 45
 ini = 11
 mov = 8
+stealth = 5
 attack_range = 1
 shots = 0
 size = 3
-damage_type = &"fire"
+damage_type = &"slash"
+element = &"fire"
 mag = 0
+special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 35,
+&"slash": 35,
+&"blunt": 35,
+&"cold": -50,
+&"fire": 50
 })
 abilities = Array[ExtResource("2_ability")]([ExtResource("3_fire_breath")])
 tier = 5
+power_factor = 1.667
 gold_cost = 2500
 weekly_growth = 1
 portrait = "res://art/portraits/dragon.png"

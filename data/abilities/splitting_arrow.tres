@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"splitting_arrow"
+display_name = "Splitting Arrow"
+description = "Deal {amount} piercing damage to one foe. The 2 nearest others take half."
+effect = &"damage"
+target = &"enemy"
+amount = 25
+per_sp = 6
+damage_type = &"piercing"
+chain_count = 2
+chain_percent = 50
+uses_per_battle = 2
+mana_cost = 3
+is_class_power = true

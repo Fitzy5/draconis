@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"griffin_nest"
+title = "The griffin's nest"
+text = "Poachers have netted a griffin and are climbing up to its eggs. The new lords in Veyra want one for their table."
+closing_text = "The griffin looks at Jan for a long time. Then it leaves something shiny at his feet."
+stars = 3
+army = Dictionary[StringName, int]({
+&"skirmisher": 40,
+&"bowman": 50
+})

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"sunder"
+display_name = "Sunder"
+description = "One of your units gets -{amount} physical resistance for this battle."
+effect = &"modify_stat"
+target = &"enemy"
+amount = -15
+stat = &"resist"
+uses_per_battle = 2

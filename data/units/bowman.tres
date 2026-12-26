@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/pinning_shot.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -9,20 +10,25 @@ display_name = "Bowman"
 kind = &"creature"
 hp = 8
 atk = 6
-def = 3
 dmg_min = 2
 dmg_max = 3
 ini = 9
 mov = 4
+stealth = 45
 attack_range = 8
 shots = 10
 size = 1
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 0
-resistances = Dictionary[StringName, float]({
-&"ice": 1.5
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": 5,
+&"slash": -40,
+&"blunt": 5,
+&"cold": -50
 })
 tier = 1
+power_factor = 1.406
 gold_cost = 50
 weekly_growth = 10
 portrait = "res://art/portraits/bowman.png"

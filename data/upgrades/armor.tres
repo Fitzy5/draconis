@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="UpgradePathData" format=3]
+
+[ext_resource type="Script" path="res://src/core/upgrade_path_data.gd" id="1_path"]
+
+[resource]
+script = ExtResource("1_path")
+id = &"armor"
+display_name = "Armor"
+description = "Better armor: more physical resistance and health"
+order = 2
+level_prices = Array[int]([100, 250, 550, 1200, 2500])
+level_bonuses = Array[Dictionary]([{
+&"resist": 3,
+&"hp_pct": 6
+}, {
+&"resist": 6,
+&"hp_pct": 12
+}, {
+&"resist": 9,
+&"hp_pct": 18
+}, {
+&"resist": 12,
+&"hp_pct": 24
+}, {
+&"resist": 15,
+&"hp_pct": 30
+}])

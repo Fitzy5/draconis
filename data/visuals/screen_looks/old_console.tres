@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ScreenLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/screen_look.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"old_console"
+display_name = "Old console"
+order = 3
+pixel_size = 7.0
+smear = 8.0
+darkness = 45.0
+colors = 7.0

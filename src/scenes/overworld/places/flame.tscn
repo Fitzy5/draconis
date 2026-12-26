@@ -1,0 +1,72 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+[ext_resource type="Script" path="res://src/scenes/common/fire_light.gd" id="20_fire"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"fire"
+glows = true
+
+[sub_resource type="CylinderMesh" id="g1"]
+material = SubResource("m1")
+top_radius = 0
+bottom_radius = 0.13
+height = 0.36
+radial_segments = 6
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g2"]
+material = SubResource("m1")
+top_radius = 0
+bottom_radius = 0.08
+height = 0.22
+radial_segments = 6
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g3"]
+material = SubResource("m1")
+top_radius = 0
+bottom_radius = 0.07
+height = 0.2
+radial_segments = 6
+rings = 0
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"fire_core"
+glows = true
+
+[sub_resource type="CylinderMesh" id="g4"]
+material = SubResource("m2")
+top_radius = 0
+bottom_radius = 0.08
+height = 0.2
+radial_segments = 6
+rings = 0
+
+[node name="Flame" type="Node3D"]
+
+[node name="Flame" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.18, 0)
+mesh = SubResource("g1")
+
+[node name="Flame2" type="MeshInstance3D" parent="."]
+position = Vector3(0.08, 0.1, 0.05)
+rotation = Vector3(0, 0.523599, -0.139626)
+mesh = SubResource("g2")
+
+[node name="Flame3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.08, 0.1, 0.04)
+rotation = Vector3(0, 0.174533, 0.139626)
+mesh = SubResource("g3")
+
+[node name="Core" type="MeshInstance3D" parent="."]
+position = Vector3(0.01, 0.1, 0.09)
+mesh = SubResource("g4")
+
+[node name="Firelight" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.45, 0.15)
+script = ExtResource("20_fire")
+light_energy = 4.0
+omni_range = 3.5

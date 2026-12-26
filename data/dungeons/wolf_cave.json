@@ -1,0 +1,44 @@
+{
+  "id": "wolf_cave",
+  "display_name": "Wolf Cave",
+  "look": "cave",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "north",
+  "rooms": [
+    {"name": "Cave Mouth", "rect": [1, 6, 5, 6]},
+    {"name": "High Cave", "rect": [1, 1, 18, 3]},
+    {"name": "Wolf Den", "rect": [14, 6, 6, 6]},
+    {"name": "Bone Pit", "rect": [8, 6, 5, 6]}
+  ],
+  "switches": [
+    {"id": "high_cave", "cell": [1, 2], "side": "west"},
+    {"id": "den", "cell": [18, 11], "side": "south"},
+    {"id": "mouth", "cell": [1, 6], "side": "west"}
+  ],
+  "doors": [
+    {"id": "bone_pit", "cell": [13, 9], "switches": ["high_cave", "den", "mouth"]}
+  ],
+  "chest": {"cell": [10, 7], "card": "haste"},
+  "shortcut": {"cell": [6, 8]},
+  "encounters": [
+    {"id": "high_wolves", "cell": [10, 2], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 47}, "radius": 1.6, "round": [[16, 2]]},
+    {"id": "den_bears", "cell": [15, 8], "enemies": ["cave_bear", "wolf"], "army": {"cave_bear": 8, "wolf": 28}, "radius": 1.6, "round": [[18, 8]]}
+  ],
+  "rows": [
+    "#####################",
+    "##.......##.......###",
+    "#..................##",
+    "#........##........##",
+    "###..##########..####",
+    "###..##########..####",
+    "#...####.....###...##",
+    "#....###.....##....##",
+    "#.S..........#.....##",
+    "#X...###............#",
+    "#....###....###....##",
+    "##..#####..#####...##",
+    "#####################"
+  ]
+}

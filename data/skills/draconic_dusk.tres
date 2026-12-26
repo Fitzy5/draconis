@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"draconic_dusk"
+display_name = "Draconic Dusk"
+description = "Cards that weaken one enemy also reach an enemy right beside it."
+tree = &"dark"
+requires = Array[StringName]([&"stopped_clock", &"bad_dreams"])
+perks = Dictionary[StringName, int]({
+&"hex_spreads": 1
+})

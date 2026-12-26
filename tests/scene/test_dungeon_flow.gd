@@ -4,6 +4,7 @@ extends GutTest
 ## The party walks onto the entrance with the overworld's own two clicks; in the dungeon the player is driven
 ## by real physics frames (scripted walk input or real W key events), and collides with the wall bodies.
 
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 77
 const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
 
@@ -40,7 +41,7 @@ func _entrance() -> int:
 ## Opens the overworld, puts the party next to the dungeon entrance and walks onto it with two clicks.
 ## Returns [entrance id, entrance tile, dungeon view].
 func _walk_into_dungeon() -> Array:
-	GameManager.new_game(SEED)
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	var overworld := SceneRouter.go_to_overworld()
 	var world := GameManager.game.overworld
 	var entrance := _entrance()
@@ -80,7 +81,7 @@ func test_walking_onto_the_entrance_opens_the_dungeon_at_its_start() -> void:
 	assert_eq(game.dungeon.dungeon_id, &"dungeon_01")
 	assert_eq(game.dungeon.entrance_tile, got[1])
 	assert_same(view.state, game.dungeon, "the scene shows the game's dungeon")
-	assert_eq(view.layout.rooms.size(), 3)
+	assert_eq(view.layout.rooms.size(), 10)
 	assert_eq(view.get_player_cell(), view.layout.start_cell, "player stands on the start")
 	assert_almost_eq(view.player.get_yaw(), view.layout.start_yaw, 0.001, "facing the start direction")
 	assert_true(view.player.camera.current, "first-person camera is the active one")

@@ -178,8 +178,8 @@ static func _heap_pop(heap: Array[Array]) -> Array:
 	return top
 
 
-# --- Phase 2 footprints (ROADMAP 4b.2). A unit of size S covers the S x S square whose top-left tile is its
-# anchor (Grid.footprint_tiles); these searches move anchors one tile at a time.
+# --- Footprints. A unit covers one or more tiles around its anchor (Grid.footprint_tiles); these searches move anchors
+# one tile at a time, and the footprint keeps its shape.
 # `impassable` = tiles the mover may not cross (in battle: enemy units); `occupied` = tiles it may cross but not
 # end on (allied units) [PLACEHOLDER rule]. Tiles of the mover's own start footprint are ignored in
 # both, so callers may pass every unit's tiles.
@@ -192,7 +192,7 @@ static func _heap_pop(heap: Array[Array]) -> Array:
 # Ties are broken as in find_path, so paths are reproducible.
 
 
-## Cheapest anchor path for a size x size unit, both ends included. Empty when there is none, or when the
+## Cheapest anchor path for a unit of this size, both ends included. Empty when there is none, or when the
 ## footprint cannot land at `to_anchor`. `from_anchor` == `to_anchor` gives [from_anchor].
 ## The start footprint must be on the grid; `size` must be at least 1.
 static func find_path_sized(grid: Grid, from_anchor: Vector2i, to_anchor: Vector2i, size: int, flying: bool,
@@ -239,7 +239,7 @@ static func find_path_sized(grid: Grid, from_anchor: Vector2i, to_anchor: Vector
 	return path
 
 
-## Every anchor a size x size unit can land on within `max_cost`, mapped to its cost. Excludes `from_anchor`.
+## Every anchor a unit of this size can land on within `max_cost`, mapped to its cost. Excludes `from_anchor`.
 ## Paths follow the same rules as find_path_sized. The start footprint must be on the grid, `size` at least 1
 ## and `max_cost` not negative.
 static func reachable_anchors(grid: Grid, from_anchor: Vector2i, size: int, max_cost: int, flying: bool,
@@ -329,12 +329,12 @@ static func _step_cost(grid: Grid, current: Vector2i, next: Vector2i, size: int,
 		return 1 if grid.footprint_in_bounds(next, size) else -1
 	if not grid.footprint_fits(next, size) or _touches(grid, next, size, impassable, own):
 		return -1
+	if not grid.has_costs():
+		return 1
 	var cost := 1
+	var old_tiles := grid.footprint_tiles(current, size)
 	for tile: Vector2i in grid.footprint_tiles(next, size):
-		var dx := tile.x - current.x
-		var dy := tile.y - current.y
-		var in_old := dx >= 0 and dy >= 0 and dx < size and dy < size
-		if not in_old:
+		if not old_tiles.has(tile):
 			cost = maxi(cost, grid.get_cost(tile))
 	return cost
 

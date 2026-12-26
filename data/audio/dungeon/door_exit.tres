@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"door_exit"
 takes = Array[String](["res://audio/dungeon/door_exit.ogg"])
-volume_db = -7.0
+volume_db = -6.5
 pitch_spread = 0.03

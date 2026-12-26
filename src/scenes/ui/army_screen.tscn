@@ -10,41 +10,53 @@ title = "Army"
 panel_id = &"army"
 
 [node name="Heading" type="Label" parent="VBox/Body" index="0"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "Champions: drag a card into a slot"
-
-[node name="Rows" type="VBoxContainer" parent="VBox/Body" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="CardsHeading" type="Label" parent="VBox/Body" index="2"]
-layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "Your cards"
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Body" index="3"]
-unique_name_in_owner = true
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body" index="1"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="List" type="GridContainer" parent="VBox/Body/Scroll" index="0"]
+[node name="Rows" type="VBoxContainer" parent="VBox/Body/Scroll" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 4
-columns = 2
+theme_override_constants/separation = 4
 
-[node name="ArmyLabel" type="Label" parent="VBox/Body" index="4"]
+[node name="ArmyLabel" type="Label" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 
-[node name="Army" type="HFlowContainer" parent="VBox/Body" index="5"]
+[node name="Army" type="HFlowContainer" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
+
+[node name="TraitPick" type="VBoxContainer" parent="VBox/Body" index="4"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Head" type="HBoxContainer" parent="VBox/Body/TraitPick" index="0"]
+layout_mode = 2
+
+[node name="TraitTitle" type="Label" parent="VBox/Body/TraitPick/Head" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AutoPick" type="Button" parent="VBox/Body/TraitPick/Head" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Pick for me"
+
+[node name="TraitChoices" type="HBoxContainer" parent="VBox/Body/TraitPick" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6

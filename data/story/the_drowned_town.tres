@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"the_drowned_town"
+title = "The drowned town"
+text = "The town did not sink. Its sluice was opened from the outside, on a night when Corvane soldiers slept here, and the order still hangs in the lock house under glass. It has a Draconis seal. The people of the town are not mentioned in it. \"Did you know?\" Jan asks. \"I know now,\" says Leo."
+order = 10
+trigger = &"dungeon_cleared"
+trigger_id = &"sunken_town"

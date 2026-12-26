@@ -1,30 +1,42 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/melting_fire.tres" id="9_special"]
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
+[ext_resource type="Resource" path="res://data/classes/wizard.tres" id="10_class"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="11_ability_script"]
+[ext_resource type="Resource" path="res://data/abilities/flame_burst.tres" id="11_ability"]
 
 [resource]
 script = ExtResource("1_unit")
 id = &"mage"
-display_name = "Mage"
+display_name = "Iria"
 kind = &"champion"
 hp = 60
 atk = 8
-def = 6
 dmg_min = 10
 dmg_max = 14
 ini = 9
 mov = 4
+stealth = 35
 attack_range = 7
 shots = 12
 size = 1
-damage_type = &"fire"
+damage_type = &"blunt"
+element = &"fire"
 mag = 4
-resistances = Dictionary[StringName, float]({
-&"fire": 0.5,
-&"ice": 0.5,
-&"physical": 1.5
+abilities = Array[ExtResource("11_ability_script")]([ExtResource("11_ability")])
+special = ExtResource("9_special")
+resistances = Dictionary[StringName, int]({
+&"piercing": -30,
+&"slash": -30,
+&"blunt": -30,
+&"cold": 50,
+&"fire": 50
 })
+hero_classes = Array[ExtResource("10_class_script")]([ExtResource("10_class")])
 tier = 1
+power_factor = 3.120
 gold_cost = 0
 weekly_growth = 0
 portrait = "res://art/portraits/mage.png"

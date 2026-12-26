@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"night_of_red_banners"
+title = "The night of red banners"
+text = "House Corvane comes to supper in Veyra with two hundred guests, and every guest has brought a sword. Chancellor Merrin, who keeps the keys, opens the gate to the rest of the army. By midnight Lord and Lady Draconis are dead and red cloth hangs from the towers. Uncle Bastian holds the kitchen stair alone. Behind him Leo Draconis and his sister Iria go down to the river gate with one cloak between them. Iria looks back. Leo counts the boats."
+order = 1
+trigger = &"new_game"

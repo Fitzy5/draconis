@@ -4,22 +4,42 @@ extends RefCounted
 ## and debuffs). It only reads the BattleState; the scenes draw what it returns.
 
 const HP_SHORT := "%d/%d HP"
+const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
+const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
+## What a bonus to one stat of a creature stack says (Ids.UPGRADE_STATS).
+const BONUS_TEXTS: Dictionary[StringName, String] = {
+	Ids.STAT_ATK: "+%d ATK", Ids.STAT_RESIST: "+%d resistance", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
+	Ids.STAT_MOV: "+%d Speed"}
+## What the attack shape of a hero does.
+const SHAPE_TEXTS: Dictionary[StringName, String] = {
+	Ids.SHAPE_MASS: "Mass: attacks also hit the other enemies in a cone, for part of the damage.",
+	Ids.SHAPE_CONCENTRATED: "Concentrated: attacks hit one target harder and ignore part of its resistance.",
+}
 
 
 ## One active buff or debuff.
 class EffectLine:
 	extends RefCounted
-	var text: String ## "ATK +4", "Damage -20%", "Defend: DEF x1.5".
+	var text: String ## "ATK +4", "Resistance -15", "Damage -20%", "Defend: Resistance +15".
 	var duration: String ## How long it still lasts, in the unit's own turns.
+	var brief: String ## The same in few words, for the unit panel.
 	var is_buff: bool
+	var is_trait: bool ## Given for the battle by a card or an ability.
 
 
-## One "name: value" line. `base` is the unmodified value, empty when nothing changes the stat.
+	## The mark in front of it: the star of a trait, or whether it helps.
+	func get_mark() -> String:
+		return STAR if is_trait else "▲ " if is_buff else "▼ "
+
+
+## One "name: value" line. `base` is the unit type's own value, before items, passives and effects; empty when
+## nothing changes the stat.
 class Row:
 	extends RefCounted
 	var label: String
 	var value: String
 	var base: String
+	var traits: Dictionary[String, StringName] ## Of the row "Traits": each name with its rarity.
 	var change: int ## 1 raised, -1 lowered, 0 as written.
 
 
@@ -28,11 +48,157 @@ static func hp_line(stack: StackState) -> String:
 	return HP_SHORT % [stack.top_hp, stack.type.hp]
 
 
-## "Your creature stack", "Enemy champion", "Your commander".
+## "Your creature stack", "Allied creature stack", "Enemy champion", "Your commander".
 static func subtitle(stack: StackState) -> String:
 	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
-	var kind := "creature stack" if stack.type.kind == Ids.UNIT_KIND_CREATURE else String(stack.type.kind)
-	return "%s %s" % [side, kind]
+	if stack.faction != &"":
+		side = "Allied"
+	match stack.type.kind:
+		Ids.UNIT_KIND_CREATURE:
+			return "%s creature stack" % side
+		Ids.UNIT_KIND_ENEMY_COMMANDER:
+			var classes := stack.type.get_class_title()
+			return "%s commander%s" % [side, "" if classes.is_empty() else ", " + classes]
+	var title := stack.type.get_class_title()
+	return "%s %s" % [side, title if not title.is_empty() else String(stack.type.kind)]
+
+
+## What the active unit can still do in its turn: "2 actions + free attack", "Free attack left", "1 action left".
+static func actions_line(battle: BattleState) -> String:
+	var stack := battle.get_active_stack()
+	if stack == null:
+		return ""
+	var left := battle.get_actions_left()
+	var count := "%d action%s" % [left, "" if left == 1 else "s"]
+	if stack.can_shoot() or battle.active_uses.has(CombatAction.ATTACK):
+		return count + " left"
+	return "Free attack left" if left == 0 else count + " + free attack"
+
+
+## Why the active unit cannot do this kind of thing any more this turn, in words (empty = it can).
+static func use_reason(battle: BattleState, kind: StringName) -> String:
+	match battle.check_use_left(kind):
+		ActionResult.ERR_NONE:
+			return ""
+		ActionResult.ERR_NO_ACTIONS:
+			return "No actions left"
+	return "Already done this turn"
+
+
+## "Shield Line: Friends right next to it get +5 physical resistance.", empty for a unit without a special trait.
+static func special_line(type: UnitTypeData) -> String:
+	return "" if type.special == null else STAR + "%s: %s" % [type.special.display_name, type.special.get_text()]
+
+
+## The passives of an enemy commander, one text each: "Drilled Ranks: The whole army gets +5 physical resistance while it lives."
+static func passive_lines(type: UnitTypeData) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for passive in type.get_specials():
+		lines.append("%s: %s" % [passive.display_name, passive.get_text()])
+	return lines
+
+
+## The spells of an enemy commander with what they do at its MAG, one text each:
+## "Fire Bolt (2 uses): Deal 26 fire damage to one of your units." In battle, "(1 of 2 uses left)".
+static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bool) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for spell: AbilityData in commander.type.abilities:
+		var casts := "%d use%s" % [spell.uses_per_battle, "" if spell.uses_per_battle == 1 else "s"]
+		if in_battle:
+			casts = "%d of %s left" % [commander.get_uses_left(spell.id), casts]
+		var amount := absi(BattleCards.ability_amount(spell, commander, rules))
+		lines.append("%s (%s): %s" % [spell.display_name, casts, _ability_text(spell, amount)])
+	return lines
+
+
+## What a hero can do, with its numbers and its price: "Arcane Bolt (3 mana): Deal 80 energy damage to one foe." The attack
+## shape it has learned comes last.
+static func hero_ability_lines(type: UnitTypeData, rules: RulesConfig) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var stack := StackState.from_type(-1, type, Ids.SIDE_HERO, 1)
+	for ability in type.abilities:
+		lines.append("%s (%d mana): %s" % [ability.display_name, ability.mana_cost,
+			_ability_text(ability, absi(BattleCards.ability_amount(ability, stack, rules)))])
+	if type.shape != &"":
+		lines.append(SHAPE_TEXTS[type.shape])
+	return lines
+
+
+## What an ability does; a star comes first when it gives a trait for the battle.
+static func _ability_text(ability: AbilityData, amount: int) -> String:
+	return (STAR if ability.is_trait() else "") + ability.description.format({"amount": amount})
+
+
+## The names of an enemy commander's passives and of its spells with the casts left, for the unit panel.
+static func commander_brief(commander: StackState) -> String:
+	var passives: PackedStringArray = []
+	for passive in commander.type.get_specials():
+		passives.append(STAR + passive.display_name)
+	var spells: PackedStringArray = []
+	for spell: AbilityData in commander.type.abilities:
+		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
+	return "%s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
+
+
+## "Level 5 of 10, 3 more won battles to the next.", then a line for each of its traits. The player never reads the word "trait"
+## outside the stat sheet: every other text says what it does.
+static func level_line(stack: StackState, rules: RulesConfig) -> String:
+	var level := stack.get_level(rules)
+	var line := "Level %d of %d" % [level, rules.unit_max_level]
+	if level < rules.unit_max_level:
+		var left := ceili(level * rules.unit_battles_per_level - stack.xp - 0.0001)
+		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
+	line += "."
+	for text in trait_lines(stack, rules):
+		line += "\n" + STAR + text
+	var asleep := stack.traits.size() - stack.get_active_traits(rules).size()
+	if asleep > 0:
+		line += "\n%d more once the stack has its levels back." % asleep
+	return line
+
+
+## "+6 resistance, +12% HP": what an upgrade level or a piece of equipment gives a creature stack.
+static func bonus_text(bonuses: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for stat in Ids.UPGRADE_STATS:
+		if bonuses.get(stat, 0) > 0:
+			parts.append(BONUS_TEXTS[stat] % bonuses[stat])
+	return ", ".join(parts)
+
+
+## "Equipment, 1 of 2 slots: Honed Weapons (+3 ATK)."
+static func gear_line(stack: StackState, rules: RulesConfig) -> String:
+	var worn := stack.get_active_gear(rules)
+	var places := stack.get_gear_places(rules)
+	var names: PackedStringArray = []
+	for item in worn:
+		names.append("%s (%s)" % [item.display_name, bonus_text(item.bonuses)])
+	return "Equipment, %d of %d slot%s%s" % [worn.size(), places, "" if places == 1 else "s",
+		"" if names.is_empty() else ": " + ", ".join(names)]
+
+
+## The working traits of a stack, one text each: "Hard Strikes II: +20% damage with every attack."
+static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var tiers := UnitTraits.tiers(stack, rules)
+	for unit_trait in tiers:
+		lines.append("%s: %s" % [unit_trait.get_tier_name(tiers[unit_trait]), unit_trait.get_text(tiers[unit_trait])])
+	return lines
+
+
+## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
+static func tooltip(type: UnitTypeData, first_line: String) -> String:
+	return first_line if type.special == null else "%s\n%s" % [first_line, break_lines(special_line(type))]
+
+
+## Tooltips do not wrap by themselves.
+static func break_lines(text: String, width := TOOLTIP_WIDTH) -> String:
+	var lines: PackedStringArray = [""]
+	for word in text.split(" "):
+		if not lines[-1].is_empty() and lines[-1].length() + word.length() >= width:
+			lines.append("")
+		lines[-1] += word if lines[-1].is_empty() else " " + word
+	return "\n".join(lines)
 
 
 static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
@@ -44,44 +210,99 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Total HP", "%d/%d" % [stack.get_total_hp(), stack.start_count * type.hp]))
 	else:
 		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
-	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
-	result.append(_stat_row("Defense", stack, Ids.STAT_DEF))
-	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
-	if type.kind == Ids.UNIT_KIND_CREATURE:
-		damage += " each"
-	result.append(_row("Damage", damage))
+	if stack.temp_hp > 0:
+		result.append(_row("Temporary HP", str(stack.temp_hp)))
+	if stack.can_attack():
+		result.append_array(_attack_rows(battle, stack))
+	if type.kind == Ids.UNIT_KIND_CREATURE and stack.side == Ids.SIDE_HERO and stack.faction == &"":
+		result.append(_row("Unit level", str(stack.get_level(battle.rules))))
+		var worn: PackedStringArray = []
+		for item in stack.get_active_gear(battle.rules):
+			worn.append(item.display_name)
+		if not worn.is_empty():
+			result.append(_row("Equipment", ", ".join(worn)))
 	result.append(_stat_row("Initiative", stack, Ids.STAT_INI))
-	result.append(_stat_row("Movement", stack, Ids.STAT_MOV))
+	result.append(_stat_row("Speed", stack, Ids.STAT_MOV))
+	if stack.can_attack():
+		result.append(_row("Range", "any") if stack.get_reach() == StackState.ANY_RANGE
+			else _stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 	if type.is_ranged():
-		result.append(_stat_row("Range", stack, Ids.STAT_ATTACK_RANGE))
 		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
 		result.append(_row("Magic", str(type.mag)))
+	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		result.append(_row("Ability power", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_COMMANDER and battle.commander != null:
 		result.append(_row("Level", str(battle.commander.level)))
-		result.append(_row("Spell power", str(battle.commander.get_spell_power())))
+		result.append(_row("Ability power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
-	result.append(_row("Size", "%dx%d" % [type.size, type.size]))
-	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
-	if not type.traits.is_empty():
-		var names: PackedStringArray = []
-		for trait_id: StringName in type.traits:
-			names.append(String(trait_id).capitalize())
-		result.append(_row("Traits", ", ".join(names)))
+	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
+	if stack.can_attack():
+		result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
+	var names: Dictionary[String, StringName] = {}
+	for trait_id: StringName in type.traits:
+		names[String(trait_id).capitalize()] = Ids.RARITY_COMMON
+	var tiers := UnitTraits.tiers(stack, battle.rules)
+	for unit_trait in tiers:
+		names[unit_trait.get_tier_name(tiers[unit_trait])] = unit_trait.rarity
+	if not names.is_empty():
+		result.append(_row("Traits", ", ".join(names.keys())))
+		result[-1].traits = names
 	if type.has_trait(Ids.TRAIT_SPLIT):
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
-	var resistances: PackedStringArray = []
-	for damage_type: StringName in type.resistances:
-		resistances.append("%s %d%%" % [damage_type, roundi(type.resistances[damage_type] * 100.0)])
-	if not resistances.is_empty():
-		result.append(_row("Damage taken", ", ".join(resistances)))
+	for weak: bool in [true, false]:
+		var types := resistance_text(stack, weak)
+		if not types.is_empty():
+			result.append(_row("Weak to" if weak else "Resists", types))
+	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+		return result # its spells have their own part of the sheet
 	for ability: AbilityData in type.abilities:
-		result.append(_row(ability.display_name,
-			"%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
+		result.append(_row(ability.display_name, "%d mana" % ability.mana_cost if battle.pays_mana(stack)
+			else "%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
 	return result
 
 
+## Its attack stat, damage and attack shape.
+static func _attack_rows(battle: BattleState, stack: StackState) -> Array[Row]:
+	var result: Array[Row] = []
+	var type := stack.type
+	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
+	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
+	var element := stack.get_element(battle.rules)
+	if element != &"":
+		damage += " +%d%% %s" % [roundi(stack.get_element_share(battle.rules) * 100.0), element]
+	if type.kind == Ids.UNIT_KIND_CREATURE:
+		damage += " each"
+	result.append(_row("Damage", damage))
+	if stack.get_shape(battle.rules) != &"":
+		result.append(_row("Attack shape", stack.get_shape(battle.rules)))
+	return result
+
+
+## The damage types a unit is weak to, or those it resists, with their percentages now: "slash 55, piercing 15". Three equal
+## physical types are "physical 15"; 100 or more is "immune to cold".
+static func resistance_text(stack: StackState, weak: bool) -> String:
+	var values: Dictionary[StringName, int] = {}
+	for damage_type in Ids.DAMAGE_TYPES:
+		values[damage_type] = stack.get_resistance(damage_type)
+	var first := values[Ids.PHYSICAL_TYPES[0]]
+	if Ids.PHYSICAL_TYPES.all(func(physical: StringName) -> bool: return values[physical] == first):
+		for physical in Ids.PHYSICAL_TYPES:
+			values.erase(physical)
+		values[&"physical"] = first
+	var names: Array[StringName] = values.keys()
+	names = names.filter(func(damage_type: StringName) -> bool:
+		return values[damage_type] < 0 if weak else values[damage_type] > 0)
+	names.sort_custom(func(a: StringName, b: StringName) -> bool: return absi(values[a]) > absi(values[b]))
+	var parts: PackedStringArray = []
+	for damage_type in names:
+		parts.append("immune to %s" % damage_type if values[damage_type] >= UnitTypeData.IMMUNE
+			else "%s %d" % [damage_type, absi(values[damage_type])])
+	return ", ".join(parts)
+
+
+## Statuses, then the auras that reach the unit.
 static func effects(stack: StackState) -> Array[EffectLine]:
 	var result: Array[EffectLine] = []
 	for effect: StatusEffects.Effect in stack.statuses.get_effects():
@@ -90,6 +311,8 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		for stat: StringName in effect.stats:
 			if stat == Ids.STAT_DAMAGE_PCT:
 				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
+			elif effect.kind != StatusEffects.DEFEND and effect.mult != 1.0:
+				parts.append("%s %+d%%" % [_short(stat), roundi((effect.mult - 1.0) * 100.0)])
 			elif effect.add != 0:
 				parts.append("%s %+d" % [_short(stat), effect.add])
 			else:
@@ -97,11 +320,25 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		line.text = ", ".join(parts)
 		if effect.kind == StatusEffects.DEFEND:
 			line.text = "Defend: " + line.text
+		line.is_trait = effect.kind != StatusEffects.DEFEND
 		line.is_buff = effect.add > 0 or effect.mult > 1.0
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"
+			line.brief = "to next turn"
+		elif effect.turns_left >= StatusEffects.WHOLE_BATTLE:
+			line.duration = "this battle"
+			line.brief = "this battle"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+		result.append(line)
+	for source: StringName in stack.auras:
+		var special := stack.auras[source]
+		var line := EffectLine.new()
+		line.text = "%s %+d" % [_short(special.stat), special.amount]
+		line.is_buff = special.amount > 0
+		line.brief = special.display_name
+		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result
 
@@ -110,6 +347,10 @@ static func _short(stat: StringName) -> String:
 	match stat:
 		Ids.STAT_ATTACK_RANGE:
 			return "Range"
+		Ids.STAT_MOV:
+			return "Speed"
+		Ids.STAT_RESIST:
+			return "Resistance"
 	return String(stat).to_upper()
 
 
@@ -122,7 +363,7 @@ static func _row(label: String, value: String) -> Row:
 
 static func _stat_row(label: String, stack: StackState, stat: StringName) -> Row:
 	var value := stack.get_stat(stat)
-	var base := stack.get_base_stat(stat)
+	var base := stack.get_unraised_stat(stat)
 	var row := _row(label, str(value))
 	if value != base:
 		row.base = str(base)

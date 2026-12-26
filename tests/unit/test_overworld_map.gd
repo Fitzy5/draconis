@@ -1,11 +1,11 @@
 extends GutTest
 # M5-T2: the overworld map file and the camera/view math (all headless).
-#   - data/maps/overworld_01.json is a valid 40x40 map, every object reachable from the party start;
+#   - data/maps/overworld_03.json is a valid 168x56 map, every object reachable from the party start;
 #   - OverworldMapData rejects bad files without crashing and fills an OverworldState;
 #   - OverworldCamera pan, rotate, zoom, bounds, edge scroll and follow behave as specified;
 #   - the overworld scene loads and draws one tile per map tile and one box per object.
 
-const MAP_PATH := "res://data/maps/overworld_01.json"
+const MAP_PATH := "res://data/maps/overworld_03.json"
 const SCENE_PATH := "res://src/scenes/overworld/overworld.tscn"
 
 var _content: Content
@@ -31,11 +31,11 @@ func _scene() -> OverworldView:
 
 # --- map data ---
 
-func test_map_file_is_40_by_40() -> void:
+func test_map_file_is_168_by_56() -> void:
 	var map_data := OverworldMapData.load_file(MAP_PATH)
-	assert_eq(map_data.width, 40)
-	assert_eq(map_data.height, 40)
-	assert_eq(map_data.terrain.size(), 1600)
+	assert_eq(map_data.width, 168)
+	assert_eq(map_data.height, 56)
+	assert_eq(map_data.terrain.size(), 168 * 56)
 
 
 func test_map_uses_every_terrain_and_object_type() -> void:
@@ -48,9 +48,7 @@ func test_map_uses_every_terrain_and_object_type() -> void:
 	var types: Dictionary = {}
 	for object_id in state.objects:
 		types[state.objects[object_id]["type"]] = true
-	# This is the phase 2 map: the gear chest and the castle are only on the road map (M16-T1).
-	for object_type: StringName in [Ids.OBJECT_RESOURCE_PILE, Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_DUNGEON_ENTRANCE,
-			Ids.OBJECT_CARD_PICKUP, Ids.OBJECT_TOWN]:
+	for object_type in Ids.MAP_OBJECT_TYPES:
 		assert_true(types.has(object_type), "object type %s should appear" % object_type)
 
 
@@ -62,7 +60,7 @@ func test_every_object_can_be_reached_from_party_start() -> void:
 			"object %d at %s unreachable" % [object_id, tile])
 
 
-func test_map_objects_name_real_enemies_and_cards() -> void:
+func test_map_objects_name_real_enemies_and_encounters() -> void:
 	var state := _state_from_file()
 	for object_id in state.objects:
 		var entry: Dictionary = state.objects[object_id]
@@ -71,8 +69,8 @@ func test_map_objects_name_real_enemies_and_cards() -> void:
 				assert_true(_content.units.has_id(enemy_id), "unknown enemy %s" % enemy_id)
 			for enemy_id in EnemyArmy.ids_from(entry):
 				assert_true(_content.units.has_id(enemy_id), "unknown enemy %s in the army" % enemy_id)
-		elif entry["type"] == Ids.OBJECT_CARD_PICKUP:
-			assert_true(_content.cards.has_id(StringName(entry["card_id"])), "unknown card %s" % entry["card_id"])
+		elif entry["type"] == Ids.OBJECT_ENCOUNTER:
+			assert_true(_content.encounters.has_id(StringName(entry["encounter_id"])), "unknown %s" % entry["encounter_id"])
 
 
 func test_party_starts_on_passable_tile_with_known_position() -> void:
@@ -101,21 +99,22 @@ func test_parse_rejects_bad_files_without_crashing() -> void:
 
 
 func test_apply_fails_on_object_with_missing_fields() -> void:
-	var text := '{"id": "t", "width": 2, "height": 1, "legend": {"g": "grass"}, "rows": ["gg"], "party_start": [0, 0], "objects": [{"type": "resource_pile", "tile": [1, 0]}]}'
+	var text := '{"id": "t", "width": 2, "height": 1, "legend": {"g": "grass"}, "rows": ["gg"], "party_start": [0, 0], "objects": [{"type": "encounter", "tile": [1, 0]}]}'
 	var map_data := OverworldMapData.parse(text)
 	assert_true(map_data.is_valid())
 	assert_false(map_data.apply_to(OverworldState.new(), _content.rules))
-	assert_push_error("needs a known 'resource'")
+	assert_push_error("needs a 'encounter_id'")
 
 
 func test_small_map_round_trip() -> void:
-	var text := '{"id": "t", "width": 3, "height": 1, "legend": {"g": "grass", "f": "forest"}, "rows": ["gfg"], "party_start": [0, 0], "objects": [{"type": "resource_pile", "tile": [2, 0], "resource": "gold", "amount": 50}]}'
+	var text := '{"id": "t", "width": 3, "height": 1, "legend": {"g": "grass", "f": "forest"}, "rows": ["gfg"], "party_start": [0, 0], "objects": [{"type": "encounter", "tile": [2, 0], "encounter_id": "goblin_toll"}]}'
 	var state := OverworldState.new()
 	assert_true(OverworldMapData.parse(text).apply_to(state, _content.rules))
 	assert_eq(state.terrain[Vector2i(1, 0)], Ids.TERRAIN_FOREST)
 	state.stamina = 20
 	assert_true(state.move_party_to(Vector2(2.5, 0.5)).ok)
-	assert_eq(state.get_resource(Ids.RESOURCE_GOLD), 50)
+	assert_eq(state.get_party_tile(), Vector2i(2, 0))
+	assert_eq(state.objects.size(), 1)
 
 
 # --- camera ---
@@ -148,8 +147,8 @@ func test_pan_moves_along_screen_axes_and_stays_in_bounds() -> void:
 	rig.pan(Vector2(1, 0), 1000.0)
 	assert_true(rig.bounds.has_point(Vector2(rig.position.x, rig.position.z)) or rig.position.x == rig.bounds.end.x
 		or rig.position.z == rig.bounds.end.y or rig.position.x == 0.0 or rig.position.z == 0.0, "clamped")
-	assert_between(rig.position.x, 0.0, 40.0)
-	assert_between(rig.position.z, 0.0, 40.0)
+	assert_between(rig.position.x, 0.0, 168.0)
+	assert_between(rig.position.z, 0.0, 56.0)
 
 
 func test_zoom_is_clamped_and_changes_camera_distance() -> void:
@@ -209,7 +208,7 @@ func test_tile_at_screen_matches_projection() -> void:
 
 func test_start_resources_are_read_and_checked() -> void:
 	var map_data := OverworldMapData.load_file(MAP_PATH)
-	assert_eq(map_data.start_resources[Ids.RESOURCE_FOOD], 18, "the try-out map starts with food")
+	assert_eq(map_data.start_resources[Ids.RESOURCE_GOLD], 400, "a new game starts with some gold")
 	var head := '{"width": 1, "height": 1, "legend": {"g": "grass"}, "rows": ["g"], "party_start": [0, 0], "start_resources": '
 	assert_eq(OverworldMapData.parse(head + '{"gold": 5}}').start_resources[Ids.RESOURCE_GOLD], 5)
 	assert_false(OverworldMapData.parse(head + '{"mana": 5}}').is_valid(), "unknown resource")

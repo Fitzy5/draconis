@@ -6,12 +6,11 @@
 script = ExtResource("1_card")
 id = &"iron_hide"
 display_name = "Iron Hide"
-description = "+4 DEF to an ally for 3 of its turns."
+tree = &"light"
+description = "An ally gets +15 physical resistance for this battle."
 cost = 1
-tier = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"ally"
-amount = 4
-stat = &"def"
-duration_turns = 3
+amount = 15
+stat = &"resist"

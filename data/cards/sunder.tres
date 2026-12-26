@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"sunder"
 display_name = "Sunder"
-description = "-4 DEF to an enemy for 3 of its turns."
+tree = &"dark"
+description = "An enemy gets -15 physical resistance for this battle."
 cost = 1
 rarity = &"common"
 effect = &"modify_stat"
 target = &"enemy"
-amount = -4
-stat = &"def"
-duration_turns = 3
+amount = -15
+stat = &"resist"

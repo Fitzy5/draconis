@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="StoryBeatData" format=3]
+
+[ext_resource type="Script" path="res://src/core/story_beat_data.gd" id="1_story"]
+
+[resource]
+script = ExtResource("1_story")
+id = &"fires_behind_the_hill"
+title = "Fires behind the hill"
+text = "General Varga's army is camped somewhere on the road ahead. At night there are other fires, behind the Company's. The friends Jan made on the road have all asked him the same question: when this is over, who will sit in the chair? Jan takes the question to Leo, since it is his family's chair. \"First the gate,\" says Leo. Jan gives them that answer. He does not say whose it is."
+order = 13
+trigger = &"region_entered"
+trigger_id = &"red_lands"

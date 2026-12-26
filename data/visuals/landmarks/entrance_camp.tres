@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/tent_detailedClosed.glb"
+position = Vector3(0, 0, -0.35)
+scale = Vector3(1.5, 1.5, 1.5)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/nature/tent_smallOpen.glb"
+position = Vector3(-0.8, 0, 0.1)
+turn = Vector3(0, 50, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/nature/tent_smallOpen.glb"
+position = Vector3(0.8, 0, 0.1)
+turn = Vector3(0, -50, 0)
+scale = Vector3(1.3, 1.3, 1.3)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/nature/campfire_stones.glb"
+position = Vector3(0, 0.03, 0.55)
+scale = Vector3(1, 1, 1)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/flame.tscn"
+position = Vector3(0, 0.05, 0.55)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/nature/fence_simple.glb"
+position = Vector3(-0.75, 0, 0.95)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/nature/fence_simple.glb"
+position = Vector3(0.75, 0, 0.95)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p8"]
+script = ExtResource("2")
+model = "res://art/models/props/weaponrack.gltf"
+position = Vector3(0.35, 0, 0.1)
+turn = Vector3(0, -20, 0)
+scale = Vector3(1.6, 1.6, 1.6)
+
+[resource]
+script = ExtResource("1")
+id = &"entrance_camp"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7"), SubResource("p8")])
+ground_size = Vector2(2.4, 2.1)
+ground_color = &"dirt"

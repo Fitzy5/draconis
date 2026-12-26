@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/growing_pack.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -9,23 +10,28 @@ display_name = "Wolf"
 kind = &"creature"
 hp = 9
 atk = 7
-def = 3
 dmg_min = 3
 dmg_max = 5
 ini = 12
 mov = 5
+stealth = 60
 attack_range = 1
 shots = 0
 size = 1
-damage_type = &"physical"
+damage_type = &"piercing"
 mag = 0
+special = ExtResource("9_special")
 traits = Array[StringName]([&"split"])
-resistances = Dictionary[StringName, float]({
-&"ice": 0.5,
-&"fire": 1.5
+resistances = Dictionary[StringName, int]({
+&"piercing": 5,
+&"slash": 5,
+&"blunt": 5,
+&"cold": 50,
+&"fire": -50
 })
 ai_profile = &"melee"
 tier = 1
+power_factor = 1.150
 gold_cost = 40
 weekly_growth = 0
 portrait = "res://art/portraits/wolf.png"

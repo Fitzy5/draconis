@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1_card")
 id = &"chain_lightning"
-display_name = "Chain Lightning"
-description = "Deal 12 lightning damage to an enemy, plus 4 per Spell Power. The 2 nearest other enemies take half."
+display_name = "Draconic Lightning"
+tree = &"arcane"
+description = "Deal 12 energy damage to an enemy, plus 4 per Ability Power. The 2 nearest other enemies take half."
 cost = 3
 tier = 3
 rarity = &"rare"
@@ -14,6 +15,6 @@ effect = &"damage"
 target = &"enemy"
 amount = 12
 per_sp = 4
-damage_type = &"lightning"
+damage_type = &"energy"
 chain_count = 2
 chain_percent = 50

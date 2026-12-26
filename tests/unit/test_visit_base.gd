@@ -1,6 +1,7 @@
 extends GutTest
 ## M12-T4: visiting the base heals the champions and the commander (ROADMAP 4b.4.13).
 
+const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 var _content: Content
 var _game: GameState
 var _base_tile: Vector2i
@@ -9,6 +10,7 @@ var _base_tile: Vector2i
 func before_each() -> void:
 	_content = Content.load_default()
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
+	AllChampions.add_to(_game, _content)
 	for object_id: int in _game.overworld.objects:
 		if _game.overworld.objects[object_id]["type"] == Ids.OBJECT_TOWN:
 			_base_tile = _game.overworld.objects[object_id]["tile"]

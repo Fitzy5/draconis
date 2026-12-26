@@ -8,16 +8,18 @@ extends RefCounted
 
 var stacks: Array[StackState] = [] ## Creature stacks in the order they joined, each full (top_hp = hp).
 var champions: Array[StackState] = [] ## One per champion type, count 1. A champion is never removed for good.
+var gear_bag: Dictionary[ArmyGearData, int] = {} ## Equipment for stacks that none of them wears -> how many.
 
 
 ## Adds `amount` creatures of `definition` (a creature type): merges into the stack of that type, or
-## starts a new stack. Refuses (false, nothing changes) a new stack past the cap, a champion or
+## starts a new stack. The stack's XP becomes the average of old and new creatures, so it can lose levels. Refuses (false, nothing changes) a new stack past the cap, a champion or
 ## commander type, or amount below 1.
 func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) -> bool:
 	if definition == null or definition.kind != Ids.UNIT_KIND_CREATURE or amount < 1:
 		return false
 	var existing := find_stack(definition.id)
 	if existing != null:
+		existing.xp *= existing.count / float(existing.count + amount) # recruits have none
 		existing.count += amount
 		existing.start_count = existing.count
 		existing.top_hp = definition.hp
@@ -48,10 +50,12 @@ func set_creature_count(type_id: StringName, new_count: int) -> bool:
 	return true
 
 
-## Removes the stack of that type. False when there is none.
+## Removes the stack of that type; its equipment goes to the bag. False when there is none.
 func remove_stack(type_id: StringName) -> bool:
 	for i in stacks.size():
 		if stacks[i].type.id == type_id:
+			for item in stacks[i].gear:
+				add_gear(item)
 			stacks.remove_at(i)
 			return true
 	return false
@@ -63,6 +67,48 @@ func find_stack(type_id: StringName) -> StackState:
 		if stack.type.id == type_id:
 			return stack
 	return null
+
+
+## Puts one more of an item in the bag.
+func add_gear(item: ArmyGearData) -> void:
+	gear_bag[item] = gear_bag.get(item, 0) + 1
+
+
+## True when the stack could put this item on now: in the place of one of the same kind, or in a free place.
+func can_wear(stack: StackState, item: ArmyGearData, rules: RulesConfig) -> bool:
+	if stack == null or item == null or stack.gear.has(item):
+		return false
+	var worn := stack.get_gear_of_kind(item.slot)
+	var places := stack.get_gear_places(rules)
+	return stack.gear.find(worn) < places if worn != null else stack.gear.size() < places
+
+
+## A stack puts on an item from the bag; one of the same kind goes back there. False (nothing changes) when the bag has none
+## or can_wear() says no.
+func equip_gear(type_id: StringName, item: ArmyGearData, rules: RulesConfig) -> bool:
+	var stack := find_stack(type_id)
+	if not gear_bag.has(item) or not can_wear(stack, item, rules):
+		return false
+	gear_bag[item] -= 1
+	if gear_bag[item] == 0:
+		gear_bag.erase(item)
+	var worn := stack.get_gear_of_kind(item.slot)
+	if worn == null:
+		stack.gear.append(item)
+	else:
+		stack.gear[stack.gear.find(worn)] = item
+		add_gear(worn)
+	return true
+
+
+## A stack takes an item off, into the bag. False when it does not wear it.
+func unequip_gear(type_id: StringName, item: ArmyGearData) -> bool:
+	var stack := find_stack(type_id)
+	if stack == null or not stack.gear.has(item):
+		return false
+	stack.gear.erase(item)
+	add_gear(item)
+	return true
 
 
 ## Adds a champion (count 1). Refuses a non-champion type or one already in the army.
@@ -85,10 +131,31 @@ func get_champion(type_id: StringName) -> StackState:
 	return null
 
 
-## Lowest base MOV among creature stacks (for daily stamina, 4b.4.10). -1 when there are none.
-func get_slowest_mov() -> int:
-	var slowest := -1
+## The stack or champion of that type, or null.
+func find_unit(type_id: StringName) -> StackState:
+	var stack := find_stack(type_id)
+	return stack if stack != null else get_champion(type_id)
+
+
+## Average stealth of the army (4j.1): every creature counts once, the commander and each champion as
+## rules.stealth_hero_weight creatures.
+func get_average_stealth(commander: CommanderState, rules: RulesConfig) -> float:
+	var total := float(commander.type.stealth * rules.stealth_hero_weight)
+	var weight := rules.stealth_hero_weight
+	for champion in champions:
+		total += champion.type.stealth * rules.stealth_hero_weight
+		weight += rules.stealth_hero_weight
 	for stack in stacks:
-		if slowest < 0 or stack.type.mov < slowest:
-			slowest = stack.type.mov
-	return slowest
+		total += stack.type.stealth * stack.count
+		weight += stack.count
+	return total / weight
+
+
+## How well the whole army hides in an arena (one of Ids.ARENAS), 0 to 100 (4j.1): the average, less for every creature
+## and hero in it. A dungeon forgives a big army far more than the map, because only a few go ahead there.
+func get_stealth(commander: CommanderState, arena: StringName, rules: RulesConfig) -> float:
+	var bodies := 1 + champions.size() # the commander and the champions
+	for stack in stacks:
+		bodies += stack.count
+	var size_allowed: float = rules.stealth_army_size[arena]
+	return get_average_stealth(commander, rules) * size_allowed / (size_allowed + bodies)

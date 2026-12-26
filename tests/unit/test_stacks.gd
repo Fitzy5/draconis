@@ -16,7 +16,6 @@ func _type(id: StringName, hp: int = 10, kind: StringName = Ids.UNIT_KIND_CREATU
 	t.kind = kind
 	t.hp = hp
 	t.atk = 5
-	t.def = 4
 	t.dmg_min = 1
 	t.dmg_max = 3
 	t.ini = 8
@@ -231,7 +230,7 @@ func test_battle_copy_is_independent_and_refills_shots():
 func test_get_stat_reads_the_type_and_applies_modifiers():
 	var s := _stack(5)
 	assert_eq(s.get_stat(Ids.STAT_ATK), 5)
-	assert_eq(s.get_stat(Ids.STAT_DEF), 4)
+	assert_eq(s.get_stat(Ids.STAT_RESIST), 0)
 	assert_eq(s.get_stat(Ids.STAT_INI), 8)
 	assert_eq(s.get_stat(Ids.STAT_MOV), 4)
 	assert_eq(s.get_stat(Ids.STAT_ATTACK_RANGE), 1)
@@ -241,14 +240,14 @@ func test_get_stat_reads_the_type_and_applies_modifiers():
 	assert_eq(s.get_stat(Ids.STAT_INI), 12)
 	s.set_modifier(&"battle_cry", Ids.STAT_ATK, 1)
 	assert_eq(s.get_stat(Ids.STAT_ATK), 6, "same source and stat replaces, never stacks")
-	s.set_modifier(&"sunder", Ids.STAT_DEF, -10)
-	assert_eq(s.get_stat(Ids.STAT_DEF), 0, "never below 0")
+	s.set_modifier(&"sunder", Ids.STAT_MOV, -10)
+	assert_eq(s.get_stat(Ids.STAT_MOV), 0, "never below 0")
 	s.remove_modifier(&"battle_cry")
 	s.remove_modifier(&"haste")
 	s.remove_modifier(&"sunder")
 	assert_eq(s.get_stat(Ids.STAT_ATK), 5)
 	assert_eq(s.get_stat(Ids.STAT_INI), 8)
-	assert_eq(s.get_stat(Ids.STAT_DEF), 4)
+	assert_eq(s.get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_set_modifier_refuses_unknown_stats_and_negative_mults():
@@ -267,13 +266,13 @@ func test_type_helpers():
 	t.attack_range = 6
 	t.shots = 12
 	t.traits.assign([Ids.TRAIT_NO_RETALIATION])
-	t.resistances = {Ids.DAMAGE_FIRE: 0.5}
+	t.resistances = {Ids.DAMAGE_FIRE: 50}
 	assert_true(t.is_ranged())
 	assert_false(_type(&"swordsman").is_ranged())
 	assert_true(t.has_trait(Ids.TRAIT_NO_RETALIATION))
 	assert_false(t.has_trait(Ids.TRAIT_FLYING))
-	assert_eq(t.get_resistance(Ids.DAMAGE_FIRE), 0.5)
-	assert_eq(t.get_resistance(Ids.DAMAGE_ICE), UnitTypeData.NEUTRAL_RESISTANCE)
+	assert_eq(t.get_resistance(Ids.DAMAGE_FIRE), 50)
+	assert_eq(t.get_resistance(Ids.DAMAGE_COLD), 0)
 
 
 func test_valid_types_have_no_problems():
@@ -282,7 +281,8 @@ func test_valid_types_have_no_problems():
 	champion.mag = 4
 	champion.attack_range = 7
 	champion.shots = 12
-	champion.damage_type = Ids.DAMAGE_FIRE
+	champion.damage_type = Ids.DAMAGE_BLUNT
+	champion.element = Ids.DAMAGE_FIRE
 	assert_eq(champion.validate(), PackedStringArray())
 
 
@@ -301,13 +301,14 @@ func test_validate_reports_each_broken_rule():
 	t.dmg_max = -1
 	t.ini = 0
 	t.size = 4
-	t.damage_type = &"poison"
+	t.damage_type = Ids.DAMAGE_FIRE
+	t.element = Ids.DAMAGE_SLASH
 	t.tier = 6
 	t.ai_profile = &"coward"
 	t.traits.assign([&"glowing", Ids.TRAIT_FLYING, Ids.TRAIT_FLYING])
-	t.resistances = {&"acid": 0.5, Ids.DAMAGE_FIRE: 0.0}
+	t.resistances = {&"acid": 50}
 	t.mag = 2
-	t.def = -1
+	t.atk = -1
 	_problems_contain(t, "id is empty")
 	_problems_contain(t, "display_name is empty")
 	_problems_contain(t, "kind 'dragon'")
@@ -316,15 +317,15 @@ func test_validate_reports_each_broken_rule():
 	_problems_contain(t, "dmg_max (-1) is below dmg_min (0)")
 	_problems_contain(t, "ini must be at least 1")
 	_problems_contain(t, "size must be 1, 2 or 3")
-	_problems_contain(t, "damage_type 'poison'")
+	_problems_contain(t, "damage_type 'fire'")
+	_problems_contain(t, "element 'slash'")
 	_problems_contain(t, "tier must be 1 to 5")
 	_problems_contain(t, "ai_profile 'coward'")
 	_problems_contain(t, "unknown trait 'glowing'")
 	_problems_contain(t, "'flying' is listed more than once")
 	_problems_contain(t, "unknown damage type 'acid'")
-	_problems_contain(t, "fire must be above 0")
 	_problems_contain(t, "mag must be 0 unless")
-	_problems_contain(t, "def must not be negative")
+	_problems_contain(t, "atk must not be negative")
 
 
 func test_validate_checks_shots_range_and_recruiting_by_kind():
@@ -430,13 +431,3 @@ func test_remove_stack_and_find_stack():
 	assert_null(army.find_stack(&"b"))
 	assert_eq(army.stacks.map(func(s: StackState) -> StringName: return s.type.id), [&"a", &"c"],
 		"others keep their order")
-
-
-func test_slowest_mov():
-	var army := Army.new()
-	assert_eq(army.get_slowest_mov(), -1, "no stacks")
-	army.add_creatures(_type(&"cavalry", 10, Ids.UNIT_KIND_CREATURE, 7), 3, _rules(7))
-	army.add_creatures(_type(&"pikeman", 10, Ids.UNIT_KIND_CREATURE, 4), 3, _rules(7))
-	army.add_creatures(_type(&"archer_unit", 10, Ids.UNIT_KIND_CREATURE, 5), 3, _rules(7))
-	army.add_champion(_type(&"knight", 110, Ids.UNIT_KIND_CHAMPION, 2))
-	assert_eq(army.get_slowest_mov(), 4, "champions do not count")

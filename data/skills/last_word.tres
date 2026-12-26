@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"last_word"
+display_name = "Draconic Word"
+description = "Damage cards cost 1 less mana, but at least 1."
+tree = &"arcane"
+requires = Array[StringName]([&"open_storm", &"burning_field"])
+card_group = &"damage"
+card_cost_cut = 1

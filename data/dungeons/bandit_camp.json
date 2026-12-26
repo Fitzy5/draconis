@@ -1,0 +1,47 @@
+{
+  "id": "bandit_camp",
+  "display_name": "Bandit Camp",
+  "look": "camp",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "north",
+  "rooms": [
+    {"name": "West Tents", "rect": [1, 1, 5, 4]},
+    {"name": "Chief's Tent", "rect": [10, 1, 7, 5]},
+    {"name": "Stolen Goods", "rect": [1, 9, 4, 5]},
+    {"name": "Camp Yard", "rect": [6, 7, 11, 8]}
+  ],
+  "switches": [
+    {"id": "west_tents", "cell": [1, 1], "side": "north"},
+    {"id": "stolen_goods", "cell": [1, 9], "side": "west"},
+    {"id": "yard", "cell": [16, 13], "side": "east"}
+  ],
+  "doors": [
+    {"id": "chief", "cell": [7, 3], "switches": ["west_tents", "stolen_goods", "yard"]}
+  ],
+  "chest": {"cell": [13, 1], "card": "quick_draw"},
+  "shortcut": {"cell": [13, 6]},
+  "encounters": [
+    {"id": "yard_goblins", "cell": [13, 8], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 22, "wolf": 7}, "radius": 1.6, "round": [[7, 8]]},
+    {"id": "tent_bandits", "cell": [4, 2], "enemies": ["skirmisher", "goblin"], "army": {"skirmisher": 18, "goblin": 12}, "radius": 1.6, "round": [[2, 2]]}
+  ],
+  "rows": [
+    "###################",
+    "#.....####.......##",
+    "#.....####.......##",
+    "#................##",
+    "#.....####.......##",
+    "#.....####.......##",
+    "###.#########.#####",
+    "###..............##",
+    "######...........##",
+    "#....#..##...##..##",
+    "#....#..##...##..##",
+    "#................##",
+    "#....#...........##",
+    "#....#...S.......##",
+    "######...X.......##",
+    "###################"
+  ]
+}

@@ -1,60 +1,60 @@
 class_name CardsScreen
 extends FloatingPanel
-## Cards panel (M8-T1, a floating panel since M20-T1): lists the party's card collection, one row per kind of
-## card with how many copies the party owns, how many are equipped, the energy cost, the rules text and where
-## it can be played. A row is dragged onto a champion's slot in the army panel (M20-T5). Opened from the overworld HUD (Cards button or C); X, Esc or C again closes it. It only
-## shows the collection.
+## The ability cards screen (ROADMAP 4f): the pool the player draws from in battle, one row per kind of card with its number
+## of copies. Opened from the overworld HUD (C); X, Esc or C again closes it. It only shows CardCollection.
 
-var collection: CardCollection
+const LOCKED_ALPHA := 0.6 ## Of a card the commander cannot use yet.
+
+var game: GameState
 var content: Content
 
 @onready var summary_label: Label = %Summary
 @onready var rows: VBoxContainer = %Rows
 
 
-## Shows a collection (cards looked up in content's catalog).
-func open(new_collection: CardCollection, new_content: Content) -> void:
-	collection = new_collection
+func open(new_game_state: GameState, new_content: Content) -> void:
+	game = new_game_state
 	content = new_content
 	refresh()
 	open_panel()
 
 
-## Rebuilds the rows from the collection.
+## Rebuilds the list from the game.
 func refresh() -> void:
-	for child in rows.get_children():
-		rows.remove_child(child)
-		child.queue_free() # a row may be the source of the drop that caused this
-	if collection == null or content == null:
-		summary_label.text = "No cards."
+	if game == null or content == null:
 		return
-	var entries := describe_collection(collection, content)
-	summary_label.text = "%d cards, %d equipped" % [collection.size(), collection.get_equipped_ids().size()]
+	_clear(rows)
+	var entries := describe_pool(game.collection, content, game.commander.skills)
+	summary_label.text = "%d ability cards. You draw %d each turn in battle." % [
+		game.collection.get_equipped_ids().filter(_is_usable).size(), game.commander.get_hand_size(content.rules)]
 	for entry in entries:
 		rows.add_child(_make_row(entry))
 
 
-## One entry per card id the collection holds, in catalog id order:
-## {"card_id", "name", "count", "equipped", "cost", "text", "arenas"} ("arenas" is "" when usable in both,
-## else e.g. "Overworld only"). Ids missing from the catalog are listed with their id as the name.
-static func describe_collection(cards: CardCollection, catalog: Content) -> Array[Dictionary]:
-	var counts := {}
-	var equipped := {}
+## One entry per kind of card owned, in card id order: {"card_id", "name", "count" (copies),
+## "drawn" (how many of them are in the combat deck), "cost", "text", "arenas"} ("arenas" is "" when usable in both, else
+## e.g. "Overworld only"), "locked" (the commander cannot play it yet, so it is not drawn). Ids missing from the catalog are listed with their id as the name.
+static func describe_pool(cards: CardCollection, catalog: Content, learned: SkillState = null) -> Array[Dictionary]:
+	var counts: Dictionary[StringName, int] = {}
+	var drawn: Dictionary[StringName, int] = {}
 	for instance_id in cards.get_instance_ids():
 		var card_id := cards.get_card_id(instance_id)
-		counts[card_id] = int(counts.get(card_id, 0)) + 1
+		counts[card_id] = counts.get(card_id, 0) + 1
 		if cards.is_equipped(instance_id):
-			equipped[card_id] = int(equipped.get(card_id, 0)) + 1
-	var ids: Array = counts.keys()
+			drawn[card_id] = drawn.get(card_id, 0) + 1
+	var ids := counts.keys()
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	var entries: Array[Dictionary] = []
 	for card_id: StringName in ids:
 		var data := catalog.cards.get_by_id(card_id) as CardData
+		if learned != null:
+			data = learned.improve_card(data, catalog.rules)
 		entries.append({
 			"card_id": card_id,
 			"name": data.display_name if data != null else String(card_id),
 			"count": counts[card_id],
-			"equipped": int(equipped.get(card_id, 0)),
+			"drawn": drawn.get(card_id, 0),
+			"locked": data != null and learned != null and not learned.can_use(data, catalog.rules),
 			"cost": data.cost if data != null else 0,
 			"text": data.description if data != null else "",
 			"arenas": describe_arenas(data.allowed_arenas) if data != null else "",
@@ -74,26 +74,45 @@ static func describe_arenas(arenas: Array[StringName]) -> String:
 
 func _make_row(entry: Dictionary) -> Control:
 	var card_id: StringName = entry["card_id"]
-	var data := content.cards.get_by_id(card_id) as CardData
-	var card_name: String = entry["name"]
-	var row := CardFace.create(data, card_name)
+	var copy := CardFace.find_copy(game.collection, card_id)
+	var row := _make_face(copy)
 	row.name = "Row_%s" % card_id
-	row.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
 	row.add_count("%d×" % entry["count"])
-	row.add_note("Equipped", "Equipped %d / %d" % [entry["equipped"], entry["count"]])
+	if entry["locked"]:
+		row.add_note("Locked", "You can't use this yet")
+		row.modulate.a = LOCKED_ALPHA
+	elif entry["drawn"] < entry["count"]:
+		row.add_note("Drawn", "%d not drawn" % (entry["count"] - entry["drawn"]))
 	var text: String = entry["text"]
 	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
 		text += "  (%s)" % entry["arenas"]
 	row.add_text(text)
 	row.mouse_entered.connect(Audio.play.bind(&"card_hover"))
-	var copy := CardFace.free_copy(collection, card_id)
-	row.set_meta("instance_id", copy)
-	if copy == -1:
-		row.tooltip_text = "Every copy is in a champion's slot"
-		return row
-	row.tooltip_text = "Drag onto a champion's slot in the Army panel"
-	row.mouse_default_cursor_shape = Control.CURSOR_DRAG
-	row.set_drag_forwarding(
-		func(_at: Vector2) -> Variant: return CardFace.drag(row, copy, data, card_name, theme),
-		Callable(), Callable())
 	return row
+
+
+func _is_usable(instance_id: int) -> bool:
+	var card := _card_of(instance_id)
+	return card != null and game.commander.skills.can_use(card, content.rules)
+
+
+func _make_face(instance_id: int) -> CardFace:
+	var face := CardFace.create(_card_of(instance_id), _card_name(instance_id))
+	face.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
+	return face
+
+
+func _card_of(instance_id: int) -> CardData:
+	return game.commander.skills.improve_card(
+		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
+
+
+func _card_name(instance_id: int) -> String:
+	var card := _card_of(instance_id)
+	return card.display_name if card != null else String(game.collection.get_card_id(instance_id))
+
+
+func _clear(box: Container) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()

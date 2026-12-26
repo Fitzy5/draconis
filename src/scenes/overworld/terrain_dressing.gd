@@ -15,26 +15,22 @@ const REED := "reed"
 const FLOWER := "flower"
 const PEBBLE := "pebble"
 
-## By region (&"" for a map without regions): tree species, colours, and the chance per open tile of each extra.
+## By region (&"" for a map without regions): tree species, palette colors, and the chance per open tile of each extra.
 const LOOKS: Dictionary[StringName, Dictionary] = {
-	&"": {"trees": ["tree_default", "tree_oak", "tree_pineRoundA"], "leaves": Color(0.24, 0.55, 0.3),
-		"bark": Color(0.5, 0.32, 0.2), "stone": Color(0.62, 0.6, 0.58), "tuft": Color(0.34, 0.56, 0.22),
-		"flower": Color(0.96, 0.88, 0.35), "chances": {TUFT: 0.2}},
-	Ids.REGION_GREEN_FIELDS: {"trees": BROADLEAF, "leaves": Color(0.3, 0.62, 0.22), "bark": Color(0.55, 0.35, 0.2),
-		"stone": Color(0.68, 0.65, 0.56), "tuft": Color(0.38, 0.6, 0.2), "flower": Color(0.98, 0.93, 0.55),
-		"chances": {TUFT: 0.22, FLOWER: 0.1, "tree": 0.015}},
-	Ids.REGION_OLD_FOREST: {"trees": PINES, "leaves": Color(0.1, 0.36, 0.25), "bark": Color(0.34, 0.22, 0.15),
-		"stone": Color(0.45, 0.49, 0.42), "tuft": Color(0.19, 0.4, 0.18), "flower": Color(0.82, 0.3, 0.24),
-		"chances": {TUFT: 0.3, FLOWER: 0.04, "tree": 0.16}},
-	Ids.REGION_RIVER_MARSH: {"trees": ["tree_default"], "leaves": Color(0.46, 0.53, 0.2), "bark": Color(0.4, 0.3, 0.18),
-		"stone": Color(0.52, 0.5, 0.4), "tuft": Color(0.63, 0.6, 0.27), "flower": Color(0.85, 0.82, 0.9),
-		"chances": {TUFT: 0.18, REED: 0.14, FLOWER: 0.03, "tree": 0.02}},
-	Ids.REGION_ASH_MOUNTAINS: {"trees": ["tree_pineTallA"], "leaves": Color(0.2, 0.2, 0.2),
-		"bark": Color(0.22, 0.19, 0.18), "stone": Color(0.42, 0.4, 0.42), "tuft": Color(0.34, 0.32, 0.28),
-		"flower": Color(0.95, 0.45, 0.15), "chances": {PEBBLE: 0.22, TUFT: 0.04, "tree": 0.025}},
-	Ids.REGION_RED_LANDS: {"trees": ["tree_pineTallA", "tree_pineRoundA"], "leaves": Color(0.33, 0.08, 0.07),
-		"bark": Color(0.2, 0.12, 0.11), "stone": Color(0.46, 0.2, 0.16), "tuft": Color(0.42, 0.2, 0.12),
-		"flower": Color(0.98, 0.55, 0.12), "chances": {PEBBLE: 0.18, TUFT: 0.07, FLOWER: 0.015, "tree": 0.035}},
+	&"": {"trees": ["tree_default", "tree_oak", "tree_pineRoundA"], "leaves": &"leaf_fields", "bark": &"bark",
+		"stone": &"stone", "tuft": &"grass_tuft", "flower": &"flower", "chances": {TUFT: 0.2}},
+	Ids.REGION_GREEN_FIELDS: {"trees": BROADLEAF, "leaves": &"leaf_fields", "bark": &"bark", "stone": &"stone",
+		"tuft": &"grass_tuft", "flower": &"flower", "chances": {TUFT: 0.22, FLOWER: 0.1, "tree": 0.015}},
+	Ids.REGION_OLD_FOREST: {"trees": PINES, "leaves": &"leaf_forest", "bark": &"bark", "stone": &"stone_dark",
+		"tuft": &"leaf_forest", "flower": &"magic_frost", "chances": {TUFT: 0.3, FLOWER: 0.02, "tree": 0.16}},
+	Ids.REGION_RIVER_MARSH: {"trees": ["tree_default"], "leaves": &"leaf_marsh", "bark": &"bark", "stone": &"shore",
+		"tuft": &"leaf_marsh", "flower": &"flower", "chances": {TUFT: 0.18, REED: 0.14, FLOWER: 0.03, "tree": 0.02}},
+	Ids.REGION_ASH_MOUNTAINS: {"trees": ["tree_pineTallA"], "leaves": &"leaf_dead", "bark": &"bark",
+		"stone": &"stone_dark", "tuft": &"leaf_dead", "flower": &"ember",
+		"chances": {PEBBLE: 0.22, TUFT: 0.04, "tree": 0.025}},
+	Ids.REGION_RED_LANDS: {"trees": ["tree_pineTallA", "tree_pineRoundA"], "leaves": &"leaf_red", "bark": &"bark",
+		"stone": &"stone_red", "tuft": &"leaf_red", "flower": &"ember",
+		"chances": {PEBBLE: 0.18, TUFT: 0.07, FLOWER: 0.015, "tree": 0.035}},
 }
 
 
@@ -51,7 +47,7 @@ static func build(parent: Node3D, ground: TerrainView, keep_clear: Array[Vector2
 	for y in range(-margin, grid.height + margin):
 		for x in range(-margin, grid.width + margin):
 			var tile := Vector2i(x, y)
-			var centre := Vector2(tile) + Vector2(0.5, 0.5)
+			var centre := OverworldState.tile_centre(tile)
 			if ground.on_hill(centre):
 				continue
 			var region := ground.region_of(tile)
@@ -160,11 +156,11 @@ static func _add_models(parent: Node3D, group_name: String, placed: Dictionary[A
 				var material := mesh.surface_get_material(surface).duplicate() as StandardMaterial3D
 				var part_name := material.resource_name.to_lower()
 				if part_name.contains("leaf"):
-					material.albedo_color = look["leaves"]
+					material.albedo_color = Palette.color(look["leaves"])
 				elif part_name.contains("bark") or part_name.contains("wood"):
-					material.albedo_color = look["bark"]
+					material.albedo_color = Palette.color(look["bark"])
 				elif part_name.contains("stone"):
-					material.albedo_color = look["stone"]
+					material.albedo_color = Palette.color(look["stone"])
 				mesh.surface_set_material(surface, material)
 			_add_batch(group, mesh, placed[key], local)
 		source.free()
@@ -178,7 +174,7 @@ static func _add_plants(parent: Node3D, placed: Dictionary[Array, Array]) -> voi
 		var mesh := CylinderMesh.new()
 		mesh.radial_segments = 5
 		mesh.rings = 0
-		var color: Color = look["tuft"]
+		var color: Color = Palette.color(look["tuft"])
 		var lift := 0.0
 		match key[0]:
 			TUFT:
@@ -196,13 +192,13 @@ static func _add_plants(parent: Node3D, placed: Dictionary[Array, Array]) -> voi
 				mesh.top_radius = 0.06
 				mesh.bottom_radius = 0.02
 				mesh.height = 0.08
-				color = look["flower"]
+				color = Palette.color(look["flower"])
 				lift = 0.1
 			PEBBLE:
 				mesh.top_radius = 0.05
 				mesh.bottom_radius = 0.11
 				mesh.height = 0.09
-				color = look["stone"]
+				color = Palette.color(look["stone"])
 				lift = 0.04
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color

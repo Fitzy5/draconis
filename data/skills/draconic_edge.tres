@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"draconic_edge"
+display_name = "Draconic Edge"
+description = "The cold, earth, fire and energy in the attacks of your troops do 50% more damage."
+tree = &"attack"
+requires = Array[StringName]([&"wide_swings", &"weak_spot"])
+needs = &"element"
+perks = Dictionary[StringName, int]({
+&"element_pct": 50
+})

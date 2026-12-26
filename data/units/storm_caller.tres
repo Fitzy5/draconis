@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="UnitTypeData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="2_ability"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="3_trait"]
+[ext_resource type="Resource" path="res://data/abilities/chain_lightning.tres" id="4_chain_lightning"]
+[ext_resource type="Resource" path="res://data/abilities/slow.tres" id="4_slow"]
+[ext_resource type="Resource" path="res://data/traits/leaden_sky.tres" id="9_leaden_sky"]
+[ext_resource type="Resource" path="res://data/traits/storm_skin.tres" id="9_storm_skin"]
+
+[resource]
+script = ExtResource("1_unit")
+id = &"storm_caller"
+display_name = "Storm Caller"
+kind = &"enemy_commander"
+hp = 170
+atk = 10
+dmg_min = 14
+dmg_max = 22
+ini = 10
+mov = 4
+stealth = 25
+attack_range = 6
+shots = 8
+size = 1
+damage_type = &"blunt"
+element = &"energy"
+mag = 4
+special = ExtResource("9_leaden_sky")
+passives = Array[ExtResource("3_trait")]([ExtResource("9_storm_skin")])
+resistances = Dictionary[StringName, int]({
+&"piercing": 15,
+&"slash": 15,
+&"blunt": 15,
+&"energy": 50
+})
+abilities = Array[ExtResource("2_ability")]([ExtResource("4_chain_lightning"), ExtResource("4_slow")])
+ai_profile = &"ranged"
+tier = 3
+power_factor = 2.291
+gold_cost = 700
+weekly_growth = 0
+portrait = "res://art/portraits/storm_caller.png"

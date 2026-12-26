@@ -6,5 +6,5 @@
 script = ExtResource("1_sound")
 id = &"step_road"
 takes = Array[String](["res://audio/overworld/step_road_1.ogg"])
-volume_db = -4.5
+volume_db = -5.5
 pitch_spread = 0.08

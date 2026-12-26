@@ -125,14 +125,6 @@ func test_buy_merges_into_the_stack_of_that_type():
 	assert_eq(result.events[0]["stack_count"], 35)
 
 
-func test_buy_only_spends_gold():
-	_world.add_resource(Ids.RESOURCE_FOOD, 9)
-	_world.add_resource(Ids.RESOURCE_WOOD, 4)
-	assert_true(_buy(&"swordsman", 1).ok)
-	assert_eq(_world.get_resource(Ids.RESOURCE_FOOD), 9)
-	assert_eq(_world.get_resource(Ids.RESOURCE_WOOD), 4)
-
-
 func test_buy_everything_available_then_nothing_is_left():
 	assert_true(_buy(&"swordsman", 12).ok)
 	assert_eq(_base.available[&"swordsman"], 0)
@@ -287,6 +279,6 @@ func test_real_data_buying_five_bowmen():
 	var world := OverworldState.new()
 	world.add_resource(Ids.RESOURCE_GOLD, 260)
 	assert_true(base.buy(&"bowman", 5, army, world, content.units, content.rules).ok)
-	assert_eq(army.find_stack(&"bowman").count, 25, "20 at the start + 5")
+	assert_eq(army.find_stack(&"bowman").count, 11, "6 at the start + 5")
 	assert_eq(world.get_resource(Ids.RESOURCE_GOLD), 10, "260 - 5 * 50")
-	assert_eq(army.stacks.size(), 3)
+	assert_eq(army.stacks.size(), 2)

@@ -45,11 +45,11 @@ const GOOD_ROWS := ["#####", "#X.S#", "#####"]
 
 # --- the dungeon_01 file ---
 
-func test_dungeon_01_is_valid_and_has_three_rooms() -> void:
+func test_dungeon_01_is_valid_and_has_ten_rooms() -> void:
 	var layout := _layout()
 	assert_eq(layout.id, &"dungeon_01")
 	assert_ne(layout.display_name, "")
-	assert_eq(layout.rooms.size(), 3, "three placeholder rooms")
+	assert_eq(layout.rooms.size(), 10)
 	assert_gt(layout.cell_size, 0.0)
 	assert_gt(layout.wall_height, 2.0, "walls taller than the player")
 
@@ -71,7 +71,7 @@ func test_dungeon_01_rooms_are_joined_and_start_and_exit_are_inside_rooms() -> v
 	for cell in layout.exits:
 		assert_ne(layout.room_at(cell), -1, "exit in a room")
 		assert_false(cell == layout.start_cell, "the player does not start on the exit")
-	# The three rooms are separate areas: each room's cells are not inside another.
+	# The rooms are separate areas: each room's cells are not inside another.
 	for i in layout.rooms.size():
 		for j in range(i + 1, layout.rooms.size()):
 			assert_false((layout.rooms[i]["rect"] as Rect2i).intersects(layout.rooms[j]["rect"]))

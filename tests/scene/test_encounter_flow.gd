@@ -122,8 +122,11 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
 	assert_eq(view.auto_panel.headline_label.text, AutoPanel.WIN_TEXT)
 	assert_string_contains(view.auto_panel.note_label.text, "Gold +%d" % gold)
+	var loots: Array[GameState.Loot] = []
+	GameManager.battle_finished.connect(func(_battle: BattleState, loot: GameState.Loot) -> void: loots.append(loot),
+		CONNECT_ONE_SHOT)
 	view.auto_panel.ok_button.pressed.emit()
-	var picked := PickLevelUp.pick_all()
+	PickLevelUp.pick_all()
 	await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back to the overworld")
 	var overworld := SceneRouter.current as OverworldView
 	assert_same(overworld.state, game.overworld)
@@ -138,9 +141,11 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 		assert_eq(stack.count if stack != null else 0, result.counts_left[type_id], "%s losses kept" % type_id)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold added")
 	assert_gt(gold, 0)
-	assert_between(game.collection.size() - picked, 11, 12, "1 to 2 loot cards")
+	assert_eq(loots.size(), 1)
+	var loot: GameState.Loot = loots[0]
+	assert_eq(loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size(), 1, "one reward")
 	var message: String = overworld.hud.message_label.text
-	assert_string_starts_with(message, "Victory: +%d gold, new cards: " % gold)
+	assert_string_starts_with(message, "Victory: +%d gold, " % gold)
 	assert_string_contains(message, "XP")
 
 

@@ -4,11 +4,10 @@
 
 [node name="Arena" type="Node3D"]
 script = ExtResource("1")
-ground_color = Color(0.3, 0.3, 0.36, 1)
-patch_color = Color(0.36, 0.35, 0.4, 1)
-line_color = Color(0.03, 0.03, 0.07, 0.6)
-paved = true
-stone_color = Color(0.46, 0.46, 0.54, 1)
+ground = "old_crypt"
+field_light = 4.2
+field_light_color = &"torch_light_crypt"
+dungeon_sheet = "crypt"
 low = {
 "pebble": [90, 0.06, 0.16],
 "dungeon/rubble_half.gltf": [10, 0.25, 0.6]
@@ -19,4 +18,15 @@ wall_broken_model = "dungeon/wall_cracked.gltf"
 post_model = "dungeon/pillar.gltf"
 post_height = 3.0
 torch_model = "dungeon/torch_mounted.gltf"
-torch_color = Color(0.55, 0.75, 1.0, 1)
+torch_color = &"torch_light_crypt"
+worn_ground = "cave"
+worn_patches = 0.4
+has_track = false
+rim = {
+"dungeon/rubble_half.gltf": [12, 0.25, 0.7],
+"dungeon/barrel_large.gltf": [4, 0.5, 0.6],
+"pebble": [70, 0.07, 0.18]
+}
+detail = {
+"pebble": [70, 0.04, 0.1]
+}

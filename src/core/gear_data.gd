@@ -1,18 +1,20 @@
 class_name GearData
 extends Resource
-## Definition of one gear item for the commander (ROADMAP 4c.5.4). One file per item in `data/gear/<id>.tres`.
+## Definition of one gear item (ROADMAP 4c.5.4). One file per item in `data/gear/<id>.tres`.
 ## Read-only at runtime; which items the player has and wears is GearState (owned by CommanderState).
-## Weapon, armor and relic change the commander; a banner changes one stat of every stack in the army.
+## Armor and relic change the commander; a banner changes one stat of every stack in the army.
 
-@export var id: StringName ## Unique across data/gear, e.g. &"iron_sword". Saves, maps and dungeons refer to it.
+const MAX_TIER := 3
+
+@export var id: StringName ## Unique across data/gear, e.g. &"chain_mail". Saves, maps and dungeons refer to it.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
 @export var slot: StringName ## One of Ids.GEAR_SLOTS.
-@export var tier: int = 1 ## 1 to 3. Dungeon bosses give tier 3.
+@export var tier: int = 1 ## 1 to MAX_TIER. Dungeon bosses give tier 3.
 ## Stat -> flat bonus, above 0. Stats: Ids.GEAR_COMMANDER_STATS, or exactly one of Ids.GEAR_ARMY_STATS for a banner.
 @export var bonuses: Dictionary[StringName, int] = {}
 
 
-## True when the bonus goes to the army's stacks and not to the commander.
+## True for a banner: the commander wears it and the bonus goes to every stack of the army.
 func is_for_army() -> bool:
 	return slot == Ids.GEAR_BANNER
 
@@ -31,8 +33,8 @@ func validate() -> PackedStringArray:
 		problems.append("display_name is empty")
 	if not Ids.GEAR_SLOTS.has(slot):
 		problems.append("slot '%s' is not one of %s" % [slot, Ids.GEAR_SLOTS])
-	if tier < 1 or tier > 3:
-		problems.append("tier must be 1 to 3 (got %d)" % tier)
+	if tier < 1 or tier > MAX_TIER:
+		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if bonuses.is_empty():
 		problems.append("bonuses is empty")
 	if is_for_army() and bonuses.size() > 1:

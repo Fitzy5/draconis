@@ -1,0 +1,44 @@
+{
+  "id": "millbrook_cellar",
+  "display_name": "Millbrook Mill Cellar",
+  "look": "cave",
+  "size": "small",
+  "cell_size": 3.0,
+  "wall_height": 3.0,
+  "start_facing": "east",
+  "rooms": [
+    {"name": "Mill Cellar", "rect": [1, 8, 6, 4]},
+    {"name": "Old Grain Store", "rect": [1, 1, 6, 4]},
+    {"name": "Washed-out Cave", "rect": [13, 1, 7, 5]},
+    {"name": "Smugglers' Hoard", "rect": [11, 8, 8, 4]}
+  ],
+  "switches": [
+    {"id": "grain_store", "cell": [1, 1], "side": "north"},
+    {"id": "cave", "cell": [19, 5], "side": "east"},
+    {"id": "cellar", "cell": [6, 11], "side": "south"}
+  ],
+  "doors": [
+    {"id": "hoard", "cell": [15, 7], "switches": ["grain_store", "cave", "cellar"]}
+  ],
+  "chest": {"cell": [18, 11], "card": "greater_mend"},
+  "shortcut": {"cell": [7, 10]},
+  "encounters": [
+    {"id": "tunnel_goblins", "cell": [8, 3], "enemies": ["goblin", "goblin"], "army": {"goblin": 33}, "radius": 1.6, "round": [[12, 3]]},
+    {"id": "cave_skeletons", "cell": [16, 3], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 21, "goblin": 12}, "radius": 1.6, "round": [[18, 3], [18, 1], [16, 1]]}
+  ],
+  "rows": [
+    "#####################",
+    "#......######.......#",
+    "#......######....#..#",
+    "#...................#",
+    "#......######.......#",
+    "###.#########.......#",
+    "###.###########.#####",
+    "###.###########.#####",
+    "#......####........##",
+    "#......####...#...###",
+    "#.S................##",
+    "#X.....####........##",
+    "#####################"
+  ]
+}

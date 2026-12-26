@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"healing_rain"
+display_name = "Draconic Rain"
+tree = &"light"
+description = "Heal all allies for 20 HP, plus 8 per Ability Power."
+cost = 5
+tier = 3
+rarity = &"rare"
+effect = &"heal"
+target = &"all_allies"
+amount = 20
+per_sp = 8

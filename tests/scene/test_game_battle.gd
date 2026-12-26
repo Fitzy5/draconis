@@ -24,6 +24,7 @@ func _open(arena: StringName = Ids.ARENA_OVERWORLD, cards: Array[StringName] = C
 	config.arena = arena
 	config.rules = _content.rules.duplicate()
 	config.rules.commander_start_hand_size = hand_size
+	config.rules.card_tier_skills = [0, 0, 0] as Array[int] # every card can be played without learning its tree
 	config.rng = Rng.new()
 	config.rng.set_seed(BattleView.DEMO_SEED)
 	config.commander = setup_state.commander
@@ -95,9 +96,9 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	var hand := _view.battle_hand
 	assert_eq(hand.get_shown_ids(), _state.deck.hand)
 	var button := hand.get_card_button(_card(&"fire_bolt"))
-	assert_eq((button.get_node("Rows/Cost") as Label).text, "2")
+	assert_eq((button.get_node("Rows/Picture/Badge/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
-	assert_string_contains(_view.energy_panel.energy_label.text, "Energy %d / " % _state.deck.energy)
+	assert_string_contains(_view.mana_panel.mana_label.text, "Mana %d / " % _state.deck.mana)
 	await wait_seconds(1.0)
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
@@ -114,47 +115,49 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	assert_eq((hand.cards.get_child(4) as Control).modulate.a, 1.0)
 
 
-func test_one_card_a_turn_from_a_hand_of_two() -> void:
-	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
+func test_one_card_a_turn_from_a_hand_of_five() -> void:
+	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
 		false, _content.rules.commander_start_hand_size)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
-	var panel := _view.energy_panel
+	var panel := _view.mana_panel
 	for i in 20:
 		if _state.deck.hand.any(func(id: int) -> bool: return _state.deck.get_card(id).id == &"quick_draw"):
 			break
 		assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 		await _pass_to_commander()
-	assert_eq(hand.get_shown_ids().size(), 2)
-	assert_eq(panel.spell_label.text, "Can cast 1 spell")
+	assert_eq(hand.get_shown_ids().size(), 5)
+	assert_eq(panel.spell_label.text, "Can use 1 ability card")
 	hand.press_card(_card(&"quick_draw"))
 	await wait_process_frames(2)
-	assert_eq(hand.get_shown_ids().size(), 1, "the other card stays in sight")
+	assert_eq(hand.get_shown_ids().size(), 4, "the other cards stay in sight")
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
 	assert_true(left.disabled)
-	assert_string_contains(left.tooltip_text, "already cast a spell this turn")
-	assert_eq(panel.spell_label.text, "Next hand: 4 cards", "2, and 2 from Quick Draw")
+	assert_string_contains(left.tooltip_text, "already used an ability card this turn")
+	assert_eq(panel.spell_label.text, "Next turn: 7 cards, +3 mana", "5, and 2 from Quick Draw; 3 fill the mana")
 	assert_true(_view.battle_input.end_turn_with(CombatAction.DEFEND))
 	await _pass_to_commander()
-	assert_eq(hand.get_shown_ids().size(), 4)
-	assert_eq(panel.spell_label.text, "Can cast 1 spell")
+	assert_eq(hand.get_shown_ids().size(), 7)
+	assert_eq(panel.spell_label.text, "Can use 1 ability card")
 
 
-func test_an_area_card_shows_its_3x3_square_and_plays_on_the_clicked_tile() -> void:
+func test_an_area_card_shows_its_tiles_and_plays_on_the_clicked_tile() -> void:
 	_open()
 	await _pass_to_commander()
 	var storm := _card(&"firestorm")
 	var goblins := _find(&"goblin")
-	goblins.anchor = Vector2i(8, 6) # away from the edge, so the whole square is on the grid
+	goblins.anchor = Vector2i(8, 6) # away from the edge, so the whole area is on the grid
 	_view.grid_view.sync_units()
 	_view.battle_hand.press_card(storm)
 	assert_true(_view.battle_input.picking_tile)
 	_view.battle_input.tile_hovered.emit(goblins.anchor)
-	assert_eq(_highlights("Area_"), 9, "the 3x3 square")
+	assert_eq(BattleCards.area_tiles(_state, goblins.anchor, 3).size(), 7)
+	assert_eq(_highlights("Area"), 1)
 	assert_eq(_highlights("Hit_"), BattleCards.area_targets(_state, goblins.anchor, 3).size())
 	assert_string_contains(_view.hint_label.text, "Goblin -")
 	_view.battle_input.tile_hovered.emit(Vector2i(0, 0))
-	assert_eq(_highlights("Area_"), 4, "clipped at the grid's edge")
+	assert_eq(BattleCards.area_tiles(_state, Vector2i(0, 0), 3).size(), 3, "clipped at the grid's edge")
+	assert_eq(_highlights("Area"), 1)
 	var hp := goblins.get_total_hp()
 	_view.battle_input.tile_picked.emit(goblins.anchor)
 	assert_lt(goblins.get_total_hp(), hp)
@@ -182,30 +185,32 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 	var ability: AbilityData = knight.type.abilities[0]
 	var button := _view.abilities.get_ability_button(ability.id)
 	assert_not_null(button)
-	assert_string_contains((button.get_node("Rows/Name") as Label).text, "(%d left)" % ability.uses_per_battle)
-	var uses := knight.get_uses_left(ability.id)
+	assert_string_contains((button.get_node("Rows/Name") as Label).text, "(%d mana)" % ability.mana_cost)
+	_state.deck.mana = 5
+	_view.abilities.refresh()
+	button = _view.abilities.get_ability_button(ability.id)
 	button.pressed.emit()
 	if ability.needs_target_choice():
 		_view.battle_input.unit_picked.emit(BattleCards.valid_targets(_state, ability, Ids.SIDE_HERO)[0])
-	assert_eq(knight.get_uses_left(ability.id), uses - 1)
-	assert_ne(_state.get_active_stack(), knight, "it was the unit's action")
+	assert_eq(_state.deck.mana, 5 - ability.mana_cost)
+	assert_eq(_state.get_actions_left(), 1, "it cost one of the champion's two actions")
 
 
-func test_the_cursor_says_full_or_half_damage() -> void:
+func test_pointing_at_an_enemy_shows_whether_it_is_in_range() -> void:
 	_open()
 	var bowmen := await _pass_to(&"bowman")
 	var goblins := _find(&"goblin")
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_true(_view.shot_label.visible)
 	assert_string_contains(_view.shot_label.text, "Full damage")
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range + 2, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
-	assert_string_contains(_view.shot_label.text, "Half damage (too far)")
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
+	assert_string_contains(_view.shot_label.text, "Out of range")
 	goblins.anchor = bowmen.anchor + Vector2i(1, 0)
-	_view._show_shot(goblins.unit_id, Vector2(300, 200))
+	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_string_contains(_view.shot_label.text, "Half damage (enemy adjacent)")
-	_view._show_shot(BattleGridView.NO_UNIT, Vector2.ZERO)
+	_view._show_attack(BattleGridView.NO_UNIT, Vector2.ZERO)
 	assert_false(_view.shot_label.visible)
 
 
@@ -229,13 +234,12 @@ func test_threat_flags_use_the_size_of_the_group() -> void:
 	var view := (load("res://src/scenes/overworld/overworld.tscn") as PackedScene).instantiate() as OverworldView
 	add_child_autofree(view)
 	var game := GameManager.game
-	var own := PowerRating.army_power(game.army, game.commander, 1.0, game.collection.get_slot_counts(),
-		_content.rules)
+	var own := PowerRating.army_power(game.army, game.commander, 1.0, _content.rules)
 	var labels: Dictionary[StringName, bool] = {}
 	for object_id: int in game.overworld.objects:
 		var entry: Dictionary = game.overworld.objects[object_id]
 		if entry["type"] == Ids.OBJECT_ENEMY_GROUP:
-			var power := PowerRating.stacks_power(
+			var power := PowerRating.group_power(
 				GameState.make_enemy_stacks(EnemyArmy.ids_from(entry), _content), _content.rules)
 			labels[PowerRating.threat_label(power, own, _content.rules)] = true
 	gut.p("threat labels on the map: %s" % [labels.keys()])

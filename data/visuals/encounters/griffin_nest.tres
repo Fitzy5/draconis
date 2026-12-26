@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://art/models/nature/stone_tallA.glb"
+position = Vector3(0.35, 0.0475, -0.5)
+scale = Vector3(1.1, 0.95, 1)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/nest.tscn"
+position = Vector3(0.3, 0.88, -0.42)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/ladder.gltf"
+position = Vector3(0.3, 0, 0.02)
+turn = Vector3(-18, 0, 0)
+scale = Vector3(1.25, 1.25, 1.25)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+unit = &"griffin"
+position = Vector3(-0.5, 0, -0.35)
+turn = Vector3(0, 30, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/net.tscn"
+position = Vector3(-0.5, 0, -0.35)
+scale = Vector3(1.05, 1.6, 1.05)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+unit = &"bowman"
+position = Vector3(0.72, 0, 0.35)
+turn = Vector3(0, -120, 0)
+scale = Vector3(0.75, 0.75, 0.75)
+
+[resource]
+script = ExtResource("1")
+id = &"griffin_nest"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6")])
+ground_size = Vector2(2, 1.8)
+ground_color = &"grass_tuft"
+enemy_position = Vector3(-0.05, 0, 0.55)
+enemy_turn = 160
+enemy_scale = 0.95

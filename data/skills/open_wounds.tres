@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"open_wounds"
+display_name = "Open Wounds"
+description = "Weakened enemies are healed only half as much."
+tree = &"dark"
+requires = Array[StringName]([&"long_shadow"])
+perks = Dictionary[StringName, int]({
+&"hexed_heal_cut_pct": 50
+})

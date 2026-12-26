@@ -4,6 +4,7 @@ extends GutTest
 ## buttons are pressed by emitting their `pressed` signal. Saves go to a test folder, never the real one.
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
+const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 const SEED := 4242
 const TEST_SAVE_DIR := "user://test_saves_m7_t2"
 
@@ -60,7 +61,7 @@ func _press_escape() -> void:
 
 
 func _start_overworld() -> OverworldView:
-	GameManager.new_game(SEED)
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	return view
@@ -133,7 +134,7 @@ func test_pause_menu_pauses_the_tree_when_asked() -> void:
 func test_esc_does_nothing_without_a_game_scene() -> void:
 	await _press_escape()
 	assert_false(PauseMenu.is_open(), "no game")
-	GameManager.new_game(SEED)
+	PickLevelUp.skip_opening(GameManager.new_game(SEED))
 	SceneRouter.go_to_main_menu()
 	await _settle()
 	await _press_escape()
@@ -214,11 +215,11 @@ func test_format_timestamp() -> void:
 func test_save_move_load_puts_party_back_with_same_resources() -> void:
 	await _start_overworld()
 	var game := GameManager.game
-	game.overworld.add_resource(Ids.RESOURCE_WOOD, 7)
-	game.army.get_champion(&"archer").take_damage(5)
+	game.overworld.add_resource(Ids.RESOURCE_GOLD, 7)
+	game.army.get_champion(&"cleric").take_damage(5)
 	var tile_before := game.overworld.get_party_tile()
 	var resources_before := {}
-	for resource in [Ids.RESOURCE_GOLD, Ids.RESOURCE_FOOD, Ids.RESOURCE_WOOD]:
+	for resource in Ids.RESOURCES:
 		resources_before[resource] = game.overworld.get_resource(resource)
 	var stamina_before := game.overworld.stamina
 	var hp_before: Array[int] = []
@@ -362,6 +363,7 @@ func test_save_and_load_in_a_dungeon_returns_to_the_same_spot() -> void:
 	for object_id: int in game.overworld.objects:
 		if game.overworld.objects[object_id]["type"] == Ids.OBJECT_DUNGEON_ENTRANCE:
 			entrance = object_id
+			break # the one in the first region, where no story moment waits
 	game.overworld.place_party(game.overworld.objects[entrance]["tile"])
 	assert_true(GameManager.enter_dungeon(entrance))
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens")

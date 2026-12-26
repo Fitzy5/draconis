@@ -1,0 +1,126 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/inventory_screen.gd" id="2_inventory"]
+
+[node name="InventoryScreen" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(1080, 600)
+script = ExtResource("2_inventory")
+title = "Inventory"
+panel_id = &"inventory"
+
+[node name="Found" type="Label" parent="VBox/Body" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+
+[node name="Owners" type="HFlowContainer" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="Sections" type="HBoxContainer" parent="VBox/Body" index="2"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Equipment" type="VBoxContainer" parent="VBox/Body/Sections" index="0"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="VBox/Body/Sections/Equipment" index="0"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Equipment"
+
+[node name="Stats" type="Label" parent="VBox/Body/Sections/Equipment" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Slots" type="VBoxContainer" parent="VBox/Body/Sections/Equipment" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="EquipmentNote" type="Label" parent="VBox/Body/Sections/Equipment" index="3"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="PassivesHeading" type="Label" parent="VBox/Body/Sections/Equipment" index="4"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Permanent bonuses"
+
+[node name="PassiveScroll" type="ScrollContainer" parent="VBox/Body/Sections/Equipment" index="5"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Passives" type="VBoxContainer" parent="VBox/Body/Sections/Equipment/PassiveScroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Inventory" type="VBoxContainer" parent="VBox/Body/Sections" index="1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="VBox/Body/Sections/Inventory" index="0"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Inventory"
+
+[node name="BagNote" type="Label" parent="VBox/Body/Sections/Inventory" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="BagScroll" type="ScrollContainer" parent="VBox/Body/Sections/Inventory" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Bag" type="VBoxContainer" parent="VBox/Body/Sections/Inventory/BagScroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Spells" type="VBoxContainer" parent="VBox/Body/Sections" index="2"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="SpellHeading" type="Label" parent="VBox/Body/Sections/Spells" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Ability cards"
+
+[node name="SpellNote" type="Label" parent="VBox/Body/Sections/Spells" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="SpellScroll" type="ScrollContainer" parent="VBox/Body/Sections/Spells" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="SpellList" type="VBoxContainer" parent="VBox/Body/Sections/Spells/SpellScroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4

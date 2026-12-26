@@ -1,0 +1,101 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/palette_material.gd" id="30_palette"]
+
+[sub_resource type="StandardMaterial3D" id="m1"]
+script = ExtResource("30_palette")
+color_name = &"wood"
+
+[sub_resource type="BoxMesh" id="g1"]
+material = SubResource("m1")
+size = Vector3(0.8, 0.05, 0.8)
+
+[sub_resource type="StandardMaterial3D" id="m2"]
+script = ExtResource("30_palette")
+color_name = &"bark"
+
+[sub_resource type="CylinderMesh" id="g2"]
+material = SubResource("m2")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 1.2
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g3"]
+material = SubResource("m2")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 1.2
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g4"]
+material = SubResource("m2")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 1.2
+radial_segments = 8
+rings = 0
+
+[sub_resource type="CylinderMesh" id="g5"]
+material = SubResource("m2")
+top_radius = 0.035
+bottom_radius = 0.045
+height = 1.2
+radial_segments = 8
+rings = 0
+
+[sub_resource type="BoxMesh" id="g6"]
+material = SubResource("m2")
+size = Vector3(0.72, 0.04, 0.03)
+
+[sub_resource type="BoxMesh" id="g7"]
+material = SubResource("m2")
+size = Vector3(0.72, 0.04, 0.03)
+
+[sub_resource type="BoxMesh" id="g8"]
+material = SubResource("m2")
+size = Vector3(0.03, 0.04, 0.72)
+
+[sub_resource type="BoxMesh" id="g9"]
+material = SubResource("m2")
+size = Vector3(0.03, 0.04, 0.72)
+
+[node name="WatchPlatform" type="Node3D"]
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.9, 0)
+mesh = SubResource("g1")
+
+[node name="Post1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.34, 0.6, -0.34)
+mesh = SubResource("g2")
+
+[node name="Post2" type="MeshInstance3D" parent="."]
+position = Vector3(0.34, 0.6, -0.34)
+mesh = SubResource("g3")
+
+[node name="Post3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.34, 0.6, 0.34)
+mesh = SubResource("g4")
+
+[node name="Post4" type="MeshInstance3D" parent="."]
+position = Vector3(0.34, 0.6, 0.34)
+mesh = SubResource("g5")
+
+[node name="Rail1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.1, 0.37)
+mesh = SubResource("g6")
+
+[node name="Rail2" type="MeshInstance3D" parent="."]
+position = Vector3(0, 1.1, -0.37)
+mesh = SubResource("g7")
+
+[node name="Rail3" type="MeshInstance3D" parent="."]
+position = Vector3(0.37, 1.1, 0)
+mesh = SubResource("g8")
+
+[node name="Rail4" type="MeshInstance3D" parent="."]
+position = Vector3(-0.37, 1.1, 0)
+mesh = SubResource("g9")

@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"battle_hymn"
 display_name = "Battle Hymn"
-description = "All allies deal 20% more damage for 2 of their turns."
+tree = &"light"
+description = "All allies get +20% damage for this battle."
 cost = 2
 tier = 2
 rarity = &"uncommon"
 effect = &"damage_pct"
 target = &"all_allies"
 amount = 20
-duration_turns = 2

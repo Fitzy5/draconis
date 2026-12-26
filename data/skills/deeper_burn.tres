@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"deeper_burn"
+display_name = "Deeper Burn"
+description = "Damage cards are 25% stronger."
+tree = &"arcane"
+requires = Array[StringName]([&"first_spark"])
+card_group = &"damage"
+card_amount_pct = 25

@@ -8,7 +8,7 @@ extends GutTest
 ##   g g g w g g g g
 ##   g g g w g g g g
 ##   g g g g g g g g
-## Grass costs 1 per unit of distance, forest 2.
+## Every odd row is drawn half a tile further east. A step costs 1 on grass, 2 in the forest.
 
 const ROWS := ["ggggggff", "ggggggff", "gggwgggg", "gggwgggg", "gggggggg"]
 const START := Vector2(0.5, 0.5)
@@ -31,7 +31,6 @@ func before_each() -> void:
 	assert_true(state.setup_map(8, 5, tiles, _content.rules))
 	assert_true(state.place_party(Vector2i(0, 0)))
 	state.stamina = 6
-	state.add_resource(Ids.RESOURCE_FOOD, 10)
 	state.add_resource(Ids.RESOURCE_GOLD, 7)
 	_view = (load("res://src/scenes/overworld/overworld.tscn") as PackedScene).instantiate()
 	_view.state = state # skip the default world
@@ -49,41 +48,39 @@ func _go(point: Vector2) -> void:
 
 
 func test_first_click_previews_without_moving() -> void:
-	var target := Vector2(3.7, 1.9)
-	_view.mouse_input.click_point(target)
+	_view.mouse_input.click_point(Vector2(3.8, 1.8))
 	var preview := _view.mouse_input.preview
-	assert_eq(preview["target"], target)
-	assert_almost_eq(preview["cost"] as float, START.distance_to(target), 0.001, "a straight line on grass")
+	assert_eq(preview["target"], Vector2(4.0, 1.5), "the centre of tile (3, 1)")
+	assert_almost_eq(preview["cost"] as float, 4.0, 0.001, "3 steps east and one down")
 	assert_true(preview["reachable"])
 	assert_eq(_view.state.party_pos, START, "party did not move")
 	assert_eq(_view.state.stamina, 6.0, "stamina not spent")
 	assert_not_null(_view.get_node_or_null("PathPreview/Reachable"), "green line")
 	assert_null(_view.get_node_or_null("PathPreview/Beyond"), "nothing is out of reach")
-	assert_eq((_view.get_node("PathPreview/CostLabel") as Label3D).text, "Cost 3.5")
-	assert_string_contains(_view.hud.message_label.text, "Cost 3.5")
+	assert_eq((_view.get_node("PathPreview/CostLabel") as Label3D).text, "Cost 4")
+	assert_string_contains(_view.hud.message_label.text, "Cost 4")
 
 
 func test_second_click_moves_party_in_any_direction_and_spends_stamina() -> void:
-	var target := Vector2(3.7, 1.9)
-	_go(target)
-	assert_eq(_view.state.party_pos, target)
+	_go(Vector2(3.8, 1.8))
+	assert_eq(_view.state.party_pos, Vector2(4.0, 1.5))
 	assert_eq(_view.state.get_party_tile(), Vector2i(3, 1))
-	assert_almost_eq(_view.state.stamina, 6.0 - START.distance_to(target), 0.001)
+	assert_almost_eq(_view.state.stamina, 2.0, 0.001)
 	assert_true(_view.mouse_input.preview.is_empty(), "preview cleared after the move")
 	assert_null(_view.get_node_or_null("PathPreview"))
-	assert_eq(_view.hud.stamina_label.text, "Stamina 2.5 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 2 / 15")
 
 
-func test_a_click_close_to_the_previewed_point_confirms_it() -> void:
-	_view.mouse_input.click_point(Vector2(3.0, 0.5))
-	_view.mouse_input.click_point(Vector2(3.2, 0.6))
-	assert_eq(_view.state.party_pos, Vector2(3.0, 0.5), "walked to the previewed point")
+func test_a_second_click_on_the_same_tile_confirms_it() -> void:
+	_view.mouse_input.click_point(Vector2(3.05, 0.5))
+	_view.mouse_input.click_point(Vector2(3.1, 0.6))
+	assert_eq(_view.state.party_pos, Vector2(3.5, 0.5), "walked to the previewed tile")
 
 
 func test_marker_walks_smoothly_and_the_camera_follows() -> void:
 	_view.camera_rig.edge_scroll_enabled = false
 	var marker := _view.get_node("Party") as Node3D
-	var target := Vector2(4.5, 1.5)
+	var target := Vector2(5.0, 1.5) # 5 steps
 	_go(target)
 	assert_eq(_view.camera_rig.follow_target, marker)
 	assert_almost_eq(marker.position.x, START.x, 0.01, "the walk starts where the party was")
@@ -96,17 +93,17 @@ func test_marker_walks_smoothly_and_the_camera_follows() -> void:
 
 
 func test_unaffordable_point_shows_red_and_moves_only_as_far_as_stamina_allows() -> void:
-	var target := Vector2(7.5, 0.5) # 5.5 of grass, then 1.5 of forest at 2 = 8.5 against 6 stamina
+	var target := Vector2(7.5, 0.5) # 5 steps of grass, 1.5 into the forest and 2 = 8.5 against 6 stamina
 	_view.mouse_input.click_point(target)
 	var preview := _view.mouse_input.preview
 	assert_almost_eq(preview["cost"] as float, 8.5, 0.001)
 	assert_false(preview["reachable"], "not reachable today")
-	assert_almost_eq((preview["affordable"] as PackedVector2Array)[-1].x, 6.25, 0.001, "green up to here")
+	assert_almost_eq((preview["affordable"] as PackedVector2Array)[-1].x, 5.5, 0.001, "green up to here: 5 spent, the step into the forest costs 1.5")
 	assert_not_null(_view.get_node_or_null("PathPreview/Reachable"), "green part")
 	assert_not_null(_view.get_node_or_null("PathPreview/Beyond"), "red part")
 	_view.mouse_input.click_point(target)
-	assert_almost_eq(_view.state.party_pos.x, 6.25, 0.001, "stopped at the last affordable point")
-	assert_eq(_view.state.stamina, 0.0)
+	assert_almost_eq(_view.state.party_pos.x, 5.5, 0.001, "stopped at the last affordable tile")
+	assert_eq(_view.state.stamina, 1.0)
 	assert_string_contains(_view.hud.message_label.text, "Out of stamina")
 
 
@@ -138,7 +135,7 @@ func test_walking_into_an_enemy_zone_stops_there_and_locks_clicks_until_arrival(
 	assert_eq(_view.mouse_input.preview["zone_object_id"], group)
 	assert_string_contains(_view.hud.message_label.text, "starts a battle")
 	_view.mouse_input.click_point(Vector2(4.5, 0.5))
-	assert_almost_eq(_view.state.party_pos.x, 3.0, 0.001, "1.5 units short of the group")
+	assert_almost_eq(_view.state.party_pos.x, 3.5, 0.001, "on the tile next to the group")
 	assert_true(_view.is_arriving())
 	var stopped_at := _view.state.party_pos
 	_go(Vector2(0.5, 0.5))
@@ -164,28 +161,15 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 
 func test_hud_shows_day_stamina_and_resources() -> void:
 	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 15")
 	assert_eq(_view.hud.gold_label.text, "Gold 7")
-	assert_eq(_view.hud.food_label.text, "Food 10")
-	assert_eq(_view.hud.wood_label.text, "Wood 0")
 
 
-func test_end_day_button_starts_next_day_refills_stamina_and_feeds_party() -> void:
+func test_end_day_button_starts_next_day_and_refills_stamina() -> void:
 	_go(Vector2(2.5, 0.5))
 	_view.hud.end_day_button.pressed.emit()
 	assert_eq(_view.state.day, 2)
-	assert_eq(_view.state.stamina, 30.0)
-	assert_eq(_view.state.get_resource(Ids.RESOURCE_FOOD), 8, "2 stacks ate 1 food each")
+	assert_eq(_view.state.stamina, 15.0)
 	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
-	assert_eq(_view.hud.food_label.text, "Food 8")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 30 / 30")
+	assert_eq(_view.hud.stamina_label.text, "Stamina 15 / 15")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")
-
-
-func test_collecting_a_pile_updates_the_hud() -> void:
-	_view.state.add_object(Ids.OBJECT_RESOURCE_PILE, Vector2i(1, 0), {"resource": Ids.RESOURCE_WOOD, "amount": 5})
-	_view.refresh_objects()
-	_go(Vector2(1.7, 0.6)) # within the pile's circle
-	assert_eq(_view.state.party_pos, Vector2(1.5, 0.5), "walked onto the pile")
-	assert_eq(_view.state.get_resource(Ids.RESOURCE_WOOD), 5)
-	assert_eq(_view.hud.wood_label.text, "Wood 5")

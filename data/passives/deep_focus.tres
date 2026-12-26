@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PassiveData" format=3]
+
+[ext_resource type="Script" path="res://src/core/passive_data.gd" id="1_passive"]
+
+[resource]
+script = ExtResource("1_passive")
+id = &"deep_focus"
+display_name = "Deep Focus"
+description = "+1 mana at the start of a battle"
+rarity = &"rare"
+max_times = 1
+effects = Dictionary[StringName, int]({
+&"start_mana": 1
+})

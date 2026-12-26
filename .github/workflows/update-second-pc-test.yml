@@ -1,0 +1,46 @@
+name: update second-pc-test
+
+# Merges main into second-pc-test after every change to main. That branch holds the settings camilo's second PC
+# needs (Direct3D 12), which must stay out of main. The branch's own commits are kept: this only ever adds a merge
+# and never force pushes. If the two branches conflict, the run fails and the branch is left as it was.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One update at a time. A waiting run takes the newest main, so skipping one in between loses nothing.
+concurrency:
+  group: update-second-pc-test
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: second-pc-test
+          fetch-depth: 0
+
+      - name: Merge main into second-pc-test
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Starts over from the newest branch if someone pushed to it during the merge.
+          for attempt in 1 2 3; do
+            git fetch origin main second-pc-test
+            git reset --hard origin/second-pc-test
+            if ! git merge --no-edit -m "Merge main into second-pc-test" origin/main; then
+              files=$(git diff --name-only --diff-filter=U | paste -sd ' ')
+              echo "::error title=second-pc-test was not updated::main could not be merged into second-pc-test. Files in conflict: ${files:-none, see the log}. The branch is unchanged."
+              exit 1
+            fi
+            if git push origin HEAD:second-pc-test; then
+              exit 0
+            fi
+          done
+          echo "::error title=second-pc-test was not updated::The merge worked but the push was refused three times. The branch is unchanged."
+          exit 1

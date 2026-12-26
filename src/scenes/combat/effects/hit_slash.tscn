@@ -5,5 +5,6 @@
 [node name="HitSlash" type="Node3D"]
 script = ExtResource("1")
 style = 0
-color = Color(1, 1, 1, 1)
+color_name = &"magic_physical"
 seconds = 0.3
+sound = &"hit_slash"

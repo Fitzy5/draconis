@@ -1,0 +1,143 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/base_screen.gd" id="2_recruit"]
+
+[node name="BaseScreen" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(600, 530)
+script = ExtResource("2_recruit")
+title = "Base"
+panel_id = &"base"
+on_left = true
+
+[node name="Summary" type="Label" parent="VBox/Body" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Tabs" type="HBoxContainer" parent="VBox/Body" index="1"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BuildingsTab" type="Button" parent="VBox/Body/Tabs" index="0"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Buildings"
+
+[node name="RecruitTab" type="Button" parent="VBox/Body/Tabs" index="1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Barracks"
+
+[node name="UpgradesTab" type="Button" parent="VBox/Body/Tabs" index="2"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Forge"
+
+[node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="3"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Equipment Shop"
+
+[node name="UpgradesPage" type="ScrollContainer" parent="VBox/Body" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="UpgradeRows" type="VBoxContainer" parent="VBox/Body/UpgradesPage" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="RecruitPage" type="VBoxContainer" parent="VBox/Body" index="3"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/RecruitPage" index="0"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="VBox/Body/RecruitPage/Scroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ArmyLabel" type="Label" parent="VBox/Body/RecruitPage" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Your army"
+
+[node name="Army" type="HFlowContainer" parent="VBox/Body/RecruitPage" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="4"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BuildingRows" type="VBoxContainer" parent="VBox/Body/BuildingsPage" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="5"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="Buyers" type="HFlowContainer" parent="VBox/Body/ShopPage" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="BuyerLabel" type="Label" parent="VBox/Body/ShopPage" index="1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/ShopPage" index="2"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="GearRows" type="VBoxContainer" parent="VBox/Body/ShopPage/Scroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Message" type="Label" parent="VBox/Body" index="6"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"

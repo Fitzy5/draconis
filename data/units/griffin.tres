@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="UnitTypeData" format=3]
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/traits/ever_watchful.tres" id="9_special"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -9,18 +10,26 @@ display_name = "Griffin"
 kind = &"creature"
 hp = 35
 atk = 11
-def = 8
 dmg_min = 6
 dmg_max = 10
 ini = 12
 mov = 7
+stealth = 45
 attack_range = 1
 shots = 0
 size = 2
-damage_type = &"physical"
+damage_type = &"slash"
 mag = 0
+special = ExtResource("9_special")
 traits = Array[StringName]([&"flying"])
+resistances = Dictionary[StringName, int]({
+&"piercing": -25,
+&"slash": 15,
+&"blunt": 15,
+&"earth": 50
+})
 tier = 3
+power_factor = 1.232
 gold_cost = 300
 weekly_growth = 3
 portrait = "res://art/portraits/griffin.png"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"louder_drums"
+display_name = "Louder Drums"
+description = "Cards that raise your troops' attack are 25% stronger."
+tree = &"light"
+requires = Array[StringName]([&"steady_voice"])
+card_group = &"buff_atk"
+card_amount_pct = 25

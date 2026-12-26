@@ -1,0 +1,63 @@
+[gd_resource type="Resource" script_class="EncounterLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/encounter_look.gd" id="1"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/scene_piece.gd" id="2"]
+
+[sub_resource type="Resource" id="p1"]
+script = ExtResource("2")
+model = "res://src/scenes/overworld/places/cart.tscn"
+position = Vector3(0.1, 0, -0.25)
+turn = Vector3(0, 70, 0)
+scale = Vector3(1.1, 1.1, 1.1)
+
+[sub_resource type="Resource" id="p2"]
+script = ExtResource("2")
+model = "res://art/models/props/crate_A_big.gltf"
+position = Vector3(0.25, 0.28, -0.3)
+scale = Vector3(1.2, 1.2, 1.2)
+
+[sub_resource type="Resource" id="p3"]
+script = ExtResource("2")
+model = "res://art/models/props/sack.gltf"
+position = Vector3(-0.1, 0.28, -0.2)
+scale = Vector3(1.8, 1.8, 1.8)
+
+[sub_resource type="Resource" id="p4"]
+script = ExtResource("2")
+model = "res://art/models/characters/Mage.glb"
+animation = &"Idle_B"
+position = Vector3(-0.6, 0, 0.2)
+turn = Vector3(0, 60, 0)
+scale = Vector3(0.29, 0.29, 0.29)
+tint = Color(0.85, 0.65, 0.45, 1)
+
+[sub_resource type="Resource" id="p5"]
+script = ExtResource("2")
+model = "res://art/models/characters/Rogue.glb"
+animation = &"Sit_Floor_Idle"
+position = Vector3(0.05, 0, 0.5)
+scale = Vector3(0.29, 0.29, 0.29)
+tint = Color(0.7, 0.7, 0.75, 1)
+
+[sub_resource type="Resource" id="p6"]
+script = ExtResource("2")
+model = "res://art/models/characters/Barbarian.glb"
+animation = &"Idle_A"
+position = Vector3(0.65, 0, 0.35)
+turn = Vector3(0, -30, 0)
+scale = Vector3(0.3, 0.3, 0.3)
+tint = Color(1, 0.93, 0.8, 1)
+
+[sub_resource type="Resource" id="p7"]
+script = ExtResource("2")
+model = "res://art/models/props/sack.gltf"
+position = Vector3(0.35, 0, 0.6)
+turn = Vector3(0, 40, 0)
+scale = Vector3(1.8, 1.8, 1.8)
+
+[resource]
+script = ExtResource("1")
+id = &"refugees"
+pieces = Array[ExtResource("2")]([SubResource("p1"), SubResource("p2"), SubResource("p3"), SubResource("p4"), SubResource("p5"), SubResource("p6"), SubResource("p7")])
+ground_size = Vector2(2, 1.7)
+ground_color = &"stone_pale"

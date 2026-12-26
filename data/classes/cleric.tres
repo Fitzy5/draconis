@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="HeroClassData" format=3]
+
+[ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="1_class"]
+[ext_resource type="Resource" path="res://data/abilities/lasting_light.tres" id="2_power"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_blessing.tres" id="3_ultimate"]
+
+[resource]
+script = ExtResource("1_class")
+id = &"cleric"
+rank_names = PackedStringArray("Cleric", "High Cleric", "Arch Cleric", "High Arch Cleric", "Draconic Cleric")
+rank_xp = Array[int]([0, 600, 3000, 9000, 20000])
+rank_bonuses = Array[Dictionary]([{}, {
+&"hp_pct": 15,
+&"dmg_pct": 10,
+&"atk": 1,
+&"mag": 1,
+&"resist": 2
+}, {
+&"hp_pct": 30,
+&"dmg_pct": 20,
+&"atk": 1,
+&"mag": 2,
+&"resist": 6
+}, {
+&"hp_pct": 45,
+&"dmg_pct": 30,
+&"atk": 2,
+&"mag": 3,
+&"resist": 8
+}, {
+&"hp_pct": 65,
+&"dmg_pct": 50,
+&"atk": 3,
+&"mag": 5,
+&"resist": 12
+}])
+power = ExtResource("2_power")
+ultimate = ExtResource("3_ultimate")
+shape = &"concentrated"

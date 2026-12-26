@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://src/core/card_data.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"cripple"
+display_name = "Cripple"
+tree = &"dark"
+description = "An enemy gets -75% attack for this battle."
+cost = 3
+tier = 2
+rarity = &"uncommon"
+effect = &"modify_stat"
+target = &"enemy"
+amount = -75
+stat = &"atk"
+is_percent = true

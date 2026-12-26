@@ -4,53 +4,47 @@ extends Node3D
 ## worn road, rising mountains, river beds with a moving water surface and a margin past the map edge.
 ## Display only: walking and costs come from OverworldState's tiles. Walkable tiles are exactly flat at GROUND,
 ## so markers, clicks and the path line sit on the surface; only mountains rise and only water dips, both
-## inside their own tiles. All looks are [PLACEHOLDER].
+## inside their own tiles. Colors come from the Palette: every region is dark in its own way, and the road is the
+## brightest ground (M27-T9). All looks are [PLACEHOLDER].
 
 const GROUND := 0.1 ## Height of every walkable tile.
 const BED_DEPTH := 0.3 ## How far a river bed lies below GROUND at most.
 const WATER_LEVEL := 0.0
-const MARGIN := 10 ## Tiles drawn past the map edge, copying the edge tile.
+const MARGIN := 5 ## Tiles drawn past the map edge, copying the edge tile.
 const EDGE_FADE := 3.0 ## The outer tiles of the margin sink to meet WorldLight's land.
 const EDGE_HEIGHT := -0.3
+const BLEND := 0.3 ## How far the colour of a tile reaches past its edge into its neighbours.
 const STEPS := 3 ## Mesh quads along one side of a tile.
 const CHUNK := 16 ## Tiles along one side of a mesh piece, so what is off screen is not drawn.
-const ROAD_HALF_WIDTH := 0.36
+const ROAD_HALF_WIDTH := 0.42
 const SEED := 1602
-## The hill under the red castle (M16-T3): flat up to HILL_TOP from the castle, level ground again at HILL_FOOT.
+## The hill under the city (M16-T3, M22-T6): flat up to HILL_TOP from its centre, level ground again at HILL_FOOT.
 const HILL_HEIGHT := 1.3
-const HILL_TOP := 1.7
-const HILL_FOOT := 4.6
+const HILL_TOP := 2.9
+const HILL_FOOT := 5.4
 
-## Colours by region. A map without regions (and the fallback) uses &"".
-const PALETTES: Dictionary[StringName, Dictionary] = {
-	&"": {"grass": Color(0.42, 0.64, 0.27), "forest": Color(0.24, 0.45, 0.2), "swamp": Color(0.39, 0.43, 0.24),
-		"slope": Color(0.36, 0.52, 0.24), "rock": Color(0.52, 0.48, 0.43), "peak": Color(0.74, 0.72, 0.68), "road": Color(0.74, 0.6, 0.39),
-		"shore": Color(0.72, 0.65, 0.45)},
-	Ids.REGION_GREEN_FIELDS: {"grass": Color(0.47, 0.69, 0.26), "forest": Color(0.29, 0.52, 0.2),
-		"swamp": Color(0.42, 0.48, 0.24), "slope": Color(0.4, 0.56, 0.23), "rock": Color(0.5, 0.49, 0.42), "peak": Color(0.68, 0.67, 0.62),
-		"road": Color(0.77, 0.62, 0.39), "shore": Color(0.78, 0.7, 0.47)},
-	Ids.REGION_OLD_FOREST: {"grass": Color(0.27, 0.47, 0.22), "forest": Color(0.16, 0.32, 0.17),
-		"swamp": Color(0.28, 0.36, 0.2), "slope": Color(0.21, 0.36, 0.2), "rock": Color(0.39, 0.42, 0.36), "peak": Color(0.58, 0.62, 0.55),
-		"road": Color(0.57, 0.45, 0.29), "shore": Color(0.5, 0.47, 0.32)},
-	Ids.REGION_RIVER_MARSH: {"grass": Color(0.54, 0.57, 0.28), "forest": Color(0.36, 0.43, 0.22),
-		"swamp": Color(0.34, 0.34, 0.2), "slope": Color(0.44, 0.47, 0.24), "rock": Color(0.47, 0.45, 0.35), "peak": Color(0.65, 0.63, 0.5),
-		"road": Color(0.66, 0.53, 0.34), "shore": Color(0.55, 0.48, 0.3)},
-	Ids.REGION_ASH_MOUNTAINS: {"grass": Color(0.53, 0.51, 0.47), "forest": Color(0.39, 0.38, 0.36),
-		"swamp": Color(0.36, 0.34, 0.32), "slope": Color(0.44, 0.42, 0.4), "rock": Color(0.36, 0.34, 0.35), "peak": Color(0.6, 0.6, 0.64),
-		"road": Color(0.72, 0.65, 0.54), "shore": Color(0.45, 0.42, 0.38)},
-	Ids.REGION_RED_LANDS: {"grass": Color(0.62, 0.35, 0.22), "forest": Color(0.46, 0.23, 0.17),
-		"swamp": Color(0.4, 0.22, 0.18), "slope": Color(0.52, 0.27, 0.19), "rock": Color(0.41, 0.2, 0.17), "peak": Color(0.24, 0.13, 0.14),
-		"road": Color(0.82, 0.62, 0.42), "shore": Color(0.55, 0.33, 0.22)},
+const ROAD_SHINE := 1.0 ## How much the road shines by itself, times `shine` in ground.gdshader.
+
+## Palette colors by region: the open ground, what grows on it, the rock of the mountains and their tops. A map without
+## regions uses &"". The other grounds are mixed from these in _ground_colors(), and road and shore are the same everywhere.
+const GROUNDS: Dictionary[StringName, Array] = {
+	&"": [&"ground_fields", &"leaf_fields", &"stone_dark", &"stone"],
+	Ids.REGION_GREEN_FIELDS: [&"ground_fields", &"leaf_fields", &"dirt", &"shore"],
+	Ids.REGION_OLD_FOREST: [&"ground_forest", &"leaf_forest", &"stone_dark", &"leaf_dead"],
+	Ids.REGION_RIVER_MARSH: [&"ground_marsh", &"leaf_marsh", &"bark", &"shore"],
+	Ids.REGION_ASH_MOUNTAINS: [&"ground_ash", &"leaf_dead", &"stone_dark", &"stone"],
+	Ids.REGION_RED_LANDS: [&"ground_red", &"leaf_red", &"stone_red", &"bark"],
 }
 
 static var _cache_key := 0
 static var _cache_meshes: Array[ArrayMesh] = [] ## The last map's ground, so returning from a battle is quick.
 
 var state: OverworldState
-var _warp := FastNoiseLite.new() ## Bends the borders between grounds so they do not follow the tiles.
+var _warp := FastNoiseLite.new() ## Bends the borders between grounds so that no hex shows.
 var _rough := FastNoiseLite.new() ## Breaks up mountain slopes and flat colour.
-var _road_links: Dictionary[Vector2i, Array] = {} ## Road tile -> the far ends of the road pieces from it.
-var _hills: Array[Vector2] = [] ## Where the red castle stands.
+var _road_links: Dictionary[Vector2i, Array] = {} ## Road tile -> its joint, then the far ends of the road pieces from it.
+var _colors: Dictionary[StringName, Dictionary] = {} ## Region -> kind of ground -> color.
+var _hills: Array[Vector2] = [] ## Where the city (red_castle) stands.
 
 
 static func build(map_state: OverworldState) -> TerrainView:
@@ -61,6 +55,8 @@ static func build(map_state: OverworldState) -> TerrainView:
 	view._warp.frequency = 0.9
 	view._rough.seed = SEED + 1
 	view._rough.frequency = 0.55
+	for region in GROUNDS:
+		view._colors[region] = _ground_colors(GROUNDS[region])
 	view._link_road()
 	for object_id: int in map_state.objects:
 		if map_state.objects[object_id]["type"] == Ids.OBJECT_RED_CASTLE:
@@ -87,7 +83,7 @@ func on_hill(point: Vector2) -> bool:
 
 ## Height of the ground surface at a point (world units).
 func height_at(point: Vector2) -> float:
-	var tile := Vector2i(floori(point.x), floori(point.y))
+	var tile := OverworldState.tile_of(point)
 	var kind := kind_at(tile)
 	var height := GROUND
 	if kind == Ids.TERRAIN_MOUNTAIN:
@@ -96,13 +92,15 @@ func height_at(point: Vector2) -> float:
 		rise += _rough.get_noise_2d(point.x * 1.4, point.y * 1.4) * 0.6 * minf(inside * 1.5, 1.0)
 		height += clampf(rise, 0.0, 1.9)
 	elif kind == Ids.TERRAIN_WATER:
-		var inside := _shore_distance(point, tile)
+		var inside := _depth_into(point, tile, kind, 1)
 		var ripple := _rough.get_noise_2d(point.x * 2.5, point.y * 2.5) * 0.3 * minf(inside * 4.0, 1.0)
 		height -= clampf(inside * 0.6 + ripple, 0.0, BED_DEPTH)
 	for hill in _hills:
+		if point.distance_to(hill) >= HILL_FOOT:
+			continue # or it would fill every river bed on the map
 		# The higher of the two, so a mountain beside the castle does not stack on the hill.
 		height = maxf(height, GROUND + HILL_HEIGHT * smoothstep(HILL_FOOT, HILL_TOP, point.distance_to(hill)))
-	var outside := maxf(maxf(-point.x, point.x - state.grid.width), maxf(-point.y, point.y - state.grid.height))
+	var outside := maxf(maxf(-point.x, point.x - state.grid.width - 0.5), maxf(-point.y, point.y - state.grid.height))
 	var fade := clampf((outside - (MARGIN - EDGE_FADE)) / EDGE_FADE, 0.0, 1.0)
 	return lerpf(height, EDGE_HEIGHT, fade)
 
@@ -140,31 +138,20 @@ func _clamped(tile: Vector2i) -> Vector2i:
 	return Vector2i(clampi(tile.x, 0, state.grid.width - 1), clampi(tile.y, 0, state.grid.height - 1))
 
 
-## Distance from a point to the nearest tile of another terrain, up to `reach` tiles away.
+## How far a point is from the centre of a tile, in tile widths, counted square to the tile's sides: 0.5 on its edge.
+static func _from_centre(point: Vector2, tile: Vector2i) -> float:
+	var away := (point - OverworldState.tile_centre(tile)).abs()
+	return maxf(away.x, away.x * 0.5 + away.y * 0.75) # the hexes are as high as 4/3 of a row
+
+
+## Distance from a point to the nearest tile of another terrain, up to `reach` tiles away (at most reach - 0.5).
 func _depth_into(point: Vector2, tile: Vector2i, kind: StringName, reach: int) -> float:
-	var nearest := float(reach)
+	var nearest := reach - 0.5
 	for dy in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
 			var other := tile + Vector2i(dx, dy)
 			if kind_at(other) != kind:
-				var closest := point.clamp(Vector2(other), Vector2(other) + Vector2.ONE)
-				nearest = minf(nearest, point.distance_to(closest))
-	return nearest
-
-
-## Distance from a point in a water tile to the shore, with the lake's outer corners rounded off.
-func _shore_distance(point: Vector2, tile: Vector2i) -> float:
-	var nearest := _depth_into(point, tile, Ids.TERRAIN_WATER, 1)
-	var local := point - Vector2(tile)
-	for side_x: int in [-1, 1]:
-		for side_y: int in [-1, 1]:
-			if kind_at(tile + Vector2i(side_x, 0)) == Ids.TERRAIN_WATER \
-					or kind_at(tile + Vector2i(0, side_y)) == Ids.TERRAIN_WATER:
-				continue
-			var from_side := Vector2(local.x if side_x < 0 else 1.0 - local.x,
-				local.y if side_y < 0 else 1.0 - local.y)
-			var past := Vector2(maxf(0.6 - from_side.x, 0.0), maxf(0.6 - from_side.y, 0.0))
-			nearest = minf(nearest, maxf(0.6 - past.length(), 0.0))
+				nearest = minf(nearest, maxf(_from_centre(point, other) - 0.5, 0.0))
 	return nearest
 
 
@@ -172,25 +159,23 @@ func _is_road(tile: Vector2i) -> bool:
 	return state.terrain.get(tile, &"") == Ids.TERRAIN_ROAD
 
 
-## Joins road tiles side by side, and corner to corner where no side-by-side way round exists, then pulls each
-## joint towards its neighbours so a stair-step of tiles reads as a winding road.
+## Joins neighbouring road tiles, but not all three of a bend, then pulls each joint towards its neighbours so that a zigzag
+## of tiles reads as a winding road.
 func _link_road() -> void:
 	var links: Dictionary[Vector2i, Array] = {}
 	for tile: Vector2i in state.terrain:
 		if _is_road(tile):
 			links[tile] = []
 	for tile: Vector2i in links:
-		for offset: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
-			if not _is_road(tile + offset):
-				continue
-			if offset.x != 0 and offset.y != 0 \
-					and (_is_road(tile + Vector2i(offset.x, 0)) or _is_road(tile + Vector2i(0, offset.y))):
-				continue
-			links[tile].append(tile + offset)
-			links[tile + offset].append(tile)
+		for step: Vector2i in Hex.STEPS[tile.y & 1]:
+			var other := tile + step
+			if _is_road(other) and not links[tile].has(other) \
+					and not links[tile].any(func(between: Vector2i) -> bool: return links[other].has(between)):
+				links[tile].append(other)
+				links[other].append(tile)
 	var joints: Dictionary[Vector2i, Vector2] = {}
 	for tile: Vector2i in links:
-		joints[tile] = Vector2(tile) + Vector2(0.5, 0.5)
+		joints[tile] = OverworldState.tile_centre(tile)
 	for _pass in 3:
 		var moved := joints.duplicate()
 		for tile: Vector2i in links:
@@ -205,7 +190,7 @@ func _link_road() -> void:
 
 
 func _road_distance(point: Vector2) -> float:
-	var tile := Vector2i(floori(point.x), floori(point.y))
+	var tile := OverworldState.tile_of(point)
 	var nearest := INF
 	for dy in range(-1, 2):
 		for dx in range(-1, 2):
@@ -216,9 +201,25 @@ func _road_distance(point: Vector2) -> float:
 	return nearest
 
 
+static func _ground_colors(names: Array) -> Dictionary:
+	var ground := Palette.color(names[0])
+	var leaf := Palette.color(names[1])
+	var rock := Palette.color(names[2])
+	return {
+		"grass": ground,
+		"forest": ground.lerp(leaf, 0.6).darkened(0.35),
+		"swamp": ground.lerp(Palette.shared().water_deep, 0.25),
+		"slope": ground.lerp(rock, 0.55).darkened(0.15),
+		"rock": rock.lerp(ground, 0.4),
+		"peak": Palette.color(names[3]),
+		"road": Palette.shared().road,
+		"shore": Palette.shared().shore,
+	}
+
+
 ## `shift` moves where the region is read, so the border between two regions is ragged.
 func _tile_color(tile: Vector2i, shift: Vector2i) -> Color:
-	var palette := PALETTES[region_of(tile + shift)]
+	var palette := _colors[region_of(tile + shift)]
 	match kind_at(tile):
 		Ids.TERRAIN_FOREST:
 			return palette["forest"]
@@ -231,18 +232,29 @@ func _tile_color(tile: Vector2i, shift: Vector2i) -> Color:
 	return palette["grass"]
 
 
+## The colours of the tile at a point and, near its edge, of the neighbours there.
+func _blended_color(point: Vector2, shift: Vector2i) -> Color:
+	var tile := OverworldState.tile_of(point)
+	var color := _tile_color(tile, shift)
+	var inside := 0.5 + BLEND - _from_centre(point, tile)
+	if inside >= BLEND * 2.0:
+		return color
+	var total := inside
+	color *= inside
+	for step: Vector2i in Hex.STEPS[tile.y & 1]:
+		var weight := 0.5 + BLEND - _from_centre(point, tile + step)
+		if weight > 0.0:
+			color += _tile_color(tile + step, shift) * weight
+			total += weight
+	return color / total
+
+
 func _color_at(point: Vector2, height: float) -> Color:
 	var bent := point + Vector2(_warp.get_noise_2d(point.x, point.y), _warp.get_noise_2d(point.y + 57.0, point.x)) * 0.45
-	# Blend the four tile centres around the bent point.
-	var base := (bent - Vector2(0.5, 0.5)).floor()
-	var part := bent - Vector2(0.5, 0.5) - base
-	var tile := Vector2i(base)
 	var shift := Vector2i(roundi(_rough.get_noise_2d(point.x * 0.6, point.y * 0.6 + 91.0) * 5.0), 0)
-	var color := _tile_color(tile, shift).lerp(_tile_color(tile + Vector2i(1, 0), shift), smoothstep(0.2, 0.8, part.x)) \
-		.lerp(_tile_color(tile + Vector2i(0, 1), shift).lerp(_tile_color(tile + Vector2i(1, 1), shift),
-			smoothstep(0.2, 0.8, part.x)), smoothstep(0.2, 0.8, part.y))
-	var here := Vector2i(floori(point.x), floori(point.y))
-	var palette := PALETTES[region_of(here + shift)]
+	var color := _blended_color(bent, shift)
+	var here := OverworldState.tile_of(point)
+	var palette := _colors[region_of(here + shift)]
 	if kind_at(here) == Ids.TERRAIN_MOUNTAIN:
 		# Green (or bare) foothills that turn to rock as they climb.
 		color = color.lerp(palette["slope"], 1.0 - smoothstep(0.4, 1.0, height))
@@ -253,7 +265,9 @@ func _color_at(point: Vector2, height: float) -> Color:
 	var road := 1.0 - smoothstep(ROAD_HALF_WIDTH - 0.08, ROAD_HALF_WIDTH + 0.08,
 		_road_distance(point.lerp(bent, 0.3)))
 	color = color.lerp(palette["road"], road)
-	return color * (1.0 + _rough.get_noise_2d(point.x * 3.0 + 31.0, point.y * 3.0) * 0.16)
+	color *= 1.0 + _rough.get_noise_2d(point.x * 3.0 + 31.0, point.y * 3.0) * 0.16
+	color.a = road * ROAD_SHINE # not a see-through ground: see ground.gdshader
+	return color
 
 
 func _add_ground() -> void:
@@ -261,10 +275,8 @@ func _add_ground() -> void:
 	if key != _cache_key:
 		_cache_key = key
 		_cache_meshes = _make_meshes()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
+	var material := ShaderMaterial.new()
+	material.shader = load("res://src/scenes/overworld/ground.gdshader")
 	for i in _cache_meshes.size():
 		var piece := MeshInstance3D.new()
 		piece.name = "Ground%d" % i
@@ -330,28 +342,42 @@ func _make_meshes() -> Array[ArrayMesh]:
 	return meshes
 
 
-## One moving water square per water tile, margin included, drawn in one batch.
+## One moving water hex per water tile, margin included, drawn in one batch.
 func _add_water() -> void:
 	var placed: Array[Vector2i] = []
 	for y in range(-MARGIN, state.grid.height + MARGIN):
 		for x in range(-MARGIN, state.grid.width + MARGIN):
 			if kind_at(Vector2i(x, y)) == Ids.TERRAIN_WATER:
 				placed.append(Vector2i(x, y))
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE
-	plane.subdivide_width = 4
-	plane.subdivide_depth = 4
 	var material := ShaderMaterial.new()
 	material.shader = load("res://src/scenes/overworld/water.gdshader")
-	plane.material = material
+	material.set_shader_parameter(&"deep", Palette.shared().water_deep)
+	material.set_shader_parameter(&"shallow", Palette.shared().water)
+	material.set_shader_parameter(&"glint", Palette.shared().water_glint)
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
-	multi.mesh = plane
+	multi.mesh = _water_hex(material)
 	multi.instance_count = placed.size()
 	for i in placed.size():
 		multi.set_instance_transform(i, Transform3D(Basis.IDENTITY,
-			Vector3(placed[i].x + 0.5, WATER_LEVEL, placed[i].y + 0.5)))
+			Vector3(OverworldState.tile_centre(placed[i]).x, WATER_LEVEL, OverworldState.tile_centre(placed[i]).y)))
 	var holder := MultiMeshInstance3D.new()
 	holder.name = "Water"
 	holder.multimesh = multi
 	add_child(holder)
+
+
+## A flat hex in the shape of a map tile, of 24 triangles, so that its surface can swell.
+static func _water_hex(material: Material) -> ArrayMesh:
+	var corners := Hex.corners()
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for i in 6:
+		var a := Vector3(corners[i].x, 0.0, corners[i].y / Hex.ROW_STEP)
+		var b := Vector3(corners[(i + 1) % 6].x, 0.0, corners[(i + 1) % 6].y / Hex.ROW_STEP)
+		var middle := (a + b) * 0.5
+		for point: Vector3 in [Vector3.ZERO, a * 0.5, b * 0.5, a * 0.5, a, middle, a * 0.5, middle, b * 0.5, b * 0.5, middle, b]:
+			tool.add_vertex(point)
+	tool.set_material(material)
+	return tool.commit()

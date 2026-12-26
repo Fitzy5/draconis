@@ -1,6 +1,6 @@
 class_name OverworldInput
 extends Node
-## Mouse input for the overworld, as a two-click move to any point (M13-T2): the first click previews the
+## Mouse input for the overworld, as a two-click move to any tile (M13-T2): the first click previews the
 ## path and its stamina cost (the line is green as far as today's stamina pays, red beyond); a second click
 ## on the same spot (or the same map object) walks there. A click elsewhere moves the preview there.
 ## Right click or Escape cancels (Escape with no preview is left for the pause menu).
@@ -11,7 +11,6 @@ signal preview_changed(preview: Dictionary) ## Empty dictionary when the preview
 signal moved(result: ActionResult) ## After a second click tried to move the party.
 signal message(text: String) ## Short feedback line for the HUD ("No path there", ...).
 
-const CONFIRM_RADIUS := 0.4 ## A second click this close (world units) to the previewed point confirms it.
 
 var view: OverworldView
 ## The current preview: OverworldState.preview_path_to's dictionary plus "reachable" (bool: today's stamina
@@ -39,19 +38,13 @@ func click_point(point: Vector2) -> void:
 	if view.is_arriving():
 		return
 	var state := view.state
-	# The party already stands on the base, the castle, a chest or a pedestal (a loaded save) and it is clicked:
-	# visit, attack or take it, there is nowhere to walk.
+	# The party already stands on the base, the castle, or an encounter (a loaded save)
+	# and it is clicked: visit, attack or meet it, there is nowhere to walk.
 	var clicked := state.object_near(point, state.nav.object_radius)
 	if clicked != -1 and state.objects[clicked]["tile"] == state.get_party_tile():
-		var reached: Signal
-		match state.objects[clicked]["type"]:
-			Ids.OBJECT_TOWN:
-				reached = view.base_reached
-			Ids.OBJECT_RED_CASTLE:
-				reached = view.castle_reached
-			Ids.OBJECT_GEAR_CHEST, Ids.OBJECT_CARD_PICKUP:
-				reached = view.find_reached
-		if not reached.is_null():
+		var type: StringName = state.objects[clicked]["type"]
+		var reached := view.arrival_signal(type)
+		if not reached.is_null() and type not in [Ids.OBJECT_ENEMY_GROUP, Ids.OBJECT_DUNGEON_ENTRANCE]:
 			clear_preview()
 			message.emit("")
 			reached.emit(clicked)
@@ -75,11 +68,17 @@ func clear_preview() -> void:
 	preview_changed.emit(preview)
 
 
+## Sneaking was switched on or off: the same path costs something else now.
+func refresh_preview() -> void:
+	if not preview.is_empty():
+		_show_preview(preview["target"], view.state)
+
+
 func _confirms(point: Vector2) -> bool:
 	var object_id: int = preview["object_id"]
 	if object_id != -1:
 		return view.state.object_near(point, view.state.nav.object_radius) == object_id
-	return point.distance_to(preview["target"]) <= CONFIRM_RADIUS
+	return OverworldState.tile_of(point) == OverworldState.tile_of(preview["target"])
 
 
 func _show_preview(point: Vector2, state: OverworldState) -> void:
@@ -99,6 +98,8 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 	var cost_text := OverworldHud.format_stamina(cost)
 	if result["reachable"]:
 		var battle := " Enemies are in the way: this starts a battle." if result["zone_object_id"] != -1 else ""
+		if battle == "" and not (result["notice_points"] as PackedVector2Array).is_empty():
+			battle = " Enemies can notice you from the \"?\" on."
 		message.emit("Cost %s. Click again to move.%s" % [cost_text, battle])
 	elif affordable.size() < 2:
 		Audio.play(&"out_of_stamina")
@@ -108,7 +109,7 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 
 
 func _move(target: Vector2) -> void:
-	var result := view.state.move_party_to(target)
+	var result := view.move_party(target)
 	clear_preview()
 	moved.emit(result)
 	if not result.ok:
@@ -120,8 +121,3 @@ func _move(target: Vector2) -> void:
 	for event in result.events:
 		if event["type"] == OverworldState.EVENT_MOVE_STOPPED:
 			message.emit("Out of stamina, stopped short of the target")
-		elif event["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED \
-				or (event["type"] == OverworldState.EVENT_OBJECT_REACHED and event["object_type"] == Ids.OBJECT_ENEMY_GROUP):
-			message.emit("Enemies! To battle...")
-		elif event["type"] == OverworldState.EVENT_RESOURCE_COLLECTED:
-			message.emit("Collected %d %s" % [event["amount"], event["resource"]])
