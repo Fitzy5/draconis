@@ -32,6 +32,8 @@ extends RefCounted
 ## a card played before waiting still counts.
 ## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
+## Commander alone: the discard pile is not shuffled again, so each card comes at most once more, and without any left the
+## commander falls. It cannot attack, so it could otherwise heal itself for ever.
 ## Commander down: no more cards and no new mana this battle, but the heroes can spend what is left; the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
 ## last enemy or the commander ends the turn at once.
@@ -417,7 +419,8 @@ func is_commander_waiting() -> bool:
 ## Cards the commander's next hand will have: its hand size plus what draw cards added, at most the whole deck.
 ## 0 without a deck.
 func get_next_hand_size() -> int:
-	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus, deck.size())
+	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus,
+		deck.draw_pile.size() if deck.is_last_time else deck.size())
 
 
 ## Plays a card from the commander's hand on the commander's turn, as one of its actions: pays its cost, moves it to the discard pile,
@@ -615,6 +618,15 @@ func _next_turn() -> void:
 	if not goes_on:
 		stack.turns_taken += 1
 		_start_turn_trait(stack)
+	if active_unit_id == commander_unit_id and deck != null and deck.is_last_time and deck.hand.is_empty():
+		_give_up(stack)
+
+
+## The commander alone, without a card left, has nothing to win with: it falls, and the battle is lost.
+func _give_up(stack: StackState) -> void:
+	for event: Dictionary in deal_damage(stack, stack.get_total_hp() + stack.temp_hp):
+		_emit(event)
+	_end_turn(false)
 
 
 ## Notes what the active unit just did. Its turn ends when it fell, a side has nobody left, or it can do nothing more.
@@ -661,6 +673,8 @@ func _deal_hand() -> void:
 	_cards_played = 0
 	if deck == null:
 		return
+	if get_stacks_on_side(Ids.SIDE_HERO).size() == 1:
+		deck.is_last_time = true
 	deck.deal_hand(commander.get_hand_size(rules), rng)
 	deck.gain_mana(rules.mana_per_turn, commander.get_max_mana(rules))
 	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "mana": deck.mana})

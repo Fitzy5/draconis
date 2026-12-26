@@ -4,6 +4,31 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Damage types, traits, skill trees and hero equipment (2026-12-26)
+
+Resistances, soldier traits, the six skill trees, card traits that last the battle, hero abilities paid with mana, hero
+equipment and a commander who no longer fights, all together. Seeds 1 to 80:
+
+| | Won | Reached Veyra |
+|---|---|---|
+| forest | 58% | 83%, on day 43.3 |
+| marsh | 63% | 68%, on day 45.1 |
+| **both** | **60%** | 75%, on day 44.1, at level 12.5 |
+
+That is inside the target of 40 to 70%, so no enemy army was changed: the gains from traits and equipment and the loss of the
+commander's attack about cancel out. Half of the lost runs end at L4, the other half at Veyra or earlier.
+
+The odds were too kind: over 1,391 battles of `tools/measure_power.gd`, a fight shown as even was won 29% of the time. A learned skill is worth
+about 5% of the army's power, not 12% (`hero_bonus_skill_weight`), and better cards on average hardly count
+(`hero_bonus_tier_weight` 0.5 to 0.3). `power_commander_offense` fits as it is. Odds shown and battles won, after the change:
+
+| Shown | 4% | 29% | 50% | 71% | 95% |
+|---|---|---|---|---|---|
+| Won | 9% | 32% | 59% | 67% | 93% |
+
+2 of the first 40 runs hung in a battle that never ended: the commander alone healed itself faster than the last enemies hurt it.
+Now a commander left alone gets each card at most once more, and falls when none is left.
+
 ## Hero classes and minibosses (2026-12-25)
 
 Heroes now climb five ranks, and three fights are led by minibosses (ROADMAP 4l). Seeds 1 to 60, before and after:

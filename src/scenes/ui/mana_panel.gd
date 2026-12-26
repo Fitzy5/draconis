@@ -16,6 +16,9 @@ func show_state(state: BattleState) -> void:
 	var in_turn := state.active_unit_id == state.commander_unit_id or state.is_commander_waiting()
 	if state.is_commander_down():
 		spell_label.text = "%s has fallen: no new mana" % state.commander.type.display_name
+	elif state.deck.is_last_time:
+		spell_label.text = "%s is alone: %d cards left to win with" % [state.commander.type.display_name,
+			state.deck.hand.size() + state.deck.draw_pile.size()]
 	elif in_turn and state.get_cards_left() > 0:
 		spell_label.text = "Can use %d %s" % [state.get_cards_left(), "ability card" if state.get_cards_left() == 1 else "ability cards"]
 	else:
