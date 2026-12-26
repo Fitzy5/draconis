@@ -14,6 +14,7 @@ script = ExtResource("1_view")
 look = 1
 fog_from = 0.0
 fog_to = 5.0
+shadows_follow_zoom = true
 
 [node name="OverworldCamera" type="Node3D" parent="."]
 script = ExtResource("2_cam")

@@ -145,6 +145,7 @@ func show_state(new_state: OverworldState) -> void:
 	_scenery_root.name = "Scenery"
 	add_child(_scenery_root)
 	TerrainDressing.build(_scenery_root, _terrain_root, keep_clear)
+	_scenery_root.add_child(ViewCulling.new(camera_rig.camera, _objects_root, _scenery_root))
 	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
@@ -364,6 +365,7 @@ func _make_enemy(enemy_ids: Array, figure_scale: float) -> Node3D:
 	enemy.set_meta("power", _enemy_power(enemy_ids, GameManager.get_content())) # counted once, it takes long
 	var figure := ModelLibrary.unit(_strongest_of(enemy_ids))
 	figure.scale *= figure_scale
+	ModelLibrary.rest_off_screen(figure)
 	enemy.add_child(figure)
 	enemy.add_child(PrimitiveModels.base_ring(Palette.shared().enemy))
 	return enemy
