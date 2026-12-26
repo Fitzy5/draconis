@@ -313,7 +313,7 @@ static func save_to_slot(state: GameState, slot: int, dir: String = SAVE_DIR) ->
 		push_error("SaveSystem.save_to_slot: needs a game and a slot of at least 1 (got slot %d)" % slot)
 		return ERR_INVALID_PARAMETER
 	if not can_save(state):
-		push_error("SaveSystem.save_to_slot: cannot save while a battle or the choice of its loot is pending")
+		push_error("SaveSystem.save_to_slot: cannot save while a battle is pending or its loot is not chosen")
 		return ERR_BUSY
 	if state.overworld.map_id == &"":
 		push_error("SaveSystem.save_to_slot: the overworld has no map id")

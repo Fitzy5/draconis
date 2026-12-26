@@ -392,7 +392,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 
 	# A run goes home once more before the guard on the way to the dungeon (docs/balance.md). Its recruits, without the
 	# days of walking and waiting for them; the army of the dungeon test in test_deployment.gd.
-	for recruits: Array in [[&"swordsman", 20], [&"bowman", 10]]:
+	for recruits: Array in [[&"swordsman", 30], [&"bowman", 20]]:
 		game.army.add_creatures(GameManager.get_content().units.get_by_id(recruits[0]) as UnitTypeData, recruits[1],
 			GameManager.get_content().rules)
 
