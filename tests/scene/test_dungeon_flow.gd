@@ -158,22 +158,22 @@ func test_mouse_look_turns_and_tilts_with_a_limit() -> void:
 	player.look_needs_capture = false
 	var yaw := player.get_yaw()
 	var motion := InputEventMouseMotion.new()
-	motion.relative = Vector2(100.0, 0.0)
+	motion.screen_relative = Vector2(100.0, 0.0)
 	player._unhandled_input(motion)
 	assert_almost_eq(player.get_yaw(), wrapf(yaw - 100.0 * player.mouse_sensitivity, -PI, PI), 0.0001,
 		"mouse right turns right")
 	motion = InputEventMouseMotion.new()
-	motion.relative = Vector2(0.0, -100000.0)
+	motion.screen_relative = Vector2(0.0, -100000.0)
 	player._unhandled_input(motion)
 	assert_almost_eq(player.get_pitch(), deg_to_rad(player.max_pitch_degrees), 0.0001, "looking up stops at the limit")
-	motion.relative = Vector2(0.0, 100000.0)
+	motion.screen_relative = Vector2(0.0, 100000.0)
 	player._unhandled_input(motion)
 	assert_almost_eq(player.get_pitch(), -deg_to_rad(player.max_pitch_degrees), 0.0001, "looking down too")
 	# Mouse look needs the mouse captured in the real game.
 	player.look_needs_capture = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	yaw = player.get_yaw()
-	motion.relative = Vector2(300.0, 0.0)
+	motion.screen_relative = Vector2(300.0, 0.0)
 	player._unhandled_input(motion)
 	assert_eq(player.get_yaw(), yaw, "no look with a free mouse")
 	await wait_physics_frames(2)
