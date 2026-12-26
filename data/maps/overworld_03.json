@@ -162,7 +162,7 @@
     {"type": "landmark", "tile": [122, 32], "landmark_id": "refugees", "name": "People from Veyra", "text": "They left in one night with what fits on one cart."},
     {"type": "enemy_group", "tile": [127, 38], "enemies": ["red_captain", "swordsman", "bowman"], "army": {"red_captain": 1, "swordsman": 27, "bowman": 27}, "guard": "l1", "reward_tier": 2, "stretch": 1},
     {"type": "enemy_group", "tile": [147, 42], "enemies": ["griffin_marshal", "griffin", "skirmisher", "storm_shaman"], "army": {"griffin_marshal": 1, "griffin": 4, "skirmisher": 11, "storm_shaman": 8}, "guard": "l2", "reward_tier": 2, "stretch": 2},
-    {"type": "enemy_group", "tile": [158, 29], "enemies": ["general_varga", "hydra", "swordsman", "battle_mage"], "army": {"general_varga": 1, "hydra": 2, "swordsman": 11, "battle_mage": 6}, "guard": "l3", "reward_tier": 2, "stretch": 3},
+    {"type": "enemy_group", "tile": [158, 29], "enemies": ["general_varga", "hydra", "swordsman", "battle_mage"], "army": {"general_varga": 1, "hydra": 2, "swordsman": 11, "battle_mage": 5}, "guard": "l3", "reward_tier": 2, "stretch": 3},
     {"type": "enemy_group", "tile": [148, 14], "enemies": ["chancellor_merrin", "griffin", "swordsman", "battle_mage"], "army": {"chancellor_merrin": 1, "griffin": 1, "swordsman": 5, "battle_mage": 3}, "guard": "l4", "reward_tier": 2, "stretch": 4},
     {"type": "encounter", "tile": [140, 45], "encounter_id": "prison_wagon"},
     {"type": "encounter", "tile": [153, 23], "encounter_id": "deserters"},
