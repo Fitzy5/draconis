@@ -24,7 +24,7 @@ func _commander(item_ids: Array[StringName] = []) -> CommanderState:
 ## [max HP, ATK, resistance to slash, INI, SP, KN] as battle and cards see them.
 func _stats(commander: CommanderState) -> Array[int]:
 	var stack := commander.make_battle_stack(1, _rules)
-	return [commander.get_max_hp(_rules), stack.get_stat(Ids.STAT_ATK), stack.get_resistance(Ids.DAMAGE_SLASH, _rules),
+	return [commander.get_max_hp(_rules), stack.get_stat(Ids.STAT_ATK), stack.get_resistance(Ids.DAMAGE_SLASH),
 		stack.get_stat(Ids.STAT_INI), commander.get_spell_power(), commander.get_knowledge()]
 
 

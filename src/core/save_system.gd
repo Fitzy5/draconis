@@ -9,15 +9,14 @@ extends RefCounted
 ##   {"version": 3,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
-##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "shape": picked shape or ""}, ...],
+##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "traits": [ids of the traits picked,
+##                         in order], "offer": [trait ids to pick from now]}, ...],
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
-##                  "weapons": {creature type id: {"element": element, "level": 1 to 3}} magic weapons,
-##                  "armors": the same for magic armor,
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
@@ -60,6 +59,9 @@ extends RefCounted
 ## dungeon without "killed" (before M28-T5) has lost nobody; an
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
+##
+## A stack without "traits" (before they came) picks one for each of its levels; magic weapons and shapes of that time are
+## dropped.
 ##
 ## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
 ## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
@@ -121,7 +123,8 @@ static func to_dict(state: GameState) -> Dictionary:
 			slots.append({"instance": instance_id, "champion": String(state.collection.get_slot_owner(instance_id))})
 	var stacks: Array = []
 	for stack: StackState in state.army.stacks:
-		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp, "shape": String(stack.shape)})
+		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp,
+			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer)})
 	var champions: Array = []
 	var hero_xp: Dictionary = {}
 	for champion: StackState in state.army.champions:
@@ -158,8 +161,6 @@ static func to_dict(state: GameState) -> Dictionary:
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
 			"upgrades": _upgrades_to_dict(state.commander.upgrades),
-			"weapons": _magic_to_dict(state.commander.upgrades, Ids.MAGIC_WEAPON),
-			"armors": _magic_to_dict(state.commander.upgrades, Ids.MAGIC_ARMOR),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
@@ -243,12 +244,8 @@ static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
 	return by_type
 
 
-static func _magic_to_dict(upgrades: UpgradeState, item: StringName) -> Dictionary:
-	var by_type: Dictionary = {}
-	for type_id: StringName in upgrades.magic[item]:
-		by_type[String(type_id)] = {"element": String(upgrades.get_magic_element(item, type_id)),
-			"level": upgrades.get_magic_level(item, type_id)}
-	return by_type
+static func _trait_ids(traits: Array[UnitTraitData]) -> Array:
+	return traits.map(func(unit_trait: UnitTraitData) -> String: return String(unit_trait.id))
 
 
 static func _passives_to_dict(passives: PassiveState) -> Dictionary:
@@ -278,6 +275,7 @@ static func from_dict(data: Dictionary, content: Content) -> LoadResult:
 		return refused
 	var result := LoadResult.new()
 	result.ok = true
+	state.roll_trait_offers(content)
 	result.state = state
 	result.saved_at = reader.saved_at
 	return result
@@ -443,15 +441,22 @@ class _Reader:
 			army.champions = state.army.champions
 		state.army = army
 
-	## XP and the picked shape of a creature stack; saves from before unit levels have neither.
+	## XP and the traits of a creature stack.
 	func _read_training(entry: Dictionary, stack: StackState) -> void:
 		var raw: Dictionary = entry["raw"]
 		stack.xp = _number(raw, "xp", 0.0, 0.0, entry["where"])
-		var shape := StringName(str(raw.get("shape", "")))
-		if shape != &"" and not AttackShape.choices(stack.type).has(shape):
-			errors.append("%s: '%s' is not a shape of this unit" % [entry["where"], shape])
-		else:
-			stack.shape = shape
+		stack.traits = _read_traits(raw, "traits", entry["where"])
+		stack.trait_offer = _read_traits(raw, "offer", entry["where"])
+
+	func _read_traits(raw: Dictionary, field: String, where: String) -> Array[UnitTraitData]:
+		var traits: Array[UnitTraitData] = []
+		for value: Variant in _list(raw, field, where) if raw.has(field) else []:
+			var unit_trait := _content.unit_traits.get_by_id(StringName(str(value))) as UnitTraitData
+			if unit_trait == null:
+				errors.append("%s.%s: '%s' is not a known trait" % [where, field, value])
+			else:
+				traits.append(unit_trait)
+		return traits
 
 	func _read_commander(data: Dictionary, state: GameState) -> void:
 		var type_id := _id(data, "type", state.commander.type.id, "commander")
@@ -468,8 +473,6 @@ class _Reader:
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
 		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
-		_read_magic(_block(data, "weapons", "commander"), commander.upgrades, Ids.MAGIC_WEAPON)
-		_read_magic(_block(data, "armors", "commander"), commander.upgrades, Ids.MAGIC_ARMOR)
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
@@ -522,18 +525,6 @@ class _Reader:
 				else:
 					upgrades.set_level(type_id, path, level)
 		return upgrades
-
-	func _read_magic(data: Dictionary, upgrades: UpgradeState, item: StringName) -> void:
-		for key: Variant in data:
-			var where := "commander.%ss.%s" % [item, key]
-			var weapon := _block(data, key, "commander.%ss" % item)
-			var element := StringName(str(weapon.get("element", "")))
-			var level := _int(weapon, "level", 1, 1, where)
-			if not Recruiting.is_for_sale(_content.units.get_by_id(StringName(str(key))) as UnitTypeData) \
-					or not Ids.ELEMENTS.has(element) or level > _content.rules.magic_item_prices.size():
-				errors.append("%s is not a magic item of a unit the base sells" % where)
-			else:
-				upgrades.set_magic(item, StringName(str(key)), element, level)
 
 	func _read_passives(data: Dictionary) -> PassiveState:
 		var passives := PassiveState.new()

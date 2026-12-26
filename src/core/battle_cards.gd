@@ -398,7 +398,7 @@ static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData
 	var target := battle.stacks[unit_id]
 	if definition is CardData and target.side != side and target.statuses.is_hexed():
 		share *= 1.0 + battle.get_perk(side, SkillData.PERK_CARD_VS_HEXED) / 100.0
-	var through := Damage.part_through(battle.stacks[unit_id].get_resistance(definition.damage_type, battle.rules))
+	var through := Damage.part_through(battle.stacks[unit_id].get_resistance(definition.damage_type))
 	if through <= 0.0:
 		return 0
 	return maxi(battle.rules.min_damage, roundi(scaled_amount(definition, power) * share * through))

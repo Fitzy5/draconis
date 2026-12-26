@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"giants_blood"
+display_name = "Giant's Blood"
+description = "+{amount}% HP."
+rarity = &"legendary"
+effect = &"hp_pct"
+amounts = Array[int]([35])

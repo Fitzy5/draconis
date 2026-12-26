@@ -137,7 +137,7 @@ static func _is_useful(skill: SkillData, commander: CommanderState, cards: DataC
 			SkillData.NEEDS_BLUNT:
 				return stack.type.damage_type == Ids.DAMAGE_BLUNT
 			SkillData.NEEDS_ELEMENT:
-				return BaseStats.make_unit(stack, commander).get_element(rules) != &""
+				return stack.get_element(rules) != &""
 		return stack.get_shape(rules) == (Ids.SHAPE_MASS if skill.needs == SkillData.NEEDS_MASS else Ids.SHAPE_CONCENTRATED))
 
 

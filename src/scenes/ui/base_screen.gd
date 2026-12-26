@@ -1,10 +1,9 @@
 class_name BaseScreen
 extends FloatingPanel
-## The base (ROADMAP 4g), opened from anywhere on the overworld while the camera shows the base. Four tabs:
+## The base (ROADMAP 4g), opened from anywhere on the overworld while the camera shows the base. Two tabs:
 ##   Upgrades: per unit type the two paths with their level and the price of the next one. Works from anywhere.
 ##   Recruit (M12-T4, 4b.4.12): creatures for sale and the army's stacks. Only buys while the party is at the base.
-##   Magic weapons, Magic armor: per unit type the elements that the mage towers of free settlements put on it. Work from anywhere.
-## Orders go through GameState.buy_upgrade, buy_magic and recruit, so the rules stay in src/core; this only shows the game.
+## Orders go through GameState.buy_upgrade and recruit, so the rules stay in src/core; this only shows the game.
 
 ## A purchase went through: gold, and the stock, army or upgrades changed.
 signal bought
@@ -18,8 +17,6 @@ var game: GameState
 var content: Content
 var rows: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its row on Recruit.
 var upgrade_rows: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its row on Upgrades.
-## One of Ids.MAGIC_ITEMS -> {unit type id: its row on that tab}.
-var magic_rows: Dictionary[StringName, Dictionary] = {Ids.MAGIC_WEAPON: {}, Ids.MAGIC_ARMOR: {}}
 var party_pos := Vector2.ZERO ## Where the party stood when the screen opened: walking on closes it.
 var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount chosen.
 
@@ -29,12 +26,6 @@ var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount cho
 @onready var upgrades_page: Control = %UpgradesPage
 @onready var upgrade_box: VBoxContainer = %UpgradeRows
 @onready var recruit_page: Control = %RecruitPage
-@onready var weapons_tab: Button = %WeaponsTab
-@onready var weapons_page: Control = %WeaponsPage
-@onready var armors_tab: Button = %ArmorsTab
-@onready var armors_page: Control = %ArmorsPage
-@onready var magic_boxes: Dictionary[StringName, VBoxContainer] = {
-	Ids.MAGIC_WEAPON: %WeaponRows, Ids.MAGIC_ARMOR: %ArmorRows}
 @onready var row_box: VBoxContainer = %Rows
 @onready var army_label: Label = %ArmyLabel
 @onready var army_grid: HFlowContainer = %Army
@@ -43,7 +34,7 @@ var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount cho
 
 func _ready() -> void:
 	super()
-	for tab: Button in [upgrades_tab, recruit_tab, weapons_tab, armors_tab]:
+	for tab: Button in [upgrades_tab, recruit_tab]:
 		tab.pressed.connect(show_tab.bind(tab))
 
 
@@ -62,15 +53,13 @@ func open(new_game_state: GameState, new_content: Content) -> void:
 
 func show_tab(tab: Button) -> void:
 	var pages: Dictionary[Button, Control] = {
-		upgrades_tab: upgrades_page, recruit_tab: recruit_page, weapons_tab: weapons_page, armors_tab: armors_page}
+		upgrades_tab: upgrades_page, recruit_tab: recruit_page}
 	for other in pages:
 		pages[other].visible = other == tab
 		other.set_pressed_no_signal(other == tab)
 	message_label.text = ""
 	if tab == recruit_tab and game.get_base_at_party() == -1:
 		message_label.text = "Walk to the base to recruit"
-	elif tab == weapons_tab or tab == armors_tab:
-		message_label.text = "Units use magic items from level %d. A new element replaces the old one." % content.rules.unit_weapon_level
 
 
 ## "Gold 250 · +100 a day for 2 more days".
@@ -98,9 +87,6 @@ func refresh() -> void:
 	summary_label.text = "Gold %d · %s" % [gold, describe_income(game, content.rules)]
 	for type_id: StringName in upgrade_rows:
 		_refresh_upgrades(type_id)
-	for item in Ids.MAGIC_ITEMS:
-		for type_id: StringName in magic_rows[item]:
-			_refresh_magic(item, type_id)
 	for type_id: StringName in rows:
 		_refresh_row(type_id)
 	_refresh_army()
@@ -165,30 +151,12 @@ func buy_upgrade(type_id: StringName, path: UpgradePathData) -> ActionResult:
 	return result
 
 
-## Buys the next level of a magic weapon or armor for a type.
-func buy_magic(item: StringName, type_id: StringName, element: StringName) -> ActionResult:
-	var result := game.buy_magic(item, type_id, element, content)
-	if not result.ok:
-		message_label.text = "Cannot buy it: %s" % result.error
-		Audio.play(&"error")
-		return result
-	var definition := content.units.get_by_id(type_id) as UnitTypeData
-	message_label.text = "%s: %s %s level %d" % [definition.display_name, element, item, result.events[0]["level"]]
-	refresh()
-	Audio.play(&"gear_equip")
-	bought.emit()
-	return result
-
-
 ## One row per type for sale on each tab, by tier and then price; on the others the types in the army come first.
 func _build_rows() -> void:
-	for row: Control in rows.values() + upgrade_rows.values() \
-			+ magic_rows[Ids.MAGIC_WEAPON].values() + magic_rows[Ids.MAGIC_ARMOR].values():
+	for row: Control in rows.values() + upgrade_rows.values():
 		row.free()
 	rows.clear()
 	upgrade_rows.clear()
-	for item in Ids.MAGIC_ITEMS:
-		magic_rows[item].clear()
 	var for_sale: Array[UnitTypeData] = []
 	for resource in content.units.get_all():
 		var definition := resource as UnitTypeData
@@ -206,10 +174,6 @@ func _build_rows() -> void:
 		var row := _make_upgrade_row(definition)
 		upgrade_box.add_child(row)
 		upgrade_rows[definition.id] = row
-		for item in Ids.MAGIC_ITEMS:
-			var magic_row := _make_magic_row(item, definition)
-			magic_boxes[item].add_child(magic_row)
-			magic_rows[item][definition.id] = magic_row
 
 
 func _refresh_row(type_id: StringName) -> void:
@@ -260,39 +224,6 @@ func _refresh_upgrades(type_id: StringName) -> void:
 		button.tooltip_text = "\n".join(lines)
 
 
-func _refresh_magic(item: StringName, type_id: StringName) -> void:
-	var row := magic_rows[item][type_id] as PanelContainer
-	var definition := content.units.get_by_id(type_id) as UnitTypeData
-	var rules := content.rules
-	var upgrades := game.commander.upgrades
-	var stack := game.army.find_stack(type_id)
-	var level := upgrades.get_magic_level(item, type_id)
-	var parts: PackedStringArray = ["None yet" if stack == null else "Level %d" % stack.get_level(rules)]
-	if level > 0:
-		parts.append(_magic_effect(item, upgrades.get_magic_element(item, type_id), level))
-	(row.find_child("Owned", true, false) as Label).text = " · ".join(parts)
-	for element: StringName in rules.settlement_elements.values():
-		var button := row.find_child("Buy_%s" % element, true, false) as Button
-		var price := upgrades.next_magic_price(item, definition, element, rules)
-		var taught := game.overworld.is_element_taught(element, rules)
-		button.text = "%s\n%s" % [String(element).capitalize(), "Done" if price == 0 else str(price)]
-		button.disabled = price == 0 or not taught or price > game.overworld.get_resource(Ids.RESOURCE_GOLD)
-		if not taught:
-			button.tooltip_text = "Free %s to buy this" % game.overworld.find_teacher(element, rules).get("name", "a settlement")
-		elif price == 0:
-			button.tooltip_text = "This is at its best"
-		else:
-			button.tooltip_text = "%s for %d gold" % [
-				_magic_effect(item, element, upgrades.next_magic_level(item, type_id, element)), price]
-
-
-## "fire damage +25%" or "fire resistance +20".
-func _magic_effect(item: StringName, element: StringName, level: int) -> String:
-	if item == Ids.MAGIC_WEAPON:
-		return "%s damage +%d%%" % [element, roundi(content.rules.magic_weapon_shares[level - 1] * 100.0)]
-	return "%s resistance +%d" % [element, content.rules.magic_armor_resists[level - 1]]
-
-
 func _paths() -> Array:
 	var paths := content.upgrades.get_all()
 	paths.sort_custom(func(a: UpgradePathData, b: UpgradePathData) -> bool: return a.order < b.order)
@@ -332,21 +263,6 @@ func _make_upgrade_row(definition: UnitTypeData) -> PanelContainer:
 		row.add_child(lines)
 		var button := _button("Buy_%s" % path.id, "", buy_upgrade.bind(definition.id, path))
 		button.icon = preload("res://art/ui/icons/gold.png")
-		button.custom_minimum_size.x = 86
-		row.add_child(button)
-	return panel
-
-
-func _make_magic_row(item: StringName, definition: UnitTypeData) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = "Magic_%s_%s" % [item, definition.id]
-	panel.theme_type_variation = &"PanelRow"
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	panel.add_child(row)
-	row.add_child(UnitFace.create(definition, "", "Owned"))
-	for element: StringName in content.rules.settlement_elements.values():
-		var button := _button("Buy_%s" % element, "", buy_magic.bind(item, definition.id, element))
 		button.custom_minimum_size.x = 86
 		row.add_child(button)
 	return panel

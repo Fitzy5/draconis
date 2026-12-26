@@ -48,12 +48,13 @@ const PERK_HEAL_RESIST_TURNS := &"heal_resist_turns" ## ...for this many turns.
 const PERK_BUFF_SPREADS := &"buff_spreads" ## Cards that strengthen one friend also reach this many right beside it.
 const PERK_HEX_SPREADS := &"hex_spreads" ## The same for cards that weaken one enemy.
 const PERK_HEXED_HEAL_CUT := &"hexed_heal_cut_pct" ## Hexed enemies are healed this % less.
+const PERK_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the start of its turn. From a unit trait.
 const PERKS: Array[StringName] = [
 	PERK_HP_PCT, PERK_EARLY_START, PERK_FIRST_ATTACK, PERK_EDGE, PERK_BLUNT_WEAKENS, PERK_BLUNT_TURNS, PERK_CONE_SHARE,
 	PERK_RESIST_IGNORED, PERK_ELEMENT, PERK_DEFEND_SHOTS, PERK_SIDE_BY_SIDE, PERK_STRIKE_BACK, PERK_FIRST_HIT, PERK_TEMP_HP,
 	PERK_TEMP_HP_PCT, PERK_TEMP_HP_GAINS, PERK_INI_DRAIN, PERK_INI_DRAIN_TURNS, PERK_DEFEND_CLEANSES, PERK_VS_HEXED,
 	PERK_ELEMENT_ECHO, PERK_CARD_VS_HEXED, PERK_HEAL_RESIST, PERK_HEAL_RESIST_TURNS, PERK_BUFF_SPREADS, PERK_HEX_SPREADS,
-	PERK_HEXED_HEAL_CUT,
+	PERK_HEXED_HEAL_CUT, PERK_REGROWTH,
 ]
 
 ## What the army must have before a skill is worth offering (`needs`).
