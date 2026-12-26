@@ -11,9 +11,10 @@ extends RefCounted
 ##      and returns a BattleState.Setup from the army, the champions, the commander, the cards and this game's Rng
 ##      (so the dice sequence carries on).
 ##   2. Whoever drives the battle builds a BattleState from it and plays it to the end (or AutoCombat settles it).
-##   3. apply_battle_result() writes it back: creature counts, champion and commander HP, and on a victory the gold,
-##      the reward (EncounterRewards), XP and the removal of the enemy group or encounter. A dungeon boss gives its own
-##      rewards and clears the dungeon; the red castle wins the game (4c.5.1). Either way pending_encounter is cleared.
+##   3. apply_battle_result() writes it back: creature counts, champion and commander HP, and on a victory the XP and
+##      the removal of the enemy group or encounter. A dungeon boss clears the dungeon; the red castle wins the game
+##      (4c.5.1). Either way pending_encounter is cleared.
+##   4. The random find of a victory (EncounterRewards) waits in pending_loot until choose_loot() takes it, or gold instead.
 ##   cancel_encounter() drops a pending battle that could not be started.
 ## Each level reached leaves a card offer in commander.pending_offers until choose_offer() picks from it (M12-T1).
 
@@ -32,6 +33,9 @@ var rng := Rng.new()
 ## What the current battle is about, so its result can be applied:
 ## {"source": "overworld" or "dungeon", "id": object id (int) or encounter id (StringName)}. Empty when none.
 var pending_encounter: Dictionary = {}
+## The last victory while the player still has to choose between its find and gold (choose_loot). Null when there is nothing
+## to choose. Not saved: SaveSystem refuses to save until the choice is made.
+var pending_loot: Loot
 
 const EVENT_CARD_BOUGHT := &"card_bought" ## See buy_card().
 const EVENT_ITEM_BOUGHT := &"item_bought" ## See buy_item().
@@ -41,17 +45,21 @@ const SOURCE_DUNGEON := &"dungeon"
 const DEFAULT_MAP_PATH := "res://data/maps/overworld_03.json"
 
 
-## What a battle added to the game, for the overworld to report. Empty after a defeat.
+## What a battle added to the game, for the overworld to report, and what the player can choose from. Empty after a defeat.
 class Loot:
 	extends RefCounted
-	var gold: int = 0
+	var gold: int = 0 ## Gold taken. 0 until it is chosen.
 	var xp: int = 0
 	var levels_gained: int = 0 ## Levels that XP gave the commander; each one left an offer to pick from.
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
 	var gear_ids: Array[StringName] = [] ## Items found, already in commander.gear.
 	var hero_gear_ids: Array[StringName] = [] ## Equipment for heroes found, already in commander.hero_gear.
-	var passive_ids: Array[StringName] = [] ## Passives found, already in commander.passives.
+	var army_gear_ids: Array[StringName] = [] ## Equipment for soldiers found, already in army.gear_bag.
+	var offer_kind: StringName = &"" ## The random find, one of Ids.REWARDS. Empty when there is nothing to choose.
+	var offer_item: Resource ## The CardData, GearData, HeroGearData or ArmyGearData found. Null for XP.
+	var offer_xp: int = 0 ## The extra XP, when that is the find.
+	var offer_gold: int = 0 ## The gold the player can take instead.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
 	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
 	var promoted: Array[StringName] = [] ## Champions who reached a new rank in their class.
@@ -187,7 +195,7 @@ func open_chest(layout: DungeonData, content: Content) -> Loot:
 	var loot := Loot.new()
 	loot.from_chest = true
 	loot.add_card(card_id, collection)
-	EncounterRewards.give_hero_gear(content.rules.hero_gear_boss_tier, self, content, loot)
+	EncounterRewards.give_hero_gear(content.rules.reward_boss_tier, self, content, loot)
 	return loot
 
 
@@ -559,12 +567,10 @@ static func make_enemy_stacks(enemy_ids: Array[StringName], content: Content) ->
 ## left, after a win plus those that passives bring back (Field Medic) (top creature healed; 0 = the stack is gone
 ## from the army) and every deployed champion its HP, at least
 ## 1: a fallen champion always comes back (4b.4.13). The commander gets their HP, at least 1 after a victory.
-## Victory also gives gold (battle_gold_fraction * the gold cost of every beaten creature, rounded
-## [PLACEHOLDER]) and the reward of the fight's tier (EncounterRewards), and removes the enemy group or encounter or marks
-## the dungeon encounter; an encounter's champion and faction join too; then the commander's XP for the
-## creatures killed, with the levels and card offers it brings (HeroProgression, M12-T1). It counts in
-## progress.battles_won. A dungeon fight gives a spell, its boss a fixed one, once, and the red
-## castle sets progress.won.
+## Victory also removes the enemy group or encounter or marks the dungeon encounter; an encounter's champion and faction
+## join too; then the commander's XP for the creatures killed, with the levels and offers it brings (HeroProgression,
+## M12-T1). It counts in progress.battles_won, and the red castle sets progress.won. Any other victory leaves a choice in
+## pending_loot, for choose_loot(): the find of the fight's tier (EncounterRewards) or gold (victory_gold).
 ## Returns what was added, or null (changing nothing) when no battle is pending or the result is missing.
 func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 	if pending_encounter.is_empty():
@@ -598,7 +604,7 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		champion.top_hp = clampi(result.champion_hp[type_id], 1, BaseStats.max_hp(champion.type, commander))
 	commander.current_hp = clampi(result.commander_hp, 1 if victory else 0, commander.get_max_hp(content.rules))
 	if victory:
-		loot.gold = victory_gold(result, content.rules, commander)
+		loot.offer_gold = victory_gold(result, content.rules, commander)
 		loot.xp = HeroProgression.xp_for_victory(result.killed_enemy_power, content.rules, commander)
 		var is_boss := result.defeated_enemies.any(func(enemy: StackState) -> bool:
 			return enemy.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER)
@@ -607,11 +613,27 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
 			content.skills, army, collection)
 		roll_trait_offers(content)
+		pending_loot = loot if loot.offer_kind != &"" else null
 	pending_encounter.clear()
 	return loot
 
 
-## Gold a victory pays: battle_gold_fraction of the gold cost of every beaten creature, rounded, with the
+## The player's choice after a victory: the gold, or the random find. What was taken is then in the game and in the Loot
+## of the battle. False (nothing changes) when there is nothing to choose.
+func choose_loot(take_gold: bool, content: Content) -> bool:
+	if pending_loot == null or content == null:
+		return false
+	var loot := pending_loot
+	pending_loot = null
+	if take_gold:
+		loot.gold = loot.offer_gold
+		overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
+	else:
+		EncounterRewards.give_offer(self, content, loot)
+	return true
+
+
+## Gold a victory offers: battle_gold_fraction of the gold cost of every beaten creature, rounded, with the
 ## commander's passives (Spoils of War).
 static func victory_gold(result: BattleState.Result, rules: RulesConfig, commander_state: CommanderState = null) -> int:
 	var beaten_cost := 0
@@ -650,18 +672,15 @@ func is_defeated() -> bool:
 	return commander == null or commander.current_hp <= 0
 
 
-## Adds loot.gold, gives the reward of the fight (4d.5), and removes the beaten enemy group or encounter or marks the
-## dungeon encounter. The red castle stays on the map and the game is won; a dungeon boss gives its own rewards.
+## Rolls the find of the fight (4d.5), and removes the beaten enemy group or encounter or marks the dungeon encounter. The
+## red castle stays on the map, gives nothing, and the game is won.
 func _collect_victory(loot: Loot, is_boss: bool, content: Content) -> void:
 	progress.battles_won += 1
 	progress.paid_days_left = content.rules.income_days_per_victory
-	overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
 	if pending_encounter["source"] == SOURCE_OVERWORLD:
 		_collect_overworld_victory(pending_encounter["id"], is_boss, loot, content)
 	else:
-		var is_dungeon_boss: bool = dungeon.boss.get("id") == StringName(pending_encounter["id"])
-		_collect_dungeon_victory(StringName(pending_encounter["id"]), loot, content)
-		EncounterRewards.roll_hero_gear(content.rules.hero_gear_dungeon_tier, is_boss or is_dungeon_boss, self, content, loot)
+		_collect_dungeon_victory(StringName(pending_encounter["id"]), is_boss, loot, content)
 
 
 func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, content: Content) -> void:
@@ -675,12 +694,9 @@ func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, conte
 			var encounter := get_encounter(object_id, content)
 			loot.encounter_id = encounter.id
 			tier = encounter.stars
-			EncounterRewards.give(tier, self, content, loot)
 			_join_from(encounter, loot, content)
 			overworld.free_settlements(encounter.id)
-		_:
-			EncounterRewards.give(tier, self, content, loot)
-	EncounterRewards.roll_hero_gear(tier, is_boss, self, content, loot)
+	EncounterRewards.roll_offer(tier, is_boss, self, content, loot)
 	overworld.remove_object(object_id)
 
 
@@ -717,16 +733,17 @@ func _join_from(encounter: EncounterData, loot: Loot, content: Content) -> void:
 		loot.faction = encounter.faction
 
 
-## Dungeons give ability cards, and equipment for heroes (roll_hero_gear): a rolled card for each fight, and the boss, who clears the dungeon, its own.
-## Where there is a chest it holds that spell and clears the dungeon, and the boss is a fight like the others.
-func _collect_dungeon_victory(encounter_id: StringName, loot: Loot, content: Content) -> void:
+## A fight in a dungeon has a find of reward_dungeon_tier. A boss with a card of its own has that one, once, and clears the
+## dungeon. Where there is a chest, it holds that card and clears the dungeon instead.
+func _collect_dungeon_victory(encounter_id: StringName, is_boss: bool, loot: Loot, content: Content) -> void:
 	dungeon.mark_encounter_defeated(encounter_id)
 	if dungeon.boss.get("id") != encounter_id or not dungeon.boss["boss"].has("card"):
-		EncounterRewards.give_card(self, content, loot)
+		EncounterRewards.roll_offer(content.rules.reward_dungeon_tier, is_boss or dungeon.boss.get("id") == encounter_id,
+			self, content, loot)
 	elif progress.mark_dungeon_cleared(dungeon.dungeon_id):
 		var card_id: StringName = dungeon.boss["boss"]["card"]
 		if content.cards.has_id(card_id):
-			loot.add_card(card_id, collection)
+			EncounterRewards.offer_card(content.cards.get_by_id(card_id) as CardData, loot)
 		else:
 			push_error("GameState: the boss of '%s' gives the unknown card '%s'" % [dungeon.dungeon_id, card_id])
 

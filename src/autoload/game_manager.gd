@@ -4,7 +4,7 @@ extends Node
 ##   overworld enemy group reached -> start_overworld_battle() -> deployment screen -> battle (arena overworld);
 ##   battle result Continue -> finish_battle() -> overworld (victory) or game over (commander down).
 ##   red castle reached -> start_castle_battle() -> the final battle; winning it -> victory screen.
-##   overworld dungeon entrance reached -> enter_dungeon() -> dungeon scene;
+##   overworld dungeon entrance reached -> meet_place() -> Step in -> enter_dungeon() -> dungeon scene;
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
 ##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> deployment -> battle (arena dungeon);
 ##   battle result Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
@@ -35,7 +35,7 @@ var _reward: GameState.Loot ## Of the battle just won, until show_next_panel() s
 
 
 func _ready() -> void:
-	StoryMenu.inventory_changed.connect(_on_reward_equipped)
+	StoryMenu.loot_chosen.connect(_on_loot_chosen)
 
 
 func get_content() -> Content:
@@ -130,6 +130,22 @@ func meet_encounter(object_id: int) -> void:
 	StoryMenu.open_encounter(encounter, game, get_content(), func(stepped_in: bool) -> void:
 		if stepped_in:
 			start_overworld_battle(object_id)
+		else:
+			show_next_panel()) # the walk here may have led into a new region
+
+
+## Called by the overworld view when the party stops at the entrance of a dungeon, town or other place: the panel with its
+## story, and the place itself when the player steps in. One that is cleared has nobody left to tell of and opens at once.
+func meet_place(object_id: int) -> void:
+	if game == null or is_fighting():
+		return
+	var layout := DungeonData.load_file(DungeonData.path_for(game.get_dungeon_entrance(object_id)))
+	if not layout.is_valid() or layout.text == "" or game.progress.is_dungeon_cleared(layout.id):
+		enter_dungeon(object_id)
+		return
+	StoryMenu.open_place(layout, game, get_content(), func(stepped_in: bool) -> void:
+		if stepped_in:
+			enter_dungeon(object_id)
 		else:
 			show_next_panel()) # the walk here may have led into a new region
 
@@ -232,10 +248,14 @@ func show_next_panel() -> void:
 				show_next_panel())
 
 
-## Gear was put on from the reward panel: the HUD and the threat flags follow.
-func _on_reward_equipped() -> void:
-	var view := SceneRouter.current as OverworldView if is_instance_valid(SceneRouter.current) else null
+## The find or the gold of a battle was taken: the HUD says so, and it and the threat flags follow.
+func _on_loot_chosen(loot: GameState.Loot) -> void:
+	var scene := SceneRouter.current if is_instance_valid(SceneRouter.current) else null
+	if scene is DungeonView:
+		(scene as DungeonView).show_message(describe_choice(loot))
+	var view := scene as OverworldView
 	if view != null:
+		view.hud.show_message(describe_choice(loot))
 		view.refresh_objects()
 		view.state_changed.emit()
 
@@ -415,7 +435,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.enemy_group_destroyed.connect(func(loot: GameState.Loot) -> void: show_strike_victory(view, loot))
 	view.encounter_reached.connect(meet_encounter)
 	view.region_crossed.connect(show_next_panel)
-	view.dungeon_entrance_reached.connect(enter_dungeon)
+	view.dungeon_entrance_reached.connect(meet_place)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.hud.base_screen.bought.connect(view.refresh_objects) # threat flags follow the army
@@ -437,29 +457,22 @@ func visit_base(view: OverworldView) -> bool:
 	return true
 
 
-## "Victory: +9 gold, new cards: Mend, Fire Bolt, found: Red Aegis".
+## "Took 40 gold", "Found Mend", "Found 60 XP": what the player chose after a battle.
+func describe_choice(loot: GameState.Loot) -> String:
+	if loot.gold > 0 or loot.offer_kind == &"":
+		return "Took %d gold" % loot.gold
+	return "Found %d XP" % loot.offer_xp if loot.offer_item == null else "Found %s" % loot.offer_item.get("display_name")
+
+
+## "Victory: +60 XP, level 2!". The find and the gold are not in it: the player has not chosen yet.
 func describe_loot(loot: GameState.Loot) -> String:
-	var names: PackedStringArray = []
-	for card_id in loot.card_ids:
-		var card := get_content().cards.get_by_id(card_id) as CardData
-		names.append(card.display_name if card != null else String(card_id))
-	var text := "Victory: +%d gold" % loot.gold
-	if not names.is_empty():
-		text += ", new cards: " + ", ".join(names)
-	for gear_id in loot.gear_ids:
-		text += ", found: " + (get_content().gear.get_by_id(gear_id) as GearData).display_name
-	for gear_id in loot.hero_gear_ids:
-		text += ", found for a hero: " + (get_content().hero_gear.get_by_id(gear_id) as HeroGearData).display_name
-	for passive_id in loot.passive_ids:
-		text += ", new bonus: " + (get_content().passives.get_by_id(passive_id) as PassiveData).display_name
-	if loot.xp > 0:
-		text += ", +%d XP" % loot.xp
+	var text := "Victory: +%d XP" % loot.xp
 	if loot.levels_gained > 0 and game != null:
 		text += ", level %d!" % game.commander.level
 	return text
 
 
-## Called by the overworld view when the party stops on a dungeon entrance: loads the dungeon's layout
+## Goes into the dungeon whose entrance the party stands on (meet_place): loads the dungeon's layout
 ## (data/dungeons/<id>.json), moves the game into it (GameState.enter_dungeon) and opens the dungeon scene.
 ## Returns false (nothing changes) when there is no game, a battle is running, the layout does not load or
 ## the game refuses (party not on the entrance, ...).

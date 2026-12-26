@@ -266,7 +266,7 @@ for entry in OBJECTS:
         share = GUARD_SHARES[name] if name else next(part for east, part in AREA_SHARES if entry["pos"][0] < east)
         entry["army"] = {unit: count if count < 3 else max(1, round(count * share)) for unit, count in entry["army"].items()}
 OBJECTS += [
-    landmark(6.5, 48.5, "windmill", "Miller's Hill", "The sails turn all night. Nobody has asked the miller why."),
+    encounter(6.5, 48.5, "the_mill"),
     landmark(4.5, 12.5, "graves", "The old graveyard", "The newest stone has no name yet, and the hole is still open."),
     landmark(5.5, 5.5, "old_camp", "A cold camp", "The ashes are a week old. The boots by the fire are not."),
     landmark(6.5, 38.5, "fishing_spot", "The quiet pond",

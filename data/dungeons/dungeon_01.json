@@ -1,6 +1,7 @@
 {
   "id": "dungeon_01",
   "display_name": "Old Crypt",
+  "text": "Soldiers of an old war lie under this hill. Somebody has gone from grave to grave and called them by name, and they have answered. The voice comes from the deepest vault, and it is still reading out names.",
   "look": "crypt",
   "size": "big",
   "cell_size": 3.0,

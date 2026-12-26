@@ -70,6 +70,7 @@ func _win_battle(game: GameState, source_id: Variant, enemy_ids: Array[StringNam
 	battle.stacks[2].take_damage(damage)
 	ForceBattle.win(battle)
 	assert_not_null(game.apply_battle_result(battle.get_result(), _content))
+	assert_true(game.choose_loot(true, _content))
 
 
 func _win_overworld_battle(game: GameState) -> void:
@@ -484,7 +485,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Rng": ["_rng"],
 	}
 	var not_saved := {
-		"GameState": ["pending_encounter"], # saving is refused while a battle is pending
+		"GameState": ["pending_encounter", "pending_loot"], # saving is refused while a battle or its loot is pending
 		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
 			"has_split", "split_from", "whole_start_count", "turns_taken", "born", "auras", "unraised_type", "perks", "temp_hp", "attacks_made", "hits_taken", # traits and raised stats: battle only
 			"faction", # only allies have one, and they never join the army

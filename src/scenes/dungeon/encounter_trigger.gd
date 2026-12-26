@@ -61,6 +61,7 @@ func setup(new_id: StringName, enemy_names: PackedStringArray, zone_radius: floa
 		var model := ModelLibrary.unit(unit_id)
 		var type := GameManager.get_content().units.get_by_id(unit_id) as UnitTypeData
 		model.scale = Vector3.ONE * (LARGE_MODEL_SCALE if type != null and type.size > 1 else MODEL_SCALE)
+		ModelLibrary.rest_off_screen(model)
 		figure.add_child(model)
 		var angle := PI / 2.0 + TAU * i / count # a pair stands side by side across an east-west corridor
 		figure.position = Vector3(cos(angle), 0.0, sin(angle)) * spread
@@ -87,6 +88,16 @@ func _ready() -> void:
 		if child.name.begins_with("Enemy_"):
 			WorldFilter.outline_unit(child, true)
 			WorldFilter.hide_outline_behind_walls(child)
+
+
+## Figures behind a wall stand still: every lamp near a moving one draws the shadows of its whole room again.
+func _process(_delta: float) -> void:
+	if get_viewport().get_camera_3d() == null:
+		return
+	for unit_id in _figures:
+		for figure: Node3D in _figures[unit_id]:
+			var is_seen: bool = WorldFilter.is_in_sight(figure.global_position + Vector3.UP * WorldFilter.CHEST_HEIGHT)
+			figure.process_mode = Node.PROCESS_MODE_INHERIT if is_seen else Node.PROCESS_MODE_DISABLED
 
 
 ## Puts the group where it is now and turns its figures the way it looks. `speed`: metres per second while it walks.
@@ -122,6 +133,7 @@ func show_losses(whole: Array[StringName], left: Array[StringName], is_seen: boo
 func _fall(figure: Node3D) -> void:
 	figure.name = "Fallen"
 	figure.reparent(get_parent())
+	figure.process_mode = Node.PROCESS_MODE_INHERIT
 	(figure.get_child(0) as ModelLibrary.UnitModel).play(UnitLook.CLIP_DEATH)
 	figure.create_tween().tween_callback(figure.queue_free).set_delay(FALLEN_SECONDS)
 

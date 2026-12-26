@@ -45,7 +45,7 @@ const GUARD_RATIO := 0.8 ## The same for a guard or a dungeon fight; above it (o
 const PLACE_RATIO := 0.65 ## The same for the hardest fight of a place on going in: the fights before it cost troops too.
 const PLACE_CHANCE := 0.6 ## With --places=mix, how likely each place is one of those the player visits.
 const PLACE_AGAIN := 1.25 ## A place it had to leave is tried again once the army is this many times as strong.
-const GROUP_DETOUR := 7.5 ## Stamina a walk to a group that need not be fought may cost: half a day.
+const GROUP_DETOUR := 7.5 ## Stamina a walk to a group that need not be fought may cost: half a day. In the Green Fields, any.
 const TICK := 0.05 ## Seconds per step of sneaking up to a group in first person.
 const WALK_SPEED := 5.0 ## FpController.move_speed.
 const SNEAK_FROM := 14.0 ## Metres from a group at which the player begins to sneak.
@@ -217,7 +217,7 @@ func _is_wanted(id: int) -> bool:
 		Ids.OBJECT_ENCOUNTER:
 			return _enemy_power(_game.get_enemy_army(id, _content)) < OPTIONAL_RATIO * _own_power()
 		Ids.OBJECT_ENEMY_GROUP:
-			return not _world.marches[id].is_guard and _straight_cost(id) <= GROUP_DETOUR \
+			return not _world.marches[id].is_guard and _straight_cost(id) <= _detour_to(id) \
 				and _enemy_power(_game.get_enemy_army(id)) < OPTIONAL_RATIO * _own_power()
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			var place := _game.get_dungeon_entrance(id)
@@ -248,11 +248,16 @@ func _nearest(wanted: Callable) -> int:
 		var in_the_way: int = preview["zone_object_id"]
 		var blocked := in_the_way not in [-1, id] and (_world.marches[in_the_way].is_guard \
 			or _enemy_power(_game.get_enemy_army(in_the_way)) >= OPTIONAL_RATIO * _own_power())
-		var is_far: bool = _world.objects[id]["type"] == Ids.OBJECT_ENEMY_GROUP and preview["cost"] > GROUP_DETOUR
+		var is_far: bool = _world.objects[id]["type"] == Ids.OBJECT_ENEMY_GROUP and preview["cost"] > _detour_to(id)
 		if not (preview["path"] as PackedVector2Array).is_empty() and not blocked and not is_far and preview["cost"] < best_cost:
 			best = id
 			best_cost = preview["cost"]
 	return best
+
+
+## The stamina a walk to a group may cost. The Green Fields are small and their groups are the first gold, so all are near.
+func _detour_to(id: int) -> float:
+	return INF if _world.region_at(_world.objects[id]["tile"]) == &"green_fields" else GROUP_DETOUR
 
 
 ## The least a walk to an object can cost: a straight road.
@@ -409,7 +414,6 @@ func _walk_to(id: int) -> void:
 					var left := _enemy_power(_game.get_enemy_army(event["object_id"])) if event["left"] > 0 else 0.0
 					_note_strike(_group_name(event["object_id"], group), killed + left, left, 1)
 				OverworldState.EVENT_GROUP_DESTROYED:
-					_run["earned"] += (event["loot"] as GameState.Loot).gold
 					_after_victory()
 				OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 					if event["object_id"] == id:
@@ -739,7 +743,7 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 		_finish("stuck")
 		return false
 	var won := battle.outcome == Ids.SIDE_HERO
-	_run["earned"] += _game.apply_battle_result(battle.get_result(), _content).gold
+	_game.apply_battle_result(battle.get_result(), _content)
 	for stack in _game.army.stacks:
 		_game.auto_pick_traits(stack.type.id, _content)
 	(_run["battles"] as Array).append({"name": name, "day": _world.day, "own": roundi(own), "enemy": roundi(enemy),
@@ -754,9 +758,20 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 
 
 func _after_victory() -> void:
+	_choose_loot()
 	_wear_best_gear()
 	_pick_offers()
 	_shop(false)
+
+
+## Takes equipment and XP, and an ability it has fewer than CARD_COPIES of. Otherwise the gold.
+func _choose_loot() -> void:
+	var loot := _game.pending_loot
+	if loot == null:
+		return
+	var take_gold := loot.offer_kind == Ids.REWARD_CARD and _game.collection.count_of(loot.offer_item.id) >= CARD_COPIES
+	_game.choose_loot(take_gold, _content)
+	_run["earned"] += loot.gold
 
 
 ## The strongest units and all allies, fighters in front and shooters behind them, each as close to the middle row as it

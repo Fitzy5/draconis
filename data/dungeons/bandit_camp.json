@@ -1,6 +1,7 @@
 {
   "id": "bandit_camp",
   "display_name": "Bandit Camp",
+  "text": "Smoke rises behind a fence of sharpened logs. The bandits inside sold their swords to House Corvane and still rob the road for themselves. They sleep in turns, and they sleep on top of what they took.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,
@@ -24,7 +25,7 @@
   "shortcut": {"cell": [13, 6]},
   "encounters": [
     {"id": "yard_goblins", "cell": [13, 8], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 22, "wolf": 7}, "radius": 1.6, "round": [[7, 8]]},
-    {"id": "tent_bandits", "cell": [4, 2], "enemies": ["skirmisher", "goblin"], "army": {"skirmisher": 18, "goblin": 12}, "radius": 1.6, "round": [[2, 2]]}
+    {"id": "tent_bandits", "cell": [4, 2], "enemies": ["skirmisher", "goblin"], "army": {"skirmisher": 20, "goblin": 13}, "radius": 1.6, "round": [[2, 2]]}
   ],
   "rows": [
     "###################",

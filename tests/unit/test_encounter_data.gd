@@ -6,19 +6,20 @@ extends GutTest
 
 ## Id -> [stars, army, champions, faction] (4d.4), with the armies of docs/balance.md.
 const ENCOUNTERS: Dictionary[StringName, Array] = {
-	&"wolves_at_the_farm": [1, {&"wolf": 14}, [], &""],
-	&"goblin_toll": [1, {&"goblin": 33}, [], &""],
-	&"chapel_bell": [2, {&"skeleton": 35}, [&"rogue"], &""],
-	&"meadow_bear": [3, {&"cave_bear": 4, &"wolf": 8}, [], &""],
+	&"wolves_at_the_farm": [1, {&"wolf": 20}, [], &""],
+	&"goblin_toll": [1, {&"goblin": 45}, [], &""],
+	&"the_mill": [2, {&"goblin": 34, &"skeleton": 16}, [], &""],
+	&"chapel_bell": [2, {&"skeleton": 40}, [&"rogue"], &""],
+	&"meadow_bear": [3, {&"cave_bear": 5, &"wolf": 12}, [], &""],
 	&"uncles_stand": [2, {&"swordsman": 36, &"bowman": 39}, [&"knight"], &""],
 	&"great_oak": [2, {&"cultist": 65, &"skeleton": 33}, [&"archer"], Ids.FACTION_FOREST_PEOPLE],
 	&"griffin_nest": [3, {&"skirmisher": 40, &"bowman": 50}, [], &""],
 	&"sisters_ferry": [2, {&"skirmisher": 43, &"cultist": 34}, [&"mage"], &""],
 	&"stone_circle": [2, {&"cultist": 66, &"skeleton": 34}, [&"shaman"], Ids.FACTION_MARSH_PEOPLE],
 	&"thing_in_the_reeds": [3, {&"hydra": 1, &"goblin": 101}, [], &""],
-	&"buried_miners": [2, {&"goblin": 67, &"storm_shaman": 17}, [], Ids.FACTION_MINERS],
-	&"old_captain": [2, {&"captain_harl": 1, &"swordsman": 21, &"battle_mage": 12}, [], &""],
-	&"dragons_doorstep": [3, {&"dragon": 1, &"goblin": 48}, [], &""],
+	&"buried_miners": [2, {&"goblin": 90, &"storm_shaman": 24}, [], Ids.FACTION_MINERS],
+	&"old_captain": [2, {&"captain_harl": 1, &"swordsman": 31, &"battle_mage": 17}, [], &""],
+	&"dragons_doorstep": [3, {&"dragon": 1, &"goblin": 68}, [], &""],
 	&"prison_wagon": [2, {&"swordsman": 83, &"bowman": 83}, [&"knight", &"mage"], &""],
 	&"deserters": [3, {&"hydra": 2, &"skeleton": 103, &"battle_mage": 36}, [], &""],
 }

@@ -1,16 +1,13 @@
 extends MenuOverlay
 ## Autoload "StoryMenu" (M22-T7): the encounter, reward and story panels, one at a time over the overworld or a dungeon.
 ## GameManager decides which one and when (show_next_panel); this shows it and says when it is closed.
-## Equip in the reward panel opens this layer's own inventory screen on the item, so it works in a dungeon too and the
-## world stays paused; closing it goes back to the reward.
 
-## The commander's gear or the spells changed: whatever shows the army's power must follow.
-signal inventory_changed
+## The player took the find or the gold of a battle: whatever shows the gold or the army's power must follow.
+signal loot_chosen(loot: GameState.Loot)
 
 @onready var encounter_panel: EncounterPanel = %EncounterPanel
 @onready var reward_panel: RewardPanel = %RewardPanel
 @onready var story_panel: StoryPanel = %StoryPanel
-@onready var inventory_screen: InventoryScreen = %InventoryScreen
 
 var _when_closed := Callable() ## Called once the panel shown has closed.
 
@@ -19,9 +16,7 @@ func _ready() -> void:
 	super()
 	for panel: FloatingPanel in [encounter_panel, reward_panel, story_panel]:
 		panel.closed.connect(_on_closed)
-	reward_panel.equip_pressed.connect(_open_inventory)
-	inventory_screen.closed.connect(_back_to_reward)
-	inventory_screen.inventory_changed.connect(inventory_changed.emit)
+	reward_panel.loot_chosen.connect(loot_chosen.emit)
 
 
 ## The choice before an encounter's fight. `when_chosen` gets true for Step in and false for Walk on.
@@ -31,7 +26,14 @@ func open_encounter(encounter: EncounterData, game: GameState, content: Content,
 	_fit(encounter_panel)
 
 
-## What a won battle gave.
+## The choice before a dungeon, town or other place, answered like open_encounter.
+func open_place(layout: DungeonData, game: GameState, content: Content, when_chosen: Callable) -> void:
+	_show(func() -> void: when_chosen.call(encounter_panel.stepped_in))
+	encounter_panel.open_place(layout, game, content)
+	_fit(encounter_panel)
+
+
+## What a won battle gave, and the choice between its find and gold.
 func open_reward(loot: GameState.Loot, game: GameState, content: Content, when_closed: Callable) -> void:
 	_show(when_closed)
 	reward_panel.open(loot, game, content)
@@ -49,7 +51,7 @@ func dismiss() -> void:
 	if not is_open():
 		return
 	_when_closed = Callable()
-	for panel: FloatingPanel in [encounter_panel, reward_panel, story_panel, inventory_screen]:
+	for panel: FloatingPanel in [encounter_panel, reward_panel, story_panel]:
 		panel.hide()
 	_lower()
 
@@ -72,15 +74,3 @@ func _on_closed() -> void:
 	_lower()
 	if when_closed.is_valid():
 		when_closed.call()
-
-
-func _open_inventory(item: GearData) -> void:
-	reward_panel.hide() # not close(): the reward is not read yet
-	inventory_screen.open(reward_panel.game, reward_panel.content, item)
-	_fit(inventory_screen)
-
-
-func _back_to_reward() -> void:
-	reward_panel.refresh()
-	reward_panel.open_panel()
-	_fit(reward_panel)

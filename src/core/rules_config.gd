@@ -33,22 +33,20 @@ extends Resource
 ## What each friendly faction sends to the battle for the city (4d.3, FactionAllies): Ids.FACTIONS -> {"name": what players
 ## call it, "unit": creature type id, "count": creatures}.
 @export var faction_allies: Dictionary[StringName, Dictionary] = {}
-@export var battle_gold_fraction: float = 0.0 ## Gold for a victory = this * the gold cost of the beaten creatures.
+@export var battle_gold_fraction: float = 0.0 ## Gold offered for a victory = this * the gold cost of the beaten creatures.
 
 @export_group("Cards")
 @export var starter_card_count: int = 0 ## Cards in a new game's collection.
 
 @export_group("Rewards")
-## What a won fight gives (4d.5, EncounterRewards), by its reward tier (1 to 3). Tier -> {Ids.REWARDS: weight}. Cards are
+## The find of a won fight (4d.5, EncounterRewards), by its reward tier (1 to 3). Tier -> {Ids.REWARDS: weight}. Cards are
 ## then rolled by offer_rarity_weights.
 @export var reward_kind_weights: Dictionary[int, Dictionary] = {}
 ## Reward tier -> {tier of the equipment: weight}.
 @export var reward_gear_tier_weights: Dictionary[int, Dictionary] = {}
-@export var tough_reward_tier: int = 0 ## Fights of this reward tier are tough: they give a passive on top.
-@export var first_tough_passive: StringName = &"" ## The passive the first tough fight always gives.
-@export var hero_gear_chance: float = 0.0 ## Chance that a won fight also gives equipment for a hero. Bosses and chests always do.
-@export var hero_gear_dungeon_tier: int = 0 ## Fights in a dungeon have no reward tier: its equipment is rolled as if of this one...
-@export var hero_gear_boss_tier: int = 0 ## ...and that of bosses and chests of this one.
+@export var reward_xp_share: float = 0.0 ## Extra XP as a find = this * the XP of the fight.
+@export var reward_dungeon_tier: int = 0 ## The reward tier of a fight in a dungeon...
+@export var reward_boss_tier: int = 0 ## ...and that of the equipment from enemy commanders and chests.
 
 @export_group("Overworld")
 
@@ -272,17 +270,15 @@ func validate() -> PackedStringArray:
 		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	_check_reward_weights(problems, "reward_kind_weights", Ids.REWARDS)
 	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
-	if tough_reward_tier < 1 or tough_reward_tier > EncounterRewards.MAX_TIER:
-		problems.append("tough_reward_tier must be 1 to %d (got %d)" % [EncounterRewards.MAX_TIER, tough_reward_tier])
 	if equipment_slots < 1:
 		problems.append("equipment_slots must be at least 1 (got %d)" % equipment_slots)
 	for i in army_gear_levels.size():
 		if army_gear_levels[i] <= (army_gear_levels[i - 1] if i > 0 else 0) or army_gear_levels[i] > unit_max_level:
 			problems.append("army_gear_levels must rise from 1 to unit_max_level at most (got %s)" % [army_gear_levels])
 			break
-	if hero_gear_chance < 0.0 or hero_gear_chance > 1.0:
-		problems.append("hero_gear_chance must be 0 to 1 (got %s)" % hero_gear_chance)
-	for field in ["hero_gear_dungeon_tier", "hero_gear_boss_tier"]:
+	if reward_xp_share <= 0.0:
+		problems.append("reward_xp_share must be above 0 (got %s)" % reward_xp_share)
+	for field in ["reward_dungeon_tier", "reward_boss_tier"]:
 		if int(get(field)) < 1 or int(get(field)) > EncounterRewards.MAX_TIER:
 			problems.append("%s must be 1 to %d (got %s)" % [field, EncounterRewards.MAX_TIER, get(field)])
 	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):

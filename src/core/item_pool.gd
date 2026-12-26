@@ -1,7 +1,8 @@
 class_name ItemPool
 extends RefCounted
 ## Every piece of equipment as one pool, whoever wears it: GearData (the commander), HeroGearData (heroes) and ArmyGearData
-## (creature stacks). Their ids are unique over all three. Stateless; used by the shop (GameState.restock_shop, buy_item).
+## (creature stacks). Their ids are unique over all three. Stateless; used by the shop
+## (GameState.restock_shop, buy_item) and by what fights give (EncounterRewards).
 
 
 ## The item with this id, or null.

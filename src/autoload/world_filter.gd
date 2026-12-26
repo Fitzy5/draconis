@@ -24,6 +24,7 @@ const SILHOUETTE_LAYER := 1 << 17 ## Visual layer of the flat copies of the unit
 const OVER_LAYERS := TEXT_LAYER | MARKS_LAYER | SILHOUETTE_LAYER ## What the scene's camera leaves out.
 const WORLD_LAYER := 1
 const ONLY_WITH_FILTER := &"only_with_filter" ## Group of the nodes that are hidden while the filter is off.
+const ON_THE_GROUND := &"over_filter" ## Group of the marks given to draw_over().
 const WALLS_MASK := 1 ## Collision layer of what can hide a figure.
 const CHEST_HEIGHT := 1.0 ## Where a figure is looked at to know whether a wall hides it.
 const THING_GREEN := 77 ## Green of the silhouette of a thing (lever, chest): smeared like the rest of the scene.
@@ -37,6 +38,8 @@ var enabled := true ## On in a new install; a player who switched it off keeps i
 var _filter := ColorRect.new()
 var _marks := ColorRect.new()
 var _overlays: Array[SubViewport] = [] ## Silhouettes, marks and texts: each has one camera, a copy of the scene's.
+var _marks_view: SubViewport ## The one of _overlays with the marks: at rest while there are none, as on most of the map.
+var _marks_seen := true ## There were marks in the last frame, so its picture has something in it.
 var _last_number := 0
 var _layer := CanvasLayer.new()
 var _labels: Array[Label3D] = []
@@ -82,6 +85,7 @@ func use_preset(preset: ScreenLook) -> void:
 ## Draws a mesh lying on the ground over the filter, and under the units.
 func draw_over(mesh: MeshInstance3D) -> void:
 	mesh.layers = MARKS_LAYER
+	mesh.add_to_group(ON_THE_GROUND)
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -149,6 +153,11 @@ func _process(_delta: float) -> void:
 	_layer.visible = _camera != null
 	if _camera == null:
 		return
+	var has_marks := get_tree().get_nodes_in_group(ON_THE_GROUND).any(
+		func(mark: MeshInstance3D) -> bool: return mark.is_visible_in_tree())
+	_marks_view.render_target_update_mode = \
+			SubViewport.UPDATE_ALWAYS if has_marks or _marks_seen else SubViewport.UPDATE_DISABLED
+	_marks_seen = has_marks # one more picture after the last mark has gone, without it
 	for overlay in _overlays:
 		overlay.size = Vector2i(get_viewport().get_visible_rect().size)
 		var copy := overlay.get_camera_3d()
@@ -173,8 +182,9 @@ func _is_in_sight(label: Label3D) -> bool:
 
 ## No wall between the camera and the point.
 func is_in_sight(point: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(_camera.global_position, point, WALLS_MASK)
-	return _camera.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	var camera := get_viewport().get_camera_3d()
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, point, WALLS_MASK)
+	return camera.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _show_outline(model: Node3D, shown: bool) -> void:
@@ -198,6 +208,7 @@ func _build() -> void:
 	marks_material.set_shader_parameter(&"silhouettes", silhouettes)
 	(_filter.material as ShaderMaterial).set_shader_parameter(&"silhouettes", silhouettes)
 	var marks := _add_overlay(MARKS_LAYER)
+	_marks_view = marks
 	marks.msaa_3d = Viewport.MSAA_4X # thin grid lines
 	marks_material.set_shader_parameter(&"marks", marks.get_texture())
 	marks_material.set_shader_parameter(&"player_color", Palette.shared().outline_player)

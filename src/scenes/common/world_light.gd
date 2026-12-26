@@ -13,6 +13,8 @@ const DUNGEON_ENVIRONMENT := preload("res://src/scenes/common/environment_dungeo
 const FOG_SHADER := preload("res://src/scenes/common/fog_bank.gdshader")
 const DAY_SUN_ENERGY := 2.1 ## Strong, because a sun this low only grazes the ground.
 const DUNGEON_SUN_ENERGY := 1.3
+const SHADOW_REACH := 2.4 ## With shadows_follow_zoom: how far shadows are cast, times the distance of the camera.
+const SHADOW_MOST := 90.0 ## And never further than this.
 const LAND_SIZE := 800.0
 const LAND_DEPTH := 0.3 ## Below the bottom of every tile (they sit on or just under y = 0).
 const FOG_SHEETS: Array[float] = [0.15, 0.6, 1.1, 1.7, 2.4] ## Heights. Trees and peaks stick out of the fog.
@@ -22,6 +24,12 @@ const FOG_SHEETS: Array[float] = [0.15, 0.6, 1.1, 1.7, 2.4] ## Heights. Trees an
 @export var outdoors := true
 @export var fog_from := 3.0 ## This far past the edge of the map or arena the fog banks begin.
 @export var fog_to := 18.0 ## From here on they hide the ground.
+
+## On the map: the sun casts shadows only as far as the camera sees well. Further out, with everything the map has on it,
+## they are most of the work of a frame.
+@export var shadows_follow_zoom := false
+
+var _zoom_rig: OverworldCamera ## With shadows_follow_zoom.
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -37,6 +45,18 @@ func _ready() -> void:
 		return
 	_add_land(Palette.shared().fog_dungeon if dungeon else Palette.shared().fog)
 	_dress_edges.call_deferred(dungeon) # after the scene has given its camera the size of the map or arena
+	if shadows_follow_zoom:
+		# Two parts instead of four: nothing on the map is nearer to the camera than the first half of the reach.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_split_1 = 0.5
+		for rig in get_parent().get_children():
+			if rig is OverworldCamera:
+				_zoom_rig = rig
+
+
+func _process(_delta: float) -> void:
+	if _zoom_rig != null:
+		sun.directional_shadow_max_distance = minf(_zoom_rig.distance * SHADOW_REACH, SHADOW_MOST)
 
 
 func _day_environment() -> Environment:

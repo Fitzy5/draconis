@@ -373,8 +373,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_false(game.overworld.objects.has(encounter), "the encounter is gone")
 	assert_eq(game.overworld.party_pos, encounter_pos, "the party stands where it was")
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "gold looted")
-	assert_gt(game.collection.size() - 10 + game.commander.gear.owned.size() + game.commander.passives.found.size(), 0,
-		"a reward found")
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.xp, 0, "the first victory is worth XP")
 	assert_gt(_cards_played, 0, "the commander cast spells")
@@ -405,11 +403,13 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	for i in MAX_ROADBLOCKS:
 		assert_true(await _travel_to(entrance_tile), "walked toward the dungeon entrance")
 		await wait_until(func() -> bool:
-			return SceneRouter.current is DeploymentView or SceneRouter.current is DungeonView, 30.0, "arrived")
+			return SceneRouter.current is DeploymentView or StoryMenu.encounter_panel.visible, 30.0, "arrived")
 		if not SceneRouter.current is DeploymentView:
 			break
 		await _win_battle()
 		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
+	StoryMenu.encounter_panel.step_in_button.pressed.emit()
+	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "stepped in")
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	await wait_physics_frames(2)

@@ -307,7 +307,7 @@ The save stays version 2: every new field is optional and a missing one gets its
 |---|---|---|
 | `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `icon`, `tier`, `bonuses` (stat → flat bonus), `is_for_army`, `get_bonus`, `validate`. The 9 items are in `data/gear/`. |
 | `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `is_worn`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
-| `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, some items for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards.roll_hero_gear`: by chance after a fight, always with bosses and in chests. |
+| `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, some items for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards`: after fights and in chests. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `paid_days_left`, `places` (a `Place` per dungeon id: switches, shortcut, chest, enemies that stay away; `get_place`); `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
@@ -514,11 +514,15 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
 
 - `GameState.get_encounter(object_id, content)` is the definition behind a map object, and `get_enemy_army(object_id, content)`
   its army. `begin_battle` accepts an encounter only while the party stands on its tile: it has no zone.
-- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1). The castle gives nothing. Dungeons give
-  spells only: `EncounterRewards.give_card` for a fight, the card in the layout for the boss.
-- Only the commander's items are found this way.
-- `EncounterRewards.give` rolls the reward with the game's Rng, puts it into the game and names it in `Loot`: `card_ids`,
-  `gear_ids`, `passive_ids`. After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
+- Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1). The castle gives nothing. A fight in a
+  dungeon has `reward_dungeon_tier`; a boss with a card in the layout has that card.
+- A victory gives XP at once. Its find and its gold are a choice: `EncounterRewards.roll_offer` rolls the find with the game's
+  Rng (an ability card, any equipment for Jan, a hero or soldiers, or extra XP) into `Loot.offer_*`, `GameState.pending_loot`
+  holds it, and `GameState.choose_loot(take_gold, content)` gives one of the two. `RewardPanel` asks; saving waits for it.
+- `EncounterRewards.pick_gear(tier, game, content)` picks an item of the `ItemPool`, the same equipment the Shop sells, and
+  `give_gear(item, game, loot)` hands it over.
+- Every place on the map has a `text` in its layout: `GameManager.meet_place` shows it in the `EncounterPanel` before going in.
+- After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
   is `EncounterData.get_closing_text(loot.champion_id)`.
 
 ### 8.2 Classes
@@ -526,7 +530,7 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
 | Class | File | What it is |
 |---|---|---|
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
-| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `give(tier, game, content, loot)`, `give_tough_passive`, `check_tier`. Weights are `RulesConfig.reward_*`. |
+| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `roll_offer`, `give_offer`, `pick_gear`, `give_gear`, `give_hero_gear` (chests), `check_tier`. Weights are `RulesConfig.reward_*`. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. `StoryBeats` decides when it is due. |
 | `StoryBeats` | `story_beats.gd` | Stateless: `next_due(game, content)`, `is_due(beat, game)`. |
 | `FactionAllies` | `faction_allies.gd` | Stateless: the stacks friendly factions send (`make_stack`, `make_stacks`), `get_faction_name`, `unit_label`. Numbers and names are `RulesConfig.faction_allies`. |

@@ -1,6 +1,7 @@
 {
   "id": "dungeon_02",
   "display_name": "Ember Mine",
+  "text": "The miners dug until the rock was warm, and then they stopped. House Corvane sent others who do not stop. Far down a caller of bones is waking whoever the mountain has kept.",
   "look": "mine",
   "size": "big",
   "cell_size": 3.0,
@@ -34,7 +35,7 @@
     {"id": "hall_bears", "cell": [15, 7], "enemies": ["cave_bear", "cultist"], "army": {"cave_bear": 9, "cultist": 46}, "radius": 1.6},
     {"id": "smelter_shamans", "cell": [28, 11], "enemies": ["storm_shaman", "skeleton", "cultist"], "army": {"skeleton": 37, "storm_shaman": 13, "cultist": 24}, "radius": 1.6},
     {"id": "flooded_goblins", "cell": [31, 22], "enemies": ["goblin", "storm_shaman"], "army": {"goblin": 73, "storm_shaman": 12}, "radius": 1.6, "round": [[31, 24], [37, 24], [37, 22]]},
-    {"id": "seam_warden", "cell": [15, 24], "enemies": ["bone_caller", "cave_bear", "battle_mage", "skeleton"], "army": {"bone_caller": 1, "cave_bear": 7, "battle_mage": 9, "skeleton": 20}, "radius": 2.0, "boss": true}
+    {"id": "seam_warden", "cell": [15, 24], "enemies": ["bone_caller", "cave_bear", "battle_mage", "skeleton"], "army": {"bone_caller": 1, "cave_bear": 8, "battle_mage": 10, "skeleton": 25}, "radius": 2.0, "boss": true}
   ],
   "rows": [
     "#########################################",

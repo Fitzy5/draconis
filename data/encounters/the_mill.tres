@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://src/core/encounter_data.gd" id="1_encounter"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"the_mill"
+title = "The mill that never stops"
+text = "Leo and Iria hid in the loft of this mill all winter. House Corvane has found out. Its goblins hold the miller here now and make him grind stolen grain, day and night. Leo knows every board of the loft, and which of them creak."
+closing_text = "The sails stop for the first time in a month. The miller cannot look at Leo. \"I sold them flour,\" he says. \"I never sold them you.\" Leo says that he knows, and asks if the loft is still dry."
+stars = 2
+army = Dictionary[StringName, int]({
+&"goblin": 34,
+&"skeleton": 16
+})

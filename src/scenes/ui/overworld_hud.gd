@@ -363,7 +363,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			var threat := OverworldView.threat_of(enemy_ids, content, game)
 			if threat != &"":
 				info["threat"] = "Threat: %s" % THREAT_NAMES[threat]
-			info["gives"] = "Victory gives gold and a reward"
+			info["gives"] = "Victory gives loot or gold"
 		Ids.OBJECT_ENCOUNTER:
 			var encounter := content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
 			info["name"] = encounter.title
@@ -374,7 +374,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			var layout := DungeonData.load_file(DungeonData.path_for(StringName(entry["dungeon_id"])))
 			info["name"] = layout.display_name
-			info["gives"] = "A dungeon to explore on foot"
+			info["gives"] = "A place to explore on foot, with treasure at the end"
 		Ids.OBJECT_TOWN:
 			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
 			info["gives"] = "Recruit, buy abilities and heal"

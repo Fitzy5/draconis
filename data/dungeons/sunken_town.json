@@ -1,6 +1,7 @@
 {
   "id": "sunken_town",
   "display_name": "The Sunken Town",
+  "text": "At low water the roofs of the old town stand out of the marsh. Its mayor swore to stay until the last citizen had left. He is still in office, and nobody is allowed to leave.",
   "look": "town_street",
   "size": "big",
   "cell_size": 3.0,

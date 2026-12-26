@@ -98,7 +98,7 @@ func test_wins_pay_the_passives() -> void:
 	assert_eq(loot.recovered, {&"swordsman": 2} as Dictionary[StringName, int], "nothing for the 9 bowmen")
 	assert_null(_game.army.find_stack(&"bowman"))
 	var result := battle.get_result()
-	assert_eq(loot.gold, roundi(_rules.battle_gold_fraction * 2 * _type(&"swordsman").gold_cost * 1.15))
+	assert_eq(loot.offer_gold, roundi(_rules.battle_gold_fraction * 2 * _type(&"swordsman").gold_cost * 1.15))
 	assert_eq(loot.xp, roundi(result.killed_enemy_power / _rules.xp_power_divisor * 1.15))
 
 
