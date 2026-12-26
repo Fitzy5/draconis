@@ -3,9 +3,9 @@ extends GutTest
 ## gets there, through the real scenes (GameManager, SceneRouter, PauseMenu, LevelUpMenu; scenes go under a
 ## test node):
 ##   main menu New Game -> move the party (two clicks) -> walk to the base -> buy Bowmen with the gold a new game has
-##   -> put a card in the Cleric's slot -> walk onto the nearest encounter, days ending on the HUD button as needed ->
+##   -> walk onto the nearest encounter, days ending on the HUD button as needed ->
 ##   Step in -> deploy and Fight -> the battle is auto-played (on the commander's turn the
-##   card BattleAI would play is clicked in the hand, on the Cleric's turn its slotted card is clicked, otherwise
+##   card BattleAI would play is clicked in the hand, on the Cleric's turn its ability, otherwise
 ##   BattleAI's choice for the active unit is sent as the player's clicks and keys; enemy turns are the view's
 ##   own AI) -> Continue -> level up, pick a card -> the next encounter is settled with Auto -> more recruits (given) -> walk onto the dungeon
 ##   entrance -> walk (real physics) down the corridor into the Pillar Room enemies -> dungeon battle auto-played
@@ -20,8 +20,7 @@ const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days.
 const MAX_ROADBLOCKS := 4 ## Enemy groups the walk to the dungeon may run into.
 const MAX_PLAYER_TURNS := 600
-const CHAMPION := &"cleric" ## Gets CHAMPION_CARD in a slot and is deployed in every battle.
-const CHAMPION_CARD := &"jinx"
+const CHAMPION := &"cleric" ## Deployed in every battle.
 const RECRUIT := &"bowman"
 
 const ForceBattle := preload("res://tests/fixtures/force_battle_v2.gd")
@@ -30,7 +29,7 @@ const PickLevelUp := preload("res://tests/fixtures/pick_level_up.gd")
 var _host: Node
 var _cards_played := 0
 var _hero_actions := 0
-var _champion_cards_played := 0
+var _champion_abilities := 0
 
 
 func before_each() -> void:
@@ -161,18 +160,6 @@ func _recruit_at_base() -> void:
 	recruit.close()
 
 
-## Puts CHAMPION_CARD in CHAMPION's first slot on the Army panel.
-func _slot_champion_card() -> void:
-	var game := GameManager.game
-	var hud := (SceneRouter.current as OverworldView).hud
-	hud.army_button.pressed.emit()
-	assert_true(hud.army_screen.visible, "the Army button opens the panel")
-	var instance_id: int = hud.army_screen.get_card_row(CHAMPION_CARD).get_meta("instance_id")
-	assert_true(hud.army_screen.slot(CHAMPION, instance_id), "the card goes in the slot")
-	assert_true(game.collection.get_slotted(CHAMPION).has(instance_id), "it is there")
-	hud.army_button.pressed.emit()
-
-
 # --- battles -----------------------------------------------------------------------------------------------
 
 ## Waits until the player can give orders or the battle is over (the view plays enemy turns itself).
@@ -210,7 +197,7 @@ func _auto_play() -> BattleView:
 		if state.is_battle_over:
 			break
 		var unit := state.get_active_stack()
-		if _play_champion_card(view):
+		if _use_champion_ability(view):
 			await _settle()
 			continue
 		for action in BattleAI.choose_actions(state, unit.unit_id):
@@ -243,26 +230,24 @@ func _play_cards(view: BattleView) -> void:
 		_cards_played += 1
 
 
-## On a champion's turn: clicks its first slotted card that can be used and a target for it. True when one was
-## played: one card a turn, the champion's other action is BattleAI's choice.
-func _play_champion_card(view: BattleView) -> bool:
+## On the Cleric's turn: clicks its ability and a target for it when it can be paid. True when it was used: once a turn,
+## the Cleric's other action is BattleAI's choice.
+func _use_champion_ability(view: BattleView) -> bool:
 	var state := view.state
-	if state.check_use_left(BattleState.CARD_USE) != ActionResult.ERR_NONE:
+	var unit := state.get_active_stack()
+	if unit.type.id != CHAMPION:
 		return false
-	for instance_id in state.get_champion_cards(state.active_unit_id):
-		var targets := BattleCards.valid_targets(state, state.get_champion_card(instance_id))
-		if state.is_champion_card_played(instance_id) or targets.is_empty():
-			continue
-		var target := state.stacks[targets[0]]
-		view.abilities.refresh()
-		view.abilities.get_card_button(instance_id).pressed.emit()
-		view.battle_input.unit_picked.emit(target.unit_id)
-		var last_card: Dictionary = state.event_log.filter(func(event: Dictionary) -> bool:
-			return event["type"] == BattleState.EVENT_CARD_PLAYED)[-1]
-		assert_eq([last_card["instance_id"], last_card["target_id"]], [instance_id, target.unit_id], "the Cleric cast it")
-		_champion_cards_played += 1
-		return true
-	return false
+	var ability := unit.type.abilities[0]
+	var target := unit.unit_id
+	if state.check_action(CombatAction.ability(unit.unit_id, ability.id, target)) != ActionResult.ERR_NONE:
+		return false
+	var mana := state.deck.mana
+	view.abilities.refresh()
+	view.abilities.get_ability_button(ability.id).pressed.emit()
+	view.battle_input.unit_picked.emit(target)
+	assert_eq(state.deck.mana, mana - ability.mana_cost, "the Cleric paid for it")
+	_champion_abilities += 1
+	return true
 
 
 ## One order, given the way the player gives it.
@@ -376,7 +361,6 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 
 	# Recruits, and a card for the Cleric.
 	await _recruit_at_base()
-	_slot_champion_card()
 
 	# Overworld battle.
 	var encounter := _nearest_encounter()
@@ -394,7 +378,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_false(game.is_defeated())
 	assert_gt(game.commander.level, 1, "the first victory is worth a level")
 	assert_gt(_cards_played, 0, "the commander cast spells")
-	assert_gt(_champion_cards_played, 0, "the Cleric cast its own")
+	assert_gt(_champion_abilities, 0, "the Cleric cast its own")
 
 	# The next encounter, settled with Auto.
 	encounter = _nearest_encounter()
@@ -498,5 +482,5 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_same(view.state, loaded.overworld)
 	assert_eq(OverworldView.world_to_tile(view.get_node("Party").position), entrance_tile, "marker where saved")
 	gut.p("smoke run: %d hero actions, %d cards and %d champion cards played, level %d, day %d, gold %d, %d cards owned" % [_hero_actions,
-		_cards_played, _champion_cards_played, loaded.commander.level, loaded.overworld.day, loaded.overworld.get_resource(Ids.RESOURCE_GOLD),
+		_cards_played, _champion_abilities, loaded.commander.level, loaded.overworld.day, loaded.overworld.get_resource(Ids.RESOURCE_GOLD),
 		loaded.collection.size()])

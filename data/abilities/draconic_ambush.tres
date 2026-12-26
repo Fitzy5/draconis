@@ -13,4 +13,5 @@ amount = 140
 per_sp = 15
 damage_type = &"piercing"
 uses_per_battle = 1
+mana_cost = 5
 is_class_power = true

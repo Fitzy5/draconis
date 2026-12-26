@@ -238,6 +238,8 @@ func get_resistance(damage_type: StringName) -> int:
 
 ## The shape of its attacks now, one of Ids.SHAPES, or empty.
 func get_shape(rules: RulesConfig) -> StringName:
+	if type.shape != &"":
+		return type.shape
 	for unit_trait in get_active_traits(rules):
 		if unit_trait.effect == UnitTraitData.EFFECT_SHAPE:
 			return unit_trait.shape

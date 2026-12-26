@@ -14,3 +14,4 @@ damage_type = &"energy"
 allowed_arenas = Array[StringName]([&"overworld"])
 per_sp = 4
 uses_per_battle = 2
+mana_cost = 2

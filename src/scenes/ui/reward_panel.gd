@@ -62,7 +62,7 @@ func refresh() -> void:
 	for champion_id in loot.promoted:
 		var hero := BaseStats.raise(game.army.get_champion(champion_id).type, game.commander)
 		_add_row(Portraits.load_for(hero.portrait), "%s: %s" % [hero.display_name, hero.get_class_title()],
-			"\n".join(PackedStringArray(["New rank"]) + UnitSheet.class_power_lines(hero, content.rules)))
+			"\n".join(PackedStringArray(["New rank"]) + UnitSheet.hero_ability_lines(hero, content.rules)))
 	if loot.faction != &"":
 		var ally := FactionAllies.make_stack(loot.faction, content)
 		_add_row(FACTION_ICON, FactionAllies.get_faction_name(loot.faction, content.rules),

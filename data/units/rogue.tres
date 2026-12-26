@@ -4,6 +4,8 @@
 [ext_resource type="Resource" path="res://data/traits/backstab.tres" id="9_special"]
 [ext_resource type="Script" path="res://src/core/hero_class_data.gd" id="10_class_script"]
 [ext_resource type="Resource" path="res://data/classes/rogue.tres" id="10_class"]
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="11_ability_script"]
+[ext_resource type="Resource" path="res://data/abilities/thrown_knife.tres" id="11_ability"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -22,6 +24,7 @@ shots = 0
 size = 1
 damage_type = &"piercing"
 mag = 1
+abilities = Array[ExtResource("11_ability_script")]([ExtResource("11_ability")])
 special = ExtResource("9_special")
 resistances = Dictionary[StringName, int]({
 &"piercing": 15,

@@ -95,7 +95,6 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	game.collection.unequip(5)
 	game.collection.equip(5) # equip order now differs from instance order
 	game.collection.unequip(1)
-	assert_eq(game.collection.slot_card(4, &"cleric", _content.rules.champion_card_slots), true, "a card slotted on a champion")
 	# Army and commander (M10-T3): losses, a new stack, a hurt champion, a level-3 commander.
 	game.army.set_creature_count(&"swordsman", 17)
 	game.army.remove_stack(&"bowman")
@@ -206,9 +205,6 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		assert_eq(loaded.collection.get_card_id(instance_id), original.collection.get_card_id(instance_id),
 			"card of instance %d" % instance_id)
 	assert_eq(loaded.collection.equipped, original.collection.equipped, "equipped list, in equip order")
-	for instance_id in original.collection.get_instance_ids():
-		assert_eq(loaded.collection.get_slot_owner(instance_id), original.collection.get_slot_owner(instance_id),
-			"champion slot of instance %d" % instance_id)
 	assert_eq(loaded.collection.get_next_instance_id(), original.collection.get_next_instance_id(), "next id")
 	# Overworld.
 	var w1 := loaded.overworld
@@ -474,7 +470,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"SkillState": ["learned"],
 		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
 		"Recruiting": ["available", "last_growth_day"],
-		"CardCollection": ["_cards", "equipped", "_slots", "_next_instance_id"],
+		"CardCollection": ["_cards", "equipped", "_next_instance_id"],
 		"OverworldState": ["map_id", "objects", "object_positions", "party_pos", "stamina", "day", "resources",
 			"visited_regions", "marches", "is_sneaking"],
 		"DungeonState": ["dungeon_id", "entrance_tile", "player_position", "player_yaw", "defeated_encounters",

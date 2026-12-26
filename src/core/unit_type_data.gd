@@ -28,7 +28,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var size: int = 1 ## Footprint: 1 (one tile), 2 (three tiles) or 3 (seven tiles). See Grid.footprint_tiles.
 @export var damage_type: StringName = Ids.DAMAGE_SLASH ## The physical type of its attack, one of Ids.PHYSICAL_TYPES.
 @export var element: StringName = &"" ## Extra damage of its attack by nature (RulesConfig.element_share): one of Ids.ELEMENTS, or empty.
-@export var mag: int = 0 ## Champions: replaces the commander's SP in their slotted card formulas. Enemy commanders: the power of their spells.
+@export var mag: int = 0 ## Champions: the power of their abilities. Enemy commanders: the power of their spells.
 
 ## PNG shown in the UI. Empty or missing = the generic one (Portraits).
 @export_file("*.png") var portrait: String = ""
@@ -40,6 +40,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 ## Resistance to each damage type, in percent: 20 takes off a fifth, 100 = immune, below 0 = weak. Types not listed are 0.
 @export var resistances: Dictionary[StringName, int] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
+var shape: StringName = &"" ## The attack shape a hero has learned (HeroClassData.raise). Never in a file.
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
 @export_group("Hero classes")
@@ -177,6 +178,8 @@ func validate() -> PackedStringArray:
 			continue
 		for problem in ability.validate():
 			problems.append("abilities: %s: %s" % [ability.id, problem])
+		if kind == Ids.UNIT_KIND_CHAMPION and ability.mana_cost < 1:
+			problems.append("abilities: %s: a hero's ability needs a mana_cost" % ability.id)
 		if seen_abilities.has(ability.id):
 			problems.append("abilities: '%s' is listed more than once" % ability.id)
 		seen_abilities[ability.id] = true

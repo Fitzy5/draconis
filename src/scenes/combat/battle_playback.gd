@@ -204,10 +204,8 @@ func _effect_of(event: Dictionary) -> EffectData:
 	var effect: EffectData
 	if event["type"] == BattleState.EVENT_ABILITY_USED:
 		effect = state.stacks[event["unit_id"]].type.get_ability(event["ability_id"])
-	else:
-		effect = state.get_champion_card(event["instance_id"])
-		if effect == null and state.deck != null:
-			effect = state.deck.get_card(event["instance_id"])
+	elif state.deck != null:
+		effect = state.deck.get_card(event["instance_id"])
 	return effect
 
 

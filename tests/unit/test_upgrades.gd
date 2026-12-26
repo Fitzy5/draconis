@@ -160,18 +160,17 @@ func test_passives_that_change_counts() -> void:
 
 
 func test_army_power_counts_upgrades_and_only_the_heroes_that_fit() -> void:
-	var none: Dictionary[StringName, int] = {}
 	var commander := _game.commander
-	var before := PowerRating.army_power(_game.army, commander, 0.0, none, _rules)
+	var before := PowerRating.army_power(_game.army, commander, 0.0, _rules)
 	commander.upgrades.set_level(&"swordsman", _path(&"armor"), 4)
-	assert_gt(PowerRating.army_power(_game.army, commander, 0.0, none, _rules), before)
+	assert_gt(PowerRating.army_power(_game.army, commander, 0.0, _rules), before)
 	var strongest := _game.army.champions.duplicate()
 	strongest.sort_custom(func(a: StackState, b: StackState) -> bool:
 		return PowerRating.stack_power(BaseStats.make_unit(a, commander, _rules), _rules) \
 			> PowerRating.stack_power(BaseStats.make_unit(b, commander, _rules), _rules))
-	var one := PowerRating.army_power(_game.army, commander, 0.0, none, _rules)
+	var one := PowerRating.army_power(_game.army, commander, 0.0, _rules)
 	_find(&"war_band")
-	var two := PowerRating.army_power(_game.army, commander, 0.0, none, _rules)
+	var two := PowerRating.army_power(_game.army, commander, 0.0, _rules)
 	assert_gt(two, one)
 	_game.collection = CardCollection.new() # an empty deck: no card tiers in the power
 	var battle := _begin([&"swordsman", &"bowman", strongest[0].type.id, strongest[1].type.id])

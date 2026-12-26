@@ -13,3 +13,4 @@ amount = 15
 stat = &"resist"
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
 uses_per_battle = 1
+mana_cost = 2

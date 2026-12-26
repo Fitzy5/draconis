@@ -5,6 +5,11 @@ extends RefCounted
 
 const HP_SHORT := "%d/%d HP"
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
+## What the attack shape of a hero does.
+const SHAPE_TEXTS: Dictionary[StringName, String] = {
+	Ids.SHAPE_MASS: "Mass: attacks also hit the other enemies in a cone, for part of the damage.",
+	Ids.SHAPE_CONCENTRATED: "Concentrated: attacks hit one target harder and ignore part of its resistance.",
+}
 
 
 ## One active buff or debuff.
@@ -94,14 +99,16 @@ static func spell_lines(commander: StackState, rules: RulesConfig, in_battle: bo
 	return lines
 
 
-## The powers of its classes that a hero or miniboss has, with their numbers: "Arcane Bolt: Deal 80 lightning damage to one foe."
-static func class_power_lines(type: UnitTypeData, rules: RulesConfig) -> PackedStringArray:
+## What a hero can do, with its numbers and its price: "Arcane Bolt (3 mana): Deal 80 energy damage to one foe." The attack
+## shape it has learned comes last.
+static func hero_ability_lines(type: UnitTypeData, rules: RulesConfig) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var stack := StackState.from_type(-1, type, Ids.SIDE_HERO, 1)
 	for ability in type.abilities:
-		if ability.is_class_power:
-			lines.append("%s: %s" % [ability.display_name,
-				ability.description.format({"amount": absi(BattleCards.ability_amount(ability, stack, rules))})])
+		lines.append("%s (%d mana): %s" % [ability.display_name, ability.mana_cost,
+			ability.description.format({"amount": absi(BattleCards.ability_amount(ability, stack, rules))})])
+	if type.shape != &"":
+		lines.append(SHAPE_TEXTS[type.shape])
 	return lines
 
 
@@ -213,8 +220,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 		return result # its spells have their own part of the sheet
 	for ability: AbilityData in type.abilities:
-		result.append(_row(ability.display_name,
-			"%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
+		result.append(_row(ability.display_name, "%d mana" % ability.mana_cost if battle.pays_mana(stack)
+			else "%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
 	return result
 
 

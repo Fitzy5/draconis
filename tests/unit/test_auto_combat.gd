@@ -155,8 +155,7 @@ func test_fresh_battle_power_equals_the_army_power_formula() -> void:
 	commander.level = 3 # its battle stack then has its own stat block with more HP
 	commander.current_hp = 200
 	var battle := _battle(army.stacks + army.champions, [_made(&"foe", 10, ENEMY)], 1, commander)
-	var none: Dictionary[StringName, int] = {}
-	assert_almost_eq(AutoCombat.player_power(battle), PowerRating.army_power(army, commander, 0.0, none, _rules), EPS)
+	assert_almost_eq(AutoCombat.player_power(battle), PowerRating.army_power(army, commander, 0.0, _rules), EPS)
 	assert_almost_eq(AutoCombat.enemy_power(battle), 610.0, EPS, "10 * 61")
 
 

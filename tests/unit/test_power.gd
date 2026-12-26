@@ -4,7 +4,6 @@ extends GutTest
 #   defense        = HP / (1 - physical resistance / 100)
 #   creature_power = round(10 * sqrt(offense * defense) * (1 + 0.1 * abilities))
 #   stack_power    = creature_power * total_HP / HP
-#   champion_power = stack_power * (1 + 0.1 * slotted cards)
 #   commander      = creature_power * sqrt(max_hp / type.hp) * current_hp / max_hp
 #   hero_bonus     = 0.01 * (SP + KN) + 0.03 * abilities + 0.05 * (avg card tier - 1)
 #   army_power     = combine(stacks, champions) * (1 + hero_bonus) + commander
@@ -211,17 +210,11 @@ func test_stacks_power_sums_an_enemy_group():
 
 # --- Champions ------------------------------------------------------------------------------------
 
-func test_champion_power_with_slotted_cards():
-	var knight := _stack(_knight(), 1)
-	assert_almost_eq(PowerRating.champion_power(knight, 0, rules), 589.0, EPS)
-	assert_almost_eq(PowerRating.champion_power(knight, 2, rules), 706.8, EPS, "589 * 1.2")
-
-
 func test_wounded_champion_counts_less():
-	# Knight at 55 of 110 HP with 1 card: 589 * 0.5 * 1.1 = 323.95
+	# Knight at 55 of 110 HP: 589 * 0.5 = 294.5
 	var knight := _stack(_knight(), 1)
 	knight.take_damage(55)
-	assert_almost_eq(PowerRating.champion_power(knight, 1, rules), 323.95, EPS)
+	assert_almost_eq(PowerRating.stack_power(knight, rules), 294.5, EPS)
 
 
 # --- Commander ------------------------------------------------------------------------------------
@@ -250,25 +243,23 @@ func test_hero_bonus():
 # --- Army -----------------------------------------------------------------------------------------
 
 func test_army_power_hand_calculated():
-	# 30 Swordsmen (2310) + 20 Bowmen (1220) + Knight with 2 cards (706.8) = 4236.8
-	# * (1 + 0.065) = 4512.192, + commander 442 = 4954.192
+	# 30 Swordsmen (2310) + 20 Bowmen (1220) + Knight (589) = 4119
+	# * (1 + 0.065) = 4386.735, + commander 442 = 4828.735
 	var army := Army.new()
 	assert_true(army.add_creatures(_swordsman(), 30, rules))
 	assert_true(army.add_creatures(_bowman(), 20, rules))
 	assert_true(army.add_champion(_knight()))
-	var slots: Dictionary[StringName, int] = {&"knight": 2}
-	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, slots, rules), 4954.192, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(), 1.5, rules), 4828.735, EPS)
 
 
-func test_army_power_counts_wounds_and_missing_slots_as_zero():
-	# Swordsmen down to 340 HP (2181.667) + Knight, no slots entry (589) = 2770.667
+func test_army_power_counts_wounds():
+	# Swordsmen down to 340 HP (2181.667) + Knight (589) = 2770.667
 	# * 1.065 = 2950.76, + commander at 125 HP (221.0) = 3171.76
 	var army := Army.new()
 	army.add_creatures(_swordsman(), 30, rules)
 	army.add_champion(_knight())
 	army.find_stack(&"swordsman").take_damage(20)
-	var slots: Dictionary[StringName, int] = {}
-	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, slots, rules), 3171.76, EPS)
+	assert_almost_eq(PowerRating.army_power(army, _commander(125), 1.5, rules), 3171.76, EPS)
 
 
 func test_many_small_stacks_count_less_than_one_big_one():
@@ -280,8 +271,7 @@ func test_many_small_stacks_count_less_than_one_big_one():
 	var army := Army.new()
 	army.add_creatures(_swordsman(), 10, rules)
 	army.add_creatures(_hydra(), 1, rules)
-	var none: Dictionary[StringName, int] = {}
-	assert_almost_eq(PowerRating.army_power(army, _commander(0), 0.0, none, rules), 1142.469 * 1.04, EPS, "the army too")
+	assert_almost_eq(PowerRating.army_power(army, _commander(0), 0.0, rules), 1142.469 * 1.04, EPS, "the army too")
 
 
 func test_the_measured_factor_changes_the_power_but_not_what_the_stats_say():
@@ -328,9 +318,6 @@ func test_changing_weights_in_rules_changes_power():
 	custom.power_trait_factors = {Ids.TRAIT_FLYING: 1.0}
 	# Dragon offense 82.5: sqrt(82.5 * 415.09) = 185.06 -> round(1850.6 * 1.1) = 2036
 	assert_eq(PowerRating.creature_power(_dragon(), custom), 2036)
-	custom = rules.duplicate()
-	custom.power_champion_slot_weight = 0.5
-	assert_almost_eq(PowerRating.champion_power(_stack(_knight(), 1), 2, custom), 1178.0, EPS, "589 * 2")
 	custom = rules.duplicate()
 	custom.threat_weak_below = 0.1
 	assert_eq(PowerRating.threat_label(40.0, 100.0, custom), PowerRating.THREAT_EVEN)

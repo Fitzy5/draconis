@@ -1,8 +1,7 @@
 class_name CardFace
 extends PanelContainer
 ## The one look of a card outside battle (M20-T5): its picture (CardArt), the mana cost in gold, the name and, under
-## them, the rules text. The Spells screen, the army panel's card list and the champions' slots all use it. It also holds the
-## drag data of a card, so a card dragged out of any panel can be dropped on any other.
+## them, the rules text. The ability cards screen, the inventory and the level-up screen use it.
 
 ## Where the picture goes.
 enum Picture {
@@ -12,7 +11,6 @@ enum Picture {
 }
 
 const LARGE := 3 ## How many times its size the picture is ABOVE the texts.
-const DRAG_KEY := "army_card" ## Key of the drag data: the card's instance id.
 
 var head: HBoxContainer ## Cost and name; callers add counts and buttons here.
 var name_label: Label
@@ -27,34 +25,12 @@ static func create(data: CardData, display_name: String, name_node := "Name",
 	return face
 
 
-## The copy of a card a drag takes: one outside the champions' slots, a copy in the commander's deck last.
-## -1 when every copy is in a slot.
-static func free_copy(cards: CardCollection, card_id: StringName) -> int:
-	var found := -1
+## A copy of a card the party owns, or -1.
+static func find_copy(cards: CardCollection, card_id: StringName) -> int:
 	for instance_id in cards.get_instance_ids():
-		if cards.get_card_id(instance_id) != card_id or cards.get_slot_owner(instance_id) != &"":
-			continue
-		if not cards.is_equipped(instance_id):
+		if cards.get_card_id(instance_id) == card_id:
 			return instance_id
-		if found == -1:
-			found = instance_id
-	return found
-
-
-## Drag data for a card, with its face following the mouse; null when there is no card to drag.
-static func drag(source: Control, instance_id: int, data: CardData, display_name: String,
-		face_theme: Theme) -> Variant:
-	if instance_id == -1:
-		return null
-	var preview := create(data, display_name)
-	preview.theme = face_theme
-	source.set_drag_preview(preview)
-	return {DRAG_KEY: instance_id}
-
-
-## The instance id in some drag data, or -1 when it is not a card.
-static func dragged(data: Variant) -> int:
-	return data[DRAG_KEY] if data is Dictionary and data.has(DRAG_KEY) else -1
+	return -1
 
 
 ## A label in front of the name (how many copies there are).

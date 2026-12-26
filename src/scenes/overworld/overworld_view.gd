@@ -350,7 +350,7 @@ static func threat_of(enemy_ids: Array, content: Content, game: GameState,
 	var ids: Array[StringName] = []
 	ids.assign(enemy_ids)
 	var power := PowerRating.group_power(GameState.make_enemy_stacks(ids, content), content.rules)
-	var own := PowerRating.army_power(game.army, game.commander, game.collection.get_average_tier(content.cards), game.collection.get_slot_counts(), content.rules,
+	var own := PowerRating.army_power(game.army, game.commander, game.collection.get_average_tier(content.cards), content.rules,
 		Ids.ARENA_OVERWORLD, allies)
 	return PowerRating.threat_label(power, own, content.rules)
 

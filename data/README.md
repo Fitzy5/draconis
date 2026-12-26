@@ -58,7 +58,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
 | `damage_type` | StringName | physical type of the attack | `piercing`, `slash` or `blunt` |
 | `element` | StringName | extra damage the unit deals by nature: `element_share` (rules, 25%) of the hit, with its own weakness or resistance | `cold`, `earth`, `fire`, `energy` or empty |
-| `mag` | int | champions: replaces SP for their slotted cards; enemy commanders: the power of their spells | 0 or more; 0 for the others |
+| `mag` | int | champions: the power of their abilities; enemy commanders: the power of their spells | 0 or more; 0 for the others |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
 | `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion at most 1 (a test checks each has one); enemy commanders any; others none |
 | `class_ranks` | Array[int] | enemy commanders: the rank in each of `hero_classes` | 1 to 5, one per class |
@@ -122,7 +122,7 @@ sold at the base. `tests/unit/test_unit_roster.gd` repeats every number, so a ch
 
 Starter army (`RulesConfig`): `starter_army` (Dictionary creature id -> count, 1 to `army_max_stacks`
 entries, each count at least 1) and `starter_champions` (champion ids, no repeats, not empty);
-`starter_champion_cards` (champion id -> card ids) goes in their slots, on top of `starter_cards`. `Content.load_default()`
+`Content.load_default()`
 also checks that each `starter_army` id is a creature and each `starter_champions` id a champion in `data/units`,
 and that every starter card exists.
 
@@ -232,9 +232,7 @@ allowed_arenas = Array[StringName]([&"overworld"])
 
 ### Champion cards (M10-T9, ROADMAP 4b.4.13)
 
-Any card can go in a champion's slot (`champion_card_slots`, 2 each); it is then not in the commander's deck. The champion
-plays it for one of its actions, without paying `cost`, with its `mag` in place of SP (no cap, unlike an ability). It is
-back after as many cycles as it costs, at least 1.
+All cards belong to the commander. Heroes have abilities of their own, which take mana from the same pool.
 A draw card makes the commander's next hand bigger, so it is refused once the commander is down [PLACEHOLDER].
 
 ## Abilities: `AbilityData` (`data/abilities/*.tres`)
@@ -242,7 +240,7 @@ A draw card makes the commander's next hand bigger, so it is refused once the co
 A unit ability costs one action of a unit's turn (`actions_per_turn`), at most once a turn. It uses the effect
 fields of a card with the same rules, plus:
 
-- no `cost`, `tier`, `rarity` or `is_obtainable`: abilities need no mana;
+- no `cost`, `tier`, `rarity` or `is_obtainable`; `mana_cost` is what one use costs a hero of the player (2 own ability, 3 class power, 5 ultimate) [PLACEHOLDER];
 - `effect = draw` is not allowed (only the commander's cards draw cards);
 - `ally` / `enemy` are seen from the user's side, so an enemy can use the same ability against the player;
 - no range: an ability reaches any unit on the grid [PLACEHOLDER];
@@ -259,7 +257,7 @@ An ability is a lesser version of a card. Its file repeats that card's numbers (
   `amount`, so Static is -1 INI per Storm Shaman down to -4. `per_sp` only sets the cap;
 - a champion's ability (`per_creature` 0) has X = `amount + per_sp x MAG`, MAG counting up to `ability_sp_cap`.
 
-It is the unit's action, needs no mana, and each stack has its own `uses_per_battle`, full again in the next battle.
+It is the unit's action. Each stack has its own `uses_per_battle`, full again in the next battle; the player's heroes pay `mana_cost` instead, as often as there is mana.
 Numbers below are [PLACEHOLDER]; `tests/unit/test_abilities_v2.gd` checks them.
 
 | File | Used by | Lesser | X | Cap | Uses |
@@ -284,19 +282,18 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_atk_average` (5), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_resist` (15) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_champion_slot_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.5), `hero_bonus_skill_weight` (0.12, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
-| M9-T5 | `starter_army` (type id -> count), `starter_champions`, `starter_champion_cards` (4b.5) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.5), `hero_bonus_skill_weight` (0.12, M23-T1), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
+| M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_base` (5), `mana_per_turn` (2), `mana_per_knowledge` (2) (mana builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | `cycle_cap_time` (250), for champion cards. The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_base` (8), `mana_start` (2), `mana_per_turn` (4), `mana_per_knowledge` (2) (mana builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T4 | The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
-| M10-T9 | `champion_card_slots` (2): cards one champion can hold (4b.4.13) |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
 | M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (3), `card_tier_skills` (1, 3, 5), `card_strength_per_skill` (5%), `max_hex_percent` (90), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |

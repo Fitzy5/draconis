@@ -1,16 +1,14 @@
 class_name AbilityBar
 extends PanelContainer
 ## The active unit's abilities in a battle (M6-T3): a title, then one button per ability it knows with its name and
-## rules text, and a champion's slotted cards under them (M11-T6, add_card_button). BattleAbilities extends it with
-## what the buttons do.
+## rules text. BattleAbilities extends it with what the buttons do.
 ## A button is greyed out and cannot be pressed when the ability cannot be used now: blocked in this
 ## arena (an overworld-only ability in a dungeon battle), or no valid target. Its tooltip says why.
 ## The selected ability (waiting for its target) has a thick gold frame.
 ## Hidden when no unit can act or the unit has no abilities.
-## Display only: pressing a button emits `ability_pressed` or `card_pressed`.
+## Display only: pressing a button emits `ability_pressed`.
 
 signal ability_pressed(ability_id: StringName)
-signal card_pressed(instance_id: int)
 
 const BUTTON_SIZE := Vector2(208, 52)
 const GREYED_MODULATE := Color(1.0, 1.0, 1.0, 0.7)
@@ -37,32 +35,6 @@ func show_abilities(unit_name: String, abilities: Array[AbilityData], usable: Ar
 func get_ability_button(ability_id: StringName) -> Button:
 	var node := buttons.get_node_or_null("Ability_%s" % ability_id)
 	return node if node != null and not node.is_queued_for_deletion() else null
-
-
-## Adds a button for a slotted card under the abilities and shows the bar.
-func add_card_button(instance_id: int, card: CardData, can_use: bool, reason: String, selected: bool) -> Button:
-	visible = true
-	var button := _make_action_button("Card_%d" % instance_id, "Card: %s" % card.display_name, card.description,
-		can_use, reason, selected)
-	button.set_meta("instance_id", instance_id)
-	button.pressed.connect(func() -> void: card_pressed.emit(instance_id))
-	buttons.add_child(button)
-	return button
-
-
-## The button of a slotted card on screen, or null.
-func get_card_button(instance_id: int) -> Button:
-	var node := buttons.get_node_or_null("Card_%d" % instance_id)
-	return node if node != null and not node.is_queued_for_deletion() else null
-
-
-## Instance ids of the slotted cards on screen, top to bottom.
-func get_shown_card_ids() -> Array[int]:
-	var ids: Array[int] = []
-	for child in buttons.get_children():
-		if not child.is_queued_for_deletion() and child.has_meta("instance_id"):
-			ids.append(child.get_meta("instance_id"))
-	return ids
 
 
 ## Ability ids on screen, top to bottom.

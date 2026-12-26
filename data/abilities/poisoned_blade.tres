@@ -13,4 +13,5 @@ amount = -50
 stat = &"atk"
 is_percent = true
 uses_per_battle = 2
+mana_cost = 3
 is_class_power = true

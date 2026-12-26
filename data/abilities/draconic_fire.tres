@@ -13,4 +13,5 @@ amount = 10
 per_sp = 6
 damage_type = &"fire"
 uses_per_battle = 1
+mana_cost = 5
 is_class_power = true

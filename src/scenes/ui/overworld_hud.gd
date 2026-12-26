@@ -4,7 +4,7 @@ extends CanvasLayer
 ## portrait with level, HP and stamina (top left), Gold (top right), the Spells, Army and Menu buttons
 ## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
-## The Spells button (or C) opens and closes the Spells screen: the pool and the heroes' spells (4f). Panels live in the PanelLayer, which handles Esc.
+## The Spells button (or C) opens and closes the ability cards screen (4f). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
 ## The Inventory button (or I, or G) does the same for the inventory screen.
 ## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
@@ -66,20 +66,19 @@ var _banner_tween: Tween
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
 	cards_button.pressed.connect(toggle_cards)
-	cards_screen.slots_changed.connect(_on_spells_equipped)
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	base_button.pressed.connect(toggle_base)
 	base_screen.bought.connect(_on_bought)
 	base_screen.opened.connect(func() -> void: view.show_base(base_screen.get_rect().end.x))
 	base_screen.closed.connect(func() -> void: view.camera_rig.leave_place())
 	army_button.pressed.connect(toggle_army)
-	army_screen.slots_changed.connect(_on_slots_changed)
+	army_screen.army_changed.connect(_on_army_changed)
 	inventory_button.pressed.connect(toggle_inventory)
 	sneak_button.pressed.connect(toggle_sneaking)
 	inventory_screen.inventory_changed.connect(_on_inventory_changed)
 
 
-## Opens the Spells screen on the running game (nothing when there is no game).
+## Opens the ability cards screen on the running game (nothing when there is no game).
 func open_cards() -> void:
 	if GameManager.game == null:
 		show_message("No ability cards: no game is running")
@@ -147,25 +146,14 @@ func _refresh_sneaking() -> void:
 		", sneaking" if is_sneaking else ""]
 
 
-## Gear or spells changed the army's power: the HUD, the open panels and the threat flags follow.
+## Gear changed the army's power: the HUD, the open panels and the threat flags follow.
 func _on_inventory_changed() -> void:
-	if cards_screen.visible:
-		cards_screen.refresh()
 	view.refresh_objects()
 	view.state_changed.emit()
 
 
-## A card moved in or out of a champion's slot: an open Spells screen and everything showing the state follow.
-func _on_slots_changed() -> void:
-	if cards_screen.visible:
-		cards_screen.refresh()
-	view.state_changed.emit()
-
-
-## A spell moved on the Spells screen (it shows that itself): an open Army panel and everything showing the state follow.
-func _on_spells_equipped() -> void:
-	if army_screen.visible:
-		army_screen.refresh()
+## A stack picked a trait: everything showing the state follows.
+func _on_army_changed() -> void:
 	view.refresh_objects()
 	view.state_changed.emit()
 

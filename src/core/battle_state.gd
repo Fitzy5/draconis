@@ -13,7 +13,7 @@ extends RefCounted
 ## Turn (4b.4.3): Timeline.next_unit -> StatusEffects.on_owner_turn_start -> the unit spends its actions, in any order:
 ## `actions_per_turn` of its kind (creatures 1, champions and commanders 2) [PLACEHOLDER].
 ## - MOVE, ABILITY, a card and a shot cost one action each. A melee attack is free (camilo, 2026-12-24).
-## - Each of MOVE, ATTACK, ABILITY and (champion) a slotted card at most once a turn; the commander plays
+## - Each of MOVE, ATTACK and ABILITY at most once a turn; the commander plays
 ##   `commander_cards_per_turn` cards (1).
 ## - DEFEND needs an action left and ends the turn. END_TURN ends it without a bonus.
 ## - WAIT needs an action left and puts the rest of the turn half an interval later on the timeline: what the unit
@@ -21,25 +21,18 @@ extends RefCounted
 ## - The turn ends by itself once no action is left and no melee attack can be made.
 ## The grid is made of hexes (Hex). An attack reaches as many tiles as the unit's range (StackState.get_reach); melee
 ## units have range 1, the tiles right around them.
-## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle and applies the ability through
+## ABILITY (4b.4.7, M10-T5) spends one of the stack's uses for this battle, or mana when a hero uses it, and applies the ability through
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
 ## draw card) and ends with the hand discarded. Between its turns the hand is empty.
 ## Mana (4b.4.4) builds up: a battle starts with CommanderState.get_start_mana(), each commander turn adds
-## RulesConfig.mana_per_turn up to get_max_mana(), and what is not spent stays.
+## RulesConfig.mana_per_turn up to get_max_mana(), and what is not spent stays. The heroes' abilities take it from the
+## same pool (get_mana_cost), on their own turns.
 ## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new mana, so
 ## a card played before waiting still counts.
 ## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
-## Cycle (M10-T4), only for champion cards: it ends when every living player creature stack and champion on the grid
-## has had a turn since the last one ended. Checked whenever a turn ends, so a stack that falls stops holding the
-## cycle up. A turn spent waiting counts. The commander's own turns do not count, except when it is the only player
-## unit left. Safety cap: a turn that starts `cycle_cap_time` or more after the cycle began starts a new one.
-## Champion cards (4b.4.13, M10-T9): setup() gives each deployed champion the cards slotted on it in the collection;
-## they are never in the commander's deck. play_champion_card() costs an action and no mana, its MAG in place of
-## SP, and a card that costs N comes back when the Nth cycle from now ends. They keep working after the commander
-## has fallen.
-## Commander down: no more commander cards this battle (cycles go on for the champions); the army fights on.
+## Commander down: no more cards and no new mana this battle, but the heroes can spend what is left; the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
 ## last enemy or the commander ends the turn at once.
 ##
@@ -92,7 +85,6 @@ const EVENT_STATUS_ADDED := &"status_added" # unit_id, kind, turns; for card and
 const EVENT_STATUS_REMOVED := &"status_removed" # unit_id, kind
 const EVENT_TURN_ENDED := &"turn_ended" # unit_id
 const EVENT_BATTLE_ENDED := &"battle_ended" # outcome (Ids.SIDE_HERO wins = victory)
-const EVENT_CYCLE_ENDED := &"cycle_ended" # cycle (number of the cycle that ended)
 const EVENT_HAND_DISCARDED := &"hand_discarded" # instance_ids (left in hand when the commander's turn ended)
 const EVENT_NEXT_HAND_RAISED := &"next_hand_raised" # count (extra cards), next_hand (cards the next hand will have)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
@@ -172,8 +164,6 @@ var active_has_moved: bool: ## Read only.
 		return active_uses.has(CombatAction.MOVE)
 var is_battle_over: bool = false
 var outcome: StringName = &"" ## Ids.SIDE_HERO (victory) or Ids.SIDE_ENEMY (defeat) once the battle is over.
-var cycle: int = 1 ## Current champion card cycle, from 1.
-var cycle_started_at: float = 0.0 ## Timeline time the current cycle began.
 var event_log: Array[Dictionary] = []
 var deck: Deck = null ## Commander's deck; null in a battle without cards.
 var rng: Rng
@@ -186,9 +176,6 @@ var _walked: int = 0 ## Tiles the active unit moved this turn.
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
 var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
 var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, mana and cards played.
-var _had_turn: Dictionary[int, bool] = {} ## Units whose turn ended in this cycle.
-var _champion_cards: Dictionary[int, Dictionary] = {} ## Champion unit id -> {instance id: CardData}, its slots.
-var _champion_cards_played: Dictionary[int, int] = {} ## Instance id -> cycles that must end before it is back.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -241,7 +228,6 @@ func setup(config: Setup) -> bool:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng, commander.skills, rules)
 		deck.mana = commander.get_start_mana(rules)
-		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
 	return true
 
@@ -404,6 +390,16 @@ func check_card_turn() -> StringName:
 	return ActionResult.ERR_NONE if get_actions_left() > 0 else ActionResult.ERR_NO_ACTIONS
 
 
+## Mana this unit pays for an ability: a hero pays, everybody else has uses instead (StackState.ability_uses) and gets 0.
+## A battle without a deck has no mana, so there a hero has uses too.
+func get_mana_cost(stack: StackState, ability: AbilityData) -> int:
+	return ability.mana_cost if pays_mana(stack) else 0
+
+
+func pays_mana(stack: StackState) -> bool:
+	return deck != null and stack.side == Ids.SIDE_HERO and stack.type.kind == Ids.UNIT_KIND_CHAMPION
+
+
 ## Cards the commander may still play in its turn, or in the turn it put off by waiting. Between turns this is
 ## about the last one; the next hand brings all of them back.
 func get_cards_left() -> int:
@@ -451,66 +447,6 @@ func check_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 ## Tiles the active unit has moved this turn.
 func get_tiles_walked() -> int:
 	return _walked
-
-
-## The active champion plays a card from its slots as one of its actions, one a turn: no mana, its MAG as the
-## power. The card is back after as many cycles as it costs, at least 1 (get_champion_card_wait). Targets as in
-## play_card(). Rejected with
-## check_champion_card()'s error, changing nothing.
-func play_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
-		target_tile: Vector2i = BattleCards.NO_TILE) -> ActionResult:
-	var error := check_champion_card(unit_id, instance_id, target_id, target_tile)
-	if error != ActionResult.ERR_NONE:
-		return ActionResult.failure(error)
-	_pending = []
-	var card := get_champion_card(instance_id)
-	_champion_cards_played[instance_id] = maxi(card.cost, 1)
-	_do_card(card, instance_id, 0, stacks[unit_id].type.mag, target_id, target_tile)
-	_finish_use(CARD_USE, 1)
-	return _finish_call()
-
-
-## Error a play_champion_card() call would get now (BattleCards.check_champion_card's). Reads state only.
-func check_champion_card(unit_id: int, instance_id: int, target_id: int = BattleCards.NO_TARGET,
-		target_tile: Vector2i = BattleCards.NO_TILE) -> StringName:
-	return BattleCards.check_champion_card(self, unit_id, instance_id, target_id, target_tile)
-
-
-## Instance ids of the cards in this unit's slots, ascending, played ones included. Empty for any other unit.
-func get_champion_cards(unit_id: int) -> Array[int]:
-	var ids: Array[int] = []
-	ids.assign(_champion_cards.get(unit_id, {}).keys())
-	return ids
-
-
-## Definition of a card in a deployed champion's slots, or null.
-func get_champion_card(instance_id: int) -> CardData:
-	for unit_id: int in _champion_cards:
-		if _champion_cards[unit_id].has(instance_id):
-			return _champion_cards[unit_id][instance_id]
-	return null
-
-
-## True when a champion played this card and it is not back yet.
-func is_champion_card_played(instance_id: int) -> bool:
-	return _champion_cards_played.has(instance_id)
-
-
-## Cycles that must end, the current one included, before a champion can play this card again. 0 = now.
-func get_champion_card_wait(instance_id: int) -> int:
-	return _champion_cards_played.get(instance_id, 0)
-
-
-## Living player units that still need a turn before the champion card cycle ends, ascending: creature stacks and
-## champions, or the commander when it is the only one left.
-func get_cycle_waiting() -> Array[int]:
-	var counted: Array[int] = []
-	for stack: StackState in get_stacks_on_side(Ids.SIDE_HERO):
-		if stack.unit_id != commander_unit_id:
-			counted.append(stack.unit_id)
-	if counted.is_empty() and not is_commander_down():
-		counted.append(commander_unit_id)
-	return counted.filter(func(id: int) -> bool: return not _had_turn.has(id))
 
 
 ## The unit whose turn it is, or null before the start and once the battle is over.
@@ -661,8 +597,6 @@ func _next_turn() -> void:
 	active_uses.merge(_put_off.get(active_unit_id, {}))
 	_walked = 0
 	_put_off.erase(active_unit_id)
-	if timeline.now - cycle_started_at >= rules.cycle_cap_time - Timeline.TIE_EPSILON:
-		_end_cycle()
 	if active_unit_id == commander_unit_id:
 		if not _commander_waited:
 			_deal_hand()
@@ -708,9 +642,6 @@ func _end_turn(waited: bool) -> void:
 			_commander_waited = waited
 			if not waited:
 				_discard_hand()
-		_had_turn[unit_id] = true
-		if get_cycle_waiting().is_empty():
-			_end_cycle()
 		_next_turn()
 		return
 	is_battle_over = true
@@ -720,18 +651,6 @@ func _end_turn(waited: bool) -> void:
 		for kind: StringName in stacks[id].statuses.clear(stacks[id]):
 			_emit({"type": EVENT_STATUS_REMOVED, "unit_id": id, "kind": kind})
 	_emit({"type": EVENT_BATTLE_ENDED, "outcome": outcome})
-
-
-## Ends the cycle and starts the next one: every champion card still away is one cycle closer to being back.
-func _end_cycle() -> void:
-	_emit({"type": EVENT_CYCLE_ENDED, "cycle": cycle})
-	cycle += 1
-	cycle_started_at = timeline.now
-	_had_turn.clear()
-	for instance_id: int in _champion_cards_played.keys():
-		_champion_cards_played[instance_id] -= 1
-		if _champion_cards_played[instance_id] < 1:
-			_champion_cards_played.erase(instance_id)
 
 
 ## The hand, mana and card plays of a new commander turn. Nothing without a deck.
@@ -990,9 +909,6 @@ func _try_split(stack: StackState) -> Array[Dictionary]:
 	_add_stack(half, _unit_ids().back() + 1, anchor)
 	timeline.add_twin(half.unit_id, stack.unit_id, rules)
 	_refresh_auras()
-	# The card cycle must not wait for the new half when the old one has had its turn, or is having it.
-	if _had_turn.has(stack.unit_id) or stack.unit_id == active_unit_id:
-		_had_turn[half.unit_id] = true
 	events.append({"type": EVENT_STACK_SPLIT, "unit_id": stack.unit_id, "new_unit_id": half.unit_id, "anchor": anchor,
 		"count": stack.count, "new_count": half.count})
 	return events
@@ -1032,23 +948,6 @@ func _do_card(card: CardData, instance_id: int, cost: int, power: int, target_id
 		_emit(event)
 
 
-## Copies the slotted cards of every deployed champion. A card id that is not in the catalog is left out with an
-## error, as in Deck.build().
-func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> void:
-	for stack: StackState in get_stacks_on_side(Ids.SIDE_HERO):
-		if stack.type.kind != Ids.UNIT_KIND_CHAMPION:
-			continue
-		var slotted: Dictionary[int, CardData] = {}
-		for instance_id in collection.get_slotted(stack.type.id):
-			var card := cards.get_by_id(collection.get_card_id(instance_id)) as CardData
-			if card == null:
-				push_error("BattleState.setup: card '%s' (instance %d) of %s is not in the card catalog" % [
-					collection.get_card_id(instance_id), instance_id, stack.type.id])
-				continue
-			slotted[instance_id] = commander.skills.improve_card(card, rules)
-		_champion_cards[stack.unit_id] = slotted
-
-
 ## After a damage card: every troop whose attack carries its element does more damage until the commander's next turn
 ## (combo Kindled Steel). A card of another element takes the place of the last one.
 func _echo_element(card: CardData) -> void:
@@ -1080,11 +979,14 @@ func _cleanse(stack: StackState, count: int) -> void:
 
 # --- Abilities ------------------------------------------------------------------------------
 
-## Spends a use, then applies the ability. The numbers are those of the stack before it: an area that also hits
+## Spends a use or a hero's mana, then applies the ability. The numbers are those of the stack before it: an area that also hits
 ## the user does not weaken itself.
 func _do_ability(stack: StackState, ability: AbilityData, target_id: int, target_tile: Vector2i) -> void:
 	var filled := BattleCards.ability_for(ability, stack, rules)
-	stack.ability_uses[ability.id] -= 1
+	if pays_mana(stack):
+		deck.pay(ability.mana_cost)
+	else:
+		stack.ability_uses[ability.id] -= 1
 	_emit({"type": EVENT_ABILITY_USED, "unit_id": stack.unit_id, "ability_id": ability.id,
 		"target_id": target_id if ability.needs_target_choice() else BattleCards.NO_TARGET,
 		"target_tile": target_tile if ability.needs_tile_choice() else BattleCards.NO_TILE,

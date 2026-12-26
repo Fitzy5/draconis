@@ -228,15 +228,6 @@ func test_healing_brings_back_at_most_66_percent_of_the_start() -> void:
 		assert_eq(battle.stacks[unit_id].count, 8, "66% of 12")
 
 
-func test_the_card_cycle_does_not_wait_for_a_half_whose_stack_had_its_turn() -> void:
-	var battle := _battle([_pack(10, HERO), _made(&"men", 5, HERO)], [_made(&"foe", 5, ENEMY)],
-		{2: Vector2i(8, 6)})
-	_run_to(battle, 2)
-	assert_true(battle.get_cycle_waiting().has(2))
-	battle.deal_damage(battle.stacks[2], 1)
-	assert_false(battle.get_cycle_waiting().has(5), "it split during its own turn")
-
-
 # --- After the battle -----------------------------------------------------------------------
 
 func test_the_player_never_gains_creatures_from_a_split() -> void:

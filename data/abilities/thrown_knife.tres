@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://src/core/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"thrown_knife"
+display_name = "Thrown Knife"
+description = "Deal 12 piercing damage to an enemy, plus 4 per MAG."
+effect = &"damage"
+target = &"enemy"
+amount = 12
+damage_type = &"piercing"
+per_sp = 4
+uses_per_battle = 2
+mana_cost = 2

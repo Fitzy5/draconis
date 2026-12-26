@@ -131,7 +131,7 @@ func _snapshot() -> Dictionary:
 			stats.append(unit.get_stat(stat))
 		rows[id] = [unit.get_total_hp(), unit.anchor, stats, effects, unit.ability_uses.duplicate()]
 	return {
-		"active": _state.active_unit_id, "cycle": _state.cycle, "log": var_to_str(_state.event_log),
+		"active": _state.active_unit_id, "log": var_to_str(_state.event_log),
 		"rng": _state.rng.get_state(), "units": rows,
 		"deck": [_state.deck.draw_pile.duplicate(), _state.deck.hand.duplicate(),
 			_state.deck.discard_pile.duplicate(), _state.deck.mana],
@@ -206,6 +206,8 @@ func test_overworld_only_abilities_are_greyed_out_and_cannot_be_used_in_a_dungeo
 		var champion := await _turn_of(champion_id)
 		assert_true(bar.visible, "%s's ability bar is shown" % champion_id)
 		assert_eq(bar.get_shown_ids(), [ability_id] as Array[StringName])
+		_state.deck.mana = 5
+		bar.refresh()
 		var button := bar.get_ability_button(ability_id)
 		assert_true(button.disabled, "%s is greyed out" % ability_id)
 		assert_eq(button.modulate, AbilityBar.GREYED_MODULATE)
@@ -229,6 +231,8 @@ func test_overworld_only_abilities_are_greyed_out_and_cannot_be_used_in_a_dungeo
 func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 	await _open(Ids.ARENA_DUNGEON)
 	var knight := await _turn_of(&"knight")
+	_state.deck.mana = 5
+	_view.abilities.refresh()
 	var button := _view.abilities.get_ability_button(&"shield_wall")
 	assert_false(button.disabled, "Shield Wall is not greyed out")
 	knight.statuses.clear(knight) # the Defends that passed the turns
@@ -246,6 +250,8 @@ func test_an_ability_with_a_target_is_picked_like_a_card_in_a_dungeon_battle() -
 	var archer := _state.get_stacks_on_side(Ids.SIDE_HERO).filter(
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
 	archer.take_damage(50)
+	_state.deck.mana = 5
+	_view.abilities.refresh()
 	await _click(_view.abilities.get_ability_button(&"prayer"))
 	assert_eq(_view.abilities.selected, &"prayer", "Prayer waits for its target")
 	assert_true(_view.battle_input.picking)

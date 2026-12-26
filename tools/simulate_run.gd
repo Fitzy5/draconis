@@ -58,13 +58,7 @@ const MAX_DAYS := 90 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
 const PROBES_PER_BATTLE := 2
-## Spells for the heroes' slots, from best to worst. A hero pays no mana, but the spell comes back after as many cycles as
-## it costs.
-const SLOT_RANK: Array[StringName] = [&"war_song", &"healing_rain", &"shield_chant", &"terror", &"ruin", &"firestorm",
-	&"rain_of_arrows", &"chain_lightning", &"war_fury", &"battle_hymn", &"dread", &"stone_skin", &"greater_mend",
-	&"forced_march", &"fire_bolt", &"cripple", &"shatter", &"battle_cry", &"iron_hide", &"mend", &"sunder", &"weaken",
-	&"haste", &"slow", &"stall", &"embolden", &"spark", &"soothe", &"jinx", &"ambush_orders", &"rally", &"quick_draw"]
-## Level-up abilities from best to worst. Any of them goes before a card.
+## Level-up abilities from best to worst. The ones not listed come last.
 const PICK_RANK: Array[StringName] = [&"every_name_known", &"first_in_line", &"closed_ranks", &"even_step",
 	&"steady_voice", &"louder_drums", &"burning_field", &"open_storm", &"deeper_burn", &"dark_sky", &"first_spark",
 	&"long_shadow", &"higher_walls", &"one_banner", &"shared_bread", &"bad_dreams", &"last_word", &"heavy_air",
@@ -611,7 +605,7 @@ func _best_units(army: Army, in_dungeon: bool) -> Array[StackState]:
 
 func _unit_power(unit: StackState) -> float:
 	var raised := BaseStats.make_unit(unit, _game.commander, _content.rules)
-	return PowerRating.champion_power(raised, _game.collection.get_slotted(unit.type.id).size(), _content.rules)
+	return PowerRating.stack_power(raised, _content.rules)
 
 
 func _units_power(army: Army, in_dungeon: bool, allies: Array[StackState] = []) -> float:
@@ -651,7 +645,7 @@ func _wear_best_gear() -> void:
 			_game.commander.equip_gear(item.id, _content.rules)
 
 
-## Picks the level-up offers, then gives the deployed heroes the best spells of the pool.
+## Picks the level-up offers.
 func _pick_offers() -> void:
 	while not _game.commander.get_offer().is_empty():
 		var offer := _game.commander.get_offer().duplicate()
@@ -663,23 +657,7 @@ func _pick_offers() -> void:
 
 func _pick_place(offer_id: StringName) -> int:
 	var place := PICK_RANK.find(offer_id)
-	return place if place != -1 else PICK_RANK.size() + SLOT_RANK.find(offer_id)
-
-
-func _fill_slots() -> void:
-	var cards := _game.collection
-	for instance_id in cards.get_instance_ids():
-		cards.unslot_card(instance_id)
-	var ranked := cards.get_instance_ids()
-	ranked.sort_custom(func(a: int, b: int) -> bool:
-		var rank_a := SLOT_RANK.find(cards.get_card_id(a))
-		var rank_b := SLOT_RANK.find(cards.get_card_id(b))
-		return rank_a < rank_b if rank_a != rank_b else a < b)
-	var heroes := _best_units(_game.army, false).filter(func(unit: StackState) -> bool:
-		return unit.type.kind == Ids.UNIT_KIND_CHAMPION)
-	for slot in _content.rules.champion_card_slots:
-		for hero: StackState in heroes:
-			cards.slot_card(ranked.pop_front(), hero.type.id, _content.rules.champion_card_slots)
+	return place if place != -1 else PICK_RANK.size()
 
 
 # --- Battles ----------------------------------------------------------------------------------
@@ -689,7 +667,6 @@ func _battle(name: String, source_id: Variant, enemy_ids: Array[StringName]) -> 
 	if _over:
 		return false
 	var in_dungeon := _game.location == GameState.Location.DUNGEON
-	_fill_slots()
 	var deployment := _deploy(source_id, in_dungeon, enemy_ids)
 	if _probe:
 		_probe_battle(name, deployment, enemy_ids)
@@ -762,34 +739,13 @@ func _fight_out(battle: BattleState) -> bool:
 		if not card.is_empty():
 			if not battle.play_card(card["instance_id"], card["target_id"], card["target_tile"]).ok:
 				return false
-		elif not _play_hero_spell(battle):
+		else:
 			for action in BattleAI.choose_actions(battle, battle.active_unit_id):
 				if not battle.apply_action(action).ok:
 					return false
 		if battle.is_battle_over:
 			return true
 	return false
-
-
-## The active hero casts the best spell of its slots that is ready and does some good. BattleAI only plays the
-## commander's cards, so this uses its judgement of one card.
-func _play_hero_spell(battle: BattleState) -> bool:
-	var unit_id := battle.active_unit_id
-	if battle.get_champion_cards(unit_id).is_empty() or battle.check_use_left(BattleState.CARD_USE) != ActionResult.ERR_NONE:
-		return false
-	var hero := battle.stacks[unit_id]
-	var view := BattleAI.View.new(battle, hero)
-	var best: BattleAI.Use = null
-	var best_id := -1
-	for instance_id in battle.get_champion_cards(unit_id):
-		var card := battle.get_champion_card(instance_id)
-		if battle.is_champion_card_played(instance_id) or card.effect == Ids.EFFECT_DRAW:
-			continue
-		var use := BattleAI._best_use(view, card, hero.type.mag)
-		if use != null and (best == null or use.value > best.value):
-			best = use
-			best_id = instance_id
-	return best != null and battle.play_champion_card(unit_id, best_id, best.target_id, best.tile).ok
 
 
 ## The same battle at a few other strengths of the enemy, on copies and with dice of its own: the run is not touched.
@@ -816,7 +772,7 @@ func _probe_battle(name: String, deployment: Deployment, enemy_ids: Array[String
 
 
 ## A battle before its first turn, for measuring the power rating (measure_power.gd): both powers, what the commander
-## brings, and for every unit its strength by its stats alone (PowerRating.stat_power, with its count and slotted cards).
+## brings, and for every unit its strength by its stats alone (PowerRating.stat_power, with its count).
 func _describe_battle(battle: BattleState) -> Dictionary:
 	var fight := {"arena": battle.arena, "own": AutoCombat.player_power(battle), "enemy": AutoCombat.enemy_power(battle),
 		"level": battle.commander.level, "sp": battle.commander.get_spell_power(), "kn": battle.commander.get_knowledge(),
@@ -826,8 +782,7 @@ func _describe_battle(battle: BattleState) -> Dictionary:
 		for stack in battle.get_stacks_on_side(side):
 			var type := stack.type
 			units.append({"id": type.id, "kind": type.kind,
-				"stats": PowerRating.stat_power(type, battle.rules) * stack.get_total_hp() / type.hp \
-					* (1.0 + battle.rules.power_champion_slot_weight * battle.get_champion_cards(stack.unit_id).size())})
+				"stats": PowerRating.stat_power(type, battle.rules) * stack.get_total_hp() / type.hp})
 		fight["own_units" if side == Ids.SIDE_HERO else "enemy_units"] = units
 	return fight
 
