@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://src/core/unit_type_data.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/traits/pinning_shot.tres" id="9_special"]
+[ext_resource type="Resource" path="res://data/traits/high_arc.tres" id="10_far"]
+[ext_resource type="Script" path="res://src/core/trait_data.gd" id="11_trait"]
 
 [resource]
 script = ExtResource("1_unit")
@@ -21,6 +23,7 @@ size = 1
 damage_type = &"piercing"
 mag = 0
 special = ExtResource("9_special")
+passives = Array[ExtResource("11_trait")]([ExtResource("10_far")])
 resistances = Dictionary[StringName, int]({
 &"piercing": 5,
 &"slash": -40,

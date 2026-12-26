@@ -120,3 +120,51 @@ func test_traits_after_an_attack() -> void:
 	dealt = events.filter(func(e: Dictionary) -> bool: return e["type"] == BattleState.EVENT_ATTACKED)[0]["amount"]
 	hurt = events.filter(func(e: Dictionary) -> bool: return e["type"] == BattleState.EVENT_DAMAGED and e["unit_id"] == 5)
 	assert_eq(hurt[0]["amount"], roundi(dealt * 0.25), "Spreading Fire")
+
+
+func test_bowmen_shoot_twice_as_far_for_half_the_damage() -> void:
+	var battle := _battle([_stack(&"bowman", 20, HERO)], [_stack(&"goblin", 200, ENEMY)], {2: Vector2i(0, 5), 3: Vector2i(12, 5)})
+	var bowmen := battle.stacks[2]
+	var goblins := battle.stacks[3]
+	assert_eq(bowmen.get_reach(), 16)
+	var hits: Array[float] = []
+	for x: int in [8, 9]:
+		goblins.anchor = Vector2i(x, 5)
+		assert_eq(battle.get_distance(bowmen, goblins), x)
+		var sum := 0
+		for i in 60:
+			_run_to(battle, 2)
+			goblins.count = 200
+			var events := battle.apply_action(CombatAction.attack(2, 3)).events
+			sum += events.filter(func(e: Dictionary) -> bool: return e["type"] == BattleState.EVENT_ATTACKED)[0]["amount"]
+			bowmen.shots_left = 10
+		hits.append(sum / 60.0)
+	assert_almost_eq(hits[1] / hits[0], 0.5, 0.05)
+	bowmen.shots_left = 0
+	assert_eq(bowmen.get_reach(), 1, "no shots, no far shots")
+
+
+func test_a_battle_with_the_commander_alone_ends() -> void:
+	# It attacks, and its mana for healing runs out. The computer plays both sides.
+	for enemy: StringName in [&"goblin", &"hydra", &"storm_shaman", &"skeleton"]:
+		var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 3)
+		var config := BattleState.Setup.new()
+		config.commander = game.commander
+		config.enemies = [_stack(enemy, 1 if enemy == &"hydra" else 12, ENEMY)]
+		config.collection = game.collection
+		config.cards = _content.cards
+		config.rng = game.rng
+		config.rules = _content.rules
+		var battle := BattleState.new()
+		assert_true(battle.setup(config))
+		battle.start()
+		var turns := 0
+		while not battle.is_battle_over and turns < 300:
+			turns += 1
+			var card := BattleAI.choose_card(battle)
+			if not card.is_empty():
+				battle.play_card(card["instance_id"], card["target_id"], card["target_tile"])
+				continue
+			for action in BattleAI.choose_actions(battle, battle.active_unit_id):
+				battle.apply_action(action)
+		assert_true(battle.is_battle_over, "%s: over after %d steps" % [enemy, turns])

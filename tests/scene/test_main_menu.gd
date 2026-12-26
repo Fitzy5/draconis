@@ -120,8 +120,8 @@ func test_new_game_opens_overworld_with_the_starter_army_and_cards() -> void:
 		assert_eq(game.army.champions[i].top_hp, game.army.champions[i].type.hp, "full HP")
 	for stack in game.army.stacks:
 		assert_eq(stack.count, rules.starter_army[stack.type.id], "%s count from the rules" % stack.type.id)
-	assert_eq(game.collection.size(), 20, "20 starter cards")
-	assert_eq(game.collection.get_equipped_ids().size(), 20, "all in the pool")
+	assert_eq(game.collection.size(), 10, "10 starter cards")
+	assert_eq(game.collection.get_equipped_ids().size(), 10, "all in the pool")
 	var owned: Array[StringName] = []
 	for instance_id in game.collection.get_instance_ids():
 		owned.append(game.collection.get_card_id(instance_id))
@@ -143,7 +143,7 @@ func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	_button(SceneRouter.current, "NewGameButton").pressed.emit()
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
-	assert_eq(GameManager.game.collection.size(), 20)
+	assert_eq(GameManager.game.collection.size(), 10)
 	assert_eq(GameManager.game.army.champions.size(), 1)
 
 
@@ -342,12 +342,12 @@ func test_cards_screen_lists_the_collection() -> void:
 		var data := GameManager.get_content().cards.get_by_id(entry["card_id"]) as CardData
 		assert_eq(entry["name"], data.display_name)
 		assert_eq(entry["cost"], data.cost)
-	assert_eq(total, 20)
+	assert_eq(total, 10)
 	assert_eq(hud.cards_screen.rows.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_label.text, "20 ability cards. You draw 5 each turn in battle.")
-	var jinx := hud.cards_screen.rows.get_node("Row_jinx")
-	assert_eq((jinx.find_child("Count", true, false) as Label).text, "5×")
-	assert_eq((jinx.find_child("Name", true, false) as Label).text, "Jinx")
+	assert_eq(hud.cards_screen.summary_label.text, "10 ability cards. You draw 5 each turn in battle.")
+	var spark := hud.cards_screen.rows.get_node("Row_spark")
+	assert_eq((spark.find_child("Count", true, false) as Label).text, "5×")
+	assert_eq((spark.find_child("Name", true, false) as Label).text, "Spark")
 	game.collection.add_card(&"battle_cry")
 	hud.cards_screen.refresh()
 	var battle_cry := hud.cards_screen.rows.get_node("Row_battle_cry")
@@ -362,18 +362,18 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 	await _settle()
 	var collection := GameManager.game.collection
 	collection.add_card(&"soothe")
-	var first_jinx := -1
+	var first_spark := -1
 	for instance_id in collection.get_instance_ids():
-		if collection.get_card_id(instance_id) == &"jinx":
-			first_jinx = instance_id
+		if collection.get_card_id(instance_id) == &"spark":
+			first_spark = instance_id
 			break
-	assert_true(collection.unequip(first_jinx))
+	assert_true(collection.unequip(first_spark))
 	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_label.text, "20 ability cards. You draw 5 each turn in battle.")
+	assert_eq(view.hud.cards_screen.summary_label.text, "10 ability cards. You draw 5 each turn in battle.")
 	var soothe := view.hud.cards_screen.rows.get_node("Row_soothe")
 	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6×")
-	var jinx := view.hud.cards_screen.rows.get_node("Row_jinx")
-	assert_eq((jinx.find_child("Drawn", true, false) as Label).text, "1 not drawn")
+	var spark := view.hud.cards_screen.rows.get_node("Row_spark")
+	assert_eq((spark.find_child("Drawn", true, false) as Label).text, "1 not drawn")
 
 
 func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:

@@ -6,7 +6,7 @@
 script = ExtResource("1_gear")
 id = &"red_thread"
 display_name = "Red Thread"
-slot = &"charm"
+icon = &"star"
 tier = 3
 perks = Dictionary[StringName, int]({
 &"mana_per_kill": 1

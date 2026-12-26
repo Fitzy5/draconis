@@ -43,7 +43,7 @@ faction_allies = Dictionary[StringName, Dictionary]({
 }
 })
 battle_gold_fraction = 0.06
-starter_card_count = 20
+starter_card_count = 10
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
 &"card": 45,
@@ -83,11 +83,10 @@ first_tough_passive = &"war_band"
 hero_gear_chance = 0.14
 hero_gear_dungeon_tier = 2
 hero_gear_boss_tier = 3
-starter_cards = Array[StringName]([&"embolden", &"embolden", &"embolden", &"embolden", &"embolden", &"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe", &"jinx", &"jinx", &"jinx", &"jinx", &"jinx"])
+starter_cards = Array[StringName]([&"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe"])
 save_slot_count = 3
 power_scale = 10.0
 power_atk_weight = 0.05
-power_commander_offense = 7.2
 power_min_through = 0.1
 power_ini_divisor = 10.0
 power_ranged_factor = 1.4
@@ -150,9 +149,7 @@ commander_start_knowledge = 2
 commander_hp_per_level = 20
 commander_cards_per_turn = 1
 commander_start_hand_size = 5
-mana_base = 8
-mana_start = 2
-mana_per_turn = 4
+mana_per_battle = 10
 mana_per_knowledge = 2
 element_share = 0.25
 cone_share = 0.5
@@ -163,6 +160,7 @@ concentrated_resist_ignored = 0.25
 ai_battle_turns = 4
 unit_battles_per_level = 4.0
 unit_max_level = 10
+equipment_slots = 3
 army_gear_levels = Array[int]([1, 5, 10])
 trait_offer_size = 3
 trait_weights_first = Dictionary[StringName, float]({

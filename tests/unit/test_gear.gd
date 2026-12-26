@@ -47,20 +47,22 @@ func test_equip_swap_and_remove_change_stats_exactly():
 	assert_eq(_stats(commander), [250, 10, 9, 3, 2])
 	assert_false(commander.equip_gear(&"old_tome", _rules), "already worn")
 	assert_false(commander.equip_gear(&"fire_orb", _rules), "not owned")
-	for item_id: StringName in [&"red_aegis", &"crown_of_stars", &"banner_of_haste"]:
-		assert_true(commander.equip_gear(item_id, _rules))
+	assert_true(commander.equip_gear(&"red_aegis", _rules))
+	assert_true(commander.equip_gear(&"banner_of_haste", _rules))
+	assert_false(commander.equip_gear(&"crown_of_stars", _rules), "no slot is free")
+	assert_true(commander.equip_gear(&"crown_of_stars", _rules, &"old_tome"), "in the place of the tome")
 	assert_eq(_stats(commander), [350, 25, 9, 6, 2], "the tome's bonus is gone, the banner is not the commander's")
 	assert_eq(commander.gear.get_bag().map(func(item: GearData) -> StringName: return item.id), [&"old_tome"])
 	assert_eq(commander.current_hp, 250, "HP gear raises only the maximum")
 	# Taking HP gear off: a full bar comes down to the new maximum, a low one stays.
 	commander.current_hp = 350
-	assert_true(commander.unequip_gear(Ids.GEAR_ARMOR, _rules))
+	assert_true(commander.unequip_gear(&"red_aegis", _rules))
 	assert_eq(commander.current_hp, 250)
 	commander.equip_gear(&"red_aegis", _rules)
 	commander.current_hp = 1
-	for slot in Ids.GEAR_SLOTS:
-		assert_true(commander.unequip_gear(slot, _rules))
-		assert_false(commander.unequip_gear(slot, _rules), "already empty")
+	for item: GearData in commander.gear.equipped.duplicate():
+		assert_true(commander.unequip_gear(item.id, _rules))
+		assert_false(commander.unequip_gear(item.id, _rules), "not worn any more")
 	assert_eq(commander.current_hp, 1)
 	assert_eq(_stats(commander), [250, 10, 9, 2, 2], "nothing left behind")
 
@@ -124,3 +126,7 @@ func test_worn_gear_and_its_hp_survive_save_and_load():
 	assert_eq(_stats(loaded.state.commander), _stats(game.commander))
 	assert_eq(loaded.state.commander.gear.equipped, game.commander.gear.equipped)
 	assert_eq(loaded.state.commander.gear.get_bag(), game.commander.gear.get_bag())
+	# From when each item had its own kind of slot.
+	var old := SaveSystem.to_dict(game)
+	old["commander"]["gear"]["equipped"] = {"armor": "red_aegis", "relic": "fire_orb", "banner": "banner_of_iron"}
+	assert_eq(SaveSystem.from_dict(old, _content).state.commander.gear.equipped, game.commander.gear.equipped)

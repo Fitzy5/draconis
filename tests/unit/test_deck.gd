@@ -81,7 +81,7 @@ func _first_affordable(deck: Deck) -> int:
 
 func test_card_rules_come_from_data():
 	assert_eq(_rules.commander_start_hand_size, 5, "5 cards a turn")
-	assert_eq([_rules.mana_base, _rules.mana_per_turn], [8, 4], "at most 8 before Knowledge, 4 more a turn")
+	assert_eq(_rules.mana_per_battle, 10, "for a whole battle, before Knowledge")
 
 
 func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
@@ -93,7 +93,7 @@ func test_starter_cards_load_cleanly_and_cover_every_starter_effect():
 		var card: CardData = _content.cards.get_by_id(card_id)
 		numbers[card_id] = [card.effect, card.target, card.amount]
 	assert_eq(numbers, {
-		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 40], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -15],
+		&"battle_cry": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY, 15], &"sunder": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ENEMY, -15],
 		&"mend": [Ids.EFFECT_HEAL, Ids.TARGET_ALLY, 15], &"fire_bolt": [Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY, 10],
 		&"rally": [Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALL_ALLIES, 1], &"quick_draw": [Ids.EFFECT_DRAW, Ids.TARGET_NONE, 2],
 	})

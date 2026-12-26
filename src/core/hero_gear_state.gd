@@ -34,34 +34,24 @@ func get_worn(hero_id: StringName) -> Array[HeroGearData]:
 	return owned.filter(func(item: HeroGearData) -> bool: return wearers.get(item.id, &"") == hero_id)
 
 
-## The item a hero wears in a slot, or null.
-func get_equipped(hero_id: StringName, slot: StringName) -> HeroGearData:
-	for item in get_worn(hero_id):
-		if item.slot == slot:
-			return item
-	return null
-
-
 ## Owned items nobody wears, in the order they were found.
 func get_bag() -> Array[HeroGearData]:
 	return owned.filter(func(item: HeroGearData) -> bool: return not wearers.has(item.id))
 
 
-## A hero puts on an item from the bag; what it wore in that slot goes back there. False (nothing changes) for an item
-## that is not in the bag or not for its class.
-func equip(item_id: StringName, hero: UnitTypeData) -> bool:
+## A hero puts on an item from the bag in one of its `slots`. False (nothing changes) for an item that is not in the bag or
+## not for its class, and without a free slot.
+func equip(item_id: StringName, hero: UnitTypeData, slots: int) -> bool:
 	var item := find_item(item_id)
-	if item == null or wearers.has(item_id) or not item.fits(hero):
+	if item == null or wearers.has(item_id) or not item.fits(hero) or get_worn(hero.id).size() >= slots:
 		return false
-	unequip(hero.id, item.slot)
 	wearers[item_id] = hero.id
 	return true
 
 
-## False when the slot is empty.
-func unequip(hero_id: StringName, slot: StringName) -> bool:
-	var worn := get_equipped(hero_id, slot)
-	return worn != null and wearers.erase(worn.id)
+## Takes an item off whoever wears it, into the bag. False when nobody does.
+func unequip(item_id: StringName) -> bool:
+	return wearers.erase(item_id)
 
 
 ## A hero's stat block with its equipment: `type` raised by its rank already, `original` its definition. The same block when

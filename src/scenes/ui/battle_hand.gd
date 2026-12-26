@@ -1,7 +1,7 @@
 class_name BattleHand
 extends Control
-## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7). The card under
-## the mouse, or the one being aimed, lifts and grows to show its text. ManaPanel shows the mana.
+## The commander's hand in a battle (M11-T4): a slim fan of cards showing picture, cost and name (M20-T4, M27-T7)
+## in the color of their kind (CardKind). The card under the mouse, or the one being aimed, lifts and grows to show its text. ManaPanel shows the mana.
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
@@ -11,7 +11,7 @@ extends Control
 ## It only calls BattleState's queries and play_card().
 
 const CARD_SIZE := Vector2(144, 116)
-const TEXT_LEFT := 12.0 ## Beside the gold strip.
+const TEXT_LEFT := 12.0 ## Beside the colored strip.
 const PADDING := 4.0
 const LIFTED_HEIGHT := 260.0 ## A lifted card grows upwards at least to this, and more to fit a long text.
 const FAN_WIDTH := 680.0 ## More cards overlap to stay within this: the room between the unit panel and the Auto button.
@@ -324,6 +324,11 @@ func _make_card(instance_id: int) -> Button:
 	button.disabled = not reason.is_empty()
 	button.tooltip_text = card.description if reason.is_empty() else "%s\n(%s)" % [card.description, reason]
 	button.theme_type_variation = &"ChosenButton" if instance_id == selected else &"HandCard"
+	var kind := CardKind.of(card)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		button.add_theme_stylebox_override(state, CardKind.frame(kind, instance_id == selected))
+	if not reason.is_empty():
+		button.self_modulate = GREYED_MODULATE
 	# The greying is on the content, so the deal animation can fade the whole button.
 	var rows := VBoxContainer.new()
 	rows.name = "Rows"
@@ -348,6 +353,9 @@ func _make_card(instance_id: int) -> Button:
 	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cost.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	badge.add_child(cost)
+	var kind_icon := CardKind.icon(kind)
+	picture.add_child(kind_icon)
+	kind_icon.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
 	if card.is_trait():
 		var star := TraitStar.create(card.rarity)
 		picture.add_child(star)

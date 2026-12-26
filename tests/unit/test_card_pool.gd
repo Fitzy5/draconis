@@ -9,9 +9,9 @@ const ALL_ENEMIES := Ids.TARGET_ALL_ENEMIES
 
 # id -> [tier, cost, effect, target, X, turns, stat or damage type, per SP]
 const POOL := {
-	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 40, 0, Ids.STAT_ATK, 0],
+	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 2, Ids.STAT_ATK, 0],
 	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 0, Ids.STAT_RESIST, 0],
-	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -40, 0, Ids.STAT_ATK, 0],
+	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 2, Ids.STAT_ATK, 0],
 	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 0, Ids.STAT_RESIST, 0],
 	&"haste": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ALLY, 4, 0, &"", 0],
 	&"slow": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ENEMY, -4, 0, &"", 0],
@@ -37,12 +37,12 @@ const POOL := {
 	&"shield_chant": [3, 5, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 25, 0, Ids.STAT_RESIST, 0],
 	&"terror": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -50, 0, Ids.STAT_ATK, 0],
 	&"ruin": [3, 3, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -20, 0, Ids.STAT_RESIST, 0],
+	&"embolden": [2, 4, Ids.EFFECT_MODIFY_STAT, ALLY, 25, 2, Ids.STAT_ATK, 0],
+	&"jinx": [2, 4, Ids.EFFECT_MODIFY_STAT, ENEMY, -25, 2, Ids.STAT_ATK, 0],
 }
 const BASIC := {
-	&"embolden": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 25, 0, Ids.STAT_ATK, 0],
 	&"spark": [1, 1, Ids.EFFECT_DAMAGE, ENEMY, 6, 0, Ids.DAMAGE_FIRE, 3],
 	&"soothe": [1, 1, Ids.EFFECT_HEAL, ALLY, 10, 0, &"", 4],
-	&"jinx": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -25, 0, Ids.STAT_ATK, 0],
 }
 const OVERWORLD_ONLY: Array[StringName] = [&"battle_cry", &"rally"]
 
@@ -57,9 +57,9 @@ func _card(id: StringName) -> CardData:
 	return _content.cards.get_by_id(id) as CardData
 
 
-func test_the_cards_are_exactly_the_28_and_the_4_basic_ones():
+func test_the_cards_are_exactly_the_30_and_the_2_basic_ones():
 	assert_eq(" | ".join(_content.cards.errors), "", "data/cards should load cleanly")
-	assert_eq(POOL.size(), 28)
+	assert_eq(POOL.size(), 30)
 	var expected: Array = POOL.keys() + BASIC.keys()
 	expected.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	assert_eq(Array(_content.cards.get_ids()), expected)
@@ -99,8 +99,8 @@ func test_only_battle_cry_and_rally_are_overworld_only():
 
 func test_a_new_game_has_5_of_each_basic_spell_and_finds_only_the_others():
 	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 1)
-	assert_eq(game.collection.size(), 20)
-	assert_eq(game.collection.get_equipped_ids().size(), 20, "all in the pool, none with a hero")
+	assert_eq(game.collection.size(), 10)
+	assert_eq(game.collection.get_equipped_ids().size(), 10, "all in the pool, none with a hero")
 	for id: StringName in BASIC:
 		assert_eq(game.collection.count_of(id), 5, String(id))
 	var found := _content.obtainable_cards().map(func(card: CardData) -> StringName: return card.id)

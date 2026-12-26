@@ -63,6 +63,7 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 	for id: StringName in [&"first_in_line", &"sharp_edges", &"steady_voice"]:
 		game.commander.skills.learn(_skill(id))
 	game.army.find_stack(SWORDS).traits.assign([_content.unit_traits.get_by_id(&"mass")])
+	game.collection.add_card(&"battle_cry")
 	for with_mass: bool in [false, true]:
 		game.army.find_stack(SWORDS).xp = 4.0 if with_mass else 0.0
 		var seen: Array[StringName] = []
@@ -70,7 +71,7 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 			seen.append_array(HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills,
 				_rng(seed_value), _content.rules, game.army, game.collection))
 		assert_eq(seen.has(&"wide_swings"), with_mass, "it needs a unit that knows mass")
-		assert_true(seen.has(&"louder_drums"), "Embolden gets stronger")
+		assert_true(seen.has(&"louder_drums"), "Battle Cry gets stronger")
 		assert_false(seen.has(&"shared_bread"), "Soothe costs 1 already")
 
 
@@ -108,15 +109,15 @@ func test_trees_open_and_strengthen_their_cards() -> void:
 	# 4 Light skills = +20%, 2 Dark ones = +10%, 1 Arcane one = +5%; Steady Voice and Long Shadow add 10%.
 	# Card -> [amount, per SP, turns (0 = the whole battle), cost]
 	var expected := {
-		&"battle_cry": [62, 0, 0, 1], &"iron_hide": [20, 0, 0, 1], &"war_song": [124, 0, 0, 3],
+		&"battle_cry": [23, 0, 2, 1], &"iron_hide": [20, 0, 0, 1], &"war_song": [124, 0, 0, 3],
 		&"mend": [18, 6, 0, 1], &"greater_mend": [48, 18, 0, 2], &"healing_rain": [24, 10, 0, 3],
-		&"weaken": [-48, 0, 0, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
+		&"weaken": [-18, 0, 2, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
 	for id: StringName in expected:
 		var card := skills.improve_card(_card(id), rules)
 		assert_eq([card.amount, card.per_sp, card.duration_turns, card.cost], expected[id], String(id))
 		assert_eq(card.validate(), PackedStringArray(), String(id))
-	assert_eq(_card(&"battle_cry").amount, 40, "the definition itself is untouched")
+	assert_eq(_card(&"battle_cry").amount, 15, "the definition itself is untouched")
 
 
 ## A battle of 20 Swordsmen (unit 2) and the commander, who learned these, against stacks of 200 Goblins (from unit 3).

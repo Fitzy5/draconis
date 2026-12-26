@@ -143,9 +143,9 @@ func test_new_commander_has_the_starting_numbers():
 	assert_eq(commander.get_max_hp(_rules), 250)
 
 
-func test_max_mana_is_8_plus_half_of_knowledge_rounded_down():
+func test_mana_is_10_plus_half_of_knowledge_rounded_down():
 	var commander := _commander()
-	for pair: Array in [[0, 8], [1, 8], [2, 9], [3, 9], [5, 10], [8, 12]]:
+	for pair: Array in [[0, 10], [1, 10], [2, 11], [3, 11], [5, 12], [8, 14]]:
 		commander.knowledge = pair[0]
 		assert_eq(commander.get_max_mana(_rules), pair[1], "KN %d" % pair[0])
 
@@ -697,7 +697,7 @@ func _with_cards(config: BattleState.Setup) -> BattleState.Setup:
 
 func test_cards_need_the_commanders_own_turn():
 	var battle := _started(_with_cards(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins())))
-	assert_eq(battle.deck.size(), 20, "the deck comes from the equipped cards")
+	assert_eq(battle.deck.size(), 10, "the deck comes from the equipped cards")
 	_run_to(battle, 2)
 	assert_eq(battle.check_card_turn(), ActionResult.ERR_NOT_ACTIVE_UNIT)
 	_run_to(battle, 1)
@@ -918,7 +918,7 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
 	assert_eq([rules.hero_places_start, rules.hero_places_max, rules.hero_places_dungeon_max], [1, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
-		rules.mana_base, rules.mana_per_knowledge], [2, 2, 20, 8, 2])
+		rules.mana_per_battle, rules.mana_per_knowledge], [2, 2, 20, 10, 2])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns", "max_dungeon_unit_size",
 			"mana_per_knowledge", "starter_commander"]:
