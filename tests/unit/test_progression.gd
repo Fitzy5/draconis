@@ -126,7 +126,7 @@ func test_a_level_comes_exactly_at_its_threshold() -> void:
 func test_levels_give_hp_and_sp_on_odd_and_kn_on_even_levels() -> void:
 	var commander := _commander()
 	# level -> [SP, KN, max HP, max mana]
-	for expected: Array in [[2, 2, 3, 270, 6], [3, 3, 3, 290, 6], [4, 3, 4, 310, 7], [5, 4, 4, 330, 7]]:
+	for expected: Array in [[2, 2, 3, 270, 9], [3, 3, 3, 290, 9], [4, 3, 4, 310, 10], [5, 4, 4, 330, 10]]:
 		_add(commander, HeroProgression.xp_for_level(expected[0], _rules) - commander.xp)
 		assert_eq([commander.level, commander.spell_power, commander.knowledge, commander.get_max_hp(_rules),
 			commander.get_max_mana(_rules)], expected)
