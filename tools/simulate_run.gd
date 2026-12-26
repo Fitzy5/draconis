@@ -177,8 +177,10 @@ func _play_run(seed_value: int, route: String, places: String) -> void:
 	_run["power"] = roundi(_own_power())
 	_run["gold_left"] = _world.get_resource(Ids.RESOURCE_GOLD)
 	_run["army"] = {}
+	_run["unit_levels"] = {}
 	for stack in _game.army.stacks:
 		_run["army"][stack.type.id] = stack.count
+		_run["unit_levels"][stack.type.id] = stack.get_level(_content.rules)
 	_run["town"] = _game.settlement.levels.duplicate()
 	_run["cleared"] = _places.filter(func(place: StringName) -> bool: return _game.progress.is_dungeon_cleared(place))
 	_run["friends"] = _game.progress.factions.size()
