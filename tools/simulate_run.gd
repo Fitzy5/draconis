@@ -29,8 +29,8 @@ extends SceneTree
 ##     a trip is left (--trips), buys the creatures and upgrades that add the most power for its gold, and walks back. A
 ##     trip it still has is used before the last stretch;
 ##   - on the road it buys an upgrade when that is about as good as recruits (UPGRADE_WORTH), or when it will not go home;
-##   - deploys its strongest units and every friendly faction, wears its best gear, gives its heroes the best spells it
-##     owns (SLOT_RANK) and picks level-up offers by PICK_RANK.
+##   - deploys its strongest units and every friendly faction, wears its best gear, gives its heroes the best equipment they
+##     can wear, picks level-up offers by PICK_RANK and lets the game pick the traits of its soldiers.
 ## It does not choose targets better than BattleAI, or reload a save: one lost battle ends the run. A person should do a
 ## little better.
 
@@ -59,10 +59,12 @@ const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
 const PROBES_PER_BATTLE := 2
 ## Level-up abilities from best to worst. The ones not listed come last.
-const PICK_RANK: Array[StringName] = [&"every_name_known", &"first_in_line", &"closed_ranks", &"even_step",
-	&"steady_voice", &"louder_drums", &"burning_field", &"open_storm", &"deeper_burn", &"dark_sky", &"first_spark",
-	&"long_shadow", &"higher_walls", &"one_banner", &"shared_bread", &"bad_dreams", &"last_word", &"heavy_air",
-	&"stopped_clock"]
+const PICK_RANK: Array[StringName] = [&"first_in_line", &"closed_ranks", &"sharp_edges", &"even_step", &"tough_hides",
+	&"side_by_side", &"draconic_tempo", &"wide_swings", &"weak_spot", &"draconic_wall", &"draconic_edge", &"hit_back",
+	&"first_blood", &"heavy_hands", &"early_start", &"quick_feet", &"steady_voice", &"louder_drums", &"higher_walls",
+	&"one_banner", &"shared_bread", &"draconic_grace", &"warm_hands", &"first_spark", &"deeper_burn", &"burning_field",
+	&"dark_sky", &"open_storm", &"long_shadow", &"last_word", &"open_wounds", &"bad_dreams", &"draconic_dusk",
+	&"raised_shields", &"heavy_air", &"stopped_clock", &"long_stride"]
 
 var _content: Content
 var _game: GameState
@@ -643,6 +645,11 @@ func _wear_best_gear() -> void:
 		var worn := _game.commander.gear.get_equipped(item.slot)
 		if worn == null or worn.tier < item.tier:
 			_game.commander.equip_gear(item.id, _content.rules)
+	for hero in _game.army.champions:
+		for item in _game.commander.hero_gear.get_bag():
+			var worn := _game.commander.hero_gear.get_equipped(hero.type.id, item.slot)
+			if worn == null or worn.tier < item.tier:
+				_game.commander.equip_hero_gear(item.id, hero)
 
 
 ## Picks the level-up offers.
@@ -776,6 +783,7 @@ func _probe_battle(name: String, deployment: Deployment, enemy_ids: Array[String
 func _describe_battle(battle: BattleState) -> Dictionary:
 	var fight := {"arena": battle.arena, "own": AutoCombat.player_power(battle), "enemy": AutoCombat.enemy_power(battle),
 		"level": battle.commander.level, "sp": battle.commander.get_spell_power(), "kn": battle.commander.get_knowledge(),
+		"commander": PowerRating.commander_power(battle.commander, battle.rules),
 		"skills": battle.commander.skills.learned.size(), "tier": AutoCombat._average_card_tier(battle.deck)}
 	for side: StringName in Ids.SIDES:
 		var units: Array[Dictionary] = []

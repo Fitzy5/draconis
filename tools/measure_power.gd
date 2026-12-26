@@ -133,6 +133,9 @@ func _make_player(level: int) -> void:
 	for item: GearData in _content.gear.get_all():
 		if item.tier <= 1 + level / 4 and _dice.chance(0.5):
 			commander.gear.add_item(item)
+	for item: HeroGearData in _content.hero_gear.get_all():
+		if item.tier <= 1 + level / 4 and _dice.chance(0.4):
+			commander.hero_gear.add_item(item)
 	_wear_best_gear()
 	for passive: PassiveData in _content.passives.get_all():
 		for time in passive.max_times:

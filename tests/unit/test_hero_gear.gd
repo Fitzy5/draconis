@@ -171,3 +171,10 @@ func test_the_commander_never_attacks_and_never_strikes_back():
 	assert_true(battle.apply_action(CombatAction.attack(3, 1)).ok)
 	assert_lt(battle.stacks[1].get_total_hp(), hp, "but it can be hit")
 	assert_eq(battle.stacks[3].get_total_hp(), enemy_hp)
+	# Alone it plays its cards once more, and then the battle is lost instead of going on for ever.
+	battle.deal_damage(battle.stacks[2], 10000)
+	for i in 100:
+		if battle.is_battle_over:
+			break
+		battle.apply_action(CombatAction.defend(battle.active_unit_id))
+	assert_eq(battle.outcome, Ids.SIDE_ENEMY)
