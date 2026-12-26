@@ -113,9 +113,9 @@ static func slot_path(slot: int, dir: String = SAVE_DIR) -> String:
 	return "%s/slot_%d.json" % [dir, slot]
 
 
-## True when the state can be written now: there is a game and no battle is pending.
+## True when the state can be written now: there is a game, no battle is pending and the loot of the last one is chosen.
 static func can_save(state: GameState) -> bool:
-	return state != null and not state.is_battle_pending()
+	return state != null and not state.is_battle_pending() and state.pending_loot == null
 
 
 ## Plain dictionary of everything in the state (JSON-safe values only). A pending battle is not included.
@@ -313,7 +313,7 @@ static func save_to_slot(state: GameState, slot: int, dir: String = SAVE_DIR) ->
 		push_error("SaveSystem.save_to_slot: needs a game and a slot of at least 1 (got slot %d)" % slot)
 		return ERR_INVALID_PARAMETER
 	if not can_save(state):
-		push_error("SaveSystem.save_to_slot: cannot save while a battle is pending")
+		push_error("SaveSystem.save_to_slot: cannot save while a battle is pending or its loot is not chosen")
 		return ERR_BUSY
 	if state.overworld.map_id == &"":
 		push_error("SaveSystem.save_to_slot: the overworld has no map id")

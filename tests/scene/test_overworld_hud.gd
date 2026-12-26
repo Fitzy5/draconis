@@ -118,7 +118,7 @@ func test_menu_button_and_esc_open_and_close_the_menu() -> void:
 func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 	var expected: Dictionary[StringName, Array] = {
 		Ids.OBJECT_ENEMY_GROUP: ["", "Victory gives"],
-		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "dungeon"],
+		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "to explore on foot"],
 		Ids.OBJECT_LANDMARK: ["Millbrook", "The baker"],
 		Ids.OBJECT_TOWN: ["Lantern Company camp", "Recruit"],
 	}

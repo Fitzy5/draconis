@@ -1,6 +1,7 @@
 {
   "id": "broken_abbey",
   "display_name": "Broken Abbey",
+  "text": "The monks left when House Corvane took the roof for its lead. Its mages have moved in since, and they burn the library for warmth, one shelf each evening. Something on the last shelf does not burn.",
   "look": "ruin",
   "size": "small",
   "cell_size": 3.0,

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Test helper (M12-T2, M22-T7): after a victory the reward panel opens, then the level-up choice, then story moments; each
-## pauses the game until it is read or something is picked. This goes through them like a player would: Continue, and
+## pauses the game until it is read or something is picked. This goes through them like a player would: the gold, Continue, and
 ## the first choice offered for every offer waiting. Returns the number of picks.
 
 
@@ -19,9 +19,13 @@ static func pick_all() -> int:
 	return picked
 
 
-## Continue on the reward or story panel that is up, if any.
+## Take gold or Continue on the reward or story panel that is up, if any. Step in at the entrance of a place.
 static func close_story_panel() -> void:
-	if StoryMenu.reward_panel.visible:
+	if StoryMenu.encounter_panel.visible:
+		StoryMenu.encounter_panel.step_in_button.pressed.emit()
+	elif StoryMenu.reward_panel.visible and GameManager.game.pending_loot != null:
+		StoryMenu.reward_panel.choose(true)
+	elif StoryMenu.reward_panel.visible:
 		StoryMenu.reward_panel.continue_button.pressed.emit()
 	elif StoryMenu.story_panel.visible:
 		StoryMenu.story_panel.continue_button.pressed.emit()

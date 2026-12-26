@@ -109,9 +109,9 @@ func test_a_new_game_has_5_of_each_basic_spell_and_finds_only_the_others():
 	# Victory loot, over many battles.
 	for i in 100:
 		var loot := GameState.Loot.new()
-		EncounterRewards.give(1, game, _content, loot)
-		for id: StringName in loot.card_ids:
-			assert_true(POOL.has(id), "loot: %s" % id)
+		EncounterRewards.roll_offer(1, false, game, _content, loot)
+		if loot.offer_kind == Ids.REWARD_CARD:
+			assert_true(POOL.has(loot.offer_item.id), "loot: %s" % loot.offer_item.id)
 	# Treasure chests.
 	for id: String in ["dungeon_01", "dungeon_02"]:
 		var chest := DungeonData.load_file("res://data/dungeons/%s.json" % id).chest

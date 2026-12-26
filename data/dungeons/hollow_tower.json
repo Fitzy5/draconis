@@ -1,6 +1,7 @@
 {
   "id": "hollow_tower",
   "display_name": "The Hollow Tower",
+  "text": "A magister in red has bought a tower with no floor plan and too many stairs. Lights move in the top windows on clear nights. Hunters say that the lightning around here goes up.",
   "look": "tower",
   "size": "big",
   "cell_size": 3.0,

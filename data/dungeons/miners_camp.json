@@ -1,6 +1,7 @@
 {
   "id": "miners_camp",
   "display_name": "Miners' Camp",
+  "text": "The tents of the miners still stand, and goblins cook in their pots. They have found the powder store as well. They keep it dry, which is clever, and they smoke beside it, which is not.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,
@@ -24,8 +25,8 @@
   "chest": {"cell": [10, 11], "card": "shatter"},
   "shortcut": {"cell": [3, 10]},
   "encounters": [
-    {"id": "yard_goblins", "cell": [11, 4], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 64, "wolf": 18}, "radius": 1.6, "round": [[11, 1]]},
-    {"id": "powder_bears", "cell": [20, 4], "enemies": ["cave_bear", "goblin"], "army": {"cave_bear": 9, "goblin": 61}, "radius": 1.6, "round": [[20, 2]]}
+    {"id": "yard_goblins", "cell": [11, 4], "enemies": ["goblin", "wolf", "goblin"], "army": {"goblin": 72, "wolf": 20}, "radius": 1.6, "round": [[11, 1]]},
+    {"id": "powder_bears", "cell": [20, 4], "enemies": ["cave_bear", "goblin"], "army": {"cave_bear": 13, "goblin": 84}, "radius": 1.6, "round": [[20, 2]]}
   ],
   "rows": [
     "#######################",

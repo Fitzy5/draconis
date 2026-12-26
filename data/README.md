@@ -302,7 +302,7 @@ that added them:
 | M28-T1 | Stealth, the notice meter and first strikes (4j.1), by arena as map / dungeon: `stealth_army_size` (40 / 400), `notice_range` (5 units / 9 m), `notice_fill` (0.40 per unit walked / 0.35 per second), `notice_fall` (0.15 / 0.15), `sneak_notice_factor` (0.6 / 0.4), `strike_power_share` (0.08 / 0.08). For both: `stealth_hero_weight` (5), `notice_closeness_near` (1.5), `notice_closeness_far` (0.5), `notice_chase_at` (0.5), `strike_guard_share` (0.5: guards, bosses and the castle keep at least this share of their power). Map only: `sneak_stamina_factor` (1.5). Dungeon only: `sneak_speed_factor` (0.5), `strike_notice_fill` (0.12), `strike_reach` (2.5 m), `strike_interval` (0.7 s) |
 | M28-T5 | How dungeon groups look out and how the sword hits (4j.1): `watch_view_angle` (120 degrees), `watch_walk_speed` (1.5 m/s), `watch_chase_speed` (4 m/s), `watch_turn_speed` (240 degrees/s), `watch_look_seconds` (4: a group without a round then looks another way), `watch_lose_seconds` (3: unseen this long, the player is lost), `strike_angle` (100 degrees), `strike_stagger` (1.0 s: a hit keeps the group on the spot; longer than `strike_interval`) |
 | older | `starter_cards`, `starter_card_count`, `save_slot_count` |
-| M22-T2 | Rewards by tier (4d.5): `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `passive`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `tough_reward_tier` (3: a passive on top), `first_tough_passive` (`war_band`). Only the commander's items are found. Cards are rolled by `offer_rarity_weights` |
+| M22-T2 | The find of a won fight by tier (4d.5), taken or left for gold: `reward_kind_weights` (reward tier -> weight of `card`, `gear`, `xp`), `reward_gear_tier_weights` (reward tier -> weight of each equipment tier), `reward_xp_share` (0.5: extra XP as a share of the fight's), `reward_dungeon_tier` (2), `reward_boss_tier` (3: equipment of enemy commanders and chests). Cards are rolled by `offer_rarity_weights` |
 
 ## Hero equipment: `HeroGearData` (`data/hero_gear/*.tres`)
 
@@ -319,8 +319,7 @@ What the heroes of the army wear, `equipment_slots` (3) each. Any item fits any 
 | `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `InventoryScreen.PERK_TEXTS` | each above 0 |
 | `class_power_discount` | int | the powers of its class cost this much less mana | 0 or more |
 
-In the rules: `hero_gear_chance` (0.14, any won fight), `hero_gear_boss_tier` (3: bosses and chests, which always give one),
-`hero_gear_dungeon_tier` (2: other fights in a dungeon).
+It is found after fights (`reward_kind_weights`) and in every chest.
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
@@ -414,7 +413,7 @@ What a creature stack picks at its level-ups. All names and numbers are [PLACEHO
 
 ## Encounters: `EncounterData` (`data/encounters/*.tres`)
 
-The 15 encounters of ROADMAP 4d.4. All names, texts and numbers are [PLACEHOLDER].
+The 15 encounters of ROADMAP 4d.4, and `the_mill`. Each is harder than the groups around it (test_encounters.gd). All names, texts and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
@@ -666,12 +665,13 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 |---|---|---|---|
 | `id` | String | dungeon id | same as the file name |
 | `display_name` | String | shown in the dungeon HUD and "Left ..." on the overworld | not empty |
+| `text` | String | the story shown at the entrance, before the player steps in | every place on the map has one |
 | `cell_size` | number | metres per map cell | above 0 |
 | `wall_height` | number | metres | above 0 |
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |
 | `rooms` | list of `{"name", "rect": [x, y, width, height]}` | named areas (HUD shows the one the player is in; later tasks place encounters in them) | at least one; inside the border walls; each has floor; no overlaps |
 | `rows` | list of strings | the map: row y, column x = cell (x, y); +x east, +y south | all the same length, at least 3x3 |
-| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. Optional `round` `[[x, y], ...]`: the cells the group walks to in turn, from its own cell and back to it; without it the group stands and looks another way every few seconds (M28-T5). The sword reaches 2.5 m past the figures, which stand at most 0.6 * `radius` from the middle, so keep `radius` at 2 or less, or the battle starts before a strike can land. A win gives one spell, rolled like a found card | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start; each leg of a round runs along a row or column over free floor, as clear of the start; a boss has no round |
+| `encounters` | list of `{"id", "cell": [x, y], "enemies": [enemy ids], "radius"}`, plus optional `army` `{unit id: count}` (optional) | enemies standing in the dungeon: `enemies` lists the figures shown, `army` is the real size of the group (without it, one creature per figure). Walking within `radius` metres of the cell centre plays the transition and opens a battle (arena `dungeon`, 10x8 grid) with those enemies; a won encounter is gone until the party leaves the dungeon [PLACEHOLDER]. Optional `round` `[[x, y], ...]`: the cells the group walks to in turn, from its own cell and back to it; without it the group stands and looks another way every few seconds (M28-T5). The sword reaches 2.5 m past the figures, which stand at most 0.6 * `radius` from the middle, so keep `radius` at 2 or less, or the battle starts before a strike can land. A win offers a find of `reward_dungeon_tier`, or gold | ids unique and not empty; cell is floor, not the start or an exit; at least one id from `units/`; radius above 0 and below 1.5 cells; the zone must stay 1 m clear of the start; each leg of a round runs along a row or column over free floor, as clear of the start; a boss has no round |
 
 The puzzle (M28-T4, ROADMAP 4j.4). All optional, but switches, doors and a shortcut need a chest:
 
@@ -694,9 +694,9 @@ The 10 small places (ROADMAP 4j.4) are `millbrook_cellar`, `bandit_camp`, `oakwa
 `drowned_chapel`, `miners_camp`, `watchtower`, `red_outpost` and `broken_abbey`. A place whose look
 belongs to another region than it stands in gets a line in `PlaceSound.REGION_OF`, for its music and battle arena.
 
-The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it gives that spell once and
+The last fight of a dungeon may add `"boss": {"card": card id}` (M17-T1): beating it offers that ability, or gold, once and
 clears the dungeon for good. At most one encounter has it; the card is rare (ROADMAP 4c.5.1).
-In a place with a chest it is `"boss": true`: a fight like the others (a rolled spell), with the boss's music.
+In a place with a chest it is `"boss": true`: a fight like the others, with the boss's music.
 The five big places (M28-T8) are `dungeon_01` (Old Crypt, `war_song`), `hollow_tower` (`chain_lightning`), `sunken_town`
 (`ruin`), `dungeon_02` (Ember Mine, `healing_rain`) and `burnt_town` (`firestorm`). A save from before the crypt and the mine
 had a chest, with their boss beaten, finds them empty. Music and battle arena follow the `look`

@@ -1,6 +1,7 @@
 {
   "id": "wolf_cave",
   "display_name": "Wolf Cave",
+  "text": "Shepherds have counted fewer sheep every week and followed the tracks to this cave. They did not follow them inside. The wolves are not alone in there, and whatever shares the den is bigger.",
   "look": "cave",
   "size": "small",
   "cell_size": 3.0,
@@ -24,7 +25,7 @@
   "shortcut": {"cell": [6, 8]},
   "encounters": [
     {"id": "high_wolves", "cell": [10, 2], "enemies": ["wolf", "wolf", "wolf"], "army": {"wolf": 47}, "radius": 1.6, "round": [[16, 2]]},
-    {"id": "den_bears", "cell": [15, 8], "enemies": ["cave_bear", "wolf"], "army": {"cave_bear": 8, "wolf": 28}, "radius": 1.6, "round": [[18, 8]]}
+    {"id": "den_bears", "cell": [15, 8], "enemies": ["cave_bear", "wolf"], "army": {"cave_bear": 9, "wolf": 32}, "radius": 1.6, "round": [[18, 8]]}
   ],
   "rows": [
     "#####################",

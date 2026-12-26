@@ -1,6 +1,7 @@
 {
   "id": "watchtower",
   "display_name": "Old Watchtower",
+  "text": "The garrison of this tower stopped getting its pay, so it stopped guarding the road and began to charge for it. Mages have joined the deserters since. They have seen you, and they are arguing about your price.",
   "look": "tower",
   "size": "small",
   "cell_size": 3.0,
@@ -23,8 +24,8 @@
   "chest": {"cell": [8, 8], "card": "rally"},
   "shortcut": {"cell": [8, 11]},
   "encounters": [
-    {"id": "bow_floor_deserters", "cell": [7, 2], "enemies": ["bowman", "swordsman", "bowman"], "army": {"swordsman": 29, "bowman": 25}, "radius": 1.6, "round": [[13, 2]]},
-    {"id": "armory_mages", "cell": [14, 7], "enemies": ["battle_mage", "swordsman"], "army": {"battle_mage": 17, "swordsman": 31}, "radius": 1.6}
+    {"id": "bow_floor_deserters", "cell": [7, 2], "enemies": ["bowman", "swordsman", "bowman"], "army": {"swordsman": 34, "bowman": 30}, "radius": 1.6, "round": [[13, 2]]},
+    {"id": "armory_mages", "cell": [14, 7], "enemies": ["battle_mage", "swordsman"], "army": {"battle_mage": 27, "swordsman": 50}, "radius": 1.6}
   ],
   "rows": [
     "#################",
