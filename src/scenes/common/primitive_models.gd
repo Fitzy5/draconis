@@ -9,7 +9,6 @@ const NATURE := "res://art/models/nature/"
 const CASTLE := "res://art/models/castle/"
 
 const CHAMPION_SCALE := 1.15
-const PATCH_SHINE := 0.3 ## How much the ground of a place on the map shines by itself, like the road (ground.gdshader).
 ## Palette colors of the Nature Kit's materials in a place on the map, by a part of their name. The first that fits.
 const NATURE_COLORS: Dictionary[String, StringName] = {
 	"leafsFall": &"straw", "leaf": &"leaf_fields", "grass": &"grass_tuft", "Bark": &"bark", "wood": &"wood",
@@ -108,24 +107,26 @@ static func paint_nature(body: Node3D) -> void:
 			var material_name := part.mesh.surface_get_material(surface).resource_name
 			for pattern in NATURE_COLORS:
 				if material_name.contains(pattern):
-					part.set_surface_override_material(surface, matte(Palette.color(NATURE_COLORS[pattern])))
+					var color := Palette.color(NATURE_COLORS[pattern])
+					part.set_surface_override_material(surface, PlaceMaterials.nature(part.mesh.surface_get_material(surface), color, color, color))
 					break
 
 
 ## A flat oval of ground, `size` wide and deep, just above the map's own. It is as easy to see in the shadow as the road.
-static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
+static func ground_patch(color_name: StringName, size: Vector2) -> MeshInstance3D:
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.47
 	disc.bottom_radius = 0.5
 	disc.height = 0.05
-	disc.radial_segments = 14
+	disc.radial_segments = 24
 	disc.rings = 0
-	var patch := _part(disc, color, Vector3.ZERO)
+	var material := YardMaterial.new()
+	material.color_name = color_name
+	material.radius = disc.top_radius
+	disc.material = material
+	var patch := MeshInstance3D.new()
 	patch.name = "Ground"
-	var material := disc.material as StandardMaterial3D
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = PATCH_SHINE
+	patch.mesh = disc
 	patch.scale = Vector3(size.x, 1.0, size.y)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return patch
@@ -151,15 +152,15 @@ static func keep() -> Node3D:
 	var height := 0.0
 	for piece: String in ["tower-square-base", "tower-square-mid-windows", "tower-square-top-roof-high"]:
 		_kit(model, CASTLE + piece + ".glb", Vector3(0.0, height, 0.0), 0.62)
-		height += 0.62 # both lower pieces are one unit tall
+		height += 0.9 # both lower pieces are 1.45 units tall
 	for x: float in [-0.55, 0.55]:
 		for z: float in [-0.55, 0.55]:
 			_kit(model, CASTLE + "tower-hexagon-base.glb", Vector3(x, 0.0, z), 0.42)
-			_kit(model, CASTLE + "tower-hexagon-roof.glb", Vector3(x, 0.55, z), 0.42)
+			_kit(model, CASTLE + "tower-hexagon-roof.glb", Vector3(x, 0.79, z), 0.42)
 	for side: float in [-1.0, 1.0]:
 		_kit(model, CASTLE + "wall.glb", Vector3(side * 0.55, 0.0, 0.0), 0.34)
 		_kit(model, CASTLE + "wall.glb", Vector3(0.0, 0.0, side * 0.55), 0.34, PI * 0.5)
-	var banner := _kit(model, CASTLE + "flag.glb", Vector3(0.0, 1.95, 0.0), 0.6)
+	var banner := _kit(model, CASTLE + "flag.glb", Vector3(0.0, 3.2, 0.0), 0.6)
 	banner.name = "Banner"
 	return model
 

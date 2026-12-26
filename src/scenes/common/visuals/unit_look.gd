@@ -27,16 +27,20 @@ const CLIPS: Array[StringName] = [
 @export_range(-180.0, 180.0) var turn_degrees: float = 0.0 ## Turns a model that does not face +z.
 @export var tint: Color = Color.WHITE ## Multiplied with the model's own colours.
 @export_file var texture: String = "" ## Replaces the model's texture on its painted parts (worn_*.png: only light and dark).
+@export var build: BodyBuild ## Slims and lengthens a pack's character (`data/visuals/builds/`). Empty: as it was drawn.
+@export var stretch := Vector3.ONE ## Of the whole model, for animals and built beasts, which have no build: x is the width.
 @export var held: Dictionary[StringName, String] = {} ## Bone name -> scene attached to it (weapon, shield, staff).
 @export var held_scale: Vector3 = Vector3.ONE ## Bigger and thicker than in the pack, or the filter eats a blade.
 @export_file var mount: String = "" ## Scene the unit rides (the commander's horse).
 @export var mount_scale: float = 1.0
+@export var mount_stretch := Vector3.ONE ## As `stretch`.
 @export var mount_clips: Dictionary[StringName, StringName] = {} ## CLIP_ id -> animation name of the mount.
 @export var seat: Vector3 = Vector3.ZERO ## Where the rider's feet go, in the unit's space.
 @export var gold_trim: bool = false ## Gold belt and shoulder pieces: the champion of a stack unit.
 
 ## Colors from the Palette, by the name of a mesh or material of the model, its mount or what it holds. "*" stands for any
-## letters ("Knight_Arm*") and the first line that fits counts. A part that no line names keeps the model's own color.
+## letters ("Knight_Arm*") and the first line that fits counts. A part that no line names, or that is
+## given the color &"", keeps the model's own.
 @export_group("Colors")
 @export var paint: Dictionary[StringName, StringName] = {}
 @export var glow: Dictionary[StringName, StringName] = {} ## Parts drawn in their full color whatever the light: a blade, eyes.
@@ -77,7 +81,7 @@ func validate() -> PackedStringArray:
 	if strikes < 1:
 		problems.append("strikes must be at least 1 (got %d)" % strikes)
 	for color_name: StringName in paint.values() + glow.values() + [glow_point_color]:
-		if not Palette.shared().get(color_name) is Color:
+		if color_name != &"" and not Palette.shared().get(color_name) is Color:
 			problems.append("the palette has no color '%s'" % color_name)
 	for clip: StringName in clips:
 		if not CLIPS.has(clip):

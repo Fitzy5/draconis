@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Makes the ground and wall textures of the battlefields and dungeons in art/textures/ (M27-T8). Needs Pillow.
+"""Makes the ground and wall textures of the battlefields and dungeons in art/textures/ (M27-T8). Needs Pillow and numpy.
 
-- ground_<place>.png: 32x32, one battle tile, two or three close colors in large patches. Edges meet on all sides.
-- wall_blocks.png, wall_rock.png: 32x32, pale gray, multiplied with the color of walls and rocks.
+- ground_<place>.png: 128x128, one battle tile: close colors in soft patches, with fine blades, grains, joints and cracks
+  one or two pixels wide. Edges meet on all sides.
+- wall_blocks.png, wall_rock.png, wall_leaves.png, wall_bark.png: 128x128, pale gray, multiplied with the color of walls,
+  rocks and trees.
 - dungeon_<crypt|mine|tower>.png: the color sheet of the KayKit dungeon pieces (8x4 swatches) in the palette's colors.
 
 Colors are read from data/visuals/palette.tres. A picture that exists is kept, since it may be painted by hand; --force makes it
@@ -10,17 +12,18 @@ again, for example after changing a color.
 
 Usage: python3 tools/make_ground_textures.py [--force] [name ...]      for example: --force ground_old_crypt wall_blocks
 """
-import random
 import re
 import sys
+import zlib
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "art" / "textures"
 SHEET = ROOT / "art" / "models" / "dungeon" / "dungeon_texture.png"
-SIZE = 32
+SIZE = 128
 PALETTE = {
     name: tuple(float(part) for part in value.split(",")[:3])
     for name, value in re.findall(r"^(\w+) = Color\(([^)]*)\)", (ROOT / "data/visuals/palette.tres").read_text(), re.M)
@@ -70,77 +73,138 @@ def to_bytes(color):
     return tuple(round(c * 255) for c in color)
 
 
-def blotches(rng, cells):
-    """Smooth noise from 0 to 1 that repeats after SIZE pixels."""
-    grid = [[rng.random() for _ in range(cells)] for _ in range(cells)]
-
-    def at(x, y):
-        gx, gy = x * cells / SIZE, y * cells / SIZE
-        ix, iy = int(gx), int(gy)
-        fx, fy = (t * t * (3 - 2 * t) for t in (gx - ix, gy - iy))
-        a, b = (grid[(iy + j) % cells][ix % cells] * (1 - fx) + grid[(iy + j) % cells][(ix + 1) % cells] * fx for j in (0, 1))
-        return a * (1 - fy) + b * fy
-
-    return at
+def noise(rng, cells):
+    """Smooth noise from 0 to 1 that repeats after SIZE pixels, in `cells` waves."""
+    grid = rng.random((cells, cells))
+    at = np.arange(SIZE) * cells / SIZE
+    low = at.astype(int)
+    part = at - low
+    part = part * part * (3 - 2 * part)
+    high = (low + 1) % cells
+    across = grid[:, low] * (1 - part) + grid[:, high] * part
+    return across[low] * (1 - part[:, None]) + across[high] * part[:, None]
 
 
-def stones(rng, columns, rows, joint):
-    """Rows of stones, every other one shifted by half: a pixel's stone as a number from 0 to 1, or None in a joint."""
-    tones = [[rng.random() for _ in range(columns)] for _ in range(rows)]
+def rough(rng, cells, layers=4):
+    """Noise with ever finer noise on top, 0 to 1 with its middle at 0.5."""
+    total = sum(noise(rng, cells * 2 ** i) * 0.5 ** i for i in range(layers))
+    return (total - total.min()) / (total.max() - total.min())
+
+
+def cells(rng, count, jitter=0.8):
+    """Uneven stones on a grid of count x count, over the edges too: [a number per stone, how near its joint a pixel is]."""
+    step = SIZE / count
+    middles = (np.stack(np.meshgrid(np.arange(count), np.arange(count), indexing="ij"), -1) + 0.5
+               + (rng.random((count, count, 2)) - 0.5) * jitter) * step
+    tones = rng.random((count, count))
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    first = np.full((SIZE, SIZE), 1e9)
+    second = first.copy()
+    tone = np.zeros((SIZE, SIZE))
+    for (row, column), value in np.ndenumerate(tones):
+        away = [np.abs(axis - middle) for axis, middle in ((y, middles[row, column, 0]), (x, middles[row, column, 1]))]
+        far = np.hypot(*(np.minimum(d, SIZE - d) for d in away))
+        nearest = far < first
+        second = np.where(nearest, first, np.minimum(second, far))
+        tone = np.where(nearest, value, tone)
+        first = np.where(nearest, far, first)
+    return tone, second - first
+
+
+def bricks(rng, columns, rows, joint):
+    """Rows of cut stones, every other one shifted by half: [a number per stone, light at its top edge and shadow at its
+    bottom edge from 1 to -1, whether a pixel is a joint]."""
     wide, high = SIZE // columns, SIZE // rows
-
-    def at(x, y):
-        row = y // high
-        x = (x + (wide // 2 if row % 2 else 0)) % SIZE
-        if x % wide < joint or y % high < joint:
-            return None
-        return tones[row][x // wide]
-
-    return at
+    y, x = np.mgrid[0:SIZE, 0:SIZE]
+    row = y // high
+    x = (x + row % 2 * (wide // 2)) % SIZE
+    tone = rng.random((rows, columns))[row, x // wide]
+    left, up = x % wide, y % high
+    edge = ((up < joint + 2) | (left < joint + 2)) * 1.0 - ((up >= high - 2) | (left >= wide - 2)) * 1.0
+    return tone, edge, (left < joint) | (up < joint)
 
 
-def draw(paint):
-    image = Image.new("RGB", (SIZE, SIZE))
-    image.putdata([to_bytes(paint(x, y)) for y in range(SIZE) for x in range(SIZE)])
-    return image
+def blades(rng, light, count, longest):
+    """Draws short upright strokes, light at the tip and dark at the root, into an array of shades."""
+    for _ in range(count):
+        x, y, tall = rng.integers(SIZE), rng.integers(SIZE), rng.integers(3, longest + 1)
+        lean = rng.integers(-1, 2)
+        strength = rng.uniform(0.5, 1.0)
+        for i in range(tall):
+            light[(y - i) % SIZE, (x + (lean if i > tall // 2 else 0)) % SIZE] = strength * (i / (tall - 1) * 1.6 - 0.6)
+
+
+def specks(rng, light, count, amount):
+    """Small stones: a light pixel or two with a dark one below."""
+    for _ in range(count):
+        x, y, wide = rng.integers(SIZE), rng.integers(SIZE), rng.integers(1, 4)
+        for i in range(wide):
+            light[y, (x + i) % SIZE] = amount
+            light[(y + 1) % SIZE, (x + i) % SIZE] = -amount
+
+
+def picture(colors, light, steps=0.035):
+    """Colors (0 to 1) times 1 + light, cut into even steps, so that it stays pixel art."""
+    light = np.round(light / steps) * steps
+    return Image.fromarray((np.clip(colors * (1 + light[..., None]), 0, 1) * 255).round().astype(np.uint8), "RGB")
 
 
 def ground(name):
     kind, base_name, patch_name, amount = GROUNDS[name]
-    rng = random.Random(name)
-    base = PALETTE[base_name]
-    pale = mix(base, PALETTE[patch_name], amount)
-    dark = shade(base, 0.86)
-    noise = blotches(rng, 5)
-    if kind == "slabs" or kind == "cobbles":
-        stone = stones(rng, 2, 2, 2) if kind == "slabs" else stones(rng, 4, 4, 1)
-
-        def paint(x, y):
-            tone = stone(x, y)
-            return shade(base, 0.72) if tone is None else mix(base, pale, round(tone * 2) / 2)
-    elif kind == "planks":
-        plank = stones(rng, 1, 4, 0)
-
-        def paint(x, y):
-            return shade(base, 0.66) if y % 8 == 0 else mix(base, pale, round(plank(x, y) * 2) / 2)
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    base = np.array(PALETTE[base_name])
+    pale = np.array(mix(PALETTE[base_name], PALETTE[patch_name], amount))
+    patches = rough(rng, 4)
+    grain = rng.random((SIZE, SIZE)) - 0.5
+    light = (rough(rng, 6) - 0.5) * 0.16 + grain * 0.07
+    share = np.clip((patches - 0.45) * 4 + grain * 0.6, 0, 1)
+    if kind in ("slabs", "cobbles", "planks"):
+        if kind == "slabs":
+            tone, edge, joint = bricks(rng, 2, 2, 2)
+        elif kind == "planks":
+            tone, edge, joint = bricks(rng, 1, 8, 1)
+            light += (np.repeat(rng.random((SIZE, 1)), SIZE, 1) - 0.5) * 0.12 + (noise(rng, 32).T - 0.5) * 0.04
+        else:
+            tone, near = cells(rng, 9)
+            edge, joint = np.clip(1 - near / 5, 0, 1) * -1.0, near < 1.6
+        share = np.clip(tone + (patches - 0.5) * 0.5, 0, 1)
+        cracks = np.abs(rough(rng, 3) - 0.5) < 0.008
+        light += (tone - 0.5) * 0.14 + edge * 0.07
+        light = np.where(cracks, light - 0.14, light)
+        light = np.where(joint, -0.3 + grain * 0.08, light)
     elif kind == "cracks":
-        def paint(x, y):
-            value = noise(x, y)
-            return shade(base, 0.78) if abs(value - 0.5) < 0.035 else pale if value > 0.6 else base
+        tone, near = cells(rng, 4, 1.0)
+        light += (tone - 0.5) * 0.08
+        light = np.where(near < 1.3, -0.24, np.where(near < 2.6, light + 0.07, light))
+        specks(rng, light, 70, 0.14)
     else:
-        def paint(x, y):
-            value = noise(x, y)
-            return pale if value > 0.6 else dark if value < 0.32 else base
-    return draw(paint)
+        drawn = np.full((SIZE, SIZE), np.nan)
+        if patch_name in ("grass_tuft", "dirt", "water") and name != "cave":
+            blades(rng, drawn, 620, 6)
+        specks(rng, drawn, 40, 0.7)
+        light = np.where(np.isnan(drawn), light, light + np.nan_to_num(drawn) * 0.17)
+    return picture(base + (pale - base) * np.round(share * 3)[..., None] / 3, light)
 
 
 def wall(name):
-    rng = random.Random(name)
+    rng = np.random.default_rng(zlib.crc32(name.encode()))
+    grain = rng.random((SIZE, SIZE)) - 0.5
     if name == "blocks":
-        stone = stones(rng, 2, 4, 1)
-        return draw(lambda x, y: (0.6,) * 3 if stone(x, y) is None else (0.84 + 0.08 * round(stone(x, y) * 2),) * 3)
-    noise = blotches(rng, 6)
-    return draw(lambda x, y: (0.72 + 0.14 * min(int(noise(x, y) * 3.2), 2),) * 3)
+        tone, edge, joint = bricks(rng, 2, 4, 2)
+        light = 0.86 + (tone - 0.5) * 0.16 + edge * 0.08 + (rough(rng, 8) - 0.5) * 0.16 + grain * 0.05
+        light = np.where(np.abs(rough(rng, 4) - 0.5) < 0.007, light - 0.16, light)
+        light = np.where(joint, 0.52 + grain * 0.06, light)
+    elif name == "leaves":
+        tone, near = cells(rng, 26, 1.0)
+        light = 0.72 + (tone - 0.5) * 0.5 + grain * 0.1
+        light = np.where(near < 0.9, 0.42, light)
+    elif name == "bark":
+        light = 0.8 + (rough(rng, 24).T * 0.6 + np.repeat(rng.random((1, SIZE)), SIZE, 0) * 0.4 - 0.5) * 0.4 + grain * 0.08
+    else:
+        ridges = 1 - np.abs(rough(rng, 4, 5) - 0.5) * 2
+        light = 0.6 + ridges * 0.3 + (rough(rng, 8) - 0.5) * 0.24 + grain * 0.06
+        light = np.where(ridges > 0.985, 0.56, light)
+    return picture(np.ones((SIZE, SIZE, 3)), light - 1)
 
 
 def sheet(name):
@@ -162,7 +226,7 @@ def sheet(name):
 
 
 pictures = {f"ground_{name}": (ground, name) for name in GROUNDS}
-pictures |= {f"wall_{name}": (wall, name) for name in ("blocks", "rock")}
+pictures |= {f"wall_{name}": (wall, name) for name in ("blocks", "rock", "leaves", "bark")}
 pictures |= {f"dungeon_{name}": (sheet, name) for name in SHEETS}
 OUT.mkdir(exist_ok=True)
 force = "--force" in sys.argv

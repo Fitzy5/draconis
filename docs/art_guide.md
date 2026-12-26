@@ -13,6 +13,7 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 | Sound, music | same name as the old file in `audio/` | today |
 | Ground texture | `art/textures/ground_<place>.png` | today; battlefields and dungeon floors |
 | Walls and rocks of battlefields and dungeons | `art/textures/wall_blocks.png`, `wall_rock.png` | today |
+| Leaves and bark of trees | `art/textures/wall_leaves.png`, `wall_bark.png` | today |
 | Colors of the dungeon pieces | `art/textures/dungeon_crypt.png`, `dungeon_mine.png`, `dungeon_tower.png` | today |
 | Card picture | `art/cards/<card id>.png` | today: add the file, there are none yet |
 | Sign of a card without a picture | `art/cards/signs/<kind>.png` | today |
@@ -30,12 +31,13 @@ settings Godot keeps beside it (`<file>.import`) stay as they were. Commit both 
 
 ## The style in short
 
-1. **Shapes before detail.** The filter turns the picture into pixels of 3x3 and drags them down. In a battle a unit is only
-   about 33 of those pixels tall. Use few, large parts with a strong outline. Anything thinner than 1/10 of a unit is lost.
-2. **Dark ground, pale or glowing things that matter.** Give every unit one pale or glowing part: eyes, a blade, a staff.
-3. **Do not paint in darkness.** The filter darkens for you. A color darker than `stone_dark` becomes black on screen.
-4. **Blue is the player, red is the enemy.** Do not use the colors `player` and `enemy` for anything else.
-5. **Look at it both ways.** Press L in the game to switch the filter off and on. It must work with both.
+1. **Slim and tall.** People, animals, houses and trees are narrow and much longer than in the packs, with small heads and long legs.
+2. **Clear and fine.** The picture is sharp, in very fine pixels (one of them is 1/720 of the screen's height), without smear. In a
+   battle a unit is about 45 of those pixels tall, so a strong outline still counts, but details of 2 pixels are seen.
+3. **Dark ground, pale or glowing things that matter.** Give every unit one pale or glowing part: eyes, a blade, a staff.
+4. **Do not paint in darkness.** The filter darkens and mutes the colors for you. A color darker than `stone_dark` becomes black on screen.
+5. **Blue is the player, red is the enemy.** Do not use the colors `player` and `enemy` for anything else.
+6. **Look at it both ways.** Press L in the game to switch the filter off and on. It must work with both.
 
 ## Colors
 
@@ -103,21 +105,30 @@ Then open `data/visuals/units/<unit id>.tres` in Godot and set:
 | `gold_trim` | off |
 | `held` | empty, since the weapon is in the model |
 | `clip_sources` | empty, since the clips are in the model |
+| `build` | empty, or the game stretches your figure like those of the packs |
+| `stretch` | 1, 1, 1 |
 | `clips` | the use on the left, the name of your Action on the right: `attack` = `Attack` |
 | `walk_metres_per_second` | how far the feet carry it in one second of the walk clip |
 | `strike_at` | when the blow lands: 0.4 = at 40% of the attack clip |
 
 To recolor a unit that uses one of the packs' models, change `paint` in its look file: the name of a part on the left, a palette
 color on the right. `glow` is the same for the one part that shines, such as `sword_1handed`; `glow_points` adds glowing balls to a
-bone (the head of a staff, a wolf's eyes). At battle distance a unit is only about 15 big pixels tall, so its head or hat and its
-glowing part are what tells it apart: a blade must be thick (`held_scale`) and an orb as large as a fist.
+bone (the head of a staff, a wolf's eyes). An empty color in `paint`
+keeps that part as the pack painted it. `held_scale` makes a weapon longer or thinner.
+
+**Slim figures from the packs.** The packs' people are short with big heads. `data/visuals/builds/<name>.tres` (`human`, `goblin`,
+`wolf`, `dragon`) says how much wider, longer and deeper the game makes the part around each bone; joints, clips and weapons follow,
+and the feet stay on the ground. Change a number there and every unit with that `build` changes. Longer legs need a higher
+`walk_metres_per_second` in the look.
 
 ### Props
 
 Export over the old file, for example `art/models/nature/tree_oak.glb`. Which pieces there are: `nature`, `buildings`, `castle`,
 `dungeon`, `props`, `weapons`. Make it as large as the old one, since the map uses the size as it is (battlefields scale it to fit).
 On trees and rocks the game colors the materials by name: call them `leaf`, `bark` or `stone` and each region gives its own color.
-Any other name keeps your color. Pieces that are `.gltf` files can be replaced only with a `.gltf` of the same name: choose
+Any other name keeps your color.
+The houses and castles of the packs were made slim and tall by `tools/make_tall_buildings.py`, and the four trees come from
+`tools/make_trees.py`; running it again writes over trees of your own. Pieces that are `.gltf` files can be replaced only with a `.gltf` of the same name: choose
 "glTF Separate" and keep the `.bin` and picture beside it.
 
 ## Pictures (Aseprite)
@@ -126,17 +137,17 @@ Draw at the small size and let the export enlarge it. File > Export, with the Re
 
 | Art | Draw at | Resize | File is | See-through |
 |---|---|---|---|---|
-| Ground texture | 32x32, edges meet on all sides | 100% | 32x32, covers one tile | no |
+| Ground texture | 128x128, edges meet on all sides | 100% | 128x128, covers one battle tile | no |
 | Card picture | 64x40 | 100% | 64x40, shown at 1x in lists, 2x in battle, 3x at a level-up | no |
 | Portrait | 32x32 | 800% | 256x256 (a test checks this) | no |
 | Icon | 16x16, 1 pixel free around it | 100% | 16x16 | yes |
 | Menu frames | 24x24 each, in one row | 200% | 48x48 each | yes |
 
-- **Ground texture:** two or three close colors in patches of 3 pixels or more. Places: `green_fields`, `old_forest`, `river_marsh`,
+- **Ground texture:** close colors in soft patches, with blades, grains and cracks 1 or 2 pixels wide. Places: `green_fields`, `old_forest`, `river_marsh`,
   `ash_mountains`, `red_lands`, `old_crypt`, `ember_mine`, `red_castle`. `old_crypt` and `ember_mine` are also the floors you walk on in
-  the crypt and mine looks; `cave`, `tower`, `town_street`, `camp`, `ruin` and `burnt_town` are floors only. Keep the colors of one picture close in brightness, or the filter turns the field into streaks. If your picture is much
+  the crypt and mine looks; `cave`, `tower`, `town_street`, `camp`, `ruin` and `burnt_town` are floors only. Keep the colors of one picture close in brightness, so that units stand out from it. If your picture is much
   lighter or darker than the old one, change `ground_shade` and `field_light` (and `worn_shade` where it is the `worn_ground`) in `src/scenes/combat/arena_<place>.tscn`.
-- **Walls and rocks:** 32x32 in pale gray, edges meet; the game multiplies them with the color of the wall or rock.
+- **Walls, rocks, leaves and bark:** 128x128 in pale gray, edges meet; the game multiplies them with the color of the wall or rock.
 - **Colors of the dungeon pieces:** the models take each part's color from one of 8x4 fields of this sheet, so keep the fields where they are.
 - **Portrait:** head and shoulders, seen from the front, on a plain dark ground. It is shown as small as 32 pixels.
 - **Card picture:** the top left corner is covered by the mana cost in battle (12x12 of your pixels). A card without a picture

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the gray textures of the KayKit people (M27-T4). Needs Pillow.
+"""Makes the faded textures of the KayKit people (M27-T4). Needs Pillow.
 
-The packs paint every character from a sheet of 8x4 colored swatches. This writes the same sheet without its colors, as
-art/models/characters/worn_<name>.png: light and dark stay apart, so belts, hair and faces still show, and the palette
-color a look file gives each part (`paint` in data/visuals/units) is multiplied with it.
+The packs paint every character from a sheet of 8x4 colored swatches. This writes the same sheet with half of its
+color, as art/models/characters/worn_<name>.png: belts, straps, trims and hair stay apart, and the palette color a look file
+gives each part (`paint` in data/visuals/units) is multiplied with it.
 
 Usage: python3 tools/make_worn_textures.py
 """
@@ -21,11 +21,13 @@ SOURCES = {
     "skeleton": "Skeleton_Warrior_skeleton_texture.png",
 }
 SIZE = (128, 64)
-DARKEST = 0.6  # black in the pack; darker than this the filter makes one black patch of it
+DARKEST = 0.3  # black in the pack
+COLOR = 0.55  # how much of the pack's own color is left
 
 
 for name, source in SOURCES.items():
-    gray = Image.open(FOLDER / source).convert("L").resize(SIZE, Image.Resampling.BOX)
-    worn = gray.point([round(255 * (DARKEST + (1.0 - DARKEST) * v / 255)) for v in range(256)])
-    worn.convert("RGB").save(FOLDER / f"worn_{name}.png")
+    sheet = Image.open(FOLDER / source).convert("RGB").resize(SIZE, Image.Resampling.BOX)
+    faded = Image.blend(sheet.convert("L").convert("RGB"), sheet, COLOR)
+    worn = faded.point([round(255 * (DARKEST + (1.0 - DARKEST) * v / 255)) for v in range(256)] * 3)
+    worn.save(FOLDER / f"worn_{name}.png")
     print(f"worn_{name}.png")

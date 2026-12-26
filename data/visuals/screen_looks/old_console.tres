@@ -6,7 +6,7 @@
 script = ExtResource("1_look")
 id = &"old_console"
 display_name = "Old console"
-order = 3
+order = 4
 pixel_size = 7.0
 smear = 8.0
 darkness = 45.0

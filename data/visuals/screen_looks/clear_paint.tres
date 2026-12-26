@@ -7,7 +7,7 @@
 script = ExtResource("1_look")
 id = &"clear_paint"
 display_name = "Clear paint"
-order = 0
+order = 1
 pixel_size = 1.0
 smear = 15.0
 darkness = 0.0

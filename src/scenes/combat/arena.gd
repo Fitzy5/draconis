@@ -70,11 +70,6 @@ const SCATTER_REACH := 22.0 ## Scenery is scattered this far from the grid.
 const EDGE_GAP := 0.9 ## Clear ground between the grid and the scenery.
 const BLOCK_HEIGHT := 1.4 ## The tallest obstacle.
 const NATURE := "res://art/models/nature/"
-## Shapes built here instead of loaded from a file.
-const TUFT := "tuft"
-const REED := "reed"
-const FLOWER := "flower"
-const PEBBLE := "pebble"
 
 @export_group("Ground")
 @export var ground := "green_fields" ## Its picture: art/textures/ground_<this>.png.
@@ -347,7 +342,7 @@ func _add_obstacles(tile: float, blocked: Array[Vector2i]) -> void:
 		_put(model, centre, size, _rng.range_float(-0.4, 0.4))
 		for i in 4: # rubble at its foot, so that it does not stand there like a game piece
 			var aside := Vector2.from_angle(TAU * i / 4.0 + _rng.range_float(-0.5, 0.5)) * tile * _rng.range_float(0.34, 0.46)
-			_put(PEBBLE, centre + aside, _rng.range_float(1.0, 2.6), _rng.range_float(0.0, TAU))
+			_put(PlantShapes.PEBBLE, centre + aside, _rng.range_float(1.0, 2.6), _rng.range_float(0.0, TAU))
 	_add_mesh("Blocked", HexMesh.tiles(centres, tile), _flat(Color(Palette.shared().blocked, MARK_ALPHA))).position.y = MARK_Y
 
 
@@ -435,7 +430,7 @@ func _scatter(model: String, spec: Array, all_sides: bool) -> void:
 ## Things grow in groups with clearings between them, and only reeds stand in water.
 func _suits(model: String, point: Vector2) -> bool:
 	var height := height_at(point)
-	if model == REED:
+	if model == PlantShapes.REED:
 		return liquid == Liquid.NONE or (height < 0.0 and height > LIQUID_BED * 0.8)
 	return height > LIQUID_Y * 0.3 and _patches.get_noise_2dv(point * 1.3 + Vector2(300.0, 0.0)) > _rng.range_float(-0.35, 0.15)
 
@@ -510,7 +505,8 @@ func _parts(model: String) -> Array:
 			parts.append([part.mesh, local])
 		source.free()
 	else:
-		parts.append([_shape(model), Transform3D.IDENTITY])
+		parts.append([PlantShapes.make(model, Palette.color(tuft_color), Palette.color(flower_color), Palette.color(stone_color)),
+			Transform3D.IDENTITY])
 	_parts_cache[model] = parts
 	return parts
 
@@ -527,40 +523,11 @@ func _bounds(model: String) -> AABB:
 
 ## A short name is a Nature Kit model, or a shape; anything with a slash is a path under art/models/.
 func _path(model: String) -> String:
-	if model in [TUFT, REED, FLOWER, PEBBLE]:
+	if model in PlantShapes.ALL:
 		return model
 	if model.contains("/"):
 		return "res://art/models/" + model
 	return NATURE + model + ".glb"
-
-
-func _shape(shape: String) -> Mesh:
-	var mesh := CylinderMesh.new()
-	mesh.radial_segments = 6
-	mesh.rings = 0
-	var color := Palette.color(tuft_color)
-	match shape:
-		TUFT:
-			mesh.top_radius = 0.0
-			mesh.bottom_radius = 0.09
-			mesh.height = 0.18
-		REED:
-			mesh.top_radius = 0.015
-			mesh.bottom_radius = 0.06
-			mesh.height = 0.45
-			color = color.darkened(0.25)
-		FLOWER:
-			mesh.top_radius = 0.06
-			mesh.bottom_radius = 0.02
-			mesh.height = 0.08
-			color = Palette.color(flower_color)
-		PEBBLE:
-			mesh.top_radius = 0.05
-			mesh.bottom_radius = 0.11
-			mesh.height = 0.09
-			color = Palette.color(stone_color)
-	mesh.material = PrimitiveModels.matte(color)
-	return mesh
 
 
 ## One MultiMesh per mesh, so hundreds of tufts and trees stay cheap to draw.
@@ -583,7 +550,7 @@ func _add_batches() -> void:
 
 ## A copy of the mesh in this place's colors: Nature Kit materials are told apart by name, KayKit pieces by folder.
 func _recoloured(source: Mesh, model: String) -> Mesh:
-	if source is PrimitiveMesh:
+	if model in PlantShapes.ALL:
 		return source
 	var mesh := source.duplicate() as Mesh
 	for surface in mesh.get_surface_count():
@@ -591,17 +558,11 @@ func _recoloured(source: Mesh, model: String) -> Mesh:
 			var walled := model in [wall_model, wall_broken_model, post_model]
 			mesh.surface_set_material(surface, PlaceMaterials.dungeon_piece(dungeon_sheet, PlaceMaterials.BLOCKS if walled else ""))
 			continue
-		var material := mesh.surface_get_material(surface).duplicate() as BaseMaterial3D
-		var part_name := material.resource_name.to_lower()
+		var material := PlaceMaterials.nature(mesh.surface_get_material(surface), Palette.color(leaf_color), Palette.color(bark_color),
+			Palette.color(stone_color))
 		if model.begins_with("buildings/"):
+			material = mesh.surface_get_material(surface).duplicate()
 			material.albedo_color *= Palette.color(building_tint)
-		elif part_name.contains("leaf"):
-			material.albedo_color = Palette.color(leaf_color)
-		elif part_name.contains("bark") or part_name.contains("wood"):
-			material.albedo_color = Palette.color(bark_color)
-		elif part_name.contains("stone") or part_name.contains("rock"):
-			material.albedo_color = Palette.color(stone_color)
-			PlaceMaterials.add_rough(material, PlaceMaterials.ROCK)
 		mesh.surface_set_material(surface, material)
 	return mesh
 

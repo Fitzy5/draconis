@@ -301,7 +301,7 @@ func _castle_beacon() -> MeshInstance3D:
 	beacon.name = "Beacon"
 	beacon.mesh = mesh
 	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beacon.position = Vector3(0.0, 1.6 + BEACON_HEIGHT * 0.5, -1.05) # over the castle inside the walls
+	beacon.position = Vector3(0.0, 4.5 + BEACON_HEIGHT * 0.5, -1.05) # from the spire of the castle inside the walls
 	return beacon
 
 

@@ -470,7 +470,8 @@ documented in the class files in `src/scenes/common/visuals/`.
 | `projectiles/<id>.tres` | projectile: arrow, fire ball, lightning | `ProjectileLook` | M18-T6 |
 | `spells/<id>.tres` | card, unit ability, and `defend` | `SpellLook` | M18-T3 (delivery, effect), M21-T5 (sounds), M18-T7 (While it lasts) |
 | `places/<id>.tres` | region id, dungeon id, `red_castle` | `PlaceLook`, written by M16-T2 | M16-T2 (ground, scenery), M18-T2 (arena) |
-| `screen_looks/<id>.tres` | ready-made setting of the filter over the 3D view | `ScreenLook` | the Look panel shows a button for each, by `order`; `map_softening`: what the map keeps of it; `character_smear`: the share of the smear left on characters (0.2 unless the look has its own); `former_values`: its earlier numbers |
+| `screen_looks/<id>.tres` | ready-made setting of the filter over the 3D view | `ScreenLook` | the Look panel shows a button for each, by `order`; `map_softening`: what the map keeps of it; `character_smear`: the share of the smear left on characters (0.2 unless the look has its own); `muted`: how much color is taken out, in percent. `fine_pixels` is the one a new player starts with |
+| `builds/<name>.tres` | body shape shared by units (`UnitLook.build`) | `BodyBuild`: how much wider, longer and deeper the part around each bone gets | look revamp |
 | `palette.tres` | (single file): every color of the dark look, by name | `Palette` | M27-T1; used by M27-T2 to M27-T9. How to change one: `docs/art_guide.md` |
 | `battle_timing.tres` | (single file) | `BattleTiming`, written by M18-T5 | M18-T5 (length and time limit of each step), M18-T8 (speeds) |
 

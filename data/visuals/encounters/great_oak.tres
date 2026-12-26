@@ -13,7 +13,7 @@ scale = Vector3(1.9, 1.6, 1.9)
 script = ExtResource("2")
 unit = &"archer"
 animation = &"Ranged_Bow_Aiming_Idle"
-position = Vector3(0.1, 1.68, -0.1)
+position = Vector3(0.12, 3.02, -0.35)
 turn = Vector3(0, -15, 0)
 scale = Vector3(0.75, 0.75, 0.75)
 

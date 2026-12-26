@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="BodyBuild" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/body_build.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bones = Dictionary[StringName, Vector3]({&"Torso": Vector3(0.8, 1, 0.8), &"Torso2": Vector3(0.95, 1, 0.92), &"Neck1": Vector3(0.85, 1.1, 0.8), &"Neck2": Vector3(0.8, 1.1, 0.75), &"Neck3": Vector3(0.75, 1, 0.75), &"Head": Vector3(0.75, 0.95, 0.75), &"Ear2": Vector3(0.9, 1.4, 0.9), &"Ear3": Vector3(0.9, 1.4, 0.9), &"Ear4": Vector3(0.9, 1.4, 0.9)})
+hips_bone = &"Back"
+foot_bone = &""

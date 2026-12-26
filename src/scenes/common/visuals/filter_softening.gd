@@ -7,6 +7,7 @@ extends Resource
 @export_range(0.1, 1.0) var pixel_size := 1.0
 @export_range(0.0, 1.0) var smear := 1.0
 @export_range(0.0, 1.0) var darkness := 1.0
+@export_range(0.0, 1.0) var muted := 1.0
 @export_range(0.5, 4.0) var colors := 1.0
 
 

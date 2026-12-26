@@ -4,6 +4,7 @@ extends Node3D
 ## strike_interval seconds. Whom it hits is up to DungeonView and the rules.
 
 const MODEL := "res://art/models/weapons/sword_1handed.gltf"
+const SHINE := 0.35
 const SWING_SECONDS := 0.3
 const REST_POSITION := Vector3(0.55, -0.45, -0.8)
 const REST_ROTATION := Vector3(-0.5, 0.25, -0.35)
@@ -17,9 +18,15 @@ var _tween: Tween
 func _ready() -> void:
 	name = "Sword"
 	var model := (load(MODEL) as PackedScene).instantiate() as Node3D
-	model.scale = Vector3.ONE * 0.45
+	model.scale = Vector3(0.3, 0.5, 0.36) # slim, like the people's
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		mesh.material_override = PrimitiveModels.glowing(Palette.shared().steel)
+		# It shines a little by itself, so that it is seen in the dark too.
+		var material := mesh.mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+		material.emission_enabled = true
+		material.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		material.emission = Color(SHINE, SHINE, SHINE)
+		material.emission_texture = material.albedo_texture
+		mesh.material_override = material
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(model)
 	position = REST_POSITION

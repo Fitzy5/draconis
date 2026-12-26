@@ -13,7 +13,7 @@ scale = Vector3(1, 1, 1)
 script = ExtResource("2")
 model = "res://art/models/castle/tower-square-base.glb"
 position = Vector3(0, 0, -0.35)
-scale = Vector3(1.1, 0.95, 0.8)
+scale = Vector3(1.3, 0.66, 0.9)
 
 [sub_resource type="Resource" id="p3"]
 script = ExtResource("2")
