@@ -37,5 +37,3 @@ theme/custom="res://art/ui/theme.tres"
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
-lights_and_shadows/positional_shadow/atlas_quadrant_0_subdiv=3
-lights_and_shadows/positional_shadow/atlas_quadrant_1_subdiv=3
