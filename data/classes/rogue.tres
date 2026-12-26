@@ -8,7 +8,7 @@
 script = ExtResource("1_class")
 id = &"rogue"
 rank_names = PackedStringArray("Rogue", "High Rogue", "Arch Rogue", "High Arch Rogue", "Draconic Rogue")
-rank_xp = Array[int]([0, 1500, 5000, 12000, 20000])
+rank_xp = Array[int]([0, 1500, 7000, 18000, 45000])
 rank_bonuses = Array[Dictionary]([{}, {
 &"hp_pct": 10,
 &"dmg_pct": 20,

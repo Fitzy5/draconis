@@ -295,7 +295,7 @@ that added them:
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
-| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (700: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (2), `knowledge_per_even_level` (2), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (2), `card_strength_per_skill` (10%), `max_hex_percent` (90), `offer_tier_step` (2), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
+| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (700: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (2), `knowledge_per_even_level` (2), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (2), `skill_row_levels` (2, 3, 6, 9: the level of the commander from which skills that open tier 1, 2, 3 and the last skills of the trees are offered; this map ends around level 6, later maps go on), `card_strength_per_skill` (10%), `max_hex_percent` (90), `offer_tier_step` (2), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (15), `stamina_normal_speed` (5), `stamina_per_speed` (3): stamina a day = base + per_speed x (the commander's Speed - normal speed) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest Speed - `march_mov_pivot` (4), -`march_mov_clamp`, `march_mov_clamp` (2)); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
@@ -367,7 +367,7 @@ traits. All names and numbers are [PLACEHOLDER].
 | `price` | int | gold | above 0 |
 | `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
 
-In the rules: `army_gear_levels` (1, 3, 5), the levels at which a stack gets another slot.
+In the rules: `army_gear_levels` (1, 5, 10), the levels at which a stack gets another slot.
 
 ## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
 
@@ -388,7 +388,7 @@ Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
 
 | Field | Meaning |
 |---|---|
-| `unit_battles_per_level` (9), `unit_max_level` (5) | won battles for one level, and the last level |
+| `unit_battles_per_level` (9), `unit_max_level` (10) | won battles for one level, and the last level |
 | `trait_offer_size` (3) | traits to pick from at each level-up |
 | `trait_weights_first`, `trait_weights_last` | rarity -> weight in the offer at level 2 and at level 9; in between they move from one to the other. Level 10 offers legendary traits only |
 | `trait_tower_factor` (3) | how much more often a trait of an element comes up once the settlement with its mage tower is free |

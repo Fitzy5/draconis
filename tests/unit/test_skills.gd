@@ -64,6 +64,10 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 		game.commander.skills.learn(_skill(id))
 	game.army.find_stack(SWORDS).traits.assign([_content.unit_traits.get_by_id(&"mass")])
 	game.collection.add_card(&"battle_cry")
+	var early := HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills, _rng(1), _content.rules)
+	assert_true(early.all(func(id: StringName) -> bool: return not _content.skills.has_id(id) or _skill(id).opens_tier in [1, 2]),
+		"the deep skills wait for later levels")
+	game.commander.level = 9
 	for with_mass: bool in [false, true]:
 		game.army.find_stack(SWORDS).xp = _content.rules.unit_battles_per_level if with_mass else 0.0
 		var seen: Array[StringName] = []
@@ -112,15 +116,15 @@ func test_trees_open_and_strengthen_their_cards() -> void:
 	# 4 Light skills = +40%, 2 Dark ones = +20%, 1 Arcane one = +10%, and what the skills say.
 	# Card -> [amount, per SP, turns (0 = the whole battle), cost]
 	var expected := {
-		&"battle_cry": [48, 0, 0, 1], &"iron_hide": [18, 0, 0, 1], &"war_song": [96, 0, 0, 3],
+		&"battle_cry": [18, 0, 2, 1], &"iron_hide": [18, 0, 0, 1], &"war_song": [96, 0, 0, 3],
 		&"mend": [24, 8, 0, 1], &"greater_mend": [64, 24, 0, 2], &"healing_rain": [32, 13, 0, 3],
-		&"weaken": [-56, 0, 0, 1], &"fire_bolt": [14, 5, 0, 2], &"stall": [0, 0, 0, 2],
+		&"weaken": [-21, 0, 2, 1], &"fire_bolt": [14, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
 	for id: StringName in expected:
 		var card := skills.improve_card(_card(id), rules)
 		assert_eq([card.amount, card.per_sp, card.duration_turns, card.cost], expected[id], String(id))
 		assert_eq(card.validate(), PackedStringArray(), String(id))
-	assert_eq(_card(&"battle_cry").amount, 40, "the definition itself is untouched")
+	assert_eq(_card(&"battle_cry").amount, 15, "the definition itself is untouched")
 
 
 ## A battle of 20 Swordsmen (unit 2) and the commander, who learned these, against stacks of 200 Goblins (from unit 3).
@@ -215,7 +219,7 @@ func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -
 	assert_eq([enemy.get_stat(Ids.STAT_RESIST), enemy.get_stat(Ids.STAT_INI)], [0, swords.type.ini])
 	for instance_id in game.collection.get_equipped_ids():
 		if game.collection.get_card_id(instance_id) == &"battle_cry":
-			assert_eq(battle.deck.get_card(instance_id).amount, 52)
+			assert_eq(battle.deck.get_card(instance_id).amount, 20)
 
 
 func test_learned_abilities_and_offers_with_abilities_survive_a_save() -> void:

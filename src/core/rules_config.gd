@@ -173,6 +173,8 @@ extends Resource
 @export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
 @export var offer_started_skills: int = 0 ## How many of them come from trees the player has started; the rest from new trees.
 @export var combo_tree_skills: int = 0 ## Skills in each of its two trees that a combo needs.
+## Level of the commander from which a level-up may offer the skills that open tier 1, 2 and 3, and then the last ones of the trees.
+@export var skill_row_levels: Array[int] = []
 @export var card_strength_per_skill: int = 0 ## % that every skill of its tree adds to a card.
 @export var max_hex_percent: int = 0 ## A card never lowers a stat by more % than this.
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
@@ -391,6 +393,8 @@ func validate() -> PackedStringArray:
 	for field in ["xp_level_base", "offer_card_count", "offer_tier_step", "combo_tree_skills", "max_hex_percent"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
+	if skill_row_levels.size() != CardData.MAX_TIER + 1:
+		problems.append("skill_row_levels needs %d levels (got %s)" % [CardData.MAX_TIER + 1, skill_row_levels])
 	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "card_strength_per_skill"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])

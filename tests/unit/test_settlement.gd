@@ -44,7 +44,7 @@ func test_levels_open_places_and_the_equipment_of_a_lost_stack_comes_back() -> v
 	var army := _game.army
 	var stack := army.find_stack(&"swordsman")
 	var places: Array[int] = []
-	for level in [1, 2, 3, 4, 5]:
+	for level in [1, 4, 5, 9, 10]:
 		stack.xp = (level - 1) * _rules.unit_battles_per_level
 		places.append(stack.get_gear_places(_rules))
 	assert_eq(places, [1, 1, 2, 2, 3] as Array[int])
@@ -54,7 +54,7 @@ func test_levels_open_places_and_the_equipment_of_a_lost_stack_comes_back() -> v
 	assert_true(_game.buy_army_gear(&"tempered_weapons", &"swordsman", _content).ok)
 	assert_eq(stack.gear, [_item(&"honed_weapons")] as Array[ArmyGearData])
 	assert_false(army.equip_gear(&"swordsman", _item(&"tempered_weapons"), _rules))
-	stack.xp = 2 * _rules.unit_battles_per_level
+	stack.xp = 4 * _rules.unit_battles_per_level
 	assert_true(army.equip_gear(&"swordsman", _item(&"tempered_weapons"), _rules), "a second weapon fits the second slot")
 	assert_eq(army.gear_bag, {_item(&"padded_jackets"): 1} as Dictionary[ArmyGearData, int])
 	army.set_creature_count(&"swordsman", 0)

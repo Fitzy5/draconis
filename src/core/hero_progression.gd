@@ -83,7 +83,7 @@ static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesCon
 ## from trees the player has started and the rest from new trees, each from a different one as long as there are enough.
 ## Too few of one kind leave their places to the other, and cards (roll_offer) fill what is still empty. Shuffled, so that
 ## the order gives nothing away. Not offered: a skill in an offer still waiting, and one that would do nothing yet
-## (_is_useful). Without `skills`, only cards.
+## (_is_useful), and one that belongs to later levels (RulesConfig.skill_row_levels). Without `skills`, only cards.
 static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skills: DataCatalog, rng: Rng,
 		rules: RulesConfig, army: Army = null, collection: CardCollection = null) -> Array[StringName]:
 	var offer: Array[StringName] = []
@@ -91,7 +91,7 @@ static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skil
 	var fresh: Array[SkillData] = []
 	if skills != null:
 		for skill: SkillData in skills.get_all():
-			if commander.skills.is_open(skill) and _is_useful(skill, commander, cards, rules, army, collection) \
+			if commander.skills.is_open(skill) and commander.level >= _level_for(skill, rules) and _is_useful(skill, commander, cards, rules, army, collection) \
 					and not commander.pending_offers.any(func(waiting: Array) -> bool: return waiting.has(skill.id)):
 				(started if commander.skills.count_in(skill.tree) > 0 else fresh).append(skill)
 	_take_skills(offer, started, rules.offer_started_skills, rng)
@@ -104,6 +104,11 @@ static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skil
 		offer.append_array(card_ids.slice(0, rules.offer_card_count - offer.size()))
 	rng.shuffle(offer)
 	return offer
+
+
+## The commander's level from which this skill is offered.
+static func _level_for(skill: SkillData, rules: RulesConfig) -> int:
+	return rules.skill_row_levels[skill.opens_tier - 1 if skill.opens_tier > 0 else -1]
 
 
 ## Moves skills from `pool` to the offer, each open one with equal chance, until the offer holds `most`. A tree that gave
