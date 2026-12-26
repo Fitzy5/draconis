@@ -377,7 +377,7 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["gives"] = "A dungeon to explore on foot"
 		Ids.OBJECT_TOWN:
 			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
-			info["gives"] = "Recruit, upgrade and heal"
+			info["gives"] = "Recruit, buy abilities and heal"
 		Ids.OBJECT_LANDMARK:
 			info["name"] = entry["name"]
 			info["gives"] = entry["text"]

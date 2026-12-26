@@ -33,7 +33,8 @@ var rng := Rng.new()
 ## {"source": "overworld" or "dungeon", "id": object id (int) or encounter id (StringName)}. Empty when none.
 var pending_encounter: Dictionary = {}
 
-const EVENT_ARMY_GEAR_BOUGHT := &"army_gear_bought" ## See buy_army_gear().
+const EVENT_CARD_BOUGHT := &"card_bought" ## See buy_card().
+const EVENT_ITEM_BOUGHT := &"item_bought" ## See buy_item().
 const SOURCE_OVERWORLD := &"overworld"
 const SOURCE_DUNGEON := &"dungeon"
 ## The map a new game starts on.
@@ -314,43 +315,78 @@ func get_battle_place(source_id: Variant) -> StringName:
 	return overworld.region_at(overworld.get_party_tile())
 
 
-## Buys the next level of an upgrade path for a unit type (UpgradeState.buy), from anywhere. Every stack of that type has
-## it at once. Refused during a battle (ERR_INVALID_ACTION) and without a forge (ERR_NOT_BUILT).
-func buy_upgrade(type_id: StringName, path_id: StringName, content: Content) -> ActionResult:
-	if is_battle_pending():
-		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	if not settlement.has_building(Ids.BUILDING_FORGE):
-		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
-	return commander.upgrades.buy(content.units.get_by_id(type_id) as UnitTypeData,
-		content.upgrades.get_by_id(path_id) as UpgradePathData, overworld, content.rules)
-
-
-## Buys a building for the base (Settlement.build), from anywhere. Refused during a battle (ERR_INVALID_ACTION).
+## Builds a building of the town or improves it by a level (Settlement.build), from anywhere. A new shop has its stock at
+## once. Refused during a battle (ERR_INVALID_ACTION).
 func build(building_id: StringName, content: Content) -> ActionResult:
 	if is_battle_pending():
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
-	return settlement.build(content.buildings.get_by_id(building_id) as BuildingData, overworld)
+	var result := settlement.build(content.buildings.get_by_id(building_id) as BuildingData, overworld)
+	if result.ok and building_id == Ids.BUILDING_EQUIPMENT_SHOP:
+		restock_shop(content)
+	return result
 
 
-## Buys one item of equipment for creature stacks, from anywhere. The stack `type_id` puts it on when it can (Army.can_wear),
-## otherwise it goes to the bag. Event: army_gear_bought {"item": StringName, "worn_by": StringName (empty = in the bag),
-## "cost": int, "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION),
-## without the shop (ERR_NOT_BUILT), no such item (ERR_INVALID_TARGET), too little gold (ERR_NOT_ENOUGH_GOLD).
-func buy_army_gear(item_id: StringName, type_id: StringName, content: Content) -> ActionResult:
+## The ability cards a building sells at its level, by tier and then name. Also those the commander cannot use yet.
+func get_cards_for_sale(building_id: StringName, content: Content) -> Array[CardData]:
+	var building := content.buildings.get_by_id(building_id) as BuildingData
+	var cards: Array[CardData] = []
+	for card: CardData in content.cards.get_all():
+		if building != null and building.sells(card, settlement.get_level(building_id)):
+			cards.append(card)
+	cards.sort_custom(func(a: CardData, b: CardData) -> bool:
+		return a.tier < b.tier if a.tier != b.tier else a.display_name < b.display_name)
+	return cards
+
+
+## Buys a copy of an ability card from a building of the town, from anywhere. Event: card_bought {"card": StringName, "cost": int,
+## "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION), the building
+## does not stand (ERR_NOT_BUILT) or does not sell it at its level (ERR_NOT_AVAILABLE), too little gold (ERR_NOT_ENOUGH_GOLD).
+func buy_card(building_id: StringName, card_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if not settlement.has_building(building_id):
+		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	var card := content.cards.get_by_id(card_id) as CardData
+	if not get_cards_for_sale(building_id, content).has(card):
+		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
+	var price := content.rules.card_prices[card.tier - 1]
+	if price > overworld.get_resource(Ids.RESOURCE_GOLD):
+		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
+	overworld.add_resource(Ids.RESOURCE_GOLD, -price)
+	collection.add_card(card_id)
+	return ActionResult.success([{"type": EVENT_CARD_BOUGHT, "card": card_id, "cost": price,
+		"gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
+
+
+## Buys an item the shop has in stock, from anywhere, for the inventory. Event: item_bought {"item": StringName, "cost": int,
+## "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION), without the
+## shop (ERR_NOT_BUILT), not in stock (ERR_NOT_AVAILABLE), too little gold (ERR_NOT_ENOUGH_GOLD).
+func buy_item(item_id: StringName, content: Content) -> ActionResult:
 	if is_battle_pending():
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	if not settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
 		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
-	var item := content.army_gear.get_by_id(item_id) as ArmyGearData
-	if item == null:
-		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
-	if item.price > overworld.get_resource(Ids.RESOURCE_GOLD):
+	var item := ItemPool.find(item_id, content)
+	# A fight may have given an item for one wearer since it was put on the shelf.
+	if not settlement.stock.has(item_id) or ItemPool.is_owned(item, self):
+		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
+	var price := ItemPool.price(item, content.rules)
+	if price > overworld.get_resource(Ids.RESOURCE_GOLD):
 		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
-	overworld.add_resource(Ids.RESOURCE_GOLD, -item.price)
-	army.add_gear(item)
-	var is_worn := army.equip_gear(type_id, item, content.rules)
-	return ActionResult.success([{"type": EVENT_ARMY_GEAR_BOUGHT, "item": item_id, "worn_by": type_id if is_worn else &"",
-		"cost": item.price, "gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
+	overworld.add_resource(Ids.RESOURCE_GOLD, -price)
+	settlement.stock.erase(item_id)
+	ItemPool.give(item, self)
+	return ActionResult.success([{"type": EVENT_ITEM_BOUGHT, "item": item_id, "cost": price,
+		"gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
+
+
+## New random items for the shop: shop_size different ones the player can still get, of tiers up to the level of the town.
+func restock_shop(content: Content) -> void:
+	var left := ItemPool.get_left(settlement.get_town_level(), self, content)
+	settlement.stock.clear()
+	settlement.stock_day = overworld.day
+	while settlement.stock.size() < content.rules.shop_size and not left.is_empty():
+		settlement.stock.append(left.pop_at(rng.roll(0, left.size() - 1)).get("id"))
 
 
 ## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next
@@ -382,14 +418,24 @@ func roll_trait_offers(content: Content) -> void:
 		UnitTraits.roll_offer(stack, content.unit_traits, overworld.get_taught_elements(content.rules), rng, content.rules)
 
 
-## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: only upgrades can be
-## bought from afar. ERR_NOT_BUILT without barracks.
+## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: everything else
+## can be bought from afar. ERR_TOWN_LEVEL for a tier that needs a better Town Hall.
 func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
 	if get_base_at_party() == -1:
 		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
-	if not settlement.has_building(Ids.BUILDING_BARRACKS):
-		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
+	if not is_unlocked(content.units.get_by_id(type_id) as UnitTypeData, content.rules):
+		return ActionResult.failure(ActionResult.ERR_TOWN_LEVEL)
 	return recruiting.buy(type_id, amount, army, overworld, content.units, content.rules)
+
+
+## True when the town is good enough to recruit this type. Also for what is never for sale: Recruiting.buy refuses that.
+func is_unlocked(type: UnitTypeData, rules: RulesConfig) -> bool:
+	return type == null or type.tier <= rules.town_unit_tiers[settlement.get_town_level() - 1]
+
+
+## Gold an End Day brings now, while there are paid days left.
+func get_income(rules: RulesConfig) -> int:
+	return rules.town_income[settlement.get_town_level() - 1]
 
 
 ## Object id of the base, wherever the party is, or -1 on a map without one.
@@ -400,15 +446,17 @@ func find_base() -> int:
 	return -1
 
 
-## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and pays the daily gold while there
+## Called when End Day has begun a new day: restocks the base (Recruiting.on_new_day) and, every shop_days days, the shop, and pays the daily gold while there
 ## are paid days left (4g). Returns the gold paid.
 func on_new_day(content: Content) -> int:
 	recruiting.on_new_day(overworld.day, content.units, content.rules)
+	if settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP) and overworld.day - settlement.stock_day >= content.rules.shop_days:
+		restock_shop(content)
 	if progress.paid_days_left < 1:
 		return 0
 	progress.paid_days_left -= 1
-	overworld.add_resource(Ids.RESOURCE_GOLD, content.rules.income_per_day)
-	return content.rules.income_per_day
+	overworld.add_resource(Ids.RESOURCE_GOLD, get_income(content.rules))
+	return get_income(content.rules)
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays whole runs of the road to Veyra without a screen (M19-T1, M28-T11), to balance the numbers in data/. Every run
 ## uses the real rules and the real game data: walking and stamina, groups that notice and chase, days and daily gold,
-## recruiting, upgrades, encounters, the 15 places, the sword in first person, XP and level-up offers, and every battle move by move with BattleAI on both sides. Not part of the game or of
+## recruiting, the town, encounters, the 15 places, the sword in first person, XP and level-up offers, and every battle move by move with BattleAI on both sides. Not part of the game or of
 ## the tests.
 ##
 ##   godot --headless --path . -s tools/simulate_run.gd -- [options]
@@ -26,10 +26,11 @@ extends SceneTree
 ##   - on the map it walks up to a group and so strikes it first when it is not seen before. Inside a place it sneaks up to
 ##     each group, waits for it to look away and strikes until the battle starts (_sneak_up);
 ##   - when a guard or boss looks too strong, or the commander is badly hurt, it walks home if that helps and
-##     a trip is left (--trips), buys the creatures and upgrades that add the most power for its gold, and walks back. A
+##     a trip is left (--trips), buys the creatures and equipment that add the most power for its gold, and walks back. A
 ##     trip it still has is used before the last stretch;
-##   - on the road it buys an upgrade when that is about as good as recruits (UPGRADE_WORTH), or when it will not go home;
-##   - at the base it builds what it can pay with gold to spare (BUILD_RATIO), and buys equipment for its stacks like upgrades;
+##   - on the road it buys equipment when that is about as good as recruits (GEAR_WORTH), or when it will not go home;
+##   - at the base it builds and improves what it can pay with gold to spare (BUILD_RATIO), then buys CARD_COPIES of each ability
+##     it can use and equipment for Jan and the heroes, when it has LUXURY_RATIO times the price;
 ##   - deploys its strongest units and every friendly faction, wears its best gear, gives its heroes the best equipment they
 ##     can wear, picks level-up offers by PICK_RANK and lets the game pick the traits of its soldiers.
 ## It does not choose targets better than BattleAI, or reload a save: one lost battle ends the run. A person should do a
@@ -55,7 +56,9 @@ const WORTH_AT_LEAST := 0.2 ## And by this share however near home is.
 const WAIT_DAYS := 2 ## Days it waits at the base for new creatures when it has gold for them (WAIT_GOLD).
 const WAIT_GOLD := 500
 const BUILD_RATIO := 1.5 ## It builds something once it has this many times the price.
-const UPGRADE_WORTH := 0.7 ## Away from home an upgrade must add this share of the power recruits would add for the same gold.
+const LUXURY_RATIO := 3.0
+const CARD_COPIES := 2
+const GEAR_WORTH := 0.7 ## Away from home equipment must add this share of the power recruits would add for the same gold.
 const MAX_DAYS := 90 ## A run this long is stuck.
 const MAX_TURNS := 1000 ## A battle this long is stuck.
 const PROBES: Array[float] = [0.4, 0.55, 0.7, 0.85, 1.0, 1.2, 1.45, 1.75, 2.1] ## Enemy / own power of the probe battles.
@@ -148,7 +151,7 @@ func _play_run(seed_value: int, route: String, places: String) -> void:
 			_places.append(place)
 	_run = {"seed": seed_value, "route": route, "places": places, "end": "stuck", "day": 0, "trips": [], "wanted": _places.size(),
 		"castle_day": 0, "level": 1, "castle_level": 0, "battles": [], "probes": [], "strikes": [], "cleared": [], "chased": 0,
-		"earned": 0, "spent_recruits": 0, "spent_upgrades": 0,
+		"earned": 0, "spent_recruits": 0, "spent_cards": 0,
 		"spent_gear": 0, "spent_buildings": 0}
 	_visit_base()
 	_clear_region(&"green_fields")
@@ -176,10 +179,7 @@ func _play_run(seed_value: int, route: String, places: String) -> void:
 	_run["army"] = {}
 	for stack in _game.army.stacks:
 		_run["army"][stack.type.id] = stack.count
-	_run["upgrades"] = {}
-	for type_id: StringName in _game.commander.upgrades.levels:
-		for path: UpgradePathData in _game.commander.upgrades.levels[type_id]:
-			_run["upgrades"]["%s %s" % [type_id, path.id]] = _game.commander.upgrades.get_level(type_id, path)
+	_run["town"] = _game.settlement.levels.duplicate()
 	_run["cleared"] = _places.filter(func(place: StringName) -> bool: return _game.progress.is_dungeon_cleared(place))
 	_run["friends"] = _game.progress.factions.size()
 	_run["champions"] = _game.army.champions.size()
@@ -495,23 +495,20 @@ func _is_home_worth_it() -> bool:
 func _power_after_shopping() -> float:
 	var army := _game.army
 	var available := _game.recruiting.available
-	var levels := _game.commander.upgrades.levels
-	var built := _game.settlement.built
+	var stock := _game.settlement.stock
 	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 	var hp := _game.commander.current_hp
 	_game.army = _copy_army(army)
 	for champion in _game.army.champions:
 		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
 	_game.recruiting.available = available.duplicate()
-	_game.commander.upgrades.levels = levels.duplicate(true)
-	_game.settlement.built = built.duplicate()
+	_game.settlement.stock = stock.duplicate()
 	_game.commander.current_hp = _game.commander.get_max_hp(_content.rules)
 	_shop(true, false)
 	var power := _own_power()
 	_game.army = army
 	_game.recruiting.available = available
-	_game.commander.upgrades.levels = levels
-	_game.settlement.built = built
+	_game.settlement.stock = stock
 	_game.commander.current_hp = hp
 	_world.resources[Ids.RESOURCE_GOLD] = gold
 	return power
@@ -531,38 +528,28 @@ func _copy_army(army: Army) -> Army:
 	return copy
 
 
-## Buys, again and again, whatever adds the most power on the field for its price: an upgrade level, equipment or, `at_base`, all it
+## Buys, again and again, whatever adds the most power on the field for its price: equipment of the shop or, `at_base`, all it
 ## can pay of one creature. `counted` = false for a try, which must not be in the run's record.
 func _shop(at_base: bool, counted: bool = true) -> void:
-	if at_base:
-		for building: BuildingData in _content.buildings.get_all():
-			var purse := _world.get_resource(Ids.RESOURCE_GOLD)
-			if purse >= BUILD_RATIO * building.price and _game.build(building.id, _content).ok and counted:
-				_run["spent_buildings"] += building.price
-				_run["built_day_" + building.id] = _world.day
+	if at_base and counted:
+		_improve_town()
 	_wear_bag()
 	while true:
 		var gold := _world.get_resource(Ids.RESOURCE_GOLD)
 		var before := _units_power(_game.army, false)
 		var recruits := _best_recruits(gold, before, at_base)
-		var upgrade := _best_upgrade(gold, before)
 		var gear := _best_gear(gold, before)
-		var is_gear: bool = gear["worth"] > upgrade["worth"]
-		if is_gear:
-			upgrade = gear
 		# On the road, gold is kept for recruits while they are worth more and a trip home is left.
-		if not at_base and _can_go_home() and upgrade["worth"] < UPGRADE_WORTH * recruits["worth"]:
+		if not at_base and _can_go_home() and gear["worth"] < GEAR_WORTH * recruits["worth"]:
 			return
-		if upgrade["worth"] <= 0.0 and (not at_base or recruits["worth"] <= 0.0):
+		if gear["worth"] <= 0.0 and (not at_base or recruits["worth"] <= 0.0):
 			return
 		var done: ActionResult
-		var record := "spent_upgrades"
-		if not at_base or upgrade["worth"] >= recruits["worth"]:
-			if is_gear:
-				record = "spent_gear"
-				done = _game.buy_army_gear(gear["item"], gear["type"], _content)
-			else:
-				done = _game.buy_upgrade(upgrade["type"], upgrade["path"], _content)
+		var record := "spent_gear"
+		if not at_base or gear["worth"] >= recruits["worth"]:
+			done = _game.buy_item(gear["item"], _content)
+			if done.ok:
+				_game.army.equip_gear(gear["type"], ItemPool.find(gear["item"], _content) as ArmyGearData, _content.rules)
 		else:
 			record = "spent_recruits"
 			done = _game.recruiting.buy(recruits["type"], recruits["amount"], _game.army, _world, _content.units, _content.rules)
@@ -573,6 +560,30 @@ func _shop(at_base: bool, counted: bool = true) -> void:
 			_run[record] += gold - _world.get_resource(Ids.RESOURCE_GOLD)
 
 
+## Builds, and buys abilities and equipment for Jan and the heroes, with gold to spare.
+func _improve_town() -> void:
+	var buildings := _content.buildings.get_all()
+	buildings.sort_custom(func(a: BuildingData, b: BuildingData) -> bool: return a.order < b.order)
+	for building: BuildingData in buildings:
+		var price := _game.settlement.next_price(building)
+		if price > 0 and _world.get_resource(Ids.RESOURCE_GOLD) >= BUILD_RATIO * price and _game.build(building.id, _content).ok:
+			_run["spent_buildings"] += price
+			_run["built_day_%s_%d" % [building.id, _game.settlement.get_level(building.id)]] = _world.day
+	for building: BuildingData in buildings:
+		for card in _game.get_cards_for_sale(building.id, _content):
+			var price := _content.rules.card_prices[card.tier - 1]
+			while _game.commander.skills.can_use(card, _content.rules) and _game.collection.count_of(card.id) < CARD_COPIES \
+					and _world.get_resource(Ids.RESOURCE_GOLD) >= LUXURY_RATIO * price and _game.buy_card(building.id, card.id, _content).ok:
+				_run["spent_cards"] += price
+	var gold := _world.get_resource(Ids.RESOURCE_GOLD)
+	for item_id: StringName in _game.settlement.stock.duplicate():
+		var item := ItemPool.find(item_id, _content)
+		if not item is ArmyGearData and _world.get_resource(Ids.RESOURCE_GOLD) >= LUXURY_RATIO * ItemPool.price(item, _content.rules):
+			_game.buy_item(item_id, _content)
+	_run["spent_gear"] += gold - _world.get_resource(Ids.RESOURCE_GOLD)
+	_wear_best_gear()
+
+
 ## {"type", "amount", "worth": power per gold} of the creatures that add the most. Away from the base it only says what
 ## recruits would be worth.
 func _best_recruits(gold: int, before: float, at_base: bool) -> Dictionary:
@@ -580,7 +591,7 @@ func _best_recruits(gold: int, before: float, at_base: bool) -> Dictionary:
 	for type_id: StringName in _game.recruiting.available:
 		var type := _content.units.get_by_id(type_id) as UnitTypeData
 		var amount := mini(_game.recruiting.available[type_id], floori(float(gold) / type.gold_cost))
-		if amount < 1 or (_game.army.find_stack(type_id) == null and _game.army.stacks.size() >= _content.rules.army_max_stacks):
+		if amount < 1 or not _game.is_unlocked(type, _content.rules) or (_game.army.find_stack(type_id) == null and _game.army.stacks.size() >= _content.rules.army_max_stacks):
 			continue
 		var trial := _copy_army(_game.army)
 		trial.add_creatures(type, amount, _content.rules)
@@ -590,36 +601,13 @@ func _best_recruits(gold: int, before: float, at_base: bool) -> Dictionary:
 	return best
 
 
-## {"type", "path", "worth": power per gold} of the upgrade level that adds the most.
-func _best_upgrade(gold: int, before: float) -> Dictionary:
-	var best := {"type": &"", "path": &"", "worth": 0.0}
-	if not _game.settlement.has_building(Ids.BUILDING_FORGE):
-		return best
-	var upgrades := _game.commander.upgrades
-	for stack in _game.army.stacks:
-		if not Recruiting.is_for_sale(stack.type):
-			continue
-		for path: UpgradePathData in _content.upgrades.get_all():
-			var price := upgrades.next_price(stack.type, path, _content.rules)
-			if price < 1 or price > gold:
-				continue
-			var level := upgrades.get_level(stack.type.id, path)
-			upgrades.set_level(stack.type.id, path, level + 1)
-			var worth := (_units_power(_game.army, false) - before) / price
-			upgrades.set_level(stack.type.id, path, level)
-			if worth > best["worth"]:
-				best = {"type": stack.type.id, "path": path.id, "worth": worth}
-	return best
-
-
 ## {"type", "item", "worth": power per gold} of the equipment that adds the most.
 func _best_gear(gold: int, before: float) -> Dictionary:
 	var best := {"type": &"", "item": &"", "worth": 0.0}
-	if not _game.settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
-		return best
 	for stack in _game.army.stacks:
-		for item: ArmyGearData in _content.army_gear.get_all():
-			if item.price > gold or not _game.army.can_wear(stack, item, _content.rules):
+		for item_id in _game.settlement.stock:
+			var item := _content.army_gear.get_by_id(item_id) as ArmyGearData
+			if item == null or item.price > gold or not _game.army.can_wear(stack, item, _content.rules):
 				continue
 			var worn := stack.gear.duplicate()
 			stack.gear.append(item)
@@ -894,7 +882,7 @@ func _try_new_game(seeds: int) -> void:
 
 func _start_new_game_run(seed_value: int) -> void:
 	_start_game(seed_value)
-	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_upgrades": 0,
+	_run = {"seed": seed_value, "battles": [], "strikes": [], "chased": 0, "earned": 0, "spent_recruits": 0, "spent_cards": 0,
 		"spent_gear": 0, "spent_buildings": 0}
 	_visit_base()
 	_world.stamina = OverworldNav.daily_stamina(_content.rules, _game.commander)

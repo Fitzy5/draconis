@@ -2,8 +2,8 @@ class_name FactionAllies
 extends RefCounted
 ## The stacks the friendly factions send to the battle for the city (ROADMAP 4d.3), and only there. Stateless: who is a
 ## friend is RoadProgress.factions, what each sends is RulesConfig.faction_allies.
-## The player places and leads them. They take no deployment place, get the banner and the army passives but no upgrades
-## (those belong to the army's own stacks), and never become part of Army: StackState.faction tells them apart, also
+## The player places and leads them. They take no deployment place, get the banner and the army passives but no equipment
+## (that belongs to the army's own stacks), and never become part of Army: StackState.faction tells them apart, also
 ## from an army stack of the same type.
 
 

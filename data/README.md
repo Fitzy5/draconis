@@ -344,58 +344,37 @@ Ids: `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iro
 
 ## Buildings: `BuildingData` (`data/buildings/*.tres`)
 
-The buildings of the base. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
-bought, shown once it stands.
+The buildings of the town. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
+bought, shown once it stands. The Town Hall recruits and its level is the level of the town; the shop sells random equipment; every
+other building only sells ability cards.
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
-| `id` | StringName | `barracks` (recruit), `forge` (army upgrades), `equipment_shop` (army equipment) | in `Ids.BUILDINGS`: each needs code that uses it |
+| `id` | StringName | `town_hall`, `arcane_tower`, `barracks`, `temple`, `equipment_shop` | in `Ids.BUILDINGS` |
 | `display_name`, `description` | String | shown on the base screen | not empty |
 | `order` | int | place on the base screen, lowest first | |
-| `price` | int | gold | 0 = a new game has it |
+| `prices` | Array[int] | gold for each level, level 1 first | above 0; 0 for level 1 = a new game has it |
+| `town_level` | int | level of the Town Hall it needs; its level N also needs the Town Hall at N | 1 or more |
+| `trees` | Array[StringName] | sells the obtainable cards of these trees, up to the tier of its level | in `SkillData.TREES` |
+
+In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day), `town_unit_tiers` (1, 3, 5: the highest
+tier for sale). `card_prices` (80, 200, 450) and `item_prices` (300, 700, 1500, for Jan and heroes) go by tier. The shop has
+`shop_size` (5) items of tiers up to the level of the town, new ones every `shop_days` (3) days.
 
 ## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
 
-What the Equipment Shop sells for creature stacks. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
+Equipment for creature stacks, sold in the shop. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
 traits. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
 | `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
-| `tier` | int | place in the shop | 1 to 3 |
+| `tier` | int | the town level at which the shop sells it | 1 to 3 |
 | `price` | int | gold | above 0 |
 | `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
 
 In the rules: `army_gear_levels` (1, 5, 10), the levels at which a stack gets another slot.
-
-## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
-
-The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. All names and numbers are [PLACEHOLDER].
-
-| Field | Type | Meaning | Rule |
-|---|---|---|---|
-| `id` | StringName | unique id, file name | not empty |
-| `display_name`, `description` | String | shown on the base screen | not empty |
-| `order` | int | place on the base screen, lowest first | |
-| `level_prices` | Array[int] | gold for each level, for a tier 1 unit | 5, each above 0 |
-| `level_bonuses` | Array[Dictionary] | what each level gives **in total**: `atk`, `resist`, `ini`, `mov`, `hp_pct` (percent of one creature's HP) -> bonus | 5, none empty, each above 0 |
-
-The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
-and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
-
-Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
-
-| Field | Meaning |
-|---|---|
-| `unit_battles_per_level` (4), `unit_max_level` (10) | won battles for one level, and the last level |
-| `trait_offer_size` (3) | traits to pick from at each level-up |
-| `trait_weights_first`, `trait_weights_last` | rarity -> weight in the offer at level 2 and at level 9; in between they move from one to the other. Level 10 offers legendary traits only |
-| `trait_tower_factor` (3) | how much more often a trait of an element comes up once the settlement with its mage tower is free |
-| `settlement_elements` | look of a free settlement (landmark id) -> the element of its mage tower |
-| `cone_share` (50%), `cone_half_angle` (60), `cone_max_length` (3) | mass attacks |
-| `concentrated_bonus` (25%), `concentrated_resist_ignored` (25%) | concentrated attacks |
-| `power_shape_factor` (1.15) | what a shape adds to the power of a stack |
 
 ## Unit traits (`data/unit_traits/<id>.tres`, `UnitTraitData`)
 

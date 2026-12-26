@@ -1,5 +1,5 @@
 extends GutTest
-# M25-T1: army upgrades and daily gold (ROADMAP 4g). M22-T3: passives (4d.6) and hero places in the rules.
+# M25-T1: daily gold (ROADMAP 4g). M22-T3: passives (4d.6) and hero places in the rules.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 
@@ -15,7 +15,6 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), 5)
-	_game.settlement.built.append(Ids.BUILDING_FORGE)
 	_game.army.stacks.clear()
 	_game.army.add_creatures(_type(&"swordsman"), 30, _rules)
 	_game.army.add_creatures(_type(&"bowman"), 20, _rules)
@@ -59,66 +58,32 @@ func _win(battle: BattleState) -> GameState.Loot:
 	return _game.apply_battle_result(battle.get_result(), _content)
 
 
-func _path(path_id: StringName) -> UpgradePathData:
-	return _content.upgrades.get_by_id(path_id) as UpgradePathData
-
-
-func test_prices_levels_and_refusals() -> void:
-	var gold := func() -> int: return _game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	assert_eq(_game.get_base_at_party(), -1, "upgrades are bought from afar")
-	_game.overworld.resources[Ids.RESOURCE_GOLD] = 0
-	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
-	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 10000 - gold.call())
-	for type_id: StringName in [&"knight", &"commander", &"goblin", &"nobody"]:
-		assert_eq(_game.buy_upgrade(type_id, &"weapons", _content).error, ActionResult.ERR_INVALID_TARGET, type_id)
-	assert_eq(_game.buy_upgrade(&"swordsman", &"boots", _content).error, ActionResult.ERR_INVALID_TARGET)
-	assert_eq(_game.recruit(&"swordsman", 1, _content).error, ActionResult.ERR_OUT_OF_RANGE, "recruiting needs the base")
-	assert_eq(gold.call(), 10000, "a refusal costs nothing")
-	var paid := 0
-	for level in UpgradePathData.LEVELS:
-		paid += _path(&"weapons").level_prices[level]
-		assert_true(_game.buy_upgrade(&"swordsman", &"weapons", _content).ok)
-		assert_eq(gold.call(), 10000 - paid)
-	assert_eq(_game.buy_upgrade(&"swordsman", &"weapons", _content).error, ActionResult.ERR_NOT_AVAILABLE, "five levels")
-	var dragon := _type(&"dragon")
-	assert_eq(_game.commander.upgrades.next_price(dragon, _path(&"armor"), _rules),
-		roundi(_path(&"armor").level_prices[0] * _rules.upgrade_tier_price_factors[dragon.tier]))
-
-
-func test_upgrades_banner_passives_and_a_spell_add_up() -> void:
+func test_banner_passives_and_a_spell_add_up() -> void:
 	var plain := _type(&"swordsman")
-	_game.commander.upgrades.set_level(&"swordsman", _path(&"weapons"), 2)
-	_game.commander.upgrades.set_level(&"swordsman", _path(&"armor"), 3)
 	_game.commander.equip_gear(&"banner_of_war", _rules)
 	_find(&"veteran_drill")
 	_find(&"swift_heroes")
 	var battle := _begin([&"swordsman", &"bowman", &"knight"])
 	var swords := battle.stacks[2]
-	var weapons := _path(&"weapons").get_bonus(2, Ids.STAT_ATK)
-	var hp := roundi(plain.hp * (1.0 + _path(&"armor").get_bonus(3, Ids.STAT_HP_PCT) / 100.0))
-	assert_gt(weapons, 0)
-	assert_eq([swords.get_stat(Ids.STAT_ATK), swords.get_resistance(Ids.DAMAGE_SLASH) - plain.get_resistance(Ids.DAMAGE_SLASH), swords.type.hp, swords.top_hp],
-		[plain.atk + weapons + 3 + 1, _path(&"armor").get_bonus(3, Ids.STAT_RESIST), hp, hp])
+	assert_eq(swords.get_stat(Ids.STAT_ATK), plain.atk + 3 + 1)
 	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
-	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + weapons + 4) * 1.5), "spells multiply the raised base")
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4, "another type has none")
+	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + 4) * 1.5), "spells multiply the raised base")
+	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4)
 	var heroes := {battle.stacks[1]: _type(&"commander"), battle.stacks[4]: _type(&"knight")}
 	for hero: StackState in heroes:
 		assert_eq([hero.get_stat(Ids.STAT_MOV), hero.get_stat(Ids.STAT_INI)], [heroes[hero].mov + 1, heroes[hero].ini + 1])
 	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].type, plain, "enemies get nothing, also of the same type")
-	_game.overworld.add_resource(Ids.RESOURCE_GOLD, 10000)
-	assert_false(_game.buy_upgrade(&"swordsman", &"weapons", _content).ok, "not during a battle")
 
 
 func test_the_daily_gold_stops_until_the_next_victory() -> void:
 	var days := _rules.income_days_per_victory
 	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	for day in days + 2:
-		assert_eq(_game.on_new_day(_content), _rules.income_per_day if day < days else 0)
-	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + days * _rules.income_per_day)
+		assert_eq(_game.on_new_day(_content), _rules.town_income[0] if day < days else 0)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + days * _rules.town_income[0])
 	_win(_begin([&"swordsman"]))
 	assert_eq(_game.progress.paid_days_left, days)
-	assert_eq(_game.on_new_day(_content), _rules.income_per_day)
+	assert_eq(_game.on_new_day(_content), _rules.town_income[0])
 
 
 func test_wins_pay_the_passives() -> void:
@@ -160,11 +125,8 @@ func test_passives_that_change_counts() -> void:
 	assert_eq(BattleCards.heal_amount(battle, mend, 2, Ids.SIDE_ENEMY), healed)
 
 
-func test_army_power_counts_upgrades_and_only_the_heroes_that_fit() -> void:
+func test_army_power_counts_only_the_heroes_that_fit() -> void:
 	var commander := _game.commander
-	var before := PowerRating.army_power(_game.army, commander, 0.0, _rules)
-	commander.upgrades.set_level(&"swordsman", _path(&"armor"), 4)
-	assert_gt(PowerRating.army_power(_game.army, commander, 0.0, _rules), before)
 	var strongest := _game.army.champions.duplicate()
 	strongest.sort_custom(func(a: StackState, b: StackState) -> bool:
 		return PowerRating.stack_power(BaseStats.make_unit(a, commander, _rules), _rules) \

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://src/core/building_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = &"town_hall"
+display_name = "Town Hall"
+description = "Recruits soldiers. Its level is the level of the town"
+order = 1
+prices = Array[int]([0, 600, 1800])
+town_level = 1
+trees = Array[StringName]([])

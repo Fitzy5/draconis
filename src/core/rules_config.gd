@@ -186,13 +186,16 @@ extends Resource
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
 
-@export_group("Base income and upgrades")
-## Gold every End Day brings (4g), but only on the first `income_days_per_victory` days after a victory (or the start of the
+@export_group("Town")
+## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level), but only on the first `income_days_per_victory` days after a victory (or the start of the
 ## game): waiting must not give endless gold.
-@export var income_per_day: int = 0
+@export var town_income: Array[int] = []
 @export var income_days_per_victory: int = 0
-## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
-@export var upgrade_tier_price_factors: Dictionary[int, float] = {}
+@export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
+@export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
+@export var item_prices: Array[int] = [] ## Gold for equipment of the commander and the heroes in the shop, by its tier.
+@export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
+@export var shop_days: int = 0 ## Days until the stock changes.
 
 @export_group("Enemy AI")
 @export var ai_battle_turns: int = 0 ## Turns that BattleAI counts for a trait that lasts the whole battle.
@@ -258,12 +261,12 @@ func validate() -> PackedStringArray:
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
-			"unit_max_level", "trait_offer_size", "ai_battle_turns"]:
+			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"mana_base", "mana_start", "income_per_day", "income_days_per_victory"]:
+			"mana_base", "mana_start", "income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -403,9 +406,14 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
-	for tier in range(1, UnitTypeData.MAX_TIER + 1):
-		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
-			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
+	if town_income.is_empty() or town_income.size() != town_unit_tiers.size():
+		problems.append("town_income and town_unit_tiers need one entry per level of the town (got %d and %d)" % [
+			town_income.size(), town_unit_tiers.size()])
+	for field in ["town_income", "town_unit_tiers", "card_prices", "item_prices"]:
+		if (get(field) as Array[int]).any(func(value: int) -> bool: return value < 1):
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if card_prices.size() != CardData.MAX_TIER or item_prices.size() != GearData.MAX_TIER:
+		problems.append("card_prices and item_prices need one price per tier (got %d and %d)" % [card_prices.size(), item_prices.size()])
 	for weights: Dictionary[StringName, float] in [trait_weights_first, trait_weights_last]:
 		if weights.size() != Ids.TRAIT_RARITIES.size() or not weights.has_all(Ids.TRAIT_RARITIES) or weights.values().min() < 0.0:
 			problems.append("trait_weights_first and trait_weights_last need a weight of 0 or more for each of %s" % [Ids.TRAIT_RARITIES])
