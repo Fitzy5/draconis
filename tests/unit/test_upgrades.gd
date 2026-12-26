@@ -20,7 +20,7 @@ func before_each() -> void:
 	_game.army.add_creatures(_type(&"bowman"), 20, _rules)
 	AllChampions.add_to(_game, _content)
 	for item: GearData in _content.gear.get_all():
-		_game.commander.gear.add_item(item)
+		_game.army.add_gear(item)
 
 
 func _type(type_id: StringName) -> UnitTypeData:
@@ -60,15 +60,17 @@ func _win(battle: BattleState) -> GameState.Loot:
 
 func test_banner_passives_and_a_spell_add_up() -> void:
 	var plain := _type(&"swordsman")
-	_game.commander.equip_gear(&"banner_of_war", _rules)
+	var banner := _content.gear.get_by_id(&"banner_of_war") as GearData
+	assert_true(_game.equip_item(&"commander", banner, _rules))
+	var more := func(atk: int) -> int: return atk + roundi(atk * banner.get_bonus(Ids.STAT_ATK) / 100.0) + 1
 	_find(&"veteran_drill")
 	_find(&"swift_heroes")
 	var battle := _begin([&"swordsman", &"bowman", &"knight"])
 	var swords := battle.stacks[2]
-	assert_eq(swords.get_stat(Ids.STAT_ATK), plain.atk + 3 + 1)
+	assert_eq(swords.get_stat(Ids.STAT_ATK), more.call(plain.atk))
 	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
-	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + 4) * 1.5), "spells multiply the raised base")
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4)
+	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi(more.call(plain.atk) * 1.5), "spells multiply the raised base")
+	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), more.call(_type(&"bowman").atk))
 	var heroes := {battle.stacks[1]: _type(&"commander"), battle.stacks[4]: _type(&"knight")}
 	for hero: StackState in heroes:
 		assert_eq([hero.get_stat(Ids.STAT_MOV), hero.get_stat(Ids.STAT_INI)], [heroes[hero].mov + 1, heroes[hero].ini + 1])

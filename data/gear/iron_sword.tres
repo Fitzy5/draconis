@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"iron_sword"
+display_name = "Iron Sword"
+icon = &"gear"
+tier = 1
+bonuses = Dictionary[StringName, int]({
+&"atk": 20
+})

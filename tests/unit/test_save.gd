@@ -111,18 +111,20 @@ func _played_game(seed_value: int = SEED) -> GameState:
 		[&"dread", &"mend", &"slow"] as Array[StringName]]
 	# Gear and progress on the road (M15-T1): three items found, one worn; the other dungeon cleared, the game won.
 	for item_id: StringName in [&"old_tome", &"chain_mail", &"banner_of_war"]:
-		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.equipped.append(game.commander.gear.find_item(&"chain_mail"))
+		game.army.add_gear(_content.gear.get_by_id(item_id) as GearData)
+	var hp := game.commander.current_hp # above the maximum, to see it saved
+	assert_true(game.equip_item(&"commander", _content.gear.get_by_id(&"chain_mail") as GearData, _content.rules))
+	game.commander.current_hp = hp
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
 	# The town and equipment for the stacks: one worn, two of the same in the bag. One paid day left.
 	world.add_resource(Ids.RESOURCE_GOLD, 3000)
 	for building_id: StringName in [Ids.BUILDING_TOWN_HALL, Ids.BUILDING_ARCANE_TOWER, Ids.BUILDING_EQUIPMENT_SHOP]:
 		assert_true(game.build(building_id, _content).ok)
 	assert_eq(game.settlement.stock.size(), _content.rules.shop_size)
-	var boots := _content.army_gear.get_by_id(&"marching_boots") as ArmyGearData
+	var boots := _content.gear.get_by_id(&"marching_boots") as GearData
 	for i in 3:
 		game.army.add_gear(boots)
-	assert_true(game.army.equip_gear(&"swordsman", boots, _content.rules))
+	assert_true(game.equip_item(&"swordsman", boots, _content.rules))
 	# Unit levels: XP that is not whole, traits picked and one more on offer.
 	game.army.find_stack(&"swordsman").xp = 27.375
 	for i in 2:
@@ -190,8 +192,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		loaded.commander.current_hp], [original.commander.level, original.commander.xp, original.commander.spell_power,
 		original.commander.knowledge, original.commander.current_hp], "commander")
 	assert_eq(loaded.commander.pending_offers, original.commander.pending_offers, "level-up offers, in order")
-	assert_eq(loaded.commander.gear.owned, original.commander.gear.owned, "gear, in the order found")
-	assert_eq(loaded.commander.gear.equipped, original.commander.gear.equipped, "gear worn")
+	assert_eq(loaded.commander.gear.worn, original.commander.gear.worn, "gear worn")
 	assert_eq(loaded.progress.paid_days_left, original.progress.paid_days_left, "paid days")
 	assert_eq(SaveSystem.to_dict(loaded)["commander"]["passives"], SaveSystem.to_dict(original)["commander"]["passives"],
 		"passives and times found")
@@ -470,9 +471,9 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"Army": ["stacks", "champions", "gear_bag"],
 		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
-			"passives", "skills", "hero_ranks", "hero_gear"],
+			"passives", "skills", "hero_ranks"],
 		"HeroRanks": ["xp"],
-		"GearState": ["owned", "equipped"],
+		"GearState": ["worn"],
 		"PassiveState": ["found"],
 		"SkillState": ["learned"],
 		"RoadProgress": ["cleared_dungeons", "battles_won", "won", "paid_days_left", "factions", "seen_beats", "places"],
@@ -613,7 +614,7 @@ func test_missing_fields_inside_blocks_get_defaults() -> void:
 	assert_eq(loaded.overworld.stamina, float(OverworldNav.daily_stamina(_content.rules, game.commander)),
 		"missing stamina: a full day of the saved army")
 	assert_eq(loaded.army.get_champion(&"mage").top_hp, 60, "champion without hp: full HP")
-	assert_eq(loaded.commander.current_hp, 370, "commander without hp: the level-3 maximum with the armor")
+	assert_eq(loaded.commander.current_hp, 380, "commander without hp: the level-3 maximum with the armor")
 	assert_eq(loaded.collection.equipped, loaded.collection.get_instance_ids(), "every card equipped")
 	assert_eq(loaded.collection.get_next_instance_id(), loaded.collection.get_instance_ids().max() + 1)
 	assert_eq(loaded.overworld.get_resource(Ids.RESOURCE_GOLD), fresh.overworld.get_resource(Ids.RESOURCE_GOLD),
@@ -850,6 +851,9 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["commander", {"gear": {"owned": ["old_tome", "old_tome"]}}, "'old_tome' is not a known item listed once"],
 			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "'old_tome' is not an owned item"],
 			["commander", {"gear": {"owned": ["old_tome"], "equipped": ["old_tome", "old_tome"]}}, "'old_tome' is not an owned item listed once"],
+			["commander", {"gear": {"commander": ["excalibur"]}}, "'excalibur' is not known equipment"],
+			["commander", {"gear": {"commander": ["old_tome", "old_tome"]}}, "'commander' cannot wear 'old_tome'"],
+			["commander", {"gear": {"knight": ["banner_of_war"]}}, "'knight' cannot wear 'banner_of_war'"],
 			["settlement", {"levels": {"casino": 1}}, "'casino' is not a known building"],
 			["settlement", {"levels": {"temple": 4}}, "'temple' is not a known building with a level 4"],
 			["settlement", {"stock": ["excalibur"]}, "'excalibur' is not a known item listed once"],
@@ -899,7 +903,7 @@ func test_a_save_without_the_act_1_fields_still_loads() -> void:
 	assert_true(result.ok, result.error)
 	assert_true(result.state.commander.passives.found.is_empty())
 	assert_true(result.state.progress.factions.is_empty() and result.state.progress.seen_beats.is_empty())
-	assert_eq(result.state.commander.gear.owned.size(), 3, "the items found are still there")
+	assert_eq(result.state.commander.gear.worn.size() + result.state.army.gear_bag.size(), 4, "the items found are still there")
 	assert_eq(result.state.progress.paid_days_left, _content.rules.income_days_per_victory)
 
 

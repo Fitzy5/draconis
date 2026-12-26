@@ -53,11 +53,9 @@ class Loot:
 	var levels_gained: int = 0 ## Levels that XP gave the commander; each one left an offer to pick from.
 	var card_ids: Array[StringName] = [] ## Looted cards, in the order they were added to the collection.
 	var instance_ids: Array[int] = [] ## Their collection instance ids, same order.
-	var gear_ids: Array[StringName] = [] ## Items found, already in commander.gear.
-	var hero_gear_ids: Array[StringName] = [] ## Equipment for heroes found, already in commander.hero_gear.
-	var army_gear_ids: Array[StringName] = [] ## Equipment for soldiers found, already in army.gear_bag.
+	var gear_ids: Array[StringName] = [] ## Equipment found, already in army.gear_bag.
 	var offer_kind: StringName = &"" ## The random find, one of Ids.REWARDS. Empty when there is nothing to choose.
-	var offer_item: Resource ## The CardData, GearData, HeroGearData or ArmyGearData found. Null for XP.
+	var offer_item: Resource ## The CardData or GearData found. Null for XP.
 	var offer_xp: int = 0 ## The extra XP, when that is the find.
 	var offer_gold: int = 0 ## The gold the player can take instead.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
@@ -195,7 +193,7 @@ func open_chest(layout: DungeonData, content: Content) -> Loot:
 	var loot := Loot.new()
 	loot.from_chest = true
 	loot.add_card(card_id, collection)
-	EncounterRewards.give_hero_gear(content.rules.reward_boss_tier, self, content, loot)
+	EncounterRewards.give_gear(EncounterRewards.pick_gear(content.rules.reward_boss_tier, self, content), self, loot)
 	return loot
 
 
@@ -374,16 +372,16 @@ func buy_item(item_id: StringName, content: Content) -> ActionResult:
 		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
 	if not settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
 		return ActionResult.failure(ActionResult.ERR_NOT_BUILT)
-	var item := ItemPool.find(item_id, content)
-	# A fight may have given an item for one wearer since it was put on the shelf.
-	if not settlement.stock.has(item_id) or ItemPool.is_owned(item, self):
+	var item := content.gear.get_by_id(item_id) as GearData
+	# A fight may have given a special piece since it was put on the shelf.
+	if not settlement.stock.has(item_id) or ItemPool.is_taken(item, self):
 		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
 	var price := ItemPool.price(item, content.rules)
 	if price > overworld.get_resource(Ids.RESOURCE_GOLD):
 		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
 	overworld.add_resource(Ids.RESOURCE_GOLD, -price)
 	settlement.stock.erase(item_id)
-	ItemPool.give(item, self)
+	army.add_gear(item)
 	return ActionResult.success([{"type": EVENT_ITEM_BOUGHT, "item": item_id, "cost": price,
 		"gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
 
@@ -394,7 +392,68 @@ func restock_shop(content: Content) -> void:
 	settlement.stock.clear()
 	settlement.stock_day = overworld.day
 	while settlement.stock.size() < content.rules.shop_size and not left.is_empty():
-		settlement.stock.append(left.pop_at(rng.roll(0, left.size() - 1)).get("id"))
+		settlement.stock.append(left.pop_at(rng.roll(0, left.size() - 1)).id)
+
+
+## What a unit of the party wears, by its type id: the commander, a hero or a creature stack.
+func get_worn(wearer: StringName) -> Array[GearData]:
+	var stack := army.find_stack(wearer)
+	return stack.gear if stack != null else commander.gear.get_worn(wearer)
+
+
+## Places for equipment a unit of the party has now: a stack opens them with its level.
+func get_gear_places(wearer: StringName, rules: RulesConfig) -> int:
+	var stack := army.find_stack(wearer)
+	return stack.get_gear_places(rules) if stack != null else rules.equipment_slots
+
+
+## True when this unit of the party could put the item on now, in a free place or in that of `instead_of`, which it wears.
+func can_wear(wearer: StringName, item: GearData, rules: RulesConfig, instead_of: GearData = null) -> bool:
+	var unit := army.find_unit(wearer)
+	var type := unit.type if unit != null else (commander.type if wearer == commander.type.id else null)
+	var worn := get_worn(wearer)
+	return item != null and item.fits(type) and not worn.has(item) \
+		and (worn.has(instead_of) or worn.size() < get_gear_places(wearer, rules))
+
+
+## A unit of the party puts on an item from the bag; `instead_of` goes back there. More HP raises only the maximum, and the
+## HP of the commander or a hero never stay above it. False (nothing changes) when the bag has none, when can_wear()
+## says no, and during a battle.
+func equip_item(wearer: StringName, item: GearData, rules: RulesConfig, instead_of: GearData = null) -> bool:
+	if is_battle_pending() or not army.gear_bag.has(item) or not can_wear(wearer, item, rules, instead_of):
+		return false
+	var worn := get_worn(wearer)
+	var place := worn.find(instead_of)
+	if place == -1:
+		worn.append(item)
+	else:
+		worn[place] = item
+		army.add_gear(instead_of)
+	army.take_gear(item)
+	_set_worn(wearer, worn, rules)
+	return true
+
+
+## Takes an item off, into the bag, with the same HP rule. False when this unit does not wear it, and during a battle.
+func unequip_item(wearer: StringName, item: GearData, rules: RulesConfig) -> bool:
+	var worn := get_worn(wearer)
+	if is_battle_pending() or not worn.has(item):
+		return false
+	worn.erase(item)
+	army.add_gear(item)
+	_set_worn(wearer, worn, rules)
+	return true
+
+
+func _set_worn(wearer: StringName, worn: Array[GearData], rules: RulesConfig) -> void:
+	if army.find_stack(wearer) != null:
+		return # its own list, changed already
+	commander.gear.set_worn(wearer, worn)
+	var hero := army.get_champion(wearer)
+	if hero != null:
+		hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, commander))
+	else:
+		commander.current_hp = mini(commander.current_hp, commander.get_max_hp(rules))
 
 
 ## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next

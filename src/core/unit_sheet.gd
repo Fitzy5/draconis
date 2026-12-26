@@ -6,10 +6,17 @@ extends RefCounted
 const HP_SHORT := "%d/%d HP"
 const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
-## What a bonus to one stat of a creature stack says (Ids.ARMY_GEAR_STATS).
+## What a piece of equipment adds to one stat (Ids.GEAR_STATS): a percentage of the wearer's own, or points.
 const BONUS_TEXTS: Dictionary[StringName, String] = {
-	Ids.STAT_ATK: "+%d ATK", Ids.STAT_RESIST: "+%d resistance", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
-	Ids.STAT_MOV: "+%d Speed"}
+	Ids.STAT_ATK: "+%d%% ATK", Ids.STAT_HP: "+%d%% HP", Ids.STAT_MAG: "+%d%% Ability Power", Ids.STAT_INI: "+%d%% INI",
+	Ids.STAT_RESIST: "+%d resistance", Ids.STAT_MOV: "+%d Speed"}
+## What the perks of equipment do.
+const PERK_TEXTS: Dictionary[StringName, String] = {
+	SkillData.PERK_VS_HEXED: "+%d%% damage to hexed enemies",
+	SkillData.PERK_MANA_PER_KILL: "%d mana for each stack defeated on its turn",
+}
+const WEARER_NAMES: Dictionary[StringName, String] = {
+	Ids.UNIT_KIND_CHAMPION: "heroes", Ids.UNIT_KIND_CREATURE: "soldiers"} ## The commander goes by name.
 ## What the attack shape of a hero does.
 const SHAPE_TEXTS: Dictionary[StringName, String] = {
 	Ids.SHAPE_MASS: "Mass: attacks also hit the other enemies in a cone, for part of the damage.",
@@ -171,22 +178,36 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	return line
 
 
-## "+6 resistance, +12% HP": what a piece of equipment gives a creature stack.
-static func bonus_text(bonuses: Dictionary) -> String:
+## "+20% ATK, attacks do 25% cold damage on top": what a piece of equipment does.
+static func item_text(item: GearData, rules: RulesConfig) -> String:
 	var parts: PackedStringArray = []
-	for stat in Ids.ARMY_GEAR_STATS:
-		if bonuses.get(stat, 0) > 0:
-			parts.append(BONUS_TEXTS[stat] % bonuses[stat])
-	return ", ".join(parts)
+	for stat in Ids.GEAR_STATS:
+		if item.get_bonus(stat) > 0:
+			parts.append(BONUS_TEXTS[stat] % item.get_bonus(stat))
+	if item.element != &"":
+		parts.append("attacks do %d%% %s damage on top" % [roundi(rules.element_share * 100.0), item.element])
+	for perk in item.perks:
+		parts.append(PERK_TEXTS[perk] % item.perks[perk])
+	if item.class_power_discount > 0:
+		parts.append("class powers cost %d less mana" % item.class_power_discount)
+	return ("whole army " if item.is_for_army else "") + ", ".join(parts)
 
 
-## "Equipment, 1 of 2 slots: Honed Weapons (+3 ATK)."
+## "For anyone", "Only for Jan and heroes".
+static func wearer_text(item: GearData, commander: CommanderState) -> String:
+	if item.worn_by.is_empty():
+		return "For anyone"
+	return "Only for %s" % " and ".join(item.worn_by.map(func(kind: StringName) -> String:
+		return WEARER_NAMES.get(kind, commander.type.display_name)))
+
+
+## "Equipment, 1 of 2 slots: Honed Weapons (+20% ATK)."
 static func gear_line(stack: StackState, rules: RulesConfig) -> String:
 	var worn := stack.get_active_gear(rules)
 	var places := stack.get_gear_places(rules)
 	var names: PackedStringArray = []
 	for item in worn:
-		names.append("%s (%s)" % [item.display_name, bonus_text(item.bonuses)])
+		names.append("%s (%s)" % [item.display_name, item_text(item, rules)])
 	return "Equipment, %d of %d slot%s%s" % [worn.size(), places, "" if places == 1 else "s",
 		"" if names.is_empty() else ": " + ", ".join(names)]
 
