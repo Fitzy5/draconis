@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ScreenLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/screen_look.gd" id="1_look"]
+[ext_resource type="Script" path="res://src/scenes/common/visuals/filter_softening.gd" id="2_soft"]
+
+[sub_resource type="Resource" id="same_on_the_map"]
+script = ExtResource("2_soft")
+
+[resource]
+script = ExtResource("1_look")
+id = &"fine_pixels"
+display_name = "Fine pixels"
+order = 0
+pixel_size = 1.0
+smear = 0.0
+darkness = 22.0
+muted = 26.0
+colors = 30.0
+map_softening = SubResource("same_on_the_map")

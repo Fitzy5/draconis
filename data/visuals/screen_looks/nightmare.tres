@@ -6,7 +6,7 @@
 script = ExtResource("1_look")
 id = &"nightmare"
 display_name = "Nightmare"
-order = 4
+order = 5
 pixel_size = 5.0
 smear = 100.0
 darkness = 70.0

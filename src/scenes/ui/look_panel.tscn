@@ -12,7 +12,7 @@ panel_id = &"look"
 [node name="OnBox" type="CheckBox" parent="VBox/Body"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Dark smeared pixels (L)"
+text = "Dark fine pixels (L)"
 
 [node name="Presets" type="GridContainer" parent="VBox/Body"]
 unique_name_in_owner = true
@@ -78,6 +78,27 @@ size_flags_horizontal = 3
 size_flags_vertical = 4
 
 [node name="Value" type="Label" parent="VBox/Body/DarknessRow"]
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="MutedRow" type="HBoxContainer" parent="VBox/Body"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="VBox/Body/MutedRow"]
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+text = "Muted"
+
+[node name="MutedSlider" type="HSlider" parent="VBox/Body/MutedRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Value" type="Label" parent="VBox/Body/MutedRow"]
 custom_minimum_size = Vector2(40, 0)
 layout_mode = 2
 horizontal_alignment = 2

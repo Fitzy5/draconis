@@ -151,15 +151,15 @@ static func keep() -> Node3D:
 	var height := 0.0
 	for piece: String in ["tower-square-base", "tower-square-mid-windows", "tower-square-top-roof-high"]:
 		_kit(model, CASTLE + piece + ".glb", Vector3(0.0, height, 0.0), 0.62)
-		height += 0.62 # both lower pieces are one unit tall
+		height += 0.9 # both lower pieces are 1.45 units tall
 	for x: float in [-0.55, 0.55]:
 		for z: float in [-0.55, 0.55]:
 			_kit(model, CASTLE + "tower-hexagon-base.glb", Vector3(x, 0.0, z), 0.42)
-			_kit(model, CASTLE + "tower-hexagon-roof.glb", Vector3(x, 0.55, z), 0.42)
+			_kit(model, CASTLE + "tower-hexagon-roof.glb", Vector3(x, 0.79, z), 0.42)
 	for side: float in [-1.0, 1.0]:
 		_kit(model, CASTLE + "wall.glb", Vector3(side * 0.55, 0.0, 0.0), 0.34)
 		_kit(model, CASTLE + "wall.glb", Vector3(0.0, 0.0, side * 0.55), 0.34, PI * 0.5)
-	var banner := _kit(model, CASTLE + "flag.glb", Vector3(0.0, 1.95, 0.0), 0.6)
+	var banner := _kit(model, CASTLE + "flag.glb", Vector3(0.0, 3.2, 0.0), 0.6)
 	banner.name = "Banner"
 	return model
 

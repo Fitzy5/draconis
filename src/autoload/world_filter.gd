@@ -1,5 +1,5 @@
 extends Node
-## Autoload "WorldFilter": the dark, smeared, pixelated look over the 3D view of every scene (map, dungeon, battle), with
+## Autoload "WorldFilter": the dark, muted look in fine pixels over the 3D view of every scene (map, dungeon, battle), with
 ## numbers the player can change (LookPanel; L switches it on and off). Kept in `user://settings.cfg` between runs.
 ## It draws on a layer under every menu and HUD, so those stay sharp. Texts standing in the 3D world (Label3D: health,
 ## names, costs) are drawn by a second camera on top of the filter, so they stay readable too.
@@ -10,9 +10,10 @@ extends Node
 signal changed
 
 const PRESET_DIR := "res://data/visuals/screen_looks"
-const DEFAULT_PRESET := &"clear_paint" ## The look of a new install, picked by camilo. Change it here for another.
+const DEFAULT_PRESET := &"fine_pixels" ## The look of a new install. Change it here for another.
 const SETTINGS_PATH := "user://settings.cfg"
 const SECTION := "look"
+const LOOK_VERSION := 2 ## Raised when the game gets a new look of its own: every player then starts from it once.
 const SHADER := preload("res://src/scenes/common/world_filter.gdshader")
 const MARKS_SHADER := preload("res://src/scenes/common/field_marks.gdshader")
 const MAP_SOFTENING := "res://data/visuals/map_softening.tres"
@@ -290,8 +291,10 @@ func _load_settings() -> void:
 	var config := ConfigFile.new()
 	if not FileAccess.file_exists(SETTINGS_PATH) or config.load(SETTINGS_PATH) != OK:
 		return
+	if config.get_value(SECTION, "version", 1) != LOOK_VERSION:
+		return
 	enabled = config.get_value(SECTION, "enabled", true) == true
-	# The ready-made look the numbers started from. Files of earlier versions do not name it.
+	# The ready-made look the numbers started from.
 	var preset_id: Variant = config.get_value(SECTION, "preset", "")
 	look.id = &""
 	look.map_softening = null
@@ -304,7 +307,7 @@ func _load_settings() -> void:
 			look.set(value, clampf(number, ScreenLook.VALUES[value].x, ScreenLook.VALUES[value].y))
 	if look.id == &"":
 		for preset in presets:
-			if preset.had_values_of(look) or preset.has_same_values(look):
+			if preset.has_same_values(look):
 				look.copy_values(preset)
 
 
@@ -313,6 +316,7 @@ func _save_settings() -> void:
 	var config := ConfigFile.new()
 	if FileAccess.file_exists(SETTINGS_PATH):
 		config.load(SETTINGS_PATH)
+	config.set_value(SECTION, "version", LOOK_VERSION)
 	config.set_value(SECTION, "enabled", enabled)
 	config.set_value(SECTION, "preset", String(look.id))
 	for value in ScreenLook.VALUES:

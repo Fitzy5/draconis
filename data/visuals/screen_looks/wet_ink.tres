@@ -7,10 +7,9 @@
 script = ExtResource("1_look")
 id = &"wet_ink"
 display_name = "Wet ink"
-order = 2
+order = 3
 pixel_size = 3.0
 smear = 35.0
 darkness = 28.0
 colors = 15.0
 map_softening = ExtResource("2_soft")
-former_values = Array[Vector4]([Vector4(4, 70, 55, 8)])

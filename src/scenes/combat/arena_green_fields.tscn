@@ -7,8 +7,8 @@ script = ExtResource("1")
 ground_shade = 0.84
 field_light = 0.5
 tall = {
-"tree_oak": [34, 3.24, 4.86],
-"tree_default": [34, 2.97, 4.32],
+"tree_oak": [34, 4.0, 6.2],
+"tree_default": [34, 3.8, 5.6],
 "stone_largeA": [6, 0.5, 1.0]
 }
 low = {

@@ -6,7 +6,7 @@
 script = ExtResource("1_look")
 id = &"worn_paint"
 display_name = "Worn paint"
-order = 1
+order = 2
 pixel_size = 3.0
 smear = 30.0
 darkness = 35.0

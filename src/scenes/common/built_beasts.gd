@@ -19,7 +19,7 @@ static func bear() -> Node3D:
 	_ball(model, Vector3(0.0, 0.65, 0.65), Vector3(0.07, 0.05, 0.05), Palette.shared().cloth_dark)
 	for x: float in [-1.0, 1.0]:
 		_ball(model, Vector3(x * 0.14, 0.83, 0.38), Vector3(0.12, 0.12, 0.07), Palette.shared().fur)
-		_eye(model, Vector3(x * 0.085, 0.73, 0.535), 0.085)
+		_eye(model, Vector3(x * 0.085, 0.73, 0.545), 0.05)
 	_ball(model, Vector3(0.0, 0.5, -0.43), Vector3.ONE * 0.13, Palette.shared().fur)
 	return model
 
@@ -37,7 +37,7 @@ static func griffin() -> Node3D:
 	_ball(model, Vector3(0.0, 0.86, 0.38), Vector3(0.25, 0.24, 0.26), Palette.shared().bone)
 	_cone(model, Vector3(0.0, 0.83, 0.55), Vector3(0.0, -0.25, 1.0), 0.07, 0.18, Palette.shared().gold)
 	for x: float in [-1.0, 1.0]:
-		_eye(model, Vector3(x * 0.095, 0.91, 0.46), 0.075)
+		_eye(model, Vector3(x * 0.095, 0.91, 0.47), 0.045)
 		_cone(model, Vector3(x * 0.09, 1.0, 0.31), Vector3(x * 0.3, 1.0, -0.5), 0.035, 0.14, Palette.shared().bone.darkened(0.2))
 		for i in 4: # layered flight feathers, longest at the front
 			var length := 0.62 - i * 0.1
@@ -65,7 +65,7 @@ static func hydra() -> Node3D:
 		_ball(model, head, Vector3(0.21, 0.17, 0.25), Palette.shared().hide.lightened(0.12))
 		_ball(model, head + Vector3(0.0, -0.035, 0.14), Vector3(0.14, 0.09, 0.17), Palette.shared().hide.lightened(0.2))
 		for x: float in [-1.0, 1.0]:
-			_eye(model, head + Vector3(x * 0.075, 0.055, 0.1), 0.085)
+			_eye(model, head + Vector3(x * 0.075, 0.055, 0.105), 0.045)
 			_cone(model, head + Vector3(x * 0.07, 0.11, -0.05), Vector3(x * 0.4, 1.0, -0.6), 0.03, 0.13, Palette.shared().bone)
 			_cone(model, head + Vector3(x * 0.04, -0.09, 0.19), Vector3.DOWN, 0.014, 0.06, Palette.shared().bone)
 		for t: float in [0.3, 0.75]:

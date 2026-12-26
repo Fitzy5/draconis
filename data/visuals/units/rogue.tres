@@ -1,17 +1,18 @@
-[gd_resource type="Resource" script_class="UnitLook" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitLook" format=3]
 
 [ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+[ext_resource type="Resource" path="res://data/visuals/builds/human.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = &"rogue"
 model = "res://art/models/characters/Rogue.glb"
+build = ExtResource("2")
 scale = 0.46
 texture = "res://art/models/characters/worn_rogue.png"
 held = Dictionary[StringName, String]({&"handslot.r": "res://art/models/weapons/dagger.gltf", &"handslot.l": "res://art/models/weapons/dagger.gltf"})
-held_scale = Vector3(2.6, 1.7, 2.6)
-paint = Dictionary[StringName, StringName]({&"Rogue_Cape": &"stone_dark", &"Rogue_Head": &"steel_dark", &"Rogue_*": &"stone_dark"})
-glow = Dictionary[StringName, StringName]({&"dagger*": &"fire_core"})
+held_scale = Vector3(1, 1.2, 1)
+paint = Dictionary[StringName, StringName]({&"*_Head": &"", &"Rogue_Cape": &"stone_dark", &"Rogue_Head": &"steel_dark", &"Rogue_*": &"stone_dark"})
 clip_sources = Array[String](["res://art/models/animations/Rig_Medium_General.glb", "res://art/models/animations/Rig_Medium_MovementBasic.glb", "res://art/models/animations/Rig_Medium_CombatMelee.glb", "res://art/models/animations/Rig_Medium_CombatRanged.glb", "res://art/models/animations/Rig_Medium_Special.glb", "res://art/models/animations/Rig_Medium_Simulation.glb"])
 clips = Dictionary[StringName, StringName]({&"idle": &"Idle_A", &"walk": &"Running_A", &"hit": &"Hit_A", &"death": &"Death_A", &"defend": &"Melee_Blocking", &"cast": &"Ranged_Magic_Spellcasting", &"attack": &"Melee_Dualwield_Attack_Stab"})
 gold_trim = true

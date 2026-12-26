@@ -1,13 +1,15 @@
 shader_type canvas_item;
 render_mode unshaded;
-// The dark, smeared, pixelated look over the 3D view (WorldFilter). The four numbers are those of ScreenLook.
-// Every big pixel ("cell") is painted in one color: the paint is dragged into it from along a stroke, then limited to a
-// few shades, then darkened.
+// The dark, muted, pixelated look over the 3D view (WorldFilter). The numbers are those of ScreenLook.
+// Every pixel of the look ("cell") is painted in one color. Without smear, as in the game's own look, that is the picture
+// under it, made a little crisper: five reads per pixel. With smear the paint is dragged into it from along a stroke, which
+// costs many times as much. Then it is graded (muted, darker), and limited to a few shades that are woven into each other.
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform float pixel_size = 4.0;
 uniform float smear = 40.0;
 uniform float darkness = 40.0;
+uniform float muted = 20.0;
 uniform float colors = 8.0;
 uniform float character_smear = 1.0; // share of the smear that is left on characters
 // The flat copies the outlines are made from (field_marks.gdshader). Things that are no character have a green of 0.3.
@@ -16,6 +18,7 @@ uniform sampler2D silhouettes : repeat_disable, filter_nearest;
 const float DESIGN_HEIGHT = 720.0; // pixel_size is measured in a window this high
 const float MAX_DRAG = 0.16; // of the window height, at smear 100
 const int STEPS = 24;
+const float CRISP = 0.45; // how much a cell differs more from its neighbours than in the picture
 const vec3 LUMA = vec3(0.3, 0.6, 0.1);
 
 float hash(vec2 p) {
@@ -41,10 +44,27 @@ bool is_character(vec2 uv) {
 	return unit.a > 0.5 && (unit.g < 0.1 || unit.g > 0.5);
 }
 
-void fragment() {
-	vec2 window = 1.0 / SCREEN_PIXEL_SIZE;
-	float side = max(1.0, pixel_size * window.y / DESIGN_HEIGHT);
-	vec2 cell = floor(FRAGCOORD.xy / side);
+// 0 to 1 in an even weave of 4x4 cells: which of two shades a cell takes when its brightness lies between them.
+float weave(vec2 cell) {
+	ivec2 p = ivec2(cell) & ivec2(3);
+	int low = (p.x ^ p.y) & 1;
+	int high = ((p.x ^ p.y) >> 1) & 1;
+	return (float(low * 8 + (p.y & 1) * 4 + high * 2 + ((p.y >> 1) & 1)) + 0.5) / 16.0;
+}
+
+// The picture under a cell. Read in the middle of a cell two pixels wide, the filter gives the mean of all four.
+vec3 under(vec2 cell, float side, vec2 window) {
+	return textureLod(screen, (cell + 0.5) * side / window, max(0.0, log2(side) - 1.0)).rgb;
+}
+
+vec3 crisp(vec2 cell, float side, vec2 window) {
+	vec3 here = under(cell, side, window);
+	vec3 around = under(cell + vec2(1.0, 0.0), side, window) + under(cell - vec2(1.0, 0.0), side, window)
+			+ under(cell + vec2(0.0, 1.0), side, window) + under(cell - vec2(0.0, 1.0), side, window);
+	return max(here + clamp(here - around * 0.25, vec3(-0.12), vec3(0.12)) * CRISP, vec3(0.0));
+}
+
+vec3 smeared(vec2 cell, float side, vec2 window) {
 	vec2 at = (cell + 0.5) * side; // middle of the cell, in window pixels
 	bool on_character = is_character(at / window);
 	float strength = smear / 100.0 * (on_character ? character_smear : 1.0);
@@ -82,26 +102,28 @@ void fragment() {
 			strongest = tap;
 		}
 	}
-	vec3 paint = mix(mixed / total, strongest, 0.65);
+	return mix(mixed / total, strongest, 0.65);
+}
 
-	// The brightness is cut into shades and the tint kept, with coarser steps: no stray colors in gray stone.
-	// Where two shades meet, whole strokes fall to one side or the other, so the border looks smeared as well.
-	float ragged = (hash(vec2(streak, floor(place.y * 14.0)) + 7.0) - 0.5) * strength * 0.5 + (hash(cell) - 0.5) * 0.15;
+void fragment() {
+	vec2 window = 1.0 / SCREEN_PIXEL_SIZE;
+	float side = max(1.0, floor(pixel_size * window.y / DESIGN_HEIGHT + 0.01)); // whole pixels, or cells differ in size
+	vec2 cell = floor(FRAGCOORD.xy / side);
+	vec3 paint = smear > 0.0 ? smeared(cell, side, window) : crisp(cell, side, window);
+
+	// Strong colors lose more than pale ones, so nothing shines out but what is bright.
 	float gray = dot(paint, LUMA);
-	float shades = max(colors - 1.0, 1.0);
-	float shade = floor(sqrt(gray) * shades + 0.5 + ragged) / shades;
-	shade *= shade;
-	shade = mix(shade, smoothstep(0.0, 1.0, shade), darkness / 100.0);
-	vec3 tint = paint / max(gray, 0.004);
-	tint = floor(tint * shades + 0.5) / shades;
-	paint = tint * shade;
-
+	float vivid = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b));
+	paint = mix(paint, vec3(gray), muted / 100.0 * (0.7 + 0.6 * vivid));
 	// Dark falls hardest on the middle tones, so that lights and pale things still stand out.
 	float dark = darkness / 100.0;
-	paint = mix(paint, vec3(shade), dark * 0.35);
-	paint *= (1.0 - dark * 0.5) * (1.0 - dark * 0.85 * (1.0 - clamp(shade, 0.0, 1.0)));
-	vec2 from_middle = (at / window - 0.5) * 1.5;
+	paint *= (1.0 - dark * 0.4) * (1.0 - dark * 0.7 * (1.0 - smoothstep(0.0, 0.9, gray)));
+	vec2 from_middle = ((cell + 0.5) * side / window - 0.5) * 1.5;
 	paint *= 1.0 - dark * 0.7 * smoothstep(0.25, 1.1, dot(from_middle, from_middle));
 
-	COLOR = vec4(paint, 1.0);
+	// The brightness is cut into shades and the tint kept: no stray colors in gray stone.
+	gray = dot(paint, LUMA);
+	float shades = max(colors - 1.0, 1.0);
+	float shade = floor(sqrt(gray) * shades + mix(0.5, weave(cell), 0.7)) / shades;
+	COLOR = vec4(paint / max(gray, 0.004) * shade * shade, 1.0);
 }
