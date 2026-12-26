@@ -4,6 +4,7 @@ extends GutTest
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const BigArmy := preload("res://tests/fixtures/big_army.gd")
 const DUNGEON_PATH := "res://data/dungeons/dungeon_01.json"
+const BATTLES_AT_LEVEL_5 := 12.0 ## Won by a soldier who was there from the start (tools/simulate_run.gd: 13 is the middle).
 
 var _content: Content
 var _game: GameState
@@ -149,10 +150,23 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 
 
 func test_dungeon_encounters_are_sized_and_winnable() -> void:
-	# After the Green Fields and the guard behind them (docs/balance.md): level 5, and the gold of that spent on recruits.
+	# After the Green Fields and the guard behind them (docs/balance.md): level 5, the gold of that spent on recruits and
+	# the first upgrades, and what the battles until then taught the heroes and the soldiers. That is still less than most
+	# simulated games have at level 5 (6,000 to 7,700 power).
 	_reach_level(5)
 	_game.army.add_creatures(_content.units.get_by_id(&"swordsman") as UnitTypeData, 12, _content.rules)
 	_game.army.add_creatures(_content.units.get_by_id(&"bowman") as UnitTypeData, 5, _content.rules)
+	for champion in _game.army.champions:
+		_game.commander.hero_ranks.add_xp(champion.type, _game.commander.xp)
+		champion.top_hp = BaseStats.max_hp(champion.type, _game.commander)
+	for stack in _game.army.stacks:
+		stack.xp = BATTLES_AT_LEVEL_5
+	_game.roll_trait_offers(_content)
+	for stack in _game.army.stacks:
+		_game.auto_pick_traits(stack.type.id, _content)
+	for type_id: StringName in [&"swordsman", &"bowman"]:
+		for path: UpgradePathData in _content.upgrades.get_all():
+			_game.commander.upgrades.set_level(type_id, path, 1)
 	var layout := DungeonData.load_file(DUNGEON_PATH)
 	assert_true(layout.is_valid())
 	var last := _content.rules.threat_weak_below
