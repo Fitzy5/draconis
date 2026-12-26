@@ -21,7 +21,7 @@ func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
 	_rules.crit_chance = 0.0
-	_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
+	_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 
 
 # --- Helpers --------------------------------------------------------------------------------
@@ -153,14 +153,14 @@ func test_mana_is_10_plus_half_of_knowledge_rounded_down():
 func test_higher_level_commander_fights_with_the_higher_maximum():
 	var commander := _commander()
 	commander.level = 3
-	assert_eq(commander.get_max_hp(_rules), 290, "250 + 2 * 20")
-	commander.current_hp = 290
+	assert_eq(commander.get_max_hp(_rules), 330, "250 + 2 * 40")
+	commander.current_hp = 330
 	var stack := commander.make_battle_stack(1, _rules)
-	assert_eq(stack.get_total_hp(), 290)
+	assert_eq(stack.get_total_hp(), 330)
 	stack.take_damage(1)
-	assert_eq([stack.count, stack.get_total_hp()], [1, 289], "still one rider, not 250 + 39")
+	assert_eq([stack.count, stack.get_total_hp()], [1, 329], "still one rider, not 250 + 79")
 	stack.heal(500)
-	assert_eq(stack.get_total_hp(), 290)
+	assert_eq(stack.get_total_hp(), 330)
 	assert_eq(_unit(&"commander").hp, 250, "the shared stat block is untouched")
 
 
@@ -918,7 +918,7 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
 	assert_eq([rules.hero_places_start, rules.hero_places_max, rules.hero_places_dungeon_max], [1, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
-		rules.mana_per_battle, rules.mana_per_knowledge], [2, 2, 20, 10, 2])
+		rules.mana_per_battle, rules.mana_per_knowledge], [2, 2, 40, 10, 2])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns", "max_dungeon_unit_size",
 			"mana_per_knowledge", "starter_commander"]:

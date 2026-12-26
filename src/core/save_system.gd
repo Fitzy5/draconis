@@ -19,11 +19,10 @@ extends RefCounted
 ##                                                     (ability ids of data/skills among them),
 ##                  "gear": {"owned": [gear ids, in the order found], "equipped": [ids of the owned gear worn]},
 ##                  "hero_gear": {"owned": [hero gear ids, in the order found], "worn": {owned id: hero unit type id}},
-##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
-##    "settlement": {"built": [building ids]},
+##    "settlement": {"levels": {building id: int >= 1}, "stock": [ids of the items in the shop], "stock_day": int >= 0},
 ##    "recruiting": {"available": {creature type id: int >= 0}, "last_growth_day": int >= 1},
 ##    "collection": {"cards": [{"instance": int >= 1, "card": card id}, ...],
 ##                   "equipped": [instance ids, in equip order], "next_instance": int},
@@ -52,7 +51,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no upgrades, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped;
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
@@ -67,7 +66,8 @@ extends RefCounted
 ##
 ## "equipped" of the commander's gear as {slot: id} (when each item had its own kind of slot) is read as the list of its ids.
 ##
-## A save without "settlement" (before the buildings were bought) has the free buildings, and the forge when it has upgrades.
+## A save without "settlement" has the free buildings. One with "built" (before buildings had levels) keeps its shop, whose
+## stock comes with the next new day; its barracks (the Town Hall recruits now), its forge and the "upgrades" are dropped.
 ##
 ## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
 ## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
@@ -157,7 +157,8 @@ static func to_dict(state: GameState) -> Dictionary:
 		"version": SAVE_VERSION,
 		"location": LOCATION_DUNGEON if state.location == GameState.Location.DUNGEON else LOCATION_OVERWORLD,
 		"army": {"stacks": stacks, "champions": champions, "gear_bag": gear_bag},
-		"settlement": {"built": _to_json_value(state.settlement.built)},
+		"settlement": {"levels": _to_json_value(state.settlement.levels), "stock": _to_json_value(state.settlement.stock),
+			"stock_day": state.settlement.stock_day},
 		"commander": {
 			"type": String(state.commander.type.id),
 			"level": state.commander.level,
@@ -168,7 +169,6 @@ static func to_dict(state: GameState) -> Dictionary:
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
 			"hero_gear": _hero_gear_to_dict(state.commander.hero_gear),
-			"upgrades": _upgrades_to_dict(state.commander.upgrades),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
@@ -244,16 +244,6 @@ static func _hero_gear_to_dict(gear: HeroGearState) -> Dictionary:
 	for item_id in gear.wearers:
 		worn[String(item_id)] = String(gear.wearers[item_id])
 	return {"owned": gear.owned.map(func(item: HeroGearData) -> String: return String(item.id)), "worn": worn}
-
-
-static func _upgrades_to_dict(upgrades: UpgradeState) -> Dictionary:
-	var by_type: Dictionary = {}
-	for type_id: StringName in upgrades.levels:
-		var levels: Dictionary = {}
-		for path: UpgradePathData in upgrades.levels[type_id]:
-			levels[String(path.id)] = upgrades.levels[type_id][path]
-		by_type[String(type_id)] = levels
-	return by_type
 
 
 static func _trait_ids(traits: Array[UnitTraitData]) -> Array:
@@ -467,17 +457,25 @@ class _Reader:
 		return item
 
 	func _read_settlement(data: Dictionary, state: GameState) -> void:
-		if not data.has("settlement"):
-			if not state.commander.upgrades.levels.is_empty():
-				state.settlement.built.append(Ids.BUILDING_FORGE)
-			return
 		var saved := _block(data, "settlement", "")
-		for value: Variant in _list(saved, "built", "settlement") if saved.has("built") else []:
-			var building_id := StringName(str(value))
-			if not _content.buildings.has_id(building_id):
-				errors.append("settlement.built: '%s' is not a known building" % [value])
-			elif not state.settlement.has_building(building_id): # the free ones are there already
-				state.settlement.built.append(building_id)
+		var town := state.settlement
+		if saved.has("built") and _list(saved, "built", "settlement").has(String(Ids.BUILDING_EQUIPMENT_SHOP)):
+			town.levels[Ids.BUILDING_EQUIPMENT_SHOP] = 1
+		var levels := _block(saved, "levels", "settlement")
+		for key: Variant in levels:
+			var building := _content.buildings.get_by_id(StringName(str(key))) as BuildingData
+			var level := _int(levels, key, 1, 1, "settlement.levels")
+			if building == null or level > building.get_max_level():
+				errors.append("settlement.levels: '%s' is not a known building with a level %d" % [key, level])
+			else:
+				town.levels[building.id] = level
+		for value: Variant in _list(saved, "stock", "settlement") if saved.has("stock") else []:
+			var item_id := StringName(str(value))
+			if ItemPool.find(item_id, _content) == null or town.stock.has(item_id):
+				errors.append("settlement.stock: '%s' is not a known item listed once" % [value])
+			else:
+				town.stock.append(item_id)
+		town.stock_day = _int(saved, "stock_day", 0, 0, "settlement")
 
 	## XP, the traits and the equipment of a creature stack.
 	func _read_training(entry: Dictionary, stack: StackState) -> void:
@@ -517,7 +515,6 @@ class _Reader:
 		# Gear and passives before the HP, whose maximum they change.
 		commander.gear = _read_gear(_block(data, "gear", "commander"))
 		commander.hero_gear = _read_hero_gear(data, state)
-		commander.upgrades = _read_upgrades(_block(data, "upgrades", "commander"))
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
@@ -576,24 +573,6 @@ class _Reader:
 			if hero == null or item == null or not gear.equip(item.id, hero.type, _content.rules.equipment_slots):
 				errors.append("commander.hero_gear.worn: '%s' cannot be worn by '%s'" % [item_id, worn[item_id]])
 		return gear
-
-	func _read_upgrades(data: Dictionary) -> UpgradeState:
-		var upgrades := UpgradeState.new()
-		for key: Variant in data:
-			var type_id := StringName(str(key))
-			if not Recruiting.is_for_sale(_content.units.get_by_id(type_id) as UnitTypeData):
-				errors.append("commander.upgrades: '%s' is not a unit with upgrades" % key)
-				continue
-			var where := "commander.upgrades.%s" % key
-			var levels := _block(data, key, "commander.upgrades")
-			for path_id: Variant in levels:
-				var path := _content.upgrades.get_by_id(StringName(str(path_id))) as UpgradePathData
-				var level := _int(levels, path_id, 1, 1, where)
-				if path == null or level > UpgradePathData.LEVELS:
-					errors.append("%s: '%s' is not a known path with a level of 1 to %d" % [where, path_id, UpgradePathData.LEVELS])
-				else:
-					upgrades.set_level(type_id, path, level)
-		return upgrades
 
 	func _read_passives(data: Dictionary) -> PassiveState:
 		var passives := PassiveState.new()

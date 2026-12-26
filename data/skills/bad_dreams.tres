@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"bad_dreams"
 display_name = "Dread"
-description = "All enemies deal less damage."
+description = "Hexes are 10% stronger."
 tree = &"dark"
 requires = Array[StringName]([&"open_wounds"])
+opens_tier = 3
 card_id = &"dread"
 card_copies = 2
+card_group = &"hex"
+card_amount_pct = 10

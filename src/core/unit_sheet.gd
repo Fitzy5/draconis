@@ -6,7 +6,7 @@ extends RefCounted
 const HP_SHORT := "%d/%d HP"
 const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
-## What a bonus to one stat of a creature stack says (Ids.UPGRADE_STATS).
+## What a bonus to one stat of a creature stack says (Ids.ARMY_GEAR_STATS).
 const BONUS_TEXTS: Dictionary[StringName, String] = {
 	Ids.STAT_ATK: "+%d ATK", Ids.STAT_RESIST: "+%d resistance", Ids.STAT_HP_PCT: "+%d%% HP", Ids.STAT_INI: "+%d INI",
 	Ids.STAT_MOV: "+%d Speed"}
@@ -171,10 +171,10 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	return line
 
 
-## "+6 resistance, +12% HP": what an upgrade level or a piece of equipment gives a creature stack.
+## "+6 resistance, +12% HP": what a piece of equipment gives a creature stack.
 static func bonus_text(bonuses: Dictionary) -> String:
 	var parts: PackedStringArray = []
-	for stat in Ids.UPGRADE_STATS:
+	for stat in Ids.ARMY_GEAR_STATS:
 		if bonuses.get(stat, 0) > 0:
 			parts.append(BONUS_TEXTS[stat] % bonuses[stat])
 	return ", ".join(parts)

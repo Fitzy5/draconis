@@ -255,6 +255,16 @@ ROAMING = [
     group(135.8, 9.6, {"griffin": 14, "bowman": 48}),
 ]
 OBJECTS += [group(*(c + 0.5 for c in CROSSROADS[name]), army) for name, army in CROSSROADS_GROUPS.items()] + ROAMING
+
+# The armies above were sized when Jan reached level 12 here. Now this map ends around level 6 and soldiers gain few traits,
+# so every army is this share of its size (docs/balance.md): by guard, else by how far east it stands.
+GUARD_SHARES = {"g1": 0.7, "g2": 0.5, "g3": 0.5, "l1": 0.32, "l2": 0.35, "l3": 0.22, "l4": 0.12, "castle": 0.38}
+AREA_SHARES = [(48, 0.85), (91, 0.65), (128, 0.45), (999, 0.35)]
+for entry in OBJECTS:
+    if "army" in entry:
+        name = "castle" if entry["type"] == "red_castle" else entry.get("guard")
+        share = GUARD_SHARES[name] if name else next(part for east, part in AREA_SHARES if entry["pos"][0] < east)
+        entry["army"] = {unit: count if count < 3 else max(1, round(count * share)) for unit, count in entry["army"].items()}
 OBJECTS += [
     encounter(6.5, 48.5, "the_mill"),
     landmark(4.5, 12.5, "graves", "The old graveyard", "The newest stone has no name yet, and the hole is still open."),

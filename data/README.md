@@ -178,7 +178,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 | `description` | String | rules text shown on the card | |
 | `cost` | int | mana to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
-| `tree` | StringName | skill tree that opens the card (`card_tier_skills` skills for its tier) and makes it `card_strength_per_skill`% stronger per skill; empty = always usable. Never shown | `SkillData.TREES` or empty |
+| `tree` | StringName | skill tree that opens the card (a learned skill of it with `opens_tier` at the card's tier or above) and makes it `card_strength_per_skill`% stronger per skill; empty = always usable. The player sees it as `SkillData.KIND_NAMES`: "tier 2 attack ability" | `SkillData.TREES` or empty |
 | `rarity` | StringName | how often level-up offers show the card (weights in `offer_rarity_weights`) [PLACEHOLDER] | `common`, `uncommon` or `rare`; default `common` |
 | `is_obtainable` | bool | false = never found by chance: the basic spells of the starting pool. Level-ups and loot follow it by themselves (`Content.obtainable_cards()`); maps and dungeon bosses must name obtainable cards | default true |
 | `effect` | StringName | what it does | see the effects table |
@@ -286,16 +286,16 @@ that added them:
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_per_battle` (10), `mana_per_knowledge` (2) (the mana of a whole battle; no turn brings more), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (40), `mana_per_battle` (10), `mana_per_knowledge` (2) (the mana of a whole battle; no turn brings more), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
-| M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
+| M22-T3 | `hero_places_start` (1), `hero_place_levels` (3, 5: levels of the commander that bring one more), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
 | M10-T5 | `ability_sp_cap` (5) |
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
-| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (100: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (1), `knowledge_per_even_level` (1), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (3), `card_tier_skills` (1, 3, 5), `card_strength_per_skill` (5%), `max_hex_percent` (90), `offer_tier_step` (3), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
+| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (700: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (2), `knowledge_per_even_level` (2), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (2), `skill_row_levels` (2, 3, 6, 9: the level of the commander from which skills that open tier 1, 2, 3 and the last skills of the trees are offered; this map ends around level 6, later maps go on), `card_strength_per_skill` (10%), `max_hex_percent` (90), `offer_tier_step` (2), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (15), `stamina_normal_speed` (5), `stamina_per_speed` (3): stamina a day = base + per_speed x (the commander's Speed - normal speed) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest Speed - `march_mov_pivot` (4), -`march_mov_clamp`, `march_mov_clamp` (2)); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
@@ -343,51 +343,43 @@ Ids: `chain_mail`, `plate_armor`, `red_aegis`; `banner_of_haste`, `banner_of_iro
 
 ## Buildings: `BuildingData` (`data/buildings/*.tres`)
 
-The buildings of the base. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
-bought, shown once it stands.
+The buildings of the town. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
+bought, shown once it stands. The Town Hall recruits and its level is the level of the town; the shop sells random equipment; every
+other building only sells ability cards.
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
-| `id` | StringName | `barracks` (recruit), `forge` (army upgrades), `equipment_shop` (army equipment) | in `Ids.BUILDINGS`: each needs code that uses it |
+| `id` | StringName | `town_hall`, `arcane_tower`, `barracks`, `temple`, `equipment_shop` | in `Ids.BUILDINGS` |
 | `display_name`, `description` | String | shown on the base screen | not empty |
 | `order` | int | place on the base screen, lowest first | |
-| `price` | int | gold | 0 = a new game has it |
+| `prices` | Array[int] | gold for each level, level 1 first | above 0; 0 for level 1 = a new game has it |
+| `town_level` | int | level of the Town Hall it needs; its level N also needs the Town Hall at N | 1 or more |
+| `trees` | Array[StringName] | sells the obtainable cards of these trees, up to the tier of its level | in `SkillData.TREES` |
+
+In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day), `town_unit_tiers` (1, 3, 5: the highest
+tier for sale). `card_prices` (80, 200, 450) and `item_prices` (300, 700, 1500, for Jan and heroes) go by tier. The shop has
+`shop_size` (5) items of tiers up to the level of the town, new ones every `shop_days` (3) days.
 
 ## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
 
-What the Equipment Shop sells for creature stacks. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
+Equipment for creature stacks, sold in the shop. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
 traits. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
 | `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
-| `tier` | int | place in the shop | 1 to 3 |
+| `tier` | int | the town level at which the shop sells it | 1 to 3 |
 | `price` | int | gold | above 0 |
 | `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
 
 In the rules: `army_gear_levels` (1, 5, 10), the levels at which a stack gets another slot.
 
-## Army upgrades: `UpgradePathData` (`data/upgrades/*.tres`)
-
-The two upgrade paths of the army's units (ROADMAP 4g): `weapons` and `armor`. All names and numbers are [PLACEHOLDER].
-
-| Field | Type | Meaning | Rule |
-|---|---|---|---|
-| `id` | StringName | unique id, file name | not empty |
-| `display_name`, `description` | String | shown on the base screen | not empty |
-| `order` | int | place on the base screen, lowest first | |
-| `level_prices` | Array[int] | gold for each level, for a tier 1 unit | 5, each above 0 |
-| `level_bonuses` | Array[Dictionary] | what each level gives **in total**: `atk`, `resist`, `ini`, `mov`, `hp_pct` (percent of one creature's HP) -> bonus | 5, none empty, each above 0 |
-
-The rules file has the rest: `upgrade_tier_price_factors` (unit tier -> factor on the price), `income_per_day` (gold at End Day)
-and `income_days_per_victory` (End Days that pay after a victory or the start of the game).
-
 Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
 
 | Field | Meaning |
 |---|---|
-| `unit_battles_per_level` (4), `unit_max_level` (10) | won battles for one level, and the last level |
+| `unit_battles_per_level` (9), `unit_max_level` (10) | won battles for one level, and the last level |
 | `trait_offer_size` (3) | traits to pick from at each level-up |
 | `trait_weights_first`, `trait_weights_last` | rarity -> weight in the offer at level 2 and at level 9; in between they move from one to the other. Level 10 offers legendary traits only |
 | `trait_tower_factor` (3) | how much more often a trait of an element comes up once the settlement with its mage tower is free |
@@ -485,9 +477,10 @@ one file cannot show.
 | Field | Meaning |
 |---|---|
 | `id` | Unique, also among the cards. Saves refer to it |
-| `display_name`, `description` | What the level-up shows. Never name the tree or what the commander thinks. With a `card_id` the card's own text is shown instead of `description` |
-| `tree` | `initiative`, `attack`, `defense`, `light`, `dark` or `arcane`. Never shown. Empty for a combo |
+| `display_name`, `description` | What the level-up shows. Never name the tree or what the commander thinks. The level-up adds what it opens and the card it gives |
+| `tree` | `initiative`, `attack`, `defense`, `light`, `dark` or `arcane`. The player only sees the kind of its cards (`KIND_NAMES`). Empty for a combo |
 | `requires` | Learning **any one** of these opens it; same tree. Empty = the start of its tree |
+| `opens_tier` | The commander can use the cards of its tree up to this tier: 1 for the start of a tree, 2 and 3 further in, 0 for the last skill and for combos |
 | `combo_of` | A combo: its two trees. It is learned by itself once both have `combo_tree_skills` skills |
 | `needs` | Not offered before the army has such a unit: `mass`, `concentrated`, `blunt`, `element` |
 | `card_id`, `card_copies` | A card it gives, and how many |

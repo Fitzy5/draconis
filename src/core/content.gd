@@ -1,7 +1,7 @@
 class_name Content
 extends RefCounted
 ## All read-only game data in one object: the rules numbers and the catalogs of cards,
-## unit types, gear, encounters, story moments, passives and army upgrades. Loaded once at startup (GameManager) or by a test, then passed to the
+## unit types, gear, encounters, story moments and passives. Loaded once at startup (GameManager) or by a test, then passed to the
 ## core classes that need definitions. Nothing in here changes during play, and none of it is saved.
 
 const DEFAULT_RULES_PATH := "res://data/rules/default_rules.tres"
@@ -12,7 +12,6 @@ const DEFAULT_GEAR_DIR := "res://data/gear"
 const DEFAULT_ENCOUNTERS_DIR := "res://data/encounters"
 const DEFAULT_STORY_DIR := "res://data/story"
 const DEFAULT_PASSIVES_DIR := "res://data/passives"
-const DEFAULT_UPGRADES_DIR := "res://data/upgrades"
 const DEFAULT_UNIT_TRAITS_DIR := "res://data/unit_traits"
 const DEFAULT_SKILLS_DIR := "res://data/skills"
 const DEFAULT_HERO_GEAR_DIR := "res://data/hero_gear"
@@ -25,12 +24,11 @@ var classes := DataCatalog.new() ## HeroClassData by id: the classes of the hero
 var units := DataCatalog.new() ## UnitTypeData by id: creatures, champions and the commander.
 var gear := DataCatalog.new() ## GearData by id: the commander's items (4c.5.4).
 var hero_gear := DataCatalog.new() ## HeroGearData by id: what the heroes wear.
-var army_gear := DataCatalog.new() ## ArmyGearData by id: what the equipment shop sells for creature stacks.
+var army_gear := DataCatalog.new() ## ArmyGearData by id: equipment for creature stacks.
 var buildings := DataCatalog.new() ## BuildingData by id: the settlement.
 var encounters := DataCatalog.new() ## EncounterData by id (4d.4).
 var story := DataCatalog.new() ## StoryBeatData by id (4d.3).
 var passives := DataCatalog.new() ## PassiveData by id (4d.6).
-var upgrades := DataCatalog.new() ## UpgradePathData by id: weapons and armor of the army (4g).
 var unit_traits := DataCatalog.new() ## UnitTraitData by id: what stacks pick at their level-ups.
 var skills := DataCatalog.new() ## SkillData by id: the hidden skill tree (4e).
 var errors := PackedStringArray() ## Everything that failed to load or validate.
@@ -41,7 +39,7 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 ## champions are checked against it, and so are the units of the encounters. Any other folder empty = none of those.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
 		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
-		skills_dir: String = "", upgrades_dir: String = "", classes_dir: String = "",
+		skills_dir: String = "", classes_dir: String = "",
 		unit_traits_dir: String = "", hero_gear_dir: String = "", buildings_dir: String = "",
 		army_gear_dir: String = "") -> Content:
 	var content := Content.new()
@@ -91,9 +89,6 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not passives_dir.is_empty():
 		content.passives.load_dir(passives_dir, PassiveData)
 		content.errors.append_array(content.passives.errors)
-	if not upgrades_dir.is_empty():
-		content.upgrades.load_dir(upgrades_dir, UpgradePathData)
-		content.errors.append_array(content.upgrades.errors)
 	if not unit_traits_dir.is_empty():
 		content.unit_traits.load_dir(unit_traits_dir, UnitTraitData)
 		content.errors.append_array(content.unit_traits.errors)
@@ -107,7 +102,7 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 ## Loads the game's real data from the default paths under res://data.
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
-		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR, DEFAULT_UPGRADES_DIR,
+		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR,
 		DEFAULT_CLASSES_DIR, DEFAULT_UNIT_TRAITS_DIR, DEFAULT_HERO_GEAR_DIR, DEFAULT_BUILDINGS_DIR,
 		DEFAULT_ARMY_GEAR_DIR)
 
@@ -171,6 +166,11 @@ func check_skills() -> PackedStringArray:
 			var required := skills.get_by_id(required_id) as SkillData
 			if required == null or required == skill or required.tree != skill.tree:
 				problems.append("skill '%s': requires '%s', which is not another skill of its tree" % [skill.id, required_id])
+	for tree in SkillData.TREES:
+		for tier in range(1, CardData.MAX_TIER + 1):
+			if skills.size() > 0 and not skills.get_all().any(func(skill: SkillData) -> bool:
+					return skill.tree == tree and skill.opens_tier == tier):
+				problems.append("skills: none opens tier %d of the tree '%s'" % [tier, tree])
 	return problems
 
 

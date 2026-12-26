@@ -49,12 +49,21 @@ func get_perk(perk: StringName) -> int:
 	return total
 
 
-## True when the commander can play this card: it has no tree, is one of the starting cards, came with a skill, or enough
-## skills of its tree are learned for its tier (RulesConfig.card_tier_skills).
+## The highest tier of a tree's cards that the learned skills open, 0 = none.
+func get_open_tier(tree: StringName) -> int:
+	var tier := 0
+	for skill in learned:
+		if skill.tree == tree:
+			tier = maxi(tier, skill.opens_tier)
+	return tier
+
+
+## True when the commander can play this card: it has no tree, is one of the starting cards, came with a skill, or a
+## learned skill opens its tier of its tree.
 func can_use(card: CardData, rules: RulesConfig) -> bool:
 	return card.tree == &"" or rules.starter_cards.has(card.id) \
 		or learned.any(func(skill: SkillData) -> bool: return skill.card_id == card.id) \
-		or count_in(card.tree) >= rules.card_tier_skills[card.tier - 1]
+		or get_open_tier(card.tree) >= card.tier
 
 
 ## Puts the troop bonuses on a stack or champion of a battle, as one modifier per stat. Not for the commander, like the

@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"war_song"
 display_name = "Draconic War Song"
-tree = &"light"
+tree = &"attack"
 description = "All allies get +80% attack for this battle."
 cost = 4
 tier = 3

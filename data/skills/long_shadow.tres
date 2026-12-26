@@ -6,7 +6,8 @@
 script = ExtResource("1_skill")
 id = &"long_shadow"
 display_name = "Long Shadow"
-description = "Cards that weaken enemies are 10% stronger."
+description = "Abilities that weaken enemies are 10% stronger."
 tree = &"dark"
+opens_tier = 1
 card_group = &"hex"
 card_amount_pct = 10

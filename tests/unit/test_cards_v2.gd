@@ -26,7 +26,7 @@ func before_all():
 	_content = Content.load_default()
 	_real_rules = _content.rules.duplicate()
 	_real_rules.crit_chance = 0.0
-	_real_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
+	_real_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 	_real_rules.commander_start_hand_size = 2
 	_real_rules.mana_per_battle = 5
 	_rules = _real_rules.duplicate()

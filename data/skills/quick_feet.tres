@@ -9,6 +9,7 @@ display_name = "Quick Feet"
 description = "Your troops move 1 tile further in battle."
 tree = &"initiative"
 requires = Array[StringName]([&"even_step"])
+opens_tier = 2
 troop_flat = Dictionary[StringName, int]({
 &"mov": 1
 })

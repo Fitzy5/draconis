@@ -18,9 +18,10 @@ extends Resource
 ## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
-## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander. War Band adds to the start.
+## Hero places (4d.6): champions the player may deploy, on top of the stacks and the commander.
 @export var hero_places_start: int = 0
-@export var hero_places_max: int = 0 ## Never more than this, whatever the passives add.
+@export var hero_place_levels: Array[int] = [] ## Levels of the commander that each bring one more hero place.
+@export var hero_places_max: int = 0 ## Never more than this, whatever the levels and passives add.
 @export var hero_places_dungeon_max: int = 0 ## The most in a dungeon.
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
@@ -170,7 +171,8 @@ extends Resource
 @export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
 @export var offer_started_skills: int = 0 ## How many of them come from trees the player has started; the rest from new trees.
 @export var combo_tree_skills: int = 0 ## Skills in each of its two trees that a combo needs.
-@export var card_tier_skills: Array[int] = [] ## Skills in its tree that open a card, by its tier (tier 1 first).
+## Level of the commander from which a level-up may offer the skills that open tier 1, 2 and 3, and then the last ones of the trees.
+@export var skill_row_levels: Array[int] = []
 @export var card_strength_per_skill: int = 0 ## % that every skill of its tree adds to a card.
 @export var max_hex_percent: int = 0 ## A card never lowers a stat by more % than this.
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
@@ -181,13 +183,16 @@ extends Resource
 ## Days between two growths of the creatures for sale at the base (4b.4.12, M12-T3): 7 = day 8, 15, ...
 @export var growth_interval_days: int = 0
 
-@export_group("Base income and upgrades")
-## Gold every End Day brings (4g), but only on the first `income_days_per_victory` days after a victory (or the start of the
+@export_group("Town")
+## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level), but only on the first `income_days_per_victory` days after a victory (or the start of the
 ## game): waiting must not give endless gold.
-@export var income_per_day: int = 0
+@export var town_income: Array[int] = []
 @export var income_days_per_victory: int = 0
-## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
-@export var upgrade_tier_price_factors: Dictionary[int, float] = {}
+@export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
+@export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
+@export var item_prices: Array[int] = [] ## Gold for equipment of the commander and the heroes in the shop, by its tier.
+@export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
+@export var shop_days: int = 0 ## Days until the stock changes.
 
 @export_group("Enemy AI")
 @export var ai_battle_turns: int = 0 ## Turns that BattleAI counts for a trait that lasts the whole battle.
@@ -253,12 +258,12 @@ func validate() -> PackedStringArray:
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
-			"unit_max_level", "trait_offer_size", "ai_battle_turns"]:
+			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"income_per_day", "income_days_per_victory"]:
+			"income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -279,6 +284,8 @@ func validate() -> PackedStringArray:
 	if hero_places_max < maxi(hero_places_start, hero_places_dungeon_max):
 		problems.append("hero_places_max (%d) is below hero_places_start (%d) or hero_places_dungeon_max (%d)"
 			% [hero_places_max, hero_places_start, hero_places_dungeon_max])
+	if hero_place_levels.any(func(level: int) -> bool: return level < 2):
+		problems.append("hero_place_levels must be levels from 2 on (got %s)" % [hero_place_levels])
 	for field in ["battle_grid_overworld", "battle_grid_dungeon"]:
 		var size: Vector2i = get(field)
 		if size.x < 1 or size.y < 1:
@@ -385,8 +392,8 @@ func validate() -> PackedStringArray:
 	for field in ["xp_level_base", "offer_card_count", "offer_tier_step", "combo_tree_skills", "max_hex_percent"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	if card_tier_skills.size() != CardData.MAX_TIER or card_tier_skills.min() < 1:
-		problems.append("card_tier_skills needs a number of at least 1 for each of the %d tiers" % CardData.MAX_TIER)
+	if skill_row_levels.size() != CardData.MAX_TIER + 1:
+		problems.append("skill_row_levels needs %d levels (got %s)" % [CardData.MAX_TIER + 1, skill_row_levels])
 	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "card_strength_per_skill"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
@@ -396,9 +403,14 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
-	for tier in range(1, UnitTypeData.MAX_TIER + 1):
-		if upgrade_tier_price_factors.get(tier, 0.0) <= 0.0:
-			problems.append("upgrade_tier_price_factors: tier %d needs a factor above 0" % tier)
+	if town_income.is_empty() or town_income.size() != town_unit_tiers.size():
+		problems.append("town_income and town_unit_tiers need one entry per level of the town (got %d and %d)" % [
+			town_income.size(), town_unit_tiers.size()])
+	for field in ["town_income", "town_unit_tiers", "card_prices", "item_prices"]:
+		if (get(field) as Array[int]).any(func(value: int) -> bool: return value < 1):
+			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
+	if card_prices.size() != CardData.MAX_TIER or item_prices.size() != GearData.MAX_TIER:
+		problems.append("card_prices and item_prices need one price per tier (got %d and %d)" % [card_prices.size(), item_prices.size()])
 	for weights: Dictionary[StringName, float] in [trait_weights_first, trait_weights_last]:
 		if weights.size() != Ids.TRAIT_RARITIES.size() or not weights.has_all(Ids.TRAIT_RARITIES) or weights.values().min() < 0.0:
 			problems.append("trait_weights_first and trait_weights_last need a weight of 0 or more for each of %s" % [Ids.TRAIT_RARITIES])

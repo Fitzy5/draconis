@@ -107,10 +107,14 @@ const MAP_OBJECT_TYPES: Array[StringName] = [
 ]
 
 # Buildings of the player's settlement (BuildingData). What each one is for is in GameState.
-const BUILDING_BARRACKS := &"barracks" # recruit
-const BUILDING_FORGE := &"forge" # buy_upgrade
-const BUILDING_EQUIPMENT_SHOP := &"equipment_shop" # buy_army_gear
-const BUILDINGS: Array[StringName] = [BUILDING_BARRACKS, BUILDING_FORGE, BUILDING_EQUIPMENT_SHOP]
+const BUILDING_TOWN_HALL := &"town_hall" # recruit, daily gold, and the level the others need
+const BUILDING_ARCANE_TOWER := &"arcane_tower" # buy_card, like the next two
+const BUILDING_BARRACKS := &"barracks"
+const BUILDING_TEMPLE := &"temple"
+const BUILDING_EQUIPMENT_SHOP := &"equipment_shop" # buy_item
+const BUILDINGS: Array[StringName] = [
+	BUILDING_TOWN_HALL, BUILDING_ARCANE_TOWER, BUILDING_BARRACKS, BUILDING_TEMPLE, BUILDING_EQUIPMENT_SHOP,
+]
 
 # Regions of the road map (4c.4). Every tile of a map with regions belongs to one.
 const REGION_GREEN_FIELDS := &"green_fields"
@@ -135,9 +139,9 @@ const GEAR_COMMANDER_STATS: Array[StringName] = [
 	STAT_HP, STAT_RESIST, STAT_INI, STAT_MOV, STAT_SPELL_POWER, STAT_KNOWLEDGE,
 ]
 const GEAR_ARMY_STATS: Array[StringName] = [STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
-# HP as a percentage of one creature's HP: army upgrades raise it (4g).
+# HP as a percentage of one creature's HP: equipment of stacks raises it.
 const STAT_HP_PCT := &"hp_pct"
-const UPGRADE_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
+const ARMY_GEAR_STATS: Array[StringName] = [STAT_HP_PCT, STAT_ATK, STAT_RESIST, STAT_INI, STAT_MOV]
 
 # The random find of a won fight, which the player takes or leaves for gold (4d.5).
 const REWARD_CARD := &"card"

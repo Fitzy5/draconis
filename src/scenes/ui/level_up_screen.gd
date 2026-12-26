@@ -8,7 +8,7 @@ extends FloatingPanel
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(220, 339)
+const CARD_SIZE := Vector2(264, 383)
 const COMBO_SIZE := Vector2(300, 339)
 
 var game: GameState
@@ -46,7 +46,8 @@ func get_card_button(card_id: StringName) -> Button:
 static func describe_gains(level: int, rules: RulesConfig) -> String:
 	var skill := "+%d Ability Power" % rules.spell_power_per_odd_level if level % 2 == 1 \
 		else "+%d Knowledge" % rules.knowledge_per_even_level
-	return "+%d HP, %s" % [rules.commander_hp_per_level, skill]
+	var place := ", room for one more hero in battle" if rules.hero_place_levels.has(level) else ""
+	return "+%d HP, %s%s" % [rules.commander_hp_per_level, skill, place]
 
 
 func _show_offer() -> void:
@@ -125,13 +126,15 @@ func _make_card(card_id: StringName) -> Button:
 	var face := CardFace.create(card, card.display_name if skill == null else skill.display_name, "Name",
 		CardFace.Picture.ABOVE)
 	face.name = "Face"
-	if card == null: # a permanent ability is a trait of the commander
+	if skill != null: # a skill is a trait of the commander
 		face.add_star(Ids.RARITY_COMMON)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(face)
 	face.add_text(String(card.rarity).capitalize() if skill == null else _describe_kind(skill)).name = "Rarity"
-	var text := card.description if card != null else skill.description
+	var text := card.description if skill == null else skill.description
+	if skill != null and card != null:
+		text += "\nAlso gives %d cards: %s" % [skill.card_copies, card.description]
 	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
@@ -140,6 +143,6 @@ func _make_card(card_id: StringName) -> Button:
 	return button
 
 
-## The line under an ability's name. It says nothing about the tree it comes from.
+## The line under a skill's name: the kind of ability cards it opens. The trees themselves stay hidden.
 static func _describe_kind(skill: SkillData) -> String:
-	return "New ability card, %d copies" % skill.card_copies if skill.card_id != &"" else "Permanent ability"
+	return skill.describe_opening() if skill.opens_tier > 0 else "Permanent ability"

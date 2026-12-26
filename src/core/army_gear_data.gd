@@ -1,6 +1,6 @@
 class_name ArmyGearData
 extends Resource
-## One piece of equipment for a creature stack, sold at the equipment shop. One file per item in `data/army_gear/<id>.tres`.
+## One piece of equipment for a creature stack, sold at the shop. One file per item in `data/army_gear/<id>.tres`.
 ## Read-only at runtime; what the player has is in Army.gear_bag and StackState.gear. Any stack can wear any item in any
 ## slot, but not the same one twice, and the player can buy as many of one as they like. It never carries an element: those are traits (UnitTraitData).
 
@@ -11,7 +11,7 @@ const MAX_TIER := GearData.MAX_TIER
 @export var icon: StringName ## Name of its picture in art/ui/icons.
 @export var tier: int = 1 ## 1 to MAX_TIER: its place in the shop.
 @export var price: int = 0 ## Gold.
-@export var bonuses: Dictionary[StringName, int] = {} ## Ids.UPGRADE_STATS -> bonus for every creature of the stack, above 0.
+@export var bonuses: Dictionary[StringName, int] = {} ## Ids.ARMY_GEAR_STATS -> bonus for every creature of the stack, above 0.
 
 
 func get_bonus(stat: StringName) -> int:
@@ -34,8 +34,8 @@ func validate() -> PackedStringArray:
 	if bonuses.is_empty():
 		problems.append("bonuses is empty")
 	for stat in bonuses:
-		if not Ids.UPGRADE_STATS.has(stat):
-			problems.append("bonuses: '%s' is not one of %s" % [stat, Ids.UPGRADE_STATS])
+		if not Ids.ARMY_GEAR_STATS.has(stat):
+			problems.append("bonuses: '%s' is not one of %s" % [stat, Ids.ARMY_GEAR_STATS])
 		if bonuses[stat] < 1:
 			problems.append("bonuses: %s must be above 0 (got %d)" % [stat, bonuses[stat]])
 	return problems

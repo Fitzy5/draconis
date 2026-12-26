@@ -329,11 +329,16 @@ func _make_slot(index: int, item_name := "", detail := "", icon: StringName = &"
 	return _make_row(node_name, item_icon(icon), item_name, detail, _button("Remove", on_remove))
 
 
-## Every passive found with its effect, in the order they were found.
+## Every skill learned at a level-up, then every passive found, each with its effect and in the order they came.
 func _refresh_passives() -> void:
 	_clear(passive_box)
 	var found := game.commander.passives.found
-	passives_heading.text = "Permanent bonuses" if not found.is_empty() else "Permanent bonuses: none yet"
+	var learned := game.commander.skills.learned
+	passives_heading.text = "Permanent bonuses: none yet" if found.is_empty() and learned.is_empty() else "Permanent bonuses"
+	for skill in learned:
+		var text := skill.description if skill.opens_tier == 0 else "%s. %s" % [skill.describe_opening(), skill.description]
+		passive_box.add_child(_make_row("Skill_%s" % skill.id, TraitStar.STAR, skill.display_name, text, null,
+			TraitStar.color_of(Ids.RARITY_LEGENDARY if skill.is_combo() else Ids.RARITY_COMMON)))
 	for passive: PassiveData in found:
 		var times := found[passive]
 		passive_box.add_child(_make_row("Passive_%s" % passive.id, TraitStar.STAR,

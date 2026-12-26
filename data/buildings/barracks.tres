@@ -6,6 +6,8 @@
 script = ExtResource("1_data")
 id = &"barracks"
 display_name = "Barracks"
-description = "Recruit soldiers while the army is here"
-order = 1
-price = 0
+description = "Sells abilities that make your troops stronger"
+order = 3
+prices = Array[int]([200, 500, 1200])
+town_level = 1
+trees = Array[StringName]([&"initiative", &"attack", &"defense"])

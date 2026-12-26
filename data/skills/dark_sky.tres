@@ -6,8 +6,11 @@
 script = ExtResource("1_skill")
 id = &"dark_sky"
 display_name = "Rain of Arrows"
-description = "Damage to all enemies."
+description = "Damage abilities are 10% stronger."
 tree = &"arcane"
 requires = Array[StringName]([&"first_spark"])
+opens_tier = 2
 card_id = &"rain_of_arrows"
 card_copies = 2
+card_group = &"damage"
+card_amount_pct = 10

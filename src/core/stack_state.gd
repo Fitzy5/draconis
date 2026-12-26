@@ -14,7 +14,7 @@ const ANY_RANGE := 1000 ## get_reach() of a stack that shoots across any battlef
 
 var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outside a battle.
 var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
-var unraised_type: UnitTypeData ## The definition before upgrades, banner and passives raised it, null when nothing could.
+var unraised_type: UnitTypeData ## The definition before banner and passives raised it, null when nothing could.
 var side: StringName = Ids.SIDE_HERO ## Ids.SIDE_HERO is the player's side.
 var faction: StringName = &"" ## The friendly faction that sent this stack (FactionAllies). Empty = no ally.
 var count: int = 0 ## Living creatures, top one included.
@@ -245,7 +245,7 @@ func get_element_share(rules: RulesConfig) -> float:
 		+ UnitTraits.total(self, UnitTraitData.EFFECT_ELEMENT, rules) / 100.0
 
 
-## Resistance to one damage type now, in percent: its own (with upgrades, gear and traits), and what modifiers change for
+## Resistance to one damage type now, in percent: its own (with gear and traits), and what modifiers change for
 ## the physical types. 100 or more = immune.
 func get_resistance(damage_type: StringName) -> int:
 	return type.get_resistance(damage_type) + (get_stat(Ids.STAT_RESIST) if Ids.PHYSICAL_TYPES.has(damage_type) else 0)

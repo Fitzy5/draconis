@@ -25,7 +25,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Buildings"
+text = "Town"
 
 [node name="RecruitTab" type="Button" parent="VBox/Body/Tabs" index="1"]
 unique_name_in_owner = true
@@ -34,33 +34,63 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
+text = "Recruit"
+
+[node name="ArcaneTowerTab" type="Button" parent="VBox/Body/Tabs" index="2"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+text = "Arcane Tower"
+
+[node name="BarracksTab" type="Button" parent="VBox/Body/Tabs" index="3"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
 text = "Barracks"
 
-[node name="UpgradesTab" type="Button" parent="VBox/Body/Tabs" index="2"]
+[node name="TempleTab" type="Button" parent="VBox/Body/Tabs" index="4"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Forge"
+text = "Temple"
 
-[node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="3"]
+[node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="5"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Equipment Shop"
+text = "Shop"
 
-[node name="UpgradesPage" type="ScrollContainer" parent="VBox/Body" index="2"]
+[node name="CardsPage" type="VBoxContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="CardsNote" type="Label" parent="VBox/Body/CardsPage" index="0"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/CardsPage" index="1"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="UpgradeRows" type="VBoxContainer" parent="VBox/Body/UpgradesPage" index="0"]
+[node name="CardRows" type="VBoxContainer" parent="VBox/Body/CardsPage/Scroll" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -114,19 +144,13 @@ layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="Buyers" type="HFlowContainer" parent="VBox/Body/ShopPage" index="0"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
-
-[node name="BuyerLabel" type="Label" parent="VBox/Body/ShopPage" index="1"]
+[node name="ShopNote" type="Label" parent="VBox/Body/ShopPage" index="0"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
 autowrap_mode = 3
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Body/ShopPage" index="2"]
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/ShopPage" index="1"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0

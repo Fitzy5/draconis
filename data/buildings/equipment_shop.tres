@@ -5,7 +5,9 @@
 [resource]
 script = ExtResource("1_data")
 id = &"equipment_shop"
-display_name = "Equipment Shop"
-description = "Buy equipment for the stacks of your army to wear"
-order = 3
-price = 600
+display_name = "Shop"
+description = "Sells equipment for Jan, heroes and soldiers. The stock changes every few days"
+order = 5
+prices = Array[int]([300])
+town_level = 1
+trees = Array[StringName]([])

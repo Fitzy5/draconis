@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"shield_chant"
 display_name = "Draconic Scales"
-tree = &"light"
+tree = &"defense"
 description = "All allies get +25 physical resistance for this battle."
 cost = 5
 tier = 3
