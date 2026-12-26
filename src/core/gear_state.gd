@@ -8,7 +8,7 @@ extends RefCounted
 ## Only outside battle: a battle takes its numbers from the gear when it is set up, except SP and KN, which it reads live.
 
 var owned: Array[GearData] = [] ## Every item found, worn ones included, in the order they were found.
-var equipped: Dictionary[StringName, GearData] = {} ## Slot (Ids.GEAR_SLOTS) -> the item worn there. An empty slot has no key.
+var equipped: Array[GearData] = [] ## What the commander wears, in the order put on. At most RulesConfig.equipment_slots.
 
 
 func has_item(item_id: StringName) -> bool:
@@ -31,44 +31,53 @@ func add_item(item: GearData) -> bool:
 	return true
 
 
-## The item worn in a slot, or null.
-func get_equipped(slot: StringName) -> GearData:
-	return equipped.get(slot)
+func is_worn(item: GearData) -> bool:
+	return equipped.has(item)
 
 
 ## Owned items that are not worn, in the order they were found.
 func get_bag() -> Array[GearData]:
-	return owned.filter(func(item: GearData) -> bool: return get_equipped(item.slot) != item)
+	return owned.filter(func(item: GearData) -> bool: return not is_worn(item))
 
 
-## Wears an owned item in its slot; the item worn there before goes back to the bag. False (nothing changes) for
-## an item that is not owned or is already worn.
-func equip(item_id: StringName) -> bool:
+## Wears an owned item in a free slot of `slots`, or in the place of the worn item `instead_of`, which goes back to the
+## bag. False (nothing changes) for an item that is not owned or is already worn, and without a free slot.
+func equip(item_id: StringName, slots: int, instead_of: StringName = &"") -> bool:
 	var item := find_item(item_id)
-	if item == null or get_equipped(item.slot) == item:
+	if item == null or is_worn(item):
 		return false
-	equipped[item.slot] = item
+	var place := equipped.find(find_item(instead_of)) if instead_of != &"" else -1
+	if place != -1:
+		equipped[place] = item
+	elif equipped.size() < slots:
+		equipped.append(item)
+	else:
+		return false
 	return true
 
 
-## Takes the item in a slot off, into the bag. False when the slot is empty.
-func unequip(slot: StringName) -> bool:
-	return equipped.erase(slot)
+## Takes a worn item off, into the bag. False when it is not worn.
+func unequip(item_id: StringName) -> bool:
+	var item := find_item(item_id)
+	if item == null or not is_worn(item):
+		return false
+	equipped.erase(item)
+	return true
 
 
-## Sum of what the worn armor and relic add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
+## Sum of what the worn items add to one of the commander's stats (Ids.GEAR_COMMANDER_STATS).
 func get_commander_bonus(stat: StringName) -> int:
 	return _sum(stat, false)
 
 
-## What the worn banner adds to one stat (Ids.GEAR_ARMY_STATS) of every stack in the army.
+## What the worn banners add to one stat (Ids.GEAR_ARMY_STATS) of every stack in the army.
 func get_army_bonus(stat: StringName) -> int:
 	return _sum(stat, true)
 
 
 func _sum(stat: StringName, for_army: bool) -> int:
 	var total := 0
-	for slot: StringName in equipped:
-		if equipped[slot].is_for_army() == for_army:
-			total += equipped[slot].get_bonus(stat)
+	for item in equipped:
+		if item.is_for_army == for_army:
+			total += item.get_bonus(stat)
 	return total

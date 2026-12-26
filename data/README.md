@@ -49,7 +49,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `kind` | StringName | `creature`, `champion`, `commander` or `enemy_commander` (`Ids.UNIT_KINDS`) | listed |
 | `hp` | int | HP of one creature | at least 1 |
 | `atk` | int | attack skill: each point above or below `stack_atk_average` (5) is 5% damage | 0 or more |
-| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max`; the commander has none, it never attacks |
+| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
 | `ini` | int | initiative | at least 1 |
 | `mov` | int | Speed: tiles per move; the commander's also sets the stamina per day on the map | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
@@ -282,11 +282,11 @@ that added them:
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
 | M9-T3 | `stack_atk_weight` (0.05), `stack_atk_average` (5), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_resist` (15) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_commander_offense` (7.2: in place of the attack the commander does not have), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.3), `hero_bonus_skill_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
+| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.3), `hero_bonus_skill_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
-| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_base` (8), `mana_start` (2), `mana_per_turn` (4), `mana_per_knowledge` (2) (mana builds up, 4b.4.4), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
+| M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (20), `mana_per_battle` (10), `mana_per_knowledge` (2) (the mana of a whole battle; no turn brings more), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
 | M10-T4 | The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
@@ -306,16 +306,16 @@ that added them:
 
 ## Hero equipment: `HeroGearData` (`data/hero_gear/*.tres`)
 
-What the heroes of the army wear. Each item exists once per game. All names and numbers are [PLACEHOLDER].
+What the heroes of the army wear, `equipment_slots` (3) each. Any item fits any slot. Each item exists once per game. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
-| `slot` | StringName | `weapon`, `armor` or `charm` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
 | `tier` | int | rolled like the commander's gear (`reward_gear_tier_weights`) | 1 to 3 |
 | `hero_classes` | Array[HeroClassData] | who can wear it | empty = every hero |
 | `bonuses` | Dictionary[StringName, int] | `hp`, `atk`, `resist`, `ini`, `mov`, `mag` -> flat bonus | each above 0 |
-| `element` | StringName | the element of the wearer's attack | weapons only |
+| `element` | StringName | the element of the wearer's attack; of two such items the one found last counts | listed |
 | `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `InventoryScreen.PERK_TEXTS` | each above 0 |
 | `class_power_discount` | int | the powers of its class cost this much less mana | 0 or more |
 
@@ -323,17 +323,18 @@ It is found after fights (`reward_kind_weights`) and in every chest.
 
 ## Gear: `GearData` (`data/gear/*.tres`)
 
-The commander's items (ROADMAP 4c.5.4), 3 per slot, one of each tier. All names and numbers are [PLACEHOLDER].
+The commander's items (ROADMAP 4c.5.4). The commander wears `equipment_slots` (3); any item fits any slot. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
 | `display_name` | String | shown in the UI | not empty |
-| `slot` | StringName | `armor`, `banner` or `relic` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
+| `is_for_army` | bool | a banner: the bonus goes to the army, not to the commander | |
 | `tier` | int | how strong it is: which fights give it (4d.5) | 1 to 3 |
 | `bonuses` | Dictionary[StringName, int] | stat -> flat bonus | not empty, each above 0 |
 
-Armor and relic change the commander: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
+Items for the commander change: `hp`, `resist` (physical resistance), `ini`, `spell_power`, `knowledge`. A banner changes exactly
 one of `atk`, `resist`, `ini`, `mov` on every stack of the army. `knowledge` (mana at the start of a
 battle, and the most that can be saved up) is legal but no item uses it yet.
 
@@ -354,13 +355,13 @@ bought, shown once it stands.
 
 ## Army equipment: `ArmyGearData` (`data/army_gear/*.tres`)
 
-What the Equipment Shop sells for creature stacks. Any stack can wear any item, one of each kind at most. No elements: those are
+What the Equipment Shop sells for creature stacks. Any stack can wear any item in any slot, but not the same one twice. No elements: those are
 traits. All names and numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id`, `display_name` | | unique id (file name), name in the UI | not empty |
-| `slot` | StringName | its kind: `weapon`, `armor` or `charm` | listed |
+| `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
 | `tier` | int | place in the shop | 1 to 3 |
 | `price` | int | gold | above 0 |
 | `bonuses` | Dictionary[StringName, int] | `atk`, `resist`, `ini`, `mov`, `hp_pct` -> bonus | each above 0 |
@@ -457,7 +458,7 @@ that can be deployed: camilo's "hero size"), `stack_places` (the same for creatu
 
 ## Special traits: `TraitData` (`data/traits/*.tres`)
 
-The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. `description` is what the player reads:
+The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. More go in `passives` (enemy commanders, the Bowman). `description` is what the player reads:
 `{amount}`, `{limit}`, `{every}`, `{radius}` and `{turns}` are filled in from the fields, without a sign. `effect` is one of
 `Ids.SPECIAL_EFFECTS`; a field an effect does not use must stay 0.
 
@@ -473,6 +474,7 @@ The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. 
 | `rage` | +`amount`% damage times the share of HP it lost |
 | `splash`, `drain`, `thorns` | `amount`% of the damage: to enemies next to the target, back as HP, back to a melee attacker |
 | `armor` | -`amount`% damage from melee hits, or from shots with `against_shots` |
+| `far_shot` | shoots up to `limit`% of its range, with -`amount`% damage beyond the range itself |
 | `long_shot`, `always_retaliates` | none |
 
 ## Skill trees and combos: `SkillData` (`data/skills/*.tres`)
@@ -587,7 +589,7 @@ Read by `OverworldMapData`. A bad file never crashes: it is rejected with a list
 {"id": "overworld_03", "width": 168, "height": 56,
  "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
  "party_start": [5, 34],
- "start_resources": {"gold": 400},
+ "start_resources": {"gold": 0},
  "rows": ["mmm...", ...],            // `height` strings of `width` letters; row y, column x = tile (x, y)
  "objects": [{"type": "encounter", "tile": [14, 24], "encounter_id": "wolves_at_the_farm"}, ...]}
 ```

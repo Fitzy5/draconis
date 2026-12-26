@@ -4,7 +4,7 @@
   "height": 56,
   "legend": {"g": "grass", "f": "forest", "s": "swamp", "w": "water", "m": "mountain", "r": "road"},
   "party_start": [5, 34],
-  "start_resources": {"gold": 400},
+  "start_resources": {"gold": 0},
   "rows": [
     "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
     "mfffffffgmmmfggmmmmfffmfffmmmmmmfgmmmmmffgffmfffmmmmffmmmmmmmmmmmgggmmffmmmmmmmfggfffmmmmmggmmffmmgggggggmmmffffffmmmgggmmgggfmmmmmfffggmmfgffmmfffffmmmmmmmmmggmmmmmmmm",

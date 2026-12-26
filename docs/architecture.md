@@ -94,7 +94,7 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 |---|---|---|
 | `StackState` | `stack_state.gd` | A unit type plus `count` and `top_hp` (4b.4.1). Champions and the commander are stacks of count 1, so battle, timeline, damage and AI handle one kind of unit. `from_type`, `copy_for_battle`, `get_total_hp`, `is_dead`, `take_damage` (returns creatures killed), `heal` (never above `start_count`), `get_stat` / `set_modifier` / `remove_modifier` (modifiers by source: the same source and stat replaces, never stacks), plus battle fields `anchor`, `shots_left`, `has_retaliated`, `ability_uses`, `statuses`. M9-T3 adds `can_shoot` (ranged type with shots left) and `clear_retaliation` (BattleState calls it at the start of the stack's own turn). `split_off` makes the second half for the trait `split` (`has_split`, `split_from`, `whole_start_count`). |
 | `Army` | `army.gd` | Up to `army_max_stacks` creature stacks (same type merges) plus champions (kept apart, never merged). `add_creatures`, `set_creature_count` (after a battle; 0 removes), `remove_stack`, `find_stack`, `add_champion`, `get_champion`, `get_average_stealth`, `get_stealth` (by arena, 4j.1). |
-| `CommanderState` | `commander_state.gd` | The player's hero: `type` (kind commander), `level`, `xp`, `spell_power`, `knowledge`, `current_hp`, `pending_offers` (one per level reached, oldest first; `get_offer` is the one to pick from now). `create`, `get_max_hp`, `get_start_mana` (floor(KN / 2)), `get_max_mana` (5 + floor(KN / 2)), `get_hand_size` (2 + floor(level / 2)), `make_battle_stack` (above level 1 the stack gets a copy of the stat block with the higher HP, because `StackState` counts creatures from `type.hp`). |
+| `CommanderState` | `commander_state.gd` | The player's hero: `type` (kind commander), `level`, `xp`, `spell_power`, `knowledge`, `current_hp`, `pending_offers` (one per level reached, oldest first; `get_offer` is the one to pick from now). `create`, `get_max_hp`, `get_max_mana` (`mana_per_battle` + floor(KN / 2) + passives: all the mana of a battle), `get_hand_size` (2 + floor(level / 2)), `make_battle_stack` (above level 1 the stack gets a copy of the stat block with the higher HP, because `StackState` counts creatures from `type.hp`). |
 | `HeroProgression` | `hero_progression.gd` | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level` (total XP), `add_xp` (stat gains, stores one offer per level before it is shown), `max_offer_tier`, `roll_offer` (3 distinct, tier cap, game Rng: a rarity by weight, then any card of it), `roll_level_offer` (the same with abilities of the skill tree, section 9), `choose_offer`. Called by `GameState.apply_battle_result` (`Loot.xp`, `Loot.levels_gained`) and `GameState.choose_offer`. |
 | `Recruiting` | `recruiting.gd` | Base stock (4b.4.12): `available` per type, `last_growth_day`. `setup` (one week of growth), `is_for_sale` (creatures with weekly growth above 0), `price`, `buy` (gold, availability, merge, cap; `creatures_recruited` event), `on_new_day` (growth on day 8, 15, ...; a late call adds every missed week). |
 | `BuildingData`, `Settlement` | `building_data.gd`, `settlement.gd` | The buildings of the base (`data/buildings/`) and which ones stand (`GameState.settlement`, saved). Buy with `GameState.build`; `recruit`, `buy_upgrade` and `buy_army_gear` fail with `ERR_NOT_BUILT` without theirs. |
@@ -202,7 +202,7 @@ down) → the unit spends its actions (`RulesConfig.actions_per_turn`) in any or
 one, a melee `attack` none, each at most once. `defend`, `wait` and `end_turn` end the turn, and so does having nothing left to
 do. `check_use_left(kind)` says why something cannot be done any more. An attack reaches as many tiles as
 `StackState.get_reach()` says: the range stat, 1 for melee units and for shooters without shots. The
-commander gets a new hand and `mana_per_turn` more mana at the start of each of its turns.
+commander gets a new hand at the start of each of its turns. The mana (`CommanderState.get_max_mana`) is for the whole battle.
 The heroes' abilities take mana from the same pool on their own turns.
 
 ### Saving
@@ -261,7 +261,7 @@ battle system now.
 | `EffectData.battle_amount`, `works_in_v1`; stats `mag`, `res`, `spd`, `max_hp` | `amount`; `Ids.STACK_STATS` |
 | `GameState.party`, `begin_encounter`, `apply_combat_result`, `is_party_wiped` | `army` and `commander`, `begin_battle`, `apply_battle_result`, `is_defeated` |
 | `OverworldState.party_tile`, `move_party`, `preview_path`, starvation | `party_pos` / `get_party_tile()`, `move_party_to`, `preview_path_to`; there is no food any more (M22-T9) |
-| `RulesConfig`: hit chances, variance, `initiative_die`, `combat_grid_*`, `mana_per_round`, `max_party_size`, `stamina_per_day`, `terrain_costs`, food and starvation per hero | `battle_grid_*`, `mana_base`, `army_max_stacks`, `stamina_base` and its group, `move_costs` |
+| `RulesConfig`: hit chances, variance, `initiative_die`, `combat_grid_*`, `mana_per_round`, `max_party_size`, `stamina_per_day`, `terrain_costs`, food and starvation per hero | `battle_grid_*`, `mana_per_battle`, `army_max_stacks`, `stamina_base` and its group, `move_costs` |
 | Save format 1 (`party`, `party_tile`) | Save format 2 (`army`, `commander`, `party_pos`) |
 
 `test_core_architecture.gd` fails if one of the deleted classes comes back.
@@ -282,7 +282,7 @@ have their phase 3 fields, save blocks and ids, so the tasks that run side by si
 
 | State | Owner | Save block | Filled in by |
 |---|---|---|---|
-| Items found, item worn per slot | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules, done), M17-T4 (screen) |
+| Items found, items worn | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules, done), M17-T4 (screen) |
 | Equipment for heroes found, who wears it | `CommanderState.hero_gear` (`HeroGearState`) | `commander.hero_gear` | done |
 | Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
 | Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
@@ -306,9 +306,9 @@ The save stays version 2: every new field is optional and a missing one gets its
 
 | Class | File | What it is |
 |---|---|---|
-| `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `slot`, `tier`, `bonuses` (stat → flat bonus), `is_for_army()`, `get_bonus`, `validate`. The 9 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `get_equipped`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
-| `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, weapon, armor and charm, a weapon for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards`: after fights and in chests. |
+| `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `icon`, `tier`, `bonuses` (stat → flat bonus), `is_for_army`, `get_bonus`, `validate`. The 9 items are in `data/gear/`. |
+| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `is_worn`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
+| `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, some items for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards`: after fights and in chests. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `paid_days_left`, `places` (a `Place` per dungeon id: switches, shortcut, chest, enemies that stay away; `get_place`); `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 

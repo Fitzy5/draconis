@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261230
+const SEED := 20261232
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days.
@@ -138,12 +138,12 @@ func _dungeon_entrance() -> int:
 
 # --- the base and the army --------------------------------------------------------------------------------
 
-## Walks to the base and buys as many RECRUIT as the gold of a new game pays for.
+## Walks to the base and buys as many RECRUIT as some gold pays for.
 func _recruit_at_base() -> void:
 	var game := GameManager.game
 	var view := SceneRouter.current as OverworldView
+	game.overworld.add_resource(Ids.RESOURCE_GOLD, 400) # a new game has none
 	var amount := game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	assert_gt(amount, 0, "a new game has some gold")
 	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
 		return entry["type"] == Ids.OBJECT_TOWN)
 	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
@@ -341,7 +341,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	var game := GameManager.game
 	assert_eq([game.army.stacks.size(), game.army.champions.size()], [2, 1])
 	var full_day := OverworldNav.daily_stamina(GameManager.get_content().rules, game.commander)
-	assert_eq(game.collection.size(), 20)
+	assert_eq(game.collection.size(), 10)
 	assert_eq(game.rng.get_seed(), SEED)
 	var start_tile := game.overworld.get_party_tile()
 
@@ -403,11 +403,13 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	for i in MAX_ROADBLOCKS:
 		assert_true(await _travel_to(entrance_tile), "walked toward the dungeon entrance")
 		await wait_until(func() -> bool:
-			return SceneRouter.current is DeploymentView or SceneRouter.current is DungeonView, 30.0, "arrived")
+			return SceneRouter.current is DeploymentView or StoryMenu.encounter_panel.visible, 30.0, "arrived")
 		if not SceneRouter.current is DeploymentView:
 			break
 		await _win_battle()
 		await wait_until(func() -> bool: return SceneRouter.current is OverworldView, 3.0, "back on the road")
+	StoryMenu.encounter_panel.step_in_button.pressed.emit()
+	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "stepped in")
 	var dungeon := SceneRouter.current as DungeonView
 	assert_eq(game.location, GameState.Location.DUNGEON)
 	await wait_physics_frames(2)

@@ -20,17 +20,7 @@ const OWNER_PORTRAIT := 32
 ## stretches the panel.
 const DETAIL_WIDTH := 180.0
 const TEXT_WIDTH := 300.0
-const SLOT_NAMES: Dictionary[StringName, String] = {
-	Ids.GEAR_WEAPON: "Weapon", Ids.GEAR_ARMOR: "Armor", Ids.GEAR_BANNER: "Banner", Ids.GEAR_RELIC: "Relic",
-	Ids.GEAR_CHARM: "Charm",
-}
-const SLOT_ICONS: Dictionary[StringName, String] = {
-	Ids.GEAR_WEAPON: "res://art/ui/icons/gear.png",
-	Ids.GEAR_ARMOR: "res://art/ui/icons/army.png",
-	Ids.GEAR_BANNER: "res://art/ui/icons/banner.png",
-	Ids.GEAR_RELIC: "res://art/ui/icons/relic.png",
-	Ids.GEAR_CHARM: "res://art/ui/icons/star.png",
-}
+const ICON_PATH := "res://art/ui/icons/%s.png"
 const STAT_NAMES: Dictionary[StringName, String] = {
 	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_RESIST: "RES", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
 	Ids.STAT_SPELL_POWER: "SP", Ids.STAT_KNOWLEDGE: "KN",
@@ -104,14 +94,19 @@ func refresh() -> void:
 	_refresh_spells()
 
 
-## The commander wears an item from the bag.
-func equip(item_id: StringName) -> bool:
-	return _finish(game.commander.equip_gear(item_id, content.rules), &"gear_equip")
+## The commander wears an item from the bag, in a free slot or in the place of a worn one.
+func equip(item_id: StringName, instead_of: StringName = &"") -> bool:
+	return _finish(game.commander.equip_gear(item_id, content.rules, instead_of), &"gear_equip")
 
 
-## The commander takes off what is in a slot.
-func unequip(slot: StringName) -> bool:
-	return _finish(game.commander.unequip_gear(slot, content.rules), &"gear_equip")
+## The commander takes off a worn item.
+func unequip(item_id: StringName) -> bool:
+	return _finish(game.commander.unequip_gear(item_id, content.rules), &"gear_equip")
+
+
+## The picture of an item (GearData.icon and the like).
+static func item_icon(icon: StringName) -> Texture2D:
+	return load(ICON_PATH % icon) as Texture2D
 
 
 ## "+2 ATK, +1 SP", or "army +3 ATK" for a banner.
@@ -120,17 +115,17 @@ static func describe_bonuses(item: GearData) -> String:
 	for stat: StringName in item.bonuses:
 		parts.append("+%d %s" % [item.bonuses[stat], STAT_NAMES[stat]])
 	var text := ", ".join(parts)
-	return "army " + text if item.is_for_army() else text
+	return "army " + text if item.is_for_army else text
 
 
 ## The hero shown wears an item from the bag.
 func equip_hero(item_id: StringName) -> bool:
-	return _finish(game.commander.equip_hero_gear(item_id, _hero()), &"gear_equip")
+	return _finish(game.commander.equip_hero_gear(item_id, _hero(), content.rules), &"gear_equip")
 
 
-## The hero shown takes off what is in a slot.
-func unequip_hero(slot: StringName) -> bool:
-	return _finish(game.commander.unequip_hero_gear(slot, _hero()), &"gear_equip")
+## The hero shown takes off a worn item.
+func unequip_hero(item_id: StringName) -> bool:
+	return _finish(game.commander.unequip_hero_gear(item_id, _hero()), &"gear_equip")
 
 
 ## The stack shown wears an item from the bag.
@@ -157,24 +152,23 @@ static func describe_hero_gear(item: HeroGearData, rules: RulesConfig) -> String
 	return ", ".join(parts)
 
 
-## "Weapon for a Knight or Cleric", "Charm for any hero".
-static func describe_hero_slot(item: HeroGearData) -> String:
+## "For a Knight or Cleric", "For any hero".
+static func describe_wearer(item: HeroGearData) -> String:
 	var names: PackedStringArray = []
 	for hero_class in item.hero_classes:
 		names.append(hero_class.get_rank_name(1))
-	return "%s for %s" % [SLOT_NAMES[item.slot], "any hero" if names.is_empty() else "a " + " or ".join(names)]
+	return "For %s" % ("any hero" if names.is_empty() else "a " + " or ".join(names))
 
 
-## What wearing an owned item would change, e.g. "ATK 8 → 10". A banner shows the army's bonus instead.
+## What wearing an owned item in a free slot would change, e.g. "SP 8 → 10". A banner shows the army's bonus instead.
 func describe_change(item: GearData) -> String:
-	var worn := game.commander.gear.get_equipped(item.slot)
-	var stats := Ids.GEAR_ARMY_STATS if item.is_for_army() else Ids.GEAR_COMMANDER_STATS
+	var stats := Ids.GEAR_ARMY_STATS if item.is_for_army else Ids.GEAR_COMMANDER_STATS
 	var parts: PackedStringArray = []
 	for stat in stats:
-		var delta := item.get_bonus(stat) - (worn.get_bonus(stat) if worn != null else 0)
+		var delta := item.get_bonus(stat)
 		if delta == 0:
 			continue
-		if item.is_for_army():
+		if item.is_for_army:
 			var now := game.commander.gear.get_army_bonus(stat)
 			parts.append("Army %s +%d → +%d" % [STAT_NAMES[stat], now, now + delta])
 		else:
@@ -252,8 +246,8 @@ func _refresh_equipment() -> void:
 	if hero == null:
 		for stat in Ids.GEAR_COMMANDER_STATS:
 			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _commander_value(stat)])
-		for slot in Ids.GEAR_SLOTS:
-			slot_box.add_child(_make_gear_slot(slot))
+		for i in content.rules.equipment_slots:
+			slot_box.add_child(_make_gear_slot(i))
 		equipment_note.show()
 		equipment_note.text = "A banner helps the whole army."
 	else:
@@ -262,12 +256,14 @@ func _refresh_equipment() -> void:
 		for stat in Ids.GEAR_ARMY_STATS:
 			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _type_value(type, stat)])
 		stats.append("MAG %d" % type.mag)
-		for slot in Ids.HERO_GEAR_SLOTS:
-			slot_box.add_child(_make_hero_slot(hero, slot))
-		var banner := game.commander.gear.get_equipped(Ids.GEAR_BANNER)
-		equipment_note.visible = banner != null
-		if banner != null:
-			equipment_note.text = "The commander's %s (%s) is counted here." % [banner.display_name, describe_bonuses(banner)]
+		for i in content.rules.equipment_slots:
+			slot_box.add_child(_make_hero_slot(hero, i))
+		var banners: PackedStringArray = []
+		for item in game.commander.gear.equipped:
+			if item.is_for_army:
+				banners.append("%s (%s)" % [item.display_name, describe_bonuses(item)])
+		equipment_note.visible = not banners.is_empty()
+		equipment_note.text = "Counted here from the commander: %s." % ", ".join(banners)
 	stats_label.text = "  ".join(stats)
 	if hero != null:
 		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
@@ -289,10 +285,10 @@ func _refresh_stack_equipment(stack: StackState) -> void:
 			continue
 		var item := stack.gear[i]
 		var detail := UnitSheet.bonus_text(item.bonuses)
-		slot_box.add_child(_make_row("Slot_%d" % (i + 1), _slot_icon(item.slot), item.display_name,
+		slot_box.add_child(_make_row("Slot_%d" % (i + 1), item_icon(item.icon), item.display_name,
 			detail if i < places else "%s. Does nothing until then" % opens, _button("Remove", unequip_stack.bind(item))))
 	equipment_note.show()
-	equipment_note.text = "A stack wears one weapon, one armor and one charm at most."
+	equipment_note.text = "A stack cannot wear the same item twice."
 
 
 ## "High Wizard, 420 of 3000 XP".
@@ -305,25 +301,32 @@ func _describe_class(type: UnitTypeData) -> String:
 	return text
 
 
-func _make_gear_slot(slot: StringName) -> PanelContainer:
-	var item := game.commander.gear.get_equipped(slot)
-	var row := _make_row("Slot_%s" % slot, _slot_icon(slot),
-		item.display_name if item != null else SLOT_NAMES[slot],
-		"%s · %s" % [SLOT_NAMES[slot], describe_bonuses(item)] if item != null else "Empty",
-		_button("Remove", func() -> void: unequip(slot)) if item != null else null)
+func _make_gear_slot(index: int) -> PanelContainer:
+	var worn := game.commander.gear.equipped
+	var item := worn[index] if index < worn.size() else null
+	var row := _make_slot(index, item.display_name if item != null else "", describe_bonuses(item) if item != null else "",
+		item.icon if item != null else &"", unequip.bind(item.id) if item != null else Callable())
 	row.set_drag_forwarding(
 		func(_at: Vector2) -> Variant: return _drag_gear(row, item),
-		func(_at: Vector2, data: Variant) -> bool: return _dragged_gear_slot(data) == slot,
-		func(_at: Vector2, data: Variant) -> void: equip(data[GEAR_KEY]))
+		func(_at: Vector2, data: Variant) -> bool: return _is_dragged_gear(data, false),
+		func(_at: Vector2, data: Variant) -> void: equip(data[GEAR_KEY], item.id if item != null else &""))
 	return row
 
 
-func _make_hero_slot(hero: StackState, slot: StringName) -> PanelContainer:
-	var item := game.commander.hero_gear.get_equipped(hero.type.id, slot)
-	return _make_row("Slot_%s" % slot, _slot_icon(slot),
-		item.display_name if item != null else SLOT_NAMES[slot],
-		describe_hero_gear(item, content.rules) if item != null else "Empty",
-		_button("Remove", func() -> void: unequip_hero(slot)) if item != null else null)
+func _make_hero_slot(hero: StackState, index: int) -> PanelContainer:
+	var worn := game.commander.hero_gear.get_worn(hero.type.id)
+	if index >= worn.size():
+		return _make_slot(index)
+	var item := worn[index]
+	return _make_slot(index, item.display_name, describe_hero_gear(item, content.rules), item.icon, unequip_hero.bind(item.id))
+
+
+## One equipment slot of the commander or a hero, empty without a name.
+func _make_slot(index: int, item_name := "", detail := "", icon: StringName = &"", on_remove := Callable()) -> PanelContainer:
+	var node_name := "Slot_%d" % (index + 1)
+	if item_name.is_empty():
+		return _make_row(node_name, null, "Slot %d" % (index + 1), "Empty", null)
+	return _make_row(node_name, item_icon(icon), item_name, detail, _button("Remove", on_remove))
 
 
 ## Every passive found with its effect, in the order they were found.
@@ -367,11 +370,11 @@ func _refresh_army_bag(stack: StackState) -> void:
 	for item: ArmyGearData in game.army.gear_bag:
 		var count := game.army.gear_bag[item]
 		total += count
-		var button := _button("Equip", equip_stack.bind(item))
+		var button := _equip_button(equip_stack.bind(item), stack.gear.size() < stack.get_gear_places(content.rules))
 		button.disabled = not game.army.can_wear(stack, item, content.rules)
-		bag_box.add_child(_make_row("Item_%s" % item.id, _slot_icon(item.slot),
+		bag_box.add_child(_make_row("Item_%s" % item.id, item_icon(item.icon),
 			item.display_name if count == 1 else "%s ×%d" % [item.display_name, count],
-			"%s · %s" % [SLOT_NAMES[item.slot], UnitSheet.bonus_text(item.bonuses)], button))
+			UnitSheet.bonus_text(item.bonuses), button))
 	bag_note.text = "Nothing for stacks. The Equipment Shop at the base sells it." if total == 0 else _count_items(total)
 
 
@@ -380,16 +383,17 @@ static func _count_items(count: int) -> String:
 
 
 func _make_hero_item(item: HeroGearData) -> PanelContainer:
-	return _make_row("Item_%s" % item.id, _slot_icon(item.slot), item.display_name,
-		"%s · %s" % [describe_hero_slot(item), describe_hero_gear(item, content.rules)],
-		_button("Equip", func() -> void: equip_hero(item.id)))
+	return _make_row("Item_%s" % item.id, item_icon(item.icon), item.display_name,
+		"%s · %s" % [describe_wearer(item), describe_hero_gear(item, content.rules)],
+		_equip_button(func() -> void: equip_hero(item.id),
+			game.commander.hero_gear.get_worn(selected).size() < content.rules.equipment_slots))
 
 
 ## An item of the commander in the bag.
 func _make_item(item: GearData) -> PanelContainer:
-	var row := _make_row("Item_%s" % item.id, _slot_icon(item.slot), item.display_name, describe_change(item),
-		_button("Equip", func() -> void: equip(item.id)))
-	row.tooltip_text = "%s: %s" % [SLOT_NAMES[item.slot], describe_bonuses(item)]
+	var row := _make_row("Item_%s" % item.id, item_icon(item.icon), item.display_name, describe_change(item),
+		_equip_button(equip.bind(item.id), game.commander.gear.equipped.size() < content.rules.equipment_slots))
+	row.tooltip_text = describe_bonuses(item)
 	row.set_drag_forwarding(
 		func(_at: Vector2) -> Variant: return _drag_gear(row, item),
 		_can_drop_in_bag, _drop_in_bag)
@@ -456,29 +460,24 @@ func _card_name(instance_id: int) -> String:
 func _drag_gear(source: Control, item: GearData) -> Variant:
 	if item == null or selected != COMMANDER:
 		return null
-	var preview := _make_row("Preview", _slot_icon(item.slot), item.display_name, "", null)
+	var preview := _make_row("Preview", item_icon(item.icon), item.display_name, "", null)
 	preview.theme = theme
 	source.set_drag_preview(preview)
 	return {GEAR_KEY: item.id}
 
 
-## The slot of the item in some drag data, or &"" when it is not gear.
-func _dragged_gear_slot(data: Variant) -> StringName:
-	if not (data is Dictionary and data.has(GEAR_KEY)):
-		return &""
-	return game.commander.gear.find_item(data[GEAR_KEY]).slot
+## True when some drag data is an item of the commander that is worn (or, with false, that is in the bag).
+func _is_dragged_gear(data: Variant, is_worn: bool) -> bool:
+	return data is Dictionary and data.has(GEAR_KEY) \
+		and game.commander.gear.is_worn(game.commander.gear.find_item(data[GEAR_KEY])) == is_worn
 
 
 func _can_drop_in_bag(_at: Vector2, data: Variant) -> bool:
-	var slot := _dragged_gear_slot(data)
-	if slot == &"":
-		return false
-	var worn := game.commander.gear.get_equipped(slot)
-	return worn != null and worn.id == data[GEAR_KEY]
+	return _is_dragged_gear(data, true)
 
 
 func _drop_in_bag(_at: Vector2, data: Variant) -> void:
-	unequip(_dragged_gear_slot(data))
+	unequip(data[GEAR_KEY])
 
 
 # --- Building blocks ------------------------------------------------------------------------
@@ -526,8 +525,13 @@ func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: S
 	return panel
 
 
-func _slot_icon(slot: StringName) -> Texture2D:
-	return load(SLOT_ICONS[slot]) as Texture2D
+## Equip, off with the reason while no slot is free.
+func _equip_button(on_pressed: Callable, has_free_slot: bool) -> Button:
+	var button := _button("Equip", on_pressed)
+	button.disabled = not has_free_slot
+	if not has_free_slot:
+		button.tooltip_text = "No free slot: remove something first"
+	return button
 
 
 func _button(text: String, on_pressed: Callable) -> Button:

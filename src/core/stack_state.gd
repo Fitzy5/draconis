@@ -23,7 +23,7 @@ var start_count: int = 0 ## Count at the start of this battle; healing never goe
 var xp: float = 0.0 ## Won battles of a creature stack, the average over its creatures: recruits bring it down (Army).
 var traits: Array[UnitTraitData] = [] ## The trait picked at each level-up, in order (UnitTraits). See get_active_traits().
 var trait_offer: Array[UnitTraitData] = [] ## What is on offer for the next pick. Between battles only.
-var gear: Array[ArmyGearData] = [] ## What a creature stack wears, one of a kind at most. See get_active_gear(). Change it through Army.
+var gear: Array[ArmyGearData] = [] ## What a creature stack wears, no item twice. See get_active_gear(). Change it through Army.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -229,14 +229,6 @@ func get_active_gear(rules: RulesConfig) -> Array[ArmyGearData]:
 	return gear.slice(0, get_gear_places(rules))
 
 
-## The item of this kind (Ids.ARMY_GEAR_KINDS) it wears, or null.
-func get_gear_of_kind(kind: StringName) -> ArmyGearData:
-	for item in gear:
-		if item.slot == kind:
-			return item
-	return null
-
-
 ## The element its attack carries now, one of Ids.ELEMENTS, or empty: of its nature, or from a trait.
 func get_element(rules: RulesConfig) -> StringName:
 	if type.element != &"":
@@ -269,19 +261,16 @@ func get_shape(rules: RulesConfig) -> StringName:
 	return &""
 
 
-## False for the player's commander: it plays cards, moves and can be hit, but never attacks or strikes back.
-func can_attack() -> bool:
-	return type.kind != Ids.UNIT_KIND_COMMANDER
-
-
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
-## the special trait long_shot.
+## the special trait long_shot, `limit` percent of the range stat with far_shot.
 func get_reach() -> int:
 	if type.is_ranged() and not can_shoot():
 		return 1
 	if TraitRules.has(self, Ids.SPECIAL_LONG_SHOT):
 		return ANY_RANGE
-	return maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))
+	var reach := maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))
+	var far := TraitRules.find(self, Ids.SPECIAL_FAR_SHOT)
+	return reach if far == null else roundi(reach * far.limit / 100.0)
 
 
 ## Times this stack can still use the ability in this battle; 0 for one it does not know.

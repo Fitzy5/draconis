@@ -208,7 +208,7 @@ func test_tile_at_screen_matches_projection() -> void:
 
 func test_start_resources_are_read_and_checked() -> void:
 	var map_data := OverworldMapData.load_file(MAP_PATH)
-	assert_eq(map_data.start_resources[Ids.RESOURCE_GOLD], 400, "a new game starts with some gold")
+	assert_eq(map_data.start_resources[Ids.RESOURCE_GOLD], 0, "a new game starts without gold")
 	var head := '{"width": 1, "height": 1, "legend": {"g": "grass"}, "rows": ["g"], "party_start": [0, 0], "start_resources": '
 	assert_eq(OverworldMapData.parse(head + '{"gold": 5}}').start_resources[Ids.RESOURCE_GOLD], 5)
 	assert_false(OverworldMapData.parse(head + '{"mana": 5}}').is_valid(), "unknown resource")

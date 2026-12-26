@@ -125,17 +125,6 @@ const REGIONS: Array[StringName] = [
 const PLACE_RED_CASTLE := &"red_castle"
 
 # Gear (4c.5.4).
-const GEAR_WEAPON := &"weapon" # heroes only: the commander does not fight
-const GEAR_ARMOR := &"armor"
-const GEAR_BANNER := &"banner" # for the army; the other slots are for the commander
-const GEAR_RELIC := &"relic"
-const GEAR_CHARM := &"charm"
-## What each hero of the army wears (HeroGearData).
-const HERO_GEAR_SLOTS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
-## What the commander wears.
-const GEAR_SLOTS: Array[StringName] = [GEAR_ARMOR, GEAR_BANNER, GEAR_RELIC]
-## The kinds of equipment for creature stacks (ArmyGearData).
-const ARMY_GEAR_KINDS: Array[StringName] = [GEAR_WEAPON, GEAR_ARMOR, GEAR_CHARM]
 # Commander stats that are not stack stats.
 const STAT_HP := &"hp" # maximum HP
 const STAT_SPELL_POWER := &"spell_power" # SP
@@ -231,8 +220,9 @@ const SPECIAL_DRAIN := &"drain" # its attacks heal it by a share of the HP they 
 const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage they do to it
 const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
 const SPECIAL_LONG_SHOT := &"long_shot" # no limit to its range
+const SPECIAL_FAR_SHOT := &"far_shot" # shoots up to `limit` percent of its range, beyond the range itself with `amount` percent less damage
 const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
 const SPECIAL_EFFECTS: Array[StringName] = [
 	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,
-	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_ALWAYS_RETALIATES,
+	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_FAR_SHOT, SPECIAL_ALWAYS_RETALIATES,
 ]

@@ -8,7 +8,7 @@
 script = ExtResource("1_gear")
 id = &"deep_well_staff"
 display_name = "Deep Well Staff"
-slot = &"weapon"
+icon = &"gear"
 tier = 3
 hero_classes = Array[ExtResource("2_class")]([ExtResource("3_wizard")])
 bonuses = Dictionary[StringName, int]({

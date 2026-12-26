@@ -145,14 +145,12 @@ func _add_card(found: CardData, button: Button = null) -> void:
 func _add_gear(item: Resource, button: Button = null) -> void:
 	var detail := ""
 	if item is GearData:
-		detail = "%s for %s: %s" % [InventoryScreen.SLOT_NAMES[item.slot], game.commander.type.display_name,
-			InventoryScreen.describe_bonuses(item)]
+		detail = "Equipment for %s: %s" % [game.commander.type.display_name, InventoryScreen.describe_bonuses(item)]
 	elif item is HeroGearData:
-		detail = "%s: %s" % [InventoryScreen.describe_hero_slot(item), InventoryScreen.describe_hero_gear(item, content.rules)]
+		detail = "%s: %s" % [InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)]
 	elif item is ArmyGearData:
 		detail = "Equipment for soldiers: %s" % UnitSheet.bonus_text(item.bonuses)
-	_add_row(load(InventoryScreen.SLOT_ICONS[item.slot]) as Texture2D, item.display_name,
-		detail + ". Put it on in the inventory.", button)
+	_add_row(InventoryScreen.item_icon(item.icon), item.display_name, detail + ". Put it on in the inventory.", button)
 
 
 ## A picture, a name with a muted line under it, and a button (may be null).

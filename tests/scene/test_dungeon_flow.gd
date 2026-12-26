@@ -12,6 +12,7 @@ var _host: Node
 
 
 func before_each() -> void:
+	StoryMenu.pause_tree = false # the test waits while the panel of the entrance is open
 	GameManager.end_game()
 	_host = Node.new()
 	add_child_autofree(_host)
@@ -22,6 +23,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	StoryMenu.pause_tree = true
 	SceneRouter.host = null
 	SceneRouter.animate_combat = true
 	SceneRouter.capture_mouse = true

@@ -144,7 +144,7 @@ func pointed_tile(screen_position: Vector2) -> Vector2i:
 func aimed_enemy() -> int:
 	var unit := ready_unit()
 	var target: StackState = view.state.stacks.get(_pointed)
-	if unit == null or target == null or not unit.can_attack() or target.is_dead() or target.side == unit.side \
+	if unit == null or target == null or target.is_dead() or target.side == unit.side \
 			or view.state.check_use_left(CombatAction.ATTACK) != ActionResult.ERR_NONE:
 		return BattleGridView.NO_UNIT
 	return _pointed
@@ -192,9 +192,6 @@ func click_unit(unit_id: int) -> bool:
 		return false
 	var other: StackState = view.state.stacks.get(unit_id)
 	if other == null or other.side == unit.side:
-		return false
-	if not unit.can_attack():
-		message.emit("%s does not fight: play ability cards" % unit.type.display_name)
 		return false
 	var spent := UnitSheet.use_reason(view.state, CombatAction.ATTACK)
 	if not spent.is_empty():

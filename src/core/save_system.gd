@@ -17,7 +17,7 @@ extends RefCounted
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
-##                  "gear": {"owned": [gear ids, in the order found], "equipped": {slot: owned gear id}},
+##                  "gear": {"owned": [gear ids, in the order found], "equipped": [ids of the owned gear worn]},
 ##                  "hero_gear": {"owned": [hero gear ids, in the order found], "worn": {owned id: hero unit type id}},
 ##                  "upgrades": {creature type id: {upgrade path id: level, 1 to 5}},
 ##                  "passives": {passive id: times found, int >= 1},
@@ -64,6 +64,8 @@ extends RefCounted
 ##
 ## A stack without "traits" (before they came) picks one for each of its levels; magic weapons and shapes of that time are
 ## dropped.
+##
+## "equipped" of the commander's gear as {slot: id} (when each item had its own kind of slot) is read as the list of its ids.
 ##
 ## A save without "settlement" (before the buildings were bought) has the free buildings, and the forge when it has upgrades.
 ##
@@ -233,10 +235,8 @@ static func _march_to_dict(march: EnemyMarch) -> Dictionary:
 
 
 static func _gear_to_dict(gear: GearState) -> Dictionary:
-	var equipped: Dictionary = {}
-	for slot: StringName in gear.equipped:
-		equipped[String(slot)] = String(gear.equipped[slot].id)
-	return {"owned": gear.owned.map(func(item: GearData) -> String: return String(item.id)), "equipped": equipped}
+	var to_id := func(item: GearData) -> String: return String(item.id)
+	return {"owned": gear.owned.map(to_id), "equipped": gear.equipped.map(to_id)}
 
 
 static func _hero_gear_to_dict(gear: HeroGearState) -> Dictionary:
@@ -487,8 +487,8 @@ class _Reader:
 		stack.trait_offer = _read_traits(raw, "offer", entry["where"])
 		for value: Variant in _list(raw, "gear", entry["where"]) if raw.has("gear") else []:
 			var item := _army_gear(value, entry["where"] + ".gear")
-			if item != null and stack.get_gear_of_kind(item.slot) != null:
-				errors.append("%s.gear: two items of the kind '%s'" % [entry["where"], item.slot])
+			if item != null and stack.gear.has(item):
+				errors.append("%s.gear: '%s' is listed twice" % [entry["where"], value])
 			elif item != null:
 				stack.gear.append(item)
 
@@ -546,15 +546,17 @@ class _Reader:
 			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
 			if not gear.add_item(item):
 				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
-		var equipped := _block(data, "equipped", "commander.gear")
-		for slot: Variant in equipped:
-			if _content.hero_gear.has_id(StringName(str(equipped[slot]))):
-				continue
-			var item := gear.find_item(StringName(str(equipped[slot])))
-			if item == null or item.slot != StringName(str(slot)):
-				errors.append("commander.gear.equipped: '%s' is not an owned item for slot '%s'" % [equipped[slot], slot])
-			else:
-				gear.equipped[item.slot] = item
+		# Before the slots became all alike it was {slot: id}.
+		var equipped: Array = []
+		if data.get("equipped") is Dictionary:
+			equipped = (data["equipped"] as Dictionary).values()
+		elif data.has("equipped"):
+			equipped = _list(data, "equipped", "commander.gear")
+		for value: Variant in equipped:
+			var item_id := StringName(str(value))
+			if not _content.hero_gear.has_id(item_id) and not gear.equip(item_id, _content.rules.equipment_slots):
+				errors.append("commander.gear.equipped: '%s' is not an owned item listed once, in one of %d slots" % [
+					value, _content.rules.equipment_slots])
 		return gear
 
 	## The weapons an old save has among the commander's gear come first.
@@ -571,8 +573,7 @@ class _Reader:
 		for item_id: Variant in worn:
 			var hero := state.army.get_champion(StringName(str(worn[item_id])))
 			var item := gear.find_item(StringName(str(item_id)))
-			if hero == null or item == null or gear.get_equipped(hero.type.id, item.slot) != null \
-					or not gear.equip(item.id, hero.type):
+			if hero == null or item == null or not gear.equip(item.id, hero.type, _content.rules.equipment_slots):
 				errors.append("commander.hero_gear.worn: '%s' cannot be worn by '%s'" % [item_id, worn[item_id]])
 		return gear
 

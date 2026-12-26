@@ -6,7 +6,7 @@
 script = ExtResource("1_gear")
 id = &"crown_of_stars"
 display_name = "Crown of Stars"
-slot = &"relic"
+icon = &"relic"
 tier = 3
 bonuses = Dictionary[StringName, int]({
 &"spell_power": 4

@@ -687,7 +687,7 @@ def write(land, regions):
 
     lines = ["{", '  "id": "overworld_03",', f'  "width": {WIDTH},', f'  "height": {HEIGHT},',
              f'  "legend": {json.dumps(LEGEND)},', f'  "party_start": {json.dumps(list(PARTY_START))},',
-             '  "start_resources": {"gold": 400},', '  "rows": [',
+             '  "start_resources": {"gold": 0},', '  "rows": [',
              quoted("".join(land[x, y] for x in range(WIDTH)) for y in range(HEIGHT)), "  ],", '  "regions": [',
              ",\n".join("    " + json.dumps({"letter": letter, "id": region_id, "name": name})
                         for letter, region_id, name in REGIONS), "  ],", '  "region_rows": [',

@@ -9,7 +9,7 @@
 script = ExtResource("1_gear")
 id = &"iron_sword"
 display_name = "Iron Sword"
-slot = &"weapon"
+icon = &"gear"
 tier = 1
 hero_classes = Array[ExtResource("2_class")]([ExtResource("3_knight"), ExtResource("3_rogue")])
 bonuses = Dictionary[StringName, int]({
