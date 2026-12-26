@@ -13,7 +13,8 @@ Verified with the Linux headless binary: `godot --headless --path . --quit` exit
 
 1. Install the Godot 4 standard build.
 2. Project Manager -> Import -> select `project.godot`.
-3. Press F5. The main menu opens (New Game, Continue, Quit).
+3. Press F5. The main menu opens in fullscreen at 1440p, or at the size of a smaller screen. Display, there and in the
+   Esc menu, switches between fullscreen and a window and changes the resolution.
 
 ### Troubleshooting (Windows)
 

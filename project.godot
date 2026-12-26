@@ -20,6 +20,7 @@ GameManager="*res://src/autoload/game_manager.gd"
 SceneRouter="*res://src/autoload/scene_router.gd"
 Audio="*res://src/autoload/audio.gd"
 UiSounds="*res://src/autoload/ui_sounds.gd"
+Display="*res://src/autoload/display.gd"
 WorldFilter="*res://src/autoload/world_filter.gd"
 PauseMenu="*res://src/scenes/ui/pause_menu.tscn"
 LevelUpMenu="*res://src/scenes/ui/level_up_menu.tscn"
@@ -29,6 +30,9 @@ StoryMenu="*res://src/scenes/ui/story_menu.tscn"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=3
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 
 [gui]
 

@@ -39,6 +39,7 @@ var _filter := ColorRect.new()
 var _marks := ColorRect.new()
 var _overlays: Array[SubViewport] = [] ## Silhouettes, marks and texts: each has one camera, a copy of the scene's.
 var _marks_view: SubViewport ## The one of _overlays with the marks: at rest while there are none, as on most of the map.
+var _texts_view: SubViewport ## The one of _overlays with the texts.
 var _marks_seen := true ## There were marks in the last frame, so its picture has something in it.
 var _last_number := 0
 var _layer := CanvasLayer.new()
@@ -158,8 +159,11 @@ func _process(_delta: float) -> void:
 	_marks_view.render_target_update_mode = \
 			SubViewport.UPDATE_ALWAYS if has_marks or _marks_seen else SubViewport.UPDATE_DISABLED
 	_marks_seen = has_marks # one more picture after the last mark has gone, without it
+	var window := get_window()
 	for overlay in _overlays:
-		overlay.size = Vector2i(get_viewport().get_visible_rect().size)
+		# In real pixels: the texts always sharp, the others like the 3D view itself.
+		var share := 1.0 if overlay == _texts_view else window.scaling_3d_scale
+		overlay.size = Vector2i((window.size * share).round())
 		var copy := overlay.get_camera_3d()
 		copy.global_transform = _camera.global_transform
 		copy.fov = _camera.fov
@@ -216,7 +220,10 @@ func _build() -> void:
 	marks_material.set_shader_parameter(&"active_color", Palette.shared().outline_active)
 
 	var texts_shown := TextureRect.new()
-	texts_shown.texture = _add_overlay(TEXT_LAYER).get_texture()
+	_texts_view = _add_overlay(TEXT_LAYER)
+	texts_shown.texture = _texts_view.get_texture()
+	texts_shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE # its pixels are those of the window, not of the menus
+	texts_shown.stretch_mode = TextureRect.STRETCH_SCALE
 	texts_shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texts_shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(texts_shown)
