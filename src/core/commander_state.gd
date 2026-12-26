@@ -79,15 +79,12 @@ func get_hand_size(rules: RulesConfig) -> int:
 	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
 
 
-## The most mana the commander can save up in a battle (4b.4.4): mana_base + floor(KN / mana_per_knowledge).
+## The mana for a whole battle, which the commander's cards and the heroes' abilities share: mana_per_battle +
+## floor(KN / mana_per_knowledge), plus passives (Deep Focus). No turn brings more.
 func get_max_mana(rules: RulesConfig) -> int:
-	return rules.mana_base + _knowledge_mana(rules)
-
-
-## Mana a battle starts with, before the first commander turn adds mana_per_turn: mana_start + floor(KN / mana_per_knowledge), plus
-## passives (Deep Focus), at most get_max_mana().
-func get_start_mana(rules: RulesConfig) -> int:
-	return mini(rules.mana_start + _knowledge_mana(rules) + get_passive_bonus(Ids.PASSIVE_START_MANA), get_max_mana(rules))
+	@warning_ignore("integer_division")
+	var from_knowledge := get_knowledge() / rules.mana_per_knowledge
+	return rules.mana_per_battle + from_knowledge + get_passive_bonus(Ids.PASSIVE_START_MANA)
 
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
@@ -157,7 +154,3 @@ func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
 	var stack := StackState.from_type(unit_id, definition, Ids.SIDE_HERO, 1)
 	stack.top_hp = mini(current_hp, max_hp)
 	return stack
-
-
-func _knowledge_mana(rules: RulesConfig) -> int:
-	return floori(float(get_knowledge()) / rules.mana_per_knowledge)

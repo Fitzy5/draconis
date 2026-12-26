@@ -36,7 +36,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export_group("Traits and abilities")
 @export var traits: Array[StringName] = [] ## Each one of Ids.TRAITS.
 @export var special: TraitData = null ## The special trait of this unit (4h). Every unit in data/units has one.
-@export var passives: Array[TraitData] = [] ## Enemy commanders only: what they have besides `special`.
+@export var passives: Array[TraitData] = [] ## What enemy commanders, and a few creatures, have besides `special`.
 ## Resistance to each damage type, in percent: 20 takes off a fifth, 100 = immune, below 0 = weak. Types not listed are 0.
 @export var resistances: Dictionary[StringName, int] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
@@ -127,7 +127,7 @@ func validate() -> PackedStringArray:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stealth < 0 or stealth > 100:
 		problems.append("stealth must be 0 to 100 (got %d)" % stealth)
-	if dmg_min < 1 and kind != Ids.UNIT_KIND_COMMANDER: # who never attacks
+	if dmg_min < 1:
 		problems.append("dmg_min must be at least 1 (got %d)" % dmg_min)
 	if dmg_max < dmg_min:
 		problems.append("dmg_max (%d) is below dmg_min (%d)" % [dmg_max, dmg_min])
@@ -158,6 +158,7 @@ func validate() -> PackedStringArray:
 			% [gold_cost, weekly_growth])
 	_validate_classes(problems)
 	_validate_commander_fields(problems)
+	_validate_passives(problems)
 	var seen_traits: Dictionary[StringName, bool] = {}
 	for trait_id: StringName in traits:
 		if not Ids.TRAITS.has(trait_id):
@@ -205,8 +206,6 @@ func _validate_classes(problems: PackedStringArray) -> void:
 ## What an enemy commander needs and what only it may have (4k).
 func _validate_commander_fields(problems: PackedStringArray) -> void:
 	if kind != Ids.UNIT_KIND_ENEMY_COMMANDER:
-		if not passives.is_empty():
-			problems.append("passives are only for enemy commanders")
 		return
 	if gold_cost < 1 or weekly_growth != 0:
 		problems.append("an enemy commander needs a gold_cost above 0 (what beating it is worth) and no weekly_growth (got %d, %d)"
@@ -217,14 +216,19 @@ func _validate_commander_fields(problems: PackedStringArray) -> void:
 			spells += hero_classes[i].get_powers(class_ranks[i]).size()
 	if spells < 1 or spells > MAX_COMMANDER_SPELLS:
 		problems.append("an enemy commander knows 1 to %d spells (got %d)" % [MAX_COMMANDER_SPELLS, spells])
+	var count := get_specials().size()
+	if count < 1 or count > MAX_COMMANDER_PASSIVES:
+		problems.append("an enemy commander has 1 to %d passives (got %d)" % [MAX_COMMANDER_PASSIVES, count])
+
+
+func _validate_passives(problems: PackedStringArray) -> void:
 	if passives.has(null):
 		problems.append("passives: an entry is empty")
 		return
-	var specials := get_specials()
-	if specials.is_empty() or specials.size() > MAX_COMMANDER_PASSIVES:
-		problems.append("an enemy commander has 1 to %d passives (got %d)" % [MAX_COMMANDER_PASSIVES, specials.size()])
+	if not passives.is_empty() and kind != Ids.UNIT_KIND_ENEMY_COMMANDER and kind != Ids.UNIT_KIND_CREATURE:
+		problems.append("passives are only for enemy commanders and creatures")
 	var seen: Dictionary[StringName, bool] = {}
-	for passive in specials:
+	for passive in get_specials():
 		if passive != special:
 			for problem in passive.validate():
 				problems.append("passives: %s: %s" % [passive.id, problem])
