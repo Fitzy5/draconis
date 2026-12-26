@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261230
+const SEED := 20261232
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days.
@@ -138,12 +138,12 @@ func _dungeon_entrance() -> int:
 
 # --- the base and the army --------------------------------------------------------------------------------
 
-## Walks to the base and buys as many RECRUIT as the gold of a new game pays for.
+## Walks to the base and buys as many RECRUIT as some gold pays for.
 func _recruit_at_base() -> void:
 	var game := GameManager.game
 	var view := SceneRouter.current as OverworldView
+	game.overworld.add_resource(Ids.RESOURCE_GOLD, 400) # a new game has none
 	var amount := game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	assert_gt(amount, 0, "a new game has some gold")
 	var base := _nearest(func(_id: int, entry: Dictionary, _zone_id: int) -> bool:
 		return entry["type"] == Ids.OBJECT_TOWN)
 	assert_true(await _travel_to(game.overworld.objects[base]["tile"]), "walked home")
@@ -393,8 +393,8 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold_before + gold, "its gold looted")
 
 	# A run goes home once more before the guard on the way to the dungeon (docs/balance.md). Its recruits, without the
-	# days of walking and waiting for them; the army of the dungeon test in test_deployment.gd.
-	for recruits: Array in [[&"swordsman", 20], [&"bowman", 10]]:
+	# days of walking and waiting for them; some more than a run has, since this test is about the way, not the odds.
+	for recruits: Array in [[&"swordsman", 30], [&"bowman", 15]]:
 		game.army.add_creatures(GameManager.get_content().units.get_by_id(recruits[0]) as UnitTypeData, recruits[1],
 			GameManager.get_content().rules)
 

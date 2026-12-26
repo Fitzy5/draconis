@@ -8,7 +8,7 @@ extends FloatingPanel
 
 signal card_chosen(card_id: StringName)
 
-const CARD_SIZE := Vector2(220, 339)
+const CARD_SIZE := Vector2(264, 383)
 const COMBO_SIZE := Vector2(300, 339)
 
 var game: GameState
@@ -134,7 +134,7 @@ func _make_card(card_id: StringName) -> Button:
 	face.add_text(String(card.rarity).capitalize() if skill == null else _describe_kind(skill)).name = "Rarity"
 	var text := card.description if skill == null else skill.description
 	if skill != null and card != null:
-		text += "\nAlso gives %d × %s: %s" % [skill.card_copies, card.display_name, card.description]
+		text += "\nAlso gives %d cards: %s" % [skill.card_copies, card.description]
 	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas

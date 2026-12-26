@@ -6,7 +6,7 @@
 script = ExtResource("1_gear")
 id = &"swift_feather"
 display_name = "Swift Feather"
-slot = &"charm"
+icon = &"star"
 tier = 1
 bonuses = Dictionary[StringName, int]({
 &"ini": 2

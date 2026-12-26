@@ -111,7 +111,7 @@ func _played_game(seed_value: int = SEED) -> GameState:
 	# Gear and progress on the road (M15-T1): three items found, one worn; the other dungeon cleared, the game won.
 	for item_id: StringName in [&"old_tome", &"chain_mail", &"banner_of_war"]:
 		assert_true(game.commander.gear.add_item(_content.gear.get_by_id(item_id) as GearData))
-	game.commander.gear.equipped[Ids.GEAR_ARMOR] = game.commander.gear.find_item(&"chain_mail")
+	game.commander.gear.equipped.append(game.commander.gear.find_item(&"chain_mail"))
 	assert_true(game.progress.mark_dungeon_cleared(&"dungeon_02"))
 	# Upgrades (M25-T1): one unit with both paths, one the army does not have; one paid day left.
 	var weapons := _content.upgrades.get_by_id(&"weapons") as UpgradePathData
@@ -851,8 +851,8 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 	for case: Array in [
 			["commander", {"gear": {"owned": ["excalibur"]}}, "'excalibur' is not a known item listed once"],
 			["commander", {"gear": {"owned": ["old_tome", "old_tome"]}}, "'old_tome' is not a known item listed once"],
-			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "is not an owned item for slot 'relic'"],
-			["commander", {"gear": {"owned": ["old_tome"], "equipped": {"weapon": "old_tome"}}}, "for slot 'weapon'"],
+			["commander", {"gear": {"equipped": {"relic": "old_tome"}}}, "'old_tome' is not an owned item"],
+			["commander", {"gear": {"owned": ["old_tome"], "equipped": ["old_tome", "old_tome"]}}, "'old_tome' is not an owned item listed once"],
 			["progress", {"cleared_dungeons": ["atlantis"]}, "'atlantis' is not a known dungeon listed once"],
 			["commander", {"upgrades": {"knight": {"weapons": 1}}}, "'knight' is not a unit with upgrades"],
 			["commander", {"upgrades": {"swordsman": {"weapons": 6}}}, "'weapons' is not a known path with a level of 1 to 5"],

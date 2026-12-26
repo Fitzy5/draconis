@@ -143,9 +143,9 @@ func test_new_commander_has_the_starting_numbers():
 	assert_eq(commander.get_max_hp(_rules), 250)
 
 
-func test_max_mana_is_8_plus_half_of_knowledge_rounded_down():
+func test_mana_is_10_plus_half_of_knowledge_rounded_down():
 	var commander := _commander()
-	for pair: Array in [[0, 8], [1, 8], [2, 9], [3, 9], [5, 10], [8, 12]]:
+	for pair: Array in [[0, 10], [1, 10], [2, 11], [3, 11], [5, 12], [8, 14]]:
 		commander.knowledge = pair[0]
 		assert_eq(commander.get_max_mana(_rules), pair[1], "KN %d" % pair[0])
 
@@ -918,7 +918,7 @@ func test_rules_hold_the_deployment_and_commander_numbers():
 		rules.max_dungeon_unit_size], [5, 3, 3, 2])
 	assert_eq([rules.hero_places_start, rules.hero_places_max, rules.hero_places_dungeon_max], [1, 3, 2])
 	assert_eq([rules.commander_start_spell_power, rules.commander_start_knowledge, rules.commander_hp_per_level,
-		rules.mana_base, rules.mana_per_knowledge], [2, 2, 40, 8, 2])
+		rules.mana_per_battle, rules.mana_per_knowledge], [2, 2, 40, 10, 2])
 	var empty := "\n".join(RulesConfig.new().validate())
 	for field in ["deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns", "max_dungeon_unit_size",
 			"mana_per_knowledge", "starter_commander"]:

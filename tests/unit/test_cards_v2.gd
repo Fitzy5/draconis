@@ -1,6 +1,6 @@
 extends GutTest
 # M10-T4: the commander's cards in the v2 battle (battle_state.gd, battle_cards.gd, deck.gd, effect_data.gd). Acceptance:
-#   - every commander turn has a new hand and 2 more mana, and one card may be played in it (camilo, 2026-12-24);
+#   - every commander turn has a new hand and no new mana, and one card may be played in it (camilo, 2026-12-24);
 #     the hand has 2 cards at level 1 and grows with the level; waiting puts the turn off, it does not give a new one;
 #   - commander cards are refused on any turn but the commander's own;
 #   - each effect type has exact numbers; damage and healing scale with SP; an area hits every stack touching it.
@@ -28,14 +28,11 @@ func before_all():
 	_real_rules.crit_chance = 0.0
 	_real_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 	_real_rules.commander_start_hand_size = 2
-	_real_rules.mana_base = 5
-	_real_rules.mana_start = 0
-	_real_rules.mana_per_turn = 2
+	_real_rules.mana_per_battle = 5
 	_rules = _real_rules.duplicate()
 	_rules.commander_start_hand_size = 5
 	_rules.commander_cards_per_turn = 9
-	_rules.mana_base = 3 # with KN 2 the mana is 4 on every turn, so that costs do not get in the way
-	_rules.mana_per_turn = 4
+	_rules.mana_per_battle = 3 # with KN 2 a battle has 4
 	_rules.actions_per_turn = {Ids.UNIT_KIND_COMMANDER: 12, Ids.UNIT_KIND_CHAMPION: 2, Ids.UNIT_KIND_CREATURE: 1}
 
 
@@ -217,11 +214,11 @@ func test_the_hand_is_dealt_when_the_commanders_turn_starts():
 			assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size()], [0, 8], "nothing before its first turn")
 			assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), 0)
 		_run_to(battle, COMMANDER)
-		assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size(), battle.deck.mana], [2, 6, 3])
+		assert_eq([battle.deck.hand.size(), battle.deck.draw_pile.size(), battle.deck.mana], [2, 6, 6])
 		var types := battle.event_log.map(func(event: Dictionary) -> StringName: return event["type"])
 		var dealt := types.find(BattleState.EVENT_HAND_DRAWN)
-		assert_eq(battle.event_log[dealt], {"type": &"hand_drawn", "instance_ids": battle.deck.hand, "mana": 3},
-			"KN 2: 1 at the start and 2 a turn")
+		assert_eq(battle.event_log[dealt], {"type": &"hand_drawn", "instance_ids": battle.deck.hand, "mana": 6},
+			"all of the battle's mana: 5, and 1 for KN 2")
 		assert_eq([types[dealt + 1], battle.event_log[dealt + 1]["unit_id"]], [&"turn_started", COMMANDER])
 
 
@@ -232,7 +229,7 @@ func test_the_commander_plays_one_card_a_turn_and_gets_a_new_hand_every_turn():
 	for turn in 4:
 		_run_to(battle, COMMANDER)
 		var hand := battle.deck.hand.duplicate()
-		assert_eq([hand.size(), battle.deck.mana, battle.get_cards_left()], [2, 3 + turn, 1], "turn %d: +2, 1 spent" % turn)
+		assert_eq([hand.size(), battle.deck.mana, battle.get_cards_left()], [2, 6 - turn, 1], "turn %d: 1 spent each, none back" % turn)
 		for instance_id: int in hand:
 			assert_false(seen.has(instance_id), "a new card")
 		seen.append_array(hand)
@@ -271,7 +268,7 @@ func test_waiting_puts_the_turn_off_with_its_hand_and_its_card():
 	_play(battle, hand[0], 3)
 	assert_true(battle.apply_action(CombatAction.wait(COMMANDER)).ok)
 	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand, battle.deck.mana], [[hand[1]] as Array[int], 2])
+	assert_eq([battle.deck.hand, battle.deck.mana], [[hand[1]] as Array[int], 5])
 	_refused(battle, ActionResult.ERR_CARD_LIMIT, hand[1], 3)
 	assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), draws, "waiting brings no cards")
 	_next(battle)
@@ -346,10 +343,10 @@ func test_commander_cards_are_refused_on_every_other_turn():
 	assert_eq(seen.size(), 5, "tried on the turn of every other unit")
 
 
-func test_mana_is_saved_up_for_a_dear_card():
-	# The real rules, KN 2: 1 mana at the start, 2 more a turn, at most 6. A card of cost 4 has to be saved up for.
+func test_the_mana_is_for_the_whole_battle():
+	# 6 mana: one card of cost 4, and then never again.
 	var battle := _real_battle(_bolts(8, {"cost": 4, "amount": 1, "per_sp": 0}))
-	for turn: Array in [[3, false], [5, true], [3, false], [5, false], [6, false], [6, true], [4, true], [2, false]]:
+	for turn: Array in [[6, false], [6, true], [2, false], [2, false], [2, false]]:
 		_run_to(battle, COMMANDER)
 		assert_eq(battle.deck.mana, turn[0])
 		if turn[1]:

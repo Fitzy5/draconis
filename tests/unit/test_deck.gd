@@ -81,7 +81,7 @@ func _first_affordable(deck: Deck) -> int:
 
 func test_card_rules_come_from_data():
 	assert_eq(_rules.commander_start_hand_size, 5, "5 cards a turn")
-	assert_eq([_rules.mana_base, _rules.mana_per_turn], [8, 4], "at most 8 before Knowledge, 4 more a turn")
+	assert_eq(_rules.mana_per_battle, 10, "for a whole battle, before Knowledge")
 
 
 func test_starter_cards_load_cleanly_and_cover_every_starter_effect():

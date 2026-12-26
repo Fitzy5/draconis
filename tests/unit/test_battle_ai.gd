@@ -358,11 +358,12 @@ func test_the_commander_keeps_back_while_its_army_lives():
 	var battle := _battle([[Vector2i(5, 0), 10]], [[Vector2i(12, 5), 10]], COMMANDER)
 	assert_eq(_choice(battle), "defend", "it does not advance")
 	battle.stacks[3].anchor = Vector2i(2, 11)
+	assert_eq(_choice(battle), "defend", "the 30 it would get back is worth more than its 6")
 	battle.stacks[3].has_retaliated = true
-	assert_eq(_choice(battle), "defend", "it never attacks, not even for free")
+	assert_eq(_choice(battle), "attack 3", "a free hit")
 	battle.stacks[3].anchor = Vector2i(12, 11)
 	battle.deal_damage(battle.stacks[2], 1000)
-	assert_eq(_choice(battle), "defend", "alone it does not walk to an enemy it cannot attack")
+	assert_eq(_choice(battle), "move (5, 11), defend", "alone, it has to fight")
 
 
 func test_a_card_is_chosen_with_its_best_target_one_a_turn():

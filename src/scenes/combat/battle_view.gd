@@ -369,7 +369,7 @@ func _on_result_read() -> void:
 func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
 	shot_label.hide()
-	if unit == null or unit_id == BattleGridView.NO_UNIT or not unit.can_attack():
+	if unit == null or unit_id == BattleGridView.NO_UNIT:
 		return
 	var distance := state.get_distance(unit, state.stacks[unit_id])
 	var in_range := Damage.can_attack_at(unit, distance)
@@ -377,8 +377,15 @@ func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 		return
 	var weak := not in_range
 	if in_range:
-		weak = Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules) < 1.0
-		shot_label.text = "» %s\n%d shots left" % ["Half damage (enemy adjacent)" if weak else "Full damage", unit.shots_left]
+		var share := Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules)
+		var reasons: PackedStringArray = ["enemy adjacent"] if share < 1.0 else []
+		var far := TraitRules.far_shot_multiplier(unit, distance)
+		if far < 1.0:
+			reasons.append("far away")
+		weak = not reasons.is_empty()
+		var percent := roundi(100.0 * share * far)
+		var amount := "Full damage" if percent == 100 else "Half damage" if percent == 50 else "%d%% damage" % percent
+		shot_label.text = "» %s\n%d shots left" % [amount + (" (%s)" % ", ".join(reasons) if weak else ""), unit.shots_left]
 	else:
 		shot_label.text = "» Out of range\n%d tiles away, range %d" % [distance, unit.get_reach()]
 	shot_label.modulate = Color(1.0, 0.7, 0.35) if weak else Color.WHITE

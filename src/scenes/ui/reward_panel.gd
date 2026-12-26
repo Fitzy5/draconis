@@ -73,8 +73,8 @@ func refresh() -> void:
 		_add_gear(content.gear.get_by_id(gear_id) as GearData)
 	for gear_id in loot.hero_gear_ids:
 		var item := content.hero_gear.get_by_id(gear_id) as HeroGearData
-		_add_row(load(InventoryScreen.SLOT_ICONS[item.slot]) as Texture2D, item.display_name, "%s: %s. Give it to them in the inventory." % [
-			InventoryScreen.describe_hero_slot(item), InventoryScreen.describe_hero_gear(item, content.rules)])
+		_add_row(InventoryScreen.item_icon(item.icon), item.display_name, "%s: %s. Give it to them in the inventory." % [
+			InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)])
 	for passive_id in loot.passive_ids:
 		var passive := content.passives.get_by_id(passive_id) as PassiveData
 		_add_row(TraitStar.STAR, passive.display_name, "Permanent: %s" % passive.description, null, TraitStar.color_of(passive.rarity))
@@ -108,11 +108,11 @@ func _add_gear(item: GearData) -> void:
 	button.custom_minimum_size = Vector2(100, 40)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.focus_mode = Control.FOCUS_NONE
-	button.disabled = game.commander.gear.get_equipped(item.slot) == item
+	button.disabled = game.commander.gear.is_worn(item)
 	button.text = "Equipped" if button.disabled else "Equip"
 	button.pressed.connect(equip_pressed.emit.bind(item))
-	_add_row(load(InventoryScreen.SLOT_ICONS[item.slot]) as Texture2D, item.display_name,
-		"%s: %s" % [InventoryScreen.SLOT_NAMES[item.slot], InventoryScreen.describe_bonuses(item)], button)
+	_add_row(InventoryScreen.item_icon(item.icon), item.display_name,
+		InventoryScreen.describe_bonuses(item), button)
 
 
 ## A picture, a name with a muted line under it, and a button (may be null).
