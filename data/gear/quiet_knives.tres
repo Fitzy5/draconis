@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="GearData" format=3]
+
+[ext_resource type="Script" path="res://src/core/gear_data.gd" id="1_gear"]
+
+[resource]
+script = ExtResource("1_gear")
+id = &"quiet_knives"
+display_name = "Quiet Knives"
+icon = &"gear"
+tier = 2
+bonuses = Dictionary[StringName, int]({
+&"atk": 20
+})
+perks = Dictionary[StringName, int]({
+&"vs_hexed_pct": 20
+})

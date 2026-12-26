@@ -9,5 +9,5 @@ display_name = "Chain Mail"
 icon = &"army"
 tier = 1
 bonuses = Dictionary[StringName, int]({
-&"hp": 40
+&"hp": 15
 })

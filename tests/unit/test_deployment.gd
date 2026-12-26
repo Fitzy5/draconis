@@ -128,7 +128,7 @@ func test_guards_are_sized_and_get_harder_along_the_road() -> void:
 	for type_id: StringName in [&"swordsman", &"bowman"]:
 		_game.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 15, _content.rules)
 		for item_id: StringName in [&"masterwork_weapons", &"plate_harness"]:
-			_game.army.find_stack(type_id).gear.append(_content.army_gear.get_by_id(item_id) as ArmyGearData)
+			_game.army.find_stack(type_id).gear.append(_content.gear.get_by_id(item_id) as GearData)
 		_game.army.find_stack(type_id).xp = 4 * _content.rules.unit_battles_per_level # level 5: two places
 	var groups: Array[Dictionary] = []
 	for entry: Dictionary in _game.overworld.objects.values():
@@ -167,7 +167,7 @@ func test_dungeon_encounters_are_sized_and_winnable() -> void:
 		_game.auto_pick_traits(stack.type.id, _content)
 	for type_id: StringName in [&"swordsman", &"bowman"]:
 		for item_id: StringName in [&"honed_weapons", &"padded_jackets"]:
-			_game.army.find_stack(type_id).gear.append(_content.army_gear.get_by_id(item_id) as ArmyGearData)
+			_game.army.find_stack(type_id).gear.append(_content.gear.get_by_id(item_id) as GearData)
 	var layout := DungeonData.load_file(DUNGEON_PATH)
 	assert_true(layout.is_valid())
 	var last := _content.rules.threat_weak_below

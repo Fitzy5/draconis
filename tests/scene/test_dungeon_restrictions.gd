@@ -292,4 +292,4 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var hp := skeletons.get_total_hp()
 	await _click(button)
 	assert_lt(skeletons.get_total_hp(), hp, "Volley hit the skeletons")
-	assert_eq(_state.get_actions_left(), 1, "Volley cost one of the archer's two actions")
+	assert_ne(_state.get_active_stack(), archer, "Volley was the archer's one action")

@@ -15,6 +15,7 @@ extends Resource
 @export var timeline_scale: float = 0.0
 ## Actions of a unit's turn by unit kind (4b.4.3). Moving, shooting, an ability and a card cost one; melee is free.
 @export var actions_per_turn: Dictionary[StringName, int] = {}
+@export var ranged_actions_per_turn: int = 0 ## The most a unit with a ranged attack gets, whatever its kind.
 ## Deployment (4b.2): creature stacks the player may deploy per arena, before passives (CommanderState.get_stack_places).
 @export var deploy_slots_overworld: int = 0
 @export var deploy_slots_dungeon: int = 0
@@ -190,7 +191,7 @@ extends Resource
 @export var income_days_per_victory: int = 0
 @export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
 @export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
-@export var item_prices: Array[int] = [] ## Gold for equipment of the commander and the heroes in the shop, by its tier.
+@export var item_prices: Array[int] = [] ## Gold for equipment in the shop, by its tier.
 @export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
 @export var shop_days: int = 0 ## Days until the stock changes.
 
@@ -202,7 +203,7 @@ extends Resource
 @export var unit_max_level: int = 0
 ## Equipment the commander and each hero can wear at once. Any item fits any slot.
 @export var equipment_slots: int = 0
-## The levels at which a creature stack gets another place for equipment (ArmyGearData), rising.
+## The levels at which a creature stack gets another place for equipment (GearData), rising.
 @export var army_gear_levels: Array[int] = []
 @export var trait_offer_size: int = 0 ## Traits to pick from at each level-up (UnitTraits).
 ## Rarity (Ids.TRAIT_RARITIES) -> weight in the offer for level 2, and for the level before the last. In between they move
@@ -257,7 +258,7 @@ func validate() -> PackedStringArray:
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
-			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
+			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
 			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
