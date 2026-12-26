@@ -101,23 +101,19 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Heading" type="Label" parent="VBox/Body/Sections/Spells" index="0"]
+[node name="SpellHeading" type="Label" parent="VBox/Body/Sections/Spells" index="0"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"SectionTitle"
 text = "Ability cards"
 
-[node name="SpellSlots" type="VBoxContainer" parent="VBox/Body/Sections/Spells" index="1"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="SpellNote" type="Label" parent="VBox/Body/Sections/Spells" index="2"]
+[node name="SpellNote" type="Label" parent="VBox/Body/Sections/Spells" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
-[node name="SpellScroll" type="ScrollContainer" parent="VBox/Body/Sections/Spells" index="3"]
+[node name="SpellScroll" type="ScrollContainer" parent="VBox/Body/Sections/Spells" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3

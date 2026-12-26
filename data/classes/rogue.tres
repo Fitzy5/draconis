@@ -39,3 +39,4 @@ rank_bonuses = Array[Dictionary]([{}, {
 }])
 power = ExtResource("2_power")
 ultimate = ExtResource("3_ultimate")
+shape = &"concentrated"

@@ -15,4 +15,5 @@ damage_type = &"piercing"
 chain_count = 2
 chain_percent = 50
 uses_per_battle = 2
+mana_cost = 3
 is_class_power = true

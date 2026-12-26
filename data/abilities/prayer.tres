@@ -13,3 +13,4 @@ amount = 8
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
 per_sp = 5
 uses_per_battle = 2
+mana_cost = 2

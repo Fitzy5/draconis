@@ -161,7 +161,6 @@ func _make_player(level: int) -> void:
 		commander.hero_ranks.xp[id] = _dice.roll(commander.xp / 4, commander.xp)
 	for champion in _game.army.champions:
 		champion.top_hp = BaseStats.max_hp(champion.type, commander)
-	_fill_slots()
 
 
 ## An army of about this power: one of the game's, or random stacks. Empty when it cannot be made.

@@ -22,7 +22,6 @@ hero_places_max = 3
 hero_places_dungeon_max = 2
 deploy_columns = 3
 max_dungeon_unit_size = 2
-cycle_cap_time = 250.0
 ability_sp_cap = 5
 split_share = 0.66
 split_min_count = 2
@@ -94,7 +93,6 @@ power_trait_factors = Dictionary[StringName, float]({
 &"split": 1.2
 })
 power_ability_weight = 0.1
-power_champion_slot_weight = 0.1
 power_combine_exponent = 1.15
 hero_bonus_sp_kn_weight = 0.02
 hero_bonus_tier_weight = 0.5
@@ -142,15 +140,15 @@ starter_army = Dictionary[StringName, int]({
 })
 starter_champions = Array[StringName]([&"cleric"])
 hero_reserve_xp_share = 0.5
-champion_card_slots = 2
 starter_commander = &"commander"
 commander_start_spell_power = 2
 commander_start_knowledge = 2
 commander_hp_per_level = 20
 commander_cards_per_turn = 1
 commander_start_hand_size = 5
-mana_base = 5
-mana_per_turn = 2
+mana_base = 8
+mana_start = 2
+mana_per_turn = 4
 mana_per_knowledge = 2
 element_share = 0.25
 cone_share = 0.5

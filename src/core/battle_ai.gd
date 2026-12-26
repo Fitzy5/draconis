@@ -221,7 +221,7 @@ static func _add_move(actions: Array[CombatAction], stack: StackState, place: Ve
 static func _best_ability(view: View) -> Use:
 	var best: Use = null
 	for ability: AbilityData in view.user.type.abilities:
-		if view.user.get_uses_left(ability.id) < 1:
+		if BattleCards.check_price(view.battle, view.user, ability) != ActionResult.ERR_NONE:
 			continue
 		var filled := BattleCards.ability_for(ability, view.user, view.battle.rules)
 		var use := _best_use(view, filled, 0, true)

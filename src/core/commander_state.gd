@@ -83,10 +83,10 @@ func get_max_mana(rules: RulesConfig) -> int:
 	return rules.mana_base + _knowledge_mana(rules)
 
 
-## Mana a battle starts with, before the first commander turn adds mana_per_turn: floor(KN / mana_per_knowledge), plus
+## Mana a battle starts with, before the first commander turn adds mana_per_turn: mana_start + floor(KN / mana_per_knowledge), plus
 ## passives (Deep Focus), at most get_max_mana().
 func get_start_mana(rules: RulesConfig) -> int:
-	return mini(_knowledge_mana(rules) + get_passive_bonus(Ids.PASSIVE_START_MANA), get_max_mana(rules))
+	return mini(rules.mana_start + _knowledge_mana(rules) + get_passive_bonus(Ids.PASSIVE_START_MANA), get_max_mana(rules))
 
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.

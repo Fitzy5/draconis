@@ -24,8 +24,6 @@ extends Resource
 @export var hero_places_dungeon_max: int = 0 ## The most in a dungeon.
 @export var deploy_columns: int = 0 ## The deployment zone is this many columns on the left of the grid.
 @export var max_dungeon_unit_size: int = 0 ## Units with a bigger footprint do not fit in a dungeon battle.
-## Safety cap (4b.4.4, M10-T4): a champion card cycle ends after this many timeline units even if a stack has not acted.
-@export var cycle_cap_time: float = 0.0
 ## The most a unit ability can do is what its matching card does at this SP (4b.4.7, M10-T5).
 @export var ability_sp_cap: int = 0
 ## Trait split: each of the two stacks gets this share of the creatures (0.66 = 10 become 7 and 7).
@@ -109,11 +107,8 @@ extends Resource
 @export var starter_army: Dictionary[StringName, int] = {}
 ## Champion type ids a new game starts with (4b.4.13). Ids must be champion files in data/units.
 @export var starter_champions: Array[StringName] = []
-## Champion id -> card ids it starts with in its slots, on top of starter_cards.
-@export var starter_champion_cards: Dictionary[StringName, Array] = {}
 ## Share of the XP of a victory for heroes in the army who did not fight, and of all XP so far for one who joins.
 @export var hero_reserve_xp_share: float = 0.0
-@export var champion_card_slots: int = 0 ## Cards one champion can hold (4b.4.13, M10-T9).
 @export var starter_commander: StringName = &"" ## Unit type id of the player's hero (a commander file in data/units).
 @export var commander_start_spell_power: int = 0 ## SP of a level-1 commander (4b.4.5).
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
@@ -121,6 +116,7 @@ extends Resource
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
 @export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
 @export var mana_base: int = 0 ## Max mana = this + floor(KN / mana_per_knowledge) (4b.4.4).
+@export var mana_start: int = 0 ## Mana at the start of a battle, before the first commander turn, so a fast hero can act.
 @export var mana_per_turn: int = 0 ## Mana each commander turn adds, up to the maximum (4b.4.4).
 @export var mana_per_knowledge: int = 0 ## Points of KN for 1 more max mana and 1 more at the start of a battle.
 @export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
@@ -146,7 +142,6 @@ extends Resource
 @export var power_shape_factor: float = 0.0 ## Factor on the power of a stack that knows mass or concentrated attacks.
 @export var power_trait_factors: Dictionary[StringName, float] = {}
 @export var power_ability_weight: float = 0.0 ## creature_power *= 1 + this * number of abilities.
-@export var power_champion_slot_weight: float = 0.0 ## champion_power *= 1 + this * slotted cards.
 ## Powers of units that fight together: (sum of power^this)^(1/this). 1 = plain sum; above 1, many small units count less.
 @export var power_combine_exponent: float = 0.0
 @export var hero_bonus_sp_kn_weight: float = 0.0 ## hero_bonus += this * (SP + KN).
@@ -246,21 +241,21 @@ func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
 	for field in ["crit_chance"]:
 		_check_probability(problems, field)
-	for field in ["crit_multiplier", "timeline_scale", "cycle_cap_time", "element_share", "stack_atk_weight", "stack_mod_min",
+	for field in ["crit_multiplier", "timeline_scale", "element_share", "stack_atk_weight", "stack_mod_min",
 			"stack_mod_max", "shooter_adjacent_multiplier", "cone_share", "cone_half_angle", "concentrated_bonus",
 			"concentrated_resist_ignored", "unit_battles_per_level", "power_shape_factor"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
-			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap", "champion_card_slots",
+			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
 			"unit_max_level", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"mana_base", "income_per_day", "income_days_per_victory"]:
+			"mana_base", "mana_start", "income_per_day", "income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -313,12 +308,6 @@ func validate() -> PackedStringArray:
 		if seen_champions.has(champion_id):
 			problems.append("starter_champions: '%s' is listed more than once" % champion_id)
 		seen_champions[champion_id] = true
-	for champion_id: StringName in starter_champion_cards:
-		if not starter_champions.has(champion_id):
-			problems.append("starter_champion_cards: '%s' is not in starter_champions" % champion_id)
-		if starter_champion_cards[champion_id].size() > champion_card_slots:
-			problems.append("starter_champion_cards: '%s' has %d cards for champion_card_slots (%d)"
-				% [champion_id, starter_champion_cards[champion_id].size(), champion_card_slots])
 	for field in ["stamina_base", "stamina_normal_speed", "march_mov_pivot"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
@@ -358,7 +347,7 @@ func validate() -> PackedStringArray:
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
-	for field in ["power_atk_weight", "power_ability_weight", "power_champion_slot_weight",
+	for field in ["power_atk_weight", "power_ability_weight",
 			"hero_bonus_sp_kn_weight", "hero_bonus_tier_weight",
 			"hero_bonus_skill_weight"]:
 		if float(get(field)) < 0.0:

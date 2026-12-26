@@ -37,9 +37,9 @@ const ROSTER := {
 	# 4b.4.13 champions: count 1, never recruited, MAG replaces SP for their cards.
 	&"knight": [H, 1, 1, 110, 12, 10, 14, 8, 4, 1, 0, SLASH, &"", [], 0, 0, 1, [&"shield_wall"], &""],
 	&"archer": [H, 1, 1, 70, 13, 8, 12, 10, 4, 10, 16, PIERCE, &"", [], 0, 0, 1, [&"volley"], &""],
-	&"mage": [H, 1, 1, 60, 8, 10, 14, 9, 4, 7, 12, BLUNT, &"fire", [], 0, 0, 4, [], &""],
+	&"mage": [H, 1, 1, 60, 8, 10, 14, 9, 4, 7, 12, BLUNT, &"fire", [], 0, 0, 4, [&"flame_burst"], &""],
 	&"cleric": [H, 1, 1, 90, 8, 6, 10, 8, 4, 1, 0, BLUNT, &"", [], 0, 0, 3, [&"prayer"], &""],
-	&"rogue": [H, 1, 1, 70, 14, 9, 13, 14, 6, 1, 0, PIERCE, &"", [], 0, 0, 1, [], &""],
+	&"rogue": [H, 1, 1, 70, 14, 9, 13, 14, 6, 1, 0, PIERCE, &"", [], 0, 0, 1, [&"thrown_knife"], &""],
 	&"shaman": [H, 1, 1, 75, 9, 8, 12, 10, 4, 7, 12, BLUNT, &"energy", [], 0, 0, 3, [&"call_lightning"], &""],
 	# 4b.5 converted enemies: tier 1, size 1 [PLACEHOLDER numbers]; never sold at the base (growth 0).
 	&"goblin": [C, 1, 1, 8, 5, 1, 3, 10, 4, 1, 0, SLASH, &"", [], 30, 0, 0, [], &"melee"],

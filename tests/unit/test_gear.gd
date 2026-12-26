@@ -74,12 +74,12 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 	var stat_of: Dictionary[StringName, StringName] = {&"banner_of_haste": &"ini", &"banner_of_iron": &"resist", &"banner_of_war": &"atk"}
 	for banner_id in stat_of:
 		var commander := _commander([banner_id, &"dragon_lance"])
-		var bare := PowerRating.army_power(army, commander, 0.0, {}, _rules)
+		var bare := PowerRating.army_power(army, commander, 0.0, _rules)
 		commander.equip_gear(banner_id, _rules)
-		var with_banner := PowerRating.army_power(army, commander, 0.0, {}, _rules)
+		var with_banner := PowerRating.army_power(army, commander, 0.0, _rules)
 		assert_gt(with_banner, bare, "%s counts in the army's power" % banner_id)
 		commander.equip_gear(&"dragon_lance", _rules)
-		var power := PowerRating.army_power(army, commander, 0.0, {}, _rules)
+		var power := PowerRating.army_power(army, commander, 0.0, _rules)
 		assert_gt(power, with_banner, "so does the commander's weapon")
 		var config := BattleState.Setup.new()
 		config.commander = commander

@@ -419,7 +419,6 @@ func attach_overworld(view: OverworldView) -> void:
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.hud.base_screen.bought.connect(view.refresh_objects) # threat flags follow the army
-	view.hud.army_screen.slots_changed.connect(view.refresh_objects) # and the champions' cards
 	view.day_started.connect(func(_day: int) -> void: game.on_new_day(get_content()))
 	view.show_state(game.overworld)
 	var text := take_message()

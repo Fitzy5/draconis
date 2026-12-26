@@ -301,7 +301,9 @@ func test_an_ability_comes_with_a_free_attack_or_replaces_a_weaker_one():
 func test_an_ability_is_used_on_the_way_to_a_far_target():
 	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 10, _knows(&"ember")]], 3)), "ember 2",
 		"one action: the ability first")
-	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 1, _knows(&"ember",
+	var priced := _ability(&"ember").duplicate() as AbilityData
+	priced.mana_cost = 2 # every hero's ability has a price; an enemy one does not pay it
+	assert_eq(_choice(_battle([[Vector2i(2, 5), 10]], [[Vector2i(14, 5), 1, {"abilities": [priced] as Array[AbilityData]}.merged(
 		{"kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0})]], 3)), "move (10, 5), ember 2")
 
 

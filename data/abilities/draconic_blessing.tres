@@ -12,4 +12,5 @@ target = &"all_allies"
 amount = 30
 per_sp = 12
 uses_per_battle = 1
+mana_cost = 5
 is_class_power = true
