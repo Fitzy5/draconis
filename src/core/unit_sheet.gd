@@ -160,6 +160,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Total HP", "%d/%d" % [stack.get_total_hp(), stack.start_count * type.hp]))
 	else:
 		result.append(_row("HP", "%d/%d" % [stack.top_hp, type.hp]))
+	if stack.temp_hp > 0:
+		result.append(_row("Temporary HP", str(stack.temp_hp)))
 	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
 	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
 	var element := stack.get_element(battle.rules)

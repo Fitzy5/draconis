@@ -152,9 +152,8 @@ func check_skills() -> PackedStringArray:
 			problems.append("skill '%s': unknown card '%s'" % [skill.id, skill.card_id])
 		for required_id in skill.requires:
 			var required := skills.get_by_id(required_id) as SkillData
-			if required == null or required.path != skill.path or required.min_level >= skill.min_level:
-				problems.append("skill '%s': requires '%s', which is not an ability of its path with a lower min_level"
-					% [skill.id, required_id])
+			if required == null or required == skill or required.tree != skill.tree:
+				problems.append("skill '%s': requires '%s', which is not another skill of its tree" % [skill.id, required_id])
 	return problems
 
 

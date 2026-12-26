@@ -7,8 +7,7 @@ script = ExtResource("1_skill")
 id = &"closed_ranks"
 display_name = "Closed Ranks"
 description = "Your troops have +5 physical resistance in battle."
-path = &"light"
-min_level = 2
+tree = &"defense"
 troop_flat = Dictionary[StringName, int]({
 &"resist": 5
 })

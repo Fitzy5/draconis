@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"sunder"
 display_name = "Sunder"
+tree = &"dark"
 description = "Lower an enemy's physical resistance by 15 for 3 of its turns."
 cost = 1
 rarity = &"common"

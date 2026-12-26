@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"long_stride"
+display_name = "Long Stride"
+description = "Cards that raise your troops' initiative last 1 turn longer."
+tree = &"initiative"
+requires = Array[StringName]([&"quick_feet", &"early_start"])
+card_group = &"initiative"
+card_extra_turns = 1

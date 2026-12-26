@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"stone_skin"
 display_name = "Stone Skin"
+tree = &"light"
 description = "Raise an ally's physical resistance by 30 for 3 of its turns."
 cost = 3
 tier = 2

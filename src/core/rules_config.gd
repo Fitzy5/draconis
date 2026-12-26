@@ -174,7 +174,11 @@ extends Resource
 @export var spell_power_per_odd_level: int = 0 ## SP gained on reaching level 3, 5, 7, ...
 @export var knowledge_per_even_level: int = 0 ## KN gained on reaching level 2, 4, 6, ...
 @export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
-@export var offer_skills_per_path: int = 0 ## How many of them are abilities, for each path of the skill tree (4e).
+@export var offer_started_skills: int = 0 ## How many of them come from trees the player has started; the rest from new trees.
+@export var combo_tree_skills: int = 0 ## Skills in each of its two trees that a combo needs.
+@export var card_tier_skills: Array[int] = [] ## Skills in its tree that open a card, by its tier (tier 1 first).
+@export var card_strength_per_skill: int = 0 ## % that every skill of its tree adds to a card.
+@export var max_hex_percent: int = 0 ## A card never lowers a stat by more % than this.
 @export var offer_tier_step: int = 0 ## Offers hold cards of tier 1 + floor(level / this) or lower.
 ## Rarity -> weight in an offer (common 60, uncommon 30, rare 10). Every one of Ids.RARITIES needs one.
 @export var offer_rarity_weights: Dictionary[StringName, int] = {}
@@ -375,10 +379,12 @@ func validate() -> PackedStringArray:
 			% [auto_loss_min, auto_loss_max])
 	if xp_power_divisor <= 0.0:
 		problems.append("xp_power_divisor must be above 0 (got %s)" % xp_power_divisor)
-	for field in ["xp_level_base", "offer_card_count", "offer_tier_step"]:
+	for field in ["xp_level_base", "offer_card_count", "offer_tier_step", "combo_tree_skills", "max_hex_percent"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
-	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_skills_per_path"]:
+	if card_tier_skills.size() != CardData.MAX_TIER or card_tier_skills.min() < 1:
+		problems.append("card_tier_skills needs a number of at least 1 for each of the %d tiers" % CardData.MAX_TIER)
+	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "card_strength_per_skill"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	for rarity: StringName in Ids.RARITIES:

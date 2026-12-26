@@ -1,19 +1,29 @@
 class_name LevelUpScreen
 extends FloatingPanel
 ## The level-up choice (M12-T2): a modal panel with the level reached, what it gave and the 3 choices of the oldest
-## pending offer: cards, and abilities of the hidden skill tree (4e). A click on one takes it (GameState.choose_offer). With more offers waiting (several levels at
-## once) the next one is shown; after the last the panel closes. It cannot be closed without picking.
+## pending offer: skills of the hidden trees, or cards. A click on one takes it (GameState.choose_offer). When it completes a
+## combo, that is shown next, on its own, with a button to go on. With more offers waiting (several levels at once) the next
+## one is shown; after the last the panel closes. It cannot be closed without picking.
 ## LevelUpMenu puts it on screen.
 
 signal card_chosen(card_id: StringName)
 
 const CARD_SIZE := Vector2(220, 339)
+const COMBO_SIZE := Vector2(300, 339)
 
 var game: GameState
 var content: Content
 
+var _combos: Array[SkillData] = [] ## Unlocked by the last pick and not shown yet.
+
 @onready var gains_label: Label = %Gains
 @onready var cards: HBoxContainer = %Cards
+@onready var continue_button: Button = %Continue
+
+
+func _ready() -> void:
+	super()
+	continue_button.pressed.connect(_show_next)
 
 
 ## Shows the oldest offer of `new_game`. Nothing opens when none is pending.
@@ -44,29 +54,65 @@ func _show_offer() -> void:
 	var level := game.commander.level - game.commander.pending_offers.size() + 1
 	title = "Level %d!" % level
 	gains_label.text = "%s. Pick one:" % describe_gains(level, content.rules)
-	for child in cards.get_children():
-		cards.remove_child(child)
-		child.queue_free() # the pressed button is still sending its signal
+	continue_button.hide()
+	_clear_cards()
 	for card_id in game.commander.get_offer():
 		cards.add_child(_make_card(card_id))
 	reset_size()
 	_keep_inside()
 
 
+## The panel of a combo: a surprise, so it says what it does and nothing about where it came from.
+func _show_combo(combo: SkillData) -> void:
+	title = "Something new!"
+	gains_label.text = "What you have learned comes together."
+	_clear_cards()
+	var face := CardFace.create(null, combo.display_name, "Name", CardFace.Picture.ABOVE)
+	face.name = "Combo_%s" % combo.id
+	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var frame := Control.new() # keeps the size of the other cards, however long the text is
+	frame.custom_minimum_size = COMBO_SIZE
+	frame.add_child(face)
+	face.add_text("Permanent ability").name = "Rarity"
+	face.add_text(combo.description)
+	cards.add_child(frame)
+	continue_button.show()
+	reset_size()
+	position = ((get_viewport_rect().size - size) / 2.0).floor()
+	Audio.play(&"level_up")
+
+
+func _clear_cards() -> void:
+	for child in cards.get_children():
+		cards.remove_child(child)
+		child.queue_free() # the pressed button is still sending its signal
+
+
 func _choose(card_id: StringName) -> void:
+	var known := game.commander.skills.learned.size()
 	if not game.choose_offer(card_id, content):
 		return
-	if game.commander.get_offer().is_empty():
+	for skill in game.commander.skills.learned.slice(known):
+		if skill.is_combo():
+			_combos.append(skill)
+	_show_next()
+	card_chosen.emit(card_id)
+
+
+## The next combo, else the next offer, else the end.
+func _show_next() -> void:
+	if not _combos.is_empty():
+		_show_combo(_combos.pop_front())
+	elif game.commander.get_offer().is_empty():
 		close()
 	else:
 		_show_offer()
-	card_chosen.emit(card_id)
 
 
 func _make_card(card_id: StringName) -> Button:
 	var skill := content.skills.get_by_id(card_id) as SkillData
 	var card := content.cards.get_by_id(card_id if skill == null else skill.card_id) as CardData
-	card = game.commander.skills.improve_card(card)
+	card = game.commander.skills.improve_card(card, content.rules)
 	var button := Button.new()
 	button.name = "Card_%s" % card_id
 	button.custom_minimum_size = CARD_SIZE

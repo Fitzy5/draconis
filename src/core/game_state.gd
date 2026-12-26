@@ -511,7 +511,7 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		_collect_victory(loot, content)
 		_train_heroes(loot, result, content.rules)
 		loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules,
-			content.skills)
+			content.skills, army, collection)
 	pending_encounter.clear()
 	return loot
 
@@ -542,7 +542,7 @@ func get_enemy_army(object_id: int, content: Content = null) -> Array[StringName
 ## Picks one entry of the commander's oldest level-up offer (commander.get_offer()): a card joins the collection,
 ## equipped; an ability is learned. That offer is then gone. False (nothing changes) when it is not in the offer.
 func choose_offer(offer_id: StringName, content: Content) -> bool:
-	return HeroProgression.choose_offer(commander, offer_id, collection, content.skills)
+	return HeroProgression.choose_offer(commander, offer_id, collection, content.skills, content.rules)
 
 
 ## True while a battle has been begun and not yet applied or cancelled (saving is refused then).

@@ -24,6 +24,7 @@ func _open(arena: StringName = Ids.ARENA_OVERWORLD, cards: Array[StringName] = C
 	config.arena = arena
 	config.rules = _content.rules.duplicate()
 	config.rules.commander_start_hand_size = hand_size
+	config.rules.card_tier_skills = [0, 0, 0] as Array[int] # every card can be played without learning its tree
 	config.rng = Rng.new()
 	config.rng.set_seed(BattleView.DEMO_SEED)
 	config.commander = setup_state.commander

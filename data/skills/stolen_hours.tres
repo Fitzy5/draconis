@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"stolen_hours"
+display_name = "Stolen Hours"
+description = "When a card or ability raises a troop's initiative, the nearest enemy loses 1 initiative for 2 turns."
+combo_of = Array[StringName]([&"initiative", &"dark"])
+perks = Dictionary[StringName, int]({
+&"ini_drain": 1,
+&"ini_drain_turns": 2
+})

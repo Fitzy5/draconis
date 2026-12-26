@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"early_start"
+display_name = "Early Start"
+description = "The first turn of your troops comes twice as soon."
+tree = &"initiative"
+requires = Array[StringName]([&"even_step"])
+perks = Dictionary[StringName, int]({
+&"early_start": 50
+})

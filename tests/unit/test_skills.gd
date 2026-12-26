@@ -1,5 +1,5 @@
 extends GutTest
-## The commander's hidden skill tree (ROADMAP 4e): what a level-up may offer, what learning does, what the abilities change
+## The commander's hidden skill trees: what a level-up may offer, what learning does, what the abilities change
 ## in a battle, and the save.
 
 const SWORDS := &"swordsman"
@@ -31,38 +31,46 @@ func _card(id: StringName) -> CardData:
 	return _content.cards.get_by_id(id) as CardData
 
 
-## Whole games of level-ups, always taking an ability of `path` when there is one, else the first entry.
-func test_offers_hold_one_open_ability_per_path_and_picks_open_the_next_ones() -> void:
-	for path in SkillData.PATHS:
-		for seed_value in 15:
-			var game := _new_game()
-			var rng := _rng(seed_value)
-			while game.commander.level < 12:
-				var level := game.commander.level + 1
-				var before := game.commander.skills.learned.duplicate()
-				HeroProgression.add_xp(game.commander,
-					HeroProgression.xp_for_level(level, _content.rules) - game.commander.xp,
-					_content.cards, rng, _content.rules, _content.skills)
-				var offer := game.commander.get_offer()
-				assert_eq(offer.size(), 3)
-				var offered := offer.filter(func(id: StringName) -> bool: return _content.skills.has_id(id))
-				var paths := offered.map(func(id: StringName) -> StringName: return _skill(id).path)
-				for each in SkillData.PATHS:
-					var open := _content.skills.get_all().filter(func(skill: SkillData) -> bool:
-						return skill.path == each and not before.has(skill) and skill.min_level <= level \
-							and (skill.requires.is_empty() or before.any(func(known: SkillData) -> bool:
-								return skill.requires.has(known.id))))
-					assert_eq(paths.count(each), mini(1, open.size()), "level %d, path %s" % [level, each])
-					for id: StringName in offered:
-						if _skill(id).path == each:
-							assert_has(open, _skill(id), "%s is open" % id)
-				var pick: StringName = offer[0]
-				for id: StringName in offered:
-					if _skill(id).path == path:
-						pick = id
-				assert_true(game.choose_offer(pick, _content))
-			var own := game.commander.skills.learned.filter(func(skill: SkillData) -> bool: return skill.path == path)
-			assert_gt(own.size(), 8, "following one path to level 12 learns all of it")
+func _level_up(game: GameState, rng: Rng) -> void:
+	HeroProgression.add_xp(game.commander, HeroProgression.xp_for_level(game.commander.level + 1, _content.rules)
+		- game.commander.xp, _content.cards, rng, _content.rules, _content.skills, game.army, game.collection)
+
+
+func test_an_offer_holds_two_skills_of_started_trees_and_one_of_a_new_tree() -> void:
+	for seed_value in 15:
+		var game := _new_game()
+		var skills := game.commander.skills
+		var rng := _rng(seed_value)
+		_level_up(game, rng)
+		var first := game.commander.get_offer()
+		var trees := {}
+		for id in first:
+			trees[_skill(id).tree] = true
+			assert_true(_skill(id).requires.is_empty())
+		assert_eq(trees.size(), 3, "nothing started yet: three new trees")
+		skills.learn(_skill(&"closed_ranks"))
+		game.commander.pending_offers.clear()
+		_level_up(game, rng)
+		var offer := game.commander.get_offer()
+		assert_eq(offer.size(), 3)
+		assert_eq(offer.filter(func(id: StringName) -> bool: return _skill(id).tree == SkillData.TREE_DEFENSE).size(), 2)
+		for id in offer:
+			assert_true(skills.is_open(_skill(id)), "%s is open" % id)
+
+
+func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
+	var game := _new_game()
+	for id: StringName in [&"first_in_line", &"sharp_edges", &"steady_voice"]:
+		game.commander.skills.learn(_skill(id))
+	for with_mass: bool in [false, true]:
+		game.army.find_stack(SWORDS).xp = 36.0 if with_mass else 0.0
+		var seen: Array[StringName] = []
+		for seed_value in 60:
+			seen.append_array(HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills,
+				_rng(seed_value), _content.rules, game.army, game.collection))
+		assert_eq(seen.has(&"wide_swings"), with_mass, "it needs a unit that knows mass")
+		assert_true(seen.has(&"louder_drums"), "Embolden gets stronger")
+		assert_false(seen.has(&"shared_bread"), "Soothe costs 1 already")
 
 
 func test_an_ability_waiting_in_an_offer_is_not_offered_twice_and_gives_its_spell() -> void:
@@ -80,26 +88,100 @@ func test_an_ability_waiting_in_an_offer_is_not_offered_twice_and_gives_its_spel
 	game.commander.pending_offers = [[&"first_spark", &"mend"] as Array[StringName]]
 	assert_true(game.choose_offer(&"first_spark", _content))
 	assert_true(game.commander.skills.has_skill(&"first_spark"))
-	assert_eq(game.collection.count_of(&"fire_bolt"), 2, "a switched-off spell comes back through the tree")
+	assert_eq(game.collection.count_of(&"fire_bolt"), 2)
 	assert_true(game.commander.pending_offers.is_empty())
 
 
-func test_abilities_change_only_the_cards_of_their_group() -> void:
+func test_trees_open_and_strengthen_their_cards() -> void:
 	var skills := SkillState.new()
-	assert_same(skills.improve_card(_card(&"mend")), _card(&"mend"))
+	var rules := _content.rules
+	assert_same(skills.improve_card(_card(&"mend"), rules), _card(&"mend"))
+	assert_true(skills.can_use(_card(&"soothe"), rules), "a starting card")
+	assert_false(skills.can_use(_card(&"mend"), rules))
+	skills.learn(_skill(&"heavy_air"))
+	assert_true(skills.can_use(_card(&"slow"), rules), "it came with a skill")
 	for id: StringName in [&"steady_voice", &"louder_drums", &"shared_bread", &"one_banner", &"long_shadow", &"deeper_burn"]:
 		assert_true(skills.learn(_skill(id)))
-	# card -> [amount, per SP, turns, cost]
+	assert_eq([&"mend", &"greater_mend", &"healing_rain"].map(func(id: StringName) -> bool:
+		return skills.can_use(_card(id), rules)), [true, true, false], "4 Light skills: tiers 1 and 2")
+	# 4 Light skills = +20%, 2 Dark ones = +10%, 1 Arcane one = +5%. Card -> [amount, per SP, turns, cost]
 	var expected := {
-		&"battle_cry": [50, 0, 4, 1], &"iron_hide": [15, 0, 4, 1], &"war_song": [100, 0, 3, 3],
-		&"mend": [15, 5, 0, 1], &"greater_mend": [40, 15, 0, 2], &"healing_rain": [20, 8, 0, 3],
-		&"weaken": [-40, 0, 4, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
+		&"battle_cry": [58, 0, 4, 1], &"iron_hide": [18, 0, 4, 1], &"war_song": [116, 0, 3, 3],
+		&"mend": [18, 6, 0, 1], &"greater_mend": [48, 18, 0, 2], &"healing_rain": [24, 10, 0, 3],
+		&"weaken": [-44, 0, 4, 1], &"fire_bolt": [13, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
 	for id: StringName in expected:
-		var card := skills.improve_card(_card(id))
+		var card := skills.improve_card(_card(id), rules)
 		assert_eq([card.amount, card.per_sp, card.duration_turns, card.cost], expected[id], String(id))
 		assert_eq(card.validate(), PackedStringArray(), String(id))
 	assert_eq(_card(&"battle_cry").amount, 40, "the definition itself is untouched")
+
+
+## A battle of 20 Swordsmen (unit 2) and the commander, who learned these, against stacks of 200 Goblins (from unit 3).
+func _battle(learned: Array[StringName], enemies := 1) -> BattleState:
+	var game := _new_game()
+	for id in learned:
+		game.commander.skills.learn(_skill(id))
+	var config := BattleState.Setup.new()
+	config.commander = game.commander
+	config.commander_anchor = Vector2i(0, 9)
+	config.collection = game.collection
+	config.cards = _content.cards
+	config.rules = _content.rules
+	config.rng = _rng(3)
+	var placement := BattleState.Placement.new()
+	placement.source = StackState.from_type(-1, _content.units.get_by_id(SWORDS) as UnitTypeData, Ids.SIDE_HERO, 20)
+	placement.anchor = Vector2i(1, 4)
+	config.placements = [placement] as Array[BattleState.Placement]
+	for i in enemies:
+		config.enemies.append(StackState.from_type(-1, _content.units.get_by_id(&"goblin") as UnitTypeData, Ids.SIDE_ENEMY, 200))
+	var battle := BattleState.new()
+	assert_true(battle.setup(config))
+	assert_true(battle.start().ok)
+	return battle
+
+
+func test_a_combo_opens_with_three_skills_in_both_trees_and_gives_temporary_hp() -> void:
+	var game := _new_game()
+	for id: StringName in [&"even_step", &"quick_feet", &"early_start", &"steady_voice", &"louder_drums"]:
+		game.commander.skills.learn(_skill(id))
+	game.commander.pending_offers = [[&"higher_walls"] as Array[StringName]]
+	assert_true(game.choose_offer(&"higher_walls", _content))
+	assert_true(game.commander.skills.has_skill(&"borrowed_breath"))
+	assert_eq(game.commander.skills.learned.filter(func(skill: SkillData) -> bool: return skill.is_combo()).size(), 1)
+
+	var battle := _battle([&"borrowed_breath", &"stolen_hours"])
+	var sword := battle.stacks[2]
+	var goblin := battle.stacks[3]
+	var goblin_ini := goblin.get_stat(Ids.STAT_INI)
+	for expected: int in [12, 24, 36, 36]: # 5% of 20 x 12 HP is 12, at most three gains
+		BattleCards.apply_card(battle, _card(&"haste"), 0, 2, BattleCards.NO_TILE)
+		assert_eq(sword.temp_hp, expected)
+	assert_eq(goblin.get_stat(Ids.STAT_INI), goblin_ini - 1)
+	var hp := sword.get_total_hp()
+	battle.deal_damage(sword, 40)
+	assert_eq([sword.temp_hp, sword.get_total_hp()], [0, hp - 4], "temporary HP goes first")
+
+
+func test_perks_change_the_numbers_of_an_attack() -> void:
+	var rules := _content.rules
+	var plain := _battle([])
+	var skilled := _battle([&"sharp_edges", &"first_blood", &"draconic_wall", &"hit_back", &"raised_shields", &"no_mercy"])
+	var share := func(battle: BattleState) -> float:
+		return Damage.expected_stack_damage(battle.stacks[2], battle.stacks[3], false,
+			TraitRules.hit_multiplier(battle, battle.stacks[2], battle.stacks[3], false, 0), rules)
+	assert_almost_eq(share.call(skilled) / share.call(plain), 1.1 * 1.2, 0.001, "edge and first attack")
+	BattleCards.apply_card(skilled, _card(&"jinx"), 0, 3, BattleCards.NO_TILE)
+	skilled.stacks[2].attacks_made = 1
+	assert_almost_eq(share.call(skilled) / share.call(plain), 1.1 * 1.15, 0.001, "a hexed target, no first attack any more")
+	var sword := skilled.stacks[2]
+	var goblin := skilled.stacks[3]
+	assert_almost_eq(TraitRules.hit_multiplier(skilled, sword, goblin, false, 0, true), 1.25, 0.001, "striking back")
+	assert_almost_eq(TraitRules.hit_multiplier(skilled, goblin, sword, true, 0), 0.5, 0.001, "the first hit")
+	sword.hits_taken = 1
+	assert_almost_eq(TraitRules.hit_multiplier(skilled, goblin, sword, true, 0), 1.0, 0.001)
+	sword.statuses.apply_defend(sword, rules)
+	assert_almost_eq(TraitRules.hit_multiplier(skilled, goblin, sword, true, 0), 0.5, 0.001, "a shot at a defender")
 
 
 func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -> void:
@@ -126,7 +208,7 @@ func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -
 	assert_eq([enemy.get_stat(Ids.STAT_RESIST), enemy.get_stat(Ids.STAT_INI)], [0, swords.type.ini])
 	for instance_id in game.collection.get_equipped_ids():
 		if game.collection.get_card_id(instance_id) == &"battle_cry":
-			assert_eq(battle.deck.get_card(instance_id).amount, 50)
+			assert_eq(battle.deck.get_card(instance_id).amount, 52)
 
 
 func test_learned_abilities_and_offers_with_abilities_survive_a_save() -> void:

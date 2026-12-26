@@ -285,7 +285,9 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 			if not quiet and field.animate:
 				field.play_defend(event["unit_id"])
 		BattleState.EVENT_STATUS_ADDED:
-			field.add_status(event["unit_id"], event["kind"], _look_id)
+			var from_skill: bool = String(event["kind"]).begins_with("skill_") and event["add"] < 0
+			field.add_status(event["unit_id"], event["kind"],
+				LOOK_OF_TRAIT_STATUS.get(event["stat"], &"") if from_skill else _look_id)
 		BattleState.EVENT_STATUS_REMOVED:
 			field.remove_status(event["unit_id"], event["kind"])
 			if event["kind"] != StatusEffects.DEFEND: # it ends every turn
@@ -327,6 +329,8 @@ func _sound_status_end(unit_id: int) -> void:
 func _show_number(kind: StringName, event: Dictionary) -> void:
 	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
 		field.show_creatures(event["unit_id"], -event["killed"])
+	if event["type"] == BattleState.EVENT_TEMP_HP:
+		field.show_floating_text(event["unit_id"], "+%d temporary HP" % event["amount"], BattleGridView.HEAL_COLOR)
 	if event["type"] == BattleState.EVENT_TRAIT_USED:
 		field.show_floating_text(event["unit_id"], _special_of(event).display_name,
 			BattleGridView.BADGE_COLOR, BattleGridView.CREATURES_FONT_SIZE, 1.2)
@@ -349,17 +353,18 @@ func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
 	var blow: Dictionary = _blows.get(unit_id, {})
 	_blows.erase(unit_id)
-	if event["amount"] == 0:
+	var absorbed: int = event.get("absorbed", 0)
+	if event["amount"] + absorbed == 0:
 		field.show_floating_text(unit_id, "Immune", BattleGridView.DAMAGE_COLOR)
 		return
 	if blow.get("crit", false):
-		field.show_floating_text(unit_id, "%d!" % event["amount"], BattleGridView.CRIT_COLOR,
+		field.show_floating_text(unit_id, "%d!" % (event["amount"] + absorbed), BattleGridView.CRIT_COLOR,
 			BattleGridView.CRIT_FONT_SIZE)
 		return
 	var color := BattleGridView.DAMAGE_COLOR
 	if blow.get("type") == BattleState.EVENT_RETALIATED:
 		color = BattleGridView.COUNTER_COLOR
-	field.show_floating_text(unit_id, str(event["amount"]), color)
+	field.show_floating_text(unit_id, str(event["amount"] + absorbed), color)
 
 
 ## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.

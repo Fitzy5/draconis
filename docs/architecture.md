@@ -597,18 +597,24 @@ attacks with the same numbers. In a battle, `StackState.auras` holds the auras t
 move, fall and split, without events), `born` the newborn creatures (never in a result) and `turns_taken` its turns. What a
 trait does sends `trait_used` and then the usual events; a status has the kind `trait_<id>`, so it stacks with a card's.
 
-## 9. The hidden skill tree (M23)
+## 9. The hidden skill trees (M23, six trees since 2026-12-25)
 
 The commander's abilities (ROADMAP 4e in the progress tracker): two paths, light (troops) and dark (damage spells and hexes).
 The player never sees the tree, a path or a requirement. An ability is only ever shown as a choice at a level-up.
 
 | Class | File | What it is |
 |---|---|---|
-| `SkillData` | `skill_data.gd` | Read-only ability from `data/skills/*.tres`: `path`, `min_level`, `requires` (any one opens it) and what it does. `changes_card(card)` says whether a card is in its group. |
-| `SkillState` | `skill_state.gd` | What the commander has learned: `learn`, `is_open(skill, level)`, `apply_to_troop(stack)`, `improve_card(card)`. |
+| `SkillData` | `skill_data.gd` | Read-only ability from `data/skills/*.tres`: `tree`, `requires` (any one opens it), or `combo_of`, and what it does. `changes_card(card)` says whether a card is in its group. |
+| `SkillState` | `skill_state.gd` | What the commander has learned: `learn`, `learn_combos`, `is_open(skill)`, `count_in(tree)`, `can_use(card)`, `get_perk`, `apply_to_troop(stack)`, `improve_card(card)`. |
 
-- `HeroProgression.roll_level_offer` puts `offer_skills_per_path` open abilities of each path in an offer, fills it up with
-  cards and shuffles it. The ids of abilities and cards share `pending_offers`, so `Content.check_skills` refuses an id used by both.
+- `HeroProgression.roll_level_offer`: `offer_started_skills` skills of started trees, the rest from new trees, never one that would
+  do nothing yet, cards only when skills run out, shuffled. A combo is learned with the pick that completes it and shown on its own.
+- `SkillState.can_use` decides which cards enter the deck (`Deck.build`); the Abilities screen dims the others.
+- **Perks** are the rules skills change. The ones of the troops travel on `StackState.perks` and are read where the number is
+  made: `Damage.type_multiplier`, `AttackShape`, `TraitRules.hit_multiplier`, so the AI and previews know them too. The ones of
+  the commander are read with `BattleState.get_perk(side, perk)`.
+- Temporary HP (`StackState.temp_hp`) is lost before real HP; `damaged` events then carry `absorbed`.
+- The ids of abilities and cards share `pending_offers`, so `Content.check_skills` refuses an id used by both.
 - `improve_card` is applied once, where a battle takes its cards (`Deck.build`, `BattleState._take_champion_cards`). Costs,
   previews and card texts in battle need nothing else. Screens outside battle call it themselves.
 - `apply_to_troop` runs next to `GearState.apply_banner` in `BattleState.setup`. M22-T3 may move both into `BaseStats`.

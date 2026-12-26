@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"healing_rain"
 display_name = "Draconic Rain"
+tree = &"light"
 description = "Heal all allies for 20 HP, plus 8 per Ability Power."
 cost = 5
 tier = 3

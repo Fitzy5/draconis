@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"draconic_grace"
+display_name = "Draconic Grace"
+description = "Cards that strengthen one of your troops also reach a friend right beside it."
+tree = &"light"
+requires = Array[StringName]([&"one_banner", &"warm_hands"])
+perks = Dictionary[StringName, int]({
+&"buff_spreads": 1
+})

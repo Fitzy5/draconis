@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"first_blood"
+display_name = "First Blood"
+description = "The first attack of each of your troops in a battle does 20% more damage."
+tree = &"initiative"
+requires = Array[StringName]([&"early_start"])
+perks = Dictionary[StringName, int]({
+&"first_attack_pct": 20
+})

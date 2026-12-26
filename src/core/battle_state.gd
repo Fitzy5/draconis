@@ -74,7 +74,8 @@ const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], a
 const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
 const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), crit, amount (rolled damage), shot
-const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left)
+const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was)
+const EVENT_TEMP_HP := &"temp_hp_gained" # unit_id, amount (gained), temp_hp (held now)
 const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
 const EVENT_WENT_DOWN := &"went_down" # unit_id
 const EVENT_DEFENDED := &"defended" # unit_id
@@ -114,6 +115,9 @@ const TOO_MANY_STACKS := "stacks deployed"
 const TOO_MANY_HEROES := "heroes deployed"
 ## What a champion's card counts as in a turn, next to CombatAction.MOVE, ATTACK and ABILITY.
 const CARD_USE := &"card"
+const SIDE_BY_SIDE_SOURCE := &"skill_side_by_side" ## Modifier of a unit next to a friend, with that skill.
+const ELEMENT_ECHO_SOURCE := &"skill_kindled_steel" ## Modifier of a unit that carries the element of the card just played.
+const HEAVY_HANDS_KIND := &"skill_heavy_hands" ## Status a blunt attack leaves, with that skill.
 
 
 ## Where one deployed army unit starts.
@@ -235,7 +239,7 @@ func setup(config: Setup) -> bool:
 	_refresh_auras()
 	if config.collection != null:
 		deck = Deck.new()
-		deck.build(config.collection, config.cards, rng, commander.skills)
+		deck.build(config.collection, config.cards, rng, commander.skills, rules)
 		deck.mana = commander.get_start_mana(rules)
 		_take_champion_cards(config.collection, config.cards)
 	_is_set_up = true
@@ -258,6 +262,7 @@ func start() -> ActionResult:
 	_emit({"type": EVENT_BATTLE_STARTED, "arena": arena, "unit_ids": ids})
 	for id in ids:
 		timeline.add_unit(id, stacks[id].side, stacks[id].get_stat(Ids.STAT_INI), rng, rules)
+		timeline.hurry(id, stacks[id].get_perk(SkillData.PERK_EARLY_START) / 100.0)
 	_next_turn()
 	return _finish_call()
 
@@ -288,6 +293,7 @@ func apply_action(action: CombatAction) -> ActionResult:
 			_emit({"type": EVENT_DEFENDED, "unit_id": stack.unit_id})
 			_emit({"type": EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": StatusEffects.DEFEND,
 				"turns": stack.statuses.get_turns_left(StatusEffects.DEFEND)})
+			_cleanse(stack, stack.get_perk(SkillData.PERK_DEFEND_CLEANSES))
 		CombatAction.WAIT:
 			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
 	if action.ends_turn():
@@ -429,6 +435,7 @@ func play_card(instance_id: int, target_id: int = BattleCards.NO_TARGET,
 	var spent: Dictionary = deck.spend(instance_id).events[0]
 	_cards_played += 1
 	_do_card(card, instance_id, spent["cost"], commander.get_spell_power(), target_id, target_tile)
+	_echo_element(card)
 	_finish_use(CARD_USE, active_uses.get(CARD_USE, 0) + 1)
 	return _finish_call()
 
@@ -659,6 +666,7 @@ func _next_turn() -> void:
 	if active_unit_id == commander_unit_id:
 		if not _commander_waited:
 			_deal_hand()
+			_end_element_echo()
 		_commander_waited = false
 	var stack := stacks[active_unit_id]
 	stack.clear_retaliation()
@@ -758,12 +766,35 @@ func sync_initiative(stack: StackState) -> bool:
 	return true
 
 
-## Takes `amount` off a stack's total HP. Returns the events (damaged, creatures_killed, went_down, stack_split); a
+## The number of a perk of this side's commander (SkillState.get_perk). Only the player has skills.
+func get_perk(side: StringName, perk: StringName) -> int:
+	return commander.skills.get_perk(perk) if side == Ids.SIDE_HERO and commander != null else 0
+
+
+## Heals a stack; the skill Open Wounds halves it for a hexed enemy. Returns the HP restored.
+func heal_stack(stack: StackState, amount: int) -> int:
+	if stack.side == Ids.SIDE_ENEMY and stack.statuses.is_hexed():
+		amount = roundi(amount * (1.0 - get_perk(Ids.SIDE_HERO, SkillData.PERK_HEXED_HEAL_CUT) / 100.0))
+	return stack.heal(amount)
+
+
+## Gives a stack an effect that adds to a stat. Returns the events.
+func add_status(stack: StackState, kind: StringName, stat: StringName, amount: int, turns: int) -> Array[Dictionary]:
+	stack.statuses.apply(stack, kind, stat, amount, 1.0, turns)
+	var events: Array[Dictionary] = [{"type": EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": kind, "stat": stat,
+		"add": amount, "mult": 1.0, "turns": stack.statuses.get_turns_left(kind)}]
+	if sync_initiative(stack):
+		events.append({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
+	return events
+
+
+## Takes `amount` off a stack's temporary HP, then its total HP. Returns the events (damaged, creatures_killed, went_down, stack_split); a
 ## stack that falls leaves the timeline.
 func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
 	var before := stack.get_total_hp()
+	var temp_before := stack.temp_hp
 	var killed := stack.take_damage(amount)
-	var events := _damage_events(stack, before - stack.get_total_hp(), killed)
+	var events := _damage_events(stack, before - stack.get_total_hp(), killed, temp_before - stack.temp_hp)
 	events.append_array(_try_split(stack))
 	return events
 
@@ -782,23 +813,28 @@ func _do_attack(attacker: StackState, target: StackState) -> void:
 			cone.append(other)
 	for id in targets:
 		if attacker.is_dead():
-			return
+			break
 		if not stacks[id].is_dead():
 			_strike(attacker, stacks[id], cone)
 			cone = [] # one cone for the whole attack
+	attacker.attacks_made += 1
 
 
 ## One attack on one target, with its retaliation. `cone`: the others a mass attack also hits; they do not strike back.
 func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) -> void:
 	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
+	var attacker_temp := attacker.temp_hp
+	var target_temp := target.temp_hp
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
 		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked),
-		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0), rng, rules)
+		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0, true), rng, rules)
+	target.hits_taken += 1
+	attacker.hits_taken += int(hit.retaliated)
 	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
-	_report_damage(target, lost, hit.killed)
+	_report_damage(target, lost, hit.killed, target_temp - target.temp_hp)
 	for other in cone:
 		var amount := AttackShape.cone_amount(attacker, other, hit.attack.unresisted, rules)
 		for event: Dictionary in deal_damage(other, maxi(rules.min_damage, roundi(amount)) if amount > 0.0 else 0):
@@ -806,7 +842,8 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
-		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed)
+		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed,
+			attacker_temp - attacker.temp_hp)
 	_do_hit_traits(attacker, target, hit, lost)
 	# Only now: the attack and the retaliation were fought by the whole stacks.
 	for event: Dictionary in _try_split(target):
@@ -816,20 +853,24 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 			_emit(event)
 
 
-func _report_damage(stack: StackState, lost: int, killed: int) -> void:
-	for event: Dictionary in _damage_events(stack, lost, killed):
+func _report_damage(stack: StackState, lost: int, killed: int, absorbed: int) -> void:
+	for event: Dictionary in _damage_events(stack, lost, killed, absorbed):
 		_emit(event)
 
 
 ## Events for damage already taken; a stack that fell leaves the timeline.
-func _damage_events(stack: StackState, lost: int, killed: int) -> Array[Dictionary]:
+func _damage_events(stack: StackState, lost: int, killed: int, absorbed: int) -> Array[Dictionary]:
 	var events: Array[Dictionary] = [
 		{"type": EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()}]
+	if absorbed > 0:
+		events[0]["absorbed"] = absorbed
 	if killed > 0:
 		events.append({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed,
 			"count": stack.count})
 	if stack.is_dead():
 		timeline.remove_unit(stack.unit_id)
+		if stack.unit_id == commander_unit_id:
+			_end_element_echo()
 		events.append({"type": EVENT_WENT_DOWN, "unit_id": stack.unit_id})
 		_refresh_auras()
 	return events
@@ -842,6 +883,11 @@ func _refresh_auras() -> void:
 	for stack: StackState in stacks.values():
 		if not stack.is_dead():
 			stack.set_auras(TraitRules.auras_on(self, stack))
+			var side_by_side := TraitRules.side_by_side(self, stack)
+			if side_by_side > 0:
+				stack.set_modifier(SIDE_BY_SIDE_SOURCE, Ids.STAT_RESIST, side_by_side)
+			else:
+				stack.remove_modifier(SIDE_BY_SIDE_SOURCE)
 
 
 ## What the trait of the unit whose turn starts does.
@@ -881,6 +927,11 @@ func _do_hit_traits(attacker: StackState, target: StackState, hit: Damage.StackA
 						_emit(event)
 			Ids.SPECIAL_DRAIN:
 				_heal_by_trait(attacker, special, attacker, _share_of(lost, special.amount))
+	if attacker.get_perk(SkillData.PERK_BLUNT_WEAKENS) > 0 and attacker.type.damage_type == Ids.DAMAGE_BLUNT \
+			and hit.attack.amount > 0 and not target.is_dead():
+		for event: Dictionary in add_status(target, HEAVY_HANDS_KIND, Ids.STAT_RESIST,
+				-attacker.get_perk(SkillData.PERK_BLUNT_WEAKENS), attacker.get_perk(SkillData.PERK_BLUNT_TURNS)):
+			_emit(event)
 	var thorns := TraitRules.find(target, Ids.SPECIAL_THORNS)
 	if thorns != null and not hit.was_shot and not target.is_dead() and not attacker.is_dead():
 		_emit_trait(target, thorns)
@@ -898,7 +949,7 @@ func _heal_by_trait(source: StackState, special: TraitData, target: StackState, 
 	if target == null:
 		return
 	var before := target.count
-	var restored := target.heal(amount)
+	var restored := heal_stack(target, amount)
 	if restored > 0:
 		_emit_trait(source, special)
 		_emit(_healed_event(target, restored, target.count - before))
@@ -907,11 +958,8 @@ func _heal_by_trait(source: StackState, special: TraitData, target: StackState, 
 ## The status has its own kind, so it neither replaces nor is replaced by a card's.
 func _add_trait_status(target: StackState, special: TraitData) -> void:
 	var kind := StringName("trait_%s" % special.id)
-	target.statuses.apply(target, kind, special.stat, special.amount, 1.0, special.turns)
-	_emit({"type": EVENT_STATUS_ADDED, "unit_id": target.unit_id, "kind": kind, "stat": special.stat,
-		"add": special.amount, "mult": 1.0, "turns": target.statuses.get_turns_left(kind)})
-	if sync_initiative(target):
-		_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [target.unit_id] as Array[int]})
+	for event: Dictionary in add_status(target, kind, special.stat, special.amount, special.turns):
+		_emit(event)
 
 
 func _emit_trait(stack: StackState, special: TraitData) -> void:
@@ -993,8 +1041,37 @@ func _take_champion_cards(collection: CardCollection, cards: DataCatalog) -> voi
 				push_error("BattleState.setup: card '%s' (instance %d) of %s is not in the card catalog" % [
 					collection.get_card_id(instance_id), instance_id, stack.type.id])
 				continue
-			slotted[instance_id] = commander.skills.improve_card(card)
+			slotted[instance_id] = commander.skills.improve_card(card, rules)
 		_champion_cards[stack.unit_id] = slotted
+
+
+## After a damage card: every troop whose attack carries its element does more damage until the commander's next turn
+## (combo Kindled Steel). A card of another element takes the place of the last one.
+func _echo_element(card: CardData) -> void:
+	if card.effect != Ids.EFFECT_DAMAGE or not Ids.ELEMENTS.has(card.damage_type):
+		return
+	_end_element_echo()
+	for stack: StackState in get_stacks_on_side(Ids.SIDE_HERO):
+		var pct := stack.get_perk(SkillData.PERK_ELEMENT_ECHO)
+		if pct > 0 and stack.get_element(rules) == card.damage_type:
+			stack.set_modifier(ELEMENT_ECHO_SOURCE, Ids.STAT_DAMAGE_PCT, 0, 1.0 + pct / 100.0)
+
+
+func _end_element_echo() -> void:
+	for stack: StackState in stacks.values():
+		stack.remove_modifier(ELEMENT_ECHO_SOURCE)
+
+
+## Takes the oldest hexes off a unit, `count` of them.
+func _cleanse(stack: StackState, count: int) -> void:
+	for i in count:
+		var kind := stack.statuses.get_first_hex()
+		if kind == &"":
+			return
+		stack.statuses.remove(stack, kind)
+		_emit({"type": EVENT_STATUS_REMOVED, "unit_id": stack.unit_id, "kind": kind})
+		if sync_initiative(stack):
+			_emit({"type": EVENT_TIMELINE_CHANGED, "unit_ids": [stack.unit_id] as Array[int]})
 
 
 # --- Abilities ------------------------------------------------------------------------------

@@ -21,6 +21,7 @@ func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
 	_rules.crit_chance = 0.0
+	_rules.card_tier_skills = [0, 0, 0] as Array[int] # these tests play every card without learning its tree
 
 
 # --- Helpers --------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"spark"
 display_name = "Spark"
+tree = &"arcane"
 description = "Deal 6 fire damage, plus 3 per Ability Power, to an enemy."
 cost = 1
 rarity = &"common"

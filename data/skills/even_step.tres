@@ -7,9 +7,7 @@ script = ExtResource("1_skill")
 id = &"even_step"
 display_name = "Even Step"
 description = "Your troops have +1 initiative in battle."
-path = &"light"
-min_level = 3
-requires = Array[StringName]([&"closed_ranks", &"steady_voice"])
+tree = &"initiative"
 troop_flat = Dictionary[StringName, int]({
 &"ini": 1
 })

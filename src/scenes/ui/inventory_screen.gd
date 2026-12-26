@@ -369,7 +369,7 @@ func _make_face(instance_id: int) -> CardFace:
 
 func _card_of(instance_id: int) -> CardData:
 	return game.commander.skills.improve_card(
-		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData)
+		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
 
 
 func _card_name(instance_id: int) -> String:

@@ -14,6 +14,7 @@ var _cards: BattleHand
 func before_all() -> void:
 	_content = Content.load_default()
 	_content.rules = _content.rules.duplicate()
+	_content.rules.card_tier_skills = [0, 0, 0] as Array[int] # every card can be played without learning its tree
 	_content.rules.commander_start_hand_size = 5 # the demo's first 5 cards, Haste and Forced March among them
 
 
