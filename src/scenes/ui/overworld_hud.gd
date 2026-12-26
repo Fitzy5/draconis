@@ -339,7 +339,10 @@ static func describe_leader(enemy_ids: Array[StringName], content: Content) -> S
 		if not type.hero_classes.is_empty():
 			lines.append(type.get_class_title())
 		var leader := StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1)
-		for line in UnitSheet.passive_lines(type) + UnitSheet.spell_lines(leader, content.rules, false):
+		var passives: PackedStringArray = []
+		for line in UnitSheet.passive_lines(type):
+			passives.append(UnitSheet.STAR + line)
+		for line in passives + UnitSheet.spell_lines(leader, content.rules, false):
 			lines.append(UnitSheet.break_lines(line, LEADER_WIDTH))
 	return "\n".join(lines)
 

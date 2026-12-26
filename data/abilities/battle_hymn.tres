@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"battle_hymn"
 display_name = "Battle Hymn"
-description = "Gives its whole army a trait for this battle: +{amount}% damage."
+description = "Its whole army gets +{amount}% damage for this battle."
 effect = &"damage_pct"
 target = &"all_allies"
 amount = 20

@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"static"
 display_name = "Static"
-description = "Gives an enemy stack a bad trait for this battle: -1 initiative per Storm Shaman, up to -4."
+description = "An enemy stack gets -1 initiative per Storm Shaman, up to -4 for this battle."
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4
