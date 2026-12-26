@@ -104,7 +104,7 @@ func test_wins_pay_the_passives() -> void:
 
 func test_passives_that_change_counts() -> void:
 	var commander := _game.commander
-	var before := [commander.get_hand_size(_rules), commander.get_start_mana(_rules), commander.get_max_mana(_rules),
+	var before := [commander.get_hand_size(_rules), commander.get_max_mana(_rules),
 		OverworldNav.daily_stamina(_rules, commander)]
 	var places := func() -> Array:
 		return [commander.get_stack_places(Ids.ARENA_OVERWORLD, _rules), commander.get_stack_places(Ids.ARENA_DUNGEON, _rules),
@@ -115,10 +115,10 @@ func test_passives_that_change_counts() -> void:
 	assert_eq(places.call(), [6, 4, 2, 2])
 	_find(&"war_band")
 	assert_eq(places.call(), [6, 4, 3, 2])
-	assert_eq([commander.get_hand_size(_rules), commander.get_start_mana(_rules), commander.get_max_mana(_rules),
-		OverworldNav.daily_stamina(_rules, commander)], [before[0] + 1, before[1] + 1, before[2], before[3] + 3])
+	assert_eq([commander.get_hand_size(_rules), commander.get_max_mana(_rules),
+		OverworldNav.daily_stamina(_rules, commander)], [before[0] + 1, before[1] + 1, before[2] + 3])
 	var battle := _begin([&"swordsman", &"knight", &"mage", &"rogue"])
-	assert_eq(battle.deck.mana, before[1] + 1 + (_rules.mana_per_turn if battle.active_unit_id == 1 else 0))
+	assert_eq(battle.deck.mana, before[1] + 1)
 	var mend := _content.cards.get_by_id(&"mend") as CardData
 	var healed := BattleCards.scaled_amount(mend, 2)
 	assert_eq(BattleCards.heal_amount(battle, mend, 2, Ids.SIDE_HERO), roundi(healed * 1.2))

@@ -25,16 +25,13 @@ extends RefCounted
 ## BattleCards with this stack's numbers, for either side. An area hits every stack it touches, the user too.
 ## Hand (4b.4.4): each commander turn starts with a new hand (CommanderState.get_hand_size() cards, more after a
 ## draw card) and ends with the hand discarded. Between its turns the hand is empty.
-## Mana (4b.4.4) builds up: a battle starts with CommanderState.get_start_mana(), each commander turn adds
-## RulesConfig.mana_per_turn up to get_max_mana(), and what is not spent stays. The heroes' abilities take it from the
-## same pool (get_mana_cost), on their own turns.
-## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it and no new mana, so
-## a card played before waiting still counts.
+## Mana is for the whole battle: CommanderState.get_max_mana() at the start, and no turn brings more. The heroes' abilities
+## take it from the same pool (get_mana_cost), on their own turns.
+## WAIT only puts the turn off: the commander keeps its hand, and its next turn goes on with it, so a card played before
+## waiting still counts.
 ## Cards: play_card() on the commander's turn, commander_cards_per_turn times, for one action each.
 ## What a card does is BattleCards' job.
-## Commander alone: the discard pile is not shuffled again, so each card comes at most once more, and without any left the
-## commander falls. It cannot attack, so it could otherwise heal itself for ever.
-## Commander down: no more cards and no new mana this battle, but the heroes can spend what is left; the army fights on.
+## Commander down: no more cards this battle, but the heroes can spend what is left; the army fights on.
 ## Defeat = every player unit, the commander included, is down. Checked when a turn ends; a card that fells the
 ## last enemy or the commander ends the turn at once.
 ##
@@ -77,7 +74,7 @@ const EVENT_DEFENDED := &"defended" # unit_id
 const EVENT_WAITED := &"waited" # unit_id
 ## unit_id, ability_id, target_id and target_tile (-1 / (-1, -1) when not chosen), amount (X for this stack), uses_left
 const EVENT_ABILITY_USED := &"ability_used"
-## instance_ids (the new hand in draw order), mana (with this turn's added). Just before the turn_started of a commander's
+## instance_ids (the new hand in draw order), mana. Just before the turn_started of a commander's
 ## turn that did not come from waiting.
 const EVENT_HAND_DRAWN := &"hand_drawn"
 ## unit_id, instance_id, card_id, cost, mana (left after paying), target_id and target_tile (-1 / (-1, -1) when not
@@ -177,7 +174,7 @@ var _is_started: bool = false
 var _walked: int = 0 ## Tiles the active unit moved this turn.
 var _cards_played: int = 0 ## Commander cards played in its current (or put off) turn.
 var _put_off: Dictionary[int, Dictionary] = {} ## Unit id -> its active_uses when it waited.
-var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand, mana and cards played.
+var _commander_waited: bool = false ## The commander put its turn off: the next one keeps hand and cards played.
 var _pending: Array[Dictionary] = [] ## Events of the call in progress, returned in its ActionResult.
 
 
@@ -229,7 +226,7 @@ func setup(config: Setup) -> bool:
 	if config.collection != null:
 		deck = Deck.new()
 		deck.build(config.collection, config.cards, rng, commander.skills, rules)
-		deck.mana = commander.get_start_mana(rules)
+		deck.mana = commander.get_max_mana(rules)
 	_is_set_up = true
 	return true
 
@@ -312,8 +309,6 @@ func check_action(action: CombatAction) -> StringName:
 			var target: StackState = stacks.get(action.target_id)
 			if target == null or target.is_dead() or target.side == stack.side:
 				return ActionResult.ERR_INVALID_TARGET
-			if not stack.can_attack():
-				return ActionResult.ERR_INVALID_ACTION
 			if not Damage.can_attack_at(stack, get_distance(stack, target)):
 				return ActionResult.ERR_OUT_OF_RANGE
 		CombatAction.ABILITY:
@@ -419,8 +414,7 @@ func is_commander_waiting() -> bool:
 ## Cards the commander's next hand will have: its hand size plus what draw cards added, at most the whole deck.
 ## 0 without a deck.
 func get_next_hand_size() -> int:
-	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus,
-		deck.draw_pile.size() if deck.is_last_time else deck.size())
+	return 0 if deck == null else mini(commander.get_hand_size(rules) + deck.next_hand_bonus, deck.size())
 
 
 ## Plays a card from the commander's hand on the commander's turn, as one of its actions: pays its cost, moves it to the discard pile,
@@ -618,15 +612,6 @@ func _next_turn() -> void:
 	if not goes_on:
 		stack.turns_taken += 1
 		_start_turn_trait(stack)
-	if active_unit_id == commander_unit_id and deck != null and deck.is_last_time and deck.hand.is_empty():
-		_give_up(stack)
-
-
-## The commander alone, without a card left, has nothing to win with: it falls, and the battle is lost.
-func _give_up(stack: StackState) -> void:
-	for event: Dictionary in deal_damage(stack, stack.get_total_hp() + stack.temp_hp):
-		_emit(event)
-	_end_turn(false)
 
 
 ## Notes what the active unit just did. Its turn ends when it fell, a side has nobody left, or it can do nothing more.
@@ -668,15 +653,12 @@ func _end_turn(waited: bool) -> void:
 	_emit({"type": EVENT_BATTLE_ENDED, "outcome": outcome})
 
 
-## The hand, mana and card plays of a new commander turn. Nothing without a deck.
+## The hand and card plays of a new commander turn. Nothing without a deck.
 func _deal_hand() -> void:
 	_cards_played = 0
 	if deck == null:
 		return
-	if get_stacks_on_side(Ids.SIDE_HERO).size() == 1:
-		deck.is_last_time = true
 	deck.deal_hand(commander.get_hand_size(rules), rng)
-	deck.gain_mana(rules.mana_per_turn, commander.get_max_mana(rules))
 	_emit({"type": BattleState.EVENT_HAND_DRAWN, "instance_ids": deck.hand.duplicate(), "mana": deck.mana})
 
 
@@ -763,7 +745,8 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 	var attacker_temp := attacker.temp_hp
 	var target_temp := target.temp_hp
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
-		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked),
+		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked)
+			* TraitRules.far_shot_multiplier(attacker, get_distance(attacker, target)),
 		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0, true), rng, rules)
 	target.hits_taken += 1
 	attacker.hits_taken += int(hit.retaliated)

@@ -1,7 +1,7 @@
 class_name CardFace
 extends PanelContainer
-## The one look of a card outside battle (M20-T5): its picture (CardArt), the mana cost in gold, the name and, under
-## them, the rules text. The ability cards screen, the inventory and the level-up screen use it.
+## The one look of a card outside battle (M20-T5), colored by its kind (CardKind): its picture (CardArt), the mana
+## cost in gold, the name and, under them, the rules text. The ability cards screen, the inventory and the level-up screen use it.
 
 ## Where the picture goes.
 enum Picture {
@@ -68,6 +68,8 @@ func add_text(text: String) -> Label:
 
 func _build(data: CardData, display_name: String, name_node: String, picture: Picture) -> void:
 	theme_type_variation = &"CardFace"
+	if data != null:
+		add_theme_stylebox_override("panel", CardKind.frame(CardKind.of(data)))
 	_lines = VBoxContainer.new()
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -88,6 +90,7 @@ func _build(data: CardData, display_name: String, name_node: String, picture: Pi
 	head.add_theme_constant_override("separation", 8)
 	_lines.add_child(head)
 	if data != null:
+		head.add_child(CardKind.icon(CardKind.of(data)))
 		var cost := _label("Cost", str(data.cost))
 		cost.theme_type_variation = &"CardCost"
 		cost.custom_minimum_size = Vector2(14, 0)
@@ -98,6 +101,10 @@ func _build(data: CardData, display_name: String, name_node: String, picture: Pi
 	if data != null and data.is_trait():
 		add_star(data.rarity)
 	head.add_child(name_label)
+	if data != null and picture == Picture.BESIDE:
+		var kind := _label("KindName", CardKind.NAMES[CardKind.of(data)])
+		kind.modulate = CardKind.color_of(CardKind.of(data)).lerp(Color.WHITE, 0.35)
+		head.add_child(kind)
 
 
 func _label(node_name: String, text: String) -> Label:

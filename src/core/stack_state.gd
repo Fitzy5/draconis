@@ -261,19 +261,16 @@ func get_shape(rules: RulesConfig) -> StringName:
 	return &""
 
 
-## False for the player's commander: it plays cards, moves and can be hit, but never attacks or strikes back.
-func can_attack() -> bool:
-	return type.kind != Ids.UNIT_KIND_COMMANDER
-
-
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
-## the special trait long_shot.
+## the special trait long_shot, `limit` percent of the range stat with far_shot.
 func get_reach() -> int:
 	if type.is_ranged() and not can_shoot():
 		return 1
 	if TraitRules.has(self, Ids.SPECIAL_LONG_SHOT):
 		return ANY_RANGE
-	return maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))
+	var reach := maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))
+	var far := TraitRules.find(self, Ids.SPECIAL_FAR_SHOT)
+	return reach if far == null else roundi(reach * far.limit / 100.0)
 
 
 ## Times this stack can still use the ability in this battle; 0 for one it does not know.

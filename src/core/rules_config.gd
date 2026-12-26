@@ -118,10 +118,8 @@ extends Resource
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
 @export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
-@export var mana_base: int = 0 ## Max mana = this + floor(KN / mana_per_knowledge) (4b.4.4).
-@export var mana_start: int = 0 ## Mana at the start of a battle, before the first commander turn, so a fast hero can act.
-@export var mana_per_turn: int = 0 ## Mana each commander turn adds, up to the maximum (4b.4.4).
-@export var mana_per_knowledge: int = 0 ## Points of KN for 1 more max mana and 1 more at the start of a battle.
+@export var mana_per_battle: int = 0 ## Mana for a whole battle = this + floor(KN / mana_per_knowledge). No turn brings more.
+@export var mana_per_knowledge: int = 0 ## Points of KN for 1 more mana in a battle.
 @export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
 @export var cone_share: float = 0.0 ## Part of a mass attack that the other enemies in its cone take.
 @export var cone_half_angle: float = 0.0 ## Degrees from the middle of the cone to its edge.
@@ -138,7 +136,6 @@ extends Resource
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
 @export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
 @export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
-@export var power_commander_offense: float = 0.0 ## The offense of the commander, who never attacks: what its cards are worth.
 @export var power_min_through: float = 0.0 ## defense = HP / the part of physical damage that gets through, never counted below this.
 @export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
 @export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
@@ -259,14 +256,14 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
-			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap",
+			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
 			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",
 			"commander_start_spell_power", "commander_start_knowledge", "commander_hp_per_level",
-			"mana_base", "mana_start", "income_days_per_victory"]:
+			"income_days_per_victory"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stack_mod_min > stack_mod_max:
@@ -365,7 +362,7 @@ func validate() -> PackedStringArray:
 			problems.append("move_costs: unknown terrain '%s'" % terrain)
 		elif move_costs[terrain] <= 0.0:
 			problems.append("move_costs: %s must cost above 0 (got %s)" % [terrain, move_costs[terrain]])
-	for field in ["power_scale", "power_commander_offense", "power_min_through", "power_ini_divisor", "power_ranged_factor",
+	for field in ["power_scale", "power_min_through", "power_ini_divisor", "power_ranged_factor",
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])

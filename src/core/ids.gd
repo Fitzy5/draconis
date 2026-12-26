@@ -224,8 +224,9 @@ const SPECIAL_DRAIN := &"drain" # its attacks heal it by a share of the HP they 
 const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage they do to it
 const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
 const SPECIAL_LONG_SHOT := &"long_shot" # no limit to its range
+const SPECIAL_FAR_SHOT := &"far_shot" # shoots up to `limit` percent of its range, beyond the range itself with `amount` percent less damage
 const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
 const SPECIAL_EFFECTS: Array[StringName] = [
 	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,
-	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_ALWAYS_RETALIATES,
+	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_FAR_SHOT, SPECIAL_ALWAYS_RETALIATES,
 ]

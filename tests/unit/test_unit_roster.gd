@@ -65,8 +65,8 @@ const ROSTER := {
 	&"captain_harl": [E, 3, 1, 160, 9, 12, 18, 9, 4, 1, 0, SLASH, &"", [], 900, 0, 2, [], &"melee"],
 	&"general_varga": [E, 4, 1, 180, 10, 14, 20, 9, 5, 1, 0, BLUNT, &"", [], 1300, 0, 3, [], &"melee"],
 	&"chancellor_merrin": [E, 5, 1, 160, 9, 12, 18, 9, 4, 7, 10, BLUNT, &"fire", [], 1600, 0, 5, [], &"ranged"],
-	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, no attack, INI 9, MOV 5.
-	&"commander": [K, 1, 2, 250, 0, 0, 0, 9, 5, 1, 0, SLASH, &"", [], 0, 0, 0, [], &""],
+	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, INI 9, MOV 5.
+	&"commander": [K, 1, 2, 250, 4, 4, 8, 9, 5, 1, 0, SLASH, &"", [], 0, 0, 0, [], &""],
 }
 
 const RESISTANCES := {
