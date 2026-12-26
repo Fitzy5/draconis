@@ -1,6 +1,7 @@
 {
   "id": "millbrook_cellar",
   "display_name": "Millbrook Mill Cellar",
+  "text": "The old mill at Millbrook burned down years ago, but its cellar is still in use. Goblins carry sacks of stolen flour in at night and come out without them. The room where they keep the rest is shut, and three levers somewhere in the walls open it.",
   "look": "cave",
   "size": "small",
   "cell_size": 3.0,
@@ -23,8 +24,8 @@
   "chest": {"cell": [18, 11], "card": "greater_mend"},
   "shortcut": {"cell": [7, 10]},
   "encounters": [
-    {"id": "tunnel_goblins", "cell": [8, 3], "enemies": ["goblin", "goblin"], "army": {"goblin": 33}, "radius": 1.6, "round": [[12, 3]]},
-    {"id": "cave_skeletons", "cell": [16, 3], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 21, "goblin": 12}, "radius": 1.6, "round": [[18, 3], [18, 1], [16, 1]]}
+    {"id": "tunnel_goblins", "cell": [8, 3], "enemies": ["goblin", "goblin"], "army": {"goblin": 38}, "radius": 1.6, "round": [[12, 3]]},
+    {"id": "cave_skeletons", "cell": [16, 3], "enemies": ["skeleton", "goblin", "skeleton"], "army": {"skeleton": 28, "goblin": 16}, "radius": 1.6, "round": [[18, 3], [18, 1], [16, 1]]}
   ],
   "rows": [
     "#####################",

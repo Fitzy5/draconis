@@ -42,17 +42,13 @@ func _win(game: GameState, object_id: int, auto := false) -> GameState.Loot:
 
 
 func _found(loot: GameState.Loot) -> Array:
-	return [loot.card_ids, loot.gear_ids, loot.passive_ids]
-
-
-func _count(loot: GameState.Loot) -> int:
-	return loot.card_ids.size() + loot.gear_ids.size() + loot.passive_ids.size()
+	return [loot.offer_kind, loot.offer_item, loot.offer_xp, loot.offer_gold]
 
 
 func test_an_encounter_is_fought_where_it_stands_and_pays_by_its_stars() -> void:
-	# Encounter, by auto combat, things found, champion, faction.
-	for case: Array in [[&"goblin_toll", true, 1, &"", &""], [&"great_oak", false, 1, &"archer", Ids.FACTION_FOREST_PEOPLE],
-			[&"meadow_bear", false, 2, &"", &""]]:
+	# Encounter, by auto combat, champion, faction.
+	for case: Array in [[&"goblin_toll", true, &"", &""], [&"great_oak", false, &"archer", Ids.FACTION_FOREST_PEOPLE],
+			[&"meadow_bear", false, &"", &""]]:
 		var game := _new_game()
 		var id := _place(game, case[0])
 		var before := SaveSystem.to_json(game)
@@ -62,18 +58,14 @@ func test_an_encounter_is_fought_where_it_stands_and_pays_by_its_stars() -> void
 		var cards := game.collection.size()
 		var loot := _win(game, id, case[1])
 		assert_false(game.overworld.objects.has(id), "%s leaves the map" % case[0])
-		assert_eq([loot.encounter_id, loot.champion_id, loot.faction], [case[0], case[3], case[4]])
-		assert_eq(_count(loot), case[2], "things found at %s" % case[0])
-		assert_eq(game.collection.size(), cards + loot.card_ids.size())
-		for gear_id in loot.gear_ids:
-			assert_true(game.commander.gear.has_item(gear_id))
-		for passive_id in loot.passive_ids:
-			assert_eq(game.commander.passives.count_of(passive_id), 1)
-		assert_eq(loot.passive_ids.has(&"war_band"), case[0] == &"meadow_bear", "the first tough win gives War Band")
-		if case[3] != &"":
-			var champion := game.army.get_champion(case[3])
+		assert_eq([loot.encounter_id, loot.champion_id, loot.faction], [case[0], case[2], case[3]])
+		assert_true(Ids.REWARDS.has(loot.offer_kind), "a find at %s" % case[0])
+		assert_gt(loot.offer_gold, 0)
+		assert_eq(game.collection.size(), cards, "nothing before the choice")
+		if case[2] != &"":
+			var champion := game.army.get_champion(case[2])
 			assert_eq(champion.top_hp, champion.type.hp, "joins at full HP")
-			assert_eq(game.progress.factions, [case[4]] as Array[StringName])
+			assert_eq(game.progress.factions, [case[3]] as Array[StringName])
 
 
 func test_a_won_encounter_frees_its_settlement() -> void:
@@ -104,23 +96,20 @@ func test_rolls_follow_the_weights_of_each_tier() -> void:
 	const ROLLS := 1500
 	for tier in range(1, EncounterRewards.MAX_TIER + 1):
 		var game := _new_game(tier)
-		var kinds: Dictionary[StringName, int] = {Ids.REWARD_CARD: 0, Ids.REWARD_GEAR: 0, Ids.REWARD_PASSIVE: 0}
+		var kinds: Dictionary[StringName, int] = {Ids.REWARD_CARD: 0, Ids.REWARD_GEAR: 0, Ids.REWARD_XP: 0}
 		var gear_tiers: Dictionary[int, int] = {1: 0, 2: 0, 3: 0}
 		for i in ROLLS:
-			game.commander.gear = GearState.new() # nothing runs out
-			game.commander.passives = PassiveState.new()
 			var loot := GameState.Loot.new()
-			EncounterRewards.give(tier, game, _content, loot)
-			if tier == _content.rules.tough_reward_tier:
-				assert_eq(loot.passive_ids.pop_back(), &"war_band", "always one on top")
-			kinds[Ids.REWARD_CARD] += loot.card_ids.size()
-			kinds[Ids.REWARD_GEAR] += loot.gear_ids.size()
-			kinds[Ids.REWARD_PASSIVE] += loot.passive_ids.size()
-			for gear_id in loot.gear_ids:
-				var item := _content.gear.get_by_id(gear_id) as GearData
-				gear_tiers[item.tier] += 1
-			for passive_id in loot.passive_ids:
-				assert_eq((_content.passives.get_by_id(passive_id) as PassiveData).rarity, Ids.RARITY_COMMON)
+			loot.xp = 80
+			EncounterRewards.roll_offer(tier, false, game, _content, loot)
+			kinds[loot.offer_kind] += 1
+			match loot.offer_kind:
+				Ids.REWARD_GEAR:
+					gear_tiers[loot.offer_item.tier] += 1
+				Ids.REWARD_CARD:
+					assert_true(game.commander.skills.can_use(loot.offer_item, _content.rules) or loot.offer_item.tier == 1)
+				Ids.REWARD_XP:
+					assert_eq(loot.offer_xp, roundi(80 * _content.rules.reward_xp_share))
 		for kind in kinds:
 			assert_almost_eq(100.0 * kinds[kind] / ROLLS, float(_content.rules.reward_kind_weights[tier][kind]), 5.0,
 				"tier %d %s" % [tier, kind])
@@ -129,32 +118,57 @@ func test_rolls_follow_the_weights_of_each_tier() -> void:
 				float(_content.rules.reward_gear_tier_weights[tier][gear_tier]), 7.0, "tier %d gear %d" % [tier, gear_tier])
 
 
-func test_empty_pools_fall_back() -> void:
+func test_the_player_takes_the_find_or_the_gold_never_both() -> void:
+	for take_gold: bool in [true, false]:
+		for seed_value in range(1, 13):
+			var game := _new_game(seed_value)
+			var gold := game.overworld.get_resource(Ids.RESOURCE_GOLD)
+			var cards := game.collection.size()
+			var loot := _win(game, _place(game, &"goblin_toll"))
+			var xp := game.commander.xp
+			assert_false(SaveSystem.can_save(game), "not before the choice")
+			assert_true(game.choose_loot(take_gold, _content))
+			assert_false(game.choose_loot(not take_gold, _content), "only once")
+			assert_true(SaveSystem.can_save(game))
+			assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + (loot.offer_gold if take_gold else 0))
+			var items := game.commander.gear.owned.size() + game.commander.hero_gear.owned.size() + game.army.gear_bag.size()
+			var gained := {Ids.REWARD_CARD: game.collection.size() - cards, Ids.REWARD_GEAR: items,
+				Ids.REWARD_XP: game.commander.xp - xp}
+			for kind: StringName in gained:
+				var expected := 0 if take_gold or kind != loot.offer_kind else maxi(1, loot.offer_xp)
+				assert_eq(gained[kind], expected, "seed %d %s" % [seed_value, kind])
+
+
+func test_every_event_on_the_map_has_a_story_and_a_harder_battle_than_the_groups_around_it() -> void:
 	var game := _new_game()
-	var tough: Array[StringName] = []
-	for i in 13: # every passive once, War Band twice
-		var loot := GameState.Loot.new()
-		EncounterRewards.give_tough_passive(game, _content, loot)
-		tough.append_array(loot.passive_ids)
-	assert_eq([tough.size(), tough[0], tough.count(&"war_band")], [13, &"war_band", 2])
-	for i in 13:
-		var rarity := (_content.passives.get_by_id(tough[i]) as PassiveData).rarity
-		assert_eq(rarity, Ids.RARITY_RARE if i < 6 else Ids.RARITY_COMMON, "rare ones first: %d" % i)
+	var world := game.overworld
+	var groups: Dictionary[StringName, Array] = {}
+	var events: Array[Dictionary] = []
+	for id: int in world.objects:
+		var entry: Dictionary = world.objects[id]
+		var region := world.region_at(entry["tile"])
+		match entry["type"]:
+			Ids.OBJECT_ENEMY_GROUP:
+				if not entry.has("guard"):
+					groups.get_or_add(region, []).append(_power(game.get_enemy_army(id)))
+			Ids.OBJECT_ENCOUNTER:
+				events.append({"name": entry["encounter_id"], "region": region, "power": _power(game.get_enemy_army(id, _content)),
+					"text": game.get_encounter(id, _content).text})
+			Ids.OBJECT_DUNGEON_ENTRANCE:
+				var layout := DungeonData.load_file(DungeonData.path_for(entry["dungeon_id"]))
+				var powers := layout.encounters.map(func(fight: Dictionary) -> float: return _power(EnemyArmy.ids_from(fight)))
+				events.append({"name": layout.id, "region": region, "power": powers.max(), "text": layout.text})
+	assert_eq(events.size(), 31)
+	for event in events:
+		var around: Array = groups[event["region"]]
+		around.sort()
+		@warning_ignore("integer_division")
+		assert_gt(event["power"], 1.3 * around[around.size() / 2], "%s is a harder battle" % event["name"])
+		assert_ne(event["text"], "", "%s has a story" % event["name"])
 
-	# No passive left: equipment, one of each, a tier 1 fight taking tier 3 only when tiers 1 and 2 are empty.
-	var tiers: Array[int] = []
-	for i in 9:
-		var loot := GameState.Loot.new()
-		EncounterRewards._give_passive([], 1, game, _content, loot)
-		assert_eq([loot.passive_ids.size(), loot.gear_ids.size(), loot.card_ids.size()], [0, 1, 0])
-		tiers.append((_content.gear.get_by_id(loot.gear_ids[0]) as GearData).tier)
-	assert_eq(game.commander.gear.owned.size(), 9, "all of the commander's items")
-	assert_eq([tiers.count(3), tiers.find(3)], [3, 6], "the higher tier comes last")
 
-	# No equipment left either: a card.
-	var last := GameState.Loot.new()
-	EncounterRewards.give_tough_passive(game, _content, last)
-	assert_eq([last.passive_ids.size(), last.gear_ids.size(), last.card_ids.size()], [0, 0, 1])
+func _power(enemy_ids: Array[StringName]) -> float:
+	return PowerRating.stacks_power(GameState.make_enemy_stacks(enemy_ids, _content), _content.rules)
 
 
 func test_the_prison_wagon_brings_whoever_is_missing() -> void:
@@ -166,7 +180,7 @@ func test_the_prison_wagon_brings_whoever_is_missing() -> void:
 		var loot := _win(game, _place(game, &"prison_wagon"))
 		assert_eq(loot.champion_id, case[1], "with %s in the army" % [case[0]])
 		assert_eq(game.army.champions.size(), champions + (0 if case[1] == &"" else 1))
-		assert_eq(_count(loot), 1, "the reward comes either way")
+		assert_true(Ids.REWARDS.has(loot.offer_kind), "the reward comes either way")
 
 
 func test_a_save_before_the_fight_gives_the_same_reward() -> void:

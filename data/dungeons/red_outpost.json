@@ -1,6 +1,7 @@
 {
   "id": "red_outpost",
   "display_name": "Red Outpost",
+  "text": "House Corvane built this outpost in a month to watch the road to Veyra. Soldiers drill in the yard from dawn, and griffins sleep in the barracks. The armory has a better lock than the gate.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,
@@ -24,7 +25,7 @@
   "shortcut": {"cell": [2, 12]},
   "encounters": [
     {"id": "drill_soldiers", "cell": [11, 10], "enemies": ["swordsman", "bowman", "swordsman"], "army": {"swordsman": 64, "bowman": 64}, "radius": 1.6, "round": [[5, 10]]},
-    {"id": "barracks_griffins", "cell": [11, 6], "enemies": ["griffin", "skirmisher"], "army": {"griffin": 12, "skirmisher": 52, "swordsman": 34}, "radius": 1.6, "round": [[11, 5], [6, 5], [6, 6]]}
+    {"id": "barracks_griffins", "cell": [11, 6], "enemies": ["griffin", "skirmisher"], "army": {"griffin": 14, "skirmisher": 58, "swordsman": 38}, "radius": 1.6, "round": [[11, 5], [6, 5], [6, 6]]}
   ],
   "rows": [
     "#####################",

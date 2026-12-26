@@ -126,7 +126,8 @@ func test_nobody_left_is_a_victory_but_a_boss_keeps_half() -> void:
 	assert_eq(result.events.map(func(event: Dictionary) -> StringName: return event["type"]),
 		[OverworldState.EVENT_GROUP_STRUCK, OverworldState.EVENT_GROUP_DESTROYED])
 	var loot: GameState.Loot = result.events[1]["loot"]
-	assert_eq(loot.card_ids.size(), 1, "the spell of a won fight")
+	assert_true(Ids.REWARDS.has(loot.offer_kind), "the find of a won fight")
+	assert_true(game.choose_loot(true, _content))
 	assert_gt(loot.xp, 0)
 	assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + loot.gold)
 	assert_true(game.dungeon.is_encounter_defeated(&"vault_wolves"))

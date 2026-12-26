@@ -33,6 +33,7 @@ unique_name_in_owner = true
 layout_mode = 2
 
 [node name="Reward" type="HBoxContainer" parent="VBox/Body/Facts" index="1"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="Label" type="Label" parent="VBox/Body/Facts/Reward" index="0"]

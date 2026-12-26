@@ -42,23 +42,23 @@ faction_allies = Dictionary[StringName, Dictionary]({
 "unit": &"swordsman"
 }
 })
-battle_gold_fraction = 0.06
+battle_gold_fraction = 0.1
 starter_card_count = 10
 reward_kind_weights = Dictionary[int, Dictionary]({
 1: {
-&"card": 45,
-&"gear": 45,
-&"passive": 10
+&"card": 40,
+&"gear": 40,
+&"xp": 20
 },
 2: {
 &"card": 35,
 &"gear": 45,
-&"passive": 20
+&"xp": 20
 },
 3: {
-&"card": 50,
+&"card": 35,
 &"gear": 50,
-&"passive": 0
+&"xp": 15
 }
 })
 reward_gear_tier_weights = Dictionary[int, Dictionary]({
@@ -78,11 +78,9 @@ reward_gear_tier_weights = Dictionary[int, Dictionary]({
 3: 60
 }
 })
-tough_reward_tier = 3
-first_tough_passive = &"war_band"
-hero_gear_chance = 0.14
-hero_gear_dungeon_tier = 2
-hero_gear_boss_tier = 3
+reward_xp_share = 0.5
+reward_dungeon_tier = 2
+reward_boss_tier = 3
 starter_cards = Array[StringName]([&"spark", &"spark", &"spark", &"spark", &"spark", &"soothe", &"soothe", &"soothe", &"soothe", &"soothe"])
 save_slot_count = 3
 power_scale = 10.0

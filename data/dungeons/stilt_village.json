@@ -1,6 +1,7 @@
 {
   "id": "stilt_village",
   "display_name": "Stilt Village",
+  "text": "The Reed Clans left this village with the soup still on the fire. Cultists have moved into the houses and pulled up the ladders behind them. The chief's house is locked, and they have not found out why.",
   "look": "town_street",
   "size": "small",
   "cell_size": 3.0,

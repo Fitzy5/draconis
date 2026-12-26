@@ -12,6 +12,7 @@ var _host: Node
 
 
 func before_each() -> void:
+	StoryMenu.pause_tree = false # the test waits while the panel of the entrance is open
 	GameManager.end_game()
 	_host = Node.new()
 	add_child_autofree(_host)
@@ -22,6 +23,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	StoryMenu.pause_tree = true
 	SceneRouter.host = null
 	SceneRouter.animate_combat = true
 	SceneRouter.capture_mouse = true
@@ -57,6 +59,8 @@ func _walk_into_dungeon() -> Array:
 	overworld.mouse_input.click_tile(tile) # preview
 	overworld.mouse_input.click_tile(tile) # move
 	assert_eq(world.get_party_tile(), tile, "party walked onto the entrance")
+	await wait_until(func() -> bool: return StoryMenu.encounter_panel.visible, 3.0, "its story opens")
+	StoryMenu.encounter_panel.step_in_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens")
 	var view := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)
@@ -217,6 +221,8 @@ func test_enter_and_leave_twice() -> void:
 	await wait_seconds(0.4)
 	overworld.mouse_input.click_tile(tile)
 	overworld.mouse_input.click_tile(tile)
+	await wait_until(func() -> bool: return StoryMenu.encounter_panel.visible, 3.0, "its story opens again")
+	StoryMenu.encounter_panel.step_in_button.pressed.emit()
 	await wait_until(func() -> bool: return SceneRouter.current is DungeonView, 3.0, "dungeon opens again")
 	var again := SceneRouter.current as DungeonView
 	await wait_physics_frames(2)

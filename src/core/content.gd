@@ -91,9 +91,6 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 	if not passives_dir.is_empty():
 		content.passives.load_dir(passives_dir, PassiveData)
 		content.errors.append_array(content.passives.errors)
-		if content.rules != null and not content.passives.has_id(content.rules.first_tough_passive):
-			content.errors.append("%s: first_tough_passive: unknown passive '%s'"
-				% [rules_path, content.rules.first_tough_passive])
 	if not upgrades_dir.is_empty():
 		content.upgrades.load_dir(upgrades_dir, UpgradePathData)
 		content.errors.append_array(content.upgrades.errors)

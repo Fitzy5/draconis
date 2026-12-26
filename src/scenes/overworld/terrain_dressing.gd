@@ -2,7 +2,7 @@ class_name TerrainDressing
 extends RefCounted
 ## Scenery on the overworld ground (M13-T3, M16-T2): trees, rocks, reeds, tufts and flowers, different in each
 ## region. Display only. Placement comes from a fixed seed, so a map always looks the same. Each kind of model is
-## drawn through one MultiMesh per mesh and region. All looks are [PLACEHOLDER].
+## drawn through one MultiMesh per mesh, region and piece of the map. All looks are [PLACEHOLDER].
 
 const SEED := 1303
 const BROADLEAF: Array[String] = ["tree_default", "tree_oak"]
@@ -10,6 +10,7 @@ const PINES: Array[String] = ["tree_pineRoundA", "tree_pineTallA"]
 const ROCKS: Array[String] = ["stone_tallA", "stone_tallC", "stone_largeA"]
 const TREE_SPOTS: Array[Vector2] = [Vector2(-0.27, -0.25), Vector2(0.27, 0.24)] ## From the tile centre.
 const CLEAR_RADIUS := 0.85 ## No scenery this close to a map object, so it stays visible.
+const CHUNK := 20.0 ## World units along one side of a batch.
 const TUFT := "tuft"
 const REED := "reed"
 const FLOWER := "flower"
@@ -125,6 +126,16 @@ static func _add_group(parent: Node3D, group_name: String) -> Node3D:
 	return group
 
 
+## One batch per CHUNK of the map, so what is off screen is not drawn.
+static func _add_batches(group: Node3D, mesh: Mesh, transforms: Array, local: Transform3D,
+		shadows := GeometryInstance3D.SHADOW_CASTING_SETTING_ON) -> void:
+	var chunks: Dictionary[Vector2i, Array] = {}
+	for placed: Transform3D in transforms:
+		chunks.get_or_add(Vector2i((Vector2(placed.origin.x, placed.origin.z) / CHUNK).floor()), []).append(placed)
+	for chunk in chunks:
+		_add_batch(group, mesh, chunks[chunk], local).cast_shadow = shadows
+
+
 static func _add_batch(group: Node3D, mesh: Mesh, transforms: Array, local: Transform3D) -> MultiMeshInstance3D:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
@@ -162,7 +173,7 @@ static func _add_models(parent: Node3D, group_name: String, placed: Dictionary[A
 				elif part_name.contains("stone"):
 					material.albedo_color = Palette.color(look["stone"])
 				mesh.surface_set_material(surface, material)
-			_add_batch(group, mesh, placed[key], local)
+			_add_batches(group, mesh, placed[key], local)
 		source.free()
 
 
@@ -204,5 +215,5 @@ static func _add_plants(parent: Node3D, placed: Dictionary[Array, Array]) -> voi
 		material.albedo_color = color
 		material.roughness = 1.0
 		mesh.material = material
-		var holder := _add_batch(group, mesh, placed[key], Transform3D(Basis.IDENTITY, Vector3(0.0, lift, 0.0)))
-		holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_batches(group, mesh, placed[key], Transform3D(Basis.IDENTITY, Vector3(0.0, lift, 0.0)),
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)

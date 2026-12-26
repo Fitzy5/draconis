@@ -145,6 +145,7 @@ func show_state(new_state: OverworldState) -> void:
 	_scenery_root.name = "Scenery"
 	add_child(_scenery_root)
 	TerrainDressing.build(_scenery_root, _terrain_root, keep_clear)
+	_scenery_root.add_child(ViewCulling.new(camera_rig.camera, _objects_root, _scenery_root))
 	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
@@ -161,28 +162,32 @@ func show_state(new_state: OverworldState) -> void:
 	state_changed.emit()
 
 
-## Redraws the map objects (call after a beaten enemy group or encounter has left). Scenes that would look the same
-## stay: building them all on every move would make the walk stutter.
+## Redraws the map objects (call after a beaten enemy group or encounter has left). Models that would look the same
+## stay and only get their place, flag and notice marker: building them again on every move froze the start of the walk.
 func refresh_objects() -> void:
 	var old := _object_nodes.duplicate()
+	var own_power := _own_power(GameManager.get_content(), GameManager.game)
 	_object_nodes.clear()
 	for object_id: int in state.objects:
 		var entry: Dictionary = state.objects[object_id]
 		var node: Node3D = old.get(object_id)
-		if node != null and _can_stay(node, entry):
+		var model_key := _model_key(entry)
+		if node != null and node.get_parent() == _objects_root and node.get_meta("model_key") == model_key:
 			old.erase(object_id)
-			_object_nodes[object_id] = node
-			continue
-		node = _make_object(entry)
-		node.set_meta("object_type", entry["type"])
-		node.set_meta("model", String(node.name))
-		if entry["type"] == Ids.OBJECT_LANDMARK:
-			node.set_meta("landmark_id", StringName(entry["landmark_id"]))
-		_objects_root.add_child(node)
-		_outline_enemy(node)
-		node.position = _stand_at(state.get_object_pos(object_id))
+		else:
+			node = _make_object(entry)
+			node.set_meta("object_type", entry["type"])
+			node.set_meta("model", String(node.name))
+			node.set_meta("model_key", model_key)
+			_objects_root.add_child(node)
+			_outline_enemy(node)
+			node.position = _stand_at(state.get_object_pos(object_id))
 		_object_nodes[object_id] = node
+		_show_threat(node, entry, own_power)
 		if state.marches.has(object_id):
+			if not _group_walks.has(object_id): # else _show_groups() moves it on from where it is seen now
+				node.position = _stand_at(state.get_object_pos(object_id))
+			node.remove_meta("mode") # what it did in an earlier walk is not news
 			_show_notice(object_id)
 	for node: Node3D in old.values():
 		node.queue_free()
@@ -196,20 +201,48 @@ func _outline_enemy(object: Node3D) -> void:
 		WorldFilter.outline_unit(figure, true)
 
 
-## A landmark changes only when a settlement is freed, and of an encounter only the threat does.
-func _can_stay(node: Node3D, entry: Dictionary) -> bool:
-	if node.get_parent() != _objects_root:
-		return false # drawn for an earlier state
+## Everything the model of a map object is made from, except the flag of an enemy: with the same key it can stay.
+func _model_key(entry: Dictionary) -> Array:
+	var key := [entry["type"]]
 	match entry["type"]:
-		Ids.OBJECT_LANDMARK:
-			return node.get_meta("landmark_id") == StringName(entry["landmark_id"])
+		Ids.OBJECT_ENEMY_GROUP:
+			key.append(EnemyArmy.ids_from(entry))
 		Ids.OBJECT_ENCOUNTER:
-			return node.get_meta("threat") == _encounter_threat(entry["encounter_id"])
-	return false
+			key.append(StringName(entry["encounter_id"]))
+		Ids.OBJECT_LANDMARK:
+			key.append(StringName(entry["landmark_id"]))
+		Ids.OBJECT_DUNGEON_ENTRANCE:
+			key.append(StringName(entry.get("dungeon_id", "")))
+		_:
+			key.append(Visuals.object_look_id(entry))
+	if entry["type"] == Ids.OBJECT_TOWN and _is_running_game():
+		key.append(Ids.BUILDINGS.map(GameManager.game.settlement.has_building))
+	return key
 
 
-func _encounter_threat(encounter_id: StringName) -> StringName:
-	return threat_of(_encounter_enemies(encounter_id), GameManager.get_content(), GameManager.game)
+## The flag of an enemy group or encounter in the colour of the threat it poses to an army of `own_power`. Without a
+## running game there is nothing to compare with (own_power is below 0) and the flag is plain red.
+func _show_threat(object: Node3D, entry: Dictionary, own_power: float) -> void:
+	var enemy: Node3D
+	match entry["type"]:
+		Ids.OBJECT_ENEMY_GROUP:
+			enemy = object
+		Ids.OBJECT_ENCOUNTER:
+			enemy = object.get_node(^"Enemy")
+		_:
+			return
+	var color := Palette.shared().enemy
+	if own_power >= 0.0:
+		color = THREAT_COLORS[PowerRating.threat_label(enemy.get_meta("power"), own_power, GameManager.get_content().rules)]
+	var flag := enemy.get_node_or_null(^"Flag") as Node3D
+	if flag != null:
+		if flag.get_meta("color") == color:
+			return
+		enemy.remove_child(flag)
+		flag.queue_free()
+	flag = PrimitiveModels.flag(color)
+	flag.position = Vector3(-0.38, 0.0, -0.2)
+	enemy.add_child(flag)
 
 
 func _encounter_enemies(encounter_id: StringName) -> Array[StringName]:
@@ -316,7 +349,6 @@ func _make_encounter(encounter_id: StringName) -> Node3D:
 	var look := Visuals.shared().encounters.get_by_id(encounter_id) as EncounterLook
 	var encounter := Node3D.new()
 	encounter.name = "Encounter"
-	encounter.set_meta("threat", _encounter_threat(encounter_id))
 	encounter.add_child(ModelLibrary.scene(look))
 	var enemy := _make_enemy(_encounter_enemies(encounter_id), look.enemy_scale if look != null else 1.0)
 	encounter.add_child(enemy)
@@ -326,19 +358,16 @@ func _make_encounter(encounter_id: StringName) -> Node3D:
 	return encounter
 
 
-## The strongest of these units, `figure_scale` times its own size, with the red ring and the threat flag.
-## Without a running game there is nothing to compare with and the flag is plain red.
+## The strongest of these units, `figure_scale` times its own size, with the red ring. _show_threat() adds the flag.
 func _make_enemy(enemy_ids: Array, figure_scale: float) -> Node3D:
-	var threat := threat_of(enemy_ids, GameManager.get_content(), GameManager.game)
 	var enemy := Node3D.new()
 	enemy.name = "Enemy"
+	enemy.set_meta("power", _enemy_power(enemy_ids, GameManager.get_content())) # counted once, it takes long
 	var figure := ModelLibrary.unit(_strongest_of(enemy_ids))
 	figure.scale *= figure_scale
+	ModelLibrary.rest_off_screen(figure)
 	enemy.add_child(figure)
 	enemy.add_child(PrimitiveModels.base_ring(Palette.shared().enemy))
-	var flag := PrimitiveModels.flag(Palette.shared().enemy if threat == &"" else THREAT_COLORS[threat])
-	flag.position = Vector3(-0.38, 0.0, -0.2)
-	enemy.add_child(flag)
 	return enemy
 
 
@@ -358,14 +387,22 @@ func _strongest_of(enemy_ids: Array) -> StringName:
 ## or &"" when there is no game to compare with. `allies`: stacks that would help in this fight.
 static func threat_of(enemy_ids: Array, content: Content, game: GameState,
 		allies: Array[StackState] = []) -> StringName:
-	if game == null or game.commander == null:
-		return &""
+	var own := _own_power(content, game, allies)
+	return &"" if own < 0.0 else PowerRating.threat_label(_enemy_power(enemy_ids, content), own, content.rules)
+
+
+static func _enemy_power(enemy_ids: Array, content: Content) -> float:
 	var ids: Array[StringName] = []
 	ids.assign(enemy_ids)
-	var power := PowerRating.group_power(GameState.make_enemy_stacks(ids, content), content.rules)
-	var own := PowerRating.army_power(game.army, game.commander, game.collection.get_average_tier(content.cards), content.rules,
+	return PowerRating.group_power(GameState.make_enemy_stacks(ids, content), content.rules)
+
+
+## The power of the player's army on the map; below 0 without a game.
+static func _own_power(content: Content, game: GameState, allies: Array[StackState] = []) -> float:
+	if game == null or game.commander == null:
+		return -1.0
+	return PowerRating.army_power(game.army, game.commander, game.collection.get_average_tier(content.cards), content.rules,
 		Ids.ARENA_OVERWORLD, allies)
-	return PowerRating.threat_label(power, own, content.rules)
 
 
 func _process(delta: float) -> void:

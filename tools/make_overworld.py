@@ -256,7 +256,7 @@ ROAMING = [
 ]
 OBJECTS += [group(*(c + 0.5 for c in CROSSROADS[name]), army) for name, army in CROSSROADS_GROUPS.items()] + ROAMING
 OBJECTS += [
-    landmark(6.5, 48.5, "windmill", "Miller's Hill", "The sails turn all night. Nobody has asked the miller why."),
+    encounter(6.5, 48.5, "the_mill"),
     landmark(4.5, 12.5, "graves", "The old graveyard", "The newest stone has no name yet, and the hole is still open."),
     landmark(5.5, 5.5, "old_camp", "A cold camp", "The ashes are a week old. The boots by the fire are not."),
     landmark(6.5, 38.5, "fishing_spot", "The quiet pond",

@@ -159,6 +159,7 @@ func test_reaching_a_group_unseen_strikes_it_first():
 	assert_false(game.is_battle_pending())
 	assert_eq(game.progress.battles_won, 1)
 	assert_gt((result.events[-1]["loot"] as GameState.Loot).xp, 0)
+	assert_true(game.choose_loot(true, content))
 	assert_gt(world.get_resource(Ids.RESOURCE_GOLD), gold)
 	# A group that has seen the party is not surprised.
 	var ready := _group(game, 13.5, {&"goblin": 1})

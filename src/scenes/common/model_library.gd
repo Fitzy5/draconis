@@ -63,6 +63,17 @@ static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 	return model
 
 
+## Stops the clips of a unit that only stands or walks about while the camera does not see it. `model` must not be told
+## anything that matters by the end of a clip.
+static func rest_off_screen(model: UnitModel) -> void:
+	if DisplayServer.get_name() == "headless": # nothing is ever on screen there
+		return
+	var watcher := VisibleOnScreenEnabler3D.new()
+	watcher.name = "OnScreen"
+	watcher.aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3.0, 4.0, 3.0))
+	model.add_child(watcher) # enable_node_path is its parent when nothing else is set
+
+
 ## The model of an entry of OverworldState.objects. Enemy groups are shown by the screen with unit().
 static func object(entry: Dictionary, visuals: Visuals = null) -> Node3D:
 	if visuals == null:
@@ -107,6 +118,8 @@ static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
 		var node := _piece(piece, visuals)
 		if node == null:
 			continue
+		if node is UnitModel:
+			rest_off_screen(node)
 		node.name = "Piece"
 		node.position = piece.position
 		node.rotation_degrees = piece.turn

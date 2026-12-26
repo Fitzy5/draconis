@@ -1,15 +1,18 @@
 class_name RewardPanel
 extends FloatingPanel
-## What a won battle or a dungeon's chest gave (ROADMAP 4d.4, 4d.5): the encounter's closing text, gold and XP, and each find shown as itself.
-## Everything in it is already in the game; the panel only shows it. StoryMenu puts it on screen.
+## What a won battle or a dungeon's chest gave (ROADMAP 4d.4, 4d.5): the encounter's closing text, XP, and everything else
+## that is already in the game. After a battle it ends in a choice between the random find and gold, and closes only when
+## one is taken (GameState.choose_loot). StoryMenu puts it on screen.
 
-## Equip was pressed on an item of the commander.
-signal equip_pressed(item: GearData)
+## The find or the gold was taken; it is in the game and in `loot`.
+signal loot_chosen(loot: GameState.Loot)
 
 const ICON_SIZE := Vector2(32, 32) ## Icons are 16x16, portraits 32x32.
 const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.png")
 ## Least width of wrapped text: a label measured before its first layout wraps at every letter and stretches the panel.
 const TEXT_WIDTH := 400.0
+const GOLD_ICON: Texture2D = preload("res://art/ui/icons/gold.png")
+const XP_ICON: Texture2D = preload("res://art/ui/icons/star.png")
 
 var loot: GameState.Loot
 var game: GameState
@@ -32,9 +35,9 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 	content = new_content
 	refresh()
 	open_panel()
-	if not loot.gear_ids.is_empty() or not loot.hero_gear_ids.is_empty() or not loot.passive_ids.is_empty() or loot.champion_id != &"" or loot.faction != &"":
+	if not loot.hero_gear_ids.is_empty() or loot.offer_kind == Ids.REWARD_GEAR or loot.champion_id != &"" or loot.faction != &"":
 		Audio.play(&"gear_found")
-	elif not loot.card_ids.is_empty():
+	elif not loot.card_ids.is_empty() or loot.offer_kind == Ids.REWARD_CARD:
 		Audio.play(&"card_gained")
 	else:
 		Audio.play(&"chest_open")
@@ -47,10 +50,8 @@ func refresh() -> void:
 	text_label.visible = encounter != null
 	if encounter != null:
 		text_label.text = encounter.get_closing_text(loot.champion_id)
-	gains_label.visible = not loot.from_chest
-	gains_label.text = "+%d gold" % loot.gold
-	if loot.xp > 0:
-		gains_label.text += "    +%d XP" % loot.xp
+	gains_label.visible = loot.xp > 0
+	gains_label.text = "+%d XP" % loot.xp
 	for child in finds.get_children():
 		finds.remove_child(child)
 		child.queue_free()
@@ -68,21 +69,57 @@ func refresh() -> void:
 			"New friends. They will send %s to the battle for %s." % [
 				_count_text(ally.type, ally.count), Visuals.place_name(Ids.OBJECT_RED_CASTLE)])
 	for card_id in loot.card_ids:
-		_add_card(card_id)
-	for gear_id in loot.gear_ids:
-		_add_gear(content.gear.get_by_id(gear_id) as GearData)
+		_add_card(content.cards.get_by_id(card_id) as CardData)
 	for gear_id in loot.hero_gear_ids:
-		var item := content.hero_gear.get_by_id(gear_id) as HeroGearData
-		_add_row(InventoryScreen.item_icon(item.icon), item.display_name, "%s: %s. Give it to them in the inventory." % [
-			InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)])
-	for passive_id in loot.passive_ids:
-		var passive := content.passives.get_by_id(passive_id) as PassiveData
-		_add_row(TraitStar.STAR, passive.display_name, "Permanent: %s" % passive.description, null, TraitStar.color_of(passive.rarity))
+		_add_gear(content.hero_gear.get_by_id(gear_id))
 	for type_id: StringName in loot.stack_levels:
 		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
 	for type_id: StringName in loot.recovered:
 		var type := content.units.get_by_id(type_id) as UnitTypeData
 		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[type_id]), "Back on their feet")
+	_add_choice()
+
+
+## The last rows: the find and the gold, each with its button. Without a choice there is Continue instead.
+func _add_choice() -> void:
+	var is_choice := game.pending_loot == loot
+	closable = not is_choice
+	close_button.visible = closable
+	continue_button.visible = not is_choice
+	if not is_choice:
+		return
+	var heading := Label.new()
+	heading.text = "Choose one:"
+	heading.theme_type_variation = &"AccentLabel"
+	finds.add_child(heading)
+	var take := _make_button("TakeLoot", "Take this", false)
+	match loot.offer_kind:
+		Ids.REWARD_CARD:
+			_add_card(loot.offer_item as CardData, take)
+		Ids.REWARD_GEAR:
+			_add_gear(loot.offer_item, take)
+		Ids.REWARD_XP:
+			_add_row(XP_ICON, "+%d XP" % loot.offer_xp, "%s learns more from this battle" % game.commander.type.display_name, take)
+	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "Leave the loot and take the gold", _make_button("TakeGold", "Take gold", true))
+
+
+func _make_button(node_name: String, text: String, take_gold: bool) -> Button:
+	var button := Button.new()
+	button.name = node_name
+	button.text = text
+	button.custom_minimum_size = Vector2(120, 40)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(choose.bind(take_gold))
+	return button
+
+
+## Takes the gold or the find, and closes.
+func choose(take_gold: bool) -> void:
+	if game.pending_loot != loot or not game.choose_loot(take_gold, content):
+		return
+	loot_chosen.emit(loot)
+	close()
 
 
 func _add_stack_level(stack: StackState, level: int) -> void:
@@ -93,26 +130,27 @@ func _add_stack_level(stack: StackState, level: int) -> void:
 	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
 
 
-func _add_card(card_id: StringName) -> void:
-	var card := game.commander.skills.improve_card(content.cards.get_by_id(card_id) as CardData, content.rules)
+func _add_card(found: CardData, button: Button = null) -> void:
+	var card := game.commander.skills.improve_card(found, content.rules)
 	var face := CardFace.create(card, card.display_name)
-	face.name = "Card_%s" % card_id
-	face.add_note("Rarity", "%s ability card" % String(card.rarity).capitalize())
+	face.name = "Card_%s" % found.id
+	face.add_note("Rarity", "%s ability, tier %d" % [String(card.rarity).capitalize(), card.tier])
 	face.add_text(card.description).custom_minimum_size.x = TEXT_WIDTH
+	if button != null:
+		face.head.add_child(button)
 	finds.add_child(face)
 
 
-func _add_gear(item: GearData) -> void:
-	var button := Button.new()
-	button.name = "Equip"
-	button.custom_minimum_size = Vector2(100, 40)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	button.focus_mode = Control.FOCUS_NONE
-	button.disabled = game.commander.gear.is_worn(item)
-	button.text = "Equipped" if button.disabled else "Equip"
-	button.pressed.connect(equip_pressed.emit.bind(item))
-	_add_row(InventoryScreen.item_icon(item.icon), item.display_name,
-		InventoryScreen.describe_bonuses(item), button)
+## A piece of equipment, whoever it is for.
+func _add_gear(item: Resource, button: Button = null) -> void:
+	var detail := ""
+	if item is GearData:
+		detail = "Equipment for %s: %s" % [game.commander.type.display_name, InventoryScreen.describe_bonuses(item)]
+	elif item is HeroGearData:
+		detail = "%s: %s" % [InventoryScreen.describe_wearer(item), InventoryScreen.describe_hero_gear(item, content.rules)]
+	elif item is ArmyGearData:
+		detail = "Equipment for soldiers: %s" % UnitSheet.bonus_text(item.bonuses)
+	_add_row(InventoryScreen.item_icon(item.icon), item.display_name, detail + ". Put it on in the inventory.", button)
 
 
 ## A picture, a name with a muted line under it, and a button (may be null).
