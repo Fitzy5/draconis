@@ -42,7 +42,7 @@ src/scenes/ (Nodes)          draw state, play animations, turn input into action
 | Owned cards, the equipped list | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
 | Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | |
 | Map, party position (float), stamina, day, gold, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
-| Gear found, what the commander and each army unit wear | `CommanderState.gear` (`GearState`) | Yes | Sections 7 and 8. |
+| Equipment worn, and what nobody wears | `CommanderState.gear` (`GearState`) and `StackState.gear`; `Army.gear_bag` | Yes | Sections 7 and 8. |
 | Permanent passives found | `CommanderState.passives` (`PassiveState`) | Yes | Section 8. |
 | Dungeons cleared, battles won, game won, friendly factions, story moments shown | `GameState.progress` (`RoadProgress`) | Yes | Sections 7 and 8. |
 | Region of each tile, region names | `OverworldState.regions`, `region_names` | No | Rebuilt from the map file, like the terrain. |
