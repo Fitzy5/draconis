@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"master_at_arms"
+display_name = "Master at Arms"
+description = "+{amount}% damage with every attack."
+rarity = &"legendary"
+effect = &"damage_pct"
+amounts = Array[int]([50])

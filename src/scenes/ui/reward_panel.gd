@@ -83,18 +83,8 @@ func refresh() -> void:
 
 
 func _add_stack_level(stack: StackState, level: int) -> void:
-	var rules := content.rules
-	var news: String
-	if stack.can_pick_shape(rules):
-		news = "Can learn mass or concentrated attacks: pick one in the Army panel."
-	elif level >= rules.unit_shape_level:
-		news = "%s." % UnitSheet.shape_text(stack.get_shape(rules), rules)
-	elif level == rules.unit_weapon_level:
-		news = "Can use magic weapons. Mage towers in free settlements make them."
-	elif level < rules.unit_weapon_level:
-		news = "Can use magic weapons from level %d." % rules.unit_weapon_level
-	else:
-		news = "Learns mass or concentrated attacks at level %d." % rules.unit_shape_level
+	var news := "Pick a trait for them in the Army panel." if stack.has_open_trait(content.rules) \
+		else "Their old traits work again."
 	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
 
 

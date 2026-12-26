@@ -7,7 +7,7 @@ extends RefCounted
 ##   stat_power     = scale * sqrt(offense * defense) * (1 + ability_w * abilities)
 ##   creature_power = round(stat_power * power_factor)                 (power_factor: per unit, measured in battles)
 ##   stack_power    = creature_power * total_HP / HP                   (wounded stacks count less)
-##                    * what a magic weapon and a mass or concentrated attack add
+##                    * what the damage, the element and the attack shape from its traits add
 ##   champion_power = stack_power of the champion (count 1) * (1 + slot_w * slotted cards)
 ##   commander      = creature_power of its stat block with its maximum HP * current_hp / maximum HP     (gear included)
 ##   hero_bonus     = sp_kn_w * (SP + KN) + skill_w * learned abilities + tier_w * (average card tier - 1)
@@ -61,13 +61,13 @@ static func stack_power(stack: StackState, rules: RulesConfig) -> float:
 	return creature_power(stack.type, rules) * _training(stack, rules) * float(stack.get_total_hp()) / float(stack.type.hp)
 
 
-## What a magic weapon and a shape make of a stack's power. An element from its nature is in its power_factor already.
+## What the traits a stat block does not show, element, shape and damage, make of a stack's power. An element from its nature is
+## in its power_factor already.
 static func _training(stack: StackState, rules: RulesConfig) -> float:
 	var factor := rules.power_shape_factor if stack.get_shape(rules) != &"" else 1.0
-	if stack.has_magic_weapon(rules):
-		var natural := rules.element_share if stack.type.element != &"" else 0.0
-		factor *= sqrt((1.0 + stack.get_element_share(rules)) / (1.0 + natural))
-	return factor
+	var natural := rules.element_share if stack.type.element != &"" else 0.0
+	factor *= sqrt(1.0 + UnitTraits.total(stack, UnitTraitData.EFFECT_DAMAGE, rules) / 100.0)
+	return factor * sqrt((1.0 + stack.get_element_share(rules)) / (1.0 + natural))
 
 
 ## Power of a champion with `slotted_cards` cards in its slots (a wounded champion counts less).
@@ -119,10 +119,10 @@ static func army_power(army: Army, commander: CommanderState, average_card_tier:
 		return 0.0
 	var units: Array[float] = []
 	for stack: StackState in army.stacks + allies:
-		units.append(stack_power(BaseStats.make_unit(stack, commander), rules))
+		units.append(stack_power(BaseStats.make_unit(stack, commander, rules), rules))
 	var heroes: Array[float] = []
 	for champion in army.champions:
-		heroes.append(champion_power(BaseStats.make_unit(champion, commander),
+		heroes.append(champion_power(BaseStats.make_unit(champion, commander, rules),
 			int(slotted_by_champion.get(champion.type.id, 0)), rules))
 	heroes.sort()
 	heroes.reverse()

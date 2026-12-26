@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"blunt_resistance"
+display_name = "Blunt Resistance"
+description = "+{amount} resistance to blunt damage."
+effect = &"resist"
+amounts = Array[int]([10, 20, 30])
+damage_types = Array[StringName]([&"blunt"])

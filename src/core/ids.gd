@@ -40,15 +40,10 @@ const DAMAGE_TYPES: Array[StringName] = [
 	DAMAGE_PIERCING, DAMAGE_SLASH, DAMAGE_BLUNT, DAMAGE_COLD, DAMAGE_EARTH, DAMAGE_FIRE, DAMAGE_ENERGY,
 ]
 
-# Shapes of an attack (AttackShape): what a creature stack learns at its last level.
+# Shapes of an attack (AttackShape): a trait of a creature stack (UnitTraitData).
 const SHAPE_MASS := &"mass"
 const SHAPE_CONCENTRATED := &"concentrated"
 const SHAPES: Array[StringName] = [SHAPE_MASS, SHAPE_CONCENTRATED]
-
-# Magic items of a unit type, each with one element, from the mage towers (UpgradeState.magic).
-const MAGIC_WEAPON := &"weapon"
-const MAGIC_ARMOR := &"armor"
-const MAGIC_ITEMS: Array[StringName] = [MAGIC_WEAPON, MAGIC_ARMOR]
 
 # Arenas: where a battle happens. Cards and abilities list the arenas they may be used in.
 const ARENA_OVERWORLD := &"overworld"
@@ -190,6 +185,8 @@ const RARITY_COMMON := &"common"
 const RARITY_UNCOMMON := &"uncommon"
 const RARITY_RARE := &"rare"
 const RARITIES: Array[StringName] = [RARITY_COMMON, RARITY_UNCOMMON, RARITY_RARE]
+const RARITY_LEGENDARY := &"legendary" # traits only
+const TRAIT_RARITIES: Array[StringName] = [RARITY_COMMON, RARITY_UNCOMMON, RARITY_RARE, RARITY_LEGENDARY]
 
 # What a UnitTypeData describes.
 const UNIT_KIND_CREATURE := &"creature" # recruitable, lives in stacks

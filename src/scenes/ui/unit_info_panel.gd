@@ -65,7 +65,7 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	if commander:
 		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
 	for weak: bool in [true, false]:
-		var names := UnitSheet.resistance_text(stack, state.rules, weak)
+		var names := UnitSheet.resistance_text(stack, weak)
 		if not names.is_empty():
 			lines.append("%s %s" % ["Weak:" if weak else "Resists:", names])
 	stats_label.text = "\n".join(lines)

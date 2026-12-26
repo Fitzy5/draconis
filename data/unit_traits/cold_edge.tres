@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitTraitData" format=3]
+
+[ext_resource type="Script" path="res://src/core/unit_trait_data.gd" id="1_trait"]
+
+[resource]
+script = ExtResource("1_trait")
+id = &"cold_edge"
+display_name = "Cold Edge"
+description = "Attacks do {amount}% extra cold damage."
+rarity = &"rare"
+effect = &"element_pct"
+amounts = Array[int]([25, 35, 50])
+damage_types = Array[StringName]([&"cold"])

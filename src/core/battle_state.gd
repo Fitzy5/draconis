@@ -231,7 +231,7 @@ func setup(config: Setup) -> bool:
 	commander_unit_id = COMMANDER_UNIT_ID
 	_add_stack(commander.make_battle_stack(commander_unit_id, rules), commander_unit_id, plan.commander_anchor)
 	for placement: Placement in config.placements:
-		var unit := BaseStats.make_unit(placement.source, commander)
+		var unit := BaseStats.make_unit(placement.source, commander, rules)
 		commander.skills.apply_to_troop(unit)
 		_add_stack(unit, stacks.size() + 1, placement.anchor)
 	for i in config.enemies.size():
@@ -892,6 +892,10 @@ func _refresh_auras() -> void:
 
 ## What the trait of the unit whose turn starts does.
 func _start_turn_trait(stack: StackState) -> void:
+	var before := stack.count
+	var regrown := heal_stack(stack, roundi(stack.get_perk(SkillData.PERK_REGROWTH) / 100.0 * stack.start_count * stack.type.hp))
+	if regrown > 0:
+		_emit(_healed_event(stack, regrown, stack.count - before))
 	for special in stack.type.get_specials():
 		match special.effect:
 			Ids.SPECIAL_MULTIPLY:

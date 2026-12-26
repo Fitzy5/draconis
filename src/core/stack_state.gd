@@ -21,12 +21,8 @@ var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
 var start_count: int = 0 ## Count at the start of this battle; healing never goes above it.
 var xp: float = 0.0 ## Won battles of a creature stack, the average over its creatures: recruits bring it down (Army).
-## The shape the player picked for a piercing stack, one of Ids.SHAPES. Empty until then. get_shape() is what counts.
-var shape: StringName = &""
-var weapon_element: StringName = &"" ## Element of the magic weapon of its type. Battle only (BaseStats.make_unit).
-var weapon_level: int = 0 ## Level of that weapon, 0 without one.
-var armor_element: StringName = &"" ## The same for its magic armor.
-var armor_level: int = 0
+var traits: Array[UnitTraitData] = [] ## The trait picked at each level-up, in order (UnitTraits). See get_active_traits().
+var trait_offer: Array[UnitTraitData] = [] ## What is on offer for the next pick. Between battles only.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -89,11 +85,7 @@ func copy_for_battle() -> StackState:
 	copy.top_hp = top_hp
 	copy.start_count = count
 	copy.xp = xp
-	copy.shape = shape
-	copy.weapon_element = weapon_element
-	copy.weapon_level = weapon_level
-	copy.armor_element = armor_element
-	copy.armor_level = armor_level
+	copy.traits = traits.duplicate()
 	copy.anchor = anchor
 	copy.shots_left = type.shots if type != null else 0
 	copy.perks = perks.duplicate()
@@ -212,45 +204,44 @@ func get_level(rules: RulesConfig) -> int:
 	return mini(rules.unit_max_level, 1 + floori(xp / rules.unit_battles_per_level + 0.0001))
 
 
-## True when the stack has a magic weapon and the level to use it.
-func has_magic_weapon(rules: RulesConfig) -> bool:
-	return weapon_level > 0 and get_level(rules) >= rules.unit_weapon_level
+## The picks that count now: one for each level after the first. Those of levels it lost sleep.
+func get_active_traits(rules: RulesConfig) -> Array[UnitTraitData]:
+	return traits if traits.is_empty() else traits.slice(0, get_level(rules) - 1)
 
 
-## The element its attack carries now, one of Ids.ELEMENTS, or empty. A magic weapon replaces the element of its nature.
+## True when the stack has a level it has yet to pick a trait for.
+func has_open_trait(rules: RulesConfig) -> bool:
+	return type.kind == Ids.UNIT_KIND_CREATURE and traits.size() < get_level(rules) - 1
+
+
+## The element its attack carries now, one of Ids.ELEMENTS, or empty: of its nature, or from a trait.
 func get_element(rules: RulesConfig) -> StringName:
-	return weapon_element if has_magic_weapon(rules) else type.element
+	if type.element != &"":
+		return type.element
+	for unit_trait in get_active_traits(rules):
+		if unit_trait.effect == UnitTraitData.EFFECT_ELEMENT:
+			return unit_trait.damage_types[0]
+	return &""
 
 
-## What that element adds to a hit, as a share of it.
+## What that element adds to a hit, as a share of it: element_share for one of its nature, and its traits.
 func get_element_share(rules: RulesConfig) -> float:
-	if has_magic_weapon(rules):
-		return rules.magic_weapon_shares[weapon_level - 1]
-	return rules.element_share if type.element != &"" else 0.0
+	return (rules.element_share if type.element != &"" else 0.0) \
+		+ UnitTraits.total(self, UnitTraitData.EFFECT_ELEMENT, rules) / 100.0
 
 
-## Resistance to one damage type now, in percent: its own (with upgrades and gear), what modifiers change for the physical
-## types, and its magic armor. 100 or more = immune.
-func get_resistance(damage_type: StringName, rules: RulesConfig) -> int:
-	var total := type.get_resistance(damage_type)
-	if Ids.PHYSICAL_TYPES.has(damage_type):
-		total += get_stat(Ids.STAT_RESIST)
-	if armor_level > 0 and damage_type == armor_element and get_level(rules) >= rules.unit_weapon_level:
-		total += rules.magic_armor_resists[armor_level - 1]
-	return total
+## Resistance to one damage type now, in percent: its own (with upgrades, gear and traits), and what modifiers change for
+## the physical types. 100 or more = immune.
+func get_resistance(damage_type: StringName) -> int:
+	return type.get_resistance(damage_type) + (get_stat(Ids.STAT_RESIST) if Ids.PHYSICAL_TYPES.has(damage_type) else 0)
 
 
-## The shape of its attacks now, one of Ids.SHAPES, or empty: below unit_shape_level, and for a stack that still has to pick.
+## The shape of its attacks now, one of Ids.SHAPES, or empty.
 func get_shape(rules: RulesConfig) -> StringName:
-	if get_level(rules) < rules.unit_shape_level:
-		return &""
-	var choices := AttackShape.choices(type)
-	return choices[0] if choices.size() == 1 else shape
-
-
-## True when the stack has the level for a shape and the player has yet to pick it.
-func can_pick_shape(rules: RulesConfig) -> bool:
-	return shape == &"" and get_level(rules) >= rules.unit_shape_level and AttackShape.choices(type).size() > 1
+	for unit_trait in get_active_traits(rules):
+		if unit_trait.effect == UnitTraitData.EFFECT_SHAPE:
+			return unit_trait.shape
+	return &""
 
 
 ## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with

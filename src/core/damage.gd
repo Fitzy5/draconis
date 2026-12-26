@@ -99,7 +99,7 @@ static func type_multiplier(attacker: StackState, target: StackState, rules: Rul
 	var ignored := 0.0
 	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
 		ignored = maxf(rules.concentrated_resist_ignored, attacker.get_perk(SkillData.PERK_RESIST_IGNORED) / 100.0)
-	var multiplier := part_through(target.get_resistance(attacker.type.damage_type, rules) + extra_resistance, ignored)
+	var multiplier := part_through(target.get_resistance(attacker.type.damage_type) + extra_resistance, ignored)
 	if attacker.type.damage_type != Ids.DAMAGE_BLUNT:
 		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_EDGE) / 100.0
 	if target.statuses.is_hexed():
@@ -107,7 +107,7 @@ static func type_multiplier(attacker: StackState, target: StackState, rules: Rul
 	var element := attacker.get_element(rules)
 	if element != &"":
 		multiplier += attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0) \
-			* part_through(target.get_resistance(element, rules), ignored)
+			* part_through(target.get_resistance(element), ignored)
 	return multiplier
 
 

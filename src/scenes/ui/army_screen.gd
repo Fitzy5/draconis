@@ -1,16 +1,18 @@
 class_name ArmyScreen
 extends FloatingPanel
 ## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its card slots, the cards
-## that can go in them, and the creature stacks. A card is dragged from the list into a slot (on a filled slot
+## that can go in them, and the creature stacks. A stack that reached a level has its new traits to pick from under them, one stack at a time.
+## A card is dragged from the list into a slot (on a filled slot
 ## it replaces that card), or from one champion to another; dragging it back to the list, or the slot's X button,
 ## takes it out. A slotted card is not in the commander's deck. Opened from the overworld HUD (Army button or
 ## T). The rules stay in CardCollection; this only shows the game and sends the order.
 
-## A card went into or out of a slot, or a stack picked its shape: the commander's deck and the army's power changed.
+## A card went into or out of a slot, or a stack picked a trait: the commander's deck and the army's power changed.
 signal slots_changed
 
 const SLOT_SIZE := Vector2(180, 40)
 const NAME_WIDTH := 206.0
+const TRAIT_SIZE := Vector2(180, 96)
 
 var game: GameState
 var content: Content
@@ -21,10 +23,14 @@ var content: Content
 @onready var card_list: GridContainer = %List
 @onready var army_label: Label = %ArmyLabel
 @onready var army_box: HFlowContainer = %Army
+@onready var trait_pick: Control = %TraitPick
+@onready var trait_title: Label = %TraitTitle
+@onready var trait_choices: HBoxContainer = %TraitChoices
 
 
 func _ready() -> void:
 	super()
+	(%AutoPick as Button).pressed.connect(auto_pick)
 	# The whole card column takes a slotted card back.
 	for target: Control in [card_scroll, card_list]:
 		target.set_drag_forwarding(Callable(), _can_drop_on_list, _drop_on_list)
@@ -218,26 +224,54 @@ func _refresh_army() -> void:
 		roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
 		roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))]
 	for stack in game.army.stacks:
-		var chip := UnitFace.chip(stack, content.rules)
-		army_box.add_child(chip)
-		if stack.can_pick_shape(content.rules):
-			for shape in AttackShape.choices(stack.type):
-				chip.get_child(0).add_child(_make_shape_button(stack.type.id, shape))
+		army_box.add_child(UnitFace.chip(stack, content.rules))
+	_refresh_trait_pick()
 
 
-## A piercing stack at its last level picks how it attacks, once.
-func _make_shape_button(type_id: StringName, shape: StringName) -> Button:
+## The first stack with a trait to pick, or null.
+func get_picking_stack() -> StackState:
+	for stack in game.army.stacks:
+		if stack.has_open_trait(content.rules) and not stack.trait_offer.is_empty():
+			return stack
+	return null
+
+
+func _refresh_trait_pick() -> void:
+	_clear(trait_choices)
+	var stack := get_picking_stack()
+	trait_pick.visible = stack != null
+	if stack == null:
+		return
+	var level := stack.traits.size() + 2
+	trait_title.text = "%s, level %d: pick a trait" % [stack.type.display_name, level]
+	for unit_trait in stack.trait_offer:
+		trait_choices.add_child(_make_trait_button(stack, unit_trait))
+
+
+## The trait at the tier it would have, with its rarity and what it does in all.
+func _make_trait_button(stack: StackState, unit_trait: UnitTraitData) -> Button:
+	var tier := stack.traits.count(unit_trait) + 1
 	var button := Button.new()
-	button.name = "Shape_%s" % shape
-	button.text = String(shape).capitalize()
-	button.tooltip_text = UnitSheet.break_lines("Learn this for good. " + UnitSheet.shape_text(shape, content.rules))
+	button.name = "Trait_%s" % unit_trait.id
+	button.text = "%s\n%s\n%s" % [unit_trait.get_tier_name(tier), String(unit_trait.rarity).capitalize(), unit_trait.get_text(tier)]
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(pick_shape.bind(type_id, shape))
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size = TRAIT_SIZE
+	button.pressed.connect(pick_trait.bind(stack.type.id, unit_trait.id))
 	return button
 
 
-func pick_shape(type_id: StringName, shape: StringName) -> void:
-	if game.pick_shape(type_id, shape, content):
+func pick_trait(type_id: StringName, trait_id: StringName) -> void:
+	if game.pick_trait(type_id, trait_id, content):
+		_changed()
+
+
+## Picks every open trait of the stack on show.
+func auto_pick() -> void:
+	var stack := get_picking_stack()
+	if stack != null:
+		game.auto_pick_traits(stack.type.id, content)
 		_changed()
 
 

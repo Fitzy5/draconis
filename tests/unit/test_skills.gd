@@ -62,8 +62,9 @@ func test_skills_that_would_do_nothing_yet_are_not_offered() -> void:
 	var game := _new_game()
 	for id: StringName in [&"first_in_line", &"sharp_edges", &"steady_voice"]:
 		game.commander.skills.learn(_skill(id))
+	game.army.find_stack(SWORDS).traits.assign([_content.unit_traits.get_by_id(&"mass")])
 	for with_mass: bool in [false, true]:
-		game.army.find_stack(SWORDS).xp = 36.0 if with_mass else 0.0
+		game.army.find_stack(SWORDS).xp = 4.0 if with_mass else 0.0
 		var seen: Array[StringName] = []
 		for seed_value in 60:
 			seen.append_array(HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills,
