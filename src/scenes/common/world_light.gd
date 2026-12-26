@@ -36,6 +36,10 @@ var _zoom_rig: OverworldCamera ## With shadows_follow_zoom.
 
 
 func _ready() -> void:
+	# Room for the shadows of every lamp of a dungeon. With the 4 large places of the engine's own setting they pushed each
+	# other out and were drawn again every frame. Here and not in project.godot, which differs on the branch second-pc-test.
+	get_viewport().positional_shadow_atlas_quad_0 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
+	get_viewport().positional_shadow_atlas_quad_1 = Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16
 	var dungeon := is_dungeon()
 	world_environment.environment = _dungeon_environment() if dungeon else _day_environment()
 	sun.visible = outdoors
