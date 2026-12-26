@@ -3,7 +3,7 @@ extends FloatingPanel
 ## The stat sheet of one unit in a battle (Alt + right click on it): its stats and the buffs and debuffs on
 ## it, as UnitSheet words them. An enemy commander also shows its passives and its spells with the casts left. The screen that owns it calls show_unit() and refresh().
 
-const NO_EFFECTS := "No buffs or debuffs"
+const NO_EFFECTS := "No traits from cards or abilities"
 const TEXT_WIDTH := 260.0
 const COMMANDER_TEXT_WIDTH := 420.0 ## An enemy commander has more to read; wider, so the sheet fits the window.
 

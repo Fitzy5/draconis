@@ -6,11 +6,10 @@
 script = ExtResource("1_ability")
 id = &"static"
 display_name = "Static"
-description = "-1 INI per Storm Shaman to an enemy stack for 2 of its turns, up to -4."
+description = "Gives an enemy stack a bad trait for this battle: -1 initiative per Storm Shaman, up to -4."
 effect = &"modify_initiative"
 target = &"enemy"
 amount = -4
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
-duration_turns = 2
 uses_per_battle = 2
 per_creature = 1

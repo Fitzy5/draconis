@@ -6,12 +6,11 @@
 script = ExtResource("1_ability")
 id = &"shield_wall_lesser"
 display_name = "Shield Wall"
-description = "Raise an allied stack's physical resistance by 1 per Swordsman, up to 15, for 2 of its turns."
+description = "Gives an allied stack a trait for this battle: +1 physical resistance per Swordsman, up to 15."
 effect = &"modify_stat"
 target = &"ally"
 amount = 15
 stat = &"resist"
 allowed_arenas = Array[StringName]([&"overworld", &"dungeon"])
-duration_turns = 2
 uses_per_battle = 1
 per_creature = 1

@@ -124,8 +124,8 @@ func test_the_stack_abilities_hold_the_numbers_of_the_plan():
 		assert_eq(ability.validate(), PackedStringArray())
 		assert_eq([ability.effect, ability.target, BattleCards.scaled_amount(ability, _rules.ability_sp_cap),
 			ability.per_creature, ability.uses_per_battle], expected, String(id))
-	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").duration_turns], [&"resist", 2])
-	assert_eq(_ability(&"static").duration_turns, 2)
+	assert_eq([_ability(&"shield_wall_lesser").stat, _ability(&"shield_wall_lesser").duration_turns], [&"resist", 0])
+	assert_eq(_ability(&"static").duration_turns, 0)
 	assert_eq([_ability(&"ember").damage_type, _ability(&"fire_breath").damage_type], [&"fire", &"fire"])
 	assert_eq(_ability(&"fire_breath").area_size, 3)
 
@@ -268,19 +268,15 @@ func test_prayer_brings_back_creatures_lost_in_this_battle():
 	assert_eq(battle.stacks[3].get_total_hp(), 60, "never above the start of the battle")
 
 
-func test_shield_wall_covers_two_turns_of_the_ally():
+func test_shield_wall_lasts_the_battle():
 	var battle := _battle([_stack(&"swordsman", 30), _stack(&"bowman", 5)], [_stack(&"goblin", 5, ENEMY)])
 	var added := _of_type(_use(battle, 2, &"shield_wall_lesser", 3), BattleState.EVENT_STATUS_ADDED)[0]
-	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]], [3, &"resist_up", 15, 2])
-	var turns := 0
-	while battle.stacks[3].statuses.has_effect(&"resist_up") and turns < 10:
+	assert_eq([added["unit_id"], added["kind"], added["add"], added["turns"]],
+		[3, &"resist_up", 15, StatusEffects.WHOLE_BATTLE])
+	for turn in 5:
 		_run_to(battle, 3)
-		if battle.stacks[3].statuses.has_effect(&"resist_up"):
-			turns += 1
-			assert_eq(battle.stacks[3].get_stat(Ids.STAT_RESIST), 15)
+		assert_eq(battle.stacks[3].get_stat(Ids.STAT_RESIST), 15)
 		battle.apply_action(CombatAction.wait(3))
-	assert_eq(turns, 2)
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_RESIST), 0)
 
 
 func test_static_pushes_an_enemy_back_on_the_timeline():

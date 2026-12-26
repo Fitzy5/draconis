@@ -6,10 +6,9 @@
 script = ExtResource("1_skill")
 id = &"warm_hands"
 display_name = "Warm Hands"
-description = "Healing cards also give +5 physical resistance for 2 turns."
+description = "Healing cards also give +5 physical resistance for this battle."
 tree = &"light"
 requires = Array[StringName]([&"shared_bread"])
 perks = Dictionary[StringName, int]({
-&"heal_resist": 5,
-&"heal_resist_turns": 2
+&"heal_resist": 5
 })

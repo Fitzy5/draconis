@@ -24,7 +24,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_type_variation = &"AccentLabel"
-text = "Passives"
+text = "Traits"
 
 [node name="Special" type="Label" parent="VBox/Body" index="3"]
 unique_name_in_owner = true

@@ -451,15 +451,17 @@ class View:
 		return total
 
 	## What a stat, INI or % damage change is worth to the stack that gets it (negative for a debuff). 0 when it
-	## already has one of the same kind, which the new one would only replace.
+	## already has one of the same kind that is as strong.
 	func _status_value(definition: EffectData, stack: StackState) -> float:
 		var kind := BattleCards.status_kind(definition)
-		if stack.has_modifier(kind):
+		if stack.has_modifier(kind) and (definition.duration_turns > 0 or stack.statuses.is_outdone(kind,
+				BattleCards.status_add(definition), BattleCards.status_mult(definition))):
 			return 0.0
 		var stat := BattleCards.changed_stat(definition)
-		var turns := definition.duration_turns
+		var turns := definition.duration_turns if definition.duration_turns > 0 else battle.rules.ai_battle_turns
 		if stat == Ids.STAT_DAMAGE_PCT:
-			return turns * threat(stack) * definition.amount / 100.0 if _is_engaged(stack) else 0.0
+			var before := stack.statuses.get_mult(kind)
+			return turns * threat(stack) * (BattleCards.status_mult(definition) / before - 1.0) if _is_engaged(stack) else 0.0
 		if not Ids.STACK_STATS.has(stat):
 			return 0.0
 		var after := stack.get_stat_with(stat, kind, BattleCards.status_add(definition),

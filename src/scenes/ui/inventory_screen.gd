@@ -252,7 +252,7 @@ func _make_gear_slot(slot: StringName) -> PanelContainer:
 func _refresh_passives() -> void:
 	_clear(passive_box)
 	var found := game.commander.passives.found
-	passives_heading.text = "Passives" if not found.is_empty() else "Passives: none found yet"
+	passives_heading.text = "Traits" if not found.is_empty() else "Traits: none found yet"
 	for passive: PassiveData in found:
 		var times := found[passive]
 		passive_box.add_child(_make_row("Passive_%s" % passive.id, null,
