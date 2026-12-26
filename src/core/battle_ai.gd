@@ -15,8 +15,7 @@ extends RefCounted
 ## A turn [PLACEHOLDER], within the unit's actions (BattleState):
 ##   1. Can it attack somebody in its range from any place it can reach and still pay for? It takes the best attack; equal ones go to the
 ##      shortest move, so a unit already well placed does not move. Melee is free, so a creature walks and strikes. A
-##      shooter with one action shoots from where it stands; one with two may first step into range or
-##      away from an adjacent enemy.
+##      ranged unit has one action, so it shoots from where it stands or walks (step 3).
 ##   2. An ability is used too when an action is left for it: before an attack from where the unit stands, else after. When the attack needs that action, it replaces the
 ##      attack only if it is worth more, together with a free attack from where the unit stands. A heal waits until
 ##      all of it is needed.

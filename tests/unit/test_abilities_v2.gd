@@ -249,11 +249,11 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 
 
 func test_a_unit_may_move_first_and_then_use_an_ability():
-	var battle := _battle([_stack(&"archer")], [_stack(&"hydra", 1, ENEMY)])
+	var battle := _battle([_stack(&"rogue")], [_stack(&"hydra", 1, ENEMY)])
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(3, 0))).ok)
-	assert_eq(battle.active_unit_id, 2, "a champion has two actions")
-	_use(battle, 2, &"volley")
+	assert_eq(battle.active_unit_id, 2, "a melee champion has two actions")
+	_use(battle, 2, &"thrown_knife", 3)
 	assert_lt(battle.stacks[3].get_total_hp(), 140)
 	assert_ne(battle.active_unit_id, 2)
 
