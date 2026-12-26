@@ -41,6 +41,14 @@ func add_count(text: String) -> Label:
 	return label
 
 
+## The star of a trait in front of the name.
+func add_star(rarity: StringName) -> void:
+	var star := TraitStar.create(rarity)
+	head.add_child(star)
+	if name_label.get_parent() == head:
+		head.move_child(star, name_label.get_index())
+
+
 ## A muted label after the name.
 func add_note(node_name: String, text: String) -> Label:
 	var label := _label(node_name, text)
@@ -87,6 +95,8 @@ func _build(data: CardData, display_name: String, name_node: String, picture: Pi
 		head.add_child(cost)
 	name_label = _label(name_node, display_name)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if data != null and data.is_trait():
+		add_star(data.rarity)
 	head.add_child(name_label)
 
 

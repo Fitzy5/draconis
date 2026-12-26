@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"poisoned_blade"
 display_name = "Poisoned Blade"
-description = "Gives one foe a bad trait for this battle: -{amount}% attack."
+description = "One foe gets -{amount}% attack for this battle."
 effect = &"modify_stat"
 target = &"enemy"
 amount = -50

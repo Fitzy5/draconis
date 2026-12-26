@@ -284,13 +284,18 @@ ICONS = {
 }
 
 
-def icon(rows):
+WHITE = (255, 255, 255)
+
+# A white star that the game tints with the color of a trait's rarity (TraitStar).
+WHITE_ICONS = {"trait": ICONS["star"]}
+
+
+def icon(rows, light=PALETTE["menu_accent"]):
     lines = rows.split()
     canvas = Canvas(16, 16)
     left = (16 - len(lines[0])) // 2
     top = (16 - len(lines)) // 2
-    gold = PALETTE["menu_accent"]
-    colors = {"#": gold, "+": mix(gold, PALETTE["menu_panel"], 0.45)}
+    colors = {"#": light, "+": mix(light, PALETTE["menu_panel"], 0.45)}
     for y, line in enumerate(lines):
         if len(line) != len(lines[0]):
             raise SystemExit(f"uneven row {line}")
@@ -432,8 +437,9 @@ def main():
     parser.add_argument("--force", action="store_true", help="redraw files that already exist")
     force = parser.parse_args().force
     written = sum(write(ICONS_OUT / f"{name}.png", icon(rows), force) for name, rows in ICONS.items())
+    written += sum(write(ICONS_OUT / f"{name}.png", icon(rows, WHITE), force) for name, rows in WHITE_ICONS.items())
     written += sum(write(SIGNS_OUT / f"{name}.png", sign(*how), force) for name, how in SIGNS.items())
-    print(f"Wrote {written} pictures, kept {len(ICONS) + len(SIGNS) - written}.")
+    print(f"Wrote {written} pictures, kept {len(ICONS) + len(WHITE_ICONS) + len(SIGNS) - written}.")
 
 
 if __name__ == "__main__":

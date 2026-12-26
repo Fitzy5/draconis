@@ -6,7 +6,7 @@
 script = ExtResource("1_ability")
 id = &"battle_oath"
 display_name = "Battle Oath"
-description = "Gives the user's whole side a trait for this battle: +{amount}% attack."
+description = "The user's whole side gets +{amount}% attack for this battle."
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 25

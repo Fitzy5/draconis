@@ -87,7 +87,7 @@ func _show_effects(stack: StackState) -> void:
 	var effects := UnitSheet.effects(stack)
 	for i in mini(effects.size(), MAX_EFFECTS):
 		var line := effects[i]
-		_add_line("%s %s (%s)" % ["▲" if line.is_buff else "▼", line.text, line.brief],
+		_add_line("%s%s (%s)" % [line.get_mark(), line.text, line.brief],
 			Palette.shared().menu_good if line.is_buff else Palette.shared().menu_bad)
 	if effects.size() > MAX_EFFECTS:
 		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Palette.shared().menu_text)
