@@ -49,7 +49,8 @@ const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
 const IN_RANGE_COLOR := Color(0.25, 0.95, 0.35, 0.45) ## The tiles a unit can attack, while it points at an enemy there.
 const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.45) ## The same tiles, while it points at an enemy beyond them.
-const DAMAGE_COLOR := Color(1.0, 0.3, 0.25)
+const DAMAGE_COLOR := Color(1.0, 0.97, 0.92) ## HP lost. Pale, so that red always means creatures lost.
+const LOST_COLOR := Color(1.0, 0.2, 0.15) ## Creatures lost: the skull, the number and the count they leave.
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
 const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
@@ -61,11 +62,25 @@ const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
 const CRIT_COLOR := Color(1.0, 0.82, 0.15) ## The number of a critical hit.
 const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## Retaliation: the word and the number.
-const FLOAT_FONT_SIZE := 128
+const FLOAT_FONT_SIZE := 96
 const CRIT_FONT_SIZE := 190
 const CRIT_EFFECT_SCALE := 1.5
 const CREATURES_FONT_SIZE := 96
-const CREATURES_LIFT := 0.9 ## The count of creatures lost or brought back floats this far above the HP number.
+const CREATURES_LIFT := 0.9 ## The count of creatures brought back floats this far above the HP number.
+const LOST_FONT_SIZE := 176
+const LOST_LIFT := 1.5 ## The same for creatures lost, whose number is bigger.
+const LOST_BADGE_SECONDS := 0.9 ## The count of a stack that lost creatures is big and red, and settles in this time.
+const SKULL: Array[String] = [
+	".#######.",
+	"#########",
+	"#..###..#",
+	"#..###..#",
+	"####.####",
+	".#######.",
+	".#.#.#.#.",
+]
+const SKULL_PIXEL := 0.14
+const SKULL_GAP := 0.25 ## Between the skull and the number.
 const CAST_WINDUP := 0.35 ## Seconds of the cast animation before the spell leaves.
 const CAST_CLIP_SECONDS := 0.9 ## A longer cast clip is sped up.
 const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
@@ -76,7 +91,10 @@ const SPELL_SIZE_PER_TILE := 0.6 ## A spell on a big unit is drawn this much big
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
+const FLOAT_START := 1.7 ## A floating number appears this far over the unit, clear of its HP line.
+const FLOAT_OUTLINE := 36
 const FLOAT_RISE := 1.5
+const FLOAT_HOLD := 0.4 ## Share of its time a floating number stays solid before it fades.
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
 const CAST_SCALE := Vector3(0.85, 1.2, 0.85) ## Stretched while casting.
@@ -736,12 +754,38 @@ func play_heal(unit_id: int, seconds: float) -> Tween:
 	return _play_scale(unit_id, HEAL_SCALE, seconds)
 
 
-## A creature count lost (negative) or brought back, over the unit; one brought back also pops its badge.
+## A creature count lost (negative) or brought back, over the unit; its badge pops. Losses are big and red, with a
+## skull, and stay longer than the number of the damage. A hero or commander has no count to lose: its fall is enough.
 func show_creatures(unit_id: int, change: int, are_new := false) -> void:
-	show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change if change > 0 else "%d lost" % -change,
-		HEAL_COLOR if change > 0 else BADGE_COLOR, CREATURES_FONT_SIZE, CREATURES_LIFT)
 	if change > 0:
+		show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change, HEAL_COLOR, CREATURES_FONT_SIZE,
+			CREATURES_LIFT)
 		_pop_badge(unit_id)
+	elif state.stacks[unit_id].type.kind == Ids.UNIT_KIND_CREATURE:
+		var label := show_floating_text(unit_id, str(change), LOST_COLOR, LOST_FONT_SIZE, LOST_LIFT, timing.float_lost)
+		_add_skull(label, timing.float_lost)
+		_pop_badge(unit_id, LOST_COLOR, LOST_BADGE_SECONDS)
+
+
+## A skull left of a floating number. It is part of the number: it rises and fades with it.
+func _add_skull(label: Label3D, seconds: float) -> void:
+	var theme := ThemeDB.get_project_theme()
+	var font := theme.default_font if theme != null and theme.default_font != null else ThemeDB.fallback_font
+	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
+	var skull_width := SKULL[0].length() * SKULL_PIXEL
+	var shift := (skull_width + SKULL_GAP) * 0.5
+	label.offset.x = shift / label.pixel_size # the skull and the number are centred together
+	var at := Vector2(shift - text_width * 0.5 - SKULL_GAP - skull_width * 0.5, 0.0)
+	for outline: bool in [true, false]:
+		var node := GlowShapes.node(GlowShapes.picture(SKULL, SKULL_PIXEL, at, outline),
+			Color.BLACK if outline else LOST_COLOR, true)
+		var material := node.material_override as StandardMaterial3D
+		material.no_depth_test = true
+		material.render_priority = label.outline_render_priority if outline else label.render_priority
+		node.layers = WorldFilter.TEXT_LAYER
+		label.add_child(node)
+		node.create_tween().tween_property(material, "albedo_color:a", 0.0, seconds * (1.0 - FLOAT_HOLD)) \
+			.set_delay(seconds * FLOAT_HOLD)
 
 
 # --- Spells ---------------------------------------------------------------------------------
@@ -994,12 +1038,15 @@ func _show_badge(unit_id: int, shown: bool) -> void:
 		badge.pixel_size = 0.01
 
 
-func _pop_badge(unit_id: int) -> void:
+func _pop_badge(unit_id: int, color := BADGE_COLOR, seconds := 0.25) -> void:
 	_show_badge(unit_id, true)
 	var badge := unit_nodes[unit_id].get_node_or_null("Visual/Badge") as Label3D
 	if badge != null:
 		badge.pixel_size = POP_PIXEL_SIZE
-		badge.create_tween().tween_property(badge, "pixel_size", 0.01, 0.25)
+		badge.modulate = color
+		var tween := badge.create_tween().set_parallel(true)
+		tween.tween_property(badge, "pixel_size", 0.01, seconds)
+		tween.tween_property(badge, "modulate", BADGE_COLOR, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 ## Changes the body's shape and back.
@@ -1071,17 +1118,18 @@ func clear_highlights() -> void:
 
 ## Shows a number rising and fading above a unit, then frees it.
 func show_floating_text(unit_id: int, text: String, color: Color, font_size := FLOAT_FONT_SIZE,
-		lift := 0.0) -> Label3D:
+		lift := 0.0, seconds := timing.float_text) -> Label3D:
 	var stack: StackState = state.stacks[unit_id]
 	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, font_size, color)
+	label.outline_size = FLOAT_OUTLINE
 	_effects_root.add_child(label)
-	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + 1.2 + lift
+	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + FLOAT_START + lift
 	var start := unit_nodes[unit_id].position + Vector3(0.0, height, 0.0)
 	label.position = start
 	var tween := label.create_tween().set_parallel(true)
-	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), timing.float_text)
-	tween.tween_property(label, "modulate:a", 0.0, timing.float_text).set_ease(Tween.EASE_IN)
-	tween.tween_property(label, "outline_modulate:a", 0.0, timing.float_text).set_ease(Tween.EASE_IN)
+	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), seconds)
+	for part: String in ["modulate:a", "outline_modulate:a"]:
+		tween.tween_property(label, part, 0.0, seconds * (1.0 - FLOAT_HOLD)).set_delay(seconds * FLOAT_HOLD)
 	tween.chain().tween_callback(label.queue_free)
 	return label
 

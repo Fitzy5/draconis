@@ -36,5 +36,6 @@ draw_max = 0.4
 flight_max = 0.6
 recover = 0.15
 float_text = 1.1
+float_lost = 2.0
 enemy_delay = 0.3
 fast_rate = 2.0

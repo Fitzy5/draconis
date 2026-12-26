@@ -31,6 +31,7 @@ const KINDS: Array[StringName] = [WALK, STRIKE, SHOT, RETALIATION, CAST, HIT, HE
 @export var flight_max: float = 0.6 ## ... and a shot flies at most this long.
 @export var recover: float = 0.15 ## A striker going back to its place, while the hit plays.
 @export var float_text: float = 1.1 ## A number rising and fading over a unit. Nothing waits for it.
+@export var float_lost: float = 2.0 ## The same for the number of creatures a stack lost.
 @export var enemy_delay: float = 0.3 ## Pause before each enemy order, so it can be followed.
 @export var fast_rate: float = 2.0 ## How many times faster the fast speed of the battle HUD shows everything.
 
