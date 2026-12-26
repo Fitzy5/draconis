@@ -2,7 +2,7 @@ class_name RoadProgress
 extends RefCounted
 ## What the player has achieved on the road to the red castle (ROADMAP 4c.5.1) that the map does not show by
 ## itself: dungeons cleared for good, battles won, the game won, friendly factions and story moments shown (4d.3), and
-## how many more days the base pays (4g). Owned by GameState (`progress`), saved as
+## the extra days for the main objectives. Owned by GameState (`progress`), saved as
 ## "progress". Only GameState changes it.
 ##
 ## Places with a puzzle (ROADMAP 4j.4) keep what was done in them for good: a Place each, saved as "progress.places".
@@ -17,6 +17,7 @@ const GOAL_REACH_CASTLE := &"reach_castle" ## On the way: no last-stretch guard 
 const GOAL_LAST_STRETCH := &"last_stretch" ## At least one of them beaten, at least one left.
 const GOAL_CASTLE := &"castle" ## All beaten: the final battle can start.
 const GOAL_WON := &"won"
+const NO_DEADLINE := 1 << 30 ## Days left when nothing has to be done by a certain day.
 
 ## `guard` name of the group whose defeat brings the news from the city (4d.3).
 const FIRST_GUARD := &"g1"
@@ -41,7 +42,7 @@ var places: Dictionary[StringName, Place] = {} ## By dungeon id. Use get_place()
 var cleared_dungeons: Array[StringName] = []
 var battles_won: int = 0 ## Played or auto-resolved, the final battle included. For the victory screen.
 var won: bool = false ## The red castle has fallen. Never goes back to false.
-var paid_days_left: int = 0 ## End Days that still bring the daily gold (4g). Every victory fills it up again.
+var extra_days: int = 0 ## Added to the last day of every main objective: only for games saved before there were any.
 var factions: Array[StringName] = [] ## Friendly factions (Ids.FACTIONS), in the order they were won over.
 var seen_beats: Array[StringName] = [] ## Ids of the story moments already shown, in that order.
 
@@ -109,6 +110,37 @@ func get_goal(overworld: OverworldState) -> Dictionary:
 		var knows := is_guard_beaten(FIRST_GUARD, overworld)
 		return {"goal": GOAL_REACH_CASTLE if knows else GOAL_FOLLOW_ROAD, "step": 0, "total": 0}
 	return {"goal": GOAL_LAST_STRETCH, "step": left.min(), "total": left.max()}
+
+
+## The first main objective (RulesConfig.main_objectives) that is not done, or an empty Dictionary when all are, and on a
+## map without a castle to take.
+func get_objective(overworld: OverworldState, rules: RulesConfig) -> Dictionary:
+	if won or not overworld.objects.values().any(
+			func(entry: Dictionary) -> bool: return entry["type"] == Ids.OBJECT_RED_CASTLE):
+		return {}
+	for objective in rules.main_objectives:
+		var guards: Array = objective["guards"]
+		if guards.is_empty() or not guards.any(func(guard: StringName) -> bool: return is_guard_beaten(guard, overworld)):
+			return objective
+	return {}
+
+
+## Days left after today for the current main objective: 0 on its last day, below 0 when it was missed and the game is lost.
+## NO_DEADLINE when there is no objective.
+func get_days_left(overworld: OverworldState, rules: RulesConfig) -> int:
+	var objective := get_objective(overworld, rules)
+	return NO_DEADLINE if objective.is_empty() else int(objective["last_day"]) + extra_days - overworld.day
+
+
+## For a game saved before there were deadlines: moves them all back, so that the current objective has at least as many days
+## left as there are between the one before it and itself.
+func give_time(overworld: OverworldState, rules: RulesConfig) -> void:
+	var objective := get_objective(overworld, rules)
+	if objective.is_empty():
+		return
+	var place := rules.main_objectives.find(objective)
+	var before: int = rules.main_objectives[place - 1]["last_day"] if place > 0 else 1
+	extra_days = maxi(0, overworld.day - before)
 
 
 ## True when no enemy group with this `guard` name is left on the map.

@@ -131,7 +131,7 @@ func test_the_player_takes_the_find_or_the_gold_never_both() -> void:
 			assert_false(game.choose_loot(not take_gold, _content), "only once")
 			assert_true(SaveSystem.can_save(game))
 			assert_eq(game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + (loot.offer_gold if take_gold else 0))
-			var items := game.commander.gear.owned.size() + game.commander.hero_gear.owned.size() + game.army.gear_bag.size()
+			var items := game.army.gear_bag.size()
 			var gained := {Ids.REWARD_CARD: game.collection.size() - cards, Ids.REWARD_GEAR: items,
 				Ids.REWARD_XP: game.commander.xp - xp}
 			for kind: StringName in gained:

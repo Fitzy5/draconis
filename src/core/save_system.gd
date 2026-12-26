@@ -12,13 +12,12 @@ extends RefCounted
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "traits": [ids of the traits picked,
 ##                         in order], "offer": [trait ids to pick from now],
 ##                         "gear": [ids of the equipment it wears, in the order put on]}, ...],
-##             "gear_bag": {army gear id nobody wears: int >= 1},
+##             "gear_bag": {gear id: int >= 1, how many of it nobody wears},
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
-##                  "gear": {"owned": [gear ids, in the order found], "equipped": [ids of the owned gear worn]},
-##                  "hero_gear": {"owned": [hero gear ids, in the order found], "worn": {owned id: hero unit type id}},
+##                  "gear": {unit type id of the commander or a hero: [ids of the gear it wears, in the order put on]},
 ##                  "passives": {passive id: times found, int >= 1},
 ##                  "hero_xp": {champion type id: XP in its class, int >= 0},
 ##                  "skills": [ids of the abilities learned, in order]},
@@ -36,7 +35,7 @@ extends RefCounted
 ##                                        a full day's), "killed": {unit id: int >= 1} (by strikes)}}],
 ##                  "sneaking": bool},
 ##    "progress": {"cleared_dungeons": [dungeon ids], "battles_won": int >= 0, "won": bool,
-##                 "paid_days_left": int >= 0 (End Days that still bring gold),
+##                 "extra_days": int >= 0 (added to the last days of the main objectives),
 ##                 "factions": [friendly faction ids], "seen_beats": [ids of the story moments shown],
 ##                 "places": {dungeon id: {"switches": [ids that are on], "shortcut": bool, "chest": bool (taken),
 ##                                         "beaten": [encounter ids that stay away]}} only places where something was done},
@@ -51,7 +50,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, a new game's paid days, and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, main objectives with time enough for the current one (RoadProgress.give_time), and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped;
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
@@ -64,7 +63,8 @@ extends RefCounted
 ## A stack without "traits" (before they came) picks one for each of its levels; magic weapons and shapes of that time are
 ## dropped.
 ##
-## "equipped" of the commander's gear as {slot: id} (when each item had its own kind of slot) is read as the list of its ids.
+## The gear of the commander as {"owned", "equipped"} and "hero_gear" as {"owned", "worn": {item id: hero id}} (when each kind of
+## unit had its own equipment) are read too: what nobody wears goes to the bag. "equipped" may be a list, or {slot: id}.
 ##
 ## A save without "settlement" has the free buildings. One with "built" (before buildings had levels) keeps its shop, whose
 ## stock comes with the next new day; its barracks (the Town Hall recruits now), its forge and the "upgrades" are dropped.
@@ -127,9 +127,9 @@ static func to_dict(state: GameState) -> Dictionary:
 	for stack: StackState in state.army.stacks:
 		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp,
 			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer),
-			"gear": stack.gear.map(func(item: ArmyGearData) -> String: return String(item.id))})
+			"gear": stack.gear.map(func(item: GearData) -> String: return String(item.id))})
 	var gear_bag: Dictionary = {}
-	for item: ArmyGearData in state.army.gear_bag:
+	for item: GearData in state.army.gear_bag:
 		gear_bag[String(item.id)] = state.army.gear_bag[item]
 	var champions: Array = []
 	var hero_xp: Dictionary = {}
@@ -168,7 +168,6 @@ static func to_dict(state: GameState) -> Dictionary:
 			"hp": state.commander.current_hp,
 			"pending_offers": _to_json_value(state.commander.pending_offers),
 			"gear": _gear_to_dict(state.commander.gear),
-			"hero_gear": _hero_gear_to_dict(state.commander.hero_gear),
 			"passives": _passives_to_dict(state.commander.passives),
 			"hero_xp": hero_xp,
 			"skills": state.commander.skills.learned.map(func(skill: SkillData) -> String: return String(skill.id)),
@@ -196,7 +195,7 @@ static func to_dict(state: GameState) -> Dictionary:
 			"cleared_dungeons": _to_json_value(state.progress.cleared_dungeons),
 			"battles_won": state.progress.battles_won,
 			"won": state.progress.won,
-			"paid_days_left": state.progress.paid_days_left,
+			"extra_days": state.progress.extra_days,
 			"factions": _to_json_value(state.progress.factions),
 			"seen_beats": _to_json_value(state.progress.seen_beats),
 			"places": _places_to_dict(state.progress.places),
@@ -235,15 +234,10 @@ static func _march_to_dict(march: EnemyMarch) -> Dictionary:
 
 
 static func _gear_to_dict(gear: GearState) -> Dictionary:
-	var to_id := func(item: GearData) -> String: return String(item.id)
-	return {"owned": gear.owned.map(to_id), "equipped": gear.equipped.map(to_id)}
-
-
-static func _hero_gear_to_dict(gear: HeroGearState) -> Dictionary:
 	var worn: Dictionary = {}
-	for item_id in gear.wearers:
-		worn[String(item_id)] = String(gear.wearers[item_id])
-	return {"owned": gear.owned.map(func(item: HeroGearData) -> String: return String(item.id)), "worn": worn}
+	for wearer in gear.worn:
+		worn[String(wearer)] = gear.get_worn(wearer).map(func(item: GearData) -> String: return String(item.id))
+	return worn
 
 
 static func _trait_ids(traits: Array[UnitTraitData]) -> Array:
@@ -444,14 +438,14 @@ class _Reader:
 			army.champions = state.army.champions
 		var bag := _block(data, "gear_bag", "army")
 		for item_id: Variant in bag:
-			var item := _army_gear(item_id, "army.gear_bag")
+			var item := _gear(item_id, "army.gear_bag")
 			if item != null:
 				army.gear_bag[item] = _int(bag, item_id, 1, 1, "army.gear_bag")
 		state.army = army
 
-	## An item of data/army_gear; null, with an error, when there is none.
-	func _army_gear(item_id: Variant, where: String) -> ArmyGearData:
-		var item := _content.army_gear.get_by_id(StringName(str(item_id))) as ArmyGearData
+	## An item of data/gear; null, with an error, when there is none.
+	func _gear(item_id: Variant, where: String) -> GearData:
+		var item := _content.gear.get_by_id(StringName(str(item_id))) as GearData
 		if item == null:
 			errors.append("%s: '%s' is not known equipment" % [where, item_id])
 		return item
@@ -471,7 +465,7 @@ class _Reader:
 				town.levels[building.id] = level
 		for value: Variant in _list(saved, "stock", "settlement") if saved.has("stock") else []:
 			var item_id := StringName(str(value))
-			if ItemPool.find(item_id, _content) == null or town.stock.has(item_id):
+			if not _content.gear.has_id(item_id) or town.stock.has(item_id):
 				errors.append("settlement.stock: '%s' is not a known item listed once" % [value])
 			else:
 				town.stock.append(item_id)
@@ -484,7 +478,7 @@ class _Reader:
 		stack.traits = _read_traits(raw, "traits", entry["where"])
 		stack.trait_offer = _read_traits(raw, "offer", entry["where"])
 		for value: Variant in _list(raw, "gear", entry["where"]) if raw.has("gear") else []:
-			var item := _army_gear(value, entry["where"] + ".gear")
+			var item := _gear(value, entry["where"] + ".gear")
 			if item != null and stack.gear.has(item):
 				errors.append("%s.gear: '%s' is listed twice" % [entry["where"], value])
 			elif item != null:
@@ -513,8 +507,10 @@ class _Reader:
 		commander.spell_power = _int(data, "sp", commander.spell_power, 0, "commander")
 		commander.knowledge = _int(data, "kn", commander.knowledge, 0, "commander")
 		# Gear and passives before the HP, whose maximum they change.
-		commander.gear = _read_gear(_block(data, "gear", "commander"))
-		commander.hero_gear = _read_hero_gear(data, state)
+		if data.has("hero_gear") or (data.get("gear") is Dictionary and (data["gear"].has("owned") or data["gear"].has("equipped"))):
+			_read_old_gear(data, state)
+		else:
+			_read_gear(_block(data, "gear", "commander"), state)
 		commander.passives = _read_passives(_block(data, "passives", "commander"))
 		commander.hero_ranks = _read_hero_ranks(data, state)
 		for champion in state.army.champions:
@@ -534,45 +530,54 @@ class _Reader:
 			ranks.xp[champion.type.id] = _int(saved, String(champion.type.id), never_deployed, 0, "commander.hero_xp")
 		return ranks
 
-	func _read_gear(data: Dictionary) -> GearState:
-		var gear := GearState.new()
-		var owned: Array = _list(data, "owned", "commander.gear") if data.has("owned") else []
-		for value: Variant in owned:
-			if _content.hero_gear.has_id(StringName(str(value))):
-				continue # a weapon from before they were for heroes: _read_hero_gear
-			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
-			if not gear.add_item(item):
-				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
-		# Before the slots became all alike it was {slot: id}.
-		var equipped: Array = []
-		if data.get("equipped") is Dictionary:
-			equipped = (data["equipped"] as Dictionary).values()
-		elif data.has("equipped"):
-			equipped = _list(data, "equipped", "commander.gear")
-		for value: Variant in equipped:
-			var item_id := StringName(str(value))
-			if not _content.hero_gear.has_id(item_id) and not gear.equip(item_id, _content.rules.equipment_slots):
-				errors.append("commander.gear.equipped: '%s' is not an owned item listed once, in one of %d slots" % [
-					value, _content.rules.equipment_slots])
-		return gear
+	func _read_gear(data: Dictionary, state: GameState) -> void:
+		for wearer: Variant in data:
+			for value: Variant in _list(data, wearer, "commander.gear"):
+				_wear(state, StringName(str(wearer)), _gear(value, "commander.gear"), "commander.gear")
 
-	## The weapons an old save has among the commander's gear come first.
-	func _read_hero_gear(data: Dictionary, state: GameState) -> HeroGearState:
-		var gear := HeroGearState.new()
-		var old := _block(data, "gear", "commander")
-		for value: Variant in _list(old, "owned", "commander.gear") if old.has("owned") else []:
-			gear.add_item(_content.hero_gear.get_by_id(StringName(str(value))) as HeroGearData)
-		var saved := _block(data, "hero_gear", "commander")
-		for value: Variant in _list(saved, "owned", "commander.hero_gear") if saved.has("owned") else []:
-			if not gear.add_item(_content.hero_gear.get_by_id(StringName(str(value))) as HeroGearData):
-				errors.append("commander.hero_gear.owned: '%s' is not a known item listed once" % [value])
-		var worn := _block(saved, "worn", "commander.hero_gear")
+	## Puts an item on the commander or a hero.
+	func _wear(state: GameState, wearer: StringName, item: GearData, where: String) -> void:
+		if item == null:
+			return # reported already
+		if state.army.find_stack(wearer) != null or not state.can_wear(wearer, item, _content.rules):
+			errors.append("%s: '%s' cannot wear '%s'" % [where, wearer, item.id])
+			return
+		var worn := state.commander.gear.get_worn(wearer)
+		worn.append(item)
+		state.commander.gear.set_worn(wearer, worn)
+
+	## From when the commander, the heroes and the stacks each had equipment of their own, once per game.
+	func _read_old_gear(data: Dictionary, state: GameState) -> void:
+		var wearers: Dictionary[StringName, StringName] = {} # item id -> who wears it
+		var found: Array[GearData] = []
+		var own := _block(data, "gear", "commander")
+		var equipped: Array = []
+		if own.get("equipped") is Dictionary:
+			equipped = (own["equipped"] as Dictionary).values()
+		elif own.has("equipped"):
+			equipped = _list(own, "equipped", "commander.gear")
+		for value: Variant in equipped:
+			if wearers.has(StringName(str(value))):
+				errors.append("commander.gear.equipped: '%s' is not an owned item listed once" % [value])
+			wearers[StringName(str(value))] = state.commander.type.id
+		var of_heroes := _block(data, "hero_gear", "commander")
+		var worn := _block(of_heroes, "worn", "commander.hero_gear")
 		for item_id: Variant in worn:
-			var hero := state.army.get_champion(StringName(str(worn[item_id])))
-			var item := gear.find_item(StringName(str(item_id)))
-			if hero == null or item == null or not gear.equip(item.id, hero.type, _content.rules.equipment_slots):
-				errors.append("commander.hero_gear.worn: '%s' cannot be worn by '%s'" % [item_id, worn[item_id]])
-		return gear
+			wearers[StringName(str(item_id))] = StringName(str(worn[item_id]))
+		for value: Variant in (_list(own, "owned", "commander.gear") if own.has("owned") else []) \
+				+ (_list(of_heroes, "owned", "commander.hero_gear") if of_heroes.has("owned") else []):
+			var item := _content.gear.get_by_id(StringName(str(value))) as GearData
+			if item == null or found.has(item):
+				errors.append("commander.gear.owned: '%s' is not a known item listed once" % [value])
+				continue
+			found.append(item)
+			if wearers.has(item.id):
+				_wear(state, wearers[item.id], item, "commander.gear")
+				wearers.erase(item.id)
+			else:
+				state.army.add_gear(item)
+		for item_id in wearers:
+			errors.append("commander.gear.equipped: '%s' is not an owned item listed once" % item_id)
 
 	func _read_passives(data: Dictionary) -> PassiveState:
 		var passives := PassiveState.new()
@@ -602,7 +607,6 @@ class _Reader:
 			if not FileAccess.file_exists(DungeonData.path_for(dungeon_id)) or not state.progress.mark_dungeon_cleared(dungeon_id):
 				errors.append("progress.cleared_dungeons: '%s' is not a known dungeon listed once" % [value])
 		state.progress.battles_won = _int(data, "battles_won", 0, 0, "progress")
-		state.progress.paid_days_left = _int(data, "paid_days_left", state.progress.paid_days_left, 0, "progress")
 		if typeof(data.get("won", false)) != TYPE_BOOL:
 			errors.append("progress.won must be true or false")
 		else:
@@ -617,6 +621,10 @@ class _Reader:
 			if not _content.story.has_id(beat_id) or not state.progress.mark_beat_seen(beat_id):
 				errors.append("progress.seen_beats: '%s' is not a known story moment listed once" % [value])
 		_read_places(_block(data, "places", "progress"), state.progress)
+		if data.has("extra_days"):
+			state.progress.extra_days = _int(data, "extra_days", 0, 0, "progress")
+		else:
+			state.progress.give_time(state.overworld, _content.rules)
 
 	## What was done in each place. Every id must be in its layout.
 	func _read_places(data: Dictionary, progress: RoadProgress) -> void:

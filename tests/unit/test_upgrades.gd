@@ -20,7 +20,7 @@ func before_each() -> void:
 	_game.army.add_creatures(_type(&"bowman"), 20, _rules)
 	AllChampions.add_to(_game, _content)
 	for item: GearData in _content.gear.get_all():
-		_game.commander.gear.add_item(item)
+		_game.army.add_gear(item)
 
 
 func _type(type_id: StringName) -> UnitTypeData:
@@ -60,30 +60,28 @@ func _win(battle: BattleState) -> GameState.Loot:
 
 func test_banner_passives_and_a_spell_add_up() -> void:
 	var plain := _type(&"swordsman")
-	_game.commander.equip_gear(&"banner_of_war", _rules)
+	var banner := _content.gear.get_by_id(&"banner_of_war") as GearData
+	assert_true(_game.equip_item(&"commander", banner, _rules))
+	var more := func(atk: int) -> int: return atk + roundi(atk * banner.get_bonus(Ids.STAT_ATK) / 100.0) + 1
 	_find(&"veteran_drill")
 	_find(&"swift_heroes")
 	var battle := _begin([&"swordsman", &"bowman", &"knight"])
 	var swords := battle.stacks[2]
-	assert_eq(swords.get_stat(Ids.STAT_ATK), plain.atk + 3 + 1)
+	assert_eq(swords.get_stat(Ids.STAT_ATK), more.call(plain.atk))
 	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
-	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi((plain.atk + 4) * 1.5), "spells multiply the raised base")
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), _type(&"bowman").atk + 4)
+	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi(more.call(plain.atk) * 1.5), "spells multiply the raised base")
+	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), more.call(_type(&"bowman").atk))
 	var heroes := {battle.stacks[1]: _type(&"commander"), battle.stacks[4]: _type(&"knight")}
 	for hero: StackState in heroes:
 		assert_eq([hero.get_stat(Ids.STAT_MOV), hero.get_stat(Ids.STAT_INI)], [heroes[hero].mov + 1, heroes[hero].ini + 1])
 	assert_eq(battle.get_stacks_on_side(Ids.SIDE_ENEMY)[0].type, plain, "enemies get nothing, also of the same type")
 
 
-func test_the_daily_gold_stops_until_the_next_victory() -> void:
-	var days := _rules.income_days_per_victory
+func test_the_daily_gold_comes_every_day() -> void:
 	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	for day in days + 2:
-		assert_eq(_game.on_new_day(_content), _rules.town_income[0] if day < days else 0)
-	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + days * _rules.town_income[0])
-	_win(_begin([&"swordsman"]))
-	assert_eq(_game.progress.paid_days_left, days)
-	assert_eq(_game.on_new_day(_content), _rules.town_income[0])
+	for day in 10: # without winning a fight
+		assert_eq(_game.on_new_day(_content), _rules.town_income[0])
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold + 10 * _rules.town_income[0])
 
 
 func test_wins_pay_the_passives() -> void:

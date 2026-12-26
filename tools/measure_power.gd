@@ -131,11 +131,8 @@ func _make_player(level: int) -> void:
 	for i in _dice.roll(0, level): # spells found on the way
 		_game.collection.add_card((_pick(_content.cards.get_all()) as CardData).id)
 	for item: GearData in _content.gear.get_all():
-		if item.tier <= 1 + level / 4 and _dice.chance(0.5):
-			commander.gear.add_item(item)
-	for item: HeroGearData in _content.hero_gear.get_all():
-		if item.tier <= 1 + level / 4 and _dice.chance(0.4):
-			commander.hero_gear.add_item(item)
+		if item.tier <= 1 + level / 4 and _dice.chance(0.45):
+			_game.army.add_gear(item)
 	_wear_best_gear()
 	for passive: PassiveData in _content.passives.get_all():
 		for time in passive.max_times:
