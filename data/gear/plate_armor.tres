@@ -9,6 +9,6 @@ display_name = "Plate Armor"
 icon = &"army"
 tier = 2
 bonuses = Dictionary[StringName, int]({
-&"hp": 60,
+&"hp": 20,
 &"resist": 10
 })

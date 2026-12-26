@@ -42,7 +42,7 @@ src/scenes/ (Nodes)          draw state, play animations, turn input into action
 | Owned cards, the equipped list | `GameState.collection` (`CardCollection`) | Yes | Cards are instances (instance id → card id). |
 | Creatures for sale at the base | `GameState.recruiting` (`Recruiting`) | Yes | |
 | Map, party position (float), stamina, day, gold, map objects | `GameState.overworld` (`OverworldState`) | Yes | |
-| Gear found, what the commander and each army unit wear | `CommanderState.gear` (`GearState`) | Yes | Sections 7 and 8. |
+| Equipment worn, and what nobody wears | `CommanderState.gear` (`GearState`) and `StackState.gear`; `Army.gear_bag` | Yes | Sections 7 and 8. |
 | Permanent passives found | `CommanderState.passives` (`PassiveState`) | Yes | Section 8. |
 | Dungeons cleared, battles won, game won, friendly factions, story moments shown | `GameState.progress` (`RoadProgress`) | Yes | Sections 7 and 8. |
 | Region of each tile, region names | `OverworldState.regions`, `region_names` | No | Rebuilt from the map file, like the terrain. |
@@ -98,8 +98,7 @@ The data file formats are documented in [`data/README.md`](../data/README.md).
 | `HeroProgression` | `hero_progression.gd` | Stateless 4b.4.11: `xp_for_victory`, `xp_for_level` (total XP), `add_xp` (stat gains, stores one offer per level before it is shown), `max_offer_tier`, `roll_offer` (3 distinct, tier cap, game Rng: a rarity by weight, then any card of it), `roll_level_offer` (the same with abilities of the skill tree, section 9), `choose_offer`. Called by `GameState.apply_battle_result` (`Loot.xp`, `Loot.levels_gained`) and `GameState.choose_offer`. |
 | `Recruiting` | `recruiting.gd` | Base stock (4b.4.12): `available` per type, `last_growth_day`. `setup` (one week of growth), `is_for_sale` (creatures with weekly growth above 0), `price`, `buy` (gold, availability, merge, cap; `creatures_recruited` event), `on_new_day` (growth on day 8, 15, ...; a late call adds every missed week). |
 | `BuildingData`, `Settlement` | `building_data.gd`, `settlement.gd` | The buildings of the town (`data/buildings/`), and the level of each one that stands with the stock of the shop (`GameState.settlement`, saved). `GameState.build` builds and improves; the Town Hall's level is the town's: daily gold (`get_income`), unit tiers (`is_unlocked`), and the most the others can have. `buy_card` sells ability cards by `trees` and tier, `buy_item` what `restock_shop` rolled. |
-| `ItemPool` | `item_pool.gd` | Stateless: all three kinds of equipment as one pool. `find`, `get_left`, `is_owned`, `give`, `price`. |
-| `ArmyGearData` | `army_gear_data.gd` | Read-only equipment for creature stacks (`data/army_gear/`). Worn: `StackState.gear`, spare: `Army.gear_bag`, both saved. `Army.equip_gear` / `unequip_gear`; `get_active_gear` leaves out what is past the slots of its level. `BaseStats.make_unit` adds it. |
+| `ItemPool` | `item_pool.gd` | Stateless: all equipment as one pool for the shop and for fights. `get_left`, `is_taken`, `price`. |
 | `HeroClassData` | `hero_class_data.gd` | Read-only hero class from `data/classes/*.tres`: five ranks with their XP, bonuses and powers. `raise(type, ranks)` gives the stat block of a hero or miniboss at its ranks. |
 | `HeroRanks` | `hero_ranks.gd` | XP of each champion in its class (`commander.hero_ranks`): `get_rank`, `raise`, `add_xp`. `BaseStats.raise` uses it; `GameState` adds the XP after a victory. |
 | `PowerRating` | `power_rating.gd` | Stateless 4b.4.8 formulas: `stat_power` (by the stats alone, for `BattleAI`), `creature_power` (times the unit's measured `power_factor`), `stack_power` (wounded counts less), `champion_power`, `commander_power`, `hero_bonus`, `combine` (units that fight together), `army_power`, `group_power` (an enemy group in a battle), `stacks_power` (plain sum, for shares and kills), `threat_label` (`THREAT_*`). Weights from `RulesConfig`. |
@@ -281,8 +280,7 @@ have their phase 3 fields, save blocks and ids, so the tasks that run side by si
 
 | State | Owner | Save block | Filled in by |
 |---|---|---|---|
-| Items found, items worn | `CommanderState.gear` (`GearState`) | `commander.gear` | M17-T3 (rules, done), M17-T4 (screen) |
-| Equipment for heroes found, who wears it | `CommanderState.hero_gear` (`HeroGearState`) | `commander.hero_gear` | done |
+| Equipment worn by the commander and the heroes | `CommanderState.gear` (`GearState`) | `commander.gear` | done. That of stacks is in `StackState.gear`, what nobody wears in `Army.gear_bag` |
 | Dungeons cleared for good | `GameState.progress.cleared_dungeons` | `progress.cleared_dungeons` | M17-T1 |
 | Battles won | `GameState.progress.battles_won` | `progress.battles_won` | M17-T1 |
 | Game won | `GameState.progress.won` | `progress.won` | M17-T1 (set), M17-T5 (shown) |
@@ -305,9 +303,8 @@ The save stays version 2: every new field is optional and a missing one gets its
 
 | Class | File | What it is |
 |---|---|---|
-| `GearData` | `gear_data.gd` | Read-only item (4c.5.4): `icon`, `tier`, `bonuses` (stat → flat bonus), `is_for_army`, `get_bonus`, `validate`. The 9 items are in `data/gear/`. |
-| `GearState` | `gear_state.gd` | `owned` and `equipped`; `add_item`, `has_item`, `find_item`, `is_worn`, `get_bag`, `equip`, `unequip`, `get_commander_bonus`, `get_army_bonus`. An item exists once per game. |
-| `HeroGearData`, `HeroGearState` | `hero_gear_data.gd`, `hero_gear_state.gd` | Equipment for the heroes (`data/hero_gear/`, some items for some classes only) and `CommanderState.hero_gear`: what is found and who wears it. `raise` is part of `BaseStats.raise`, `apply_perks` of `BaseStats.make_unit`. Found through `EncounterRewards`: after fights and in chests. |
+| `GearData` | `gear_data.gd` | Read-only equipment for any unit: `tier`, `worn_by` (special pieces), `bonuses` (percent of the wearer's own stat; points for resistance and Speed), `is_for_army`, `element`, `perks`; `fits`, `is_unique`. In `data/gear/`. |
+| `GearState` | `gear_state.gd` | `worn` (unit type id → items) of the commander and the heroes; `get_worn`, `get_army_bonus`. Static, for every unit: `total`, `raise`, `add_perks`, called by `BaseStats` and `CommanderState`. |
 | `RoadProgress` | `road_progress.gd` | `cleared_dungeons`, `battles_won`, `won`, `paid_days_left`, `places` (a `Place` per dungeon id: switches, shortcut, chest, enemies that stay away; `get_place`); `is_dungeon_cleared`, `mark_dungeon_cleared`, `is_castle_open`, `get_goal`. |
 | `Visuals`, `UnitLook`, `ObjectLook`, `ProjectileLook`, `SpellLook` | `src/scenes/common/visuals/` | The looks in `data/visuals/`, by id. Scenes read `Visuals.shared()`; `src/core` never does. A missing look is null and the scene falls back to `PrimitiveModels` or a move by code. |
 
@@ -335,12 +332,12 @@ nothing. Both files are big places with a switch puzzle and a chest since M28-T8
 
 **M17-T3 (gear), done.** Where the bonuses go in:
 
-- `CommanderState.get_max_hp`, `get_spell_power` and `get_knowledge` add the worn items. Read SP and KN through these getters:
+- `CommanderState.get_max_hp`, `get_spell_power` add the worn items. Read SP and KN through these getters:
   the fields `spell_power` and `knowledge` are the values earned by levels, and those are what is saved.
 - ATK, resistance and INI of the commander, and the banner for every stack and champion [PLACEHOLDER: not on the commander], go in
   through `BaseStats` (8.3), so battle, timeline, AI and power need nothing else.
-- Change gear with `CommanderState.equip_gear` / `unequip_gear`, never `GearState.equip` directly: they also cap the HP. For a hero: `equip_hero_gear` / `unequip_hero_gear`.
-  Neither knows about a battle, so the inventory screen (`InventoryScreen`, was `GearScreen`) must not open during one.
+- Change gear with `GameState.equip_item` / `unequip_item`, for any unit by its type id: they move the item from and to the bag and cap
+  the HP. Refused during a battle.
 
 **M17-T5 (victory screen):** stopping on the castle must call `start_overworld_battle` when `is_castle_ready`. `GameManager.finish_battle` goes to the victory screen when `progress.won` has just become
 true. The load list reads `LoadResult.state.progress.won`.
@@ -517,7 +514,7 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
 - Every won fight has a reward tier: an encounter's `stars`, or `reward_tier` of a guard (default 1). The castle gives nothing. A fight in a
   dungeon has `reward_dungeon_tier`; a boss with a card in the layout has that card.
 - A victory gives XP at once. Its find and its gold are a choice: `EncounterRewards.roll_offer` rolls the find with the game's
-  Rng (an ability card, any equipment for Jan, a hero or soldiers, or extra XP) into `Loot.offer_*`, `GameState.pending_loot`
+  Rng (an ability card, equipment, or extra XP) into `Loot.offer_*`, `GameState.pending_loot`
   holds it, and `GameState.choose_loot(take_gold, content)` gives one of the two. `RewardPanel` asks; saving waits for it.
 - `EncounterRewards.pick_gear(tier, game, content)` picks an item of the `ItemPool`, the same equipment the Shop sells, and
   `give_gear(item, game, loot)` hands it over.
@@ -530,7 +527,7 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
 | Class | File | What it is |
 |---|---|---|
 | `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
-| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `roll_offer`, `give_offer`, `pick_gear`, `give_gear`, `give_hero_gear` (chests), `check_tier`. Weights are `RulesConfig.reward_*`. |
+| `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `roll_offer`, `give_offer`, `pick_gear`, `give_gear`, `check_tier`. Weights are `RulesConfig.reward_*`. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. `StoryBeats` decides when it is due. |
 | `StoryBeats` | `story_beats.gd` | Stateless: `next_due(game, content)`, `is_due(beat, game)`. |
 | `FactionAllies` | `faction_allies.gd` | Stateless: the stacks friendly factions send (`make_stack`, `make_stacks`), `get_faction_name`, `unit_label`. Numbers and names are `RulesConfig.faction_allies`. |

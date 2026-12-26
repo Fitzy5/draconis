@@ -191,7 +191,7 @@ extends Resource
 @export var income_days_per_victory: int = 0
 @export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
 @export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
-@export var item_prices: Array[int] = [] ## Gold for equipment of the commander and the heroes in the shop, by its tier.
+@export var item_prices: Array[int] = [] ## Gold for equipment in the shop, by its tier.
 @export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
 @export var shop_days: int = 0 ## Days until the stock changes.
 
@@ -203,7 +203,7 @@ extends Resource
 @export var unit_max_level: int = 0
 ## Equipment the commander and each hero can wear at once. Any item fits any slot.
 @export var equipment_slots: int = 0
-## The levels at which a creature stack gets another place for equipment (ArmyGearData), rising.
+## The levels at which a creature stack gets another place for equipment (GearData), rising.
 @export var army_gear_levels: Array[int] = []
 @export var trait_offer_size: int = 0 ## Traits to pick from at each level-up (UnitTraits).
 ## Rarity (Ids.TRAIT_RARITIES) -> weight in the offer for level 2, and for the level before the last. In between they move

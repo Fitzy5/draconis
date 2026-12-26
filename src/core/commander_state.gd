@@ -15,9 +15,8 @@ var current_hp: int = 0 ## Between battles. At least 1 after a victory; 0 after 
 ## Level-up offers not picked yet, oldest first, each an Array[StringName] of card and ability ids (4e). One per level,
 ## so two levels in one battle leave two. Saved, so quitting cannot reroll them.
 var pending_offers: Array[Array] = []
-var gear := GearState.new() ## Items found and worn (4c.5.4). They count in every getter below, never in the fields.
+var gear := GearState.new() ## What the commander and the heroes wear. It counts in every getter below, never in the fields.
 var passives := PassiveState.new() ## Permanent passives found (4d.6).
-var hero_gear := HeroGearState.new() ## Equipment for the heroes, found and worn.
 var hero_ranks := HeroRanks.new() ## XP and rank of each champion in its class.
 var skills := SkillState.new() ## Abilities learned from the hidden skill tree (4e).
 
@@ -68,9 +67,10 @@ func get_offer() -> Array[StringName]:
 	return offer
 
 
-## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig), plus HP gear.
+## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig), plus what equipment adds to that.
 func get_max_hp(rules: RulesConfig) -> int:
-	return type.hp + rules.commander_hp_per_level * (level - 1) + gear.get_commander_bonus(Ids.STAT_HP)
+	var own := type.hp + rules.commander_hp_per_level * (level - 1)
+	return own + GearState.total(gear.get_worn(type.id), Ids.STAT_HP, own)
 
 
 ## Cards in the hand of each of the commander's turns (4f): commander_start_hand_size at every level, plus passives
@@ -89,53 +89,18 @@ func get_max_mana(rules: RulesConfig) -> int:
 
 ## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
 func get_spell_power() -> int:
-	return spell_power + gear.get_commander_bonus(Ids.STAT_SPELL_POWER)
+	return spell_power + GearState.total(gear.get_worn(type.id), Ids.STAT_MAG, spell_power)
 
 
-## KN with gear: what mana, previews and the HUD use. `knowledge` stays the value earned by levels.
+## KN: what mana, previews and the HUD use.
 func get_knowledge() -> int:
-	return knowledge + gear.get_commander_bonus(Ids.STAT_KNOWLEDGE)
+	return knowledge
 
 
 ## Speed with gear and passives (Swift Heroes): tiles per move in battle, and what the daily stamina and the pace against
 ## chasing groups on the map go by.
 func get_speed() -> int:
 	return BaseStats.raise(type, self).mov
-
-
-## Wears an owned item (GearState.equip). HP gear raises only the maximum, and swapping it out caps current_hp at
-## the new one: taking gear off never brings the commander below 1 HP. False when the item cannot be worn.
-func equip_gear(item_id: StringName, rules: RulesConfig, instead_of: StringName = &"") -> bool:
-	if not gear.equip(item_id, rules.equipment_slots, instead_of):
-		return false
-	current_hp = mini(current_hp, get_max_hp(rules))
-	return true
-
-
-## Takes off a worn item, with the same HP rule. False when it is not worn.
-func unequip_gear(item_id: StringName, rules: RulesConfig) -> bool:
-	if not gear.unequip(item_id):
-		return false
-	current_hp = mini(current_hp, get_max_hp(rules))
-	return true
-
-
-## A hero of the army puts on an item from the bag (HeroGearState.equip). HP gear raises only the maximum, and the hero's HP
-## never stays above it. False when it cannot wear the item.
-func equip_hero_gear(item_id: StringName, hero: StackState, rules: RulesConfig) -> bool:
-	if not hero_gear.equip(item_id, hero.type, rules.equipment_slots):
-		return false
-	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
-	return true
-
-
-## Takes an item off the hero who wears it, with the same HP rule. False when this hero does not.
-func unequip_hero_gear(item_id: StringName, hero: StackState) -> bool:
-	if hero_gear.wearers.get(item_id, &"") != hero.type.id:
-		return false
-	hero_gear.unequip(item_id)
-	hero.top_hp = mini(hero.top_hp, BaseStats.max_hp(hero.type, self))
-	return true
 
 
 ## The commander as a battle unit: count 1, top_hp = current_hp, side hero. StackState works from its type, so with
@@ -153,4 +118,5 @@ func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
 		definition.hp = max_hp
 	var stack := StackState.from_type(unit_id, definition, Ids.SIDE_HERO, 1)
 	stack.top_hp = mini(current_hp, max_hp)
+	GearState.add_perks(stack, gear.get_worn(type.id))
 	return stack
