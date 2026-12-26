@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"draconic_wall"
+display_name = "Draconic Wall"
+description = "The first attack that hits each of your troops in a battle does half damage."
+tree = &"defense"
+requires = Array[StringName]([&"side_by_side", &"hit_back"])
+perks = Dictionary[StringName, int]({
+&"first_hit_pct": 50
+})

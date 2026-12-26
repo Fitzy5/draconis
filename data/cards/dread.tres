@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"dread"
 display_name = "Dread"
+tree = &"dark"
 description = "All enemies deal 20% less damage for 2 of their turns."
 cost = 2
 tier = 2

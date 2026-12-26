@@ -399,5 +399,5 @@ func test_bad_calls_report_an_error_and_change_nothing() -> void:
 	assert_push_error("HeroProgression.xp_for_victory")
 	assert_eq(HeroProgression.roll_offer(0, _content.cards, _rng(), _rules).size(), 0)
 	assert_push_error("HeroProgression.roll_offer")
-	assert_false(HeroProgression.choose_offer(commander, &"mend", null, null))
+	assert_false(HeroProgression.choose_offer(commander, &"mend", null, null, null))
 	assert_push_error("HeroProgression.choose_offer")

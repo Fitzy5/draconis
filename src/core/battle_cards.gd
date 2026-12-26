@@ -27,6 +27,8 @@ extends RefCounted
 ## area_size tiles wide (3 = the 6 tiles around it), both sides alike. It may hang over the grid's edge, not its centre.
 
 const NO_TARGET := -1 ## Target id to pass when the definition is not aimed at one unit.
+const HEAL_RESIST_KIND := &"skill_warm_hands" ## Status a healing card leaves with the skill Warm Hands.
+const INI_DRAIN_KIND := &"skill_stolen_hours" ## Status of the enemy that loses initiative with the combo Stolen Hours.
 const NO_TILE := Vector2i(-1, -1) ## Tile to pass when the definition is not aimed at a tile.
 
 
@@ -101,9 +103,12 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 		Ids.EFFECT_HEAL:
 			for stack: StackState in _targets(battle, definition, side, target_id):
 				var before := stack.count
-				var restored := stack.heal(heal_amount(battle, definition, power, side))
+				var restored := battle.heal_stack(stack, heal_amount(battle, definition, power, side))
 				events.append({"type": BattleState.EVENT_HEALED, "unit_id": stack.unit_id, "amount": restored,
 					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
+				if definition is CardData and battle.get_perk(side, SkillData.PERK_HEAL_RESIST) > 0:
+					events.append_array(battle.add_status(stack, HEAL_RESIST_KIND, Ids.STAT_RESIST,
+						battle.get_perk(side, SkillData.PERK_HEAL_RESIST), battle.get_perk(side, SkillData.PERK_HEAL_RESIST_TURNS)))
 		Ids.EFFECT_DRAW:
 			battle.deck.next_hand_bonus += definition.amount
 			events.append({"type": BattleState.EVENT_NEXT_HAND_RAISED, "count": definition.amount,
@@ -134,13 +139,13 @@ static func damage_by_unit(battle: BattleState, definition: EffectData, power: i
 		return result
 	if definition.needs_tile_choice():
 		for unit_id in area_targets(battle, target_tile, definition.area_size):
-			result[unit_id] = _damage_to(battle, unit_id, definition, power, 1.0)
+			result[unit_id] = _damage_to(battle, unit_id, definition, power, 1.0, side)
 		return result
 	for stack: StackState in _targets(battle, definition, side, target_id):
-		result[stack.unit_id] = _damage_to(battle, stack.unit_id, definition, power, 1.0)
+		result[stack.unit_id] = _damage_to(battle, stack.unit_id, definition, power, 1.0, side)
 	if definition.chain_count > 0:
 		for unit_id in _nearest_allies_of(battle, battle.stacks[target_id]).slice(0, definition.chain_count):
-			result[unit_id] = _damage_to(battle, unit_id, definition, power, definition.chain_percent / 100.0)
+			result[unit_id] = _damage_to(battle, unit_id, definition, power, definition.chain_percent / 100.0, side)
 	return result
 
 
@@ -291,6 +296,30 @@ static func _apply_status(battle: BattleState, definition: EffectData, targets: 
 			moved.append(stack.unit_id)
 	if not moved.is_empty():
 		events.append(_timeline_event(moved))
+	if stat == Ids.STAT_INI and definition.amount > 0:
+		for stack: StackState in targets:
+			events.append_array(_after_initiative_gain(battle, stack))
+
+
+## What the combos do for a unit whose initiative a card or ability has just raised: temporary HP, and the nearest enemy
+## loses initiative.
+static func _after_initiative_gain(battle: BattleState, stack: StackState) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if stack.get_perk(SkillData.PERK_TEMP_HP) > 0:
+		var gain := maxi(stack.get_perk(SkillData.PERK_TEMP_HP),
+			roundi(stack.start_count * stack.type.hp * stack.get_perk(SkillData.PERK_TEMP_HP_PCT) / 100.0))
+		var before := stack.temp_hp
+		stack.temp_hp = maxi(before, mini(before + gain, gain * stack.get_perk(SkillData.PERK_TEMP_HP_GAINS)))
+		if stack.temp_hp > before:
+			events.append({"type": BattleState.EVENT_TEMP_HP, "unit_id": stack.unit_id, "amount": stack.temp_hp - before,
+				"temp_hp": stack.temp_hp})
+	var drain := stack.get_perk(SkillData.PERK_INI_DRAIN)
+	if drain > 0:
+		var enemy := _nearest_to(battle, stack, battle.get_stacks_on_side(_other_side(stack.side)))
+		if not enemy.is_empty():
+			events.append_array(battle.add_status(battle.stacks[enemy[0]], INI_DRAIN_KIND, Ids.STAT_INI, -drain,
+				stack.get_perk(SkillData.PERK_INI_DRAIN_TURNS)))
+	return events
 
 
 ## What a stat, INI or % damage change adds to the stat, 0 when it multiplies it.
@@ -329,6 +358,10 @@ static func status_kind(definition: EffectData) -> StringName:
 static func target_side(definition: EffectData, side: StringName) -> StringName:
 	if definition.target == Ids.TARGET_ALLY or definition.target == Ids.TARGET_ALL_ALLIES:
 		return side
+	return _other_side(side)
+
+
+static func _other_side(side: StringName) -> StringName:
 	return Ids.SIDE_ENEMY if side == Ids.SIDE_HERO else Ids.SIDE_HERO
 
 
@@ -338,12 +371,33 @@ static func _targets(battle: BattleState, definition: EffectData, side: StringNa
 	match definition.target:
 		Ids.TARGET_ALLY, Ids.TARGET_ENEMY:
 			result.append(battle.stacks[target_id])
+			result.append_array(_spread_to(battle, definition, side, battle.stacks[target_id]))
 		Ids.TARGET_ALL_ALLIES, Ids.TARGET_ALL_ENEMIES:
 			result = battle.get_stacks_on_side(target_side(definition, side))
 	return result
 
 
-static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData, power: int, share: float) -> int:
+## Who else a card for one unit reaches (Draconic Grace for friends, Draconic Dusk for enemies): units of the target's side
+## right beside it, the lowest ids first, the commander last. Only for cards that change a stat for some turns.
+static func _spread_to(battle: BattleState, definition: EffectData, side: StringName, target: StackState) -> Array[StackState]:
+	var others: Array[StackState] = []
+	var spreads := battle.get_perk(side,
+		SkillData.PERK_BUFF_SPREADS if definition.target == Ids.TARGET_ALLY else SkillData.PERK_HEX_SPREADS)
+	if spreads == 0 or not definition is CardData or definition.duration_turns == 0:
+		return others
+	others = battle.get_stacks_on_side(target.side).filter(func(other: StackState) -> bool:
+		return other != target and battle.get_distance(other, target) == 1)
+	others.sort_custom(func(a: StackState, b: StackState) -> bool:
+		var a_last := a.unit_id == battle.commander_unit_id
+		return a.unit_id < b.unit_id if a_last == (b.unit_id == battle.commander_unit_id) else not a_last)
+	return others.slice(0, spreads)
+
+
+static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData, power: int, share: float,
+		side: StringName) -> int:
+	var target := battle.stacks[unit_id]
+	if definition is CardData and target.side != side and target.statuses.is_hexed():
+		share *= 1.0 + battle.get_perk(side, SkillData.PERK_CARD_VS_HEXED) / 100.0
 	var through := Damage.part_through(battle.stacks[unit_id].get_resistance(definition.damage_type, battle.rules))
 	if through <= 0.0:
 		return 0
@@ -354,6 +408,11 @@ static func _damage_to(battle: BattleState, unit_id: int, definition: EffectData
 static func _nearest_allies_of(battle: BattleState, stack: StackState) -> Array[int]:
 	var others: Array[StackState] = battle.get_stacks_on_side(stack.side)
 	others.erase(stack)
+	return _nearest_to(battle, stack, others)
+
+
+## The ids of these units, nearest to `stack` first (ties: lower id).
+static func _nearest_to(battle: BattleState, stack: StackState, others: Array[StackState]) -> Array[int]:
 	others.sort_custom(func(a: StackState, b: StackState) -> bool:
 		var to_a := battle.get_distance(stack, a)
 		var to_b := battle.get_distance(stack, b)

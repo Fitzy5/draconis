@@ -71,10 +71,14 @@ static func _give_gear(tier: int, game: GameState, content: Content, loot: GameS
 	give_card(game, content, loot)
 
 
-## A card in play at this stage of the game: a rarity by the level-up weights, then any card of it.
+## A found card: a rarity by the level-up weights, then any card of it. Cards the commander can already use come first; only
+## when there are none, any other.
 static func give_card(game: GameState, content: Content, loot: GameState.Loot) -> void:
 	var pools: Dictionary[StringName, Array] = {}
-	for card in content.obtainable_cards():
+	var cards := content.obtainable_cards()
+	var usable := cards.filter(func(card: CardData) -> bool:
+		return card.tree != &"" and game.commander.skills.can_use(card, content.rules))
+	for card: CardData in cards if usable.is_empty() else usable:
 		if not pools.has(card.rarity):
 			pools[card.rarity] = []
 		pools[card.rarity].append(card.id)

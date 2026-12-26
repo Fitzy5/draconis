@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"ruin"
 display_name = "Draconic Ruin"
+tree = &"dark"
 description = "Lower all enemies' physical resistance by 20 for 2 of their turns."
 cost = 3
 tier = 3

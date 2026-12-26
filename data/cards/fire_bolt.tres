@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"fire_bolt"
 display_name = "Fire Bolt"
+tree = &"arcane"
 description = "Deal 10 fire damage, plus 4 per Ability Power, to an enemy."
 cost = 2
 rarity = &"common"

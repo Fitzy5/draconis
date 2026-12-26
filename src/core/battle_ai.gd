@@ -349,7 +349,7 @@ class View:
 	## ATK (-1 = as it is) and more physical resistance for the target can be given to ask "what if".
 	func hit_value(attacker: StackState, target: StackState, atk: int = -1, resistance: int = 0,
 			is_retaliation := false) -> float:
-		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0),
+		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0, is_retaliation),
 			battle.rules, is_retaliation, resistance)
 		if atk >= 0:
 			amount *= Damage.stack_attack_mod(atk, battle.rules) \
@@ -357,9 +357,10 @@ class View:
 		return hp_value(target, amount)
 
 	## Damage effects and special traits together.
-	func _multiplier(attacker: StackState, target: StackState, walked: int) -> float:
+	func _multiplier(attacker: StackState, target: StackState, walked: int, is_retaliation := false) -> float:
 		return attacker.get_damage_multiplier() \
-			* TraitRules.hit_multiplier(battle, attacker, target, attacker.can_shoot(), walked)
+			* TraitRules.hit_multiplier(battle, attacker, target, attacker.can_shoot() and not is_retaliation, walked,
+				is_retaliation)
 
 	## The best hit a unit has on any living enemy of its own: what one of its turns is worth.
 	func threat(stack: StackState) -> float:

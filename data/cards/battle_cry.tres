@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"battle_cry"
 display_name = "Battle Cry"
+tree = &"light"
 description = "Raise an ally's attack by 40% for 3 of its turns. Overworld only."
 cost = 1
 rarity = &"common"

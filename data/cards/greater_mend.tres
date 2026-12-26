@@ -6,6 +6,7 @@
 script = ExtResource("1_card")
 id = &"greater_mend"
 display_name = "Greater Mend"
+tree = &"light"
 description = "Heal an ally for 40 HP, plus 15 per Ability Power."
 cost = 3
 tier = 2

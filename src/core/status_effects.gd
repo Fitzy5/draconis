@@ -136,6 +136,19 @@ func has_effect(kind: StringName) -> bool:
 	return _index_of(kind) >= 0
 
 
+## True while an effect lowers a stat of the unit, whoever put it there.
+func is_hexed() -> bool:
+	return get_first_hex() != &""
+
+
+## The oldest effect that lowers a stat, or empty.
+func get_first_hex() -> StringName:
+	for effect: Effect in _effects:
+		if effect.add < 0 or effect.mult < 1.0:
+			return effect.kind
+	return &""
+
+
 ## Owner's turns the effect still covers, or -1 when that kind is not active. Defend (and any effect on its
 ## last covered turn) shows 0: it ends when the owner's next turn starts.
 func get_turns_left(kind: StringName) -> int:

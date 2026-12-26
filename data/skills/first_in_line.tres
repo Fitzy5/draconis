@@ -7,9 +7,7 @@ script = ExtResource("1_skill")
 id = &"first_in_line"
 display_name = "First in Line"
 description = "Your troops have 20% more attack in battle."
-path = &"light"
-min_level = 4
-requires = Array[StringName]([&"even_step", &"louder_drums"])
+tree = &"attack"
 troop_pct = Dictionary[StringName, int]({
 &"atk": 20
 })

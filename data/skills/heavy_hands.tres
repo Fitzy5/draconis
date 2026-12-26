@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"heavy_hands"
+display_name = "Heavy Hands"
+description = "Blunt attacks of your troops lower the physical resistance of the target by 5 for 2 turns."
+tree = &"attack"
+requires = Array[StringName]([&"first_in_line"])
+needs = &"blunt"
+perks = Dictionary[StringName, int]({
+&"blunt_weakens": 5,
+&"blunt_weakens_turns": 2
+})

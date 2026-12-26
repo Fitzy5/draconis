@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"clean_shields"
+display_name = "Clean Shields"
+description = "A troop that defends also shakes off one effect that weakens it."
+combo_of = Array[StringName]([&"defense", &"light"])
+perks = Dictionary[StringName, int]({
+&"defend_cleanses": 1
+})
