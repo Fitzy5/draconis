@@ -9,6 +9,9 @@ const PATH := "res://art/textures/%s.png"
 const PICTURE_SIZE := 2.0 ## World units one ground or wall picture covers: a battle tile.
 const BLOCKS := "wall_blocks"
 const ROCK := "wall_rock"
+const LEAVES := "wall_leaves"
+const BARK := "wall_bark"
+const ROUGH_LIGHT := 1.35 ## Makes up for what the pictures of bark and rock darken.
 
 
 ## A ground picture laid over a model by its place in the world, so the pictures of neighbours meet.
@@ -38,6 +41,22 @@ static func add_rough(material: BaseMaterial3D, picture: String) -> void:
 	material.uv2_world_triplanar = true
 	material.uv2_scale = Vector3.ONE / PICTURE_SIZE
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+
+
+## A copy of the material of a tree or rock in other colors. The models name their materials after what they are.
+static func nature(source: BaseMaterial3D, leaves: Color, bark: Color, stone: Color) -> BaseMaterial3D:
+	var material := source.duplicate() as BaseMaterial3D
+	var part_name := source.resource_name.to_lower()
+	if part_name.contains("leaf"):
+		material.albedo_color = leaves
+		add_rough(material, LEAVES)
+	elif part_name.contains("bark") or part_name.contains("wood"):
+		material.albedo_color = bark * ROUGH_LIGHT
+		add_rough(material, BARK)
+	elif part_name.contains("stone") or part_name.contains("rock"):
+		material.albedo_color = stone * ROUGH_LIGHT
+		add_rough(material, ROCK)
+	return material
 
 
 ## The flame of a wall torch: a glowing ball, without its light.

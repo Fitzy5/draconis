@@ -3,7 +3,8 @@
 
 - ground_<place>.png: 128x128, one battle tile: close colors in soft patches, with fine blades, grains, joints and cracks
   one or two pixels wide. Edges meet on all sides.
-- wall_blocks.png, wall_rock.png: 128x128, pale gray, multiplied with the color of walls and rocks.
+- wall_blocks.png, wall_rock.png, wall_leaves.png, wall_bark.png: 128x128, pale gray, multiplied with the color of walls,
+  rocks and trees.
 - dungeon_<crypt|mine|tower>.png: the color sheet of the KayKit dungeon pieces (8x4 swatches) in the palette's colors.
 
 Colors are read from data/visuals/palette.tres. A picture that exists is kept, since it may be painted by hand; --force makes it
@@ -193,6 +194,12 @@ def wall(name):
         light = 0.86 + (tone - 0.5) * 0.16 + edge * 0.08 + (rough(rng, 8) - 0.5) * 0.16 + grain * 0.05
         light = np.where(np.abs(rough(rng, 4) - 0.5) < 0.007, light - 0.16, light)
         light = np.where(joint, 0.52 + grain * 0.06, light)
+    elif name == "leaves":
+        tone, near = cells(rng, 26, 1.0)
+        light = 0.72 + (tone - 0.5) * 0.5 + grain * 0.1
+        light = np.where(near < 0.9, 0.42, light)
+    elif name == "bark":
+        light = 0.8 + (rough(rng, 24).T * 0.6 + np.repeat(rng.random((1, SIZE)), SIZE, 0) * 0.4 - 0.5) * 0.4 + grain * 0.08
     else:
         ridges = 1 - np.abs(rough(rng, 4, 5) - 0.5) * 2
         light = 0.6 + ridges * 0.3 + (rough(rng, 8) - 0.5) * 0.24 + grain * 0.06
@@ -219,7 +226,7 @@ def sheet(name):
 
 
 pictures = {f"ground_{name}": (ground, name) for name in GROUNDS}
-pictures |= {f"wall_{name}": (wall, name) for name in ("blocks", "rock")}
+pictures |= {f"wall_{name}": (wall, name) for name in ("blocks", "rock", "leaves", "bark")}
 pictures |= {f"dungeon_{name}": (sheet, name) for name in SHEETS}
 OUT.mkdir(exist_ok=True)
 force = "--force" in sys.argv

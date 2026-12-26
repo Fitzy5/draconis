@@ -117,7 +117,7 @@ static func scene(look: EncounterLook, visuals: Visuals = null) -> Node3D:
 	if look == null:
 		return root
 	if look.ground_size != Vector2.ZERO:
-		root.add_child(PrimitiveModels.ground_patch(Palette.color(look.ground_color), look.ground_size))
+		root.add_child(PrimitiveModels.ground_patch(look.ground_color, look.ground_size))
 	for piece in look.pieces:
 		var node := _piece(piece, visuals)
 		if node == null:

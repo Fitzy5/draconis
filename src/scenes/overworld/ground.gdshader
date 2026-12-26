@@ -1,9 +1,10 @@
 shader_type spatial;
-// The overworld ground (M27-T9). Vertex color, in sRGB; its alpha is how much of the color shines by itself, so that the
-// road is found in the shadow of trees and mountains too. On top of it lie fine pixels that stay in their place in the
+// The overworld ground (M27-T9). The vertex color, in sRGB, is the land; its alpha says how near the road is. The road
+// shines a little by itself, so that it is found in the shadow of trees and mountains too. On top of it lie fine pixels that stay in their place in the
 // world: soft patches and short blades on open ground, grains and ruts on the road, layers on steep rock.
 
-uniform float shine = 0.3;
+uniform float shine = 0.16;
+uniform vec3 road_color; // in sRGB, like the vertex colors
 
 const float PIXELS = 40.0; // per tile
 
@@ -34,7 +35,9 @@ void fragment() {
 	// Far away, where a texel is smaller than a pixel, they would only flicker.
 	float seen = 1.0 - smoothstep(0.7, 1.8, max(length(dFdx(fine)), length(dFdy(fine))));
 	vec2 place = texel / PIXELS;
-	float road = smoothstep(0.35, 0.6, COLOR.a);
+	// Land and road meet in a ragged edge of whole pixels.
+	float road = step(0.5, COLOR.a + (noise(place * 5.0 + 3.0) - 0.5) * 0.7 + (hash(texel + 2.0) - 0.5) * 0.25);
+	vec3 base = mix(COLOR.rgb, road_color * 0.86, road);
 
 	float patches = floor((noise(place * 2.3) * 0.6 + noise(place * 6.0 + 9.0) * 0.4) * 6.0) / 6.0 - 0.42;
 	float grain = hash(texel) - 0.5;
@@ -48,10 +51,10 @@ void fragment() {
 	float rock = layers * 0.4 + grain * 0.14 * seen;
 	float light = mix(mix(meadow, rock, smoothstep(0.88, 0.7, normalize(slope).y)), worn, road);
 
-	vec3 srgb = COLOR.rgb * (1.0 + light);
+	vec3 srgb = base * (1.0 + light);
 	vec3 color = mix(pow((srgb + 0.055) / 1.055, vec3(2.4)), srgb / 12.92, lessThan(srgb, vec3(0.04045)));
 	ALBEDO = color;
-	EMISSION = color * COLOR.a * shine;
+	EMISSION = color * road * shine;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.2;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the houses, castles and trees of the packs slim and tall, by moving the points of their models. Needs numpy.
+"""Makes the houses, castles and tents of the packs slim and tall, by moving the points of their models. Needs numpy.
 
 The packs draw them short and wide. This narrows every model and lengthens it the more the higher a point lies, so that
 walls grow a little and roofs and spires a lot. The files are changed in place and marked, so running it again changes
@@ -36,7 +36,6 @@ SHAPES = [
     ("castle/tower-*.glb", 0.8, 1.45, 0.0),
     ("nature/tent_*.glb", 0.88, 1.3, 0.1),
     ("props/tent.gltf", 0.88, 1.3, 0.1),
-    ("nature/tree_*.glb", 0.84, 1.3, 0.1),
 ]
 DTYPES = {5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}

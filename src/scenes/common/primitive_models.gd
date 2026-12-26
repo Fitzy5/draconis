@@ -9,7 +9,6 @@ const NATURE := "res://art/models/nature/"
 const CASTLE := "res://art/models/castle/"
 
 const CHAMPION_SCALE := 1.15
-const PATCH_SHINE := 0.3 ## How much the ground of a place on the map shines by itself, like the road (ground.gdshader).
 ## Palette colors of the Nature Kit's materials in a place on the map, by a part of their name. The first that fits.
 const NATURE_COLORS: Dictionary[String, StringName] = {
 	"leafsFall": &"straw", "leaf": &"leaf_fields", "grass": &"grass_tuft", "Bark": &"bark", "wood": &"wood",
@@ -108,24 +107,26 @@ static func paint_nature(body: Node3D) -> void:
 			var material_name := part.mesh.surface_get_material(surface).resource_name
 			for pattern in NATURE_COLORS:
 				if material_name.contains(pattern):
-					part.set_surface_override_material(surface, matte(Palette.color(NATURE_COLORS[pattern])))
+					var color := Palette.color(NATURE_COLORS[pattern])
+					part.set_surface_override_material(surface, PlaceMaterials.nature(part.mesh.surface_get_material(surface), color, color, color))
 					break
 
 
 ## A flat oval of ground, `size` wide and deep, just above the map's own. It is as easy to see in the shadow as the road.
-static func ground_patch(color: Color, size: Vector2) -> MeshInstance3D:
+static func ground_patch(color_name: StringName, size: Vector2) -> MeshInstance3D:
 	var disc := CylinderMesh.new()
 	disc.top_radius = 0.47
 	disc.bottom_radius = 0.5
 	disc.height = 0.05
-	disc.radial_segments = 14
+	disc.radial_segments = 24
 	disc.rings = 0
-	var patch := _part(disc, color, Vector3.ZERO)
+	var material := YardMaterial.new()
+	material.color_name = color_name
+	material.radius = disc.top_radius
+	disc.material = material
+	var patch := MeshInstance3D.new()
 	patch.name = "Ground"
-	var material := disc.material as StandardMaterial3D
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = PATCH_SHINE
+	patch.mesh = disc
 	patch.scale = Vector3(size.x, 1.0, size.y)
 	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return patch
