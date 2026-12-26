@@ -80,20 +80,16 @@ func improve_card(card: CardData, rules: RulesConfig) -> CardData:
 	if card == null:
 		return null
 	var pct := count_in(card.tree) * rules.card_strength_per_skill
-	var turns := 0
 	var cost_cut := 0
 	for skill in learned:
 		if skill.changes_card(card):
 			pct += skill.card_amount_pct
-			turns += skill.card_extra_turns
 			cost_cut += skill.card_cost_cut
 	var improved := card.duplicate() as CardData
 	improved.amount = roundi(card.amount * (1.0 + pct / 100.0))
 	improved.per_sp = roundi(card.per_sp * (1.0 + pct / 100.0))
 	if card.amount < 0 and (card.is_percent or card.effect == Ids.EFFECT_DAMAGE_PCT):
 		improved.amount = maxi(improved.amount, mini(card.amount, -rules.max_hex_percent))
-	if card.duration_turns > 0:
-		improved.duration_turns += turns
 	improved.cost = maxi(card.cost - cost_cut, mini(card.cost, 1))
 	var notes := PackedStringArray()
 	if improved.amount != card.amount or improved.per_sp != card.per_sp:
@@ -103,8 +99,6 @@ func improve_card(card: CardData, rules: RulesConfig) -> CardData:
 		if improved.per_sp > 0:
 			number += " plus %d per Ability Power" % improved.per_sp
 		notes.append(number)
-	if improved.duration_turns != card.duration_turns:
-		notes.append("%d turns" % improved.duration_turns)
 	if notes.is_empty() and improved.cost == card.cost:
 		return card
 	if not notes.is_empty():

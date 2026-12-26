@@ -6,10 +6,9 @@
 script = ExtResource("1_ability")
 id = &"shield_chant"
 display_name = "Draconic Scales"
-description = "Raise its whole army's physical resistance by {amount} for 2 of their turns."
+description = "Gives its whole army a trait for this battle: +{amount} physical resistance."
 effect = &"modify_stat"
 target = &"all_allies"
 amount = 25
 stat = &"resist"
-duration_turns = 2
 uses_per_battle = 1

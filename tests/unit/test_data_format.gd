@@ -148,11 +148,11 @@ func test_card_validation_catches_each_problem():
 	var bad_modify := _valid_card(Ids.EFFECT_MODIFY_STAT, Ids.TARGET_ALLY)
 	bad_modify.stat = &"luck"
 	bad_modify.amount = 0
-	bad_modify.duration_turns = 0
+	bad_modify.duration_turns = -1
 	var text := _joined(bad_modify.validate())
 	assert_string_contains(text, "modify_stat needs stat")
 	assert_string_contains(text, "modify_stat needs a non-zero amount")
-	assert_string_contains(text, "modify_stat needs duration_turns")
+	assert_string_contains(text, "duration_turns must not be negative")
 
 	var bad_damage := _valid_card(Ids.EFFECT_DAMAGE, Ids.TARGET_ENEMY)
 	bad_damage.damage_type = &""

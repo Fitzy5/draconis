@@ -7,7 +7,7 @@ extends Resource
 ## An ability does one or more of these, for the whole game:
 ## - gives `card_copies` copies of the card `card_id` once, when it is learned;
 ## - raises the army's stats in battle (`troop_pct`, `troop_flat`);
-## - changes every card of one group the player plays (`card_group` with `card_amount_pct`, `card_extra_turns`,
+## - changes every card of one group the player plays (`card_group` with `card_amount_pct`,
 ##   `card_cost_cut`);
 ## - changes a rule of the battle (`perks`).
 
@@ -37,14 +37,12 @@ const PERK_FIRST_HIT := &"first_hit_pct" ## The first attack a unit takes in a b
 const PERK_TEMP_HP := &"temp_hp" ## Temporary HP when a card or ability raises a unit's initiative: this many...
 const PERK_TEMP_HP_PCT := &"temp_hp_pct" ## ...or this % of the stack's full HP, whichever is higher.
 const PERK_TEMP_HP_GAINS := &"temp_hp_gains" ## A unit holds the temporary HP of this many gains at most.
-const PERK_INI_DRAIN := &"ini_drain" ## The enemy nearest to a unit that gains initiative loses this much...
-const PERK_INI_DRAIN_TURNS := &"ini_drain_turns" ## ...for this many of its turns.
+const PERK_INI_DRAIN := &"ini_drain" ## The enemy nearest to a unit that gains initiative loses this much.
 const PERK_DEFEND_CLEANSES := &"defend_cleanses" ## Defending removes this many hexes from the unit.
 const PERK_VS_HEXED := &"vs_hexed_pct" ## % more physical damage to a hexed enemy.
 const PERK_ELEMENT_ECHO := &"element_echo_pct" ## % more damage for units with the element of the damage card just played.
 const PERK_CARD_VS_HEXED := &"card_vs_hexed_pct" ## Damage cards do this % more to a hexed enemy.
-const PERK_HEAL_RESIST := &"heal_resist" ## A healing card also gives this much physical resistance...
-const PERK_HEAL_RESIST_TURNS := &"heal_resist_turns" ## ...for this many turns.
+const PERK_HEAL_RESIST := &"heal_resist" ## A healing card also gives this much physical resistance.
 const PERK_BUFF_SPREADS := &"buff_spreads" ## Cards that strengthen one friend also reach this many right beside it.
 const PERK_HEX_SPREADS := &"hex_spreads" ## The same for cards that weaken one enemy.
 const PERK_HEXED_HEAL_CUT := &"hexed_heal_cut_pct" ## Hexed enemies are healed this % less.
@@ -52,8 +50,8 @@ const PERK_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the sta
 const PERKS: Array[StringName] = [
 	PERK_HP_PCT, PERK_EARLY_START, PERK_FIRST_ATTACK, PERK_EDGE, PERK_BLUNT_WEAKENS, PERK_BLUNT_TURNS, PERK_CONE_SHARE,
 	PERK_RESIST_IGNORED, PERK_ELEMENT, PERK_DEFEND_SHOTS, PERK_SIDE_BY_SIDE, PERK_STRIKE_BACK, PERK_FIRST_HIT, PERK_TEMP_HP,
-	PERK_TEMP_HP_PCT, PERK_TEMP_HP_GAINS, PERK_INI_DRAIN, PERK_INI_DRAIN_TURNS, PERK_DEFEND_CLEANSES, PERK_VS_HEXED,
-	PERK_ELEMENT_ECHO, PERK_CARD_VS_HEXED, PERK_HEAL_RESIST, PERK_HEAL_RESIST_TURNS, PERK_BUFF_SPREADS, PERK_HEX_SPREADS,
+	PERK_TEMP_HP_PCT, PERK_TEMP_HP_GAINS, PERK_INI_DRAIN, PERK_DEFEND_CLEANSES, PERK_VS_HEXED,
+	PERK_ELEMENT_ECHO, PERK_CARD_VS_HEXED, PERK_HEAL_RESIST, PERK_BUFF_SPREADS, PERK_HEX_SPREADS,
 	PERK_HEXED_HEAL_CUT, PERK_REGROWTH,
 ]
 
@@ -64,7 +62,7 @@ const NEEDS_BLUNT := &"blunt" ## A unit that deals blunt damage.
 const NEEDS_ELEMENT := &"element" ## A unit whose attack carries an element.
 const NEEDS: Array[StringName] = [NEEDS_MASS, NEEDS_CONCENTRATED, NEEDS_BLUNT, NEEDS_ELEMENT]
 
-const GROUP_BUFF := &"buff" ## Cards that change a stat of the player's own troops for some turns.
+const GROUP_BUFF := &"buff" ## Cards that change a stat of the player's own troops.
 const GROUP_BUFF_ATK := &"buff_atk" ## Those of them that change ATK.
 const GROUP_BUFF_DEF := &"buff_def" ## Those of them that change resistance.
 const GROUP_INITIATIVE := &"initiative" ## Those of them that raise initiative.
@@ -75,7 +73,6 @@ const GROUP_HEX := &"hex" ## Cards aimed at enemies that deal no damage.
 const CARD_GROUPS: Array[StringName] = [
 	GROUP_BUFF, GROUP_BUFF_ATK, GROUP_BUFF_DEF, GROUP_INITIATIVE, GROUP_HEAL, GROUP_WHOLE_ARMY, GROUP_DAMAGE, GROUP_HEX,
 ]
-const _TIMED_EFFECTS: Array[StringName] = [Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MODIFY_INITIATIVE, Ids.EFFECT_DAMAGE_PCT]
 
 @export var id: StringName ## Unique across data/skills and data/cards (a level-up offer mixes both). Saves refer to it.
 @export var display_name: String = "" ## Shown at the level-up. [PLACEHOLDER] names.
@@ -90,15 +87,14 @@ const _TIMED_EFFECTS: Array[StringName] = [Ids.EFFECT_MODIFY_STAT, Ids.EFFECT_MO
 @export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
 @export var troop_flat: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> points more for the same units.
 @export var card_group: StringName = &"" ## One of CARD_GROUPS, or empty.
-@export var card_amount_pct: int = 0 ## The group's amount (and its part per Ability Power) is this % higher. Not for hexes.
-@export var card_extra_turns: int = 0 ## The group's timed effects last this many turns longer.
+@export var card_amount_pct: int = 0 ## The group's amount (and its part per Ability Power) is this % higher.
 @export var card_cost_cut: int = 0 ## The group costs this much less mana, but never below 1.
 
 
 ## True when this ability changes the card.
 func changes_card(card: CardData) -> bool:
 	var for_own := card.target == Ids.TARGET_ALLY or card.target == Ids.TARGET_ALL_ALLIES
-	var is_buff := for_own and _TIMED_EFFECTS.has(card.effect)
+	var is_buff := for_own and card.is_trait()
 	match card_group:
 		GROUP_BUFF:
 			return is_buff
@@ -127,7 +123,7 @@ func is_combo() -> bool:
 ## True when it would change at least one number of this card as it is now.
 func improves_card(card: CardData) -> bool:
 	return changes_card(card) and ((card_amount_pct > 0 and card.amount != 0)
-		or (card_extra_turns > 0 and card.duration_turns > 0) or (card_cost_cut > 0 and card.cost > 1))
+		or (card_cost_cut > 0 and card.cost > 1))
 
 
 ## Problems with this definition (empty = valid), checked by DataCatalog when a file loads. What needs the other files
@@ -158,15 +154,13 @@ func validate() -> PackedStringArray:
 				problems.append("troop bonus: '%s' is not one of %s" % [stat, Ids.STACK_STATS])
 			if bonuses[stat] < 1:
 				problems.append("troop bonus: %s must be above 0 (got %d)" % [stat, bonuses[stat]])
-	var changes := [card_amount_pct, card_extra_turns, card_cost_cut]
+	var changes := [card_amount_pct, card_cost_cut]
 	if changes.min() < 0:
 		problems.append("card changes must not be negative (got %s)" % [changes])
 	if card_group != &"" and not CARD_GROUPS.has(card_group):
 		problems.append("card_group '%s' is not one of %s" % [card_group, CARD_GROUPS])
 	if (card_group == &"") != (changes.max() == 0):
 		problems.append("card_group and at least one card change go together")
-	if card_group == GROUP_HEX and card_amount_pct != 0:
-		problems.append("card_amount_pct is not for hexes: a percentage could pass -100")
 	if card_id == &"" and card_group == &"" and troop_pct.is_empty() and troop_flat.is_empty() and perks.is_empty():
 		problems.append("it does nothing")
 	return problems

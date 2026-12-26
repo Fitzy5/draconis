@@ -195,6 +195,9 @@ extends Resource
 ## Unit tier -> factor on the prices of UpgradePathData.level_prices. Tiers 1 to 5.
 @export var upgrade_tier_price_factors: Dictionary[int, float] = {}
 
+@export_group("Enemy AI")
+@export var ai_battle_turns: int = 0 ## Turns that BattleAI counts for a trait that lasts the whole battle.
+
 @export_group("Unit levels")
 @export var unit_battles_per_level: float = 0.0 ## Won battles for one level of a creature stack.
 @export var unit_max_level: int = 0
@@ -252,7 +255,7 @@ func validate() -> PackedStringArray:
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_turn", "ability_sp_cap", "champion_card_slots",
 			"commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
-			"unit_max_level", "trait_offer_size"]:
+			"unit_max_level", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	for field in ["starter_card_count",

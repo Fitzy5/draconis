@@ -5,7 +5,7 @@ extends RefCounted
 ## timeline and deck of a BattleState. Returns events and never writes event_log: BattleState logs them.
 ## Nothing here rolls dice, so previews are exact.
 ##
-## Effects (X = EffectData.amount, N = duration_turns, power = the commander's SP or a champion's MAG;
+## Effects (X = EffectData.amount, N = duration_turns (0 = the whole battle), power = the commander's SP or a champion's MAG;
 ## an ability goes through ability_for() first and then has power 0):
 ## - modify_stat: +X to `stat` for N of the target's own turns (StatusEffects turn rule). With is_percent, the stat
 ##   (base plus gear) is multiplied by 1 + X / 100 instead; a raise and a lowering multiply each other.
@@ -20,8 +20,8 @@ extends RefCounted
 ## - heal: X + per_sp * power HP, more for the player with passives (heal_amount); brings back creatures lost in this battle (StackState.heal).
 ## - draw: the commander's next hand has X more cards (it can play only one card a turn, so cards drawn into the
 ##   hand it has now would be wasted) [PLACEHOLDER].
-## The status kind is "<stat>_up" or "<stat>_down", so a second buff of the same stat replaces the
-## first (new values, also when they are weaker, and the longer duration) instead of adding up [PLACEHOLDER].
+## The status kind is "<stat>_up" or "<stat>_down", so a second raise of the same stat replaces the
+## first instead of adding up: the stronger one counts when the first lasts the whole battle.
 ## Targets: ally / enemy = one living stack; all_allies / all_enemies = every living stack of that side; none;
 ## area = every living stack whose footprint touches the area: the chosen tile and everything around it that makes it
 ## area_size tiles wide (3 = the 6 tiles around it), both sides alike. It may hang over the grid's edge, not its centre.
@@ -108,7 +108,7 @@ static func apply_card(battle: BattleState, definition: EffectData, power: int, 
 					"hp": stack.get_total_hp(), "revived": stack.count - before, "count": stack.count})
 				if definition is CardData and battle.get_perk(side, SkillData.PERK_HEAL_RESIST) > 0:
 					events.append_array(battle.add_status(stack, HEAL_RESIST_KIND, Ids.STAT_RESIST,
-						battle.get_perk(side, SkillData.PERK_HEAL_RESIST), battle.get_perk(side, SkillData.PERK_HEAL_RESIST_TURNS)))
+						battle.get_perk(side, SkillData.PERK_HEAL_RESIST), StatusEffects.WHOLE_BATTLE))
 		Ids.EFFECT_DRAW:
 			battle.deck.next_hand_bonus += definition.amount
 			events.append({"type": BattleState.EVENT_NEXT_HAND_RAISED, "count": definition.amount,
@@ -289,7 +289,9 @@ static func _apply_status(battle: BattleState, definition: EffectData, targets: 
 	var mult := status_mult(definition)
 	var moved: Array[int] = []
 	for stack: StackState in targets:
-		stack.statuses.apply(stack, kind, stat, add, mult, definition.duration_turns)
+		if stack.statuses.is_outdone(kind, add, mult):
+			continue
+		stack.statuses.apply(stack, kind, stat, add, mult, definition.get_turns())
 		events.append({"type": BattleState.EVENT_STATUS_ADDED, "unit_id": stack.unit_id, "kind": kind, "stat": stat,
 			"add": add, "mult": mult, "turns": stack.statuses.get_turns_left(kind)})
 		if battle.sync_initiative(stack):
@@ -318,7 +320,7 @@ static func _after_initiative_gain(battle: BattleState, stack: StackState) -> Ar
 		var enemy := _nearest_to(battle, stack, battle.get_stacks_on_side(_other_side(stack.side)))
 		if not enemy.is_empty():
 			events.append_array(battle.add_status(battle.stacks[enemy[0]], INI_DRAIN_KIND, Ids.STAT_INI, -drain,
-				stack.get_perk(SkillData.PERK_INI_DRAIN_TURNS)))
+				StatusEffects.WHOLE_BATTLE))
 	return events
 
 
@@ -378,12 +380,12 @@ static func _targets(battle: BattleState, definition: EffectData, side: StringNa
 
 
 ## Who else a card for one unit reaches (Draconic Grace for friends, Draconic Dusk for enemies): units of the target's side
-## right beside it, the lowest ids first, the commander last. Only for cards that change a stat for some turns.
+## right beside it, the lowest ids first, the commander last. Only for cards that give a trait.
 static func _spread_to(battle: BattleState, definition: EffectData, side: StringName, target: StackState) -> Array[StackState]:
 	var others: Array[StackState] = []
 	var spreads := battle.get_perk(side,
 		SkillData.PERK_BUFF_SPREADS if definition.target == Ids.TARGET_ALLY else SkillData.PERK_HEX_SPREADS)
-	if spreads == 0 or not definition is CardData or definition.duration_turns == 0:
+	if spreads == 0 or not definition is CardData or not definition.is_trait():
 		return others
 	others = battle.get_stacks_on_side(target.side).filter(func(other: StackState) -> bool:
 		return other != target and battle.get_distance(other, target) == 1)
