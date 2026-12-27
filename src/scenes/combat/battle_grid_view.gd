@@ -53,7 +53,8 @@ const DAMAGE_COLOR := Color(1.0, 0.97, 0.92) ## HP lost. Pale, so that red alway
 const LOST_COLOR := Color(1.0, 0.2, 0.15) ## Creatures lost: the skull, the number and the count they leave.
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const HP_COLOR := Color(0.75, 1.0, 0.7)
-const NAME_LIFT := 76.0 ## Label pixels the name sits above the HP line.
+const LINE_FONT_SIZE := 40 ## Name and HP over a unit.
+const NAME_LIFT := 44.0 ## Label pixels the name sits above the HP line.
 const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
 const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
@@ -103,7 +104,7 @@ const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 ## Model size by footprint size (1.0: a figure about as tall as its footprint is wide). Low enough that units side by side
 ## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
 const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
-const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 72, 2: 96} ## The count of a small unit would hide it at the size of the others.
+const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 48, 2: 56} ## The count of a small unit would hide it at the size of the others.
 const LABEL_RISE: Dictionary[int, float] = {1: 1.85, 2: 1.45} ## Name and HP sit this many capsule heights up, clear of heads.
 const HASTE_IDLE_RATE := 1.7
 const SLOW_IDLE_RATE := 0.45
@@ -1288,19 +1289,19 @@ func _add_unit_node(unit_id: int) -> void:
 
 	# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
 	# would squash until the two lines overlap.
-	var name_label := _label("NameLabel", stack.type.display_name, 72, Color.WHITE)
+	var name_label := _label("NameLabel", stack.type.display_name, LINE_FONT_SIZE, Color.WHITE)
 	name_label.position = Vector3(0.0, height * LABEL_RISE.get(size, 1.0) + 0.35, 0.0)
 	name_label.offset = Vector2(0.0, NAME_LIFT)
 	visual.add_child(name_label)
 
-	var hp := _label("HP", UnitSheet.hp_line(stack), 72, HP_COLOR)
+	var hp := _label("HP", UnitSheet.hp_line(stack), LINE_FONT_SIZE, HP_COLOR)
 	hp.position = name_label.position
 	visual.add_child(hp)
 
 	if stack.type.kind == Ids.UNIT_KIND_CREATURE:
 		# Front corner of the footprint on the side facing the other army, so it is not lost behind units.
-		var badge := _label("Badge", str(stack.count), BADGE_FONT_SIZE.get(size, 112), BADGE_COLOR)
-		badge.outline_size = 40
+		var badge := _label("Badge", str(stack.count), BADGE_FONT_SIZE.get(size, 64), BADGE_COLOR)
+		badge.outline_size = 24
 		badge.outline_modulate = color.darkened(0.65)
 		badge.render_priority = 2
 		badge.outline_render_priority = 1
@@ -1309,7 +1310,7 @@ func _add_unit_node(unit_id: int) -> void:
 		visual.add_child(badge)
 
 	if stack.type.is_ranged():
-		var shots := _label("Shots", shots_text(stack.shots_left), 56, SHOTS_COLOR)
+		var shots := _label("Shots", shots_text(stack.shots_left), 32, SHOTS_COLOR)
 		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
 		visual.add_child(shots)
 
