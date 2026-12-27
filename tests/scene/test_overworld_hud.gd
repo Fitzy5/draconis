@@ -8,9 +8,13 @@ const WINDOW := Vector2i(1280, 720)
 var _view: OverworldView
 var _hud: OverworldHud
 var _window_before: Vector2i
+var _runner_window: CanvasLayer ## GUT's own window. It lies over the right half of the HUD and would take the clicks.
 
 
 func before_each() -> void:
+	_runner_window = get_tree().root.get_node_or_null("GutRunner/GutLayer")
+	if _runner_window != null:
+		_runner_window.hide()
 	_window_before = get_tree().root.size
 	get_tree().root.size = WINDOW
 	PauseMenu.pause_tree = false
@@ -31,6 +35,8 @@ func after_each() -> void:
 	SceneRouter.host = null
 	GameManager.end_game()
 	get_tree().root.size = _window_before
+	if _runner_window != null:
+		_runner_window.show()
 
 
 func _settle() -> void:

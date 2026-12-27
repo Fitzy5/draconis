@@ -9,6 +9,7 @@ signal unit_pressed(unit: StackState, screen_position: Vector2) ## Left button d
 signal clear_pressed
 signal fight_pressed
 signal auto_pressed
+signal formation_picked(formation_id: StringName) ## ArmyTactics.BY_HAND for none.
 
 const CARD_SIZE := Vector2(190, 56)
 const PORTRAIT_SIZE := Vector2(32, 32)
@@ -16,8 +17,11 @@ const UNAVAILABLE_TINT := Color(1.0, 1.0, 1.0, 0.4)
 
 var deployment: Deployment
 var cards: Dictionary[StringName, PanelContainer] = {} ## Deploy id (the unit type, or an ally's faction) -> its card.
+var _formations: Array[StringName] = [] ## What the arrows go through.
+var _formation_index := 0
 
 @onready var summary_label: Label = %Summary
+@onready var formation_label: Label = %Formation
 @onready var message_label: Label = %Message
 @onready var card_grid: GridContainer = %Cards
 @onready var clear_button: Button = %Clear
@@ -30,6 +34,8 @@ func _ready() -> void:
 	clear_button.pressed.connect(clear_pressed.emit)
 	fight_button.pressed.connect(fight_pressed.emit)
 	auto_button.pressed.connect(auto_pressed.emit)
+	(%PreviousFormation as Button).pressed.connect(_step_formation.bind(-1))
+	(%NextFormation as Button).pressed.connect(_step_formation.bind(1))
 
 
 ## Builds the cards for a layout's army and opens the panel.
@@ -45,6 +51,18 @@ func show_army(new_deployment: Deployment) -> void:
 	message_label.text = "Drag units onto the blue tiles. Right-click one to take it back."
 	refresh()
 	open_panel()
+
+
+## Shows the chosen formation; the arrows beside it go through all there are.
+func show_formation(tactics: ArmyTactics, content: Content) -> void:
+	_formations = [ArmyTactics.BY_HAND]
+	_formations.append_array(tactics.get_choices(content))
+	_formation_index = _formations.find(tactics.chosen)
+	formation_label.text = ArmyTactics.get_formation_name(tactics.chosen, content)
+
+
+func _step_formation(step: int) -> void:
+	formation_picked.emit(_formations[posmod(_formation_index + step, _formations.size())])
 
 
 ## Updates the cards, the count and the Fight button to the layout.

@@ -6,6 +6,7 @@ extends CanvasLayer
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
 ## The Spells button (or C) opens and closes the ability cards screen (4f). Panels live in the PanelLayer, which handles Esc.
 ## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
+## The Tactics button (or F) does the same for the tactics panel with the formations.
 ## The Inventory button (or I, or G) does the same for the inventory screen.
 ## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
 ## camera shows the base while it is open; walking on closes it.
@@ -54,6 +55,8 @@ var _banner_tween: Tween
 @onready var cards_screen: CardsScreen = %CardsScreen
 @onready var army_button: Button = %ArmyButton
 @onready var army_screen: ArmyScreen = %ArmyScreen
+@onready var tactics_button: Button = %TacticsButton
+@onready var tactics_screen: TacticsScreen = %TacticsScreen
 @onready var base_button: Button = %BaseButton
 @onready var base_screen: BaseScreen = %BaseScreen
 @onready var sneak_button: Button = %SneakButton
@@ -76,6 +79,7 @@ func _ready() -> void:
 	base_screen.closed.connect(func() -> void: view.camera_rig.leave_place())
 	army_button.pressed.connect(toggle_army)
 	army_screen.army_changed.connect(_on_army_changed)
+	tactics_button.pressed.connect(toggle_tactics)
 	inventory_button.pressed.connect(toggle_inventory)
 	sneak_button.pressed.connect(toggle_sneaking)
 	inventory_screen.inventory_changed.connect(_on_inventory_changed)
@@ -109,6 +113,21 @@ func toggle_army() -> void:
 		army_screen.close()
 	else:
 		open_army()
+
+
+## Opens the tactics panel on the running game (nothing when there is no game or in a battle).
+func open_tactics() -> void:
+	if GameManager.game == null or GameManager.is_fighting():
+		show_message("No tactics: no game is running")
+		return
+	tactics_screen.open(GameManager.game, GameManager.get_content())
+
+
+func toggle_tactics() -> void:
+	if tactics_screen.visible:
+		tactics_screen.close()
+	else:
+		open_tactics()
 
 
 ## Opens the inventory screen on the running game (nothing when there is no game or in a battle).
@@ -437,6 +456,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			toggle_army()
 			get_viewport().set_input_as_handled()
+		KEY_F:
+			toggle_tactics()
+			get_viewport().set_input_as_handled()
 
 
 ## Connects to a view: refreshes when its state changes and shows the input's feedback lines.
@@ -471,6 +493,8 @@ func refresh() -> void:
 	_refresh_army_button()
 	if army_screen.visible:
 		army_screen.refresh()
+	if tactics_screen.visible:
+		tactics_screen.refresh()
 	if inventory_screen.visible:
 		inventory_screen.refresh()
 

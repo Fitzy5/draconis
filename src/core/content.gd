@@ -15,6 +15,7 @@ const DEFAULT_PASSIVES_DIR := "res://data/passives"
 const DEFAULT_UNIT_TRAITS_DIR := "res://data/unit_traits"
 const DEFAULT_SKILLS_DIR := "res://data/skills"
 const DEFAULT_BUILDINGS_DIR := "res://data/buildings"
+const DEFAULT_FORMATIONS_DIR := "res://data/formations"
 
 var rules: RulesConfig
 var cards := DataCatalog.new() ## CardData by id.
@@ -27,6 +28,7 @@ var story := DataCatalog.new() ## StoryBeatData by id (4d.3).
 var passives := DataCatalog.new() ## PassiveData by id (4d.6).
 var unit_traits := DataCatalog.new() ## UnitTraitData by id: what stacks pick at their level-ups.
 var skills := DataCatalog.new() ## SkillData by id: the hidden skill tree (4e).
+var formations := DataCatalog.new() ## FormationData by id: the ready-made formations.
 var errors := PackedStringArray() ## Everything that failed to load or validate.
 
 
@@ -36,7 +38,7 @@ var errors := PackedStringArray() ## Everything that failed to load or validate.
 static func load_from(rules_path: String, cards_dir: String, units_dir: String = "", gear_dir: String = "",
 		encounters_dir: String = "", story_dir: String = "", passives_dir: String = "",
 		skills_dir: String = "", classes_dir: String = "",
-		unit_traits_dir: String = "", buildings_dir: String = "") -> Content:
+		unit_traits_dir: String = "", buildings_dir: String = "", formations_dir: String = "") -> Content:
 	var content := Content.new()
 	var loaded: Resource = ResourceLoader.load(rules_path) if ResourceLoader.exists(rules_path) else null
 	if loaded is RulesConfig:
@@ -85,6 +87,9 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 		content.skills.load_dir(skills_dir, SkillData)
 		content.errors.append_array(content.skills.errors)
 		content.errors.append_array(content.check_skills())
+	if not formations_dir.is_empty():
+		content.formations.load_dir(formations_dir, FormationData)
+		content.errors.append_array(content.formations.errors)
 	return content
 
 
@@ -92,7 +97,7 @@ static func load_from(rules_path: String, cards_dir: String, units_dir: String =
 static func load_default() -> Content:
 	return load_from(DEFAULT_RULES_PATH, DEFAULT_CARDS_DIR, DEFAULT_UNITS_DIR, DEFAULT_GEAR_DIR,
 		DEFAULT_ENCOUNTERS_DIR, DEFAULT_STORY_DIR, DEFAULT_PASSIVES_DIR, DEFAULT_SKILLS_DIR,
-		DEFAULT_CLASSES_DIR, DEFAULT_UNIT_TRAITS_DIR, DEFAULT_BUILDINGS_DIR)
+		DEFAULT_CLASSES_DIR, DEFAULT_UNIT_TRAITS_DIR, DEFAULT_BUILDINGS_DIR, DEFAULT_FORMATIONS_DIR)
 
 
 ## Gives every enemy commander with classes the stats and powers of its ranks. Their files hold what they have without them.
@@ -169,6 +174,14 @@ func obtainable_cards() -> Array[CardData]:
 		if card.is_obtainable:
 			result.append(card)
 	return result
+
+
+## The ready-made formations in the order of the list.
+func get_formations() -> Array[FormationData]:
+	var sorted: Array[FormationData] = []
+	sorted.assign(formations.get_all())
+	sorted.sort_custom(func(a: FormationData, b: FormationData) -> bool: return a.order < b.order)
+	return sorted
 
 
 func is_card_obtainable(card_id: StringName) -> bool:
