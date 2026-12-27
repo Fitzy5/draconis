@@ -9,7 +9,8 @@ rating and its reasons; its armies and prices are out of date where this part sa
 A stack now does count x attack x buffs x what the resistance lets through: no damage range, no attack multiplier, no critical
 hits. Every unit kept the damage it did on average, in one number (Swordsman 3, Dragon 66), and `power_factor` was worked out again
 so that its strength stays the same. The Knight with the standard settings won 29 of 40 games (73%, seeds 1 to 40); it was 68% of 80
-before, the same within the error of these samples. No enemy army changed. The other four classes were not measured again.
+before, the same within the error of these samples. After that run one fight grew: the vault guards of the Old Crypt, from 39 to 42 of each kind,
+because rounding the attacks had made them weaker than the fight before them. The other four classes were not measured again.
 
 "+X% attack" used to be worth only about a quarter of X, and now counts in full, so the largest numbers went down: War Fury 100 to
 40, Cripple 75 to 40, Draconic War Song 80 to 35, Draconic Terror 50 to 35, Poisoned Blade 50 to 40, the enemy's Weaken 40 to 20,
