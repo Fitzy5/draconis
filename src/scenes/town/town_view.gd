@@ -26,6 +26,7 @@ const PLACES: Dictionary[StringName, Vector3] = {
 	Ids.BUILDING_EQUIPMENT_SHOP: Vector3(15.0, 0.0, 4.5),
 }
 const HERO_CIRCLE := 3.3 ## Metres from the fire.
+const LEO_ANGLE := -0.35 ## Leo stands on the near side of the same circle, to the right.
 const FIGURES_PER_STACK := 3 ## At most.
 const STACK_SPOTS: Array[Vector3] = [ ## Beside the road, in the order the stacks joined.
 	Vector3(-4.5, 0.0, 12.0), Vector3(4.5, 0.0, 12.0), Vector3(-8.5, 0.0, 12.0), Vector3(8.5, 0.0, 12.0),
@@ -196,18 +197,21 @@ func _place_people() -> void:
 		# Around the far side of the fire, so that they look at whoever comes in through the gate.
 		var angle := PI * (i + 0.5) / heroes.size()
 		var spot := FIRE + Vector3(cos(angle), 0.0, -sin(angle)) * HERO_CIRCLE
-		_add_person(heroes[i].type, heroes[i].type.display_name, spot, _yaw_to(spot, FIRE))
+		_add_person(heroes[i].type.id, heroes[i].type.display_name, spot, _yaw_to(spot, FIRE), heroes[i].type.size)
+	var leo_spot := FIRE + Vector3(cos(LEO_ANGLE), 0.0, -sin(LEO_ANGLE)) * HERO_CIRCLE
+	_add_person(&"leo", "Leo", leo_spot, _yaw_to(leo_spot, FIRE)) # he has no unit type: the story only
 	for i in mini(game.army.stacks.size(), STACK_SPOTS.size()):
 		var stack := game.army.stacks[i]
 		var out := signf(STACK_SPOTS[i].x)
 		for row in mini(stack.count, FIGURES_PER_STACK):
 			var spot := STACK_SPOTS[i] + Vector3(out * 0.9 * (row % 2), 0.0, 1.1 * (row - 1))
-			_add_person(stack.type, "%s × %d" % [stack.type.display_name, stack.count], spot, -out * PI / 2.0)
+			_add_person(stack.type.id, "%s × %d" % [stack.type.display_name, stack.count], spot, -out * PI / 2.0,
+				stack.type.size)
 
 
-func _add_person(type: UnitTypeData, line: String, at: Vector3, yaw: float) -> void:
+func _add_person(look_id: StringName, line: String, at: Vector3, yaw: float, size := 1) -> void:
 	var person := TownPerson.new()
-	person.setup(type, line)
+	person.setup(look_id, line, size)
 	person.position = at
 	person.rotation.y = yaw
 	_people.add_child(person, true)
