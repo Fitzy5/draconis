@@ -30,6 +30,7 @@ func _init() -> void:
 	bbcode_enabled = true
 	fit_content = true
 	scroll_active = false
+	clip_contents = false # lines are closer than the letters are high: the tail of a g and the line under a name hang out
 	autowrap_mode = TextServer.AUTOWRAP_OFF
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER

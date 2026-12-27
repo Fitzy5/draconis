@@ -3,7 +3,7 @@
 types, targets...). The theme's fonts fall back to it, so every Label, Button, tooltip and Label3D can use them.
 Needs fonttools and Pillow.
 
-A dot is as big as a dot of art/fonts/menu.ttf (2 px at 16 px). Row 7 stands on the line of the text, row 8 hangs under it.
+A dot is 2 px at font size 16. Row 7 stands on the line of the text, row 8 hangs under it.
 The letters are the ones of src/core/glyph.gd: this tool writes that file's constants too, so add an icon only here.
 Usage: python3 tools/make_icon_font.py [--sheet out.png]
 """
