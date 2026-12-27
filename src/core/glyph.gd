@@ -48,6 +48,7 @@ const RETALIATE := "\ue027"
 const WIN := "\ue028"
 const OK := "\ue029"
 const TURN := "\ue02a"
+const LOST := "\ue02b"
 ## What each one means, for tooltips.
 const MEANINGS: Dictionary[String, String] = {
 	HP: "Hit points",
@@ -93,6 +94,7 @@ const MEANINGS: Dictionary[String, String] = {
 	WIN: "Chance to win",
 	OK: "Take it",
 	TURN: "Ends the turn",
+	LOST: "Creatures lost",
 }
 const BY_NAME: Dictionary[String, String] = {
 	"HP": HP,
@@ -138,6 +140,7 @@ const BY_NAME: Dictionary[String, String] = {
 	"WIN": WIN,
 	"OK": OK,
 	"TURN": TURN,
+	"LOST": LOST,
 }
 # --- end ---
 

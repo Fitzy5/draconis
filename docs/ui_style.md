@@ -52,6 +52,9 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
   corner, attack with its damage type, hit points of one creature, Ability Power, "Resist" with the list under the mouse, then the
   names of its skills and traits. Where there is room only for a portrait, the card is its tooltip (`UnitFace.chip()`, `CardPanel`).
 - Every unit in battle has a `HealthBar` over it: the HP left of the whole stack.
+- Pointing at a target in battle shows at the cursor exactly what will happen: HP and creatures lost, and what comes back
+  (`BattleState.preview_attack()`, the attack fought on copies). A new rule of an attack is in it by itself.
+- New cards in hand come up big, then have a blinking gold frame until the mouse has been on the hand (`BattleHand`).
 - Words stay for stories.
 - The full text is always one hover away. Nothing may be only an icon without a tooltip.
 

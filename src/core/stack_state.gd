@@ -95,6 +95,28 @@ func copy_for_battle() -> StackState:
 	return copy
 
 
+## The stack exactly as it is now in the middle of a battle: losses, shots spent, statuses and modifiers included.
+## Changing the copy never changes this stack.
+func copy_in_battle() -> StackState:
+	var copy := copy_for_battle()
+	copy.start_count = start_count
+	copy.shots_left = shots_left
+	copy.has_retaliated = has_retaliated
+	copy.ability_uses = ability_uses.duplicate()
+	copy.has_split = has_split
+	copy.split_from = split_from
+	copy.whole_start_count = whole_start_count
+	copy.turns_taken = turns_taken
+	copy.born = born
+	copy.auras = auras.duplicate()
+	copy.temp_hp = temp_hp
+	copy.attacks_made = attacks_made
+	copy.hits_taken = hits_taken
+	copy.statuses = statuses.duplicate_effects()
+	copy._modifiers = _modifiers.duplicate(true)
+	return copy
+
+
 ## Splits this stack in two (trait split) and returns the new half, still without a unit id or a place. Both get
 ## round(share * count) creatures, at least 1, and the same share of start_count as the most healing can bring back.
 ## The wounded top creature stays here; the new half's is at full HP. Shots, ability uses, a retaliation already
@@ -105,23 +127,12 @@ func split_off(share: float) -> StackState:
 	count = maxi(1, roundi(share * count))
 	start_count = maxi(count, roundi(share * start_count))
 	has_split = true
-	var half := copy_for_battle()
+	temp_hp = roundi(share * temp_hp)
+	var half := copy_in_battle()
 	half.unit_id = -1
 	half.top_hp = type.hp
-	half.start_count = start_count
-	half.has_split = true
 	half.split_from = unit_id
-	half.shots_left = shots_left
-	half.ability_uses = ability_uses.duplicate()
-	half.has_retaliated = has_retaliated
-	half.turns_taken = turns_taken
-	half.auras = auras.duplicate()
-	temp_hp = roundi(share * temp_hp)
-	half.temp_hp = temp_hp
-	half.attacks_made = attacks_made
-	half.hits_taken = hits_taken
-	half.statuses = statuses.duplicate_effects()
-	half._modifiers = _modifiers.duplicate(true)
+	half.whole_start_count = 0
 	return half
 
 

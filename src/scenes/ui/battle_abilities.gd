@@ -110,6 +110,7 @@ func cancel() -> void:
 
 func _put_back() -> void:
 	selected = &""
+	view.hide_damage_preview()
 	view.battle_input.picking = false
 	view.battle_input.picking_tile = false
 	view.battle_input.refresh()
@@ -123,8 +124,7 @@ func _aim(unit_id: int, tile: Vector2i) -> void:
 	view.show_aim(filled, unit_id, tile)
 	if filled.effect == Ids.EFFECT_DAMAGE \
 			and BattleCards.check_ability(view.state, unit.unit_id, selected, unit_id, tile) == ActionResult.ERR_NONE:
-		view.show_damage_preview(filled.display_name,
-			BattleCards.damage_by_unit(view.state, filled, 0, unit.side, unit_id, tile))
+		view.show_damage_preview(BattleCards.damage_by_unit(view.state, filled, 0, unit.side, unit_id, tile))
 
 
 func _use(ability_id: StringName, target_id := BattleCards.NO_TARGET, tile := BattleCards.NO_TILE) -> void:

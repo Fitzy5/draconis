@@ -9,6 +9,8 @@ extends Control
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
 ## one unit or an area is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
+## New cards cannot be missed (camilo, 2026-12-27): they come up big over the hand under "New cards", then drop into it, and a gold
+## frame blinks around each until the mouse has been on the hand. A click skips the showing.
 ## It only calls BattleState's queries and play_card().
 
 const CARD_SIZE := Vector2(80, 70)
@@ -23,6 +25,12 @@ const LIFT := 8.0
 const GREYED_MODULATE := Color(0.55, 0.55, 0.55, 0.95)
 const DEAL_SECONDS := 0.22
 const DEAL_STAGGER := 0.07
+const REVEAL_SCALE := 2.0 ## New cards are shown this big at first, less when they would not fit the window.
+const REVEAL_LIFT := 150.0 ## Pixels over the hand.
+const REVEAL_HOLD := 0.8 ## Seconds they stay there once all have come.
+const REVEAL_DROP := 0.25
+const NEW_EDGE := 3 ## Width of the gold frame around a new card.
+const NEW_BLINK := 0.9 ## Seconds from bright to bright.
 
 var view: BattleView
 var bar: TimelineBar
@@ -33,9 +41,43 @@ var _hovered_unit := TimelineBar.NO_UNIT
 var _lifted := -1 ## Instance id of the card under the mouse.
 var _shown: Array = [] ## What the buttons show, to rebuild only when it changes.
 var _deal_tweens: Array[Tween] = []
+var _reveal: Tween ## The new cards, big over the hand, until they are in it.
+var _has_new := false ## Nobody has looked at the new cards yet.
+var _new_time := 0.0
+var _title := Label.new()
 var _draw_pile_size := 0 ## At the last deal: a bigger pile now means the discards were shuffled back.
 
 @onready var cards: Control = %Cards
+
+
+func _ready() -> void:
+	_title.name = "NewCards"
+	_title.text = "%s New cards" % Glyph.CARDS
+	_title.theme_type_variation = &"BattleTitle"
+	_title.add_theme_color_override("font_color", Palette.shared().menu_accent)
+	_title.add_theme_font_size_override("font_size", 40)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_title.hide()
+	add_child(_title)
+
+
+func _process(delta: float) -> void:
+	if not _has_new or not visible:
+		return
+	_new_time += delta
+	var bright := 0.5 + 0.5 * cos(TAU * _new_time / NEW_BLINK)
+	for card in cards.get_children():
+		(card.get_node("New") as CanvasItem).modulate.a = lerpf(0.25, 1.0, bright)
+
+
+## A click while the new cards are shown only puts them into the hand.
+func _input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and is_revealing():
+		_end_reveal()
+		get_viewport().set_input_as_handled()
 
 
 ## True for a card that can move turns on the timeline.
@@ -70,6 +112,8 @@ func refresh() -> void:
 			or not unplayable_reason(selected).is_empty()):
 		cancel()
 	if not visible:
+		_end_reveal()
+		_set_new(false)
 		return
 	var shown: Array = []
 	for instance_id in state.deck.hand:
@@ -97,7 +141,17 @@ func get_shown_ids() -> Array[int]:
 
 
 func is_dealing() -> bool:
-	return _deal_tweens.any(func(tween: Tween) -> bool: return tween.is_valid() and tween.is_running())
+	return is_revealing() or _deal_tweens.any(func(tween: Tween) -> bool: return tween.is_valid() and tween.is_running())
+
+
+## True while the new cards are big over the hand.
+func is_revealing() -> bool:
+	return _reveal != null and _reveal.is_valid()
+
+
+## True while the gold frames mark the cards as new.
+func has_new_cards() -> bool:
+	return _has_new
 
 
 ## Why the card cannot be picked at all now (empty = it can).
@@ -124,6 +178,8 @@ func unplayable_reason(instance_id: int) -> String:
 func hover_card(instance_id: int) -> void:
 	if instance_id != _lifted:
 		Audio.play(&"card_hover")
+	if not is_revealing():
+		_set_new(false)
 	_lifted = instance_id
 	_layout()
 	if view.is_busy() or selected != -1 or not unplayable_reason(instance_id).is_empty():
@@ -138,6 +194,7 @@ func leave_card() -> void:
 	_layout()
 	if selected == -1:
 		bar.clear_preview()
+		view.hide_damage_preview()
 
 
 ## A click on a card: plays it, or picks it up to aim it.
@@ -170,8 +227,8 @@ func hover_unit(unit_id: int) -> void:
 	if not card.needs_target_choice():
 		return
 	if view.state.check_card(selected, unit_id) == ActionResult.ERR_NONE:
-		_preview(selected, unit_id)
 		view.show_aim(card, unit_id)
+		_preview(selected, unit_id)
 	else:
 		bar.clear_preview()
 		view.show_aim(card)
@@ -212,6 +269,7 @@ func cancel() -> void:
 
 func _put_back() -> void:
 	selected = -1
+	view.hide_damage_preview()
 	view.battle_input.picking = false
 	view.battle_input.picking_tile = false
 	bar.clear_preview()
@@ -222,7 +280,7 @@ func _preview(instance_id: int, target_id: int, target_tile := BattleCards.NO_TI
 	var state := view.state
 	var card := state.deck.get_card(instance_id)
 	if card.effect == Ids.EFFECT_DAMAGE:
-		view.show_damage_preview(card.display_name, BattleCards.damage_by_unit(state, card,
+		view.show_damage_preview(BattleCards.damage_by_unit(state, card,
 			state.commander.get_spell_power(), Ids.SIDE_HERO, target_id, target_tile))
 	if not changes_turn_order(card):
 		return
@@ -246,6 +304,7 @@ func _play(instance_id: int, target_id: int, target_tile := BattleCards.NO_TILE)
 
 
 func _rebuild() -> void:
+	_end_reveal()
 	for tween in _deal_tweens:
 		tween.kill()
 	_deal_tweens.clear()
@@ -291,7 +350,43 @@ func _lifted_height(card: Button, width: float) -> float:
 	return height
 
 
+func _set_new(is_new: bool) -> void:
+	_has_new = is_new
+	_new_time = 0.0
+	for card in cards.get_children():
+		(card.get_node("New") as CanvasItem).visible = is_new
+
+
+## Shows the cards big over the hand, then lets them drop into it.
+func _start_reveal(arrive_seconds: float) -> void:
+	_end_reveal()
+	var width := minf(FAN_WIDTH, CARD_SIZE.x + (CARD_SIZE.x + CARD_GAP) * (cards.get_child_count() - 1))
+	var big := minf(REVEAL_SCALE, (get_viewport_rect().size.x - 2.0 * CARD_GAP) / width)
+	cards.pivot_offset = Vector2(size.x * 0.5, size.y)
+	cards.scale = Vector2(big, big)
+	cards.position.y = -REVEAL_LIFT
+	_title.modulate.a = 1.0
+	_title.position.y = size.y - REVEAL_LIFT - (CARD_SIZE.y + LIFT) * big - _title.get_combined_minimum_size().y
+	_title.show()
+	_reveal = create_tween()
+	_reveal.tween_interval(arrive_seconds + REVEAL_HOLD)
+	_reveal.tween_property(cards, "scale", Vector2.ONE, REVEAL_DROP).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_reveal.parallel().tween_property(cards, "position:y", 0.0, REVEAL_DROP).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	_reveal.parallel().tween_property(_title, "modulate:a", 0.0, REVEAL_DROP)
+	_reveal.tween_callback(_end_reveal)
+
+
+func _end_reveal() -> void:
+	if _reveal != null:
+		_reveal.kill()
+		_reveal = null
+	cards.scale = Vector2.ONE
+	cards.position.y = 0.0
+	_title.hide()
+
+
 func _deal() -> void:
+	_set_new(true)
 	if not view.animate:
 		return
 	deals += 1
@@ -309,6 +404,7 @@ func _deal() -> void:
 		tween.tween_callback(Audio.play.bind(&"card_draw")).set_delay(delay)
 		_deal_tweens.append(tween)
 		index += 1
+	_start_reveal(index * DEAL_STAGGER + DEAL_SECONDS)
 
 
 func _make_card(instance_id: int) -> Button:
@@ -354,10 +450,28 @@ func _make_card(instance_id: int) -> Button:
 	for label: Label in [rows.get_node("Name"), text]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(text)
+	button.add_child(_new_frame())
 	button.mouse_entered.connect(hover_card.bind(instance_id))
 	button.mouse_exited.connect(leave_card)
 	button.pressed.connect(press_card.bind(instance_id))
 	return button
+
+
+## The gold frame around a new card.
+func _new_frame() -> Panel:
+	var box := StyleBoxFlat.new()
+	box.anti_aliasing = false
+	box.draw_center = false
+	box.border_color = Palette.shared().menu_accent
+	box.set_border_width_all(NEW_EDGE)
+	box.set_expand_margin_all(NEW_EDGE)
+	var frame := Panel.new()
+	frame.name = "New"
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_theme_stylebox_override("panel", box)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.visible = _has_new
+	return frame
 
 
 func _label(node_name: String, text: String, variation := &"") -> Label:
