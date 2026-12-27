@@ -53,7 +53,7 @@ const MEANINGS: Dictionary[String, String] = {
 	HP: "Hit points",
 	ATK: "Attack",
 	RESIST: "Physical resistance",
-	INI: "Initiative: how often it acts",
+	INI: "Initiative: how often it acts. Twice as much, twice the turns",
 	SPEED: "Speed",
 	POWER: "Ability Power",
 	MANA: "Mana",

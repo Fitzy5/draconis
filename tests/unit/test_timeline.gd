@@ -561,3 +561,18 @@ func test_missing_rules_are_errors():
 	for i in 4:
 		assert_push_error("needs RulesConfig")
 	assert_eq(_snapshot(timeline), before)
+
+
+# --- The units of the game ---
+
+func test_fast_units_of_the_game_get_more_turns_than_slow_ones() -> void:
+	var units := Content.load_default().units
+	var timeline := Timeline.new()
+	var rng := Rng.new()
+	rng.set_seed(5)
+	var ids: Array[StringName] = [&"swordsman", &"skirmisher", &"rogue"]
+	for i in ids.size():
+		timeline.add_unit(i + 1, Ids.SIDE_HERO, (units.get_by_id(ids[i]) as UnitTypeData).ini, rng, _rules)
+	var turns := timeline.preview_turns(90, _rules)
+	assert_gt(turns.count(2), turns.count(1) * 2, "a Skirmisher acts more than twice as often as a Swordsman")
+	assert_gt(turns.count(3), turns.count(2), "and a Rogue more often still")

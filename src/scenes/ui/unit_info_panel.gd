@@ -2,7 +2,7 @@ class_name UnitInfoPanel
 extends PanelContainer
 ## One unit at a glance in battle (M20-T4): the one under the mouse (on the field or in the turn order bar), or
 ## else the one whose turn it is: its stat card (UnitCard), then what matters in its turn, in icons: initiative, speed, range,
-## shots, a dot for each action it has left, buffs and debuffs. The stat sheet (Alt + right click) has the full list. It only reads
+## shots, how many of the next turns are its own, a dot for each action it has left, buffs and debuffs. The stat sheet (Alt + right click) has the full list. It only reads
 ## BattleState.
 
 const MAX_EFFECTS := 6
@@ -12,6 +12,7 @@ var unit_id := -1 ## The unit shown.
 @onready var card: UnitCard = %Card
 @onready var turn_label: Label = %Turn
 @onready var pace_line: IconLine = %Pace
+@onready var turns_label: Label = %Turns
 @onready var effects_box: HFlowContainer = %Effects
 
 
@@ -32,6 +33,8 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 	turn_label.text = UnitSheet.actions_icons(state)
 	turn_label.tooltip_text = "%s: %s" % ["Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn", UnitSheet.actions_line(state)]
 	_show_pace(stack)
+	var turns := state.preview_turns(TimelineBar.TURNS).count(stack.unit_id)
+	turns_label.text = "%d of the next %d turns" % [turns, TimelineBar.TURNS]
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):
 		_add_line(Glyph.LATER, "Turn pushed back", Palette.shared().menu_bad)
