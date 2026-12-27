@@ -129,7 +129,7 @@ func test_mass_hits_the_others_in_the_cone_and_concentrated_hits_harder() -> voi
 	config.commander = CommanderState.create(_type(&"commander"), _rules)
 	config.commander_anchor = Vector2i(0, 11)
 	var placement := BattleState.Placement.new()
-	placement.source = _stack(&"swordsman", 20, 36.0)
+	placement.source = _stack(&"swordsman", 40, 36.0)
 	_master(placement.source, &"mass")
 	placement.anchor = Vector2i(1, 5)
 	config.placements.append(placement)

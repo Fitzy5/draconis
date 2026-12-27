@@ -20,6 +20,7 @@ const LATER := 1
 const SOONER_TEXT := "«"
 const LATER_TEXT := "»"
 const NOW_TEXT := "▲"
+const OTHERS_DIM := Color(1.0, 1.0, 1.0, 0.35) ## The other units' turns while one unit is highlighted.
 const FLASH_COLOR := Color(2.0, 1.8, 1.0)
 
 var animate := true ## Off: chips snap into place.
@@ -28,6 +29,7 @@ var state: BattleState
 var _chips: Dictionary[String, Control] = {} ## "unit id:nth turn of that unit" -> chip.
 var _order: Array[int] = [] ## Unit ids on screen, left to right.
 var _previewing := false
+var _highlighted := NO_UNIT
 var _slide: Tween
 
 @onready var strip: Control = %Strip
@@ -100,6 +102,18 @@ func drop_first_turn() -> void:
 		_chips["%d:%d" % [unit_id, nth - 1]] = _chips["%d:%d" % [unit_id, nth]]
 		_chips.erase("%d:%d" % [unit_id, nth])
 		nth += 1
+
+
+## Keeps every turn of this unit bright and dims the others, so its own turns can be counted. NO_UNIT: all bright.
+func highlight(unit_id: int) -> void:
+	_highlighted = unit_id
+	for chip: Control in _chips.values():
+		_dim(chip)
+
+
+func _dim(chip: Control) -> void:
+	var lit: bool = not _order.has(_highlighted) or chip.get_meta("unit_id") == _highlighted
+	(chip.get_node("Frame") as Control).modulate = Color.WHITE if lit else OTHERS_DIM
 
 
 ## A short highlight on every chip of these units (a card moved them).
@@ -195,6 +209,7 @@ func _show(order: Array[int], marks: Array[int]) -> void:
 			chip.position = goal
 		chip.set_meta("index", index)
 		_update_chip(chip, state.stacks[unit_id], index, marks[index] if index < marks.size() else SAME)
+		_dim(chip)
 	if not moves.is_empty():
 		_slide = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		for move: Array in moves:

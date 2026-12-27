@@ -192,6 +192,7 @@ func _show_unit() -> void:
 	if not is_busy():
 		grid_view.active_unit = state.active_unit_id
 	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
+	timeline_bar.highlight(hovered)
 	if is_busy() and hovered == BattleGridView.NO_UNIT:
 		return # the state already has the next unit active: keep the one that acts on the field
 	unit_panel.show_unit(state, hovered)
