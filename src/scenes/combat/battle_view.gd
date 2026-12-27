@@ -63,6 +63,7 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var hint_label: Label = $Hud/Hint
 @onready var timeline_bar: TimelineBar = $Hud/TimelineBar
 @onready var battle_hand: BattleHand = $Hud/BattleHand
+@onready var deck_pile: DeckPile = $Hud/DeckPile
 @onready var unit_panel: UnitInfoPanel = $Hud/Corner/UnitPanel
 @onready var mana_panel: ManaPanel = $Hud/Corner/ManaPanel
 @onready var turn_label: Label = unit_panel.turn_label
@@ -86,7 +87,7 @@ func _ready() -> void:
 	playback.finished.connect(_on_playback_finished)
 	timeline_bar.animate = animate
 	battle_input.view = self
-	battle_hand.setup(self, timeline_bar)
+	battle_hand.setup(self, timeline_bar, deck_pile)
 	abilities.setup(self)
 	battle_input.attack_aimed.connect(_show_attack)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
