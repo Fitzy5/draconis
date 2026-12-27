@@ -59,14 +59,11 @@ const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
-const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## Retaliation: the word and the number.
-const FLOAT_FONT_SIZE := 96
+const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## The damage of a retaliation.
+const FLOAT_FONT_SIZE := 72
 const SPELL_EFFECT_SCALE := 1.5
-const CREATURES_FONT_SIZE := 96
-const CREATURES_LIFT := 0.9 ## The count of creatures brought back floats this far above the HP number.
-const LOST_FONT_SIZE := 176
-const LOST_LIFT := 1.5 ## The same for creatures lost, whose number is bigger.
-const LOST_BADGE_SECONDS := 0.9 ## The count of a stack that lost creatures is big and red, and settles in this time.
+const CREATURES_LIFT := 0.7 ## The count of creatures brought back floats this far above the HP number.
+const LOST_BADGE_SECONDS := 0.9 ## The count of a stack that lost creatures turns red, and settles in this time.
 const SKULL: Array[String] = [
 	".#######.",
 	"#########",
@@ -76,8 +73,8 @@ const SKULL: Array[String] = [
 	".#######.",
 	".#.#.#.#.",
 ]
-const SKULL_PIXEL := 0.14
-const SKULL_GAP := 0.25 ## Between the skull and the number.
+const SKULL_PIXEL := 0.07
+const SKULL_GAP := 0.12 ## Between the skull and the number.
 const CAST_WINDUP := 0.35 ## Seconds of the cast animation before the spell leaves.
 const CAST_CLIP_SECONDS := 0.9 ## A longer cast clip is sped up.
 const CHAIN_GAP := 0.14 ## Seconds between two jumps of a chain.
@@ -88,9 +85,9 @@ const SPELL_SIZE_PER_TILE := 0.6 ## A spell on a big unit is drawn this much big
 const PROJECTILE_SCENE := preload("res://src/scenes/combat/effects/projectile.tscn")
 const CLIP_LUNGE := 0.6 ## Share of LUNGE for a unit whose attack is a clip; a move by code leans all the way.
 const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
-const FLOAT_START := 1.7 ## A floating number appears this far over the unit, clear of its HP line.
-const FLOAT_OUTLINE := 36
-const FLOAT_RISE := 1.5
+const FLOAT_START := 2.3 ## A floating number appears this far over the unit, clear of its HP line.
+const FLOAT_OUTLINE := 22
+const FLOAT_RISE := 1.0
 const FLOAT_HOLD := 0.4 ## Share of its time a floating number stays solid before it fades.
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
@@ -126,6 +123,7 @@ class Shown:
 	var is_down: bool
 
 
+var _float_tweens: Dictionary[int, Tween] = {} ## Unit id -> its last floating number, for the one that follows it.
 var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
 var place: StringName = &"" ## Where the battle is (GameState.get_battle_place). Set before build().
@@ -745,21 +743,23 @@ func play_heal(unit_id: int, seconds: float) -> Tween:
 	return _play_scale(unit_id, HEAL_SCALE, seconds)
 
 
-## A creature count lost (negative) or brought back, over the unit; its badge pops. Losses are big and red, with a
-## skull, and stay longer than the number of the damage. A hero or commander has no count to lose: its fall is enough.
+## A creature count lost (negative) or brought back, over the unit; its badge pops. Losses are red, with a skull,
+## and take the place of the number of the damage once it has faded. A hero or commander has no count to lose: its fall
+## is enough.
 func show_creatures(unit_id: int, change: int, are_new := false) -> void:
 	if change > 0:
-		show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change, HEAL_COLOR, CREATURES_FONT_SIZE,
-			CREATURES_LIFT)
+		show_floating_text(unit_id, ("+%d new" if are_new else "+%d back") % change, HEAL_COLOR, CREATURES_LIFT)
 		_pop_badge(unit_id)
 	elif state.stacks[unit_id].type.kind == Ids.UNIT_KIND_CREATURE:
-		var label := show_floating_text(unit_id, str(change), LOST_COLOR, LOST_FONT_SIZE, LOST_LIFT, timing.float_lost)
-		_add_skull(label, timing.float_lost)
-		_pop_badge(unit_id, LOST_COLOR, LOST_BADGE_SECONDS)
+		var number: Tween = _float_tweens.get(unit_id)
+		var delay := timing.float_text - number.get_total_elapsed_time() if number != null and number.is_valid() else 0.0
+		var label := show_floating_text(unit_id, str(change), LOST_COLOR, 0.0, timing.float_lost, delay)
+		_add_skull(label, timing.float_lost, delay)
+		_redden_badge(unit_id, delay)
 
 
 ## A skull left of a floating number. It is part of the number: it rises and fades with it.
-func _add_skull(label: Label3D, seconds: float) -> void:
+func _add_skull(label: Label3D, seconds: float, delay: float) -> void:
 	var theme := ThemeDB.get_project_theme()
 	var font := theme.default_font if theme != null and theme.default_font != null else ThemeDB.fallback_font
 	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
@@ -776,7 +776,7 @@ func _add_skull(label: Label3D, seconds: float) -> void:
 		node.layers = WorldFilter.TEXT_LAYER
 		label.add_child(node)
 		node.create_tween().tween_property(material, "albedo_color:a", 0.0, seconds * (1.0 - FLOAT_HOLD)) \
-			.set_delay(seconds * FLOAT_HOLD)
+			.set_delay(delay + seconds * FLOAT_HOLD)
 
 
 # --- Spells ---------------------------------------------------------------------------------
@@ -1029,15 +1029,21 @@ func _show_badge(unit_id: int, shown: bool) -> void:
 		badge.pixel_size = 0.01
 
 
-func _pop_badge(unit_id: int, color := BADGE_COLOR, seconds := 0.25) -> void:
+func _pop_badge(unit_id: int) -> void:
 	_show_badge(unit_id, true)
 	var badge := unit_nodes[unit_id].get_node_or_null("Visual/Badge") as Label3D
 	if badge != null:
 		badge.pixel_size = POP_PIXEL_SIZE
-		badge.modulate = color
-		var tween := badge.create_tween().set_parallel(true)
-		tween.tween_property(badge, "pixel_size", 0.01, seconds)
-		tween.tween_property(badge, "modulate", BADGE_COLOR, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		badge.create_tween().tween_property(badge, "pixel_size", 0.01, 0.25)
+
+
+## The count of a stack turns red after `delay` seconds, and settles.
+func _redden_badge(unit_id: int, delay: float) -> void:
+	_show_badge(unit_id, true)
+	var badge := unit_nodes[unit_id].get_node_or_null("Visual/Badge") as Label3D
+	if badge != null:
+		badge.create_tween().tween_property(badge, "modulate", BADGE_COLOR, LOST_BADGE_SECONDS).from(LOST_COLOR) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(delay)
 
 
 ## Changes the body's shape and back.
@@ -1107,20 +1113,25 @@ func clear_highlights() -> void:
 		child.free()
 
 
-## Shows a number rising and fading above a unit, then frees it.
-func show_floating_text(unit_id: int, text: String, color: Color, font_size := FLOAT_FONT_SIZE,
-		lift := 0.0, seconds := timing.float_text) -> Label3D:
+## Shows a number rising and fading above a unit, then frees it. It stays hidden for `delay` seconds first.
+func show_floating_text(unit_id: int, text: String, color: Color, lift := 0.0, seconds := timing.float_text,
+		delay := 0.0) -> Label3D:
 	var stack: StackState = state.stacks[unit_id]
-	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, font_size, color)
+	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, FLOAT_FONT_SIZE, color)
 	label.outline_size = FLOAT_OUTLINE
 	_effects_root.add_child(label)
 	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + FLOAT_START + lift
 	var start := unit_nodes[unit_id].position + Vector3(0.0, height, 0.0)
 	label.position = start
+	if delay > 0.0:
+		label.hide()
+		label.create_tween().tween_callback(label.show).set_delay(delay)
 	var tween := label.create_tween().set_parallel(true)
-	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), seconds)
+	if delay <= 0.0:
+		_float_tweens[unit_id] = tween
+	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), seconds).set_delay(delay)
 	for part: String in ["modulate:a", "outline_modulate:a"]:
-		tween.tween_property(label, part, 0.0, seconds * (1.0 - FLOAT_HOLD)).set_delay(seconds * FLOAT_HOLD)
+		tween.tween_property(label, part, 0.0, seconds * (1.0 - FLOAT_HOLD)).set_delay(delay + seconds * FLOAT_HOLD)
 	tween.chain().tween_callback(label.queue_free)
 	return label
 
