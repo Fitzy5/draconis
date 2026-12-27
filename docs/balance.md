@@ -10,7 +10,8 @@ Turns always belonged to each unit (`Timeline`), but most units had initiative 8
 Now it goes from 6 to 20: Skeleton and Cave Bear 6, Swordsman and Knight 7, Bowman 10, Goblin 11, Archer and Dragon 12, Griffin Marshal 14,
 Griffin 16, Skirmisher 18, Rogue 20. The Wolf kept its 12, because its hard bite was tuned on purpose. The attack of each moved the other way, so attack x initiative, and with it the
 strength rating, stays the same: fast units act more often and hit lighter. The Knight with the standard settings won
-19 of 20 games (seeds 1 to 20), against 18 of 20 before on the same seeds: no clear difference in so few games. The other classes were not measured.
+31 of 40 games (78%, seeds 1 to 40), against 35 of 40 (88%) on the same seeds just before: no clear difference in 40 games, and above the target
+of 40 to 70% either way. The 29 of 40 below was not repeated by the merged data, which gives 35. The other classes were not measured.
 
 ## Damage without dice (2026-12-27)
 
