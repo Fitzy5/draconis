@@ -40,14 +40,14 @@ panel_id = &"pause"
 
 [node name="ResumeButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Resume"
 icon = ExtResource("play")
 
 [node name="SaveButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Save"
 icon = ExtResource("save")
@@ -62,35 +62,35 @@ visible = false
 
 [node name="LoadButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Load"
 icon = ExtResource("load")
 
 [node name="SoundButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Sound"
 icon = ExtResource("sound")
 
 [node name="DisplayButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Display"
 icon = ExtResource("display")
 
 [node name="LookButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Look"
 icon = ExtResource("look")
 
 [node name="QuitButton" type="Button" parent="Root/ButtonsPanel/VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Quit to Main Menu"
 icon = ExtResource("home")

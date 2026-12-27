@@ -77,7 +77,7 @@ func test_dragging_three_stacks_in_and_fighting_starts_that_battle() -> void:
 	_drag(_card_point(&"bowman"), _screen(Vector2i(0, 3)))
 	_drag(_card_point(&"acolyte"), _screen(Vector2i(1, 9)))
 	assert_eq(_view.deployment.get_deployed_count(), 3)
-	assert_eq(_view.army_panel.summary_label.text, "Stacks 3 / 5    Heroes 0 / 1")
+	assert_eq(_view.army_panel.summary_line.plain, "%s 3/5  %s 0/1" % [Glyph.STACK, Glyph.HERO])
 	watch_signals(_view)
 	_view.army_panel.fight_button.pressed.emit()
 	assert_signal_emitted(_view, "battle_ready")

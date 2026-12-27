@@ -20,7 +20,7 @@ The style itself is in ROADMAP.md section 4i. Colors are in `data/visuals/palett
 | Icon | `art/ui/icons/<name>.png` | today |
 | Menu frames | `art/ui/frames.png` | today |
 | Slider handle, tick boxes | `art/ui/slider.png`, `check_on.png`, `check_off.png` | today, 16x16 |
-| Font | `art/fonts/menu.ttf`, `menu_bold.ttf` | today |
+| Font | `art/fonts/menu.ttf`, `menu_bold.ttf`; `icons.ttf` (icons in texts, made by `tools/make_icon_font.py`) | today |
 
 Unit ids are the file names in `data/units/`, card ids those in `data/cards/`.
 

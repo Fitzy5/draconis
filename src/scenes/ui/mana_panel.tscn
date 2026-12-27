@@ -1,23 +1,29 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/mana_panel.gd" id="1_panel"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
+[ext_resource type="Script" path="res://src/scenes/ui/stat_bar.gd" id="bar"]
 
 [node name="ManaPanel" type="PanelContainer"]
-custom_minimum_size = Vector2(224, 0)
+custom_minimum_size = Vector2(176, 0)
 theme = ExtResource("2_theme")
 script = ExtResource("1_panel")
 
-[node name="VBox" type="VBoxContainer" parent="."]
+[node name="Row" type="HBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 0
+mouse_filter = 2
+theme_override_constants/separation = 8
 
-[node name="Mana" type="Label" parent="VBox"]
+[node name="Mana" type="ProgressBar" parent="Row"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
+size_flags_horizontal = 3
+script = ExtResource("bar")
+glyph_name = "MANA"
+fill_color = &"magic_frost"
 
-[node name="Spell" type="Label" parent="VBox"]
+[node name="Spell" type="RichTextLabel" parent="Row"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"MutedLabel"
+script = ExtResource("line")

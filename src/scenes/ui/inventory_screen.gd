@@ -1,6 +1,7 @@
 class_name InventoryScreen
 extends FloatingPanel
-## The inventory screen: who (the commander, a hero or a creature stack, picked at the top), then three sections side by side.
+## The inventory screen: who (the commander, a hero or a creature stack, picked by portrait at the top), then three sections side by
+## side, in icons and numbers; the tooltips have the words.
 ## - Equipment: that unit's stats and what it wears, and under it the passives found, which count for the whole party
 ##   whoever is picked.
 ## - Inventory: the gear nobody wears that the one picked can use, with what wearing it would change.
@@ -15,42 +16,33 @@ signal inventory_changed
 const COMMANDER := &"" ## The owner id of the commander; a hero's or a stack's is its unit type id.
 const GEAR_KEY := "gear_item" ## Keys of the drag data of a gear item: the GearData, and whether it is worn.
 const WORN_KEY := "is_worn"
-const ICON_SIZE := Vector2(32, 32)
+const ICON_SIZE := Vector2(16, 16)
 const OWNER_PORTRAIT := 32
-## Least widths of wrapped text: without one, a label measured before its first layout wraps at every letter and
-## stretches the panel.
-const DETAIL_WIDTH := 180.0
-const TEXT_WIDTH := 300.0
 const ICON_PATH := "res://art/ui/icons/%s.png"
-const STAT_NAMES: Dictionary[StringName, String] = {
-	Ids.STAT_HP: "HP", Ids.STAT_ATK: "ATK", Ids.STAT_RESIST: "RES", Ids.STAT_INI: "INI", Ids.STAT_MOV: "Speed",
-	Ids.STAT_MAG: "Ability Power",
-}
 
 var game: GameState
 var content: Content
 var selected := COMMANDER ## Whose equipment and abilities are shown.
 var _found: GearData ## The item a fight just gave; null when opened by hand.
 
-@onready var found_label: Label = %Found
+@onready var found_label: IconLine = %Found
 @onready var owner_box: HFlowContainer = %Owners
-@onready var stats_label: Label = %Stats
+@onready var stats_line: IconLine = %Stats
+@onready var who_label: Label = %Who
 @onready var slot_box: VBoxContainer = %Slots
-@onready var equipment_note: Label = %EquipmentNote
-@onready var passives_heading: Label = %PassivesHeading
+@onready var passives_heading: Control = %PassivesHeading
 @onready var passive_box: VBoxContainer = %Passives
-@onready var bag_note: Label = %BagNote
+@onready var bag_note: IconLine = %BagNote
 @onready var bag_scroll: ScrollContainer = %BagScroll
 @onready var bag_box: VBoxContainer = %Bag
-@onready var spell_heading: Label = %SpellHeading
-@onready var spell_note: Label = %SpellNote
+@onready var spell_note: IconLine = %SpellNote
 @onready var spell_list: VBoxContainer = %SpellList
+@onready var spell_tiles: HFlowContainer = %SpellTiles
 
 
 func _ready() -> void:
 	super()
-	for label: Label in [stats_label, equipment_note, bag_note, spell_note]:
-		label.custom_minimum_size.x = TEXT_WIDTH
+	stats_line.wrap_at(0.0)
 	# The whole inventory column takes worn gear back.
 	for target: Control in [bag_scroll, bag_box]:
 		target.set_drag_forwarding(Callable(), _can_drop_in_bag, _drop_in_bag)
@@ -80,7 +72,8 @@ func refresh() -> void:
 		selected = COMMANDER # also when the unit shown has left the army
 	found_label.visible = _found != null
 	if _found != null:
-		found_label.text = "Found: %s (%s)" % [_found.display_name, UnitSheet.item_text(_found, content.rules)]
+		found_label.hint = describe_item(_found, game, content.rules)
+		found_label.show_text("Found: %s  %s" % [_found.display_name, UnitSheet.item_icons(_found, content.rules)])
 	_refresh_owners()
 	_refresh_equipment()
 	_refresh_passives()
@@ -108,7 +101,7 @@ static func describe_item(item: GearData, new_game_state: GameState, rules: Rule
 	return "%s: %s" % [UnitSheet.wearer_text(item, new_game_state.commander), UnitSheet.item_text(item, rules)]
 
 
-## What wearing an item as well would change for the unit shown, e.g. "ATK 5 → 6". Empty when no stat of its own changes.
+## What wearing an item as well would change for the unit shown, e.g. "+1" after the icon of ATK. Empty when no stat of its own changes.
 func describe_change(item: GearData) -> String:
 	var worn := game.get_worn(_wearer())
 	var parts: PackedStringArray = []
@@ -116,9 +109,8 @@ func describe_change(item: GearData) -> String:
 		var own := _own_value(stat)
 		var delta := GearState.total(worn + ([item] as Array[GearData]), stat, own) - GearState.total(worn, stat, own)
 		if delta != 0:
-			var now := _value(stat)
-			parts.append("%s %d → %d" % [STAT_NAMES[stat], now, now + delta])
-	return ", ".join(parts)
+			parts.append("%s%+d" % [Glyph.STATS[stat], delta])
+	return " ".join(parts)
 
 
 ## The type id of the unit shown.
@@ -190,8 +182,8 @@ func _refresh_owners() -> void:
 
 
 func _make_owner(owner_id: StringName, type: UnitTypeData) -> Button:
-	var button := _button(type.display_name, select.bind(owner_id))
-	button.name = "Owner_%s" % type.id
+	var button := _button("Owner_%s" % type.id, "", select.bind(owner_id))
+	button.tooltip_text = type.display_name
 	button.icon = Portraits.load_for(type.portrait)
 	button.add_theme_constant_override("icon_max_width", OWNER_PORTRAIT)
 	button.toggle_mode = true
@@ -203,57 +195,54 @@ func _refresh_equipment() -> void:
 	_clear(slot_box)
 	var hero := _hero()
 	var stack := _stack()
+	if hero != null:
+		who_label.text = "%s, %s" % [hero.type.display_name, _describe_class(hero.type)]
+	elif stack == null:
+		who_label.text = "%s, %s Lv %d" % [game.commander.type.display_name, game.commander.type.get_class_title(), game.commander.level]
+	else:
+		who_label.text = "%d× %s Lv %d/%d" % [stack.count, stack.type.display_name, stack.get_level(content.rules), content.rules.unit_max_level]
 	var stats: PackedStringArray = []
 	for stat in Ids.GEAR_STATS:
-		if stat == Ids.STAT_HP:
-			stats.append(("HP\u00a0%d / %d" % [hero.get_total_hp(), _value(stat)]) if hero != null else
-				"HP\u00a0%d%s" % [_value(stat), " each" if stack != null else ""])
-		elif stat != Ids.STAT_MAG or stack == null:
-			stats.append("%s\u00a0%d" % [STAT_NAMES[stat], _value(stat)])
-	stats_label.text = "  ".join(stats)
-	if hero != null:
-		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
-	elif stack == null:
-		stats_label.text = "%s, level %d\n%s" % [game.commander.type.get_class_title(), game.commander.level, stats_label.text]
-	else:
-		stats_label.text = "%d × %s, level %d of %d\n%s" % [stack.count, stack.type.display_name, stack.get_level(content.rules),
-			content.rules.unit_max_level, stats_label.text]
+		if stat != Ids.STAT_MAG or stack == null:
+			stats.append("%s%s%d" % [Glyph.STATS[stat], "%d/" % hero.get_total_hp() if stat == Ids.STAT_HP and hero != null else "",
+				_value(stat)])
+	stats_line.show_text(" ".join(stats))
 	var worn := game.get_worn(_wearer())
 	var places := game.get_gear_places(_wearer(), content.rules)
 	var shown := content.rules.army_gear_levels.size() if stack != null else places
 	for i in maxi(shown, worn.size()):
 		slot_box.add_child(_make_slot(i, worn[i] if i < worn.size() else null,
-			"" if i < places else "Opens at level %d" % content.rules.army_gear_levels[i]))
-	var banners: PackedStringArray = []
+			"" if i < places else "%s Lv %d" % [Glyph.LOCK, content.rules.army_gear_levels[i]]))
+	if selected == COMMANDER:
+		return
 	for item in game.get_worn(game.commander.type.id):
 		if item.is_for_army:
-			banners.append("%s (%s)" % [item.display_name, UnitSheet.item_text(item, content.rules)])
-	equipment_note.show()
-	equipment_note.text = "Nobody can wear the same item twice."
-	if selected != COMMANDER and not banners.is_empty():
-		equipment_note.text += " Counted here from the commander: %s." % ", ".join(banners)
+			slot_box.add_child(_make_row("Banner_%s" % item.id, item_icon(item.icon), item.display_name,
+				UnitSheet.item_icons(item, content.rules), "Worn by the commander, counts for the whole army", null))
 
 
-## "High Wizard, 420 of 3000 XP".
+## "High Wizard, 420/3000 XP".
 func _describe_class(type: UnitTypeData) -> String:
 	var ranks := game.commander.hero_ranks
 	var raised := BaseStats.raise(type, game.commander)
 	var text := raised.get_class_title()
 	if not type.hero_classes.is_empty() and ranks.get_rank(type) < HeroClassData.RANKS:
-		text += ", %d of %d XP" % [ranks.xp.get(type.id, 0), type.hero_classes[0].rank_xp[ranks.get_rank(type)]]
+		text += ", %d/%d XP" % [ranks.xp.get(type.id, 0), type.hero_classes[0].rank_xp[ranks.get_rank(type)]]
 	return text
 
 
-## One equipment slot of the unit shown. `closed` says when a slot that is not open yet does.
+## One equipment slot of the unit shown. `closed`: when a slot that is not open yet does open.
 func _make_slot(index: int, item: GearData, closed: String) -> PanelContainer:
 	var node_name := "Slot_%d" % (index + 1)
 	if item == null:
-		var empty := _make_row(node_name, null, "Slot %d" % (index + 1), "Empty" if closed.is_empty() else closed, null)
+		var empty := _make_row(node_name, null, "", closed if closed != "" else "—", "An empty slot" if closed.is_empty() else "Opens at that level", null)
 		if closed.is_empty():
 			_take_drops(empty, null)
 		return empty
-	var detail := UnitSheet.item_text(item, content.rules) if closed.is_empty() else "%s. Does nothing until then" % closed
-	var row := _make_row(node_name, item_icon(item.icon), item.display_name, detail, _button("Remove", unequip.bind(item)))
+	var row := _make_row(node_name, item_icon(item.icon), item.display_name,
+		UnitSheet.item_icons(item, content.rules) if closed.is_empty() else closed,
+		describe_item(item, game, content.rules) + ("" if closed.is_empty() else ". Does nothing until that level"),
+		_button("Remove", "×", unequip.bind(item)))
 	_take_drops(row, item)
 	return row
 
@@ -278,16 +267,14 @@ func _refresh_passives() -> void:
 	_clear(passive_box)
 	var found := game.commander.passives.found
 	var learned := game.commander.skills.learned
-	passives_heading.text = "Permanent bonuses: none yet" if found.is_empty() and learned.is_empty() else "Permanent bonuses"
+	passives_heading.visible = not found.is_empty() or not learned.is_empty()
 	for skill in learned:
-		var text := UnitSheet.skill_text(skill, game.commander, content.rules)
-		passive_box.add_child(_make_row("Skill_%s" % skill.id, TraitStar.STAR, skill.display_name, text, null,
-			TraitStar.color_of(rarity_of(skill))))
+		passive_box.add_child(_make_row("Skill_%s" % skill.id, TraitStar.STAR, skill.display_name, "",
+			UnitSheet.skill_text(skill, game.commander, content.rules), null, TraitStar.color_of(rarity_of(skill))))
 	for passive: PassiveData in found:
 		var times := found[passive]
-		passive_box.add_child(_make_row("Passive_%s" % passive.id, TraitStar.STAR,
-			passive.display_name if times == 1 else "%s ×%d" % [passive.display_name, times],
-			passive.description, null, TraitStar.color_of(passive.rarity)))
+		passive_box.add_child(_make_row("Passive_%s" % passive.id, TraitStar.STAR, passive.display_name,
+			"" if times == 1 else "×%d" % times, passive.description, null, TraitStar.color_of(passive.rarity)))
 
 
 func _refresh_bag() -> void:
@@ -301,13 +288,8 @@ func _refresh_bag() -> void:
 		if item.fits(type):
 			shown += count
 			bag_box.add_child(_make_item(item, count))
-	bag_note.text = "Nothing %s can wear yet." % type.display_name if shown == 0 else "%s." % _count_items(shown)
-	if total > shown:
-		bag_note.text += " %s for others." % _count_items(total - shown)
-
-
-static func _count_items(count: int) -> String:
-	return "1 item" if count == 1 else "%d items" % count
+	bag_note.hint = "%d that %s can wear, %d for others" % [shown, type.display_name, total - shown]
+	bag_note.show_text("%s %d/%d" % [Glyph.BAG, shown, total])
 
 
 ## An item in the bag.
@@ -318,68 +300,61 @@ func _make_item(item: GearData, count: int) -> PanelContainer:
 		button.disabled = true
 		button.tooltip_text = "Worn already"
 	var change := describe_change(item)
-	var text := UnitSheet.item_text(item, content.rules)
 	var row := _make_row("Item_%s" % item.id, item_icon(item.icon),
 		item.display_name if count == 1 else "%s ×%d" % [item.display_name, count],
-		text if change.is_empty() else "%s\n%s" % [text, change], button)
+		UnitSheet.item_icons(item, content.rules) if change.is_empty() else change,
+		describe_item(item, game, content.rules), button)
 	row.set_drag_forwarding(
 		func(_at: Vector2) -> Variant: return _drag_gear(row, item, false),
 		_can_drop_in_bag, _drop_in_bag)
 	return row
 
 
-## The commander: every ability card, and which of them there are more of. A hero: its own abilities and their price.
+## The commander: every ability card, and which of them there are more of. A hero: its own abilities and their price. A stack:
+## what it has learned at its level-ups.
 func _refresh_spells() -> void:
 	_clear(spell_list)
+	_clear(spell_tiles)
 	var hero := _hero()
-	spell_heading.text = "Ability cards" if selected == COMMANDER else "Abilities"
 	if _stack() != null:
-		var learned := UnitSheet.trait_lines(_stack(), content.rules)
-		spell_note.text = "Learned at its level-ups." if not learned.is_empty() else "It learns something at every level-up."
-		for line in learned:
-			var parts := line.split(": ", true, 1)
-			spell_list.add_child(_make_row("Ability", null, parts[0], parts[1], null))
+		spell_note.hint = "It learns something at every level-up."
+		spell_note.show_text("★ %d" % _stack().traits.size())
+		for line in UnitSheet.trait_lines(_stack(), content.rules):
+			spell_list.add_child(_make_row("Ability", null, line.get_slice(":", 0), "", line, null))
 		return
 	if hero != null:
-		spell_note.text = "They use the same mana as your cards."
-		for line in UnitSheet.hero_ability_lines(BaseStats.raise(hero.type, game.commander), content.rules):
-			var parts := line.split(": ", true, 1)
-			spell_list.add_child(_make_row("Ability", null, parts[0], parts[1], null))
+		var type := BaseStats.raise(hero.type, game.commander)
+		var words := UnitSheet.hero_ability_lines(type, content.rules)
+		spell_note.hint = "Its abilities use the same mana as your cards."
+		spell_note.show_text("★ %d" % type.abilities.size())
+		for index in words.size():
+			var is_shape := index >= type.abilities.size()
+			var brief := "" if is_shape else UnitSheet.ability_brief(type.abilities[index], type, content.rules)
+			spell_list.add_child(_make_row("Ability", null, words[index].get_slice(":", 0) if is_shape
+				else type.abilities[index].display_name, brief.get_slice("  ", 1) + "  " + brief.get_slice("  ", 2), words[index], null))
 		return
 	var cards := game.collection
 	var counts: Dictionary[StringName, int] = {}
 	for instance_id in cards.get_instance_ids():
 		var card_id := cards.get_card_id(instance_id)
 		counts[card_id] = counts.get(card_id, 0) + 1
-	spell_note.text = "%d with the commander" % cards.size()
+	spell_note.hint = ""
+	spell_note.show_text("%s %d" % [Glyph.CARDS, cards.size()])
 	var ids := counts.keys()
 	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	for card_id: StringName in ids:
-		var face := _make_face(CardFace.find_copy(cards, card_id))
-		face.name = "Spell_%s" % card_id
+		var card := _card_of(CardFace.find_copy(cards, card_id))
+		var tile := CardTile.create(card, card.display_name if card != null else String(card_id), game.commander.get_spell_power())
+		tile.name = "Spell_%s" % card_id
 		if counts[card_id] > 1:
-			face.add_count("%d×" % counts[card_id])
-		spell_list.add_child(face)
-
-
-## A card with its cost, name and rules text.
-func _make_face(instance_id: int) -> CardFace:
-	var card := _card_of(instance_id)
-	var face := CardFace.create(card, _card_name(instance_id))
-	face.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
-	if card != null:
-		face.add_text(card.description).custom_minimum_size.x = TEXT_WIDTH
-	return face
+			tile.add_count(str(counts[card_id]))
+		spell_tiles.add_child(tile)
 
 
 func _card_of(instance_id: int) -> CardData:
 	return game.commander.skills.improve_card(
 		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
 
-
-func _card_name(instance_id: int) -> String:
-	var card := _card_of(instance_id)
-	return card.display_name if card != null else String(game.collection.get_card_id(instance_id))
 
 
 # --- Dragging -------------------------------------------------------------------------------
@@ -388,7 +363,7 @@ func _card_name(instance_id: int) -> String:
 func _drag_gear(source: Control, item: GearData, is_worn: bool) -> Variant:
 	if item == null:
 		return null
-	var preview := _make_row("Preview", item_icon(item.icon), item.display_name, "", null)
+	var preview := _make_row("Preview", item_icon(item.icon), item.display_name, "", "", null)
 	preview.theme = theme
 	source.set_drag_preview(preview)
 	return {GEAR_KEY: item, WORN_KEY: is_worn}
@@ -410,16 +385,17 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 # --- Building blocks ------------------------------------------------------------------------
 
 
-## An icon (may be null), a name with a muted line under it (may be empty), and a button (may be null).
-func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: String,
+## One line: an icon (may be null), a name, what it does in icons (may be empty), and a button (may be null). `words` is the tooltip.
+func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: String, words: String,
 		button: Button, tint := Color.WHITE) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = node_name
 	panel.theme_type_variation = &"PanelRow"
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
+	panel.tooltip_text = (title_text + "\n" + UnitSheet.break_lines(words)).strip_edges()
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 5)
 	panel.add_child(row)
 	if icon != null:
 		var picture := TextureRect.new()
@@ -430,23 +406,16 @@ func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: S
 		picture.custom_minimum_size = ICON_SIZE
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.add_theme_constant_override("separation", 0)
-	row.add_child(lines)
 	var head := Label.new()
 	head.name = "Title"
 	head.text = title_text
-	lines.add_child(head)
+	head.clip_text = true # the whole of it is in the tooltip
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(head)
 	if detail != "":
-		var note := Label.new()
-		note.name = "Detail"
-		note.text = detail
-		note.theme_type_variation = &"MutedLabel"
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note.custom_minimum_size.x = DETAIL_WIDTH
-		lines.add_child(note)
+		var note := IconLine.create(detail, "Detail")
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE # the tooltip is that of the row
+		row.add_child(note)
 	if button != null:
 		row.add_child(button)
 	return panel
@@ -454,17 +423,17 @@ func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: S
 
 ## Equip, off with the reason while no slot is free.
 func _equip_button(on_pressed: Callable, has_free_slot: bool) -> Button:
-	var button := _button("Equip", on_pressed)
+	var button := _button("Equip", "+", on_pressed)
 	button.disabled = not has_free_slot
-	if not has_free_slot:
-		button.tooltip_text = "No free slot: remove something first"
+	button.tooltip_text = "Equip" if has_free_slot else "No free slot: remove something first"
 	return button
 
 
-func _button(text: String, on_pressed: Callable) -> Button:
+func _button(node_name: String, text: String, on_pressed: Callable) -> Button:
 	var button := Button.new()
-	button.name = text
+	button.name = node_name
 	button.text = text
+	button.custom_minimum_size = Vector2(22, 22)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(on_pressed)

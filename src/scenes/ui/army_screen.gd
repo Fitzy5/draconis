@@ -7,16 +7,14 @@ extends FloatingPanel
 ## A stack picked a trait: the army's power changed.
 signal army_changed
 
-const ABILITY_WIDTH := 340.0
-const NAME_WIDTH := 206.0
-const TRAIT_SIZE := Vector2(180, 96)
+const TRAIT_SIZE := Vector2(150, 0)
 
 var game: GameState
 var content: Content
 
-@onready var heading: Label = %Heading
-@onready var champion_rows: VBoxContainer = %Rows
-@onready var army_label: Label = %ArmyLabel
+@onready var heading: IconLine = %Heading
+@onready var champion_rows: GridContainer = %Rows
+@onready var army_label: IconLine = %ArmyLabel
 @onready var army_box: HFlowContainer = %Army
 @onready var trait_pick: Control = %TraitPick
 @onready var trait_title: Label = %TraitTitle
@@ -39,22 +37,20 @@ func open(new_game_state: GameState, new_content: Content) -> void:
 func refresh() -> void:
 	if game == null or content == null:
 		return
-	heading.text = _describe_heroes()
+	_show_heroes()
 	_clear(champion_rows)
 	for champion in game.army.champions:
-		champion_rows.add_child(_make_champion_row(champion))
+		champion_rows.add_child(_make_champion_card(champion))
 	_refresh_army()
 
 
-## "2 of 4 heroes can fight (1 in dungeons)": the hero places, never more than there are heroes.
-func _describe_heroes() -> String:
+## "2/4 1": the hero places, never more than there are heroes, and those in dungeons if they are fewer.
+func _show_heroes() -> void:
 	var heroes := game.army.champions.size()
 	var outside := mini(game.commander.get_hero_places(Ids.ARENA_OVERWORLD, content.rules), heroes)
 	var inside := mini(game.commander.get_hero_places(Ids.ARENA_DUNGEON, content.rules), heroes)
-	var text := "%d of %d %s can fight" % [outside, heroes, "hero" if heroes == 1 else "heroes"]
-	if inside != outside:
-		text += " (%d in dungeons)" % inside
-	return text + ". Their abilities use the same mana as your cards."
+	heading.hint = "Heroes that can fight at once"
+	heading.show_text("%s %d/%d%s" % [Glyph.HERO, outside, heroes, "" if inside == outside else "  %s%d" % [Glyph.DUNGEON, inside]])
 
 
 func _changed() -> void:
@@ -63,32 +59,37 @@ func _changed() -> void:
 	army_changed.emit()
 
 
-func _make_champion_row(champion: StackState) -> PanelContainer:
+## A hero: portrait, name, hit points and power, and one line of icons for each ability.
+func _make_champion_card(champion: StackState) -> PanelContainer:
 	var type := BaseStats.raise(champion.type, game.commander)
 	var panel := PanelContainer.new()
 	panel.name = "Champion_%s" % type.id
 	panel.theme_type_variation = &"PanelRow"
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	panel.add_child(row)
-	var face := UnitFace.create(type, "HP %d · MAG %d" % [champion.top_hp, type.mag], "Stats", NAME_WIDTH)
-	(face.find_child("Name", true, false) as Label).text = "%s, %s" % [type.display_name, type.get_class_title()]
-	row.add_child(face)
-	var abilities := _label("Abilities", "\n".join(UnitSheet.hero_ability_lines(type, content.rules)))
-	abilities.theme_type_variation = &"MutedLabel"
-	abilities.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	abilities.custom_minimum_size.x = ABILITY_WIDTH
-	abilities.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(abilities)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	var face := UnitFace.create(type, "%s%d/%d  %s%d" % [Glyph.HP, champion.top_hp, type.hp, Glyph.POWER, type.mag], "Stats")
+	face.tooltip_text = "%s, %s\n%s" % [type.display_name, type.get_class_title(), face.tooltip_text.get_slice("\n", 1)]
+	box.add_child(face)
+	var abilities := VBoxContainer.new()
+	abilities.name = "Abilities"
+	abilities.add_theme_constant_override("separation", 0)
+	box.add_child(abilities)
+	var words := UnitSheet.hero_ability_lines(type, content.rules)
+	for index in words.size():
+		var text := UnitSheet.ability_brief(type.abilities[index], type, content.rules) if index < type.abilities.size() \
+			else words[index].get_slice(":", 0) # its attack shape
+		abilities.add_child(IconLine.create(text, "Ability", UnitSheet.break_lines(words[index])))
 	return panel
 
 
 func _refresh_army() -> void:
 	_clear(army_box)
-	army_label.text = "Army (%d / %d stacks). Stealth %d on the map, %d in dungeons" % [
-		game.army.stacks.size(), content.rules.army_max_stacks,
-		roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
-		roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))]
+	army_label.hint = "Stacks, and the stealth of the army on the map and in dungeons"
+	army_label.show_text("%s %d/%d  %s%d  %s%s%d" % [Glyph.STACK, game.army.stacks.size(), content.rules.army_max_stacks,
+		Glyph.STEALTH, roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
+		Glyph.DUNGEON, Glyph.STEALTH, roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))])
 	for stack in game.army.stacks:
 		army_box.add_child(UnitFace.chip(stack, content.rules))
 	_refresh_trait_pick()
@@ -109,17 +110,18 @@ func _refresh_trait_pick() -> void:
 	if stack == null:
 		return
 	var level := stack.traits.size() + 2
-	trait_title.text = "%s, level %d: pick one" % [stack.type.display_name, level]
+	trait_title.text = "%s Lv %d: pick one" % [stack.type.display_name, level]
 	for unit_trait in stack.trait_offer:
 		trait_choices.add_child(_make_trait_button(stack, unit_trait))
 
 
-## The trait at the tier it would have, with its rarity and what it does in all.
+## The trait at the tier it would have, with what it does in all; the color of the star is its rarity.
 func _make_trait_button(stack: StackState, unit_trait: UnitTraitData) -> Button:
 	var tier := stack.traits.count(unit_trait) + 1
 	var button := Button.new()
 	button.name = "Trait_%s" % unit_trait.id
-	button.text = "%s\n%s\n%s" % [unit_trait.get_tier_name(tier), String(unit_trait.rarity).capitalize(), unit_trait.get_text(tier)]
+	button.text = "%s\n%s" % [unit_trait.get_tier_name(tier), unit_trait.get_text(tier)]
+	button.tooltip_text = String(unit_trait.rarity).capitalize()
 	TraitStar.put_on(button, unit_trait.rarity)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.focus_mode = Control.FOCUS_NONE
@@ -146,10 +148,3 @@ func _clear(container: Container) -> void:
 	for child in container.get_children():
 		container.remove_child(child)
 		child.queue_free()
-
-
-func _label(node_name: String, text: String) -> Label:
-	var label := Label.new()
-	label.name = node_name
-	label.text = text
-	return label

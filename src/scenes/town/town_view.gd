@@ -88,8 +88,7 @@ func refresh() -> void:
 	if _people == null or army != _people_shown:
 		_people_shown = army
 		_place_people()
-	summary_label.text = "Town level %d · Gold %d · %s" % [game.settlement.get_town_level(),
-		game.overworld.get_resource(Ids.RESOURCE_GOLD), BaseScreen.describe_income(game, content.rules)]
+	summary_label.text = BaseScreen.describe_town(game, content.rules)
 
 
 func use_looked_at() -> void:

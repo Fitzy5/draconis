@@ -7,7 +7,7 @@ extends Control
 ## A unit was dropped where it can stand. `key` is a unit type id, or ArmyTactics.COMMANDER.
 signal unit_dropped(key: StringName, anchor: Vector2i)
 
-const TILE := 40.0 ## Pixels: the width of one hex.
+const TILE := 36.0 ## Pixels: the width of one hex.
 const EDGE := 4.0
 const PORTRAIT := 32.0 ## Portraits are drawn at 32x32: show them at 32 or 64, never between.
 const UNIT_KEY := &"formation_unit" ## In the data of a drag: the key of the unit.

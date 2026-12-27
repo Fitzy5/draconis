@@ -787,7 +787,7 @@ func show_preview(preview: Dictionary) -> void:
 		var sign := _world_label(NoticeMarker.SIGNS[EnemyMarch.Mode.AT_HOME], notice_color)
 		_preview_root.add_child(sign)
 		sign.position = _stand_at(point) + Vector3(0.0, 0.7, 0.0)
-	var label := _world_label("Cost %s" % OverworldHud.format_stamina(preview["cost"]), color)
+	var label := _world_label(Glyph.STAMINA + "%s" % OverworldHud.format_stamina(preview["cost"]), color)
 	label.name = "CostLabel"
 	_preview_root.add_child(label)
 	label.position = _stand_at(end) + Vector3(0.0, 1.6, 0.0)

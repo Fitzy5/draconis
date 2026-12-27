@@ -95,17 +95,17 @@ func _show_preview(point: Vector2, state: OverworldState) -> void:
 	result["reachable"] = affordable.size() >= 2 and affordable[-1].is_equal_approx(path[-1])
 	preview = result
 	preview_changed.emit(preview)
-	var cost_text := OverworldHud.format_stamina(cost)
+	var cost_text := Glyph.STAMINA + OverworldHud.format_stamina(cost)
 	if result["reachable"]:
-		var battle := " Enemies are in the way: this starts a battle." if result["zone_object_id"] != -1 else ""
+		var battle := " A battle on the way!" if result["zone_object_id"] != -1 else ""
 		if battle == "" and not (result["notice_points"] as PackedVector2Array).is_empty():
-			battle = " Enemies can notice you from the \"?\" on."
-		message.emit("Cost %s. Click again to move.%s" % [cost_text, battle])
+			battle = " Noticed from the \"?\" on."
+		message.emit("%s  Click again to go.%s" % [cost_text, battle])
 	elif affordable.size() < 2:
 		Audio.play(&"out_of_stamina")
-		message.emit("Cost %s, no stamina left. End the day to recover." % cost_text)
+		message.emit("%s  No stamina left today" % cost_text)
 	else:
-		message.emit("Cost %s, not all of it is affordable today. Click again to go as far as the green line." % cost_text)
+		message.emit("%s  Too far for today: goes to the end of the green line" % cost_text)
 
 
 func _move(target: Vector2) -> void:

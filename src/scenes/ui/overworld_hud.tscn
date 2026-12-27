@@ -1,4 +1,4 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
@@ -10,7 +10,8 @@
 [ext_resource type="Script" path="res://src/scenes/ui/panel_layer.gd" id="3_layer"]
 [ext_resource type="Script" path="res://src/scenes/ui/star_row.gd" id="8_stars"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
-[ext_resource type="Texture2D" path="res://art/ui/icons/gold.png" id="icon_gold"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
+[ext_resource type="Script" path="res://src/scenes/ui/stat_bar.gd" id="bar"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/cards.png" id="icon_cards"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/home.png" id="icon_base"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/menu.png" id="icon_menu"]
@@ -32,7 +33,7 @@ theme = ExtResource("4_theme")
 [node name="Row" type="HBoxContainer" parent="CommanderPanel"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="CommanderPortrait" type="TextureRect" parent="CommanderPanel/Row"]
 unique_name_in_owner = true
@@ -46,31 +47,25 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 3
 
-[node name="CommanderLevelLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+[node name="CommanderHp" type="ProgressBar" parent="CommanderPanel/Row/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
-text = "Level 1"
+script = ExtResource("bar")
 
-[node name="CommanderHpLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+[node name="Stamina" type="ProgressBar" parent="CommanderPanel/Row/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "HP"
+script = ExtResource("bar")
+glyph_name = "STAMINA"
+fill_color = &"menu_good"
 
-[node name="StaminaLabel" type="Label" parent="CommanderPanel/Row/Lines"]
+[node name="CommanderStats" type="RichTextLabel" parent="CommanderPanel/Row/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Stamina"
-
-[node name="StealthLabel" type="Label" parent="CommanderPanel/Row/Lines"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 1
-tooltip_text = "How well the army hides on the map, 0 to 100. A small army of stealthy units hides best."
-theme_type_variation = &"MutedLabel"
-text = "Stealth"
+script = ExtResource("line")
+hint = "A small army of stealthy units hides best, from 0 to 100"
 
 [node name="Resources" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -85,23 +80,11 @@ grow_horizontal = 0
 grow_vertical = 1
 theme = ExtResource("4_theme")
 
-[node name="Row" type="HBoxContainer" parent="Resources"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="GoldIcon" type="TextureRect" parent="Resources/Row"]
-layout_mode = 2
-size_flags_vertical = 4
-mouse_filter = 2
-texture = ExtResource("icon_gold")
-stretch_mode = 3
-
-[node name="GoldLabel" type="Label" parent="Resources/Row"]
+[node name="GoldLabel" type="RichTextLabel" parent="Resources"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(72, 0)
 layout_mode = 2
-text = "Gold 0"
+mouse_filter = 2
+script = ExtResource("line")
 
 [node name="GoalPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -115,29 +98,18 @@ grow_horizontal = 2
 mouse_filter = 2
 theme = ExtResource("4_theme")
 
-[node name="GoalLines" type="VBoxContainer" parent="GoalPanel"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 2
-
-[node name="GoalLabel" type="Label" parent="GoalPanel/GoalLines"]
+[node name="GoalLabel" type="RichTextLabel" parent="GoalPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-horizontal_alignment = 1
-
-[node name="DeadlineLabel" type="Label" parent="GoalPanel/GoalLines"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-horizontal_alignment = 1
+script = ExtResource("line")
 
 [node name="RegionBanner" type="Label" parent="."]
 unique_name_in_owner = true
 visible = false
 anchors_preset = 10
 anchor_right = 1.0
-offset_top = 96.0
-offset_bottom = 150.0
+offset_top = 56.0
+offset_bottom = 110.0
 grow_horizontal = 2
 mouse_filter = 2
 theme = ExtResource("4_theme")
@@ -157,91 +129,86 @@ grow_horizontal = 1
 grow_vertical = 0
 theme = ExtResource("4_theme")
 mouse_filter = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 3
 
 [node name="CardsButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Your ability cards and your heroes' cards (C)"
-text = "Abilities"
+tooltip_text = "Abilities: your cards and those of your heroes (C)"
 icon = ExtResource("icon_cards")
+icon_alignment = 1
 
 [node name="ArmyButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Champions and their cards (T)"
-text = "Army"
+tooltip_text = "Army: heroes and soldiers (T)"
 icon = ExtResource("icon_army")
+icon_alignment = 1
 
 [node name="TacticsButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "The formation your army starts its battles in (F)"
-text = "Tactics"
+tooltip_text = "Tactics: the formation your army starts its battles in (F)"
 icon = ExtResource("icon_tactics")
+icon_alignment = 1
 
 [node name="InventoryButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Equipment, inventory and ability cards (I)"
-text = "Inventory"
+tooltip_text = "Inventory: equipment and cards (I)"
 icon = ExtResource("icon_bag")
+icon_alignment = 1
 
 [node name="BaseButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Recruit, and buy abilities and equipment (B)"
-text = "Base"
+tooltip_text = "Base: recruit, and buy abilities and equipment (B)"
 icon = ExtResource("icon_base")
+icon_alignment = 1
 
 [node name="SneakButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
-tooltip_text = "Enemies notice you less, walking costs more stamina (X)"
-text = "Sneak"
+tooltip_text = "Sneak: enemies notice you less, walking costs more (X)"
 icon = ExtResource("icon_sneak")
+icon_alignment = 1
 
 [node name="MenuButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(32, 28)
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Save, load or quit (Esc)"
-text = "Menu"
+tooltip_text = "Menu: save, load or quit (Esc)"
 icon = ExtResource("icon_menu")
+icon_alignment = 1
 
-[node name="HelpHint" type="PanelContainer" parent="Buttons"]
+[node name="HelpHint" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(40, 40)
+custom_minimum_size = Vector2(28, 28)
 layout_mode = 2
 tooltip_text = "Click: preview a path and its cost
 Click there again: move
 Right click or Esc: cancel
 WASD: pan · Q/E: rotate · Wheel: zoom"
-
-[node name="Mark" type="Label" parent="Buttons/HelpHint"]
-layout_mode = 2
-theme_type_variation = &"PanelTitle"
+focus_mode = 0
 text = "?"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="EndDayButton" type="Button" parent="."]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 anchors_preset = 3
 anchor_left = 1.0
 anchor_right = 1.0
@@ -255,7 +222,8 @@ grow_horizontal = 0
 grow_vertical = 0
 theme = ExtResource("4_theme")
 focus_mode = 0
-text = "Day 1: End Day"
+tooltip_text = "End the day: the party rests and gets its stamina back"
+text = "1"
 icon = ExtResource("icon_day")
 
 [node name="Message" type="PanelContainer" parent="."]
@@ -266,8 +234,8 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_top = -68.0
-offset_bottom = -68.0
+offset_top = -48.0
+offset_bottom = -48.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
@@ -294,23 +262,30 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PanelTitle"
 
-[node name="TooltipThreat" type="Label" parent="Tooltip/Lines"]
+[node name="TooltipThreat" type="RichTextLabel" parent="Tooltip/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
+script = ExtResource("line")
 
-[node name="TooltipLeader" type="Label" parent="Tooltip/Lines"]
+[node name="TooltipLeader" type="RichTextLabel" parent="Tooltip/Lines"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+mouse_filter = 2
+script = ExtResource("line")
 
-[node name="TooltipMarch" type="Label" parent="Tooltip/Lines"]
+[node name="TooltipMarch" type="RichTextLabel" parent="Tooltip/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
+script = ExtResource("line")
 
-[node name="TooltipGives" type="Label" parent="Tooltip/Lines"]
+[node name="TooltipGives" type="RichTextLabel" parent="Tooltip/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"MutedLabel"
+mouse_filter = 2
+script = ExtResource("line")
 
 [node name="TooltipStars" type="HBoxContainer" parent="Tooltip/Lines"]
 unique_name_in_owner = true

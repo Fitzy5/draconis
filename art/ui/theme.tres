@@ -1,7 +1,8 @@
-[gd_resource type="Theme" load_steps=30 format=3]
+[gd_resource type="Theme" load_steps=31 format=3]
 
 [ext_resource type="FontFile" path="res://art/fonts/menu.ttf" id="regular"]
 [ext_resource type="FontFile" path="res://art/fonts/menu_bold.ttf" id="bold"]
+[ext_resource type="FontFile" path="res://art/fonts/icons.ttf" id="icons"]
 [ext_resource type="Texture2D" path="res://art/ui/frames.png" id="frames"]
 [ext_resource type="Texture2D" path="res://art/ui/slider.png" id="slider"]
 [ext_resource type="Texture2D" path="res://art/ui/check_on.png" id="check_on"]
@@ -9,6 +10,7 @@
 
 [sub_resource type="FontVariation" id="text"]
 base_font = ExtResource("regular")
+fallbacks = Array[Font]([ExtResource("icons")])
 spacing_glyph = -1
 spacing_space = -1
 spacing_top = -1
@@ -16,6 +18,7 @@ spacing_bottom = -1
 
 [sub_resource type="FontVariation" id="heading"]
 base_font = ExtResource("bold")
+fallbacks = Array[Font]([ExtResource("icons")])
 spacing_glyph = -1
 spacing_space = -1
 spacing_top = -1
@@ -23,16 +26,17 @@ spacing_bottom = -1
 
 [sub_resource type="FontVariation" id="title"]
 base_font = ExtResource("bold")
+fallbacks = Array[Font]([ExtResource("icons")])
 spacing_glyph = -2
 spacing_space = -2
 spacing_top = -2
 spacing_bottom = -2
 
 [sub_resource type="StyleBoxTexture" id="panel"]
-content_margin_left = 12.0
-content_margin_top = 10.0
-content_margin_right = 12.0
-content_margin_bottom = 10.0
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -41,10 +45,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(0, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="row"]
-content_margin_left = 8.0
-content_margin_top = 4.0
-content_margin_right = 8.0
-content_margin_bottom = 4.0
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -53,10 +57,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(48, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="card"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 8.0
-content_margin_bottom = 4.0
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -65,10 +69,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(96, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="normal"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -77,10 +81,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(144, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="hover"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -89,10 +93,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(192, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="pressed"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -101,10 +105,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(240, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="disabled"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -113,10 +117,10 @@ texture_margin_bottom = 16.0
 region_rect = Rect2(288, 0, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="focus"]
-content_margin_left = 10.0
-content_margin_top = 4.0
-content_margin_right = 10.0
-content_margin_bottom = 4.0
+content_margin_left = 7.0
+content_margin_top = 3.0
+content_margin_right = 7.0
+content_margin_bottom = 3.0
 texture = ExtResource("frames")
 texture_margin_left = 16.0
 texture_margin_top = 16.0
@@ -232,6 +236,7 @@ BattleTitle/colors/font_outline_color = Color(0.03137, 0.03137, 0.04706, 1)
 BattleTitle/constants/outline_size = 16
 BattleTitle/font_sizes/font_size = 56
 BattleTitle/fonts/font = SubResource("title")
+Button/constants/h_separation = 4
 Button/colors/font_color = Color(0.9255, 0.9098, 0.8627, 1)
 Button/colors/font_disabled_color = Color(0.4078, 0.4, 0.4471, 1)
 Button/colors/font_focus_color = Color(0.9255, 0.9098, 0.8627, 1)
@@ -292,8 +297,7 @@ PanelRow/base_type = &"PanelContainer"
 PanelRow/styles/panel = SubResource("row")
 PanelTitle/base_type = &"Label"
 PanelTitle/colors/font_color = Color(0.8314, 0.6902, 0.3608, 1)
-PanelTitle/font_sizes/font_size = 24
-PanelTitle/fonts/font = SubResource("title")
+PanelTitle/fonts/font = SubResource("heading")
 ProgressBar/colors/font_color = Color(0.9255, 0.9098, 0.8627, 1)
 ProgressBar/styles/background = SubResource("bar_back")
 ProgressBar/styles/fill = SubResource("bar_fill")
@@ -303,6 +307,8 @@ RegionTitle/colors/font_outline_color = Color(0.03137, 0.03137, 0.04706, 1)
 RegionTitle/constants/outline_size = 12
 RegionTitle/font_sizes/font_size = 40
 RegionTitle/fonts/font = SubResource("title")
+RichTextLabel/colors/default_color = Color(0.9255, 0.9098, 0.8627, 1)
+RichTextLabel/constants/line_separation = 0
 SectionTitle/base_type = &"Label"
 SectionTitle/colors/font_color = Color(0.8314, 0.6902, 0.3608, 1)
 SectionTitle/fonts/font = SubResource("heading")
@@ -310,8 +316,7 @@ TooltipLabel/colors/font_color = Color(0.9255, 0.9098, 0.8627, 1)
 TooltipPanel/styles/panel = SubResource("tooltip")
 TurnArrow/base_type = &"Label"
 TurnArrow/colors/font_color = Color(0.8314, 0.6902, 0.3608, 1)
-TurnArrow/font_sizes/font_size = 24
-TurnArrow/fonts/font = SubResource("title")
+TurnArrow/fonts/font = SubResource("heading")
 TurnBadge/base_type = &"Label"
 TurnBadge/colors/font_color = Color(0.9255, 0.9098, 0.8627, 1)
 TurnBadge/colors/font_outline_color = Color(0.03137, 0.03137, 0.04706, 1)

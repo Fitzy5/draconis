@@ -34,13 +34,13 @@ func refresh() -> void:
 	var abilities: Array[AbilityData] = []
 	var usable: Array[StringName] = []
 	var reasons := {}
+	var prices := {}
 	var shown: Array = [_unit_id, selected]
 	if unit != null:
 		for ability: AbilityData in unit.type.abilities:
 			var filled := _filled(unit, ability)
 			var uses := unit.get_uses_left(ability.id)
-			var price := "%d mana" % ability.mana_cost if state.pays_mana(unit) else "%d left" % uses
-			filled.display_name = "%s  (%s)" % [ability.display_name, price]
+			prices[ability.id] = "%s%d" % [Glyph.MANA, ability.mana_cost] if state.pays_mana(unit) else "×%d" % uses
 			if ability.is_class_power:
 				filled.description = ability.description.format({"amount": _shown_amount(unit, filled)})
 			elif ability.amount != 0:
@@ -56,7 +56,7 @@ func refresh() -> void:
 	if shown == _shown:
 		return
 	_shown = shown
-	show_abilities(unit.type.display_name if unit != null else "", abilities, usable, reasons, selected)
+	show_abilities(abilities, usable, reasons, selected, prices)
 
 
 func press(ability_id: StringName) -> void:
@@ -77,8 +77,8 @@ func press(ability_id: StringName) -> void:
 	view.battle_input.picking = ability.needs_target_choice()
 	view.battle_input.picking_tile = ability.needs_tile_choice()
 	view.show_aim(_filled(unit, ability))
-	view.hint_label.text = "%s: %s. Right-click cancels." % [ability.display_name,
-		"point at a unit, click to use it" if ability.needs_target_choice() else "click the centre of the area"]
+	view.hint_label.text = "%s: %s" % [ability.display_name,
+		"pick a unit" if ability.needs_target_choice() else "pick the centre of the area"]
 	refresh()
 
 
