@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Autoload "PauseMenu" (M7-T2; floating panels since M20-T2): Esc during a game (overworld, dungeon or battle) pauses the game and shows
+## Autoload "PauseMenu" (M7-T2; floating panels since M20-T2): Esc during a game (overworld, dungeon, town or battle) pauses the game and shows
 ## Resume / Save / Load / Sound / Display / Look / Quit to Main Menu. Save and Load open the slot list (save_load_menu.tscn),
 ## Sound the volume panel (sound_panel.tscn), Display fullscreen and resolution (display_panel.tscn), Look the sliders of the filter over the 3D view (look_panel.tscn).
 ## Saving is disabled during battles ([PLACEHOLDER] rule): the Save button is greyed out with a note.
@@ -51,13 +51,13 @@ func is_open() -> bool:
 	return root.visible
 
 
-## True when there is a game scene to pause: a running game and an overworld, dungeon or battle on screen.
+## True when there is a game scene to pause: a running game and an overworld, dungeon, town or battle on screen.
 ## False while a level-up choice, a reward or a story moment is up: it comes first.
 func can_open() -> bool:
 	if GameManager.game == null or _is_overlay_open():
 		return false
 	var scene := _game_scene()
-	return scene is OverworldView or scene is DungeonView \
+	return scene is OverworldView or SceneRouter.is_first_person(scene) \
 		or scene is DeploymentView or scene is BattleView
 
 
@@ -100,7 +100,7 @@ func close() -> void:
 	Audio.set_music_ducked(&"pause", false)
 	if pause_tree:
 		get_tree().paused = _is_overlay_open() # a loaded save may have a choice waiting
-	if SceneRouter.capture_mouse and _game_scene() is DungeonView and not _is_overlay_open():
+	if SceneRouter.capture_mouse and SceneRouter.is_first_person(_game_scene()) and not _is_overlay_open():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED # back to mouse look
 	closed.emit()
 
