@@ -64,7 +64,7 @@ func test_changed_stats_show_the_base_value() -> void:
 	stack.statuses.apply(stack, &"atk_up", Ids.STAT_ATK, 4, 1.0, 3)
 	stack.statuses.apply(stack, &"def_down", Ids.STAT_RESIST, -1, 1.0, 1)
 	var attack := _value(stack, "Attack")
-	assert_eq([attack.value, attack.base, attack.change], ["7", "3", 1])
+	assert_eq([attack.value, attack.base, attack.change], ["7.4", "3.4", 1])
 	assert_eq(_value(stack, "Resists").value, "slash 54, piercing 14")
 
 

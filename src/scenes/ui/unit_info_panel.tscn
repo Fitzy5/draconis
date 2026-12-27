@@ -37,6 +37,13 @@ layout_mode = 2
 mouse_filter = 1
 theme_type_variation = &"AccentLabel"
 
+[node name="Turns" type="Label" parent="VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+tooltip_text = "Every unit has its own turns: twice the initiative, twice the turns"
+theme_type_variation = &"MutedLabel"
+
 [node name="Effects" type="HFlowContainer" parent="VBox"]
 unique_name_in_owner = true
 layout_mode = 2

@@ -4,6 +4,15 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Initiative spread out (2026-12-27)
+
+Turns always belonged to each unit (`Timeline`), but most units had initiative 8 to 10, so they took turns one after the other.
+Now it goes from 6 to 20: Skeleton and Cave Bear 6, Swordsman and Knight 7, Bowman 10, Goblin 11, Archer and Dragon 12, Griffin Marshal 14,
+Griffin 16, Skirmisher 18, Rogue 20. The Wolf kept its 12, because its hard bite was tuned on purpose. The attack of each moved the other way, so attack x initiative, and with it the
+strength rating, stays the same: fast units act more often and hit lighter. The Knight with the standard settings won
+31 of 40 games (78%, seeds 1 to 40), against 35 of 40 (88%) on the same seeds just before: no clear difference in 40 games, and above the target
+of 40 to 70% either way. The 29 of 40 below was not repeated by the merged data, which gives 35. The other classes were not measured.
+
 ## Damage without dice (2026-12-27)
 
 A stack now does count x attack x buffs x what the resistance lets through: no damage range, no attack multiplier, no critical

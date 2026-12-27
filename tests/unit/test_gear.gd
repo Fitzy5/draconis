@@ -129,7 +129,7 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 				expected = item.get_bonus(stat)
 			assert_eq(added, expected if raised else 0, "%s on %s, %s" % [banner_id, stack.type.id, stack.side])
 			assert_eq(battle.timeline.get_ini(stack.unit_id), stack.get_stat(Ids.STAT_INI))
-	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 3.0, "the definitions are untouched")
+	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 3.4, "the definitions are untouched")
 
 
 func test_worn_gear_and_its_hp_survive_save_and_load():
