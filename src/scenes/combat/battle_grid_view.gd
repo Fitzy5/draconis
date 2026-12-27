@@ -434,7 +434,7 @@ func _show_statuses(unit_id: int) -> void:
 
 
 static func shots_text(shots_left: int) -> String:
-	return "%d shots" % shots_left if shots_left > 0 else "no shots"
+	return "%s%d" % [Glyph.SHOTS, shots_left]
 
 
 func _show_names() -> void:

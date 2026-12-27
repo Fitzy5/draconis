@@ -289,10 +289,10 @@ func _win_battle() -> int:
 func _win_with_auto() -> int:
 	var view := await _deploy()
 	view.army_panel.auto_button.pressed.emit()
-	assert_string_starts_with(view.auto_panel.headline_label.text, "Chance to win: ")
+	assert_string_starts_with(view.auto_panel.headline.plain, Glyph.WIN + " ")
 	watch_signals(GameManager)
 	view.auto_panel.ok_button.pressed.emit()
-	if view.auto_panel.headline_label.text != AutoPanel.WIN_TEXT:
+	if view.auto_panel.headline.plain != AutoPanel.WIN_TEXT:
 		fail_test("auto combat was lost on an unlucky roll with seed %d: pick another SEED" % SEED)
 		return -1
 	view.auto_panel.ok_button.pressed.emit()

@@ -1,115 +1,119 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/base_screen.gd" id="2_recruit"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 
 [node name="BaseScreen" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(600, 530)
+custom_minimum_size = Vector2(476, 400)
 script = ExtResource("2_recruit")
 title = "Base"
 panel_id = &"base"
 on_left = true
 
-[node name="Summary" type="Label" parent="VBox/Body" index="0"]
+[node name="Summary" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
+script = ExtResource("line")
 
-[node name="WalkButton" type="Button" parent="VBox/Body" index="1"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(0, 36)
+[node name="Tabs" type="HBoxContainer" parent="VBox/Body" index="1"]
 layout_mode = 2
-focus_mode = 0
-text = "Walk around the town"
-
-[node name="Tabs" type="HBoxContainer" parent="VBox/Body" index="2"]
-layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="BuildingsTab" type="Button" parent="VBox/Body/Tabs" index="0"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Town"
+tooltip_text = "Town: build and improve"
+text = ""
 
 [node name="RecruitTab" type="Button" parent="VBox/Body/Tabs" index="1"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Recruit"
+tooltip_text = "Recruit: soldiers for your army"
+text = ""
 
 [node name="ArcaneTowerTab" type="Button" parent="VBox/Body/Tabs" index="2"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Arcane Tower"
+tooltip_text = "Arcane Tower"
+text = ""
 
 [node name="BarracksTab" type="Button" parent="VBox/Body/Tabs" index="3"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Barracks"
+tooltip_text = "Barracks"
+text = ""
 
 [node name="TempleTab" type="Button" parent="VBox/Body/Tabs" index="4"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Temple"
+tooltip_text = "Temple"
+text = ""
 
 [node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="5"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-text = "Shop"
+tooltip_text = "Shop"
+text = ""
 
-[node name="CardsPage" type="VBoxContainer" parent="VBox/Body" index="3"]
+[node name="WalkButton" type="Button" parent="VBox/Body/Tabs" index="6"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Walk around the town"
+text = " →"
+
+[node name="CardsPage" type="VBoxContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="CardsNote" type="Label" parent="VBox/Body/CardsPage" index="0"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(500, 0)
-layout_mode = 2
-autowrap_mode = 3
-
-[node name="Scroll" type="ScrollContainer" parent="VBox/Body/CardsPage" index="1"]
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/CardsPage" index="0"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="CardRows" type="VBoxContainer" parent="VBox/Body/CardsPage/Scroll" index="0"]
+[node name="CardTiles" type="HFlowContainer" parent="VBox/Body/CardsPage/Scroll" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
-[node name="RecruitPage" type="VBoxContainer" parent="VBox/Body" index="4"]
+[node name="RecruitPage" type="VBoxContainer" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="Scroll" type="ScrollContainer" parent="VBox/Body/RecruitPage" index="0"]
 layout_mode = 2
@@ -120,21 +124,20 @@ horizontal_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 
-[node name="ArmyLabel" type="Label" parent="VBox/Body/RecruitPage" index="1"]
+[node name="ArmyLabel" type="RichTextLabel" parent="VBox/Body/RecruitPage" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"SectionTitle"
-text = "Your army"
+script = ExtResource("line")
 
 [node name="Army" type="HFlowContainer" parent="VBox/Body/RecruitPage" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
 
-[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="5"]
+[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="4"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -143,20 +146,19 @@ size_flags_vertical = 3
 [node name="BuildingRows" type="VBoxContainer" parent="VBox/Body/BuildingsPage" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 
-[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="6"]
+[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="5"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
-[node name="ShopNote" type="Label" parent="VBox/Body/ShopPage" index="0"]
+[node name="ShopNote" type="RichTextLabel" parent="VBox/Body/ShopPage" index="0"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(500, 0)
 layout_mode = 2
-autowrap_mode = 3
+script = ExtResource("line")
 
 [node name="Scroll" type="ScrollContainer" parent="VBox/Body/ShopPage" index="1"]
 layout_mode = 2
@@ -167,9 +169,9 @@ horizontal_scroll_mode = 0
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 
-[node name="Message" type="Label" parent="VBox/Body" index="7"]
+[node name="Message" type="Label" parent="VBox/Body" index="6"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"

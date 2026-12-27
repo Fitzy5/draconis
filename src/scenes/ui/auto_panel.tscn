@@ -1,33 +1,35 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/auto_panel.gd" id="2_auto"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 
 [node name="AutoPanel" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(420, 0)
+custom_minimum_size = Vector2(230, 0)
 script = ExtResource("2_auto")
 title = "Auto combat"
 panel_id = &"auto_combat"
 modal = true
 
-[node name="Headline" type="Label" parent="VBox/Body" index="0"]
+[node name="Headline" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"SectionTitle"
-horizontal_alignment = 1
+script = ExtResource("line")
+size_flags_horizontal = 4
 
 [node name="Note" type="Label" parent="VBox/Body" index="1"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(406, 0)
+custom_minimum_size = Vector2(216, 0)
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="Losses" type="VBoxContainer" parent="VBox/Body" index="2"]
+[node name="Losses" type="HFlowContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="3"]
 layout_mode = 2
@@ -39,12 +41,13 @@ unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-text = "× Cancel"
+tooltip_text = "Cancel"
+text = "×"
 
 [node name="Ok" type="Button" parent="VBox/Body/Buttons" index="1"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 0)
+custom_minimum_size = Vector2(60, 0)
 layout_mode = 2
 focus_mode = 0
 mouse_default_cursor_shape = 2
-text = "» Resolve"
+text = "»"

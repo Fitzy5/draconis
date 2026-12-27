@@ -31,9 +31,9 @@ func _value(stack: StackState, label: String) -> UnitSheet.Row:
 func test_hp_line_is_the_top_creature() -> void:
 	var stack := _find(&"swordsman")
 	var hp := stack.type.hp
-	assert_eq(UnitSheet.hp_line(stack), "%d/%d HP" % [hp, hp])
+	assert_eq(UnitSheet.hp_line(stack), Glyph.HP + "%d/%d" % [hp, hp])
 	stack.take_damage(hp + 3)
-	assert_eq(UnitSheet.hp_line(stack), "%d/%d HP" % [hp - 3, hp])
+	assert_eq(UnitSheet.hp_line(stack), Glyph.HP + "%d/%d" % [hp - 3, hp])
 	assert_eq(_value(stack, "Creatures").value, "23 of 24")
 	assert_eq(_value(stack, "Total HP").value, "%d/%d" % [23 * hp - 3, 24 * hp])
 

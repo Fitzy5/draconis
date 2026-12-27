@@ -120,7 +120,7 @@ func test_forced_victory_returns_to_the_same_spot_without_the_group() -> void:
 	var result := battle.get_result()
 	var gold := GameState.victory_gold(result, GameManager.get_content().rules)
 	await wait_until(func() -> bool: return view.auto_panel.visible, 3.0, "result screen opens")
-	assert_eq(view.auto_panel.headline_label.text, AutoPanel.WIN_TEXT)
+	assert_eq(view.auto_panel.headline.plain, AutoPanel.WIN_TEXT)
 	assert_string_contains(view.auto_panel.note_label.text, "XP +")
 	var loots: Array[GameState.Loot] = []
 	GameManager.battle_finished.connect(func(_battle: BattleState, loot: GameState.Loot) -> void: loots.append(loot),
@@ -157,7 +157,7 @@ func test_auto_on_the_deployment_screen_settles_the_battle_in_the_game() -> void
 	deployment.resolve_auto()
 	assert_true(GameManager.is_fighting(), "until the result is read")
 	assert_false(GameManager.can_save())
-	var won := deployment.auto_panel.headline_label.text == AutoPanel.WIN_TEXT
+	var won := deployment.auto_panel.headline.plain == AutoPanel.WIN_TEXT
 	deployment.auto_panel.ok_button.pressed.emit()
 	PickLevelUp.pick_all()
 	await wait_until(func() -> bool: return not SceneRouter.current is DeploymentView, 3.0, "leaves")

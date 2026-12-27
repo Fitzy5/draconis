@@ -3,7 +3,7 @@ extends RefCounted
 ## What the battle shows about one unit: the HP line over it and its stat sheet (stats and active buffs
 ## and debuffs). It only reads the BattleState; the scenes draw what it returns.
 
-const HP_SHORT := "%d/%d HP"
+const HP_SHORT := Glyph.HP + "%d/%d"
 const STAR := "★ " ## In front of a trait, in texts. Pictures of it, with the color of its rarity: TraitStar.
 const TOOLTIP_WIDTH := 44 ## Characters in one line of a tooltip.
 ## What a piece of equipment adds to one stat (Ids.GEAR_STATS): a percentage of the wearer's own, or points.
@@ -15,6 +15,12 @@ const PERK_TEXTS: Dictionary[StringName, String] = {
 	SkillData.PERK_VS_HEXED: "+%d%% damage to hexed enemies",
 	SkillData.PERK_MANA_PER_KILL: "%d mana for each stack defeated on its turn",
 }
+const PERK_ICONS: Dictionary[StringName, String] = {
+	SkillData.PERK_VS_HEXED: Glyph.DAMAGE + "+%d%% on hexed",
+	SkillData.PERK_MANA_PER_KILL: Glyph.MANA + "+%d a kill",
+}
+const WEARER_ICONS: Dictionary[StringName, String] = {
+	Ids.UNIT_KIND_CHAMPION: Glyph.HERO, Ids.UNIT_KIND_CREATURE: Glyph.STACK} ## The commander goes by name.
 const WEARER_NAMES: Dictionary[StringName, String] = {
 	Ids.UNIT_KIND_CHAMPION: "heroes", Ids.UNIT_KIND_CREATURE: "soldiers"} ## The commander goes by name.
 ## What the attack shape of a hero does.
@@ -29,7 +35,7 @@ class EffectLine:
 	extends RefCounted
 	var text: String ## "ATK +4", "Resistance -15", "Damage -20%", "Defend: Resistance +15".
 	var duration: String ## How long it still lasts, in the unit's own turns.
-	var brief: String ## The same in few words, for the unit panel.
+	var icons: String ## The same without words, for the unit panel: Glyph icons and numbers.
 	var is_buff: bool
 	var is_trait: bool ## Given for the battle by a card or an ability.
 
@@ -82,6 +88,15 @@ static func actions_line(battle: BattleState) -> String:
 	return "Free attack left" if left == 0 else count + " + free attack"
 
 
+## The same without words: a dot for each action, then a sword for the free attack.
+static func actions_icons(battle: BattleState) -> String:
+	var stack := battle.get_active_stack()
+	if stack == null:
+		return ""
+	var free_attack := not stack.type.is_ranged() and not battle.active_uses.has(CombatAction.ATTACK)
+	return "●".repeat(battle.get_actions_left()) + (Glyph.ATK if free_attack else "")
+
+
 ## Why the active unit cannot do this kind of thing any more this turn, in words (empty = it can).
 static func use_reason(battle: BattleState, kind: StringName) -> String:
 	match battle.check_use_left(kind):
@@ -98,6 +113,11 @@ static func special_line(type: UnitTypeData) -> String:
 	for line in passive_lines(type):
 		lines.append(STAR + line)
 	return "\n".join(lines)
+
+
+## "★ Shield Line, ★ Pack Hunter": only the names.
+static func special_names(type: UnitTypeData) -> String:
+	return ", ".join(type.get_specials().map(func(passive: Resource) -> String: return STAR + passive.display_name))
 
 
 ## "8", "any", or "8 (far 16)" with the trait far_shot.
@@ -145,6 +165,12 @@ static func hero_ability_lines(type: UnitTypeData, rules: RulesConfig) -> Packed
 	return lines
 
 
+## "Arcane Bolt 80 3": the name of an ability of a hero, then what it does and its mana in icons.
+static func ability_brief(ability: AbilityData, type: UnitTypeData, rules: RulesConfig) -> String:
+	var amount := BattleCards.ability_amount(ability, StackState.from_type(-1, type, Ids.SIDE_HERO, 1), rules)
+	return "%s  %s  %s%d" % [ability.display_name, Glyph.effect(ability, amount), Glyph.MANA, ability.mana_cost]
+
+
 ## What a skill of the commander does, with the tier it opens or the ability it teaches at the commander's Ability Power now:
 ## "Jan learns an ability for battle. 3 mana: Deal 32 energy damage to one foe."
 static func skill_text(skill: SkillData, commander: CommanderState, rules: RulesConfig) -> String:
@@ -171,7 +197,7 @@ static func commander_brief(commander: StackState) -> String:
 	var spells: PackedStringArray = []
 	for spell: AbilityData in commander.type.abilities:
 		spells.append("%s %d" % [spell.display_name, commander.get_uses_left(spell.id)])
-	return "%s\nAbilities left: %s" % [", ".join(passives), ", ".join(spells)]
+	return "%s\n%s" % [", ".join(passives), ", ".join(spells)]
 
 
 ## "Level 5 of 10, 3 more won battles to the next.", then a line for each of its traits. The player never reads the word "trait"
@@ -204,6 +230,28 @@ static func item_text(item: GearData, rules: RulesConfig) -> String:
 	if item.class_power_discount > 0:
 		parts.append("class powers cost %d less mana" % item.class_power_discount)
 	return ("whole army " if item.is_for_army else "") + ", ".join(parts)
+
+
+## The same without words, as far as it goes: an icon and a number for each thing it does.
+static func item_icons(item: GearData, rules: RulesConfig) -> String:
+	var parts: PackedStringArray = []
+	for stat in Ids.GEAR_STATS:
+		if item.get_bonus(stat) > 0:
+			var is_share := BONUS_TEXTS[stat].contains("%%")
+			parts.append("%s+%d%s" % [Glyph.STATS[stat], item.get_bonus(stat), "%" if is_share else ""])
+	if item.element != &"":
+		parts.append("%s+%d%%" % [Glyph.DAMAGE_TYPES[item.element], roundi(rules.element_share * 100.0)])
+	for perk in item.perks:
+		parts.append(PERK_ICONS[perk] % item.perks[perk])
+	if item.class_power_discount > 0:
+		parts.append("%s−%d" % [Glyph.MANA, item.class_power_discount])
+	return ("%s " % Glyph.ALL if item.is_for_army else "") + " ".join(parts)
+
+
+## Who alone can wear it: "" for anyone, else icons and the commander's name.
+static func wearer_icons(item: GearData, commander: CommanderState) -> String:
+	return "".join(item.worn_by.map(func(kind: StringName) -> String:
+		return WEARER_ICONS.get(kind, commander.type.display_name)))
 
 
 ## "For anyone", "Only for Jan and heroes".
@@ -331,6 +379,25 @@ static func _attack_rows(battle: BattleState, stack: StackState) -> Array[Row]:
 ## The damage types a unit is weak to, or those it resists, with their percentages now: "slash 55, piercing 15". Three equal
 ## physical types are "physical 15"; 100 or more is "immune to cold".
 static func resistance_text(stack: StackState, weak: bool) -> String:
+	var values := _resistances(stack, weak)
+	var parts: PackedStringArray = []
+	for damage_type in values:
+		parts.append("immune to %s" % damage_type if values[damage_type] >= UnitTypeData.IMMUNE
+			else "%s %d" % [damage_type, absi(values[damage_type])])
+	return ", ".join(parts)
+
+
+## The same without words: an icon and a number for each type.
+static func resistance_icons(stack: StackState, weak: bool) -> String:
+	var values := _resistances(stack, weak)
+	var parts: PackedStringArray = []
+	for damage_type in values:
+		parts.append("%s%d" % [Glyph.DAMAGE_TYPES[damage_type], values[damage_type]])
+	return "  ".join(parts)
+
+
+## The highest first; &"physical" stands for three equal physical types.
+static func _resistances(stack: StackState, weak: bool) -> Dictionary[StringName, int]:
 	var values: Dictionary[StringName, int] = {}
 	for damage_type in Ids.DAMAGE_TYPES:
 		values[damage_type] = stack.get_resistance(damage_type)
@@ -343,11 +410,10 @@ static func resistance_text(stack: StackState, weak: bool) -> String:
 	names = names.filter(func(damage_type: StringName) -> bool:
 		return values[damage_type] < 0 if weak else values[damage_type] > 0)
 	names.sort_custom(func(a: StringName, b: StringName) -> bool: return absi(values[a]) > absi(values[b]))
-	var parts: PackedStringArray = []
+	var result: Dictionary[StringName, int] = {}
 	for damage_type in names:
-		parts.append("immune to %s" % damage_type if values[damage_type] >= UnitTypeData.IMMUNE
-			else "%s %d" % [damage_type, absi(values[damage_type])])
-	return ", ".join(parts)
+		result[damage_type] = values[damage_type]
+	return result
 
 
 ## Statuses, then the auras that reach the unit.
@@ -356,6 +422,7 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 	for effect: StatusEffects.Effect in stack.statuses.get_effects():
 		var line := EffectLine.new()
 		var parts: PackedStringArray = []
+		var icons: PackedStringArray = []
 		for stat: StringName in effect.stats:
 			if stat == Ids.STAT_DAMAGE_PCT:
 				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
@@ -365,6 +432,9 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 				parts.append("%s %+d" % [_short(stat), effect.add])
 			else:
 				parts.append("%s x%s" % [_short(stat), String.num(effect.mult, 2)])
+			var is_share := stat == Ids.STAT_DAMAGE_PCT or effect.kind != StatusEffects.DEFEND and effect.mult != 1.0
+			icons.append("%s%+d%s" % [Glyph.STATS.get(stat, ""), roundi((effect.mult - 1.0) * 100.0) if is_share else effect.add,
+				"%" if is_share else ""])
 		line.text = ", ".join(parts)
 		if effect.kind == StatusEffects.DEFEND:
 			line.text = "Defend: " + line.text
@@ -372,20 +442,19 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		line.is_buff = effect.add > 0 or effect.mult > 1.0
 		if effect.turns_left <= 0:
 			line.duration = "until its next turn"
-			line.brief = "to next turn"
 		elif effect.turns_left >= StatusEffects.WHOLE_BATTLE:
 			line.duration = "this battle"
-			line.brief = "this battle"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
-			line.brief = "%d turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
+			icons.append("%s%d" % [Glyph.DAYS, effect.turns_left])
+		line.icons = " ".join(icons)
 		result.append(line)
 	for source: StringName in stack.auras:
 		var special := stack.auras[source]
 		var line := EffectLine.new()
 		line.text = "%s %+d" % [_short(special.stat), special.amount]
 		line.is_buff = special.amount > 0
-		line.brief = special.display_name
+		line.icons = "%s%+d" % [Glyph.STATS.get(special.stat, ""), special.amount]
 		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result

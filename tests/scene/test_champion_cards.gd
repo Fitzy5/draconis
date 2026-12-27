@@ -68,7 +68,7 @@ func test_the_army_button_and_key_open_the_six_champions_with_their_abilities() 
 	assert_eq(_hud.army_screen.champion_rows.get_child_count(), 6)
 	for champion in GameManager.game.army.champions:
 		var row := _hud.army_screen.champion_rows.get_node("Champion_%s" % champion.type.id)
-		assert_string_contains((row.find_child("Abilities", true, false) as Label).text, champion.type.abilities[0].display_name)
+		assert_string_contains((row.find_child("Abilities", true, false).get_child(0) as IconLine).plain, champion.type.abilities[0].display_name)
 	assert_eq(_hud.army_screen.army_box.get_child_count(), GameManager.game.army.stacks.size())
 	var rect := _hud.army_screen.get_global_rect()
 	assert_true(Rect2(Vector2.ZERO, Vector2(WINDOW)).encloses(rect), "it fits the window: %s" % rect)
@@ -129,7 +129,8 @@ func test_a_hero_ability_shows_its_price_and_takes_the_mana() -> void:
 	state.deck.mana = 3
 	view.abilities.refresh()
 	var button := view.abilities.get_ability_button(&"thrown_knife")
-	assert_eq((button.get_node("Rows/Name") as Label).text, "Thrown Knife  (2 mana)")
+	assert_eq((button.get_node("Row/Name") as Label).text, "Thrown Knife")
+	assert_eq((button.get_node("Row/Price") as IconLine).plain, Glyph.MANA + "2")
 	button.pressed.emit()
 	view.battle_input.pick_cancelled.emit()
 	assert_eq([view.abilities.selected, view.battle_input.picking, state.deck.mana], [&"", false, 3], "right click puts it back")

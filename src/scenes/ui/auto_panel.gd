@@ -12,9 +12,9 @@ const DEFEAT_TEXT := "Defeat"
 
 var _resolved := false
 
-@onready var headline_label: Label = %Headline
+@onready var headline: IconLine = %Headline
 @onready var note_label: Label = %Note
-@onready var losses_box: VBoxContainer = %Losses
+@onready var losses_box: HFlowContainer = %Losses
 @onready var cancel_button: Button = %Cancel
 @onready var ok_button: Button = %Ok
 
@@ -29,17 +29,19 @@ func _ready() -> void:
 func ask(p_win: float) -> void:
 	_resolved = false
 	closable = true
-	headline_label.text = "Chance to win: %s" % odds_text(p_win)
-	note_label.text = "The battle is decided at once. Losing it ends the game."
+	headline.show_text("%s %s" % [Glyph.WIN, odds_text(p_win)])
+	note_label.text = "Losing ends the game"
+	note_label.show()
 	_clear_losses()
 	cancel_button.show()
-	ok_button.text = "» Resolve"
+	ok_button.text = "»"
+	ok_button.tooltip_text = "Settle the battle at once"
 	open_panel()
 
 
-## Shows the outcome of AutoCombat.resolve() on `battle`: one line per unit of the army that was alive.
+## Shows the outcome of AutoCombat.resolve() on `battle`: one portrait per unit of the army that was alive, with what it lost.
 func show_result(battle: BattleState, result: AutoCombat.Result) -> void:
-	show_outcome(battle, result, "Your losses (the chance to win was %s):" % odds_text(result.p_win))
+	show_outcome(battle, result, "%s %s" % [Glyph.WIN, odds_text(result.p_win)])
 
 
 ## The same screen for any finished battle, with its own line above the losses (BattleView uses it for a
@@ -48,9 +50,10 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 	_resolved = true
 	closable = false
 	close_button.hide()
-	headline_label.text = WIN_TEXT if result.player_won else DEFEAT_TEXT
+	headline.show_text(WIN_TEXT if result.player_won else DEFEAT_TEXT)
 	Audio.play(&"battle_won" if result.player_won else &"battle_lost")
 	note_label.text = note
+	note_label.visible = note != ""
 	_clear_losses()
 	var unit_ids := result.losses.keys()
 	unit_ids.sort()
@@ -63,6 +66,7 @@ func show_outcome(battle: BattleState, result: AutoCombat.Result, note: String) 
 		_add_row(battle, commander, _hp_text(commander, result.commander_hp_lost))
 	cancel_button.hide()
 	ok_button.text = "Continue"
+	ok_button.tooltip_text = ""
 	reset_size()
 
 
@@ -79,41 +83,37 @@ func _loss_text(unit: StackState, creatures_lost: int, champion_hp_lost: int) ->
 		return _hp_text(unit, champion_hp_lost)
 	var before := unit.count + creatures_lost
 	if creatures_lost == 0:
-		return "no losses (%d)" % before
-	return "lost %d of %d" % [creatures_lost, before]
+		return str(before)
+	return "%d −%d" % [unit.count, creatures_lost]
 
 
 func _hp_text(unit: StackState, hp_lost: int) -> String:
-	if unit.is_dead():
-		return "fallen (-%d HP)" % hp_lost
-	if hp_lost == 0:
-		return "no losses"
-	return "-%d HP (%d left)" % [hp_lost, unit.get_total_hp()]
+	return "%s%d%s" % [Glyph.HP, unit.get_total_hp(), " −%d" % hp_lost if hp_lost > 0 else ""]
 
 
 func _add_row(battle: BattleState, unit: StackState, text: String) -> void:
 	var row := PanelContainer.new()
 	row.name = "Row_%d" % unit.unit_id
 	row.theme_type_variation = &"PanelRow"
+	var has_losses := text.contains("−")
+	row.tooltip_text = "%s: %s" % [FactionAllies.unit_label(unit, battle.rules), "what is left, and what it lost" if has_losses else "no losses"]
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 12)
+	line.add_theme_constant_override("separation", 5)
 	row.add_child(line)
-	var name_label := Label.new()
-	name_label.name = "Name"
-	name_label.text = FactionAllies.unit_label(unit, battle.rules)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(name_label)
-	var loss_label := Label.new()
-	loss_label.name = "Loss"
-	loss_label.text = text
-	line.add_child(loss_label)
+	line.add_child(UnitFace.portrait(unit.type))
+	var loss := IconLine.create(text, "Loss")
+	loss.show_text(text, Palette.shared().menu_bad if has_losses else Color.TRANSPARENT)
+	loss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(loss)
+	if unit.is_dead():
+		row.modulate = UnitFace.GONE_TINT
 	losses_box.add_child(row)
 
 
 ## The line about a unit (battle unit id), or "" when the result shows none.
 func get_loss_text(unit_id: int) -> String:
 	var row := losses_box.get_node_or_null("Row_%d" % unit_id)
-	return "" if row == null else (row.find_child("Loss", true, false) as Label).text
+	return "" if row == null else (row.find_child("Loss", true, false) as IconLine).plain
 
 
 func _clear_losses() -> void:

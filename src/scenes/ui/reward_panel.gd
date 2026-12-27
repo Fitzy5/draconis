@@ -10,7 +10,7 @@ signal loot_chosen(loot: GameState.Loot)
 const ICON_SIZE := Vector2(32, 32) ## Icons are 16x16, portraits 32x32.
 const FACTION_ICON: Texture2D = preload("res://art/ui/icons/banner.png")
 ## Least width of wrapped text: a label measured before its first layout wraps at every letter and stretches the panel.
-const TEXT_WIDTH := 400.0
+const TEXT_WIDTH := 330.0
 const GOLD_ICON: Texture2D = preload("res://art/ui/icons/gold.png")
 const XP_ICON: Texture2D = preload("res://art/ui/icons/star.png")
 
@@ -58,15 +58,17 @@ func refresh() -> void:
 	if loot.champion_id != &"":
 		var champion := content.units.get_by_id(loot.champion_id) as UnitTypeData
 		_add_row(Portraits.load_for(champion.portrait), champion.display_name,
-			"%s. Joins the army" % BaseStats.raise(champion, game.commander).get_class_title())
+			"%s, joins you" % BaseStats.raise(champion, game.commander).get_class_title())
 	for champion_id in loot.promoted:
 		var hero := BaseStats.raise(game.army.get_champion(champion_id).type, game.commander)
 		_add_row(Portraits.load_for(hero.portrait), "%s: %s" % [hero.display_name, hero.get_class_title()],
-			"\n".join(PackedStringArray(["New rank"]) + UnitSheet.hero_ability_lines(hero, content.rules)))
+			"\n".join(hero.abilities.map(func(ability: AbilityData) -> String:
+				return UnitSheet.ability_brief(ability, hero, content.rules))),
+			"New rank\n" + UnitSheet.break_lines("\n".join(UnitSheet.hero_ability_lines(hero, content.rules))))
 	if loot.faction != &"":
 		var ally := FactionAllies.make_stack(loot.faction, content)
 		_add_row(FACTION_ICON, FactionAllies.get_faction_name(loot.faction, content.rules),
-			"New friends. They will send %s to the battle for %s." % [
+			"Will send %s to %s" % [
 				_count_text(ally.type, ally.count), Visuals.place_name(Ids.OBJECT_RED_CASTLE)])
 	for card_id in loot.card_ids:
 		_add_card(content.cards.get_by_id(card_id) as CardData)
@@ -76,7 +78,7 @@ func refresh() -> void:
 		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
 	for type_id: StringName in loot.recovered:
 		var type := content.units.get_by_id(type_id) as UnitTypeData
-		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[type_id]), "Back on their feet")
+		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[type_id]), "back on their feet")
 	_add_choice()
 
 
@@ -89,25 +91,26 @@ func _add_choice() -> void:
 	if not is_choice:
 		return
 	var heading := Label.new()
-	heading.text = "Choose one:"
+	heading.text = "Choose one"
 	heading.theme_type_variation = &"AccentLabel"
 	finds.add_child(heading)
-	var take := _make_button("TakeLoot", "Take this", false)
+	var take := _make_button("TakeLoot", "Take", false)
 	match loot.offer_kind:
 		Ids.REWARD_CARD:
 			_add_card(loot.offer_item as CardData, take)
 		Ids.REWARD_GEAR:
 			_add_gear(loot.offer_item as GearData, take)
 		Ids.REWARD_XP:
-			_add_row(XP_ICON, "+%d XP" % loot.offer_xp, "%s learns more from this battle" % game.commander.type.display_name, take)
-	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "Leave the loot and take the gold", _make_button("TakeGold", "Take gold", true))
+			_add_row(XP_ICON, "+%d XP" % loot.offer_xp, "", "", take)
+	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "", "Leave the loot and take the gold",
+		_make_button("TakeGold", "Take", true))
 
 
 func _make_button(node_name: String, text: String, take_gold: bool) -> Button:
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
-	button.custom_minimum_size = Vector2(120, 40)
+	button.custom_minimum_size = Vector2(64, 28)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(choose.bind(take_gold))
@@ -123,19 +126,19 @@ func choose(take_gold: bool) -> void:
 
 
 func _add_stack_level(stack: StackState, level: int) -> void:
-	var news := "Pick what they learn in the Army panel." if stack.has_open_trait(content.rules) \
-		else "What they had learned works again."
+	var news: PackedStringArray = []
+	if stack.has_open_trait(content.rules):
+		news.append("★ to pick in the Army panel")
 	if content.rules.army_gear_levels.has(level):
-		news += " They have room for one more piece of equipment."
-	_add_row(Portraits.load_for(stack.type.portrait), "%s: level %d" % [stack.type.display_name, level], news)
+		news.append("%s+1 slot" % Glyph.BAG)
+	_add_row(Portraits.load_for(stack.type.portrait), "%s Lv %d" % [stack.type.display_name, level], "  ".join(news))
 
 
 func _add_card(found: CardData, button: Button = null) -> void:
 	var card := game.commander.skills.improve_card(found, content.rules)
-	var face := CardFace.create(card, card.display_name)
+	var face := CardFace.create(card, card.display_name, "Name", CardFace.Picture.BESIDE, game.commander.get_spell_power())
 	face.name = "Card_%s" % found.id
-	face.add_note("Rarity", "%s ability, tier %d" % [String(card.rarity).capitalize(), card.tier])
-	face.add_text(card.description).custom_minimum_size.x = TEXT_WIDTH
+	face.tooltip_text += "\n%s, tier %d" % [String(card.rarity).capitalize(), card.tier]
 	if button != null:
 		face.head.add_child(button)
 	finds.add_child(face)
@@ -143,20 +146,20 @@ func _add_card(found: CardData, button: Button = null) -> void:
 
 func _add_gear(item: GearData, button: Button = null) -> void:
 	_add_row(InventoryScreen.item_icon(item.icon), item.display_name,
-		InventoryScreen.describe_item(item, game, content.rules) + ". Put it on in the inventory.", button)
+		("%s  %s" % [UnitSheet.wearer_icons(item, game.commander), UnitSheet.item_icons(item, content.rules)]).strip_edges(),
+		InventoryScreen.describe_item(item, game, content.rules), button)
 
 
-## A picture, a name with a muted line under it, and a button (may be null).
-func _add_row(picture: Texture2D, head: String, detail: String, button: Button = null,
-		tint := Color.WHITE) -> void:
+## A picture, a name, a line in icons under it (may be empty), and a button (may be null). `words` is the tooltip.
+func _add_row(picture: Texture2D, head: String, detail: String, words := "", button: Button = null) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelRow"
+	panel.tooltip_text = UnitSheet.break_lines(words)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 	var icon := TextureRect.new()
 	icon.texture = picture
-	icon.modulate = tint
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = ICON_SIZE
@@ -169,12 +172,8 @@ func _add_row(picture: Texture2D, head: String, detail: String, button: Button =
 	var name_label := Label.new()
 	name_label.text = head
 	lines.add_child(name_label)
-	var note := Label.new()
-	note.text = detail
-	note.theme_type_variation = &"MutedLabel"
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size.x = TEXT_WIDTH
-	lines.add_child(note)
+	if detail != "":
+		lines.add_child(IconLine.create(detail, "Detail").wrap_at(TEXT_WIDTH))
 	if button != null:
 		row.add_child(button)
 	finds.add_child(panel)

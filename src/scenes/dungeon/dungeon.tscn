@@ -1,5 +1,6 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 [ext_resource type="PackedScene" path="res://src/scenes/common/world_light.tscn" id="20_light"]
 [ext_resource type="Script" path="res://src/scenes/dungeon/dungeon_view.gd" id="1_view"]
 [ext_resource type="PackedScene" path="res://src/scenes/dungeon/player.tscn" id="2_fp"]
@@ -45,15 +46,16 @@ visible = false
 layout_mode = 2
 theme_type_variation = &"AccentLabel"
 
-[node name="StealthLabel" type="Label" parent="Hud/Panel/Lines"]
+[node name="StealthLabel" type="RichTextLabel" parent="Hud/Panel/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
+script = ExtResource("line")
 
 [node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
-text = "WASD move, mouse look, hold Ctrl to sneak, left click to strike.
-E use, G inventory, Esc frees the mouse. The door marked Exit leads out."
+text = "WASD move · Ctrl sneak · Click strike
+E use · G inventory · Esc mouse"
 
 [node name="MessageLabel" type="Label" parent="Hud/Panel/Lines"]
 unique_name_in_owner = true

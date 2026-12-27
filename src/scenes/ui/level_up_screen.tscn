@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/level_up_screen.gd" id="2_levelup"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 
 [node name="LevelUpScreen" instance=ExtResource("1_panel")]
 script = ExtResource("2_levelup")
@@ -10,10 +11,11 @@ closable = false
 title = "Level up"
 panel_id = &"level_up"
 
-[node name="Gains" type="Label" parent="VBox/Body" index="0"]
+[node name="Gains" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-horizontal_alignment = 1
+script = ExtResource("line")
+size_flags_horizontal = 4
 
 [node name="Cards" type="HBoxContainer" parent="VBox/Body" index="1"]
 unique_name_in_owner = true

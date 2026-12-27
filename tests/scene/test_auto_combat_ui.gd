@@ -70,8 +70,7 @@ func _assert_losses_shown(panel: AutoPanel, battle: BattleState, counts_before: 
 		assert_ne(text, "", "%s has a line" % unit.type.display_name)
 		var lost: int = counts_before[unit_id] - unit.count
 		if unit.type.kind == Ids.UNIT_KIND_CREATURE:
-			var expected := "lost %d of %d" % [lost, counts_before[unit_id]] if lost > 0 \
-				else "no losses (%d)" % counts_before[unit_id]
+			var expected := "%d −%d" % [unit.count, lost] if lost > 0 else str(counts_before[unit_id])
 			assert_eq(text, expected, unit.type.display_name)
 
 
@@ -91,7 +90,7 @@ func test_deployment_auto_needs_a_deployed_unit_and_cancel_changes_nothing() -> 
 	var dice := game.rng.get_state()
 	await _click(view.army_panel.auto_button)
 	assert_true(view.auto_panel.visible)
-	assert_string_starts_with(view.auto_panel.headline_label.text, "Chance to win: ")
+	assert_string_starts_with(view.auto_panel.headline.plain, Glyph.WIN + " ")
 	await _click(view.auto_panel.cancel_button)
 	assert_false(view.auto_panel.visible)
 	assert_false(game.is_battle_pending())
@@ -104,13 +103,13 @@ func test_deployment_auto_shows_the_odds_then_the_losses() -> void:
 	view.place(game.army.find_stack(&"swordsman"), Vector2i(2, 4))
 	view.place(game.army.find_stack(&"bowman"), Vector2i(0, 3))
 	await _click(view.army_panel.auto_button)
-	var odds := view.auto_panel.headline_label.text.trim_prefix("Chance to win: ")
+	var odds := view.auto_panel.headline.plain.trim_prefix(Glyph.WIN + " ")
 	watch_signals(view)
 	await _click(view.auto_panel.ok_button)
 	assert_signal_not_emitted(view, "battle_ready")
 	assert_true(game.is_battle_pending(), "the result is for the game to apply")
 	assert_true(view.auto_panel.visible)
-	assert_has([AutoPanel.WIN_TEXT, AutoPanel.DEFEAT_TEXT], view.auto_panel.headline_label.text)
+	assert_has([AutoPanel.WIN_TEXT, AutoPanel.DEFEAT_TEXT], view.auto_panel.headline.plain)
 	assert_string_contains(view.auto_panel.note_label.text, odds)
 	_key(KEY_ESCAPE)
 	assert_true(view.auto_panel.visible, "the result cannot be skipped")
@@ -135,7 +134,7 @@ func test_battle_auto_settles_the_rest_of_the_battle() -> void:
 	var before := _counts(state)
 	var p_win := AutoCombat.preview(state)
 	await _click(view.auto_button)
-	assert_eq(view.auto_panel.headline_label.text, "Chance to win: %s" % AutoPanel.odds_text(p_win))
+	assert_eq(view.auto_panel.headline.plain, Glyph.WIN + " %s" % AutoPanel.odds_text(p_win))
 	var active := state.active_unit_id
 	_key(KEY_SPACE)
 	_key(KEY_F)
@@ -143,7 +142,7 @@ func test_battle_auto_settles_the_rest_of_the_battle() -> void:
 	watch_signals(view)
 	await _click(view.auto_panel.ok_button)
 	assert_true(state.is_battle_over)
-	assert_eq(view.auto_panel.headline_label.text,
+	assert_eq(view.auto_panel.headline.plain,
 		AutoPanel.WIN_TEXT if state.outcome == Ids.SIDE_HERO else AutoPanel.DEFEAT_TEXT)
 	_assert_losses_shown(view.auto_panel, state, before)
 	await _click(view.auto_panel.ok_button)

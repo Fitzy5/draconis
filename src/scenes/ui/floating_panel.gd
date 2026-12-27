@@ -65,9 +65,17 @@ func open_panel() -> void:
 		show()
 		reset_size()
 		_place()
+		_fit_content()
 		Audio.play(open_sound)
 	move_to_front()
 	opened.emit()
+
+
+## Once more after the first layout: rows that wrap (HFlowContainer) only then know their height.
+func _fit_content() -> void:
+	await get_tree().process_frame
+	if visible and not _dragging:
+		reset_size()
 
 
 func close() -> void:

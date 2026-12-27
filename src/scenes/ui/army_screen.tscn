@@ -1,34 +1,31 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/army_screen.gd" id="2_army"]
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 
 [node name="ArmyScreen" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(600, 648)
+custom_minimum_size = Vector2(480, 0)
 script = ExtResource("2_army")
 title = "Army"
 panel_id = &"army"
 
-[node name="Heading" type="Label" parent="VBox/Body" index="0"]
+[node name="Heading" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"MutedLabel"
+script = ExtResource("line")
 
-[node name="Scroll" type="ScrollContainer" parent="VBox/Body" index="1"]
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="Rows" type="VBoxContainer" parent="VBox/Body/Scroll" index="0"]
+[node name="Rows" type="GridContainer" parent="VBox/Body" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 4
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+columns = 2
 
-[node name="ArmyLabel" type="Label" parent="VBox/Body" index="2"]
+[node name="ArmyLabel" type="RichTextLabel" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"MutedLabel"
+script = ExtResource("line")
 
 [node name="Army" type="HFlowContainer" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
@@ -54,7 +51,8 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "Pick for me"
+tooltip_text = "Pick for me"
+text = "»"
 
 [node name="TraitChoices" type="HBoxContainer" parent="VBox/Body/TraitPick" index="1"]
 unique_name_in_owner = true

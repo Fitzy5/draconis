@@ -20,9 +20,10 @@ signal auto_finished(battle: BattleState) ## Settled by auto combat and the resu
 signal battle_closed(battle: BattleState) ## Played to the end and the result read.
 
 ## The part of the window the HUD leaves to the grid: pixels kept free above, below and at each side of it.
-const FIELD_TOP := 144.0
-const FIELD_BOTTOM := 108.0
-const FIELD_SIDE := 252.0
+const FIELD_TOP := 104.0
+const FIELD_BOTTOM := 90.0
+const FIELD_SIDE := 196.0
+const DEFEND_TIP := "Defend: end the turn with more physical resistance. Needs an action (F)"
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
 const DEMO_PLAYER := [[&"swordsman", 24], [&"bowman", 18], [&"cave_bear", 4], [&"knight", 1]]
@@ -284,7 +285,7 @@ func show_damage_preview(title: String, damages: Dictionary[int, int]) -> void:
 	var parts: PackedStringArray = []
 	for unit_id: int in damages:
 		var stack: StackState = state.stacks[unit_id]
-		parts.append("%s -%d" % [stack.type.display_name, mini(damages[unit_id], stack.get_total_hp())])
+		parts.append("%s −%d" % [stack.type.display_name, mini(damages[unit_id], stack.get_total_hp())])
 	hint_label.text = "%s: %s" % [title, ", ".join(parts)]
 
 
@@ -314,7 +315,9 @@ func _process(delta: float) -> void:
 	var can_act := ready and state.get_actions_left() > 0
 	wait_button.disabled = not can_act
 	defend_button.disabled = not ready
-	defend_button.text = "◆ Defend" if can_act or not ready else "■ End turn"
+	var ends := ready and not can_act
+	defend_button.text = Glyph.TURN if ends else Glyph.RESIST
+	defend_button.tooltip_text = "End the turn (F)" if ends else DEFEND_TIP
 	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
@@ -347,10 +350,10 @@ func _show_result() -> void:
 	_played_out = true
 	stat_sheet.close()
 	var result := get_losses()
-	var note := "Your losses:"
+	var note := ""
 	if result.player_won:
 		var summary := state.get_result()
-		note = "XP +%d\nYour losses:" % HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)
+		note = "XP +%d" % HeroProgression.xp_for_victory(summary.killed_enemy_power, state.rules, state.commander)
 	auto_panel.title = "Battle over"
 	auto_panel.show_outcome(state, result, note)
 	auto_panel.open_panel()
@@ -383,10 +386,10 @@ func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 			reasons.append("far away")
 		weak = not reasons.is_empty()
 		var percent := roundi(100.0 * share * far)
-		var amount := "Full damage" if percent == 100 else "Half damage" if percent == 50 else "%d%% damage" % percent
-		shot_label.text = "» %s\n%d shots left" % [amount + (" (%s)" % ", ".join(reasons) if weak else ""), unit.shots_left]
+		shot_label.text = "%s%d%%  %s%d%s" % [Glyph.DAMAGE, percent, Glyph.SHOTS, unit.shots_left,
+			"\n%s" % ", ".join(reasons) if weak else ""]
 	else:
-		shot_label.text = "» Out of range\n%d tiles away, range %d" % [distance, unit.get_reach()]
+		shot_label.text = "Out of range\n%s%d/%d" % [Glyph.RANGE, distance, unit.get_reach()]
 	shot_label.modulate = Color(1.0, 0.7, 0.35) if weak else Color.WHITE
 	shot_label.position = screen_position + Vector2(18, 10)
 	shot_label.show()
@@ -515,6 +518,6 @@ func _on_event_played(event: Dictionary) -> void:
 		BattleState.EVENT_HAND_DRAWN:
 			battle_hand.deal_pending = true
 		BattleState.EVENT_NEXT_HAND_RAISED:
-			grid_view.show_floating_text(state.commander_unit_id, "+%d cards" % event["count"], BattleGridView.HEAL_COLOR)
+			grid_view.show_floating_text(state.commander_unit_id, "%s+%d" % [Glyph.CARDS, event["count"]], BattleGridView.HEAL_COLOR)
 		BattleState.EVENT_TURN_STARTED, BattleState.EVENT_BATTLE_ENDED:
 			_show_turn()

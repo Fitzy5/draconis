@@ -32,6 +32,21 @@ the exceptions: their sections fill the width, because things are dragged betwee
 
 In a panel, give a wrapped label outside a scroll area a least width; otherwise it stretches the panel on opening.
 
+## Icons before words
+
+Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. So on a screen:
+
+- A stat, a price, a damage type, a target or a duration is an icon and a number, never its name: `Glyph` (`src/core/glyph.gd`) has the
+  icons. They are letters of `art/fonts/icons.ttf`, so they work in every text, button, tooltip and `Label3D`. Add one in
+  `tools/make_icon_font.py`, with its meaning, and run it.
+- `IconLine` (`icon_line.gd`) shows such a text with every icon in its color, and its tooltip explains the icons by itself. What a card
+  or an ability does is `Glyph.effect()`; equipment is `UnitSheet.item_icons()`.
+- Hit points, stamina and mana are a `StatBar`.
+- Buttons that are always on the screen have only an icon. Their tooltip starts with the name and ends with the key.
+- Names of units go on their portrait's tooltip where the portrait is enough (army, turn order, inventory).
+- Words stay for stories, for a choice between cards (the full text), and for the stat sheet, which has everything with its name.
+- The full text is always one hover away. Nothing may be only an icon without a tooltip.
+
 ## The dark look (M27)
 
 Frames and font are in since M27-T6, cards, portraits and icons since M27-T7.
@@ -43,9 +58,9 @@ Frames and font are in since M27-T6, cards, portraits and icons since M27-T7.
 - Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
 - Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
   32x32 is shown at 32 or 64, not at 40. Nearest is the default filter of the project.
-- Text sizes are multiples of 8: 16 for text, 24 for titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
+- Text sizes are multiples of 8: 16 for text and titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
 - Letters, words and lines stand closer than the font files say: the three `FontVariation`s at the top of `theme.tres` (text,
-  heading, title) take the space away. Use those, never the font files directly.
+  heading, title) take the space away, and have the icons as fallback. Use those, never the font files directly.
 
 Sizes and export settings for each picture are in `docs/art_guide.md`.
 
@@ -56,7 +71,7 @@ as the only accent. It is also the theme of the project (`gui/theme/custom`), so
 
 | `theme_type_variation` | For |
 |---|---|
-| `PanelTitle` (Label) | Panel titles: gold, bold, 24 px |
+| `PanelTitle` (Label) | Panel titles: gold, bold, 16 px |
 | `SectionTitle` (Label) | A heading inside a panel: gold, bold, 16 px |
 | `RegionTitle`, `BattleTitle` (Label) | The big words over the world |
 | `MutedLabel` (Label) | Secondary text |
@@ -66,16 +81,16 @@ as the only accent. It is also the theme of the project (`gui/theme/custom`), so
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
 | `ChosenButton` (Button) | The button of the thing being aimed or chosen: thick gold frame |
 | `HandCard` (Button) | A card in the battle hand |
-| `CardFace` (PanelContainer), `CardCost` (Label) | A card: use `CardFace.create` (`card_face.gd`). Its picture comes from `CardArt` (`card_art.gd`) and can be beside the texts, above them or left out |
+| `CardFace` (PanelContainer), `CardCost` (Label) | A card in a list: `CardTile.create` (`card_tile.gd`), a picture with its cost, number and effect in icons. In a choice: `CardFace.create` (`card_face.gd`), with the texts. Pictures come from `CardArt` (`card_art.gd`) |
 
 A unit is shown with `UnitFace.create`, an army stack with `UnitFace.chip` (`unit_face.gd`).
 
 Ability cards have the color of their kind, from `CardKind` (`card_kind.gd`): red damage, gold buff, purple hex, green healing,
-gray for the rest, always with the icon of the kind. `CardFace` and `BattleHand` do it by themselves. The colors of a card are
+gray for the rest. `CardFace`, `CardTile` and `BattleHand` do it by themselves. The colors of a card are
 its strip, edge and ground; the colors of rarity are only on the star.
 
 A trait is marked with a star in the color of its rarity: `TraitStar` (`trait_star.gd`), or `UnitSheet.STAR` inside a text.
 Only the stat sheet says "Traits"; every other text just says what the thing does.
 
-Buttons show an icon plus a short word. No menus inside menus. Do not set colours, fonts or styles on single
+No menus inside menus. Do not set colours, fonts or styles on single
 nodes; add a variation to the theme. The kinds of cards are the exception.

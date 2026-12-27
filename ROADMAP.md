@@ -1464,7 +1464,7 @@ camilo asked for a simple UI with floating menus (2026-12-23). The details are C
   (level-up, pause, deployment, battle result) dim the world and stay in the centre.
 - **Small HUD:** always-visible pieces sit in the corners and show only what is needed now. Everything else is one
   click, one key or a hover away.
-- **Simple:** icon plus a short word, one accent colour (gold), text at least 16 px at 1280x720, no nested menus.
+- **Simple:** icons and numbers before words (the words are in the tooltip, see `docs/ui_style.md`), one accent colour (gold), text at least 16 px at 1280x720, no nested menus.
 
 ```
  OVERWORLD                                      BATTLE

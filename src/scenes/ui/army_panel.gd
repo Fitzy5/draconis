@@ -1,7 +1,7 @@
 class_name ArmyPanel
 extends FloatingPanel
-## The army on the deployment screen (M11-T2): one card per stack, champion and ally, to be dragged onto the
-## battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
+## The army on the deployment screen (M11-T2): one small card per stack, champion and ally (portrait and number; the name
+## is in its tooltip), to be dragged onto the battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
 ## the dragging. It cannot be closed (the battle has to be fought) and does not dim the field behind it,
 ## because units are dragged onto it.
 
@@ -11,8 +11,7 @@ signal fight_pressed
 signal auto_pressed
 signal formation_picked(formation_id: StringName) ## ArmyTactics.BY_HAND for none.
 
-const CARD_SIZE := Vector2(190, 56)
-const PORTRAIT_SIZE := Vector2(32, 32)
+const CARD_SIZE := Vector2(76, 42)
 const UNAVAILABLE_TINT := Color(1.0, 1.0, 1.0, 0.4)
 
 var deployment: Deployment
@@ -20,7 +19,7 @@ var cards: Dictionary[StringName, PanelContainer] = {} ## Deploy id (the unit ty
 var _formations: Array[StringName] = [] ## What the arrows go through.
 var _formation_index := 0
 
-@onready var summary_label: Label = %Summary
+@onready var summary_line: IconLine = %Summary
 @onready var formation_label: Label = %Formation
 @onready var message_label: Label = %Message
 @onready var card_grid: GridContainer = %Cards
@@ -48,7 +47,7 @@ func show_army(new_deployment: Deployment) -> void:
 		var card := _make_card(unit)
 		card_grid.add_child(card)
 		cards[unit.get_deploy_id()] = card
-	message_label.text = "Drag units onto the blue tiles. Right-click one to take it back."
+	message_label.text = "Drag units onto the blue tiles, right-click takes one back"
 	refresh()
 	open_panel()
 
@@ -67,26 +66,24 @@ func _step_formation(step: int) -> void:
 
 ## Updates the cards, the count and the Fight button to the layout.
 func refresh() -> void:
-	summary_label.text = "Stacks %d / %d    Heroes %d / %d" % [deployment.get_deployed_stacks(),
-		deployment.get_stack_places(), deployment.get_deployed_heroes(), deployment.get_hero_places()]
+	var summary := "%s %d/%d  %s %d/%d" % [Glyph.STACK, deployment.get_deployed_stacks(),
+		deployment.get_stack_places(), Glyph.HERO, deployment.get_deployed_heroes(), deployment.get_hero_places()]
 	if not deployment.allies.is_empty():
-		summary_label.text += "    Allies %d / %d" % [deployment.get_deployed_allies(), deployment.allies.size()]
+		summary += "  Allies %d/%d" % [deployment.get_deployed_allies(), deployment.allies.size()]
+	summary_line.show_text(summary)
 	for unit in deployment.get_units():
 		var card := cards[unit.get_deploy_id()]
 		var reason := deployment.unavailable_reason(unit)
 		var deployed := deployment.is_deployed(unit)
 		var status := card.find_child("Status", true, false) as Label
 		if not reason.is_empty():
-			status.text = reason
-		elif deployed:
-			status.text = "Deployed"
-		elif unit.type.kind == Ids.UNIT_KIND_CHAMPION:
-			status.text = BaseStats.raise(unit.type, deployment.commander).get_class_title()
+			status.text = Glyph.LOCK
 		else:
-			status.text = "× %d" % unit.count
+			status.text = Glyph.HERO if unit.type.kind == Ids.UNIT_KIND_CHAMPION else str(unit.count)
 		var unit_hp := BaseStats.make_unit(unit, deployment.commander, deployment.rules).get_total_hp()
 		card.tooltip_text = UnitSheet.tooltip(unit.type,
-			"%s\n%d HP" % [FactionAllies.unit_label(unit, deployment.rules), unit_hp])
+			"%s\n%s %d%s" % [FactionAllies.unit_label(unit, deployment.rules), Glyph.HP, unit_hp,
+				"" if reason.is_empty() else "\n" + reason])
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = Palette.shared().menu_accent if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0
@@ -107,28 +104,10 @@ func _make_card(unit: StackState) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(row)
-	var portrait := TextureRect.new()
-	portrait.name = "Portrait"
-	portrait.texture = Portraits.load_for(unit.type.portrait)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size = PORTRAIT_SIZE
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(portrait)
-	var lines := VBoxContainer.new()
-	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_theme_constant_override("separation", 0)
-	row.add_child(lines)
-	var name_label := Label.new()
-	name_label.name = "Name"
-	# An ally goes by its faction, so it is not taken for the army's own stack; the portrait and tooltip show the unit.
-	name_label.text = unit.type.display_name if unit.faction == &"" \
-		else FactionAllies.get_faction_name(unit.faction, deployment.rules)
-	lines.add_child(name_label)
+	row.add_child(UnitFace.portrait(unit.type))
 	var status := Label.new()
 	status.name = "Status"
-	status.theme_type_variation = &"MutedLabel"
-	lines.add_child(status)
+	row.add_child(status)
 	card.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			unit_pressed.emit(unit, event.global_position))

@@ -1,27 +1,24 @@
 class_name UnitInfoPanel
 extends PanelContainer
 ## One unit at a glance in battle (M20-T4): the one under the mouse (on the field or in the turn order bar), or
-## else the one whose turn it is. Portrait, HP, the main stats and its buffs and debuffs, worded by UnitSheet;
-## the full list is on the stat sheet (Alt + right click). It only reads BattleState.
+## else the one whose turn it is. Portrait, a bar with its HP in the color of its side, a dot for each action it has left, and its
+## stats, weak spots, buffs and debuffs in icons (Glyph). The tooltips have the words, and the stat sheet (Alt + right click)
+## the full list. It only reads BattleState.
 
 const MAX_EFFECTS := 6
 
 var unit_id := -1 ## The unit shown.
-var _fill := StyleBoxFlat.new()
 
 @onready var portrait: TextureRect = %Portrait
 @onready var name_label: Label = %Name
 @onready var turn_label: Label = %Turn
-@onready var actions_label: Label = %Actions
-@onready var hp_bar: ProgressBar = %HpBar
-@onready var hp_label: Label = %Hp
-@onready var stats_label: Label = %Stats
+@onready var hp_bar: StatBar = %HpBar
+@onready var stats_line: IconLine = %Stats
+@onready var pace_line: IconLine = %Pace
+@onready var weak_line: IconLine = %Weak
+@onready var resist_line: IconLine = %Resists
 @onready var special_label: Label = %Special
-@onready var effects_box: VBoxContainer = %Effects
-
-
-func _ready() -> void:
-	hp_bar.add_theme_stylebox_override("fill", _fill)
+@onready var effects_box: HFlowContainer = %Effects
 
 
 ## Shows `shown_id`, or the active unit when it names no living one.
@@ -35,47 +32,49 @@ func show_unit(state: BattleState, shown_id := -1) -> void:
 		return
 	unit_id = stack.unit_id
 	var type := stack.type
-	var creature := type.kind == Ids.UNIT_KIND_CREATURE
-	portrait.texture = Portraits.load_for(type.portrait)
 	var commander := type.kind == Ids.UNIT_KIND_COMMANDER and state.commander != null
-	name_label.text = "%s%s" % ["%d " % stack.count if creature else "", type.display_name]
+	portrait.texture = Portraits.load_for(type.portrait)
+	name_label.text = "%s%s" % ["%d× " % stack.count if type.kind == Ids.UNIT_KIND_CREATURE else "", type.display_name]
 	if commander:
-		name_label.text += "  Lv %d" % state.commander.level
-	if stack.unit_id == state.active_unit_id:
-		turn_label.text = "Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn"
-	else:
-		turn_label.text = UnitSheet.subtitle(stack)
-	actions_label.visible = stack.unit_id == state.active_unit_id
-	actions_label.text = UnitSheet.actions_line(state)
-	_fill.bg_color = Palette.shared().player if stack.side == Ids.SIDE_HERO else Palette.shared().enemy
-	hp_bar.max_value = type.hp
-	hp_bar.value = stack.top_hp
-	hp_label.text = "HP %d / %d" % [stack.top_hp, type.hp]
-	var lines: PackedStringArray = []
-	lines.append("ATK %d" % stack.get_stat(Ids.STAT_ATK))
-	lines.append("DMG %d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type])
-	for part: StringName in [stack.get_element(state.rules), stack.get_shape(state.rules)]:
-		if part != &"":
-			lines[1] += ", %s" % part
-	lines.append("INI %d   Speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)])
-	lines.append("Range %s" % UnitSheet.range_text(stack))
-	if type.is_ranged():
-		lines[-1] += "   %d shots" % stack.shots_left
-	if commander:
-		lines.append("SP %d   KN %d" % [state.commander.get_spell_power(), state.commander.get_knowledge()])
-	for weak: bool in [true, false]:
-		var names := UnitSheet.resistance_text(stack, weak)
-		if not names.is_empty():
-			lines.append("%s %s" % ["Weak:" if weak else "Resists:", names])
-	stats_label.text = "\n".join(lines)
-	special_label.text = UnitSheet.special_line(type)
+		name_label.text += " %d" % state.commander.level
+	name_label.tooltip_text = UnitSheet.subtitle(stack)
+	turn_label.visible = stack.unit_id == state.active_unit_id
+	turn_label.text = UnitSheet.actions_icons(state)
+	turn_label.tooltip_text = "%s: %s" % ["Your turn" if stack.side == Ids.SIDE_HERO else "Enemy turn", UnitSheet.actions_line(state)]
+	hp_bar.set_fill(Palette.shared().player if stack.side == Ids.SIDE_HERO else Palette.shared().enemy)
+	hp_bar.show_amount(stack.top_hp, type.hp)
+	_show_stats(state, stack, commander)
+	weak_line.show_text(UnitSheet.resistance_icons(stack, true), Palette.shared().menu_bad)
+	resist_line.show_text(UnitSheet.resistance_icons(stack, false), Palette.shared().menu_good)
+	weak_line.visible = weak_line.plain != ""
+	resist_line.visible = resist_line.plain != ""
+	special_label.text = UnitSheet.special_names(type)
+	special_label.tooltip_text = UnitSheet.break_lines(UnitSheet.special_line(type))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 		special_label.text = UnitSheet.commander_brief(stack)
 	special_label.visible = not special_label.text.is_empty()
 	_show_effects(stack)
 	if state.timeline.is_delayed(stack.unit_id):
-		_add_line("▼ Stalled: turn pushed back", Palette.shared().menu_bad)
+		_add_line(Glyph.LATER, "Turn pushed back", Palette.shared().menu_bad)
+	effects_box.visible = effects_box.get_child_count() > 0
 	reset_size()
+
+
+func _show_stats(state: BattleState, stack: StackState, commander: bool) -> void:
+	var type := stack.type
+	var hits := "%s%d  %s%d-%d" % [Glyph.ATK, stack.get_stat(Ids.STAT_ATK), Glyph.DAMAGE_TYPES[type.damage_type],
+		type.dmg_min, type.dmg_max]
+	if stack.get_element(state.rules) != &"":
+		hits += " +" + Glyph.DAMAGE_TYPES[stack.get_element(state.rules)]
+	stats_line.hint = "Attack shape: %s" % stack.get_shape(state.rules) if stack.get_shape(state.rules) != &"" else ""
+	if commander:
+		hits += "  %s%d" % [Glyph.POWER, state.commander.get_spell_power()]
+	stats_line.show_text(hits)
+	var pace := "%s%d  %s%d  %s%s" % [Glyph.INI, stack.get_stat(Ids.STAT_INI), Glyph.SPEED, stack.get_stat(Ids.STAT_MOV),
+		Glyph.RANGE, UnitSheet.range_text(stack)]
+	if type.is_ranged():
+		pace += "  %s%d" % [Glyph.SHOTS, stack.shots_left]
+	pace_line.show_text(pace)
 
 
 func _show_effects(stack: StackState) -> void:
@@ -85,14 +84,13 @@ func _show_effects(stack: StackState) -> void:
 	var effects := UnitSheet.effects(stack)
 	for i in mini(effects.size(), MAX_EFFECTS):
 		var line := effects[i]
-		_add_line("%s%s (%s)" % [line.get_mark(), line.text, line.brief],
+		_add_line(line.icons, "%s%s (%s)" % [line.get_mark(), line.text, line.duration],
 			Palette.shared().menu_good if line.is_buff else Palette.shared().menu_bad)
 	if effects.size() > MAX_EFFECTS:
-		_add_line("+%d more" % (effects.size() - MAX_EFFECTS), Palette.shared().menu_text)
+		_add_line("+%d" % (effects.size() - MAX_EFFECTS), "More on the stat sheet", Palette.shared().menu_text)
 
 
-func _add_line(text: String, color: Color) -> void:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_color_override("font_color", color)
-	effects_box.add_child(label)
+func _add_line(text: String, words: String, color: Color) -> void:
+	var line := IconLine.create(text, "Effect", words)
+	line.show_text(text, color)
+	effects_box.add_child(line)
