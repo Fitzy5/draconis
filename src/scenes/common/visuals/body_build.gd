@@ -32,7 +32,6 @@ func apply_to(body: Node3D) -> void:
 			for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 				if mesh.skin != null and mesh.get_node_or_null(mesh.skeleton) == skeleton:
 					mesh.skin = _shaped_skin(mesh, skeleton)
-					mesh.extra_cull_margin = 1.0 # the engine still reckons with the drawn proportions
 			for attachment: BoneAttachment3D in skeleton.find_children("*", "BoneAttachment3D", false, false):
 				for worn: Node3D in attachment.get_children(): # a helmet or hat without bones of its own
 					worn.transform = Transform3D(Basis.from_scale(stretch_of(attachment.bone_name))) * worn.transform

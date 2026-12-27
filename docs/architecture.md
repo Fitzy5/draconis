@@ -150,6 +150,8 @@ Autoloads (Nodes, not in `src/core`):
   `load_newest_save`; `save_dir` lets tests use their own folder).
 - `SceneRouter` (`src/autoload/scene_router.gd`): swaps scenes (`MainMenu → Overworld ⇄ Deployment → Battle`,
   `Overworld → Dungeon ⇄ Deployment → Battle`) and plays transitions.
+  Before a scene goes, `KeptPrograms` (`src/scenes/common/kept_programs.gd`) keeps one material of every kind it used, so
+  the graphics card's programs are not prepared again on the next visit.
 - `PauseMenu` (`src/scenes/ui/pause_menu.tscn`): Esc on the overworld, in a dungeon or in a battle pauses the tree and shows
   Resume / Save / Load / Quit to Main Menu. Save and Load open `save_load_menu.tscn` (`SaveLoadMenu`: `save_slot_count`
   slots from the rules, each showing day and save time, Empty, Damaged save or Old save; overwriting needs a second click).

@@ -80,6 +80,8 @@ func go_to_victory() -> Node:
 
 
 func _swap(scene: Node) -> Node:
+	if DisplayServer.get_name() != "headless" and is_instance_valid(current):
+		KeptPrograms.keep(current)
 	scene.ready.connect(func() -> void: scene_changed.emit(scene), CONNECT_ONE_SHOT)
 	if host != null:
 		if current != null and is_instance_valid(current) and current.get_parent() == host:

@@ -22,6 +22,7 @@ const PERSON_CLIPS: Array[String] = ["res://art/models/animations/Rig_Medium_Gen
 const PERSON_BUILD: BodyBuild = preload("res://data/visuals/builds/human.tres")
 
 static var _clip_cache: Dictionary = {} # source scene path -> {animation name: Animation}
+static var _library_cache: Dictionary[Array, AnimationLibrary] = {} # what _make_player made it from -> its clips
 
 
 ## The model of a unit type id. Its meta "unit_id" is the id.
@@ -62,8 +63,8 @@ static func _unit_from(unit_id: StringName, look: UnitLook) -> UnitModel:
 		_paint(mount, look)
 		pose.add_child(mount)
 		body.position = look.seat
-		model.add_player(_make_player(mount, [], look.mount_clips, false, null), look.mount_clips)
-	model.add_player(_make_player(body, look.clip_sources, look.clips, mount != null, look.build), look.clips)
+		model.add_player(_make_player(mount, look.mount, [], look.mount_clips, false, null), look.mount_clips)
+	model.add_player(_make_player(body, look.model, look.clip_sources, look.clips, mount != null, look.build), look.clips)
 	return model
 
 
@@ -320,20 +321,38 @@ static func _add_trim(parent: Node3D, node_name: String, mesh: PrimitiveMesh, ma
 	return node
 
 
-## An AnimationPlayer for `body` holding the clips the look names, taken from the model itself and from `sources`.
-## Null when there is nothing to play.
-static func _make_player(body: Node3D, sources: Array[String], clips: Dictionary[StringName, StringName],
+## An AnimationPlayer for `body`, an instance of `path`, holding the clips the look names, taken from the model itself and
+## from `sources`. Figures made from the same things share the clips. Null when there is nothing to play.
+static func _make_player(body: Node3D, path: String, sources: Array[String], clips: Dictionary[StringName, StringName],
 		seated: bool, build: BodyBuild) -> AnimationPlayer:
-	var found := {}
 	var root := NodePath("..")
-	var own := body.find_children("*", "AnimationPlayer", true, false)
 	var holder: Node = body
-	if not own.is_empty():
-		var player := own[0] as AnimationPlayer
-		root = player.root_node
-		holder = player.get_parent()
-		for animation in player.get_animation_list():
-			found[StringName(animation)] = player.get_animation(animation)
+	var own: AnimationPlayer = null
+	var players := body.find_children("*", "AnimationPlayer", true, false)
+	if not players.is_empty():
+		own = players[0]
+		root = own.root_node
+		holder = own.get_parent()
+	var key := [path, sources.duplicate(), clips.duplicate(), seated, build]
+	if not _library_cache.has(key):
+		_library_cache[key] = _make_library(body, own, sources, clips, seated, build)
+	var library := _library_cache[key]
+	if library.get_animation_list().is_empty():
+		return null
+	var result := AnimationPlayer.new()
+	result.name = RIG_PLAYER
+	holder.add_child(result)
+	result.root_node = root
+	result.add_animation_library(&"", library)
+	return result
+
+
+static func _make_library(body: Node3D, own: AnimationPlayer, sources: Array[String],
+		clips: Dictionary[StringName, StringName], seated: bool, build: BodyBuild) -> AnimationLibrary:
+	var found := {}
+	if own != null:
+		for animation in own.get_animation_list():
+			found[StringName(animation)] = own.get_animation(animation)
 	for source in sources:
 		found.merge(_clips_of(source))
 	if build != null:
@@ -352,14 +371,7 @@ static func _make_player(body: Node3D, sources: Array[String], clips: Dictionary
 		if seated and sit != null and clip != UnitLook.CLIP_DEATH and not LOOPED.has(clip):
 			_keep_seated(animation, sit)
 		library.add_animation(animation_name, animation)
-	if library.get_animation_list().is_empty():
-		return null
-	var result := AnimationPlayer.new()
-	result.name = RIG_PLAYER
-	holder.add_child(result)
-	result.root_node = root
-	result.add_animation_library(&"", library)
-	return result
+	return library
 
 
 ## Replaces the legs' and hips' tracks of `animation` with those of the sitting clip.
