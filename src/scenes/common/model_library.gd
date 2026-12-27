@@ -440,6 +440,7 @@ class UnitModel:
 				_players[i].stop()
 				_players[i].play(animation, -1.0,
 					1.0 if clip == UnitLook.CLIP_WALK and animation == _names[i].get(UnitLook.CLIP_IDLE, &"") else speed)
+				_players[i].advance(0.0) # takes the pose now, also when the game is paused (a story on screen)
 				played = true
 		if not played:
 			_move_by_code(clip)

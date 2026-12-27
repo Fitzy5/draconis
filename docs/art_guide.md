@@ -61,9 +61,9 @@ Common to all models:
 | Size | 1 Blender metre = 1 tile of a 1x1 unit |
 | Origin | on the ground, in the middle: feet at Z = 0 |
 | Front | looks towards -Y, so you see its face in Front view (numpad 1) |
-| Triangles | about 300 to 1,500 for a unit, 50 to 500 for a prop |
+| Triangles | about 300 to 4,500 for a unit, 50 to 500 for a prop |
 | Material | Principled BSDF, Roughness 1, with a plain Base Color or an Image Texture |
-| Texture | 64x64 or 128x128; in the Image Texture node change "Linear" to **"Closest"**, so that pixels stay hard |
+| Texture | 64x64 or 128x128, up to 256x256 for a person; in the Image Texture node change "Linear" to **"Closest"**, so that pixels stay hard |
 
 Before exporting: select all and Object > Apply > All Transforms.
 
@@ -110,6 +110,20 @@ Then open `data/visuals/units/<unit id>.tres` in Godot and set:
 | `clips` | the use on the left, the name of your Action on the right: `attack` = `Attack` |
 | `walk_metres_per_second` | how far the feet carry it in one second of the walk clip |
 | `strike_at` | when the blow lands: 0.4 = at 40% of the attack clip |
+
+**Our own people.** Jan, Leo, the six heroes and the six soldiers you can recruit (`art/models/units/`) are made in Blender by
+`tools/blender_units/`: `people.py` says what each one wears and holds, `kit.py` has the shapes and paints the texture, `rig.py`
+the skeleton and clips. Two ways to change one:
+
+- **By script:** change its function in `people.py` and run `python3 tools/blender_units/make.py <unit id>` (needs `pip install bpy`).
+  `--blend <folder>` also saves a `.blend` of each. Colors come from the palette when the script runs.
+- **By hand:** open its `.blend`, change it and export over the `.glb` with the settings above. The script would write over it, so take
+  that person out of `PEOPLE` in `people.py`.
+
+They hold their weapon and bring their clips, so `build`, `held`, `paint` and `clip_sources` are empty in their look files. Materials
+called `glow_<color>` are listed in `glow`, which shows them in full brightness. A clip an encounter asks for (`animation` of a
+piece with a `unit`) must be in the model: add it to that person's list in `PEOPLE`. Leo has a look but no unit type; he
+stands in the camp (`UnitFigure` in `camp.tscn`). Enemies, animals and villagers still use the packs.
 
 To recolor a unit that uses one of the packs' models, change `paint` in its look file: the name of a part on the left, a palette
 color on the right. `glow` is the same for the one part that shines, such as `sword_1handed`; `glow_points` adds glowing balls to a
