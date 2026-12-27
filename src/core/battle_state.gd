@@ -151,6 +151,13 @@ class Result:
 	var defeated_enemies: Array[StackState] = [] ## Enemy stacks that fell (start_count = their size), for gold and loot.
 
 
+## What preview_attack() found, by unit id in the order the hits land. The attacker is in it when it gets hurt itself.
+class AttackPreview:
+	extends RefCounted
+	var damage: Dictionary[int, int] = {} ## HP lost, temporary HP included: never more than the unit has.
+	var killed: Dictionary[int, int] = {} ## Creatures lost; units that lose none are not in it.
+
+
 var arena: StringName = Ids.ARENA_OVERWORLD
 var grid: Grid
 var stacks: Dictionary[int, StackState] = {} ## Every unit in the battle by unit id (copies).
@@ -722,6 +729,36 @@ func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
 
 
 # --- Attacks --------------------------------------------------------------------------------
+
+## What an attack of the active unit on this enemy would do now, to everybody it touches. Exact: the attack is fought on copies of
+## the units, by the same code (nothing in it rolls dice), so buffs, traits, resistances, a cone, the retaliation and
+## thorns are all in it. Changes nothing. Empty when the attack is not allowed.
+func preview_attack(target_id: int) -> AttackPreview:
+	var preview := AttackPreview.new()
+	if check_action(CombatAction.attack(active_unit_id, target_id)) != ActionResult.ERR_NONE:
+		return preview
+	var trial := BattleState.new()
+	trial.arena = arena
+	trial.grid = grid
+	trial.rules = rules
+	trial.commander = commander
+	trial.commander_unit_id = commander_unit_id
+	trial.timeline = timeline.copy()
+	trial.active_unit_id = active_unit_id
+	trial.active_uses = active_uses.duplicate()
+	trial._walked = _walked
+	for unit_id: int in stacks:
+		trial.stacks[unit_id] = stacks[unit_id].copy_in_battle()
+	trial._do_attack(trial.stacks[active_unit_id], trial.stacks[target_id])
+	for event in trial.event_log:
+		var unit_id: int = event.get("unit_id", -1)
+		match event["type"]:
+			EVENT_DAMAGED:
+				preview.damage[unit_id] = preview.damage.get(unit_id, 0) + event["amount"] + event.get("absorbed", 0)
+			EVENT_CREATURES_KILLED:
+				preview.killed[unit_id] = preview.killed.get(unit_id, 0) + event["killed"]
+	return preview
+
 
 func _do_attack(attacker: StackState, target: StackState) -> void:
 	var targets: Array[int] = [target.unit_id]

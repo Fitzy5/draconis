@@ -658,6 +658,47 @@ func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
 	assert_eq(battle.stacks[3].get_total_hp(), 13)
 
 
+## Fights the attack for real after the preview, and compares what every unit lost.
+func _assert_preview_is_exact(battle: BattleState, target_id: int) -> BattleState.AttackPreview:
+	var before := {}
+	for id: int in battle.stacks:
+		before[id] = [battle.stacks[id].get_total_hp() + battle.stacks[id].temp_hp, battle.stacks[id].count]
+	var logged := battle.event_log.size()
+	var preview := battle.preview_attack(target_id)
+	assert_eq(battle.event_log.size(), logged, "the preview logs nothing")
+	for id: int in before:
+		assert_eq([battle.stacks[id].get_total_hp() + battle.stacks[id].temp_hp, battle.stacks[id].count], before[id], "and changes nothing")
+	assert_true(battle.apply_action(CombatAction.attack(battle.active_unit_id, target_id)).ok)
+	for id: int in before:
+		var stack := battle.stacks[id]
+		assert_eq([preview.damage.get(id, 0), preview.killed.get(id, 0)],
+			[before[id][0] - stack.get_total_hp() - stack.temp_hp, before[id][1] - stack.count], "unit %d" % id)
+	return preview
+
+
+func test_the_attack_preview_is_what_the_attack_does_with_buffs_and_resistance():
+	var battle := _started(_config([_at(_made(&"a", 10, HERO), Vector2i(2, 5))],
+		[_made(&"b", 9, ENEMY, {"resistances": {Ids.DAMAGE_SLASH: 20} as Dictionary[StringName, int]})]))
+	battle.stacks[3].anchor = Vector2i(3, 5)
+	_run_to(battle, 2)
+	battle.stacks[2].set_modifier(&"test", Ids.STAT_DAMAGE_PCT, 0, 1.5)
+	battle.stacks[3].temp_hp = 5
+	var preview := _assert_preview_is_exact(battle, 3)
+	assert_eq(preview.damage[3], 40, "10 * 3, +50%, +10% from the commander's aura, 20 resistance: 39.6")
+	assert_true(preview.damage.has(2), "the strike back is in it")
+
+
+func test_the_attack_preview_covers_everybody_a_multi_strike_hits():
+	var battle := _started(_config([_at(_made(&"many", 9, HERO, {"traits": [&"multi_strike"] as Array[StringName]}),
+		Vector2i(2, 5))], [_made(&"b", 9, ENEMY), _made(&"c", 2, ENEMY)]))
+	battle.stacks[3].anchor = Vector2i(3, 5)
+	battle.stacks[4].anchor = Vector2i(2, 4)
+	_run_to(battle, 2)
+	var preview := _assert_preview_is_exact(battle, 3)
+	assert_eq([preview.damage[4], preview.killed[4]], [20, 2], "no more than it has")
+	assert_eq(preview.damage.keys().size(), 3)
+
+
 func test_a_multi_strike_attacker_that_falls_stops_attacking():
 	var battle := _started(_config([_at(_made(&"brittle", 1, HERO, {"traits": [&"multi_strike"] as Array[StringName]}),
 		Vector2i(2, 5))], [_made(&"b", 9, ENEMY), _made(&"c", 9, ENEMY)]))
