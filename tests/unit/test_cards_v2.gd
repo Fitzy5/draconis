@@ -475,6 +475,7 @@ func test_damage_pct_changes_attacks_and_retaliations():
 	_play(battle, 2, 4)
 	battle.stacks[2].anchor = Vector2i(6, 6)
 	battle.stacks[4].anchor = Vector2i(7, 6)
+	battle.stacks[4].perks[SkillData.PERK_STRIKE_BACK] = 100
 	_run_to(battle, 2)
 	battle.stacks[4].statuses.remove(battle.stacks[4], StatusEffects.DEFEND)
 	var attack := battle.apply_action(CombatAction.attack(2, 4)).events

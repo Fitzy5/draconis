@@ -108,7 +108,7 @@ static func apply(unit: StackState, rules: RulesConfig) -> void:
 		unit.perks[SkillData.PERK_STRIKE_BACK] = unit.get_perk(SkillData.PERK_STRIKE_BACK) + strike_back
 	var regrowth := total(unit, UnitTraitData.EFFECT_REGROWTH, rules)
 	if regrowth > 0:
-		unit.perks[SkillData.PERK_REGROWTH] = regrowth
+		unit.perks[SkillData.PERK_REGROWTH] = unit.get_perk(SkillData.PERK_REGROWTH) + regrowth
 
 
 static func _rarity_weights(level: int, rules: RulesConfig) -> Dictionary[StringName, float]:

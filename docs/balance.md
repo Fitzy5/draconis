@@ -4,6 +4,13 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Striking back is a trait (2026-12-27)
+
+Only a stack with the level-up trait Strike Back answers a melee attack, with 50% of its damage and 100% at tier II. No unit starts
+with it. Hit Back became Second Wind (troops heal 3% a turn), Stand Fast heals the Knight 5% a turn, and Ever Watchful (Griffin, Red Captain,
+Lord Corvane) takes 15% less from melee hits. `power_factor` was not measured again. The Knight with the standard settings won 34 of 40
+games (85%, seeds 1 to 40), against 31 of 40 just before: no clear difference in 40 games, and above the target of 40 to 70%.
+
 ## Initiative spread out (2026-12-27)
 
 Turns always belonged to each unit (`Timeline`), but most units had initiative 8 to 10, so they took turns one after the other.

@@ -173,6 +173,7 @@ func test_the_players_stack_splits_too_and_towards_its_own_edge() -> void:
 
 func test_a_retaliation_splits_the_attacker_and_the_new_half_does_not_act_at_once() -> void:
 	var battle := _battle([_made(&"men", 20, HERO)], [_pack(12)], {2: Vector2i(7, 6), 3: Vector2i(8, 6)})
+	battle.stacks[2].perks[SkillData.PERK_STRIKE_BACK] = 100
 	_run_to(battle, 3)
 	var now := battle.timeline.now
 	assert_eq(_splits(battle.apply_action(CombatAction.attack(3, 2)).events).size(), 1)
@@ -185,6 +186,7 @@ func test_a_retaliation_splits_the_attacker_and_the_new_half_does_not_act_at_onc
 func test_the_whole_stack_strikes_back_before_it_splits() -> void:
 	# 20 men kill 2 of 12 and take the retaliation of the 10 left: 10 damage.
 	var battle := _battle([_made(&"men", 20, HERO)], [_pack(12)], {2: Vector2i(7, 6), 3: Vector2i(8, 6)})
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 100
 	_run_to(battle, 2)
 	battle.apply_action(CombatAction.attack(2, 3))
 	assert_eq(battle.stacks[2].get_total_hp(), 190)

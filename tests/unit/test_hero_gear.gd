@@ -152,7 +152,7 @@ func test_equipment_survives_the_save_also_one_with_equipment_for_heroes_apart()
 	assert_eq(loaded.state.army.get_champion(&"knight").top_hp, knight.top_hp, "with the HP of the coat")
 
 
-func test_the_commander_attacks_and_strikes_back():
+func test_the_commander_attacks_and_does_not_strike_back():
 	var battle := _battle(_game_with([], []).commander, _hero(&"knight"))
 	battle.stacks[3].anchor = battle.stacks[1].anchor + Vector2i(2, 0)
 	assert_eq(battle.get_distance(battle.stacks[1], battle.stacks[3]), 1)
@@ -163,4 +163,4 @@ func test_the_commander_attacks_and_strikes_back():
 	_run_to(battle, 3)
 	enemy_hp = battle.stacks[3].get_total_hp()
 	assert_true(battle.apply_action(CombatAction.attack(3, 1)).ok)
-	assert_lt(battle.stacks[3].get_total_hp(), enemy_hp, "it strikes back")
+	assert_eq(battle.stacks[3].get_total_hp(), enemy_hp, "striking back takes the trait")

@@ -200,9 +200,8 @@ const UNIT_KINDS: Array[StringName] = [
 # Unit traits (4b.4.1). A trait is legal in data only if it is listed here.
 const TRAIT_FLYING := &"flying" # ignores walls and units on the way, must land on free tiles
 const TRAIT_MULTI_STRIKE := &"multi_strike" # a melee attack hits every adjacent enemy
-const TRAIT_NO_RETALIATION := &"no_retaliation" # is never struck back
 const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit and survives
-const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]
+const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_SPLIT]
 
 # What the special trait of a unit does (TraitData.effect, ROADMAP 4h). `amount` is a percentage unless it says otherwise.
 const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of resistance or percent of damage (`stat`)
@@ -219,8 +218,7 @@ const SPECIAL_THORNS := &"thorns" # melee attackers take a share of the damage t
 const SPECIAL_ARMOR := &"armor" # less damage from melee hits, or from shots
 const SPECIAL_LONG_SHOT := &"long_shot" # no limit to its range
 const SPECIAL_FAR_SHOT := &"far_shot" # shoots up to `limit` percent of its range, beyond the range itself with `amount` percent less damage
-const SPECIAL_ALWAYS_RETALIATES := &"always_retaliates" # strikes back every time
 const SPECIAL_EFFECTS: Array[StringName] = [
 	SPECIAL_AURA, SPECIAL_MULTIPLY, SPECIAL_REGENERATE, SPECIAL_TEND, SPECIAL_HIT_STATUS, SPECIAL_CHARGE, SPECIAL_GANG_UP,
-	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_FAR_SHOT, SPECIAL_ALWAYS_RETALIATES,
+	SPECIAL_RAGE, SPECIAL_SPLASH, SPECIAL_DRAIN, SPECIAL_THORNS, SPECIAL_ARMOR, SPECIAL_LONG_SHOT, SPECIAL_FAR_SHOT,
 ]

@@ -59,7 +59,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `damage_type` | StringName | physical type of the attack | `piercing`, `slash` or `blunt` |
 | `element` | StringName | extra damage the unit deals by nature: `element_share` (rules, 25%) of the hit, with its own weakness or resistance | `cold`, `earth`, `fire`, `energy` or empty |
 | `mag` | int | champions: the power of their abilities; enemy commanders: the power of their spells; commanders: Ability Power they start with on top of the rules | 0 or more; 0 for creatures |
-| `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
+| `traits` | Array[StringName] | `flying`, `multi_strike`, `split` (`Ids.TRAITS`) | listed, no repeats |
 | `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion or a commander at most 1 (a test checks each has one); enemy commanders any; creatures none |
 | `class_ranks` | Array[int] | enemy commanders: the rank in each of `hero_classes` | 1 to 5, one per class |
 | `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
@@ -445,7 +445,7 @@ The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. 
 | `splash`, `drain`, `thorns` | `amount`% of the damage: to enemies next to the target, back as HP, back to a melee attacker |
 | `armor` | -`amount`% damage from melee hits, or from shots with `against_shots` |
 | `far_shot` | shoots up to `limit`% of its range, with -`amount`% damage beyond the range itself |
-| `long_shot`, `always_retaliates` | none |
+| `long_shot` | none |
 
 ## Skill trees and combos: `SkillData` (`data/skills/*.tres`)
 

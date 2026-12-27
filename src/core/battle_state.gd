@@ -38,7 +38,7 @@ extends RefCounted
 ## last enemy or the commander ends the turn at once.
 ##
 ## Attack: Damage.resolve_stack_attack (shots, retaliation). A multi_strike unit's melee attack hits every
-## adjacent enemy, the chosen one first, then by unit id; each may strike back, and the attack stops if the
+## adjacent enemy, the chosen one first, then by unit id; those with the trait strike back, and the attack stops if the
 ## attacker falls. A stack that falls leaves the grid and the timeline at once.
 ##
 ## Trait split [PLACEHOLDER]: the first time such a stack loses HP to an attack, a retaliation, a card or an ability

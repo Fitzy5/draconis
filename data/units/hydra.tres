@@ -19,7 +19,7 @@ size = 3
 damage_type = &"piercing"
 mag = 0
 special = ExtResource("9_special")
-traits = Array[StringName]([&"multi_strike", &"no_retaliation"])
+traits = Array[StringName]([&"multi_strike"])
 resistances = Dictionary[StringName, int]({
 &"piercing": 30,
 &"slash": 30,

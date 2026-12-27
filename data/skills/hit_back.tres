@@ -5,11 +5,11 @@
 [resource]
 script = ExtResource("1_skill")
 id = &"hit_back"
-display_name = "Hit Back"
-description = "Your troops do 25% more damage when they strike back."
+display_name = "Second Wind"
+description = "Your troops heal 3% of their full HP at the start of each of their turns."
 tree = &"defense"
 requires = Array[StringName]([&"tough_hides"])
 opens_tier = 3
 perks = Dictionary[StringName, int]({
-&"strike_back_pct": 25
+&"regrowth_pct": 3
 })
