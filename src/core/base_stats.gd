@@ -4,7 +4,7 @@ extends RefCounted
 ##   stack:             type + its equipment (make_unit only) + its traits + the banner + the army passives + the skill Tough Hides (HP)
 ##   ally (4d.3):       type + the banner + the army passives
 ##   champion:          type + the rank in its class (HeroRanks) + its equipment (GearState) + the banner + the army passives + the hero passives
-##   commander:         type + its equipment + the hero passives
+##   commander:         type + the skills of its class (SkillState.raise_commander) + its equipment + the hero passives
 ## Battle setup, auto combat, power rating, threat labels and the screens all read it. In battle the raised block is
 ## StackState.type, so spells multiply it: final = (raised base + flat effects) * multipliers. Enemies never go through
 ## here. So does the daily stamina (CommanderState.get_speed).
@@ -20,7 +20,7 @@ const HERO_PASSIVES: Dictionary[StringName, StringName] = {
 ## otherwise a copy, because the original is read-only. The commander's maximum HP is not in it: it also grows with
 ## the level (CommanderState.get_max_hp).
 static func raise(type: UnitTypeData, commander: CommanderState) -> UnitTypeData:
-	var own := commander.hero_ranks.raise(type)
+	var own := commander.skills.raise_commander(type) if type.kind == Ids.UNIT_KIND_COMMANDER else commander.hero_ranks.raise(type)
 	var raised := GearState.raise(own, own, type, commander.gear.get_worn(type.id))
 	for stat in Ids.STACK_STATS:
 		var bonus := _bonus(stat, own, commander)

@@ -66,7 +66,12 @@ const ROSTER := {
 	&"general_varga": [E, 4, 1, 180, 10, 14, 20, 9, 5, 1, 0, BLUNT, &"", [], 1300, 0, 3, [], &"melee"],
 	&"chancellor_merrin": [E, 5, 1, 160, 9, 12, 18, 9, 4, 7, 10, BLUNT, &"fire", [], 1600, 0, 5, [], &"ranged"],
 	# 4b.4.5 commander, level 1: SIZE 2 (mounted), HP 250, INI 9, MOV 5.
+	# That is the Knight; the four after him are the other classes a player can pick for a new game [PLACEHOLDER numbers].
 	&"commander": [K, 1, 2, 250, 4, 4, 8, 9, 5, 1, 0, SLASH, &"", [], 0, 0, 0, [], &""],
+	&"commander_wizard": [K, 1, 2, 180, 2, 3, 6, 9, 5, 1, 0, BLUNT, &"", [], 0, 0, 2, [], &""],
+	&"commander_cleric": [K, 1, 2, 220, 3, 4, 7, 8, 5, 1, 0, BLUNT, &"", [], 0, 0, 1, [], &""],
+	&"commander_rogue": [K, 1, 2, 250, 8, 7, 11, 12, 6, 1, 0, PIERCE, &"", [], 0, 0, 0, [], &""],
+	&"commander_ranger": [K, 1, 2, 200, 8, 8, 12, 10, 5, 8, 14, PIERCE, &"", [], 0, 0, 0, [], &""],
 }
 
 const RESISTANCES := {
@@ -101,6 +106,10 @@ const RESISTANCES := {
 	&"general_varga": {&"piercing": 20, &"slash": 20, &"blunt": 20, &"energy": -50},
 	&"chancellor_merrin": {&"piercing": 15, &"slash": 15, &"blunt": 15, &"cold": -50, &"fire": 50},
 	&"commander": {&"piercing": 10, &"slash": 10, &"blunt": 10},
+	&"commander_wizard": {&"energy": 50},
+	&"commander_cleric": {&"piercing": 10, &"slash": 10, &"blunt": 10, &"energy": 25},
+	&"commander_rogue": {&"piercing": 15, &"slash": 15, &"blunt": 15},
+	&"commander_ranger": {},
 }
 
 # 4j.1; the last five are enemy-only units, not in the roadmap [PLACEHOLDER].
@@ -111,6 +120,7 @@ const STEALTH := {
 	&"goblin": 50, &"wolf": 60, &"skeleton": 25, &"cultist": 40, &"castle_lord": 10,
 	&"goblin_chief": 40, &"bone_caller": 25, &"red_captain": 15, &"storm_caller": 25, &"red_magister": 25, &"griffin_marshal": 15,
 	&"captain_harl": 30, &"general_varga": 10, &"chancellor_merrin": 25,
+	&"commander_wizard": 35, &"commander_cleric": 35, &"commander_rogue": 70, &"commander_ranger": 45,
 }
 
 const DISPLAY_NAMES := {
@@ -121,6 +131,7 @@ const DISPLAY_NAMES := {
 	&"skeleton": "Skeleton", &"wolf": "Wolf", &"cultist": "Cultist", &"commander": "Jan", &"castle_lord": "Lord Corvane",
 	&"goblin_chief": "Goblin Chief", &"bone_caller": "Bone Caller", &"red_captain": "Red Captain", &"storm_caller": "Storm Caller", &"red_magister": "Red Magister", &"griffin_marshal": "Griffin Marshal",
 	&"captain_harl": "Captain Harl", &"general_varga": "General Varga", &"chancellor_merrin": "Chancellor Merrin",
+	&"commander_wizard": "Jan", &"commander_cleric": "Jan", &"commander_rogue": "Jan", &"commander_ranger": "Jan",
 }
 
 
@@ -153,7 +164,8 @@ func test_roster_counts_by_kind():
 	assert_eq(_ids_of_kind(catalog, E).size(), 10, "7 commanders and 3 minibosses")
 	assert_eq(_ids_of_kind(catalog, H),
 		[&"archer", &"cleric", &"knight", &"mage", &"rogue", &"shaman"] as Array[StringName])
-	assert_eq(_ids_of_kind(catalog, K), [&"commander"] as Array[StringName])
+	assert_eq(_ids_of_kind(catalog, K),
+		[&"commander", &"commander_cleric", &"commander_ranger", &"commander_rogue", &"commander_wizard"] as Array[StringName])
 
 
 func test_each_unit_matches_the_roadmap_numbers():
@@ -190,7 +202,7 @@ func test_ranged_units_and_shots_follow_the_table():
 	for id in catalog.get_ids():
 		if (catalog.get_by_id(id) as UnitTypeData).is_ranged():
 			ranged.append(id)
-	assert_eq(ranged, [&"archer", &"battle_mage", &"bone_caller", &"bowman", &"chancellor_merrin", &"cultist", &"mage", &"red_magister", &"shaman",
+	assert_eq(ranged, [&"archer", &"battle_mage", &"bone_caller", &"bowman", &"chancellor_merrin", &"commander_ranger", &"cultist", &"mage", &"red_magister", &"shaman",
 		&"storm_caller", &"storm_shaman"] as Array[StringName])
 
 

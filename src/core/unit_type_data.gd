@@ -28,7 +28,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var size: int = 1 ## Footprint: 1 (one tile), 2 (three tiles) or 3 (seven tiles). See Grid.footprint_tiles.
 @export var damage_type: StringName = Ids.DAMAGE_SLASH ## The physical type of its attack, one of Ids.PHYSICAL_TYPES.
 @export var element: StringName = &"" ## Extra damage of its attack by nature (RulesConfig.element_share): one of Ids.ELEMENTS, or empty.
-@export var mag: int = 0 ## Champions: the power of their abilities. Enemy commanders: the power of their spells.
+@export var mag: int = 0 ## Champions: the power of their abilities. Enemy commanders: the power of their spells. Commander: Ability Power it starts with on top of the rules' number.
 
 ## PNG shown in the UI. Empty or missing = the generic one (Portraits).
 @export_file("*.png") var portrait: String = ""
@@ -44,7 +44,8 @@ var shape: StringName = &"" ## The attack shape a hero has learned (HeroClassDat
 @export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
 
 @export_group("Hero classes")
-## Champions: their one class, whose ranks they climb with XP (HeroRanks). Minibosses: two or more, at `class_ranks`.
+## Champions: their one class, whose ranks they climb with XP (HeroRanks). Commander: its one class, whose skill tree
+## (SkillData.hero_class) its level-ups offer; it has no ranks. Minibosses: two or more, at `class_ranks`.
 @export var hero_classes: Array[HeroClassData] = []
 @export var class_ranks: Array[int] = [] ## The rank in each class. In a file only for enemy commanders: Content raises them when it loads.
 
@@ -145,8 +146,8 @@ func validate() -> PackedStringArray:
 		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.PHYSICAL_TYPES])
 	if element != &"" and not Ids.ELEMENTS.has(element):
 		problems.append("element '%s' is not empty or one of %s" % [element, Ids.ELEMENTS])
-	if kind not in [Ids.UNIT_KIND_CHAMPION, Ids.UNIT_KIND_ENEMY_COMMANDER] and mag != 0:
-		problems.append("mag must be 0 unless the unit is a champion or an enemy commander (got %d)" % mag)
+	if kind == Ids.UNIT_KIND_CREATURE and mag != 0:
+		problems.append("mag must be 0 unless the unit is a champion or a commander (got %d)" % mag)
 	if tier < 1 or tier > MAX_TIER:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if power_factor <= 0.0:
@@ -189,15 +190,15 @@ func validate() -> PackedStringArray:
 	return problems
 
 
-## A champion has one class at most and its rank is the game's business; an enemy commander has a rank in each of its classes.
+## A champion and the commander have one class at most and its rank is the game's business; an enemy commander has a rank in each of its classes.
 func _validate_classes(problems: PackedStringArray) -> void:
 	if hero_classes.has(null):
 		problems.append("hero_classes: an entry is empty")
 	elif kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 		if class_ranks.size() != hero_classes.size():
 			problems.append("class_ranks needs one rank for each of its %d classes (got %d)" % [hero_classes.size(), class_ranks.size()])
-	elif hero_classes.size() > (1 if kind == Ids.UNIT_KIND_CHAMPION else 0) or not class_ranks.is_empty():
-		problems.append("only a champion has a class, one, and only an enemy commander has class_ranks")
+	elif hero_classes.size() > (0 if kind == Ids.UNIT_KIND_CREATURE else 1) or not class_ranks.is_empty():
+		problems.append("only a champion or commander has a class, one, and only an enemy commander has class_ranks")
 	for rank in class_ranks:
 		if rank < 1 or rank > HeroClassData.RANKS:
 			problems.append("class_ranks must be 1 to %d (got %d)" % [HeroClassData.RANKS, rank])

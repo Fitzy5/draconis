@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"rogue_light_step"
+display_name = "Light Step"
+description = "Jan has +1 Speed and +2 initiative. Your troops have +6 physical resistance in battle. The army also travels further each day."
+hero_class = &"rogue"
+class_row = 1
+own_bonuses = Dictionary[StringName, int]({
+&"mov": 1,
+&"ini": 2
+})
+troop_flat = Dictionary[StringName, int]({
+&"resist": 6
+})

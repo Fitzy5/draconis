@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"wizard_wide_mind"
+display_name = "Wide Mind"
+description = "Jan has +3 Ability Power and 2 more mana in every battle."
+hero_class = &"wizard"
+class_row = 3
+requires = Array[StringName]([&"wizard_arcane_bolt", &"wizard_open_book"])
+own_bonuses = Dictionary[StringName, int]({
+&"mag": 3,
+&"mana": 2
+})

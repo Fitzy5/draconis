@@ -10,6 +10,7 @@ extends SceneTree
 ##     --route=random          random (by seed), forest or marsh
 ##     --places=mix            mix (each place on its way with PLACE_CHANCE, by seed), all (every place, also those on the
 ##                             other route), or none
+##     --class=commander       the commander (unit type id) it plays: commander is the Knight, else commander_wizard and so on
 ##     --trips=2               trips home it may make from beyond the Green Fields (a normal run has one, ROADMAP 4c.4)
 ##     --probe                 also fight every battle again on copies, with more or fewer enemies (PROBES), to see how
 ##                             strong the player really is against the power rating
@@ -71,12 +72,15 @@ const PICK_RANK: Array[StringName] = [&"first_in_line", &"closed_ranks", &"sharp
 	&"dark_sky", &"open_storm", &"long_shadow", &"last_word", &"open_wounds", &"bad_dreams", &"draconic_dusk",
 	&"raised_shields", &"heavy_air", &"stopped_clock", &"long_stride"]
 
+const CLASS_SKILL_PLACE := 4 ## A skill of the commander's class is taken before the abilities from this place of PICK_RANK on.
+
 var _content: Content
 var _game: GameState
 var _world: OverworldState
 var _run: Dictionary = {}
 var _probe := false
 var _max_trips := 1
+var _commander_id: StringName = &""
 var _long_trips := 0 ## Trips home made from beyond the Green Fields in this run.
 var _places: Array[StringName] = [] ## Dungeon ids this run wants to visit.
 var _left_places: Dictionary[StringName, float] = {} ## Place it had to leave -> its power then.
@@ -88,7 +92,7 @@ func _initialize() -> void:
 	if args.has("--report"):
 		quit(_report(args.slice(args.find("--report") + 1)))
 		return
-	var options := {"seeds": "200", "first": "1", "route": "random", "places": "mix", "trips": "2", "out": ""}
+	var options := {"seeds": "200", "first": "1", "route": "random", "places": "mix", "trips": "2", "out": "", "class": "commander"}
 	var is_new_game := args.has("--new-game")
 	if is_new_game:
 		args.remove_at(args.find("--new-game"))
@@ -117,6 +121,7 @@ func _initialize() -> void:
 		quit(0)
 		return
 	_max_trips = int(options["trips"])
+	_commander_id = StringName(options["class"])
 	var lines := PackedStringArray()
 	var first := int(options["first"])
 	for seed_value in range(first, first + int(options["seeds"])):
@@ -192,7 +197,7 @@ func _start_game(seed_value: int) -> void:
 	_long_trips = 0
 	_places.clear()
 	_left_places.clear()
-	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value)
+	_game = GameState.new_game(_content, GameState.default_starter_cards(_content), seed_value, null, _commander_id)
 	_world = _game.overworld
 
 
@@ -729,6 +734,9 @@ func _pick_offers() -> void:
 
 
 func _pick_place(offer_id: StringName) -> int:
+	var skill := _content.skills.get_by_id(offer_id) as SkillData
+	if skill != null and skill.is_class_skill():
+		return CLASS_SKILL_PLACE
 	var place := PICK_RANK.find(offer_id)
 	return place if place != -1 else PICK_RANK.size()
 

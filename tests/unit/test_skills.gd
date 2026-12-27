@@ -36,13 +36,19 @@ func _level_up(game: GameState, rng: Rng) -> void:
 		- game.commander.xp, _content.cards, rng, _content.rules, _content.skills, game.army, game.collection)
 
 
+## The offer without the skill of the commander's class, which comes first.
+func _tree_part(offer: Array[StringName]) -> Array[StringName]:
+	assert_true(_skill(offer[0]).is_class_skill())
+	return offer.slice(1)
+
+
 func test_an_offer_holds_two_skills_of_started_trees_and_one_of_a_new_tree() -> void:
 	for seed_value in 15:
 		var game := _new_game()
 		var skills := game.commander.skills
 		var rng := _rng(seed_value)
 		_level_up(game, rng)
-		var first := game.commander.get_offer()
+		var first := _tree_part(game.commander.get_offer())
 		var trees := {}
 		for id in first:
 			trees[_skill(id).tree] = true
@@ -51,7 +57,7 @@ func test_an_offer_holds_two_skills_of_started_trees_and_one_of_a_new_tree() -> 
 		skills.learn(_skill(&"closed_ranks"))
 		game.commander.pending_offers.clear()
 		_level_up(game, rng)
-		var offer := game.commander.get_offer()
+		var offer := _tree_part(game.commander.get_offer())
 		assert_eq(offer.size(), 3)
 		assert_eq(offer.filter(func(id: StringName) -> bool: return _skill(id).tree == SkillData.TREE_DEFENSE).size(), 2)
 		for id in offer:
@@ -220,6 +226,59 @@ func test_troop_bonuses_and_better_cards_count_in_battle_for_the_player_only() -
 	for instance_id in game.collection.get_equipped_ids():
 		if game.collection.get_card_id(instance_id) == &"battle_cry":
 			assert_eq(battle.deck.get_card(instance_id).amount, 20)
+
+
+func test_every_class_of_the_commander_has_its_own_tree_and_only_that_is_offered() -> void:
+	var commanders := _content.get_commanders()
+	assert_eq(commanders.size(), _content.classes.size())
+	for type in commanders:
+		var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 5, null, type.id)
+		var own := type.hero_classes[0].id
+		game.commander.level = _content.rules.skill_row_levels[-1]
+		var learned := 0
+		while true: # one class skill in every offer until the whole tree is learned
+			var offer := HeroProgression.roll_level_offer(game.commander, _content.cards, _content.skills, _rng(learned), _content.rules)
+			var of_class := offer.filter(func(id: StringName) -> bool: return _content.skills.has_id(id) and _skill(id).is_class_skill())
+			if of_class.is_empty():
+				break
+			assert_eq([of_class.size(), _skill(of_class[0]).hero_class], [1, own])
+			assert_eq(offer.size(), _content.rules.offer_card_count + 1)
+			game.commander.skills.learn(_skill(of_class[0]))
+			learned += 1
+		assert_eq(learned, 7, own)
+		var powers := BaseStats.raise(type, game.commander).abilities
+		assert_true(powers.has(type.hero_classes[0].power) and powers.has(type.hero_classes[0].ultimate), own)
+
+
+func test_class_skills_change_the_commander_in_battle() -> void:
+	var battle := _battle([&"knight_iron_coat", &"knight_strong_arm", &"knight_oath", &"knight_stand_fast", &"knight_sweeping_blow"])
+	var jan := battle.stacks[1]
+	var plain := _content.units.get_by_id(&"commander") as UnitTypeData
+	assert_eq([jan.type.hp, jan.top_hp], [313, 250], "+25% of 250; the skills came after the HP was set")
+	assert_eq([jan.type.dmg_min, jan.type.dmg_max, jan.get_resistance(Ids.DAMAGE_SLASH)], [8, 16, 25])
+	assert_eq([jan.get_shape(_content.rules), jan.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.SHAPE_MASS, 100])
+	assert_eq(battle.stacks[2].get_perk(SkillData.PERK_STRIKE_BACK), 0, "only the commander")
+	assert_eq(plain.dmg_min, 4, "the definition itself is untouched")
+	for i in 20:
+		if battle.active_unit_id == 1:
+			break
+		battle.apply_action(CombatAction.defend(battle.active_unit_id))
+	var mana := battle.deck.mana
+	assert_true(battle.apply_action(CombatAction.ability(1, &"battle_oath")).ok)
+	assert_eq(battle.deck.mana, mana - 3, "it takes the mana of the cards")
+
+
+func test_the_class_survives_a_save() -> void:
+	var game := GameState.new_game(_content, GameState.default_starter_cards(_content), 5, null, &"commander_wizard")
+	assert_eq(game.commander.get_spell_power(), _content.rules.commander_start_spell_power + 2)
+	for id: StringName in [&"wizard_sharp_mind", &"wizard_open_book"]:
+		game.commander.skills.learn(_skill(id))
+	var result := SaveSystem.from_json(SaveSystem.to_json(game), _content)
+	assert_true(result.ok, result.error)
+	var loaded := result.state.commander
+	assert_eq([loaded.type.id, loaded.get_hero_class().id], [&"commander_wizard", &"wizard"])
+	assert_eq(loaded.get_spell_power(), _content.rules.commander_start_spell_power + 4)
+	assert_eq(loaded.get_hand_size(_content.rules), _content.rules.commander_start_hand_size + 1)
 
 
 func test_learned_abilities_and_offers_with_abilities_survive_a_save() -> void:

@@ -485,7 +485,7 @@ func _refresh_commander() -> void:
 		return
 	var commander := game.commander
 	commander_portrait.texture = Portraits.load_for(commander.type.portrait)
-	commander_portrait.tooltip_text = commander.type.display_name
+	commander_portrait.tooltip_text = "%s, %s" % [commander.type.display_name, commander.type.get_class_title()]
 	commander_level_label.text = "Level %d   Speed %d" % [commander.level, commander.get_speed()]
 	commander_hp_label.text = "HP %d / %d" % [commander.current_hp, commander.get_max_hp(GameManager.get_content().rules)]
 

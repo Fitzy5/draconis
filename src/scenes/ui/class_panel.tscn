@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/class_panel.gd" id="2_class"]
+
+[node name="ClassPanel" instance=ExtResource("1_panel")]
+script = ExtResource("2_class")
+modal = true
+title = "Who is Jan?"
+panel_id = &"class_choice"
+
+[node name="Note" type="Label" parent="VBox/Body" index="0"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Pick a class for this game. Every level-up offers one of its skills."
+horizontal_alignment = 1
+
+[node name="Classes" type="HBoxContainer" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 8

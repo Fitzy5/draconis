@@ -113,6 +113,43 @@ def commander(c):  # Jan, a sergeant: a plain iron hat, no crown
     c.box(6, 9, 25, 10, "steel")
 
 
+def jan(c, coat, trim):
+    """Jan's face and beard, for the classes without the iron hat."""
+    shoulders(c, coat, trim)
+    face(c)
+    c.poly([(11, 17), (20, 17), (19, 22), (16, 24), (12, 22)], "bark")
+    c.box(14, 18, 17, 18, "skin")
+
+
+def jan_hood(c, color):
+    c.poly([(15, 2), (16, 2), (23, 8), (25, 24), (21, 25), (21, 12), (18, 8), (13, 8), (10, 12), (10, 25), (6, 24), (8, 8)], color)
+
+
+def commander_wizard(c):
+    jan(c, "water", "gold")
+    wide_hat(c, "water", "gold")
+    orb_staff(c, 28, "magic_lightning")
+
+
+def commander_cleric(c):
+    jan(c, "cloth_pale", "gold")
+    jan_hood(c, "cloth_pale")
+    orb_staff(c, 28, "magic_heal")
+
+
+def commander_rogue(c):
+    jan(c, "cloth_dark", "leather")
+    jan_hood(c, "steel_dark")
+    daggers(c)
+
+
+def commander_ranger(c):
+    bow(c, "wood")
+    jan(c, "leather", "gold")
+    jan_hood(c, "leaf_forest")
+    c.both(c.line, [(3, 14), (5, 22)], "magic_physical")
+
+
 def bowman(c):
     bow(c, "wood")
     shoulders(c, "leather")
@@ -352,6 +389,8 @@ def generic(c):
 # id -> how it is drawn, and the color that runs down behind it.
 PICTURES = {
     "swordsman": (swordsman, "magic_physical"), "knight": (knight, "glow_eyes"), "commander": (commander, "gold"),
+    "commander_wizard": (commander_wizard, "magic_lightning"), "commander_cleric": (commander_cleric, "magic_heal"),
+    "commander_rogue": (commander_rogue, "steel"), "commander_ranger": (commander_ranger, "leaf_fields"),
     "bowman": (bowman, "magic_physical"), "archer": (archer, "leaf_fields"), "skirmisher": (skirmisher, "leather"),
     "rogue": (rogue, "steel"), "battle_mage": (battle_mage, "magic_fire"), "mage": (mage, "magic_fire"),
     "acolyte": (acolyte, "magic_heal"), "cleric": (cleric, "magic_heal"),

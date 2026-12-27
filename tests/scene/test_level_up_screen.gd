@@ -135,7 +135,7 @@ func test_an_auto_combat_victory_that_levels_up_opens_the_screen_over_the_overwo
 	assert_eq(commander.pending_offers.size(), commander.level - 1)
 	assert_true(LevelUpMenu.is_open())
 	assert_eq(_screen().title, "Level 2!")
-	assert_eq(_screen().cards.get_child_count(), 3)
+	assert_eq(_screen().cards.get_child_count(), 4, "one skill of the class of the commander and three others")
 
 
 func test_a_victory_without_a_level_up_opens_nothing() -> void:

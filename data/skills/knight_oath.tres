@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+[ext_resource type="Resource" path="res://data/abilities/battle_oath.tres" id="2_ability"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"knight_oath"
+display_name = "Battle Oath"
+description = "Jan learns an ability for battle."
+hero_class = &"knight"
+class_row = 2
+requires = Array[StringName]([&"knight_iron_coat", &"knight_strong_arm"])
+teaches = ExtResource("2_ability")

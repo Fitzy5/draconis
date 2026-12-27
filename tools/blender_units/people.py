@@ -355,12 +355,26 @@ def _dragon(p, centre, size, w, color="gold:metal"):
 # --- Jan, Leo and the heroes -------------------------------------------------------------------------------------------
 
 def jan(p):
-    """Sergeant of the Lantern Company: an old kettle hat, a beard, a padded coat under the Company's blue."""
-    p.legs("leather*0.9:cloth", "leather*0.75:leather", "leather:leather", boot_top=0.8)
-    p.trunk("steel_dark*1.05:mail", chest=1.06, belly=1.08)
-    p.skirt("steel_dark:mail", p.hip - 0.22, flare=0.05, wave=0.02, full=0.05, trim="steel_dark*0.8:mail")
-    p.arms("cloth_pale*0.92:cloth", "leather*0.85:leather", bracer="leather:leather")
+    """Sergeant of the Lantern Company, as a Knight: an old kettle hat, a beard, a padded coat under the Company's blue."""
+    _jan_coat(p, "steel_dark*1.05:mail", "steel_dark:mail", "steel_dark*0.8:mail", "player*0.85")
     p.shoulders("steel*0.85:metal", "steel*1.05:metal", size=0.98)
+    p.scarf("player*0.7", knot=False)
+    n, w = p.neck, p.follow_head
+    p.loft([((0, 0.01, n + 0.27), 0.155, 0.17), ((0, 0.005, n + 0.262), 0.29, 0.3), ((0, 0.005, n + 0.28), 0.292, 0.302), ((0, 0.01, n + 0.33), 0.186, 0.204),
+            ((0, 0.01, n + 0.36), 0.18, 0.198), ((0, 0.01, n + 0.44), 0.158, 0.176), ((0, 0.01, n + 0.505), 0.098, 0.115), ((0, 0.01, n + 0.53), 0.02, 0.03)],
+           "steel_dark*1.15:metal", w, sides=14, bands=["steel_dark*0.7:metal", "steel:metal", "steel*0.95:metal", "steel_dark*0.8:metal", None, None, None, None])
+    p.sword(blade="steel*1.15:metal", hilt="steel_dark:metal")
+    p.shield("player*0.75:cloth", "steel:metal", "kite", lambda m, w: p.plate(
+        _rough([(-0.4, -0.7), (0.4, -0.7), (0.4, 0.35), (0, 0.85), (-0.4, 0.35)], 0.13), 0.02, "gold:metal", w, m, bulge=0.02))
+
+
+def _jan_coat(p, trunk, skirt, trim, cape, bottom=0.0):
+    """What Jan wears in every class: the Company's blue with its flame, the lantern, and the beard. `bottom`: how much
+    longer than a soldier's the coat is."""
+    p.legs("leather*0.9:cloth", "leather*0.75:leather", "leather:leather", boot_top=0.8)
+    p.trunk(trunk, chest=1.06, belly=1.08)
+    p.skirt(skirt, p.hip - 0.22 - bottom, flare=0.05, wave=0.02, full=0.05, trim=trim)
+    p.arms("cloth_pale*0.92:cloth", "leather*0.85:leather", bracer="leather:leather")
 
     def flame():
         chest, z = p.bone("chest"), p.chest + 0.05
@@ -370,18 +384,38 @@ def jan(p):
     p.belt()
     p.pouch(-0.16)
     p.lantern(0.18)
-    p.cape("player*0.85", p.hip - 0.15, wide=0.27, clasp="gold:metal", trim="player*0.62:cloth")
-    p.scarf("player*0.7", knot=False)
+    p.cape(cape, p.hip - 0.15, wide=0.27, clasp="gold:metal", trim="player*0.62:cloth")
     p.head(brow="bark*0.9", jaw=1.06, frown=0.06)
     p.hair("bark*1.05", length=0.1, fringe=False)
     p.beard("bark*1.1", long=0.09)
-    n, w = p.neck, p.follow_head
-    p.loft([((0, 0.01, n + 0.27), 0.155, 0.17), ((0, 0.005, n + 0.262), 0.29, 0.3), ((0, 0.005, n + 0.28), 0.292, 0.302), ((0, 0.01, n + 0.33), 0.186, 0.204),
-            ((0, 0.01, n + 0.36), 0.18, 0.198), ((0, 0.01, n + 0.44), 0.158, 0.176), ((0, 0.01, n + 0.505), 0.098, 0.115), ((0, 0.01, n + 0.53), 0.02, 0.03)],
-           "steel_dark*1.15:metal", w, sides=14, bands=["steel_dark*0.7:metal", "steel:metal", "steel*0.95:metal", "steel_dark*0.8:metal", None, None, None, None])
-    p.sword(blade="steel*1.15:metal", hilt="steel_dark:metal")
-    p.shield("player*0.75:cloth", "steel:metal", "kite", lambda m, w: p.plate(
-        _rough([(-0.4, -0.7), (0.4, -0.7), (0.4, 0.35), (0, 0.85), (-0.4, 0.35)], 0.13), 0.02, "gold:metal", w, m, bulge=0.02))
+
+
+def jan_wizard(p):
+    _jan_coat(p, "water*1.1:cloth", "water*1.1:cloth", "gold*0.85:cloth", "player*0.85", bottom=0.12)
+    p.scarf("player*0.7", knot=False)
+    p.wizard_hat("player*0.8", "gold:metal", brim=0.34)
+    p.staff("magic_lightning")
+
+
+def jan_cleric(p):
+    _jan_coat(p, "cloth_pale:cloth", "cloth_pale:cloth", "gold*0.85:cloth", "cloth_pale*0.95", bottom=0.12)
+    p.hood("cloth_pale", open_at=54, rim="gold*0.85:cloth")
+    p.staff("magic_heal")
+
+
+def jan_rogue(p):
+    _jan_coat(p, "stone_dark*1.1:cloth", "stone_dark:cloth", "stone_dark*0.75:cloth", "stone_dark")
+    p.hood("steel_dark*0.95", peak=1.4, open_at=54, rim="player*0.8:cloth")
+    p.dagger("r", "steel*1.15:metal")
+    p.dagger("l", "steel*1.15:metal")
+
+
+def jan_ranger(p):
+    _jan_coat(p, "leather*1.1:leather", "leather:leather", "leather*0.8:leather", "leaf_forest*0.85")
+    p.quiver("leather", "bone:cloth")
+    p.hood("leaf_forest*0.9", mantle=False, open_at=54, rim="leaf_fields*0.9:cloth")
+    p.scarf("leaf_forest*0.8", knot=False)
+    p.bow()
 
 
 def leo(p):
@@ -669,11 +703,13 @@ SWORD = ["Idle_A", "Walking_A", "Melee_1H_Attack_Slice_Diagonal"] + COMMON
 KNIVES = ["Idle_A", "Running_A", "Melee_Dualwield_Attack_Stab"] + COMMON
 BOW = ["Idle_A", "Walking_A", "Ranged_Bow_Draw", "Ranged_Bow_Release", "Melee_1H_Attack_Chop"] + COMMON
 STAFF = ["Idle_A_Staff", "Walking_A_Staff", "Ranged_Magic_Shoot", "Melee_1H_Attack_Chop"] + COMMON
-RIDER = ["Sit_Chair_Idle_Riding"] + SWORD
+RIDER = ["Sit_Chair_Idle_Riding"]
 
 # The clips after a "+" are for the encounters where we meet them (data/visuals/encounters).
 PEOPLE = {
-    "commander": (jan, RIDER), "leo": (leo, SWORD), "cleric": (odell, STAFF), "knight": (bastian, SWORD), "mage": (iria, STAFF),
+    "commander": (jan, RIDER + SWORD), "commander_wizard": (jan_wizard, RIDER + STAFF), "commander_cleric": (jan_cleric, RIDER + STAFF),
+    "commander_rogue": (jan_rogue, RIDER + KNIVES), "commander_ranger": (jan_ranger, RIDER + BOW),
+    "leo": (leo, SWORD), "cleric": (odell, STAFF), "knight": (bastian, SWORD), "mage": (iria, STAFF),
     "archer": (wren, BOW + ["Ranged_Bow_Aiming_Idle"]), "rogue": (pim, KNIVES + ["Waving"]), "shaman": (oru, STAFF), "swordsman": (swordsman, SWORD), "bowman": (bowman, BOW),
     "skirmisher": (skirmisher, KNIVES), "battle_mage": (battle_mage, STAFF), "acolyte": (acolyte, STAFF), "storm_shaman": (storm_shaman, STAFF),
 }

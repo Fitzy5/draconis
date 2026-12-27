@@ -302,7 +302,7 @@ func test_a_victory_gives_xp_for_the_killed_power_and_a_level() -> void:
 	assert_between(loot.xp, 100, 399, "enough for level 2 only")
 	assert_eq(loot.levels_gained, 1)
 	assert_eq([game.commander.level, game.commander.xp, game.commander.knowledge], [2, loot.xp, 3])
-	assert_eq(game.commander.get_offer().size(), 3)
+	assert_eq(game.commander.get_offer().size(), 4, "one skill of the class of the commander and three others")
 	assert_eq(game.commander.current_hp, 270)
 
 
