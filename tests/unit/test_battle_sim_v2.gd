@@ -214,7 +214,7 @@ func _run_seeds(arena: StringName, seeds: Array) -> void:
 			totals[type] = totals.get(type, 0) + run.seen[type]
 	# Proof that these were real fights and that both sides had a chance.
 	for type: StringName in [BattleState.EVENT_MOVED, BattleState.EVENT_ATTACKED, BattleState.EVENT_ABILITY_USED,
-			BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_HEALED, BattleState.EVENT_RETALIATED]:
+			BattleState.EVENT_CARD_PLAYED, BattleState.EVENT_HEALED]:
 		assert_gt(totals.get(type, 0), 10, "%s happens" % type)
 	assert_between(wins, 1, seeds.size() - 1)
 	gut.p("%s, %d battles: %d won, turns avg %.1f max %d, %s" % [arena, seeds.size(), wins,

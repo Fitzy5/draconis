@@ -543,7 +543,7 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
 | SHOTS | Ranged attacks per battle |
 | SIZE | 1 (1x1), 2 (2x2) or 3 (3x3) tiles |
-| Traits | `flying`, `multi_strike` (hits every adjacent enemy), `no_retaliation`, `split` (Wolf, 4b.5), ... |
+| Traits | `flying`, `multi_strike` (hits every adjacent enemy), `split` (Wolf, 4b.5), ... |
 | Tier, gold cost, weekly growth | For recruiting and level-up offers |
 | Resistances, abilities | As now |
 
@@ -562,8 +562,9 @@ damage = max(1, round(total * pct_mods * ranged_mult * (1 - resistance)))      5
 - ATK is the damage of one creature. Levels, ranks and equipment raise it; it keeps one decimal.
 - `pct_mods`: product of active "+/- % damage" effects. Buffs and debuffs change this total, not ATK.
 - `ranged_mult`: 0.5 for a shot with an enemy adjacent to the shooter, else 1.0. No attack reaches beyond its range.
-- **Retaliation**: a stack hit by a melee attack strikes back once (after taking the damage, with the creatures it
-  has left), and then not again until its own next turn. `no_retaliation` attackers are never struck back.
+- **Retaliation**: only a stack with the level-up trait Strike Back, which no unit starts with. Hit by a melee attack it
+  strikes back once with 50% of its damage, 100% at tier II (after taking the damage, with the creatures it
+  has left), and then not again until its own next turn.
 - Ranged: each shot spends 1 of SHOTS; with 0 shots left the stack can only fight in melee. Shots refill after battle.
 
 Ranged attacks already exist in the rules (Archer range 4, Cultist range 4), but on a 10x8 grid with no projectile
@@ -749,7 +750,7 @@ The odds are shown before the player confirms. Available at the deployment scree
 | Storm Shaman (Shaman) | 2 | 1 | 12 | 5 | 4 | 3-5 lightning | 10 | 4 | 6 / 8 | Static (lesser Slow) | 85 |
 | Cave Bear | 3 | 2 | 45 | 10 | 9 | 8-12 | 7 | 4 | melee | | 250 |
 | Griffin | 3 | 2 | 35 | 11 | 8 | 6-10 | 12 | 7 | melee | flying | 300 |
-| Hydra | 4 | 3 | 140 | 15 | 14 | 18-26 | 6 | 3 | melee | multi_strike, no_retaliation | 1200 |
+| Hydra | 4 | 3 | 140 | 15 | 14 | 18-26 | 6 | 3 | melee | multi_strike | 1200 |
 | Dragon | 5 | 3 | 220 | 20 | 18 | 30-45 fire | 11 | 8 | melee | flying, Fire Breath (lesser Firestorm) | 2500 |
 
 Enemies: Goblin, Skeleton, Wolf and Cultist get the same stat block (tier 1, size 1). The Wolf has the passive trait
@@ -819,7 +820,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 - **M9-T3: Stack damage, retaliation, ranged shots**
   - Files: `src/core/damage.gd`, `tests/unit/test_stack_damage.gd`
   - Acceptance: at least 10 seeded hand-calculated cases (mod clamps at 0.3 and 3.0, long range half, adjacent shooter
-    half, crit, % mods, resistance); retaliation happens once per turn cycle and never against `no_retaliation`;
+    half, crit, % mods, resistance); retaliation happens once per turn cycle, only with the trait Strike Back;
     shots run out and the stack falls back to melee.
   - Model: **Opus / high**. Deps: M9-T2.
 - **M9-T4: Power rating**
@@ -982,7 +983,7 @@ logic in `src/core/` with GUT tests. M13 (overworld) only needs M9-T1, so it can
 | 5 | Can cards be cast anywhere, or only within a "command radius" around the commander? A radius ties cards to positioning. | Anywhere |
 | 6 | How many stacks in the army, and how many can be deployed per battle? | 7 in army; deploy 5 overworld, 3 dungeon |
 | 7 | Auto combat: random winner weighted by power (4b.4.9), or the stronger army always wins? | Weighted random with odds shown |
-| 8 | Keep retaliation (melee stacks strike back once)? | Yes |
+| 8 | Keep retaliation (melee stacks strike back once)? | Only as a trait a unit can gain (2026-12-27) |
 | 9 | Remove miss chances for stacks? | Yes |
 | 10 | Deck size limit now that level-ups add cards? | No limit (as now) |
 | 11 | Recruiting at the base with weekly growth, or do units come from somewhere else? | Base + weekly growth |
@@ -2025,7 +2026,7 @@ Price factor by the unit's tier: 1, 1.5, 2, 3, 4.
 | Battle Mage | Spreading Fire | Enemies right next to its target take 25% of the damage too. |
 | Storm Shaman | Storm Skin | Whoever hits it in melee takes 20% of that damage back. |
 | Cave Bear | Wounded Rage | The more HP it has lost, the harder it hits: up to +20% damage. |
-| Griffin | Ever Watchful | Strikes back every time it is hit in melee, not just once a turn. |
+| Griffin | Ever Watchful | Sees every blow coming: melee hits do 15% less damage to it. |
 | Hydra | Growing Heads | Heals 10% of its full HP at the start of its turn. |
 | Dragon | Dragon Fear | Enemies within 2 tiles have -3 ATK. |
 | Goblin | Gang Up | +5% damage for each friend next to its target, up to +15%. |

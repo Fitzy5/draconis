@@ -567,11 +567,12 @@ func test_an_initiative_effect_that_ends_moves_the_unit_on_the_timeline():
 
 # --- Attacks --------------------------------------------------------------------------------
 
-## Ten `a` next to eight `b` (unit ids 2 and 3), a's turn.
+## Ten `a` next to eight `b` (unit ids 2 and 3), a's turn. `b` has the trait Strike Back.
 func _duel(a_fields: Dictionary = {}, b_fields: Dictionary = {}, a_count: int = 10, b_count: int = 8) -> BattleState:
 	var battle := _started(_config([_at(_made(&"a", a_count, HERO, a_fields), Vector2i(2, 0))],
 		[_made(&"b", b_count, ENEMY, b_fields)]))
 	battle.stacks[3].anchor = Vector2i(2 + battle.stacks[2].type.size, 0)
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 100
 	_run_to(battle, 2)
 	return battle
 
@@ -648,12 +649,14 @@ func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
 	battle.stacks[4].anchor = Vector2i(1, 1)
 	battle.stacks[5].anchor = Vector2i(1, 2)
 	battle.stacks[6].anchor = Vector2i(0, 2)
+	for id in [3, 4, 5]:
+		battle.stacks[id].perks[SkillData.PERK_STRIKE_BACK] = 100
 	_run_to(battle, 2)
 	var result := battle.apply_action(CombatAction.attack(2, 4))
 	var hit := _of_type(result.events, BattleState.EVENT_ATTACKED).map(func(event: Dictionary) -> int: return event["target_id"])
 	assert_eq(hit, [4, 3, 5, 6])
-	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 4, "each strikes back")
-	assert_eq(battle.stacks[2].get_total_hp(), 500 - 4 * 6)
+	assert_eq(_of_type(result.events, BattleState.EVENT_RETALIATED).size(), 3, "each with the trait strikes back")
+	assert_eq(battle.stacks[2].get_total_hp(), 500 - 3 * 6)
 	assert_eq(battle.stacks[5].get_total_hp(), 13)
 	assert_eq(battle.stacks[3].get_total_hp(), 13)
 
@@ -683,6 +686,7 @@ func test_the_attack_preview_is_what_the_attack_does_with_buffs_and_resistance()
 	_run_to(battle, 2)
 	battle.stacks[2].set_modifier(&"test", Ids.STAT_DAMAGE_PCT, 0, 1.5)
 	battle.stacks[3].temp_hp = 5
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 50
 	var preview := _assert_preview_is_exact(battle, 3)
 	assert_eq(preview.damage[3], 40, "10 * 3, +50%, +10% from the commander's aura, 20 resistance: 39.6")
 	assert_true(preview.damage.has(2), "the strike back is in it")
@@ -696,7 +700,7 @@ func test_the_attack_preview_covers_everybody_a_multi_strike_hits():
 	_run_to(battle, 2)
 	var preview := _assert_preview_is_exact(battle, 3)
 	assert_eq([preview.damage[4], preview.killed[4]], [20, 2], "no more than it has")
-	assert_eq(preview.damage.keys().size(), 3)
+	assert_eq(preview.damage.keys().size(), 2, "nobody strikes back without the trait")
 
 
 func test_a_multi_strike_attacker_that_falls_stops_attacking():

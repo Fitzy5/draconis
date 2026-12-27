@@ -27,7 +27,6 @@ const WEARER_NAMES: Dictionary[StringName, String] = {
 const TRAIT_TEXTS: Dictionary[StringName, String] = {
 	Ids.TRAIT_FLYING: "Moves over walls and units, and lands on free tiles.",
 	Ids.TRAIT_MULTI_STRIKE: "A melee attack hits every enemy next to it.",
-	Ids.TRAIT_NO_RETALIATION: "Nobody strikes back at it.",
 	Ids.TRAIT_SPLIT: "Splits into two stacks the first time it is hit and survives.",
 }
 ## What the attack shape of a hero does.
@@ -335,7 +334,8 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 		result.append(_row("Ability power", str(battle.commander.get_spell_power())))
 		result.append(_row("Knowledge", str(battle.commander.get_knowledge())))
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
-	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
+	if stack.get_perk(SkillData.PERK_STRIKE_BACK) > 0:
+		result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	var names: Dictionary[String, StringName] = {}
 	var texts := terms(trait_lines(stack, battle.rules))
 	for trait_id: StringName in type.traits:

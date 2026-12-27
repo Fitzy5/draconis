@@ -11,9 +11,9 @@ extends RefCounted
 ## A concentrated attack (AttackShape) does more damage and ignores part of the resistance; a retaliation never has a shape.
 ##
 ## An attack is a shot when the attacker can_shoot() (ranged type, shots left). A shot spends one shot, is never struck back
-## and does shooter_adjacent_multiplier with an enemy next to the shooter. Every other attack is melee: the target may
-## retaliate (once until its own next turn, never against no_retaliation). Retaliation is always melee, even from a ranged
-## stack, and spends no shot.
+## and does shooter_adjacent_multiplier with an enemy next to the shooter. Every other attack is melee: a target with
+## the trait Strike Back (perk strike_back_pct) retaliates, once until its own next turn. Nobody else does. Retaliation is
+## always melee, even from a ranged stack, and spends no shot.
 ##
 ## Range: no attack reaches further than StackState.get_reach() tiles. Within it every shot does full damage, except
 ## for the trait far_shot (TraitRules.far_shot_multiplier, part of the caller's pct_mods).
@@ -101,14 +101,13 @@ static func stack_ranged_multiplier(attacker: StackState, shooter_is_adjacent: b
 	return rules.shooter_adjacent_multiplier if shooter_is_adjacent else 1.0
 
 
-## True when `defender` strikes back at a melee `attacker` now: alive, not yet retaliated since its own
-## last turn (or its special trait lets it do so every time), and the attacker is not no_retaliation.
+## True when `defender` strikes back at a melee `attacker` now: alive, with the trait for it, and not yet
+## retaliated since its own last turn.
 static func can_retaliate(defender: StackState, attacker: StackState) -> bool:
 	if defender == null or attacker == null or attacker.type == null:
 		return false
-	return not defender.is_dead() \
-		and (not defender.has_retaliated or TraitRules.has(defender, Ids.SPECIAL_ALWAYS_RETALIATES)) \
-		and not attacker.type.has_trait(Ids.TRAIT_NO_RETALIATION)
+	return not defender.is_dead() and not defender.has_retaliated \
+		and defender.get_perk(SkillData.PERK_STRIKE_BACK) > 0
 
 
 ## True when `attacker` may attack a target `distance` tiles away (footprint distance).
@@ -118,7 +117,8 @@ static func can_attack_at(attacker: StackState, distance: int) -> bool:
 
 ## Resolves one full attack and changes both stacks: works out the hit, spends a shot if it is one, applies
 ## the damage, then lets the target strike back if it is melee and can_retaliate (with the creatures it has
-## left, marking has_retaliated). `attacker_pct` and `defender_pct` are each side's "% damage" product.
+## left, marking has_retaliated). `attacker_pct` and `defender_pct` are each side's "% damage" product
+## (`defender_pct` with the share its trait strikes back with: TraitRules.hit_multiplier).
 ## Refuses (valid = false, nothing changed) bad input, a dead stack, or a target out of range.
 static func resolve_stack_attack(attacker: StackState, target: StackState, distance: int, shooter_is_adjacent: bool,
 		attacker_pct: float, defender_pct: float, rules: RulesConfig) -> StackAttackOutcome:

@@ -36,8 +36,11 @@ func _stack(t: UnitTypeData, count: int, side: StringName = Ids.SIDE_HERO) -> St
 	return StackState.from_type(1 if side == Ids.SIDE_HERO else 2, t, side, count)
 
 
+## Goblins with the trait Strike Back.
 func _enemy(count: int = 50, resistance: int = 0, hp: int = 10) -> StackState:
-	return _stack(_type(&"goblin", 3.0, resistance, hp), count, Ids.SIDE_ENEMY)
+	var goblins := _stack(_type(&"goblin", 3.0, resistance, hp), count, Ids.SIDE_ENEMY)
+	goblins.perks[SkillData.PERK_STRIKE_BACK] = 100
+	return goblins
 
 
 func _amount(attacker: StackState, target: StackState, adjacent: bool = false,
@@ -195,18 +198,13 @@ func test_retaliation_only_once_until_its_own_next_turn():
 	assert_true(third.retaliated, "strikes back again after its own turn")
 
 
-func test_no_retaliation_attacker_is_never_struck_back():
-	var hydra_type := _type(&"hydra")
-	hydra_type.traits = [Ids.TRAIT_NO_RETALIATION] as Array[StringName]
-	var hydra := _stack(hydra_type, 1)
+func test_nobody_strikes_back_without_the_trait():
 	var goblins := _enemy(50)
-	for i in 3:
-		goblins.clear_retaliation()
-		var outcome := Damage.resolve_stack_attack(hydra, goblins, 1, false, 1.0, 1.0, _rules)
-		assert_false(outcome.retaliated)
-		assert_false(goblins.has_retaliated, "a no_retaliation hit does not use up the target's strike back")
-	assert_false(Damage.can_retaliate(goblins, hydra))
-	assert_true(Damage.can_retaliate(goblins, _stack(_type(&"swordsman"), 1)))
+	goblins.perks.clear()
+	var swordsmen := _stack(_type(&"swordsman"), 10)
+	assert_false(Damage.can_retaliate(goblins, swordsmen))
+	assert_false(Damage.resolve_stack_attack(swordsmen, goblins, 1, false, 1.0, 1.0, _rules).retaliated)
+	assert_eq(swordsmen.get_total_hp(), 100)
 
 
 func test_killed_target_does_not_strike_back():
@@ -233,6 +231,7 @@ func test_ranged_defender_strikes_back_in_melee_without_a_shot():
 	# Bowmen with shots are hit in melee: they strike back in melee, full damage (no shooter penalty),
 	# and keep their shots. 10 swordsmen hit 10 bowmen (100 HP) for 30 -> 7 left; 7 * 3 = 21 back.
 	var bowmen := _stack(_ranged_type(&"bowman", 6, 10), 10, Ids.SIDE_ENEMY)
+	bowmen.perks[SkillData.PERK_STRIKE_BACK] = 100
 	var swordsmen := _stack(_type(&"swordsman"), 10)
 	var outcome := Damage.resolve_stack_attack(swordsmen, bowmen, 1, false, 1.0, 1.0, _rules)
 	assert_true(outcome.retaliated)

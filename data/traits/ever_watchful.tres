@@ -6,5 +6,6 @@
 script = ExtResource("1_trait")
 id = &"ever_watchful"
 display_name = "Ever Watchful"
-description = "Strikes back every time it is hit in melee, not just once a turn."
-effect = &"always_retaliates"
+description = "Sees every blow coming: melee hits do {amount}% less damage to it."
+effect = &"armor"
+amount = 15

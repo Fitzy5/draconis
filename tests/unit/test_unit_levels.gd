@@ -90,7 +90,7 @@ func test_traits_change_the_battle_copy_and_a_free_mage_tower_brings_its_element
 	var unit := BaseStats.make_unit(source, game.commander, _rules)
 	assert_eq([unit.type.hp, unit.type.ini], [roundi(plain.type.hp * 1.1), plain.type.ini + 1])
 	assert_eq([unit.get_resistance(Ids.DAMAGE_FIRE), plain.get_resistance(Ids.DAMAGE_FIRE)], [10, 0])
-	assert_eq([unit.get_element(_rules), unit.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.DAMAGE_FIRE, 25])
+	assert_eq([unit.get_element(_rules), unit.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.DAMAGE_FIRE, 50])
 	assert_almost_eq(unit.get_attack(), snappedf(plain.get_attack() * 1.1, 0.1), 0.0001, "a level-up raises the attack itself")
 	assert_eq(unit.get_damage_multiplier(), 1.0, "and not the total")
 	assert_gt(PowerRating.stack_power(unit, _rules), PowerRating.stack_power(plain, _rules) * 1.1)
