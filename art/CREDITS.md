@@ -4,7 +4,7 @@ Only CC0 assets and art made by camilo, and one OFL font. Record pack, author, l
 
 | Files | Pack | Author | Link | Licence |
 |---|---|---|---|---|
-| `fonts/menu.ttf`, `fonts/menu_bold.ttf` ("Menu Pixel") | Made from Fusion Pixel 8px Proportional: only the letters the game needs, some redrawn, new spacing, and a bold version | TakWolf | https://github.com/TakWolf/fusion-pixel-font (file from the npm package `@fontsource/fusion-pixel-8px-proportional-sc`) | SIL Open Font License 1.1, see `fonts/LICENSE-menu.txt` |
+| `fonts/menu.ttf`, `fonts/menu_bold.ttf` ("Draconis Menu") | Made from Alegreya Medium and Bold 2.009 with `tools/make_menu_font.py`: only the letters the game needs, tall digits, new sizes, a few added symbols | The Alegreya Project Authors (Juan Pablo del Peral, Huerta Tipográfica) | https://github.com/huertatipografica/Alegreya (files from the npm package `@expo-google-fonts/alegreya`) | SIL Open Font License 1.1, see `fonts/LICENSE-menu.txt` |
 | `fonts/icons.ttf` ("Draconis Icons") | Made for this game with `tools/make_icon_font.py` | this project | - | - |
 | `ui/frames.png`, `ui/slider.png`, `ui/check_on.png`, `ui/check_off.png` | Drawn by `tools/make_frames.py` | this project | | own |
 | `models/nature/*.glb` (23 files: trees, rocks, cave, logs, crops, tents, campfire, canoe, fences, sign, pot) | Nature Kit 2.1 | Kenney | https://kenney.nl/assets/nature-kit | CC0 1.0, see `models/nature/License.txt` |

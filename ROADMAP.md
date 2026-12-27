@@ -1053,7 +1053,7 @@ in. One style everywhere matters more than detail.
 | Bear, griffin, hydra | An improved model built from simple parts in the same colours. Public domain only (camilo, 2026-12-23): no CC-BY models. Possible CC0 starting points are in the asset list named in M15-T2 |
 | Light | A low, cold sun with long shadows under a heavy sky, thick fog that hides the map edge, strong warm light around fires; dungeons are dark with bright pools around the torches (M27-T2) |
 | Side colours | Player blue, enemy red, on a base ring and a flag, never by painting the whole unit |
-| UI | Floating panels with one Godot theme: dark pixel art without smear, hard square edges, gold as the one accent, a pixel font that is easy to read (M27-T6). How panels behave: 4c.8 |
+| UI | Floating panels with one Godot theme: dark pixel art without smear, hard square edges, gold as the one accent, an elegant serif font that is easy to read. How panels behave: 4c.8 |
 
 Model for each unit [PLACEHOLDER]; the stack unit is plain, its champion is 15% bigger with gold trim:
 
@@ -2068,7 +2068,7 @@ Rules of the style:
 - **Dark ground, pale or glowing things that matter.** Units, lights, magic and places to visit stand out by brightness, not by
   color alone. Player blue and enemy red stay.
 - **What the player must read is never smeared:** texts, numbers, grid, reach, targets and paths are drawn over the filter.
-- **Menus are pixel art without smear:** hard edges, no rounded corners, a pixel font that is easy to read, dark with one accent.
+- **Menus are pixel art without smear:** hard edges, no rounded corners, a smooth serif font that is easy to read, dark with one accent.
 - **Colors come from one place,** `data/visuals/palette.tres`, never from a scene or script.
 - **Every piece of art can be replaced by dropping in a file,** without code. `docs/art_guide.md` says where, how big and how.
 - The game must stay playable with the filter off.
