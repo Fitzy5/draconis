@@ -1,13 +1,13 @@
 extends GutTest
 # The trait `split` (the Wolf's passive): the first time a stack is hit and survives, it becomes two stacks, each with
-# 66% of the creatures it has left. Made-up types have a fixed damage roll and ATK = DEF, and crits are off, so
+# 66% of the creatures it has left. Made-up types have a fixed attack, so
 # damage = count * dmg. Unit ids: 1 = the commander, then the placements, then the enemies.
 
 const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules.
 
 
 func before_all() -> void:
@@ -16,7 +16,6 @@ func before_all() -> void:
 
 func before_each() -> void:
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 
 
 # --- Helpers --------------------------------------------------------------------------------
@@ -26,7 +25,7 @@ func _made(id: StringName, count: int, side: StringName, fields: Dictionary = {}
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 1, "dmg_max": 1, "ini": 10, "mov": 4, "gold_cost": 100}
+	var all := {"hp": 10, "atk": 1, "ini": 10, "mov": 4, "gold_cost": 100}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -94,9 +93,7 @@ func test_the_wolf_has_the_trait_and_the_rules_have_the_numbers() -> void:
 func test_the_wolf_hits_about_40_percent_harder_than_before() -> void:
 	var now := _content.units.get_by_id(&"wolf") as UnitTypeData
 	var before := now.duplicate() as UnitTypeData
-	before.atk = 6
-	before.dmg_min = 2
-	before.dmg_max = 4
+	before.atk = 3.15
 	for target_id: StringName in [&"swordsman", &"bowman", &"acolyte", &"knight", &"commander"]:
 		var target := StackState.from_type(-1, _content.units.get_by_id(target_id), HERO, 1)
 		var damages: Array = [now, before].map(func(type: UnitTypeData) -> float:
@@ -118,7 +115,7 @@ func test_a_stack_that_is_hit_becomes_two_with_66_percent_each() -> void:
 	assert_eq(half.anchor, Vector2i(9, 6), "beside it, on its own army's side")
 	assert_eq(_splits(result.events), [{"type": BattleState.EVENT_STACK_SPLIT, "unit_id": 3, "new_unit_id": 4,
 		"anchor": Vector2i(9, 6), "count": 7, "new_count": 7}] as Array[Dictionary])
-	assert_ne(battle.rng.get_state(), rng_calls, "the attack rolled")
+	assert_eq(battle.rng.get_state(), rng_calls, "an attack rolls no dice")
 	var types := _types(result.events)
 	assert_gt(types.find(BattleState.EVENT_STACK_SPLIT), types.rfind(BattleState.EVENT_DAMAGED), "after all the damage")
 
@@ -205,7 +202,7 @@ func test_a_damage_card_splits_it_and_an_area_does_not_hit_the_new_half() -> voi
 # --- The new half ---------------------------------------------------------------------------
 
 func test_the_new_half_has_the_same_effects_and_the_next_turn_after_the_old_one() -> void:
-	var battle := _battle([_made(&"men", 5, HERO)], [_pack(10)])
+	var battle := _battle([_made(&"men", 5, HERO)], [_pack(10, ENEMY, {"atk": 5})])
 	var old := battle.stacks[3]
 	old.statuses.apply(old, &"atk_down", Ids.STAT_ATK, -2, 1.0, 1)
 	old.statuses.apply(old, &"ini_down", Ids.STAT_INI, -5, 1.0, 3)

@@ -11,9 +11,7 @@ id = &"bowman"
 display_name = "Bowman"
 kind = &"creature"
 hp = 8
-atk = 6
-dmg_min = 2
-dmg_max = 3
+atk = 3.0
 ini = 9
 mov = 4
 stealth = 45
@@ -31,7 +29,7 @@ resistances = Dictionary[StringName, int]({
 &"cold": -50
 })
 tier = 1
-power_factor = 1.406
+power_factor = 1.397
 gold_cost = 50
 weekly_growth = 10
 portrait = "res://art/portraits/bowman.png"

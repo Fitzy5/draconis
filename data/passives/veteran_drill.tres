@@ -6,9 +6,9 @@
 script = ExtResource("1_passive")
 id = &"veteran_drill"
 display_name = "Veteran Drill"
-description = "Army: +1 ATK"
+description = "Army: +5% ATK"
 rarity = &"common"
 max_times = 1
 effects = Dictionary[StringName, int]({
-&"army_atk": 1
+&"army_atk": 5
 })

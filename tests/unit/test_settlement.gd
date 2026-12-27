@@ -106,14 +106,14 @@ func test_worn_equipment_raises_the_stack_and_sleeps_with_its_level() -> void:
 	var stack := _game.army.find_stack(&"swordsman")
 	var plain := BaseStats.make_unit(stack, _game.commander, _rules)
 	stack.gear = [_item(&"honed_weapons"), _item(&"padded_jackets")]
-	var weapons := roundi(stack.type.atk * _item(&"honed_weapons").get_bonus(Ids.STAT_ATK) / 100.0)
-	assert_gt(weapons, 0)
+	var weapons := stack.type.atk * _item(&"honed_weapons").get_bonus(Ids.STAT_ATK) / 100.0
+	assert_gt(weapons, 0.0)
 	var armor := _item(&"padded_jackets")
 	for level in [1, 5]:
 		stack.xp = (level - 1) * _rules.unit_battles_per_level
 		var raised := BaseStats.make_unit(stack, _game.commander, _rules)
 		var is_open: bool = level == 5
-		assert_eq(raised.type.atk, plain.type.atk + weapons)
+		assert_almost_eq(raised.type.atk, plain.type.atk + weapons, 0.0001)
 		assert_eq(raised.get_resistance(Ids.DAMAGE_SLASH),
 			plain.get_resistance(Ids.DAMAGE_SLASH) + (armor.get_bonus(Ids.STAT_RESIST) if is_open else 0))
 		assert_eq(raised.type.hp, roundi(plain.type.hp * (1.0 + (armor.get_bonus(Ids.STAT_HP) if is_open else 0) / 100.0)))

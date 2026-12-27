@@ -67,7 +67,7 @@ signal event_added(event: Dictionary)
 const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], ascending)
 const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
-const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), crit, amount (rolled damage), shot
+const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), amount, shot
 const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was)
 const EVENT_TEMP_HP := &"temp_hp_gained" # unit_id, amount (gained), temp_hp (held now)
 const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
@@ -89,7 +89,7 @@ const EVENT_BATTLE_ENDED := &"battle_ended" # outcome (Ids.SIDE_HERO wins = vict
 const EVENT_HAND_DISCARDED := &"hand_discarded" # instance_ids (left in hand when the commander's turn ended)
 const EVENT_NEXT_HAND_RAISED := &"next_hand_raised" # count (extra cards), next_hand (cards the next hand will have)
 const EVENT_CREATURES_KILLED := &"creatures_killed" # unit_id, killed, count (left)
-const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, crit, amount
+const EVENT_RETALIATED := &"retaliated" # unit_id (who struck back), target_id, amount
 const EVENT_TIMELINE_CHANGED := &"timeline_changed" # unit_ids (whose INI or next_at changed)
 ## unit_id (the stack that split), new_unit_id, anchor (tile of the new half), count and new_count (creatures in each).
 ## Comes after the damage events of the hit, and after the retaliation if there was one. The new half has the same
@@ -751,12 +751,12 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
 		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked)
 			* TraitRules.far_shot_multiplier(attacker, get_distance(attacker, target)),
-		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0, true), rng, rules)
+		target.get_damage_multiplier() * TraitRules.hit_multiplier(self, target, attacker, false, 0, true), rules)
 	target.hits_taken += 1
 	attacker.hits_taken += int(hit.retaliated)
 	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
-		"hit": hit.attack.hit, "crit": hit.attack.crit, "amount": hit.attack.amount, "shot": hit.was_shot})
+		"hit": hit.attack.hit, "amount": hit.attack.amount, "shot": hit.was_shot})
 	_report_damage(target, lost, hit.killed, target_temp - target.temp_hp)
 	for other in cone:
 		var amount := AttackShape.cone_amount(attacker, other, hit.attack.unresisted, rules)
@@ -764,7 +764,7 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 			_emit(event)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
-			"crit": hit.retaliation.crit, "amount": hit.retaliation.amount})
+			"amount": hit.retaliation.amount})
 		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed,
 			attacker_temp - attacker.temp_hp)
 	_do_hit_traits(attacker, target, hit, lost)

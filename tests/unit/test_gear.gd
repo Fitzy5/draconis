@@ -46,10 +46,10 @@ func test_a_percentage_helps_weak_and_strong_units_alike():
 		var type := _content.units.get_by_id(unit_id) as UnitTypeData
 		assert_true(weapons[0].fits(type) and weapons[1].fits(type), "%s can wear it" % unit_id)
 		var raised := GearState.raise(type, type, type, weapons)
-		assert_eq([raised.atk, raised.hp], [type.atk + roundi(type.atk * 0.5), type.hp + roundi(type.hp * 0.2)], unit_id)
+		assert_eq([raised.atk, raised.hp], [snappedf(type.atk * 1.5, 0.1), type.hp + roundi(type.hp * 0.2)], unit_id)
 		assert_eq(raised.get_resistance(Ids.DAMAGE_SLASH) - type.get_resistance(Ids.DAMAGE_SLASH), 11, "points")
 		assert_eq([raised.mov, raised.ini], [type.mov, type.ini])
-	assert_eq(GearState.total([_item(&"ash_longbow")], Ids.STAT_ATK, 1), 1, "never nothing")
+	assert_eq(GearState.total([_item(&"plate_harness")], Ids.STAT_HP, 1), 1, "never nothing")
 
 
 func test_equip_swap_and_remove_change_stats_exactly():
@@ -120,12 +120,16 @@ func test_banner_reaches_every_deployed_unit_and_the_power_rating():
 			var raised := stack.side == Ids.SIDE_HERO and stack.unit_id != battle.commander_unit_id
 			var added := stack.get_stat(stat) - stack.get_unraised_stat(stat)
 			var expected := maxi(1, roundi(stack.get_unraised_stat(stat) * item.get_bonus(stat) / 100.0))
+			if stat == Ids.STAT_ATK: # keeps a decimal
+				var own := stack.type.atk if stack.unraised_type == null else stack.unraised_type.atk
+				assert_almost_eq(stack.get_attack(), snappedf(own * (1.0 + (item.get_bonus(stat) if raised else 0) / 100.0), 0.1), 0.0001, String(stack.type.id))
+				continue
 			if stat == Ids.STAT_RESIST: # part of the unit's own numbers
 				added = stack.type.get_resistance(Ids.DAMAGE_SLASH) - stack.unraised_type.get_resistance(Ids.DAMAGE_SLASH) if raised else 0
 				expected = item.get_bonus(stat)
 			assert_eq(added, expected if raised else 0, "%s on %s, %s" % [banner_id, stack.type.id, stack.side])
 			assert_eq(battle.timeline.get_ini(stack.unit_id), stack.get_stat(Ids.STAT_INI))
-	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 5, "the definitions are untouched")
+	assert_eq((_content.units.get_by_id(&"swordsman") as UnitTypeData).atk, 3.0, "the definitions are untouched")
 
 
 func test_worn_gear_and_its_hp_survive_save_and_load():

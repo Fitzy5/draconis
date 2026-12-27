@@ -1,5 +1,5 @@
 extends GutTest
-# The special traits of the units (ROADMAP 4h). The battles use the real units, without crits. Unit ids: 1 = the
+# The special traits of the units (ROADMAP 4h). The battles use the real units. Unit ids: 1 = the
 # commander, then the placements, then the enemies.
 
 const HERO := Ids.SIDE_HERO
@@ -12,7 +12,6 @@ var _rules: RulesConfig
 func before_all() -> void:
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 
 
 func _stack(id: StringName, count: int, side: StringName) -> StackState:

@@ -189,7 +189,11 @@ func set_auras(by_trait: Dictionary[StringName, TraitData]) -> void:
 	for trait_id: StringName in by_trait:
 		var source := StringName("aura_%s" % trait_id)
 		auras[source] = by_trait[trait_id]
-		set_modifier(source, by_trait[trait_id].stat, by_trait[trait_id].amount)
+		var aura := by_trait[trait_id]
+		if aura.stat == Ids.STAT_DAMAGE_PCT:
+			set_modifier(source, aura.stat, 0, 1.0 + aura.amount / 100.0)
+		else:
+			set_modifier(source, aura.stat, aura.amount)
 
 
 ## True when this stack's attack now is a shot: a ranged type with shots left (4b.4.2). With 0 shots
@@ -296,7 +300,7 @@ func get_base_stat(stat: StringName) -> int:
 func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 	match stat:
 		Ids.STAT_ATK:
-			return definition.atk
+			return roundi(definition.atk)
 		Ids.STAT_RESIST:
 			return 0 # a unit has one number for each damage type instead (get_resistance)
 		Ids.STAT_INI:
@@ -313,6 +317,11 @@ func _stat_of(definition: UnitTypeData, stat: StringName) -> int:
 ## `stat` is one of Ids.STACK_STATS.
 func get_stat(stat: StringName) -> int:
 	return _total(stat, &"", 0, 1.0)
+
+
+## The damage of one creature's attack, to one decimal. Buffs do not change it but the total (get_damage_multiplier).
+func get_attack() -> float:
+	return snappedf(maxf(0.0, _exact_total(Ids.STAT_ATK, type.atk, &"", 0, 1.0)), 0.1)
 
 
 ## get_stat() as it would be with `source` adding `add` and multiplying by `mult` (in place of what that source does
@@ -363,6 +372,12 @@ func has_modifier(source: StringName) -> bool:
 
 ## (base + adds) * mults without the modifiers of `replaced_source`, whose part is the two replacements.
 func _total(stat: StringName, replaced_source: StringName, replacement_add: int, replacement_mult: float) -> int:
+	var total := roundi(_exact_total(stat, get_base_stat(stat), replaced_source, replacement_add, replacement_mult))
+	return total if stat == Ids.STAT_RESIST else maxi(0, total)
+
+
+func _exact_total(stat: StringName, base: float, replaced_source: StringName, replacement_add: int,
+		replacement_mult: float) -> float:
 	var total_add := replacement_add
 	var total_mult := replacement_mult
 	for source: StringName in _modifiers:
@@ -372,8 +387,7 @@ func _total(stat: StringName, replaced_source: StringName, replacement_add: int,
 			if entry["stat"] == stat:
 				total_add += int(entry["add"])
 				total_mult *= float(entry["mult"])
-	var total := roundi((get_base_stat(stat) + total_add) * total_mult)
-	return total if stat == Ids.STAT_RESIST else maxi(0, total)
+	return (base + total_add) * total_mult
 
 
 ## All uses of every ability of its type, class powers included.

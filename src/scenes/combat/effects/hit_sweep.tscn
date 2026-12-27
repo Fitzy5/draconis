@@ -4,7 +4,7 @@
 
 [node name="HitSweep" type="Node3D"]
 script = ExtResource("1")
-style = 7
+style = 6
 color_name = &"magic_physical"
 seconds = 0.45
 sound = &"hit_sweep"

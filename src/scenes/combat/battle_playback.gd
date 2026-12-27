@@ -346,7 +346,7 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 
 
-## A critical hit's number is bigger, gold and shouted; a retaliation's is orange.
+## A retaliation's number is orange.
 func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
 	var blow: Dictionary = _blows.get(unit_id, {})
@@ -354,10 +354,6 @@ func _show_damage(event: Dictionary) -> void:
 	var absorbed: int = event.get("absorbed", 0)
 	if event["amount"] + absorbed == 0:
 		field.show_floating_text(unit_id, "Immune", BattleGridView.DAMAGE_COLOR)
-		return
-	if blow.get("crit", false):
-		field.show_floating_text(unit_id, "%d!" % (event["amount"] + absorbed), BattleGridView.CRIT_COLOR,
-			BattleGridView.CRIT_FONT_SIZE)
 		return
 	var color := BattleGridView.DAMAGE_COLOR
 	if blow.get("type") == BattleState.EVENT_RETALIATED:
@@ -375,9 +371,9 @@ func _animate(step: Step, event: Dictionary) -> Tween:
 		BattleTiming.STRIKE, BattleTiming.RETALIATION:
 			if kind == BattleTiming.RETALIATION:
 				field.play_counter()
-			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
+			return field.play_strike(unit_id, event["target_id"], timing.get_length(kind))
 		BattleTiming.SHOT:
-			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind), event.get("crit", false))
+			return field.play_shot(unit_id, event["target_id"], timing.get_length(kind))
 		BattleTiming.CAST:
 			return _play_cast(step, event)
 		BattleTiming.HIT:

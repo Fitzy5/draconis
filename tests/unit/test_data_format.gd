@@ -53,16 +53,13 @@ func test_empty_rules_are_rejected():
 
 func test_rules_reject_inverted_ranges_and_bad_terrain():
 	var rules: RulesConfig = load(Content.DEFAULT_RULES_PATH).duplicate()
-	rules.stack_mod_min = 1.2
-	rules.stack_mod_max = 0.8
 	rules.reward_kind_weights = {1: {&"card": 1}, 2: {&"gold": 1}, 3: {&"gear": 1}} as Dictionary[int, Dictionary]
-	rules.crit_chance = 1.5
+	rules.notice_fleeing_factor = 1.5
 	rules.move_costs = {&"lava": 1.0, Ids.TERRAIN_GRASS: 0.0}
 	var text := _joined(rules.validate())
-	assert_string_contains(text, "stack_mod_min")
 	assert_string_contains(text, "reward_kind_weights: tier 2 has a bad entry 'gold'")
 	assert_string_contains(text, "reward_kind_weights: tier 2 needs a weight above 0")
-	assert_string_contains(text, "crit_chance must be between 0 and 1")
+	assert_string_contains(text, "notice_fleeing_factor must be between 0 and 1")
 	assert_string_contains(text, "unknown terrain 'lava'")
 	assert_string_contains(text, "grass must cost above 0")
 
@@ -95,8 +92,8 @@ func test_fixture_unit_loads_with_its_fields():
 	assert_not_null(archer)
 	assert_eq(archer.display_name, "Fixture Archer")
 	assert_eq(archer.kind, Ids.UNIT_KIND_CHAMPION)
-	assert_eq([archer.hp, archer.atk, archer.get_resistance(Ids.DAMAGE_SLASH), archer.dmg_min, archer.dmg_max, archer.ini, archer.mov, archer.mag],
-		[40, 12, 20, 6, 9, 11, 4, 2])
+	assert_eq([archer.hp, archer.atk, archer.get_resistance(Ids.DAMAGE_SLASH), archer.ini, archer.mov, archer.mag],
+		[40, 12.0, 20, 11, 4, 2])
 	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
 	assert_eq(archer.shots, 12)
 	assert_eq([archer.damage_type, archer.element], [Ids.DAMAGE_PIERCING, Ids.DAMAGE_COLD])

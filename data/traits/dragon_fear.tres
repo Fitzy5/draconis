@@ -6,9 +6,9 @@
 script = ExtResource("1_trait")
 id = &"dragon_fear"
 display_name = "Dragon Fear"
-description = "Enemies within {radius} tiles have -{amount} ATK."
+description = "Enemies within {radius} tiles do {amount}% less damage."
 effect = &"aura"
-amount = -3
+amount = -15
 radius = 2
-stat = &"atk"
+stat = &"damage_pct"
 on_enemies = true

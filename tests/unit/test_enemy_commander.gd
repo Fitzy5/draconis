@@ -1,6 +1,6 @@
 extends GutTest
 # Enemy commanders (M29-T1, ROADMAP 4k): a few spells with a few casts each, passives for the whole army, and what the
-# player reads about them. The battles use the real units, without crits. Unit ids: 1 = the player's commander, then the
+# player reads about them. The battles use the real units. Unit ids: 1 = the player's commander, then the
 # placements, then the enemies.
 
 const HERO := Ids.SIDE_HERO
@@ -13,7 +13,6 @@ var _rules: RulesConfig
 func before_all() -> void:
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 
 
 func _stack(id: StringName, count: int, side: StringName) -> StackState:
@@ -118,7 +117,7 @@ func test_inspecting_shows_what_the_spells_do_and_the_casts_left() -> void:
 	battle.apply_action(CombatAction.ability(3, &"fire_bolt", 2))
 	assert_eq(UnitSheet.spell_lines(battle.stacks[3], _rules, true)[0],
 		"Fire Bolt (1 of 2 uses left): Deal 42 fire damage to one of your units.")
-	assert_eq(UnitSheet.passive_lines(battle.stacks[3].type)[0], "Burning Zeal: The whole army gets +3 ATK while it lives.")
+	assert_eq(UnitSheet.passive_lines(battle.stacks[3].type)[0], "Burning Zeal: The whole army does 15% more damage while it lives.")
 	for type: UnitTypeData in _content.units.get_all():
 		if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
 			var text := OverworldHud.describe_leader([type.id], _content)

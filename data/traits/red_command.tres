@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"red_command"
 display_name = "Red Command"
-description = "Friends within {radius} tiles get +{amount} ATK."
+description = "Friends within {radius} tiles do {amount}% more damage."
 effect = &"aura"
-amount = 2
+amount = 10
 radius = 3
-stat = &"atk"
+stat = &"damage_pct"

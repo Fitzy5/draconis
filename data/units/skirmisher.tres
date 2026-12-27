@@ -9,9 +9,7 @@ id = &"skirmisher"
 display_name = "Skirmisher"
 kind = &"creature"
 hp = 9
-atk = 6
-dmg_min = 2
-dmg_max = 4
+atk = 3.0
 ini = 13
 mov = 6
 stealth = 70
@@ -28,7 +26,7 @@ resistances = Dictionary[StringName, int]({
 &"fire": -50
 })
 tier = 1
-power_factor = 0.987
+power_factor = 0.981
 gold_cost = 45
 weekly_growth = 10
 portrait = "res://art/portraits/skirmisher.png"

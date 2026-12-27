@@ -62,15 +62,15 @@ func test_banner_passives_and_a_spell_add_up() -> void:
 	var plain := _type(&"swordsman")
 	var banner := _content.gear.get_by_id(&"banner_of_war") as GearData
 	assert_true(_game.equip_item(&"commander", banner, _rules))
-	var more := func(atk: int) -> int: return atk + roundi(atk * banner.get_bonus(Ids.STAT_ATK) / 100.0) + 1
+	var more := func(atk: float) -> float: return snappedf(atk + atk * (banner.get_bonus(Ids.STAT_ATK) + 5) / 100.0, 0.1) # and 5% from Veteran Drill
 	_find(&"veteran_drill")
 	_find(&"swift_heroes")
 	var battle := _begin([&"swordsman", &"bowman", &"knight"])
 	var swords := battle.stacks[2]
-	assert_eq(swords.get_stat(Ids.STAT_ATK), more.call(plain.atk))
-	swords.set_modifier(&"spell", Ids.STAT_ATK, 0, 1.5)
-	assert_eq(swords.get_stat(Ids.STAT_ATK), roundi(more.call(plain.atk) * 1.5), "spells multiply the raised base")
-	assert_eq(battle.stacks[3].get_stat(Ids.STAT_ATK), more.call(_type(&"bowman").atk))
+	assert_almost_eq(swords.get_attack(), more.call(plain.atk), 0.0001)
+	swords.set_modifier(&"spell", Ids.STAT_DAMAGE_PCT, 0, 1.5)
+	assert_almost_eq(UnitSheet.total_damage(swords), swords.count * more.call(plain.atk) * 1.5, 0.0001, "spells multiply the total")
+	assert_almost_eq(battle.stacks[3].get_attack(), more.call(_type(&"bowman").atk), 0.0001)
 	var heroes := {battle.stacks[1]: _type(&"commander"), battle.stacks[4]: _type(&"knight")}
 	for hero: StackState in heroes:
 		assert_eq([hero.get_stat(Ids.STAT_MOV), hero.get_stat(Ids.STAT_INI)], [heroes[hero].mov + 1, heroes[hero].ini + 1])

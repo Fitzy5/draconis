@@ -1,6 +1,6 @@
 extends GutTest
 # M9-T4: power rating (ROADMAP 4b.4.8). Every expected number below is worked out by hand from:
-#   offense        = avg(DMG) * (1 + 0.05 * ATK) * (INI / 10) * ranged_f(1.4) * trait_f(flying 1.2, multi_strike 1.3)
+#   offense        = ATK * (INI / 10) * ranged_f(1.4) * trait_f(flying 1.2, multi_strike 1.3)
 #   defense        = HP / (1 - physical resistance / 100)
 #   creature_power = round(10 * sqrt(offense * defense) * (1 + 0.1 * abilities))
 #   stack_power    = creature_power * total_HP / HP
@@ -8,7 +8,7 @@ extends GutTest
 #   hero_bonus     = 0.01 * (SP + KN) + 0.03 * abilities + 0.05 * (avg card tier - 1)
 #   army_power     = combine(stacks, champions) * (1 + hero_bonus) + commander
 #   combine        = plain sum with exponent 1, which all tests but its own use
-# Stat blocks are the 4b.5 roster numbers (the data files come in M9-T5, so the types are built here).
+# Stat blocks are made up here, close to the roster.
 # The weights are fixed in before_each, so that a new fit of the numbers in data/ (tools/fit_power.py) changes no test.
 
 const RULES_PATH := "res://data/rules/default_rules.tres"
@@ -19,6 +19,7 @@ var rules: RulesConfig
 
 func before_each():
 	rules = load(RULES_PATH).duplicate()
+	rules.power_scale = 10.0
 	rules.power_combine_exponent = 1.0
 	rules.commander_hp_per_level = 20
 	rules.hero_bonus_sp_kn_weight = 0.01
@@ -29,7 +30,7 @@ func before_each():
 	rules.threat_strong_below = 1.3
 
 
-func _type(id: StringName, hp: int, atk: int, resistance: int, dmg_min: int, dmg_max: int, ini: int,
+func _type(id: StringName, hp: int, atk: float, resistance: int, ini: int,
 		kind: StringName = Ids.UNIT_KIND_CREATURE) -> UnitTypeData:
 	var t := UnitTypeData.new()
 	t.id = id
@@ -38,8 +39,6 @@ func _type(id: StringName, hp: int, atk: int, resistance: int, dmg_min: int, dmg
 	t.hp = hp
 	t.atk = atk
 	t.add_physical_resistance(resistance)
-	t.dmg_min = dmg_min
-	t.dmg_max = dmg_max
 	t.ini = ini
 	t.mov = 4
 	return t
@@ -51,40 +50,40 @@ func _ability(id: StringName) -> AbilityData:
 	return a
 
 
-# Swordsman: 12 HP, ATK 5, resistance 26, DMG 2-4, INI 8, melee, 1 ability (Shield Wall, lesser).
-# offense = 3 * 1.25 * 0.8 = 3.0; defense = 12 / 0.74 = 16.216; sqrt(48.649) = 6.9749
+# Swordsman: 12 HP, ATK 3.75, resistance 26, INI 8, melee, 1 ability (Shield Wall, lesser).
+# offense = 3.75 * 0.8 = 3.0; defense = 12 / 0.74 = 16.216; sqrt(48.649) = 6.9749
 # power = round(10 * 6.9749 * 1.1) = round(76.724) = 77
 func _swordsman() -> UnitTypeData:
-	var t := _type(&"swordsman", 12, 5, 26, 2, 4, 8)
+	var t := _type(&"swordsman", 12, 3.75, 26, 8)
 	t.abilities.append(_ability(&"shield_wall_lesser"))
 	return t
 
 
-# Bowman: 8 HP, ATK 6, resistance 13, DMG 2-3, INI 9, RNG 8 / 10 shots, no ability.
-# offense = 2.5 * 1.3 * 0.9 * 1.4 = 4.095; defense = 8 / 0.87 = 9.195; sqrt(37.655) = 6.1364
+# Bowman: 8 HP, ATK 3.25, resistance 13, INI 9, RNG 8 / 10 shots, no ability.
+# offense = 3.25 * 0.9 * 1.4 = 4.095; defense = 8 / 0.87 = 9.195; sqrt(37.655) = 6.1364
 # power = round(61.364) = 61
 func _bowman() -> UnitTypeData:
-	var t := _type(&"bowman", 8, 6, 13, 2, 3, 9)
+	var t := _type(&"bowman", 8, 3.25, 13, 9)
 	t.attack_range = 8
 	t.shots = 10
 	return t
 
 
-# Hydra: 140 HP, ATK 15, resistance 41, DMG 18-26, INI 6, multi_strike + no_retaliation (no factor listed = 1.0).
-# offense = 22 * 1.75 * 0.6 * 1.3 = 30.03; defense = 140 / 0.59 = 237.29; sqrt(7125.8) = 84.415
+# Hydra: 140 HP, ATK 38.5, resistance 41, INI 6, multi_strike + no_retaliation (no factor listed = 1.0).
+# offense = 38.5 * 0.6 * 1.3 = 30.03; defense = 140 / 0.59 = 237.29; sqrt(7125.8) = 84.415
 # power = round(844.15) = 844
 func _hydra() -> UnitTypeData:
-	var t := _type(&"hydra", 140, 15, 41, 18, 26, 6)
+	var t := _type(&"hydra", 140, 38.5, 41, 6)
 	t.size = 3
 	t.traits = [Ids.TRAIT_MULTI_STRIKE, Ids.TRAIT_NO_RETALIATION]
 	return t
 
 
-# Dragon: 220 HP, ATK 20, resistance 47, DMG 30-45, INI 11, flying, 1 ability (Fire Breath).
-# offense = 37.5 * 2.0 * 1.1 * 1.2 = 99; defense = 220 / 0.53 = 415.09; sqrt(41094) = 202.717
+# Dragon: 220 HP, ATK 75, resistance 47, INI 11, flying, 1 ability (Fire Breath).
+# offense = 75 * 1.1 * 1.2 = 99; defense = 220 / 0.53 = 415.09; sqrt(41094) = 202.717
 # power = round(2027.17 * 1.1) = round(2229.9) = 2230
 func _dragon() -> UnitTypeData:
-	var t := _type(&"dragon", 220, 20, 47, 30, 45, 11)
+	var t := _type(&"dragon", 220, 75.0, 47, 11)
 	t.size = 3
 	t.element = Ids.DAMAGE_FIRE
 	t.traits = [Ids.TRAIT_FLYING]
@@ -92,21 +91,21 @@ func _dragon() -> UnitTypeData:
 	return t
 
 
-# Knight champion: 110 HP, ATK 12, resistance 41, DMG 10-14, INI 8, Shield Wall.
-# offense = 12 * 1.6 * 0.8 = 15.36; defense = 110 / 0.59 = 186.44; sqrt(2863.7) = 53.514
+# Knight champion: 110 HP, ATK 19.2, resistance 41, INI 8, Shield Wall.
+# offense = 19.2 * 0.8 = 15.36; defense = 110 / 0.59 = 186.44; sqrt(2863.7) = 53.514
 # power = round(535.14 * 1.1) = round(588.65) = 589
 func _knight() -> UnitTypeData:
-	var t := _type(&"knight", 110, 12, 41, 10, 14, 8, Ids.UNIT_KIND_CHAMPION)
+	var t := _type(&"knight", 110, 19.2, 41, 8, Ids.UNIT_KIND_CHAMPION)
 	t.abilities.append(_ability(&"shield_wall"))
 	return t
 
 
-# Commander (4b.4.5): 250 HP, ATK 4, resistance 17, DMG 4-8, INI 9, no abilities.
-# offense = 6 * 1.2 * 0.9 = 6.48; defense = 250 / 0.83 = 301.2; sqrt(1951.8) = 44.179
+# Commander (4b.4.5): 250 HP, ATK 7.2, resistance 17, INI 9, no abilities.
+# offense = 7.2 * 0.9 = 6.48; defense = 250 / 0.83 = 301.2; sqrt(1951.8) = 44.179
 # power = round(442.79) = 442
 func _commander(current_hp: int = 250, level: int = 1, sp: int = 2, kn: int = 2) -> CommanderState:
 	var c := CommanderState.new()
-	c.type = _type(&"commander", 250, 4, 17, 4, 8, 9, Ids.UNIT_KIND_COMMANDER)
+	c.type = _type(&"commander", 250, 7.2, 17, 9, Ids.UNIT_KIND_COMMANDER)
 	c.current_hp = current_hp
 	c.level = level
 	c.spell_power = sp

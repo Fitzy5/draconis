@@ -38,7 +38,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4}
+	var all := {"hp": 10, "atk": 3, "ini": 10, "mov": 4}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -170,7 +170,7 @@ func test_power_of_a_battle_in_progress_uses_the_units_as_they_stand() -> void:
 	var rider := PowerRating.creature_power(battle.commander.type, _rules)
 	# hero bonus = 0.01 * (2 + 2) = 0.04
 	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 61.0 * 1.04 + rider * 0.5, EPS)
-	assert_almost_eq(AutoCombat.enemy_power(battle), 610.0 + 122.0 * 20.0 / 40.0, EPS)
+	assert_almost_eq(AutoCombat.enemy_power(battle), 610.0 + 123.0 * 20.0 / 40.0, EPS)
 	battle.stacks[1].take_damage(1000)
 	assert_almost_eq(AutoCombat.player_power(battle), 6.5 * 61.0, EPS, "a fallen commander gives no bonus")
 
@@ -291,7 +291,7 @@ func test_a_share_bigger_than_its_stack_goes_to_the_others() -> void:
 	# 2 x 10 HP with damage 100 (power 790) and 20 x 40 HP (power 2740): 820 HP, 30% = 246.
 	# The first share would be 246 * 790 / 3530 = 55 of 20 HP, so it takes 20 and 226 go to the other: 5 creatures.
 	_fix_loss(0.3)
-	var battle := _battle([_made(&"glass", 2, HERO, {"dmg_min": 100, "dmg_max": 100}), _made(&"big", 20, HERO, {"hp": 40})],
+	var battle := _battle([_made(&"glass", 2, HERO, {"atk": 100}), _made(&"big", 20, HERO, {"hp": 40})],
 		[_made(&"foe", 10, ENEMY)])
 	var result := _resolve_won_by(battle, HERO)
 	assert_eq(result.losses, {2: 2, 3: 5, 4: 10} as Dictionary[int, int])

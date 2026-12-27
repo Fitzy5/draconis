@@ -11,7 +11,7 @@ extends RefCounted
 
 ## The passive that raises a stat, for the whole army and for heroes only (Ids.PASSIVE_EFFECTS).
 const ARMY_PASSIVES: Dictionary[StringName, StringName] = {
-	Ids.STAT_ATK: Ids.PASSIVE_ARMY_ATK, Ids.STAT_RESIST: Ids.PASSIVE_ARMY_RESIST}
+	Ids.STAT_RESIST: Ids.PASSIVE_ARMY_RESIST}
 const HERO_PASSIVES: Dictionary[StringName, StringName] = {
 	Ids.STAT_MOV: Ids.PASSIVE_HERO_MOV, Ids.STAT_INI: Ids.PASSIVE_HERO_INI}
 
@@ -23,6 +23,12 @@ static func raise(type: UnitTypeData, commander: CommanderState) -> UnitTypeData
 	var own := commander.skills.raise_commander(type) if type.kind == Ids.UNIT_KIND_COMMANDER else commander.hero_ranks.raise(type)
 	var raised := GearState.raise(own, own, type, commander.gear.get_worn(type.id))
 	for stat in Ids.STACK_STATS:
+		if stat == Ids.STAT_ATK:
+			var percent := _atk_percent(own, commander)
+			if percent != 0:
+				raised = _writable(raised, type)
+				raised.atk = snappedf(raised.atk + own.atk * percent / 100.0, 0.1)
+			continue
 		var bonus := _bonus(stat, own, commander)
 		if bonus != 0:
 			raised = _writable(raised, type)
@@ -63,6 +69,13 @@ static func make_unit(source: StackState, commander: CommanderState, rules: Rule
 
 static func _writable(raised: UnitTypeData, original: UnitTypeData) -> UnitTypeData:
 	return raised if raised != original else original.duplicate() as UnitTypeData
+
+
+## Percent more attack from the banner and the army passives; nothing for the commander.
+static func _atk_percent(type: UnitTypeData, commander: CommanderState) -> int:
+	if type.kind == Ids.UNIT_KIND_COMMANDER:
+		return 0
+	return commander.gear.get_army_atk_percent() + commander.get_passive_bonus(Ids.PASSIVE_ARMY_ATK)
 
 
 static func _bonus(stat: StringName, type: UnitTypeData, commander: CommanderState) -> int:
