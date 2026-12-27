@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://src/scenes/ui/sound_panel.tscn" id="sound_panel"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/look_panel.tscn" id="look_panel"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/display_panel.tscn" id="display_panel"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/class_panel.tscn" id="class_panel"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/display.png" id="display"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/look.png" id="look"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/sound.png" id="sound"]
@@ -103,6 +104,11 @@ unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
 autowrap_mode = 3
+
+[node name="ClassPanel" parent="Layer" instance=ExtResource("class_panel")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
 
 [node name="SoundPanel" parent="Layer" instance=ExtResource("sound_panel")]
 unique_name_in_owner = true

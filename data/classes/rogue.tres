@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_class")
 id = &"rogue"
+commander_text = "Fast and deadly up close, gone before the enemy turns around. Hides the army better and travels further each day."
 rank_names = PackedStringArray("Rogue", "High Rogue", "Arch Rogue", "High Arch Rogue", "Draconic Rogue")
 rank_xp = Array[int]([0, 1500, 7000, 18000, 45000])
 rank_bonuses = Array[Dictionary]([{}, {

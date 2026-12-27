@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"rogue_first_knife"
+display_name = "First Knife"
+description = "Jan's first turn comes twice as soon, and the first attack of a battle does 50% more damage."
+hero_class = &"rogue"
+class_row = 1
+own_perks = Dictionary[StringName, int]({
+&"early_start": 50,
+&"first_attack_pct": 50
+})

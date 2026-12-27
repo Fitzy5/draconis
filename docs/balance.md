@@ -4,6 +4,26 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## The five classes of Jan (2026-12-27)
+
+A new game asks for Jan's class (`docs/architecture.md`, section 9). `tools/simulate_run.gd --class=<unit type id>` plays one, otherwise
+with its standard settings (`--places=mix --trips=2`):
+
+| Class | Won, seeds 1-20 |
+|---|---|
+| Knight (`commander`) | 13 of 20 (65%) |
+| Wizard | 14 of 20 (70%) |
+| Cleric | 11 of 20 (55%) |
+| Ranger | 10 of 20 (50%) |
+| Rogue | 10 of 20 (50%); 8 of 20 more on seeds 101-120, not used to choose the numbers |
+
+20 games are few: a class can be 20 points off either way. All are inside the target of 40 to 70%.
+
+- **The Rogue first won 3 of 20.** More HP and resistance alone did not help (4 of 20). With the speed and initiative of a
+  Knight it won 13 of 20: a faster Jan reaches Veyra weeks earlier, with fewer weekly recruits. It keeps its speed, but two of its
+  skills now help the troops, and its `power_factor` is 1.2, so its strength is not overrated.
+- The `power_factor` of the Wizard, Cleric and Ranger is the Knight's and has not been measured.
+
 ## Rare level-ups, the town, percentage equipment and deadlines (2026-12-26)
 
 Jan, heroes and soldiers level far more rarely, mana is limited per battle, soldiers are bought in a town that costs gold to

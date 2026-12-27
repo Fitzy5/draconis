@@ -41,7 +41,7 @@ const HUMANOIDS: Dictionary[StringName, Dictionary] = {
 static func unit(unit_id: StringName) -> Node3D:
 	var model: Node3D
 	match unit_id:
-		&"commander":
+		&"commander", &"commander_cleric", &"commander_ranger", &"commander_rogue", &"commander_wizard":
 			model = rider()
 		&"wolf":
 			model = _beast(Palette.shared().stone_dark, 0.8, false)

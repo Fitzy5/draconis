@@ -171,6 +171,7 @@ extends Resource
 @export var knowledge_per_even_level: int = 0 ## KN gained on reaching level 2, 4, 6, ...
 @export var offer_card_count: int = 0 ## Different choices in one level-up offer: abilities and cards together.
 @export var offer_started_skills: int = 0 ## How many of them come from trees the player has started; the rest from new trees.
+@export var offer_class_skills: int = 0 ## Skills of the class tree of the commander in one offer, on top of offer_card_count.
 @export var combo_tree_skills: int = 0 ## Skills in each of its two trees that a combo needs.
 ## Level of the commander from which a level-up may offer the skills that open tier 1, 2 and 3, and then the last ones of the trees.
 @export var skill_row_levels: Array[int] = []
@@ -407,7 +408,7 @@ func validate() -> PackedStringArray:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
 	if skill_row_levels.size() != CardData.MAX_TIER + 1:
 		problems.append("skill_row_levels needs %d levels (got %s)" % [CardData.MAX_TIER + 1, skill_row_levels])
-	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "card_strength_per_skill"]:
+	for field in ["spell_power_per_odd_level", "knowledge_per_even_level", "offer_started_skills", "offer_class_skills", "card_strength_per_skill"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	for rarity: StringName in Ids.RARITIES:

@@ -84,30 +84,40 @@ static func roll_offer(level: int, cards: DataCatalog, rng: Rng, rules: RulesCon
 ## Too few of one kind leave their places to the other, and cards (roll_offer) fill what is still empty. Shuffled, so that
 ## the order gives nothing away. Not offered: a skill in an offer still waiting, and one that would do nothing yet
 ## (_is_useful), and one that belongs to later levels (RulesConfig.skill_row_levels). Without `skills`, only cards.
+## On top of these, first in the offer: offer_class_skills skills of the tree of the commander's class.
 static func roll_level_offer(commander: CommanderState, cards: DataCatalog, skills: DataCatalog, rng: Rng,
 		rules: RulesConfig, army: Army = null, collection: CardCollection = null) -> Array[StringName]:
 	var offer: Array[StringName] = []
 	var started: Array[SkillData] = []
 	var fresh: Array[SkillData] = []
+	var of_class: Array[SkillData] = []
+	var own_class := commander.get_hero_class()
 	if skills != null:
 		for skill: SkillData in skills.get_all():
 			if commander.skills.is_open(skill) and commander.level >= _level_for(skill, rules) and _is_useful(skill, commander, cards, rules, army, collection) \
 					and not commander.pending_offers.any(func(waiting: Array) -> bool: return waiting.has(skill.id)):
-				(started if commander.skills.count_in(skill.tree) > 0 else fresh).append(skill)
+				if not skill.is_class_skill():
+					(started if commander.skills.count_in(skill.tree) > 0 else fresh).append(skill)
+				elif own_class != null and own_class.id == skill.hero_class:
+					of_class.append(skill)
 	_take_skills(offer, started, rules.offer_started_skills, rng)
 	_take_skills(offer, fresh, rules.offer_card_count, rng)
 	_take_skills(offer, started, rules.offer_card_count, rng)
 	if offer.size() < rules.offer_card_count:
 		var card_ids := roll_offer(commander.level, cards, rng, rules)
-		if offer.is_empty():
+		if offer.is_empty() and of_class.is_empty():
 			return card_ids
 		offer.append_array(card_ids.slice(0, rules.offer_card_count - offer.size()))
 	rng.shuffle(offer)
-	return offer
+	var class_offer: Array[StringName] = []
+	_take_skills(class_offer, of_class, rules.offer_class_skills, rng)
+	return class_offer + offer
 
 
 ## The commander's level from which this skill is offered.
 static func _level_for(skill: SkillData, rules: RulesConfig) -> int:
+	if skill.is_class_skill():
+		return rules.skill_row_levels[skill.class_row - 1]
 	return rules.skill_row_levels[skill.opens_tier - 1 if skill.opens_tier > 0 else -1]
 
 
@@ -130,6 +140,8 @@ static func _take_skills(offer: Array[StringName], pool: Array[SkillData], most:
 ## has or units the army does not have. Without an army or a collection to look at, that part is not checked.
 static func _is_useful(skill: SkillData, commander: CommanderState, cards: DataCatalog, rules: RulesConfig, army: Army,
 		collection: CardCollection) -> bool:
+	if skill.is_class_skill():
+		return true
 	if skill.opens_tier > commander.skills.get_open_tier(skill.tree) or skill.card_id != &"":
 		return true
 	if skill.card_group != &"" and collection != null:

@@ -48,12 +48,13 @@ func get_content() -> Content:
 
 
 ## Starts a new game with the starter army, champions and cards from the rules data (`starter_*` [PLACEHOLDER]). A seed of 0 picks one from the clock. Returns the game, or null when it
-## could not be built. Does not change scenes (start_new_game() does).
-func new_game(seed_value: int = 0) -> GameState:
+## could not be built. Does not change scenes (start_new_game() does). `commander_id` as in GameState.new_game.
+func new_game(seed_value: int = 0, commander_id: StringName = &"") -> GameState:
 	var data := get_content()
 	if seed_value == 0:
 		seed_value = int(Time.get_unix_time_from_system() * 1000.0) % 2147483647 + 1
-	var new_game_state := GameState.new_game(data, GameState.default_starter_cards(data), seed_value)
+	var new_game_state := GameState.new_game(data, GameState.default_starter_cards(data), seed_value,
+		null, commander_id)
 	if new_game_state == null:
 		return null
 	game = new_game_state
@@ -67,8 +68,8 @@ func new_game(seed_value: int = 0) -> GameState:
 
 ## Main menu New Game: starts a new game and opens the overworld on it. Returns the game, or null (no scene
 ## change) when it could not be built.
-func start_new_game(seed_value: int = 0) -> GameState:
-	if new_game(seed_value) == null:
+func start_new_game(seed_value: int = 0, commander_id: StringName = &"") -> GameState:
+	if new_game(seed_value, commander_id) == null:
 		return null
 	SceneRouter.go_to_overworld()
 	show_next_panel()

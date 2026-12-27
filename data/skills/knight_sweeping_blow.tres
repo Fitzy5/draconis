@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"knight_sweeping_blow"
+display_name = "Sweeping Blow"
+description = "Jan's attacks do 50% more damage and also hit the other enemies in a cone, for part of the damage."
+hero_class = &"knight"
+class_row = 3
+requires = Array[StringName]([&"knight_oath", &"knight_stand_fast"])
+own_bonuses = Dictionary[StringName, int]({
+&"dmg_pct": 50
+})
+own_shape = &"mass"

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_bulwark.tres" id="2_ability"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"knight_bulwark"
+display_name = "Draconic Bulwark"
+description = "Jan learns an ability for battle."
+hero_class = &"knight"
+class_row = 4
+requires = Array[StringName]([&"knight_sweeping_blow", &"knight_shield_of_the_company"])
+teaches = ExtResource("2_ability")

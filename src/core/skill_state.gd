@@ -21,7 +21,8 @@ func learn(skill: SkillData) -> bool:
 	return true
 
 
-## True when a level-up may offer it: a skill of a tree, not learned, with one requirement learned.
+## True when a level-up may offer it: a skill of a tree, not learned, with one requirement learned. A class skill also
+## needs a commander of its class, which HeroProgression checks.
 func is_open(skill: SkillData) -> bool:
 	return not skill.is_combo() and not has_skill(skill.id) and (skill.requires.is_empty() or skill.requires.any(has_skill))
 
@@ -47,6 +48,41 @@ func get_perk(perk: StringName) -> int:
 	for skill in learned:
 		total += skill.perks.get(perk, 0)
 	return total
+
+
+## What the class skills add to one bonus of the commander itself (SkillData.own_bonuses), 0 without any.
+func get_own_bonus(bonus: StringName) -> int:
+	var total := 0
+	for skill in learned:
+		total += skill.own_bonuses.get(bonus, 0)
+	return total
+
+
+## The commander's stat block with what its class skills add: stats, attack shape and abilities. HP, Ability Power, mana
+## and cards are not in it: CommanderState adds those. The same block when nothing changes it, otherwise a copy.
+func raise_commander(type: UnitTypeData) -> UnitTypeData:
+	if not learned.any(func(skill: SkillData) -> bool: return skill.is_class_skill()):
+		return type
+	var raised := type.duplicate() as UnitTypeData
+	for stat: StringName in [Ids.STAT_ATK, Ids.STAT_INI, Ids.STAT_MOV, SkillData.OWN_RANGE, SkillData.OWN_SHOTS]:
+		raised.set(stat, int(type.get(stat)) + get_own_bonus(stat))
+	raised.add_physical_resistance(get_own_bonus(Ids.STAT_RESIST))
+	for field: String in ["dmg_min", "dmg_max"]:
+		raised.set(field, roundi(int(type.get(field)) * (1.0 + get_own_bonus(HeroClassData.BONUS_DMG_PCT) / 100.0)))
+	raised.abilities = type.abilities.duplicate()
+	for skill in learned:
+		if skill.own_shape != &"":
+			raised.shape = skill.own_shape
+		if skill.teaches != null:
+			raised.abilities.append(skill.teaches)
+	return raised
+
+
+## Gives the commander's battle unit the perks of its class skills.
+func apply_to_commander(stack: StackState) -> void:
+	for skill in learned:
+		for perk: StringName in skill.own_perks:
+			stack.perks[perk] = stack.get_perk(perk) + skill.own_perks[perk]
 
 
 ## The highest tier of a tree's cards that the learned skills open, 0 = none.

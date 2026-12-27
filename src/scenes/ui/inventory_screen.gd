@@ -158,10 +158,10 @@ func _own_value(stat: StringName) -> int:
 		return int(game.commander.hero_ranks.raise(_hero().type).get(stat))
 	match stat:
 		Ids.STAT_HP:
-			return game.commander.type.hp + content.rules.commander_hp_per_level * (game.commander.level - 1)
+			return game.commander.get_own_max_hp(content.rules)
 		Ids.STAT_MAG:
-			return game.commander.spell_power
-	return int(game.commander.type.get(stat))
+			return game.commander.get_own_spell_power()
+	return int(game.commander.skills.raise_commander(game.commander.type).get(stat))
 
 
 ## A stat of a stat block. RES is the resistance to physical damage, the lowest of the three types.
@@ -213,7 +213,9 @@ func _refresh_equipment() -> void:
 	stats_label.text = "  ".join(stats)
 	if hero != null:
 		stats_label.text = "%s\n%s" % [_describe_class(hero.type), stats_label.text]
-	elif stack != null:
+	elif stack == null:
+		stats_label.text = "%s, level %d\n%s" % [game.commander.type.get_class_title(), game.commander.level, stats_label.text]
+	else:
 		stats_label.text = "%d × %s, level %d of %d\n%s" % [stack.count, stack.type.display_name, stack.get_level(content.rules),
 			content.rules.unit_max_level, stats_label.text]
 	var worn := game.get_worn(_wearer())
@@ -264,6 +266,13 @@ func _take_drops(row: Control, item: GearData) -> void:
 		func(_at: Vector2, data: Variant) -> void: equip(data[GEAR_KEY], item))
 
 
+## The color of a skill's star: combos and the skills of the commander's class stand out.
+static func rarity_of(skill: SkillData) -> StringName:
+	if skill.is_combo():
+		return Ids.RARITY_LEGENDARY
+	return Ids.RARITY_RARE if skill.is_class_skill() else Ids.RARITY_COMMON
+
+
 ## Every skill learned at a level-up, then every passive found, each with its effect and in the order they came.
 func _refresh_passives() -> void:
 	_clear(passive_box)
@@ -271,9 +280,9 @@ func _refresh_passives() -> void:
 	var learned := game.commander.skills.learned
 	passives_heading.text = "Permanent bonuses: none yet" if found.is_empty() and learned.is_empty() else "Permanent bonuses"
 	for skill in learned:
-		var text := skill.description if skill.opens_tier == 0 else "%s. %s" % [skill.describe_opening(), skill.description]
+		var text := UnitSheet.skill_text(skill, game.commander, content.rules)
 		passive_box.add_child(_make_row("Skill_%s" % skill.id, TraitStar.STAR, skill.display_name, text, null,
-			TraitStar.color_of(Ids.RARITY_LEGENDARY if skill.is_combo() else Ids.RARITY_COMMON)))
+			TraitStar.color_of(rarity_of(skill))))
 	for passive: PassiveData in found:
 		var times := found[passive]
 		passive_box.add_child(_make_row("Passive_%s" % passive.id, TraitStar.STAR,

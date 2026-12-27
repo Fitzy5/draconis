@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"ranger_long_sight"
+display_name = "Long Sight"
+description = "Jan shoots 3 tiles further, has 6 more shots and +2 attack."
+hero_class = &"ranger"
+class_row = 1
+own_bonuses = Dictionary[StringName, int]({
+&"attack_range": 3,
+&"shots": 6,
+&"atk": 2
+})

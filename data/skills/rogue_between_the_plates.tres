@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"rogue_between_the_plates"
+display_name = "Between the Plates"
+description = "Jan's attacks hit one target harder and ignore half of its resistance."
+hero_class = &"rogue"
+class_row = 3
+requires = Array[StringName]([&"rogue_poisoned_blade", &"rogue_cruel_edge"])
+own_perks = Dictionary[StringName, int]({
+&"resist_ignored_pct": 50
+})
+own_shape = &"concentrated"

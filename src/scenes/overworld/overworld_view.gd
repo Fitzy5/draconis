@@ -149,7 +149,7 @@ func show_state(new_state: OverworldState) -> void:
 	_party_marker = Node3D.new()
 	_party_marker.name = "Party"
 	add_child(_party_marker)
-	_rider = ModelLibrary.unit(&"commander")
+	_rider = ModelLibrary.unit(commander.type.id if commander != null else &"commander")
 	_rider.scale = Vector3.ONE * GROUP_UNIT_SCALE
 	_party_marker.add_child(_rider)
 	WorldFilter.outline_unit(_rider, false) # the path preview starts here and must not cover it

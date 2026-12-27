@@ -12,6 +12,8 @@ const BONUS_DMG_PCT := &"dmg_pct" ## Percent more damage.
 const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also names of UnitTypeData fields.
 
 @export var id: StringName ## Unique across data/classes, e.g. &"wizard".
+## How the player's commander plays in this class, for the choice at the start of a game (ClassPanel).
+@export var commander_text: String = ""
 @export var rank_names: PackedStringArray = [] ## RANKS names, lowest first: "Wizard" ... "Draconic Wizard".
 @export var rank_xp: Array[int] = [] ## XP of the hero at which each rank begins: RANKS numbers, from 0, rising.
 ## What each rank gives in total, not on top of the one before: RANKS entries, the first one empty.
@@ -19,6 +21,11 @@ const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also
 @export var power: AbilityData = null ## Learned at POWER_RANK.
 @export var shape: StringName = &"" ## The attack shape a hero of the player learns at POWER_RANK, one of Ids.SHAPES.
 @export var ultimate: AbilityData = null ## Learned at the last rank.
+
+
+## True for what `rank_bonuses` may hold.
+static func is_bonus(bonus: StringName) -> bool:
+	return bonus == BONUS_HP_PCT or bonus == BONUS_DMG_PCT or bonus == Ids.STAT_RESIST or FLAT_BONUSES.has(bonus)
 
 
 ## The rank (1 to RANKS) a hero of this class has with this much XP.
@@ -86,8 +93,7 @@ func validate() -> PackedStringArray:
 		problems.append("rank_bonuses needs %d entries, the first one empty" % RANKS)
 	for bonuses in rank_bonuses:
 		for bonus: Variant in bonuses:
-			if bonus != BONUS_HP_PCT and bonus != BONUS_DMG_PCT and bonus != Ids.STAT_RESIST \
-					and not FLAT_BONUSES.has(bonus):
+			if not is_bonus(bonus):
 				problems.append("rank_bonuses: unknown bonus '%s'" % bonus)
 			elif int(bonuses[bonus]) < 1:
 				problems.append("rank_bonuses: %s must be above 0 (got %s)" % [bonus, bonuses[bonus]])

@@ -55,7 +55,7 @@ static func hp_line(stack: StackState) -> String:
 	return HP_SHORT % [stack.top_hp, stack.type.hp]
 
 
-## "Your creature stack", "Allied creature stack", "Enemy champion", "Your commander".
+## "Your creature stack", "Allied creature stack", "Enemy champion", "Your commander, Knight".
 static func subtitle(stack: StackState) -> String:
 	var side := "Your" if stack.side == Ids.SIDE_HERO else "Enemy"
 	if stack.faction != &"":
@@ -63,7 +63,7 @@ static func subtitle(stack: StackState) -> String:
 	match stack.type.kind:
 		Ids.UNIT_KIND_CREATURE:
 			return "%s creature stack" % side
-		Ids.UNIT_KIND_ENEMY_COMMANDER:
+		Ids.UNIT_KIND_ENEMY_COMMANDER, Ids.UNIT_KIND_COMMANDER:
 			var classes := stack.type.get_class_title()
 			return "%s commander%s" % [side, "" if classes.is_empty() else ", " + classes]
 	var title := stack.type.get_class_title()
@@ -143,6 +143,19 @@ static func hero_ability_lines(type: UnitTypeData, rules: RulesConfig) -> Packed
 	if type.shape != &"":
 		lines.append(SHAPE_TEXTS[type.shape])
 	return lines
+
+
+## What a skill of the commander does, with the tier it opens or the ability it teaches at the commander's Ability Power now:
+## "Jan learns an ability for battle. 3 mana: Deal 32 energy damage to one foe."
+static func skill_text(skill: SkillData, commander: CommanderState, rules: RulesConfig) -> String:
+	if skill.opens_tier > 0:
+		return "%s. %s" % [skill.describe_opening(), skill.description]
+	if skill.teaches == null:
+		return skill.description
+	var type := commander.type.duplicate() as UnitTypeData
+	type.mag = commander.get_spell_power()
+	var amount := BattleCards.ability_amount(skill.teaches, StackState.from_type(-1, type, Ids.SIDE_HERO, 1), rules)
+	return "%s %d mana: %s" % [skill.description, skill.teaches.mana_cost, _ability_text(skill.teaches, absi(amount))]
 
 
 ## What an ability does; a star comes first when it gives a trait for the battle.

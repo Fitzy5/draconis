@@ -80,10 +80,11 @@ class Loot:
 ## A fresh game: the starter army, champions and commander from the rules (starter_army, starter_champions,
 ## starter_commander), the base's first week of creatures for sale, the starter cards (all equipped),
 ## the map (`map_data`, or the default map when null) with its start resources, a full day of stamina, and
-## the Rng seeded with `seed_value`. Returns null (with push_error) on content that did not load, an unknown
+## the Rng seeded with `seed_value`. `commander_id` is the unit type of the commander the player chose (its class); empty =
+## starter_commander. Returns null (with push_error) on content that did not load, an unknown
 ## card or a map that does not load.
 static func new_game(content: Content, starter_card_ids: Array[StringName], seed_value: int,
-		map_data: OverworldMapData = null) -> GameState:
+		map_data: OverworldMapData = null, commander_id: StringName = &"") -> GameState:
 	if content == null or not content.is_valid():
 		push_error("GameState.new_game: content did not load: %s" % ("no content" if content == null else "; ".join(content.errors)))
 		return null
@@ -101,7 +102,7 @@ static func new_game(content: Content, starter_card_ids: Array[StringName], seed
 		return null
 	for resource: StringName in map_data.start_resources:
 		game.overworld.add_resource(resource, map_data.start_resources[resource])
-	if not game._add_starter_army(content):
+	if not game._add_starter_army(content, content.rules.starter_commander if commander_id == &"" else commander_id):
 		return null
 	game.overworld.stamina = OverworldNav.daily_stamina(content.rules, game.commander)
 	game.recruiting.setup(content.units)
@@ -835,7 +836,7 @@ func _check_battle_source(source_id: Variant, content: Content) -> String:
 
 ## Fills `army` and `commander` from the rules' starter_* fields. False (with push_error) when one is not in
 ## the units catalog.
-func _add_starter_army(content: Content) -> bool:
+func _add_starter_army(content: Content, commander_id: StringName) -> bool:
 	var problems := content.check_starter_units()
 	if not problems.is_empty():
 		push_error("GameState.new_game: " + "; ".join(problems))
@@ -845,6 +846,5 @@ func _add_starter_army(content: Content) -> bool:
 			content.rules)
 	for type_id in content.rules.starter_champions:
 		army.add_champion(content.units.get_by_id(type_id) as UnitTypeData)
-	commander = CommanderState.create(content.units.get_by_id(content.rules.starter_commander) as UnitTypeData,
-		content.rules)
-	return true
+	commander = CommanderState.create(content.units.get_by_id(commander_id) as UnitTypeData, content.rules)
+	return commander != null

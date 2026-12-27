@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_ambush.tres" id="2_ability"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"rogue_ambush"
+display_name = "Draconic Ambush"
+description = "Jan learns an ability for battle."
+hero_class = &"rogue"
+class_row = 4
+requires = Array[StringName]([&"rogue_between_the_plates", &"rogue_quick_profit"])
+teaches = ExtResource("2_ability")

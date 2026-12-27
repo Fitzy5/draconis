@@ -629,7 +629,7 @@ func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) ->
 	var body := unit_nodes[unit_id].get_node("Visual/Body") as Node3D
 	var rest := body.position
 	var direction := unit_nodes[unit_id].position.direction_to(unit_nodes[target_id].position)
-	var lunge := LUNGE * (CLIP_LUNGE if model.has_clip(clip) and attack.type.id != &"commander" else 1.0)
+	var lunge := LUNGE * (CLIP_LUNGE if model.has_clip(clip) and attack.type.kind != Ids.UNIT_KIND_COMMANDER else 1.0)
 	_turn(unit_id, _yaw_towards(unit_nodes[unit_id].position, unit_nodes[target_id].position))
 	model.play(clip, rate)
 	_play_attack_sounds(attack, true)
