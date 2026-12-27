@@ -19,7 +19,7 @@ autowrap_mode = 3
 
 [node name="ContinueButton" type="Button" parent="VBox/Body" index="1"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(96, 28)
 layout_mode = 2
 size_flags_horizontal = 8
 focus_mode = 0

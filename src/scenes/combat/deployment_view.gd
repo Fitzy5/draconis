@@ -394,7 +394,7 @@ func _start() -> void:
 	camera_rig.frame_grid(ceili(field.x), ceili(field.y))
 	camera_rig.set_home_distance(camera_rig.distance * EDGE_ROOM)
 	_clear_the_panel()
-	hint_label.text = "Deploy your army, then press Fight. Point at a unit for its name. WASD moves the view, right-drag turns it, R resets."
+	hint_label.text = "WASD: move the view · Right-drag: turn · R: reset"
 
 
 func _set_fight(new_game: GameState, new_source_id: Variant, new_enemy_ids: Array[StringName],

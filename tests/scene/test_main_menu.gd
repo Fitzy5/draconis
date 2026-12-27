@@ -346,15 +346,15 @@ func test_cards_screen_lists_the_collection() -> void:
 		assert_eq(entry["name"], data.display_name)
 		assert_eq(entry["cost"], data.cost)
 	assert_eq(total, 10)
-	assert_eq(hud.cards_screen.rows.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_label.text, "10 ability cards. You draw 5 each turn in battle.")
-	var spark := hud.cards_screen.rows.get_node("Row_spark")
-	assert_eq((spark.find_child("Count", true, false) as Label).text, "5×")
-	assert_eq((spark.find_child("Name", true, false) as Label).text, "Spark")
+	assert_eq(hud.cards_screen.tiles.get_child_count(), kinds.size())
+	assert_eq(hud.cards_screen.summary_line.hint, "10 ability cards. You draw 5 each turn in battle.")
+	var spark := hud.cards_screen.tiles.get_node("Card_spark")
+	assert_eq((spark.find_child("Count", true, false) as Label).text, "5")
+	assert_string_starts_with(spark.tooltip_text, "Spark\n")
 	game.collection.add_card(&"battle_cry")
 	hud.cards_screen.refresh()
-	var battle_cry := hud.cards_screen.rows.get_node("Row_battle_cry")
-	var cry_text := (battle_cry.find_child("Text", true, false) as Label).text
+	var battle_cry := hud.cards_screen.tiles.get_node("Card_battle_cry")
+	var cry_text: String = battle_cry.tooltip_text.replace("\n", " ")
 	assert_string_contains(cry_text, "Overworld only")
 	assert_eq(cry_text.count("Overworld only"), 1, "said once, not repeated after the rules text")
 
@@ -372,11 +372,12 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 			break
 	assert_true(collection.unequip(first_spark))
 	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_label.text, "10 ability cards. You draw 5 each turn in battle.")
-	var soothe := view.hud.cards_screen.rows.get_node("Row_soothe")
-	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6×")
-	var spark := view.hud.cards_screen.rows.get_node("Row_spark")
-	assert_eq((spark.find_child("Drawn", true, false) as Label).text, "1 not drawn")
+	assert_eq(view.hud.cards_screen.summary_line.hint, "10 ability cards. You draw 5 each turn in battle.")
+	var soothe := view.hud.cards_screen.tiles.get_node("Card_soothe")
+	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6")
+	var spark := view.hud.cards_screen.tiles.get_node("Card_spark")
+	assert_string_contains(spark.tooltip_text, "1 not drawn")
+	assert_eq((spark.find_child("Count", true, false) as Label).text, "4/5")
 
 
 func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:

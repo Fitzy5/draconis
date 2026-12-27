@@ -8,7 +8,7 @@ var stepped_in := false ## The answer, once the panel has closed.
 
 @onready var text_label: Label = %Text
 @onready var enemies: HFlowContainer = %Enemies
-@onready var threat_label: Label = %Threat
+@onready var threat_line: IconLine = %Threat
 @onready var reward: Control = %Reward
 @onready var stars: StarRow = %Stars
 @onready var walk_on_button: Button = %WalkOnButton
@@ -59,6 +59,5 @@ func _open(new_title: String, text: String, armies: Array[Array], game: GameStat
 	for stack in GameState.make_enemy_stacks(everybody, content):
 		enemies.add_child(UnitFace.chip(stack))
 	var threat := OverworldView.threat_of(hardest, content, game)
-	threat_label.text = "Threat: %s" % OverworldHud.THREAT_NAMES[threat]
-	threat_label.add_theme_color_override("font_color", OverworldView.THREAT_COLORS[threat])
+	threat_line.show_text(Glyph.threat(threat))
 	open_panel()

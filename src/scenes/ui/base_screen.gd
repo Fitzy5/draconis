@@ -13,21 +13,21 @@ signal bought
 ## The player wants to walk around the town (TownView).
 signal walk_in_pressed
 
-const CARD_TEXT_WIDTH := 300.0
-const GOLD_ICON: Texture2D = preload("res://art/ui/icons/gold.png")
+const PRICE_WIDTH := 64.0
+const ICON_SIZE := Vector2(16, 16)
 
 var game: GameState
 var content: Content
 var rows: Dictionary[StringName, PanelContainer] = {} ## Unit type id -> its row on Recruit.
 var building_rows: Dictionary[StringName, PanelContainer] = {} ## Building id -> its row on Town.
-var card_rows: Dictionary[StringName, CardFace] = {} ## Card id -> its row in the building shown.
+var card_tiles: Dictionary[StringName, CardTile] = {} ## Card id -> its tile in the building shown.
 var item_rows: Dictionary[StringName, PanelContainer] = {} ## Item id -> its row in the shop.
 var card_seller: StringName = &"" ## The building whose cards are shown.
 var can_walk_in := true ## Offers the walk through the town; off in the town itself.
 var party_pos := Vector2.ZERO ## Where the party stood when the screen opened: walking on closes it.
 var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount chosen.
 
-@onready var summary_label: Label = %Summary
+@onready var summary_line: IconLine = %Summary
 @onready var walk_button: Button = %WalkButton
 @onready var buildings_tab: Button = %BuildingsTab
 @onready var card_tabs: Dictionary[StringName, Button] = {Ids.BUILDING_ARCANE_TOWER: %ArcaneTowerTab,
@@ -37,14 +37,13 @@ var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount cho
 @onready var buildings_page: Control = %BuildingsPage
 @onready var building_box: VBoxContainer = %BuildingRows
 @onready var shop_page: Control = %ShopPage
-@onready var shop_note: Label = %ShopNote
+@onready var shop_note: IconLine = %ShopNote
 @onready var gear_box: VBoxContainer = %GearRows
 @onready var cards_page: Control = %CardsPage
-@onready var cards_note: Label = %CardsNote
-@onready var card_box: VBoxContainer = %CardRows
+@onready var card_box: HFlowContainer = %CardTiles
 @onready var recruit_page: Control = %RecruitPage
 @onready var row_box: VBoxContainer = %Rows
-@onready var army_label: Label = %ArmyLabel
+@onready var army_label: IconLine = %ArmyLabel
 @onready var army_grid: HFlowContainer = %Army
 @onready var message_label: Label = %Message
 
@@ -83,6 +82,7 @@ func show_tab(tab: Button) -> void:
 		page.visible = page == pages[tab] # the buildings with cards share one
 	for other in pages:
 		other.set_pressed_no_signal(other == tab)
+	title = tab.tooltip_text.get_slice(":", 0) # the tabs themselves are only icons
 	if card_tabs.values().has(tab):
 		card_seller = card_tabs.find_key(tab)
 		_refresh_cards()
@@ -99,17 +99,23 @@ func _pages() -> Dictionary[Button, Control]:
 	return pages
 
 
-## "+150 a day".
+## "+150 a day": what the town brings.
 static func describe_income(state: GameState, rules: RulesConfig) -> String:
 	return "+%d a day" % state.get_income(rules)
+
+
+## "Lv 1  50 +150": the level of the town, the gold, and what a day brings.
+static func describe_town(state: GameState, rules: RulesConfig) -> String:
+	return "%sLv %d  %s%d +%d" % [Glyph.HOME, state.settlement.get_town_level(), Glyph.GOLD,
+		state.overworld.get_resource(Ids.RESOURCE_GOLD), state.get_income(rules)]
 
 
 ## Updates the rows and the army to the game.
 func refresh() -> void:
 	if game == null or content == null:
 		return
-	var gold := game.overworld.get_resource(Ids.RESOURCE_GOLD)
-	summary_label.text = "Town level %d · Gold %d · %s" % [game.settlement.get_town_level(), gold, describe_income(game, content.rules)]
+	summary_line.hint = "Town level, gold, and what a day brings"
+	summary_line.show_text(describe_town(game, content.rules))
 	_refresh_buildings()
 	_refresh_cards()
 	_refresh_shop()
@@ -212,7 +218,7 @@ func _build_rows() -> void:
 	building_rows.clear()
 	for building: BuildingData in _sorted(content.buildings, func(a: BuildingData, b: BuildingData) -> bool: return a.order < b.order):
 		building_rows[building.id] = _make_offer_row(building_box, "Building_%s" % building.id, building.display_name,
-			building.description, null, build.bind(building.id))
+			"", UnitSheet.break_lines(building.description), null, build.bind(building.id))
 	var for_sale: Array[UnitTypeData] = []
 	for resource in content.units.get_all():
 		var definition := resource as UnitTypeData
@@ -240,21 +246,21 @@ func _refresh_buildings() -> void:
 		var level := game.settlement.get_level(building_id)
 		if tabs.has(building_id):
 			tabs[building_id].visible = level > 0
-			tabs[building_id].text = building.display_name
+			tabs[building_id].tooltip_text = "%s: %s" % [building.display_name, building.description]
 		var row := building_rows[building_id]
-		var title := building.display_name
-		if building.get_max_level() > 1 and level > 0:
-			title += ", level %d of %d" % [level, building.get_max_level()]
-		(row.find_child("Title", true, false) as Label).text = title
-		var detail := building.description
+		var most := building.get_max_level()
+		var pips := row.find_child("Pips", true, false) as Label
+		pips.text = "●".repeat(level)
+		pips.tooltip_text = "Level %d of %d" % [level, most]
+		var detail := ""
 		var done := ""
-		if level == building.get_max_level():
-			done = "Built" if level == 1 else "Done"
+		if level == most:
+			done = Glyph.OK
 		else:
-			detail += "\n" + _describe_next_level(building, level + 1)
+			detail = _describe_next_level(building, level + 1)
 			if building.get_needed_town_level(level + 1) > game.settlement.get_town_level():
-				done = "Locked"
-		(row.find_child("Detail", true, false) as Label).text = detail
+				done = Glyph.LOCK
+		(row.find_child("Detail", true, false) as IconLine).show_text(detail)
 		_refresh_price(row, game.settlement.next_price(building), done)
 
 
@@ -262,39 +268,33 @@ func _refresh_buildings() -> void:
 func _describe_next_level(building: BuildingData, level: int) -> String:
 	var needed := building.get_needed_town_level(level)
 	if needed > game.settlement.get_town_level():
-		return "Needs Town Hall level %d" % needed
+		return "Needs %s%d" % [Glyph.HOME, needed]
 	if building.id == Ids.BUILDING_TOWN_HALL:
-		return "Level %d: %d gold a day, units up to tier %d, better buildings and items" % [level, content.rules.town_income[level - 1],
+		return "%s+%d a day  %stier %d" % [Glyph.GOLD, content.rules.town_income[level - 1], Glyph.STACK,
 			content.rules.town_unit_tiers[level - 1]]
-	return "Level %d: abilities of tier %d" % [level, level] if not building.trees.is_empty() else "Not built yet"
+	return "%stier %d" % [Glyph.CARDS, level] if not building.trees.is_empty() else "%s+%d" % [Glyph.BAG, content.rules.shop_size] if building.id == Ids.BUILDING_EQUIPMENT_SHOP else ""
 
 
 ## The cards of the building shown, those the commander cannot use yet too.
 func _refresh_cards() -> void:
 	_clear(card_box)
-	card_rows.clear()
+	card_tiles.clear()
 	if not game.settlement.has_building(card_seller):
 		return
-	var building := content.buildings.get_by_id(card_seller) as BuildingData
-	var level := game.settlement.get_level(card_seller)
-	cards_note.text = building.description + "."
-	if level < building.get_max_level():
-		cards_note.text += " Improve it in the Town tab for abilities of tier %d." % (level + 1)
 	for card in game.get_cards_for_sale(card_seller, content):
-		var improved := game.commander.skills.improve_card(card, content.rules)
-		var face := CardFace.create(improved, card.display_name)
-		face.name = "Card_%s" % card.id
+		var tile := CardTile.create(game.commander.skills.improve_card(card, content.rules), card.display_name,
+			game.commander.get_spell_power())
+		tile.name = "Card_%s" % card.id
+		tile.add_hint("Tier %d" % card.tier)
 		var owned := game.collection.count_of(card.id)
-		face.add_note("Tier", "Tier %d%s" % [card.tier, " · %d owned" % owned if owned > 0 else ""])
-		face.add_text(improved.description).custom_minimum_size.x = CARD_TEXT_WIDTH
+		if owned > 0:
+			tile.add_count(str(owned))
 		if not game.commander.skills.can_use(card, content.rules):
-			face.add_text("Locked until a level-up opens it: %s" % card.describe_kind()).name = "Lock"
-		var button := _button("Buy", "", buy_card.bind(card.id))
-		button.custom_minimum_size.x = 86
-		face.head.add_child(button)
-		card_box.add_child(face)
-		card_rows[card.id] = face
-		_refresh_price(face, content.rules.card_prices[card.tier - 1])
+			tile.lock("Locked until a level-up opens it: %s" % card.describe_kind())
+		tile.lines.add_child(_button("Buy", "", buy_card.bind(card.id)))
+		card_box.add_child(tile)
+		card_tiles[card.id] = tile
+		_refresh_price(tile, content.rules.card_prices[card.tier - 1])
 
 
 func _refresh_shop() -> void:
@@ -303,13 +303,15 @@ func _refresh_shop() -> void:
 	if not game.settlement.has_building(Ids.BUILDING_EQUIPMENT_SHOP):
 		return
 	var days := maxi(game.settlement.stock_day + content.rules.shop_days - game.overworld.day, 1)
-	shop_note.text = "New stock in %d %s. A higher town level brings better items." % [days, "day" if days == 1 else "days"]
+	shop_note.hint = "New stock in %d %s. A higher town level brings better items." % [days, "day" if days == 1 else "days"]
+	shop_note.show_text("%s%d" % [Glyph.DAYS, days])
 	for item_id in game.settlement.stock:
 		var item := content.gear.get_by_id(item_id) as GearData
 		if ItemPool.is_taken(item, game):
 			continue # found in a fight since
-		var row := _make_offer_row(gear_box, "Item_%s" % item_id, item.display_name, InventoryScreen.describe_item(item, game, content.rules),
-			InventoryScreen.item_icon(item.icon), buy_item.bind(item_id))
+		var row := _make_offer_row(gear_box, "Item_%s" % item_id, item.display_name,
+			("%s  %s" % [UnitSheet.wearer_icons(item, game.commander), UnitSheet.item_icons(item, content.rules)]).strip_edges(),
+			UnitSheet.break_lines(InventoryScreen.describe_item(item, game, content.rules)), InventoryScreen.item_icon(item.icon), buy_item.bind(item_id))
 		item_rows[item_id] = row
 		_refresh_price(row, ItemPool.price(item, content.rules))
 
@@ -323,8 +325,7 @@ static func _clear(box: Container) -> void:
 ## The button of an offer: its price, or `done` when there is nothing to buy any more.
 func _refresh_price(row: Control, price: int, done := "") -> void:
 	var button := row.find_child("Buy", true, false) as Button
-	button.text = str(price) if done.is_empty() else done
-	button.icon = GOLD_ICON if done.is_empty() else null
+	button.text = "%s%d" % [Glyph.GOLD, price] if done.is_empty() else done
 	button.disabled = not done.is_empty() or price > game.overworld.get_resource(Ids.RESOURCE_GOLD)
 
 
@@ -335,23 +336,24 @@ func _refresh_row(type_id: StringName) -> void:
 	var most := get_max_amount(type_id)
 	var amount := clampi(get_amount(type_id), 1, maxi(1, most))
 	_amounts[type_id] = amount
-	var status := "%d gold · %d available" % [definition.gold_cost, in_stock]
+	var status := "%s%d  %s%d" % [Glyph.GOLD, definition.gold_cost, Glyph.BAG, in_stock]
 	if not game.is_unlocked(definition, content.rules):
-		status = "%d gold · needs a higher Town Hall" % definition.gold_cost
+		status = "%s%d  %shigher %s" % [Glyph.GOLD, definition.gold_cost, Glyph.LOCK, Glyph.HOME]
 	elif most == 0 and game.get_base_at_party() != -1:
 		if in_stock == 0:
-			status += " · sold out"
+			status += "  sold out"
 		elif game.army.find_stack(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
-			status += " · army full"
+			status += "  army full"
 		else:
-			status += " · not enough gold"
-	(row.find_child("Status", true, false) as Label).text = status
+			status += "  too dear"
+	(row.find_child("Status", true, false) as IconLine).show_text(status)
 	(row.find_child("Amount", true, false) as Label).text = str(amount)
 	(row.find_child("Less", true, false) as Button).disabled = amount <= 1
 	(row.find_child("More", true, false) as Button).disabled = amount >= most
 	(row.find_child("Max", true, false) as Button).disabled = amount >= most
 	var buy_button := row.find_child("Buy", true, false) as Button
 	buy_button.disabled = most == 0
+	buy_button.text = "%s%d" % [Glyph.GOLD, Recruiting.price(definition, amount)]
 	buy_button.tooltip_text = "Recruit %d for %d gold" % [amount, Recruiting.price(definition, amount)]
 
 
@@ -359,17 +361,19 @@ func _refresh_army() -> void:
 	for chip in army_grid.get_children():
 		army_grid.remove_child(chip)
 		chip.free()
-	army_label.text = "Your army (%d / %d stacks)" % [game.army.stacks.size(), content.rules.army_max_stacks]
+	army_label.show_text("%s %d/%d" % [Glyph.STACK, game.army.stacks.size(), content.rules.army_max_stacks])
 	for stack in game.army.stacks:
 		army_grid.add_child(UnitFace.chip(stack, content.rules))
 
 
-## A row with an icon (may be null), a name with a muted line under it, and a button with a price (_refresh_price).
-func _make_offer_row(box: Container, node_name: String, title_text: String, detail: String, icon: Texture2D,
+## One line: an icon (may be null), a name, dots for a level, what it brings in icons, and a button with a price (_refresh_price).
+## `words` is the tooltip.
+func _make_offer_row(box: Container, node_name: String, title_text: String, detail: String, words: String, icon: Texture2D,
 		on_pressed: Callable) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = node_name
 	panel.theme_type_variation = &"PanelRow"
+	panel.tooltip_text = words
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
@@ -378,18 +382,18 @@ func _make_offer_row(box: Container, node_name: String, title_text: String, deta
 		picture.texture = icon
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size = UnitFace.PORTRAIT_SIZE
+		picture.custom_minimum_size = ICON_SIZE
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
-	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 0)
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.add_child(_label("Title", title_text))
-	var note := _label("Detail", detail)
-	note.theme_type_variation = &"MutedLabel"
-	lines.add_child(note)
-	row.add_child(lines)
+	row.add_child(_label("Title", title_text))
+	var pips := _label("Pips", "")
+	pips.theme_type_variation = &"AccentLabel"
+	pips.mouse_filter = Control.MOUSE_FILTER_PASS
+	pips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(pips)
+	row.add_child(IconLine.create(detail, "Detail"))
 	var button := _button("Buy", "", on_pressed)
-	button.custom_minimum_size.x = 86
+	button.custom_minimum_size.x = PRICE_WIDTH
 	row.add_child(button)
 	box.add_child(panel)
 	return panel
@@ -401,19 +405,20 @@ func _make_row(definition: UnitTypeData) -> PanelContainer:
 	panel.name = "Row_%s" % type_id
 	panel.theme_type_variation = &"PanelRow"
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 3)
 	panel.add_child(row)
 	row.add_child(UnitFace.create(definition, "", "Status"))
 	row.add_child(_button("Less", "−", func() -> void: set_amount(type_id, get_amount(type_id) - 1)))
 	var amount := _label("Amount", "1")
-	amount.custom_minimum_size = Vector2(36, 0)
+	amount.custom_minimum_size = Vector2(26, 0)
 	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	amount.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(amount)
 	row.add_child(_button("More", "+", func() -> void: set_amount(type_id, get_amount(type_id) + 1)))
-	row.add_child(_button("Max", "Max", func() -> void: set_amount(type_id, get_max_amount(type_id))))
-	var buy_button := _button("Buy", "Buy", func() -> void: buy(type_id))
-	buy_button.icon = preload("res://art/ui/icons/plus.png")
+	row.add_child(_button("Max", "»", func() -> void: set_amount(type_id, get_max_amount(type_id))))
+	(row.get_node("Max") as Button).tooltip_text = "As many as possible"
+	var buy_button := _button("Buy", "", func() -> void: buy(type_id))
+	buy_button.custom_minimum_size.x = PRICE_WIDTH
 	row.add_child(buy_button)
 	return panel
 
@@ -429,7 +434,7 @@ func _button(node_name: String, text: String, on_pressed: Callable) -> Button:
 	var button := Button.new()
 	button.name = node_name
 	button.text = text
-	button.custom_minimum_size = Vector2(32, 32)
+	button.custom_minimum_size = Vector2(24, 24)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(on_pressed)

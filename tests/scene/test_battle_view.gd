@@ -166,7 +166,7 @@ func test_scene_opened_alone_shows_a_preview_battle() -> void:
 	add_child_autofree(view)
 	assert_not_null(view.state)
 	assert_not_null(view.state.get_active_stack())
-	assert_string_contains(view.turn_label.text, "turn")
+	assert_string_contains(view.turn_label.tooltip_text, "turn")
 
 
 func test_a_wolf_stack_that_splits_shows_a_second_unit() -> void:

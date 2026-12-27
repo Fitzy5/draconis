@@ -9,9 +9,9 @@ signal unit_hovered(unit_id: int) ## The mouse is on a chip; NO_UNIT when it lea
 signal unit_clicked(unit_id: int)
 
 const TURNS := 12
-const CHIP := Vector2(70, 70) ## The portrait at 64x64 in its frame.
-const GAP := 4.0
-const MARK_HEIGHT := 26.0
+const CHIP := Vector2(40, 40) ## The portrait at 32x32 in its frame.
+const GAP := 3.0
+const MARK_HEIGHT := 14.0
 const SLIDE_SECONDS := 0.35
 const NO_UNIT := -1
 const SOONER := -1
@@ -19,7 +19,7 @@ const SAME := 0
 const LATER := 1
 const SOONER_TEXT := "«"
 const LATER_TEXT := "»"
-const NOW_TEXT := "now"
+const NOW_TEXT := "▲"
 const FLASH_COLOR := Color(2.0, 1.8, 1.0)
 
 var animate := true ## Off: chips snap into place.
@@ -81,7 +81,7 @@ func get_chip(index: int) -> Control:
 	return null
 
 
-## The mark under the chip at a place: "«", "»", "now" or nothing.
+## The mark under the chip at a place: "«", "»", "▲" (its turn) or nothing.
 func get_mark(index: int) -> String:
 	var chip := get_chip(index)
 	return (chip.get_node("Mark") as Label).text if chip != null else ""
@@ -250,7 +250,7 @@ func _make_chip(stack: StackState) -> Control:
 	mark.name = "Mark"
 	mark.theme_type_variation = &"TurnArrow"
 	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.position = Vector2(0.0, CHIP.y - 6.0)
+	mark.position = Vector2(0.0, CHIP.y - 4.0)
 	mark.size = Vector2(CHIP.x, MARK_HEIGHT)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(mark)

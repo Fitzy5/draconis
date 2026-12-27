@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/reward_panel.gd" id="2_reward"]
 
 [node name="RewardPanel" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(600, 0)
+custom_minimum_size = Vector2(460, 0)
 script = ExtResource("2_reward")
 modal = true
 title = "Victory"
@@ -12,7 +12,7 @@ panel_id = &"reward"
 
 [node name="Text" type="Label" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(570, 0)
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
 autowrap_mode = 3
 
@@ -24,11 +24,11 @@ theme_type_variation = &"AccentLabel"
 [node name="Finds" type="VBoxContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 
 [node name="ContinueButton" type="Button" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 40)
+custom_minimum_size = Vector2(96, 28)
 layout_mode = 2
 size_flags_horizontal = 8
 focus_mode = 0

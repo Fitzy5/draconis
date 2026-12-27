@@ -25,7 +25,7 @@ autowrap_mode = 3
 
 [node name="BackButton" type="Button" parent="VBox/Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 40)
+custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
 text = "Back"
 icon = ExtResource("back")

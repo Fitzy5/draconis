@@ -1,15 +1,16 @@
 class_name TacticsScreen
 extends FloatingPanel
 ## The tactics panel of the overworld: the formation the army takes at the start of every battle. On the left the ready-made
-## formations and the player's own, on the right how the army stands in the chosen one, on the map or in a dungeon. In the
+## formations and the player's own (their tooltips say what they do), on the right how the army stands in the chosen one, on the map or in a dungeon. In the
 ## player's own formations units are dragged to their places. Opened from the overworld HUD (Tactics button or F).
 ## The rules are ArmyTactics'; this only shows them.
 
-const BUTTON_SIZE := Vector2(210, 34)
+const BUTTON_SIZE := Vector2(140, 24)
+const ARENA_WIDTH := 36.0
 const ARENA_NAMES: Dictionary[StringName, String] = {Ids.ARENA_OVERWORLD: "On the map", Ids.ARENA_DUNGEON: "In a dungeon"}
 const HAND_TEXT := "You place every unit yourself before each battle."
 const OWN_TEXT := "Drag units to their places, and off the field to leave them out."
-const COPY_TEXT := "To move units, pick one of your own formations: a new one starts as a copy of this one."
+const ARENA_ICONS: Dictionary[StringName, String] = {Ids.ARENA_OVERWORLD: Glyph.MAP, Ids.ARENA_DUNGEON: Glyph.DUNGEON}
 
 var game: GameState
 var content: Content
@@ -19,12 +20,9 @@ var deployment: Deployment ## The army in the chosen formation, as shown.
 @onready var formation_list: VBoxContainer = %Formations
 @onready var own_list: VBoxContainer = %OwnFormations
 @onready var arena_buttons: HBoxContainer = %Arenas
-@onready var formation_title: Label = %FormationTitle
-@onready var description: Label = %Description
 @onready var board: FormationBoard = %Board
 @onready var reserve: Control = %Reserve
-@onready var reserve_box: VBoxContainer = %ReserveUnits
-@onready var note: Label = %Note
+@onready var reserve_box: HFlowContainer = %ReserveUnits
 @onready var forget_button: Button = %Forget
 
 
@@ -59,20 +57,15 @@ func refresh() -> void:
 		formation_list.add_child(_make_choice(formation.id, formation.description))
 	_clear(own_list)
 	for own_id in ArmyTactics.OWN_IDS:
-		own_list.add_child(_make_choice(own_id, "" if tactics.own.has(own_id) else "Starts as a copy of the chosen formation"))
+		own_list.add_child(_make_choice(own_id, OWN_TEXT if tactics.own.has(own_id) else "Starts as a copy of the chosen formation"))
 	_clear(arena_buttons)
 	for shown in Ids.ARENAS:
-		arena_buttons.add_child(_make_button("Arena_%s" % shown, ARENA_NAMES[shown], shown == arena, show_arena.bind(shown)))
+		var button := _make_button("Arena_%s" % shown, ARENA_ICONS[shown], shown == arena, show_arena.bind(shown))
+		button.tooltip_text = ARENA_NAMES[shown]
+		button.custom_minimum_size.x = ARENA_WIDTH
+		arena_buttons.add_child(button)
 	var is_own := ArmyTactics.is_own(tactics.chosen)
-	var by_hand := tactics.chosen == ArmyTactics.BY_HAND
-	formation_title.text = ArmyTactics.get_formation_name(tactics.chosen, content)
-	description.text = HAND_TEXT
-	if is_own:
-		description.text = OWN_TEXT
-	elif not by_hand:
-		description.text = (content.formations.get_by_id(tactics.chosen) as FormationData).description
 	board.show_layout(deployment, is_own)
-	note.text = "" if by_hand or is_own else COPY_TEXT
 	forget_button.visible = is_own
 	_refresh_reserve(is_own)
 
@@ -80,7 +73,7 @@ func refresh() -> void:
 func _make_choice(formation_id: StringName, tip: String) -> Button:
 	var text := ArmyTactics.get_formation_name(formation_id, content)
 	if ArmyTactics.is_own(formation_id) and not game.tactics.own.has(formation_id):
-		text = "New: %s" % text.to_lower()
+		text = "+ " + text
 	var button := _make_button("Formation_%s" % (formation_id if formation_id != ArmyTactics.BY_HAND else &"by_hand"), text,
 		game.tactics.chosen == formation_id, choose.bind(formation_id))
 	button.custom_minimum_size = BUTTON_SIZE
@@ -107,16 +100,11 @@ func _refresh_reserve(can_edit: bool) -> void:
 		if deployment.is_deployed(unit):
 			continue
 		var reason := deployment.unavailable_reason(unit)
-		var row := PanelContainer.new()
+		var row := UnitFace.chip(unit)
 		row.name = "Reserve_%s" % unit.type.id
-		row.theme_type_variation = &"PanelRow"
-		var detail := reason
-		if reason.is_empty():
-			detail = "Hero" if unit.type.kind == Ids.UNIT_KIND_CHAMPION else "× %d" % unit.count
-		var face := UnitFace.create(unit.type, detail)
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(face)
-		row.tooltip_text = face.tooltip_text
+		if not reason.is_empty():
+			row.tooltip_text += "\n" + reason
+			row.modulate = UnitFace.GONE_TINT
 		var can_drag := can_edit and reason.is_empty()
 		if can_drag:
 			row.mouse_default_cursor_shape = Control.CURSOR_DRAG

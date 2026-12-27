@@ -57,8 +57,8 @@ func test_first_click_previews_without_moving() -> void:
 	assert_eq(_view.state.stamina, 6.0, "stamina not spent")
 	assert_not_null(_view.get_node_or_null("PathPreview/Reachable"), "green line")
 	assert_null(_view.get_node_or_null("PathPreview/Beyond"), "nothing is out of reach")
-	assert_eq((_view.get_node("PathPreview/CostLabel") as Label3D).text, "Cost 4")
-	assert_string_contains(_view.hud.message_label.text, "Cost 4")
+	assert_eq((_view.get_node("PathPreview/CostLabel") as Label3D).text, Glyph.STAMINA + "4")
+	assert_string_contains(_view.hud.message_label.text, Glyph.STAMINA + "4")
 
 
 func test_second_click_moves_party_in_any_direction_and_spends_stamina() -> void:
@@ -68,7 +68,7 @@ func test_second_click_moves_party_in_any_direction_and_spends_stamina() -> void
 	assert_almost_eq(_view.state.stamina, 2.0, 0.001)
 	assert_true(_view.mouse_input.preview.is_empty(), "preview cleared after the move")
 	assert_null(_view.get_node_or_null("PathPreview"))
-	assert_eq(_view.hud.stamina_label.text, "Stamina 2 / 15")
+	assert_eq(_view.hud.stamina_bar.plain, Glyph.STAMINA + " 2/15")
 
 
 func test_a_second_click_on_the_same_tile_confirms_it() -> void:
@@ -133,7 +133,7 @@ func test_walking_into_an_enemy_zone_stops_there_and_locks_clicks_until_arrival(
 	watch_signals(_view)
 	_view.mouse_input.click_point(Vector2(4.5, 0.5))
 	assert_eq(_view.mouse_input.preview["zone_object_id"], group)
-	assert_string_contains(_view.hud.message_label.text, "starts a battle")
+	assert_string_contains(_view.hud.message_label.text, "battle on the way")
 	_view.mouse_input.click_point(Vector2(4.5, 0.5))
 	assert_almost_eq(_view.state.party_pos.x, 3.5, 0.001, "on the tile next to the group")
 	assert_true(_view.is_arriving())
@@ -160,9 +160,9 @@ func test_screen_click_hits_the_point_and_the_object_under_the_cursor() -> void:
 
 
 func test_hud_shows_day_stamina_and_resources() -> void:
-	assert_eq(_view.hud.end_day_button.text, "Day 1: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 6 / 15")
-	assert_eq(_view.hud.gold_label.text, "Gold 7")
+	assert_eq(_view.hud.end_day_button.text, "1 " + Glyph.TURN)
+	assert_eq(_view.hud.stamina_bar.plain, Glyph.STAMINA + " 6/15")
+	assert_eq(_view.hud.gold_label.plain, Glyph.GOLD + " 7")
 
 
 func test_end_day_button_starts_next_day_and_refills_stamina() -> void:
@@ -170,6 +170,6 @@ func test_end_day_button_starts_next_day_and_refills_stamina() -> void:
 	_view.hud.end_day_button.pressed.emit()
 	assert_eq(_view.state.day, 2)
 	assert_eq(_view.state.stamina, 15.0)
-	assert_eq(_view.hud.end_day_button.text, "Day 2: End Day")
-	assert_eq(_view.hud.stamina_label.text, "Stamina 15 / 15")
+	assert_eq(_view.hud.end_day_button.text, "2 " + Glyph.TURN)
+	assert_eq(_view.hud.stamina_bar.plain, Glyph.STAMINA + " 15/15")
 	assert_string_contains(_view.hud.message_label.text, "Day 2")

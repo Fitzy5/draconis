@@ -1,15 +1,18 @@
 class_name CardsScreen
 extends FloatingPanel
-## The ability cards screen (ROADMAP 4f): the pool the player draws from in battle, one row per kind of card with its number
-## of copies. Opened from the overworld HUD (C); X, Esc or C again closes it. It only shows CardCollection.
+## The ability cards screen (ROADMAP 4f): the pool the player draws from in battle, one tile (CardTile) per kind of card with its
+## number of copies; the tooltips have the names and the rules texts. Opened from the overworld HUD (C); X, Esc or C again closes it. It only shows CardCollection.
 
-const LOCKED_ALPHA := 0.6 ## Of a card the commander cannot use yet.
+const COLUMNS := 5.0 ## Tiles in a row.
+const TILE_STEP := 74.0 ## The height of a row with its gap.
+const MOST_HEIGHT := 370.0 ## The list scrolls from there.
 
 var game: GameState
 var content: Content
 
-@onready var summary_label: Label = %Summary
-@onready var rows: VBoxContainer = %Rows
+@onready var summary_line: IconLine = %Summary
+@onready var pool_scroll: ScrollContainer = %PoolScroll
+@onready var tiles: HFlowContainer = %Tiles
 
 
 func open(new_game_state: GameState, new_content: Content) -> void:
@@ -23,12 +26,15 @@ func open(new_game_state: GameState, new_content: Content) -> void:
 func refresh() -> void:
 	if game == null or content == null:
 		return
-	_clear(rows)
+	_clear(tiles)
 	var entries := describe_pool(game.collection, content, game.commander.skills)
-	summary_label.text = "%d ability cards. You draw %d each turn in battle." % [
-		game.collection.get_equipped_ids().filter(_is_usable).size(), game.commander.get_hand_size(content.rules)]
+	var usable := game.collection.get_equipped_ids().filter(_is_usable).size()
+	var hand := game.commander.get_hand_size(content.rules)
+	summary_line.hint = "%d ability cards. You draw %d each turn in battle." % [usable, hand]
+	summary_line.show_text("%s %d  %d a turn" % [Glyph.CARDS, usable, hand])
 	for entry in entries:
-		rows.add_child(_make_row(entry))
+		tiles.add_child(_make_tile(entry))
+	pool_scroll.custom_minimum_size.y = minf(ceilf(entries.size() / COLUMNS) * TILE_STEP, MOST_HEIGHT)
 
 
 ## One entry per kind of card owned, in card id order: {"card_id", "name", "count" (copies),
@@ -73,23 +79,23 @@ static func describe_arenas(arenas: Array[StringName]) -> String:
 	return "%s only" % " and ".join(names)
 
 
-func _make_row(entry: Dictionary) -> Control:
+func _make_tile(entry: Dictionary) -> CardTile:
 	var card_id: StringName = entry["card_id"]
 	var copy := CardFace.find_copy(game.collection, card_id)
-	var row := _make_face(copy)
-	row.name = "Row_%s" % card_id
-	row.add_count("%d×" % entry["count"])
+	var tile := CardTile.create(_card_of(copy), entry["name"], game.commander.get_spell_power())
+	tile.name = "Card_%s" % card_id
+	if entry["arenas"] != "" and not String(entry["text"]).contains(entry["arenas"]): # most rules texts already say it
+		tile.add_hint("(%s)" % entry["arenas"])
 	if entry["locked"]:
-		row.add_note("Locked", "Locked: %s" % String(entry["kind"]).to_lower())
-		row.modulate.a = LOCKED_ALPHA
+		tile.add_count(str(entry["count"]))
+		tile.lock("Locked until a level-up opens it: %s" % String(entry["kind"]).to_lower())
 	elif entry["drawn"] < entry["count"]:
-		row.add_note("Drawn", "%d not drawn" % (entry["count"] - entry["drawn"]))
-	var text: String = entry["text"]
-	if entry["arenas"] != "" and not text.contains(entry["arenas"]): # most rules texts already say it
-		text += "  (%s)" % entry["arenas"]
-	row.add_text(text)
-	row.mouse_entered.connect(Audio.play.bind(&"card_hover"))
-	return row
+		tile.add_count("%d/%d" % [entry["drawn"], entry["count"]])
+		tile.add_hint("%d not drawn" % (entry["count"] - entry["drawn"]))
+	else:
+		tile.add_count(str(entry["count"]))
+	tile.mouse_entered.connect(Audio.play.bind(&"card_hover"))
+	return tile
 
 
 func _is_usable(instance_id: int) -> bool:
@@ -97,20 +103,9 @@ func _is_usable(instance_id: int) -> bool:
 	return card != null and game.commander.skills.can_use(card, content.rules)
 
 
-func _make_face(instance_id: int) -> CardFace:
-	var face := CardFace.create(_card_of(instance_id), _card_name(instance_id))
-	face.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
-	return face
-
-
 func _card_of(instance_id: int) -> CardData:
 	return game.commander.skills.improve_card(
 		content.cards.get_by_id(game.collection.get_card_id(instance_id)) as CardData, content.rules)
-
-
-func _card_name(instance_id: int) -> String:
-	var card := _card_of(instance_id)
-	return card.display_name if card != null else String(game.collection.get_card_id(instance_id))
 
 
 func _clear(box: Container) -> void:

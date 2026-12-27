@@ -89,7 +89,7 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	assert_true(LevelUpMenu.is_open())
 	assert_true(get_tree().paused, "nothing moves behind the choice")
 	assert_eq(_screen().title, "Level 2!")
-	assert_eq(_screen().gains_label.text, "+40 HP, +2 Knowledge. Pick one:")
+	assert_eq(_screen().gains_line.hint, "+40 HP, +2 Knowledge")
 	var offer := game.commander.get_offer()
 	assert_eq(_screen().cards.get_child_count(), 3)
 	assert_false(_screen().close_button.visible, "the choice cannot be skipped")
@@ -105,7 +105,7 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	var rows := CardsScreen.describe_pool(game.collection, _content).filter(
 		func(entry: Dictionary) -> bool: return entry["card_id"] == offer[1])
 	assert_eq(rows[0]["count"], copies + 1)
-	assert_not_null(cards_screen.rows.get_node_or_null("Row_%s" % offer[1]))
+	assert_not_null(cards_screen.tiles.get_node_or_null("Card_%s" % offer[1]))
 
 
 func _copies(card_id: StringName) -> int:
@@ -122,7 +122,7 @@ func test_two_levels_are_picked_one_after_the_other() -> void:
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_true(LevelUpMenu.is_open())
 	assert_eq(_screen().title, "Level 3!")
-	assert_eq(_screen().gains_label.text, "+40 HP, +2 Ability Power, room for one more hero in battle. Pick one:")
+	assert_eq(_screen().gains_line.hint, "+40 HP, +2 Ability Power, room for one more hero in battle")
 	_screen().get_card_button(game.commander.get_offer()[0]).pressed.emit()
 	assert_false(LevelUpMenu.is_open())
 

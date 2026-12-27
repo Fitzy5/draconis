@@ -63,7 +63,7 @@ func test_walking_to_the_base_opens_recruit_and_heals() -> void:
 	assert_true(_screen().visible)
 	assert_eq(_game.commander.current_hp, _game.commander.get_max_hp(GameManager.get_content().rules))
 	assert_eq(_game.army.champions[0].top_hp, _game.army.champions[0].type.hp)
-	assert_string_contains(_view.hud.commander_hp_label.text, "HP %d / " % _game.commander.current_hp)
+	assert_string_contains(_view.hud.commander_hp_bar.plain, " %d/" % _game.commander.current_hp)
 	assert_eq(_screen().rows.size(), 10, "every creature with weekly growth")
 
 
@@ -78,9 +78,9 @@ func test_buying_5_bowmen_updates_gold_stock_and_army() -> void:
 	assert_eq(_game.army.find_stack(&"bowman").count, 11)
 	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 50)
 	assert_eq(_game.recruiting.available[&"bowman"], 5)
-	assert_eq(_chip_text(&"bowman"), "× 11")
-	assert_string_contains(_screen().summary_label.text, "Gold 50 ")
-	assert_eq(_view.hud.gold_label.text, "Gold 50")
+	assert_eq(_chip_text(&"bowman"), "11")
+	assert_string_contains(_screen().summary_line.plain, Glyph.GOLD + "50 ")
+	assert_eq(_view.hud.gold_label.plain, Glyph.GOLD + " 50")
 
 
 func test_a_new_type_adds_a_stack_and_max_is_limited_by_gold_and_stock() -> void:
@@ -94,7 +94,7 @@ func test_a_new_type_adds_a_stack_and_max_is_limited_by_gold_and_stock() -> void
 	assert_eq(_screen().get_amount(&"cave_bear"), 3)
 	_row_button(&"skirmisher", "Buy").pressed.emit()
 	assert_eq(_screen().army_grid.get_child_count(), 3)
-	assert_eq(_chip_text(&"skirmisher"), "× 10")
+	assert_eq(_chip_text(&"skirmisher"), "10")
 	assert_true(_row_button(&"skirmisher", "Buy").disabled, "sold out")
 	_row_button(&"cave_bear", "Max").pressed.emit()
 	assert_eq(_screen().get_amount(&"cave_bear"), 2, "550 gold buys two bears")
@@ -116,5 +116,5 @@ func test_end_day_at_the_base_restocks_the_open_panel() -> void:
 	await _walk_to_base()
 	for i in 7:
 		_view.hud.end_day_button.pressed.emit()
-	var status := _screen().rows[&"swordsman"].find_child("Status", true, false) as Label
-	assert_string_contains(status.text, "24 available")
+	var status := _screen().rows[&"swordsman"].find_child("Status", true, false) as IconLine
+	assert_string_contains(status.plain, Glyph.BAG + "24")

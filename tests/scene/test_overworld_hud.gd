@@ -123,8 +123,8 @@ func test_menu_button_and_esc_open_and_close_the_menu() -> void:
 
 func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 	var expected: Dictionary[StringName, Array] = {
-		Ids.OBJECT_ENEMY_GROUP: ["", "Victory gives"],
-		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "to explore on foot"],
+		Ids.OBJECT_ENEMY_GROUP: ["", ""],
+		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "Explore on foot"],
 		Ids.OBJECT_LANDMARK: ["Millbrook", "The baker"],
 		Ids.OBJECT_TOWN: ["Lantern Company camp", "Recruit"],
 	}
@@ -134,7 +134,9 @@ func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 		assert_ne(_hud.tooltip_name.text, "", "%s has a name" % type)
 		if expected[type][0] != "": # an enemy group is named after its units
 			assert_string_contains(_hud.tooltip_name.text, expected[type][0])
-		assert_string_contains(_hud.tooltip_gives.text, expected[type][1])
+		assert_eq(_hud.tooltip_gives.visible, expected[type][1] != "", "%s says what it is for" % type)
+		if expected[type][1] != "":
+			assert_string_contains(_hud.tooltip_gives.plain, expected[type][1])
 		assert_eq(_hud.tooltip_threat.visible, type == Ids.OBJECT_ENEMY_GROUP, "%s threat line" % type)
 		assert_true(Rect2(Vector2.ZERO, Vector2(WINDOW)).encloses(_hud.tooltip.get_global_rect()), "inside")
 
@@ -144,7 +146,7 @@ func test_the_tooltip_threat_is_the_flag_threat() -> void:
 	var threat := OverworldView.threat_of(EnemyArmy.ids_from(_view.state.objects[group]),
 		GameManager.get_content(), GameManager.game)
 	await _hover_object(group)
-	assert_eq(_hud.tooltip_threat.text, "Threat: %s" % OverworldHud.THREAT_NAMES[threat])
+	assert_eq(_hud.tooltip_threat.plain, Glyph.threat(threat))
 
 
 func test_tooltip_goes_away_off_the_object_and_over_the_hud() -> void:

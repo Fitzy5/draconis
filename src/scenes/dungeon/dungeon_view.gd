@@ -56,7 +56,7 @@ var looked_at: DungeonUsable ## What E would use now, or null.
 @onready var hud_title: Label = %TitleLabel
 @onready var hud_room: Label = %RoomLabel
 @onready var hud_switches: Label = %SwitchLabel
-@onready var hud_stealth: Label = %StealthLabel
+@onready var hud_stealth: IconLine = %StealthLabel
 @onready var hud_message: Label = %MessageLabel
 @onready var hud_prompt: Label = %PromptLabel
 @onready var transition: BattleTransition = $Transition
@@ -211,11 +211,8 @@ func _advance_watches(delta: float) -> void:
 		highest = maxf(highest, watch.meter.value)
 		if _start_if_noticed(encounter_id):
 			break
-	hud_stealth.text = "Stealth %d" % roundi(stealth)
-	if player.is_sneaking():
-		hud_stealth.text += ", sneaking"
-	if highest > 0.0:
-		hud_stealth.text += ", noticed %d%%" % roundi(highest * 100.0)
+	hud_stealth.show_text("%s%d%s" % [Glyph.STEALTH, roundi(stealth), "  %s%d%%" % [Glyph.EYE, roundi(highest * 100.0)] if highest > 0.0 else ""],
+		Palette.shared().menu_accent if player.is_sneaking() else Color.TRANSPARENT)
 
 
 func _start_if_noticed(encounter_id: StringName) -> bool:
@@ -329,12 +326,12 @@ func _update_room_label() -> void:
 	hud_room.text = layout.rooms[room]["name"] if room != -1 else "Corridor"
 
 
-## "2 of 3 switches", in places that have any.
+## "Switches 2/3", in places that have any.
 func _update_switch_label() -> void:
 	hud_switches.visible = not layout.switches.is_empty()
-	hud_switches.text = "%d of %d switches" % [state.place.switches.size(), layout.switches.size()]
+	hud_switches.text = "Switches %d/%d" % [state.place.switches.size(), layout.switches.size()]
 	if state.place.chest_taken:
-		hud_switches.text = "The treasure is yours"
+		hud_switches.text = "Treasure taken"
 
 
 ## Finds what the player looks at from close by, and shows its line.
