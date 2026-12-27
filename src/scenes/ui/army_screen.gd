@@ -1,7 +1,7 @@
 class_name ArmyScreen
 extends FloatingPanel
-## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): every champion with its abilities and what they cost, and the
-## creature stacks. A stack that reached a level has its new traits to pick from under them, one stack at a time.
+## The army panel of the overworld (M11-T6, ROADMAP 4b.4.13): the stat card (UnitCard) of every champion and of every
+## creature stack. A stack that reached a level has its new traits to pick from under them, one stack at a time.
 ## Opened from the overworld HUD (Army button or T). This only shows the game and sends the order.
 
 ## A stack picked a trait: the army's power changed.
@@ -15,7 +15,7 @@ var content: Content
 @onready var heading: IconLine = %Heading
 @onready var champion_rows: GridContainer = %Rows
 @onready var army_label: IconLine = %ArmyLabel
-@onready var army_box: HFlowContainer = %Army
+@onready var army_box: GridContainer = %Army
 @onready var trait_pick: Control = %TraitPick
 @onready var trait_title: Label = %TraitTitle
 @onready var trait_choices: HBoxContainer = %TraitChoices
@@ -40,7 +40,7 @@ func refresh() -> void:
 	_show_heroes()
 	_clear(champion_rows)
 	for champion in game.army.champions:
-		champion_rows.add_child(_make_champion_card(champion))
+		champion_rows.add_child(_make_card(champion, "Champion"))
 	_refresh_army()
 
 
@@ -59,28 +59,16 @@ func _changed() -> void:
 	army_changed.emit()
 
 
-## A hero: portrait, name, hit points and power, and one line of icons for each ability.
-func _make_champion_card(champion: StackState) -> PanelContainer:
-	var type := BaseStats.raise(champion.type, game.commander)
+## The stat card of a unit on its own ground.
+func _make_card(unit: StackState, node_name: String) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.name = "Champion_%s" % type.id
+	panel.name = "%s_%s" % [node_name, unit.type.id]
 	panel.theme_type_variation = &"PanelRow"
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	panel.add_child(box)
-	var face := UnitFace.create(type, "%s%d/%d  %s%d" % [Glyph.HP, champion.top_hp, type.hp, Glyph.POWER, type.mag], "Stats")
-	face.tooltip_text = "%s, %s" % [type.display_name, type.get_class_title()]
-	box.add_child(face)
-	var abilities := VBoxContainer.new()
-	abilities.name = "Abilities"
-	abilities.add_theme_constant_override("separation", 0)
-	box.add_child(abilities)
-	var words := UnitSheet.hero_ability_lines(type, content.rules)
-	for index in words.size():
-		var text := UnitSheet.ability_brief(type.abilities[index], type, content.rules) if index < type.abilities.size() \
-			else words[index].get_slice(":", 0) # its attack shape
-		abilities.add_child(IconLine.create(text, "Ability", "", UnitSheet.terms([words[index]])))
+	var card := UnitCard.create(unit, content.rules, game.commander)
+	panel.add_child(card)
+	if unit.type.kind == Ids.UNIT_KIND_CREATURE:
+		card.level_label.mouse_filter = Control.MOUSE_FILTER_PASS
+		card.level_label.tooltip_text = UnitSheet.level_line(unit, content.rules) + "\n" + UnitSheet.gear_line(unit, content.rules)
 	return panel
 
 
@@ -91,7 +79,7 @@ func _refresh_army() -> void:
 		Glyph.STEALTH, roundi(game.army.get_stealth(game.commander, Ids.ARENA_OVERWORLD, content.rules)),
 		Glyph.DUNGEON, Glyph.STEALTH, roundi(game.army.get_stealth(game.commander, Ids.ARENA_DUNGEON, content.rules))])
 	for stack in game.army.stacks:
-		army_box.add_child(UnitFace.chip(stack, content.rules))
+		army_box.add_child(_make_card(stack, "Stack"))
 	_refresh_trait_pick()
 
 

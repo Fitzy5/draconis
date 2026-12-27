@@ -57,7 +57,7 @@ func _open(new_title: String, text: String, armies: Array[Array], game: GameStat
 			most = power
 			hardest = army
 	for stack in GameState.make_enemy_stacks(everybody, content):
-		enemies.add_child(UnitFace.chip(stack))
+		enemies.add_child(UnitFace.chip(stack, content.rules))
 	var threat := OverworldView.threat_of(hardest, content, game)
 	threat_line.show_text(Glyph.threat(threat))
 	open_panel()

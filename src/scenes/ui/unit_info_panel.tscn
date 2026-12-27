@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://src/scenes/ui/unit_info_panel.gd" id="1_panel"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="2_theme"]
 [ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
-[ext_resource type="Script" path="res://src/scenes/ui/stat_bar.gd" id="bar"]
+[ext_resource type="Script" path="res://src/scenes/ui/unit_card.gd" id="card"]
 
 [node name="UnitInfoPanel" type="PanelContainer"]
 custom_minimum_size = Vector2(176, 0)
@@ -16,74 +16,26 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 2
 
-[node name="Top" type="HBoxContainer" parent="VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 8
-
-[node name="Portrait" type="TextureRect" parent="VBox/Top"]
+[node name="Card" type="VBoxContainer" parent="VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-mouse_filter = 2
-expand_mode = 1
-stretch_mode = 5
+script = ExtResource("card")
 
-[node name="Titles" type="VBoxContainer" parent="VBox/Top"]
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-theme_override_constants/separation = 0
-
-[node name="Head" type="HBoxContainer" parent="VBox/Top/Titles"]
+[node name="Now" type="HBoxContainer" parent="VBox"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Name" type="Label" parent="VBox/Top/Titles/Head"]
+[node name="Pace" type="RichTextLabel" parent="VBox/Now"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 1
+script = ExtResource("line")
 
-[node name="Turn" type="Label" parent="VBox/Top/Titles/Head"]
+[node name="Turn" type="Label" parent="VBox/Now"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 1
 theme_type_variation = &"AccentLabel"
-
-[node name="HpBar" type="ProgressBar" parent="VBox/Top/Titles"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("bar")
-
-[node name="Stats" type="RichTextLabel" parent="VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("line")
-
-[node name="Pace" type="RichTextLabel" parent="VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("line")
-
-[node name="Weak" type="RichTextLabel" parent="VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("line")
-hint = "Weak to"
-
-[node name="Resists" type="RichTextLabel" parent="VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-script = ExtResource("line")
-hint = "Resists"
-
-[node name="Special" type="RichTextLabel" parent="VBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(160, 0)
-layout_mode = 2
-autowrap_mode = 3
-script = ExtResource("line")
 
 [node name="Effects" type="HFlowContainer" parent="VBox"]
 unique_name_in_owner = true
