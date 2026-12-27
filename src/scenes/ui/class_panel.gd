@@ -6,7 +6,7 @@ extends FloatingPanel
 
 signal commander_chosen(commander_id: StringName)
 
-const CARD_SIZE := Vector2(228, 424)
+const CARD_SIZE := Vector2(228, 372)
 const PORTRAIT := 96
 
 @onready var classes: HBoxContainer = %Classes
