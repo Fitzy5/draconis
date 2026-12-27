@@ -1,0 +1,75 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/common/world_light.tscn" id="1_light"]
+[ext_resource type="Script" path="res://src/scenes/town/town_view.gd" id="2_view"]
+[ext_resource type="PackedScene" path="res://src/scenes/dungeon/player.tscn" id="3_player"]
+[ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
+
+[node name="TownView" type="Node3D"]
+script = ExtResource("2_view")
+
+[node name="WorldLight" parent="." instance=ExtResource("1_light")]
+look = 2
+outdoors = false
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="Hud"]
+theme = ExtResource("4_theme")
+mouse_filter = 2
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 360.0
+offset_bottom = 100.0
+
+[node name="Lines" type="VBoxContainer" parent="Hud/Panel"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Hud/Panel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelTitle"
+text = "Town"
+
+[node name="SummaryLabel" type="Label" parent="Hud/Panel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "WASD move, mouse look, E use a building, G inventory.
+The gate behind you leads back to the map."
+
+[node name="Crosshair" type="Label" parent="Hud"]
+theme = ExtResource("4_theme")
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -6.0
+offset_top = -12.0
+offset_right = 6.0
+offset_bottom = 12.0
+text = "+"
+horizontal_alignment = 1
+
+[node name="PromptLabel" type="Label" parent="Hud"]
+unique_name_in_owner = true
+theme = ExtResource("4_theme")
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300.0
+offset_top = 40.0
+offset_right = 300.0
+offset_bottom = 70.0
+theme_override_colors/font_outline_color = Color(0.05, 0.05, 0.08, 1)
+theme_override_constants/outline_size = 8
+theme_type_variation = &"AccentLabel"
+horizontal_alignment = 1

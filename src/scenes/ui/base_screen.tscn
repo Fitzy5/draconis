@@ -14,7 +14,15 @@ on_left = true
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Tabs" type="HBoxContainer" parent="VBox/Body" index="1"]
+[node name="WalkButton" type="Button" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+focus_mode = 0
+text = "Walk around the town"
+
+[node name="Tabs" type="HBoxContainer" parent="VBox/Body" index="2"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -72,7 +80,7 @@ focus_mode = 0
 toggle_mode = true
 text = "Shop"
 
-[node name="CardsPage" type="VBoxContainer" parent="VBox/Body" index="2"]
+[node name="CardsPage" type="VBoxContainer" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -96,7 +104,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="RecruitPage" type="VBoxContainer" parent="VBox/Body" index="3"]
+[node name="RecruitPage" type="VBoxContainer" parent="VBox/Body" index="4"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -126,7 +134,7 @@ layout_mode = 2
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 
-[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="4"]
+[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="5"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -137,7 +145,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="5"]
+[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="6"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -161,7 +169,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="Message" type="Label" parent="VBox/Body" index="6"]
+[node name="Message" type="Label" parent="VBox/Body" index="7"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"

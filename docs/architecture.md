@@ -557,6 +557,10 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
   missed; `GameManager` then opens the game over screen instead of beginning the day. `OverworldHud` shows the days left.
 - `BaseScreen` (`src/scenes/ui/base_screen.*`) shows both. While it is open `OverworldCamera.show_place()` holds the camera on
   the base, and `leave_place()` takes it back.
+- `TownView` (`src/scenes/town/`) is the same town on foot. "Walk around the town" on the base screen opens it
+  (`GameManager.enter_town`), its gate goes back (`leave_town`). The game stays on the overworld on the base's tile, so nothing
+  of it is saved. `TownShapes` builds each building per level; a new building also needs a place in `TownView.PLACES` and a
+  size in `TownShapes.SIZES`. The player is the dungeon's (`src/scenes/dungeon/player.tscn`).
 - Places: `CommanderState.get_stack_places(arena, rules)` and `get_hero_places(arena, rules)`, also on `Deployment`.
 - Passives that need the commander: pass it to `OverworldNav.daily_stamina`, `OverworldState.end_day`,
   `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.

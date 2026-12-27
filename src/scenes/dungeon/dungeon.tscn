@@ -1,14 +1,10 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/common/world_light.tscn" id="20_light"]
 [ext_resource type="Script" path="res://src/scenes/dungeon/dungeon_view.gd" id="1_view"]
-[ext_resource type="Script" path="res://src/scenes/dungeon/fp_controller.gd" id="2_fp"]
+[ext_resource type="PackedScene" path="res://src/scenes/dungeon/player.tscn" id="2_fp"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/transition.tscn" id="3_tr"]
 [ext_resource type="Theme" path="res://art/ui/theme.tres" id="4_theme"]
-
-[sub_resource type="CapsuleShape3D" id="Capsule_1"]
-radius = 0.4
-height = 1.8
 
 [node name="DungeonView" type="Node3D"]
 script = ExtResource("1_view")
@@ -17,22 +13,7 @@ script = ExtResource("1_view")
 look = 2
 outdoors = false
 
-[node name="Player" type="CharacterBody3D" parent="."]
-collision_mask = 3
-script = ExtResource("2_fp")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
-shape = SubResource("Capsule_1")
-
-[node name="Head" type="Node3D" parent="Player"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
-
-[node name="Camera3D" type="Camera3D" parent="Player/Head"]
-current = true
-fov = 75.0
-near = 0.05
-far = 120.0
+[node name="Player" parent="." instance=ExtResource("2_fp")]
 
 [node name="Hud" type="CanvasLayer" parent="."]
 

@@ -339,10 +339,7 @@ func _update_switch_label() -> void:
 
 ## Finds what the player looks at from close by, and shows its line.
 func _look_for_usable() -> void:
-	var eyes := player.camera.global_transform
-	var ray := PhysicsRayQueryParameters3D.create(eyes.origin, eyes.origin - eyes.basis.z * USE_RANGE)
-	ray.exclude = [player.get_rid()]
-	looked_at = get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as DungeonUsable
+	looked_at = player.find_usable(USE_RANGE)
 	if looked_at is DungeonDoor and (looked_at as DungeonDoor).door_id == &"":
 		(looked_at as DungeonDoor).barred_from = not layout.is_inside_shortcut(player.position)
 	hud_prompt.text = looked_at.get_prompt() if looked_at != null else ""

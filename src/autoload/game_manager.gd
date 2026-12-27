@@ -6,6 +6,7 @@ extends Node
 ##   red castle reached -> start_castle_battle() -> the final battle; winning it -> victory screen.
 ##   overworld dungeon entrance reached -> meet_place() -> Step in -> enter_dungeon() -> dungeon scene;
 ##   dungeon exit cell reached -> leave_dungeon() -> overworld, party on the entrance tile.
+##   base reached -> visit_base() -> base screen -> enter_town() -> town scene; its gate -> leave_town() -> overworld.
 ##   dungeon enemies touched (after the transition) -> start_dungeon_battle() -> deployment -> battle (arena dungeon);
 ##   battle result Continue -> finish_battle() -> the dungeon at the exact spot (victory) or game over.
 ##   encounter reached -> meet_encounter() -> Step in -> start_overworld_battle(); it has no zone (4d.4).
@@ -439,6 +440,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))
 	view.castle_reached.connect(func(object_id: int) -> void: start_castle_battle(view, object_id))
 	view.hud.base_screen.bought.connect(view.refresh_objects) # threat flags follow the army
+	view.hud.base_screen.walk_in_pressed.connect(enter_town)
 	view.day_started.connect(_on_day_started)
 	view.show_state(game.overworld)
 	var text := take_message()
@@ -464,6 +466,38 @@ func visit_base(view: OverworldView) -> bool:
 	view.hud.open_base()
 	view.hud.show_message("Welcome home: your champions and commander are healed")
 	return true
+
+
+## Walk around the town on the base screen: opens the town in first person. The game itself stays on the overworld, on the
+## base's tile, so a save made in the town opens there. False (nothing happens) when the party is not on the base.
+func enter_town() -> bool:
+	if game == null or is_fighting() or game.get_base_at_party() == -1:
+		return false
+	Audio.play(&"door_exit")
+	_connect_town(SceneRouter.go_to_town(game))
+	return true
+
+
+## The player went out through the town's gate: back to the overworld.
+func leave_town() -> void:
+	_message = "Left the town"
+	SceneRouter.go_to_overworld()
+	show_next_panel()
+
+
+## Connects a town that was opened alone (F6) to the running game, starting one when there is none, with the party at
+## the base.
+func attach_town(view: TownView) -> void:
+	if game == null and new_game() == null:
+		return
+	if game.get_base_at_party() == -1:
+		game.overworld.place_party(game.overworld.objects[game.find_base()]["tile"])
+	view.show_town(game)
+	_connect_town(view)
+
+
+func _connect_town(view: TownView) -> void:
+	view.gate_reached.connect(leave_town, CONNECT_ONE_SHOT)
 
 
 ## "Took 40 gold", "Found Mend", "Found 60 XP": what the player chose after a battle.

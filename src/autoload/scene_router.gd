@@ -1,5 +1,5 @@
 extends Node
-## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, deployment, battle, game over,
+## Autoload "SceneRouter": swaps the running scene (main menu, overworld, dungeon, town, deployment, battle, game over,
 ## victory).
 ## It only builds and swaps scenes; what goes in them comes from GameManager.
 ## Scenes are built and set up before they enter the tree, so their _ready already sees their state.
@@ -11,6 +11,7 @@ signal scene_changed(scene: Node) ## The new scene is in the tree and ready.
 const MAIN_MENU_SCENE := "res://src/scenes/main_menu.tscn"
 const OVERWORLD_SCENE := "res://src/scenes/overworld/overworld.tscn"
 const DUNGEON_SCENE := "res://src/scenes/dungeon/dungeon.tscn"
+const TOWN_SCENE := "res://src/scenes/town/town.tscn"
 const DEPLOYMENT_SCENE := "res://src/scenes/combat/deployment.tscn"
 const BATTLE_SCENE := "res://src/scenes/combat/battle.tscn"
 const GAME_OVER_SCENE := "res://src/scenes/ui/game_over.tscn"
@@ -38,6 +39,19 @@ func go_to_dungeon(layout: DungeonData, dungeon: DungeonState) -> DungeonView:
 	view.state = dungeon
 	view.get_node("Player").capture_mouse = capture_mouse
 	return _swap(view) as DungeonView
+
+
+## The player's town on foot, for the game that stands at the base.
+func go_to_town(game: GameState) -> TownView:
+	var view := (load(TOWN_SCENE) as PackedScene).instantiate() as TownView
+	view.game = game
+	view.get_node("Player").capture_mouse = capture_mouse
+	return _swap(view) as TownView
+
+
+## True for the scenes walked in first person: they keep the mouse while nothing covers them.
+static func is_first_person(scene: Node) -> bool:
+	return scene is DungeonView or scene is TownView
 
 
 ## The deployment screen before a battle against `enemy_ids` (the encounter `source_id` of the game).
