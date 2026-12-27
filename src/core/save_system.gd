@@ -14,6 +14,8 @@ extends RefCounted
 ##                         "gear": [ids of the equipment it wears, in the order put on]}, ...],
 ##             "gear_bag": {gear id: int >= 1, how many of it nobody wears},
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
+##    "tactics": {"chosen": id of a formation, one of the player's own, or "" (by hand),
+##                "own": {own formation id: {arena: {unit type id or "commander": [x, y] its anchor}}}},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
@@ -50,7 +52,7 @@ extends RefCounted
 ## and commander from the rules (starter_army, starter_champions, starter_commander), the starter cards
 ## (GameState.default_starter_cards), the default map with its party start, start resources and objects, the saved
 ## army's full day of stamina, day 1, location overworld (dungeon when there is a "dungeon" block), an Rng seeded with
-## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no progress on the road, untouched places, main objectives with time enough for the current one (RoadProgress.give_time), and a new game's stock for sale at the base (the same for a type missing from "available").
+## 0, heroes with the share of the XP that a hero in the reserve gets, no gear, no passives, no abilities, no formation, no progress on the road, untouched places, main objectives with time enough for the current one (RoadProgress.give_time), and a new game's stock for sale at the base (the same for a type missing from "available").
 ## Inside a block the same holds field by field: a champion or commander without "hp" has full HP (a stack without a
 ## "count" is an error); "equipped" missing = every card equipped;
 ## "next_instance" missing = highest instance id + 1; a dungeon without "position" / "yaw" stands at the layout's
@@ -157,6 +159,7 @@ static func to_dict(state: GameState) -> Dictionary:
 		"version": SAVE_VERSION,
 		"location": LOCATION_DUNGEON if state.location == GameState.Location.DUNGEON else LOCATION_OVERWORLD,
 		"army": {"stacks": stacks, "champions": champions, "gear_bag": gear_bag},
+		"tactics": {"chosen": String(state.tactics.chosen), "own": _to_json_value(state.tactics.own)},
 		"settlement": {"levels": _to_json_value(state.settlement.levels), "stock": _to_json_value(state.settlement.stock),
 			"stock_day": state.settlement.stock_day},
 		"commander": {
@@ -405,6 +408,7 @@ class _Reader:
 			errors.append("a new game could not be built from the game data")
 			return null
 		_read_army(_block(data, "army", ""), state)
+		_read_tactics(_block(data, "tactics", ""), state.tactics)
 		_read_commander(_block(data, "commander", ""), state)
 		_read_settlement(data, state)
 		_read_collection(_block(data, "collection", ""), state.collection)
@@ -442,6 +446,36 @@ class _Reader:
 			if item != null:
 				army.gear_bag[item] = _int(bag, item_id, 1, 1, "army.gear_bag")
 		state.army = army
+
+	func _read_tactics(data: Dictionary, tactics: ArmyTactics) -> void:
+		var own := _block(data, "own", "tactics")
+		for own_id: Variant in own:
+			if not ArmyTactics.is_own(StringName(str(own_id))):
+				errors.append("tactics.own: '%s' is not one of the player's formations" % own_id)
+				continue
+			var where := "tactics.own.%s" % own_id
+			var arenas := _block(own, own_id, "tactics.own")
+			var layouts := {}
+			for arena: Variant in arenas:
+				if not Ids.ARENAS.has(StringName(str(arena))):
+					errors.append("%s: unknown arena '%s'" % [where, arena])
+				else:
+					layouts[StringName(str(arena))] = _read_layout(_block(arenas, arena, where), "%s.%s" % [where, arena])
+			tactics.own[StringName(str(own_id))] = layouts
+		if not tactics.choose(_id(data, "chosen", ArmyTactics.BY_HAND, "tactics"), _content):
+			errors.append("tactics.chosen: '%s' is not a known formation" % data["chosen"])
+
+	## Whether an anchor is free and in the zone is checked when the formation is used.
+	func _read_layout(data: Dictionary, where: String) -> Dictionary:
+		var layout := {}
+		for key: Variant in data:
+			var unit_id := StringName(str(key))
+			var anchor: Variant = _tile(data, key, Vector2i.ZERO, where)
+			if unit_id != ArmyTactics.COMMANDER and not _content.units.has_id(unit_id):
+				errors.append("%s: unknown unit '%s'" % [where, key])
+			elif anchor != null:
+				layout[unit_id] = anchor
+		return layout
 
 	## An item of data/gear; null, with an error, when there is none.
 	func _gear(item_id: Variant, where: String) -> GearData:

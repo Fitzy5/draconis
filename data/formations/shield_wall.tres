@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FormationData" format=3]
+
+[ext_resource type="Script" path="res://src/core/formation_data.gd" id="1_formation"]
+
+[resource]
+script = ExtResource("1_formation")
+id = &"shield_wall"
+display_name = "Shield wall"
+description = "Melee side by side in front, archers and heroes close behind them."
+order = 1
+front_column = 2
+front_rows = &"close"
+back_column = 0
+back_rows = &"close"
+commander_column = 0
+commander_height = 0.5

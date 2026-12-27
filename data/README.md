@@ -13,6 +13,7 @@ the Godot Inspector or by hand, and are checked by that class's `validate()` whe
 | `abilities/` | unit ability | `AbilityData` |
 | `gear/` | piece of equipment | `GearData` |
 | `encounters/` | encounter on the road | `EncounterData` |
+| `formations/` | ready-made formation of the army | `FormationData` |
 | `story/` | story moment | `StoryBeatData` |
 | `passives/` | permanent passive | `PassiveData` |
 | `traits/` | special trait of a unit | `TraitData` |
@@ -389,6 +390,19 @@ Region and place are not in the file: a map object of type `encounter` says wher
 **Settlements** are landmarks that House Corvane holds until an encounter is won: `freed_by` (encounter id), `freed_look` and
 `freed_text`, all three or none. After the win they replace `landmark_id` and `text`. `settlement()` in `tools/make_overworld.py`
 writes them; the looks are `<look>_held` and `<look>_freed` in `data/visuals/landmarks/`.
+
+## Formations: `FormationData` (`data/formations/*.tres`)
+
+Where the army lines up before a battle, whatever is in it. Names are [PLACEHOLDER]. Melee stacks make the front line, ranged stacks
+and heroes the back line. A unit that does not fit at its place takes the nearest free one.
+
+| Field | Type | Meaning | Rule |
+|---|---|---|---|
+| `id`, `display_name`, `description` | | shown in the tactics panel | not empty |
+| `order` | int | place in the list, lowest first | |
+| `front_column`, `back_column`, `commander_column` | int | column of the deployment zone, 0 = farthest from the enemy | 0 or more |
+| `front_rows`, `back_rows` | StringName | `close` (around the middle), `spread` (over the whole height), `wings` (both edges), `top` (from the top edge down) | in `FormationData.ROWS` |
+| `commander_height` | float | where the commander stands, 0 = top edge, 1 = bottom edge | 0 to 1 |
 
 ## Story moments: `StoryBeatData` (`data/story/*.tres`)
 

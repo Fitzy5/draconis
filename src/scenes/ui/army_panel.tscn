@@ -14,21 +14,54 @@ closable = false
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Cards" type="GridContainer" parent="VBox/Body" index="1"]
+[node name="FormationRow" type="HBoxContainer" parent="VBox/Body" index="1"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Label" type="Label" parent="VBox/Body/FormationRow" index="0"]
+layout_mode = 2
+text = "Formation"
+
+[node name="PreviousFormation" type="Button" parent="VBox/Body/FormationRow" index="1"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+tooltip_text = "Previous formation"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "«"
+
+[node name="Formation" type="Label" parent="VBox/Body/FormationRow" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SectionTitle"
+horizontal_alignment = 1
+
+[node name="NextFormation" type="Button" parent="VBox/Body/FormationRow" index="3"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(40, 0)
+layout_mode = 2
+tooltip_text = "Next formation"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+text = "»"
+
+[node name="Cards" type="GridContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 columns = 2
 
-[node name="Message" type="Label" parent="VBox/Body" index="2"]
+[node name="Message" type="Label" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(386, 44)
 layout_mode = 2
 theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
 
-[node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="3"]
+[node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="4"]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 2

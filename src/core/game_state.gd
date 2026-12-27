@@ -1,6 +1,6 @@
 class_name GameState
 extends RefCounted
-## Everything a save file needs, and nothing else: army, commander, recruiting stock, cards, overworld, progress, dungeon,
+## Everything a save file needs, and nothing else: army, its formations, commander, recruiting stock, cards, overworld, progress, dungeon,
 ## location and the Rng. Read-only game data (Content) is passed in, never stored, and never saved.
 ## GameManager (autoload) holds exactly one GameState. Scenes read it and call its methods;
 ## SceneRouter swaps scenes. Saved by SaveSystem (format in save_system.gd). Every field below is saved except
@@ -21,6 +21,7 @@ extends RefCounted
 enum Location { OVERWORLD, DUNGEON }
 
 var army := Army.new() ## Creature stacks and champions.
+var tactics := ArmyTactics.new() ## The formation the army starts its battles in.
 var commander: CommanderState ## The player's hero. Set by new_game().
 var recruiting := Recruiting.new() ## Creatures for sale at the base (M12-T3). Stocked by new_game().
 var settlement := Settlement.new() ## The buildings of the base. Set up by new_game().

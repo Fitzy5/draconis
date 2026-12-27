@@ -1,0 +1,110 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
+[ext_resource type="Script" path="res://src/scenes/ui/tactics_screen.gd" id="2_tactics"]
+[ext_resource type="Script" path="res://src/scenes/ui/formation_board.gd" id="3_board"]
+
+[node name="TacticsScreen" instance=ExtResource("1_panel")]
+custom_minimum_size = Vector2(608, 640)
+script = ExtResource("2_tactics")
+title = "Tactics"
+panel_id = &"tactics"
+
+[node name="Columns" type="HBoxContainer" parent="VBox/Body" index="0"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="Choices" type="VBoxContainer" parent="VBox/Body/Columns" index="0"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Heading" type="Label" parent="VBox/Body/Columns/Choices" index="0"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Formation for battle"
+
+[node name="Formations" type="VBoxContainer" parent="VBox/Body/Columns/Choices" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="OwnHeading" type="Label" parent="VBox/Body/Columns/Choices" index="2"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "Your own"
+
+[node name="OwnFormations" type="VBoxContainer" parent="VBox/Body/Columns/Choices" index="3"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Note" type="Label" parent="VBox/Body/Columns/Choices" index="4"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="Shown" type="VBoxContainer" parent="VBox/Body/Columns" index="1"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="Arenas" type="HBoxContainer" parent="VBox/Body/Columns/Shown" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FormationTitle" type="Label" parent="VBox/Body/Columns/Shown" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+
+[node name="Description" type="Label" parent="VBox/Body/Columns/Shown" index="2"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 44)
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+autowrap_mode = 3
+
+[node name="Field" type="HBoxContainer" parent="VBox/Body/Columns/Shown" index="3"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Board" type="Control" parent="VBox/Body/Columns/Shown/Field" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+script = ExtResource("3_board")
+
+[node name="Reserve" type="VBoxContainer" parent="VBox/Body/Columns/Shown/Field" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="ReserveHeading" type="Label" parent="VBox/Body/Columns/Shown/Field/Reserve" index="0"]
+layout_mode = 2
+theme_type_variation = &"SectionTitle"
+text = "In reserve"
+
+[node name="Scroll" type="ScrollContainer" parent="VBox/Body/Columns/Shown/Field/Reserve" index="1"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ReserveUnits" type="VBoxContainer" parent="VBox/Body/Columns/Shown/Field/Reserve/Scroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="Forget" type="Button" parent="VBox/Body/Columns/Shown/Field/Reserve" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Empties this formation"
+text = "× Delete"
