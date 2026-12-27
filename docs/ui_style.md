@@ -48,6 +48,9 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
   2026-12-27): its name is underlined, and the text shows only while the mouse is on the name. `TermLabel` is such a name on its own;
   inside a line they are the `terms` of an `IconLine` (`UnitSheet.terms()` makes them). This holds for the level-up choice and the
   stat sheet too. Only a card shown without its name (`CardTile`) has it all in its tooltip, and a lifted card in hand shows its text.
+- A unit is shown as its stat card, `UnitCard`, drawn by camilo (2026-12-27): level at the top right, portrait with the count on its
+  corner, attack with its damage type, hit points of one creature, Ability Power, "Resist" with the list under the mouse, then the
+  names of its skills and traits. Where there is room only for a portrait, the card is its tooltip (`UnitFace.chip()`, `CardPanel`).
 - Every unit in battle has a `HealthBar` over it: the HP left of the whole stack.
 - Words stay for stories.
 - The full text is always one hover away. Nothing may be only an icon without a tooltip.
