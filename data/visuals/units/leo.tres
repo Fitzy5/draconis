@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UnitLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"leo"
+model = "res://art/models/units/leo.glb"
+scale = 1.08
+glow = Dictionary[StringName, StringName]({&"glow_glow_eyes": &"glow_eyes"})
+clips = Dictionary[StringName, StringName]({&"idle": &"Idle_A", &"walk": &"Walking_A", &"hit": &"Hit_A", &"death": &"Death_A", &"defend": &"Melee_Blocking", &"cast": &"Ranged_Magic_Spellcasting", &"attack": &"Melee_1H_Attack_Slice_Diagonal"})
+walk_metres_per_second = 1.07
+strike_at = 0.4
+hit_effect = "res://src/scenes/combat/effects/hit_slash.tscn"
+step_sound = &"walk"
+attack_sound = &"swing_sword"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"
