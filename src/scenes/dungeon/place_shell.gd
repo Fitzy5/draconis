@@ -45,7 +45,7 @@ static func build(layout: DungeonData, style: StringName, skip_pillars: bool) ->
 					HOUSES:
 						_add_house(mesh, layout, where, cell + side, pick, plain)
 					PALISADE:
-						_add_palisade(mesh, layout, where, pick)
+						add_palisade(mesh, where, layout.cell_size, layout.wall_height, pick)
 					RUIN:
 						_add_broken_wall(mesh, layout, where, pick, plain)
 					BURNT:
@@ -53,11 +53,16 @@ static func build(layout: DungeonData, style: StringName, skip_pillars: bool) ->
 	return mesh.instance("Shell")
 
 
-## The gate in the wall of an exit cell, for the outdoor styles: two posts, a beam and two closed wings.
+## The gate in the wall of an exit cell, for the outdoor styles.
 static func gate(layout: DungeonData, cell: Vector2i) -> Node3D:
+	var node := make_gate(layout.cell_size, layout.wall_height)
+	node.transform = face(layout, cell, DungeonLook.door_side(layout, cell))
+	return node
+
+
+## A closed gate facing +z (two posts, a beam and two wings), its foot in the middle.
+static func make_gate(width: float, height: float) -> MeshInstance3D:
 	var mesh := PlaceMesh.new()
-	var width := layout.cell_size
-	var height := layout.wall_height
 	var here := Transform3D.IDENTITY
 	for x: float in [-1.0, 1.0]:
 		mesh.box(here, Vector3(x * (width / 2.0 - 0.2), height * 0.55, -0.15), Vector3(0.4, height * 1.1, 0.5), &"bark")
@@ -67,9 +72,7 @@ static func gate(layout: DungeonData, cell: Vector2i) -> Node3D:
 	for y: float in [0.25, height * 0.8]:
 		mesh.box(here, Vector3(0.0, y, -0.12), Vector3(width * 0.84, 0.18, 0.1), &"steel_dark")
 	mesh.box(here, Vector3(0.0, height * 0.95, -0.12), Vector3(width, 0.35, 0.6), &"bark")
-	var node := mesh.instance("Door")
-	node.transform = face(layout, cell, DungeonLook.door_side(layout, cell))
-	return node
+	return mesh.instance("Door")
 
 
 ## The frame of a wall face: its foot in the middle, +z into the room, +x along the wall.
@@ -112,26 +115,26 @@ static func _add_house(mesh: PlaceMesh, layout: DungeonData, where: Transform3D,
 	var aside := width * 0.24 * (1.0 if pick % 2 == 0 else -1.0) # the middle is left free for a torch
 	match pick / 2 % 4:
 		0:
-			_add_house_door(mesh, where, aside)
-			_add_window(mesh, where, Vector3(-aside, 1.45, 0.0), &"torch_light")
+			add_house_door(mesh, where, aside)
+			add_window(mesh, where, Vector3(-aside, 1.45, 0.0), &"torch_light")
 		1:
-			_add_window(mesh, where, Vector3(aside, 1.45, 0.0), &"torch_light")
-			_add_window(mesh, where, Vector3(-aside, 1.45, 0.0), &"water_deep")
+			add_window(mesh, where, Vector3(aside, 1.45, 0.0), &"torch_light")
+			add_window(mesh, where, Vector3(-aside, 1.45, 0.0), &"water_deep")
 		2:
 			for x: float in [-1.0, 1.0]:
 				mesh.box(where, Vector3(x * width * 0.24, 1.45, 0.02), Vector3(0.16, 2.2, 0.08), &"bark", "", Vector3(0.0, 0.0, x * 0.55))
 		3:
-			_add_house_door(mesh, where, aside)
+			add_house_door(mesh, where, aside)
 
 
-static func _add_house_door(mesh: PlaceMesh, where: Transform3D, x: float) -> void:
+static func add_house_door(mesh: PlaceMesh, where: Transform3D, x: float) -> void:
 	mesh.box(where, Vector3(x, 1.05, 0.03), Vector3(1.15, 2.1, 0.1), &"bark")
 	mesh.box(where, Vector3(x, 1.0, 0.06), Vector3(0.9, 1.95, 0.1), &"wood")
 	mesh.box(where, Vector3(x + 0.3, 1.0, 0.13), Vector3(0.1, 0.1, 0.08), &"gold")
 	mesh.box(where, Vector3(x, 0.08, 0.25), Vector3(1.2, 0.16, 0.4), &"stone_pale")
 
 
-static func _add_window(mesh: PlaceMesh, where: Transform3D, at: Vector3, glass: StringName) -> void:
+static func add_window(mesh: PlaceMesh, where: Transform3D, at: Vector3, glass: StringName) -> void:
 	mesh.box(where, at + Vector3(0.0, 0.0, 0.02), Vector3(0.8, 0.9, 0.1), &"bark")
 	mesh.box(where, at + Vector3(0.0, 0.0, 0.05), Vector3(0.6, 0.7, 0.08), glass, PlaceMesh.GLOWS)
 	mesh.box(where, at + Vector3(0.0, 0.0, 0.07), Vector3(0.08, 0.7, 0.08), &"bark")
@@ -150,13 +153,12 @@ static func _add_roof(mesh: PlaceMesh, layout: DungeonData, house: Vector2i) -> 
 # --- Camp -------------------------------------------------------------------------------------------------------------
 
 ## Sharpened logs side by side, held by two beams.
-static func _add_palisade(mesh: PlaceMesh, layout: DungeonData, where: Transform3D, pick: int) -> void:
+static func add_palisade(mesh: PlaceMesh, where: Transform3D, width: float, wall_height: float, pick: int) -> void:
 	const LOGS := 7
-	var width := layout.cell_size
 	var step := width / LOGS
 	for i in LOGS:
 		var foot := Vector3(-width / 2.0 + (i + 0.5) * step, 0.0, -0.2)
-		var height := layout.wall_height * (0.84 + 0.05 * (_roll(Vector2i(pick % 9973, i), 5) % 4))
+		var height := wall_height * (0.84 + 0.05 * (_roll(Vector2i(pick % 9973, i), 5) % 4))
 		var color := &"wood" if _roll(Vector2i(pick % 9973, i), 6) % 3 > 0 else &"bark"
 		mesh.pole(where, foot, step * 0.56, step * 0.52, height, color, PlaceMaterials.ROCK)
 		mesh.pole(where, foot + Vector3.UP * height, step * 0.52, 0.0, 0.45, &"straw")

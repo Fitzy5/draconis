@@ -27,5 +27,5 @@ func _lower() -> void:
 	hide()
 	if pause_tree:
 		get_tree().paused = false
-	if SceneRouter.capture_mouse and is_instance_valid(SceneRouter.current) and SceneRouter.current is DungeonView:
+	if SceneRouter.capture_mouse and is_instance_valid(SceneRouter.current) and SceneRouter.is_first_person(SceneRouter.current):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED # back to mouse look
