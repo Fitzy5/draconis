@@ -7,7 +7,7 @@ extends FloatingPanel
 ## A stack picked a trait: the army's power changed.
 signal army_changed
 
-const TRAIT_SIZE := Vector2(150, 0)
+const TRAIT_SIZE := Vector2(150, 48)
 
 var game: GameState
 var content: Content
@@ -70,7 +70,7 @@ func _make_champion_card(champion: StackState) -> PanelContainer:
 	box.add_theme_constant_override("separation", 0)
 	panel.add_child(box)
 	var face := UnitFace.create(type, "%s%d/%d  %s%d" % [Glyph.HP, champion.top_hp, type.hp, Glyph.POWER, type.mag], "Stats")
-	face.tooltip_text = "%s, %s\n%s" % [type.display_name, type.get_class_title(), face.tooltip_text.get_slice("\n", 1)]
+	face.tooltip_text = "%s, %s" % [type.display_name, type.get_class_title()]
 	box.add_child(face)
 	var abilities := VBoxContainer.new()
 	abilities.name = "Abilities"
@@ -80,7 +80,7 @@ func _make_champion_card(champion: StackState) -> PanelContainer:
 	for index in words.size():
 		var text := UnitSheet.ability_brief(type.abilities[index], type, content.rules) if index < type.abilities.size() \
 			else words[index].get_slice(":", 0) # its attack shape
-		abilities.add_child(IconLine.create(text, "Ability", UnitSheet.break_lines(words[index])))
+		abilities.add_child(IconLine.create(text, "Ability", "", UnitSheet.terms([words[index]])))
 	return panel
 
 
@@ -115,15 +115,23 @@ func _refresh_trait_pick() -> void:
 		trait_choices.add_child(_make_trait_button(stack, unit_trait))
 
 
-## The trait at the tier it would have, with what it does in all; the color of the star is its rarity.
+## The trait at the tier it would have; the color of the star is its rarity, and what it does in all shows over its name.
 func _make_trait_button(stack: StackState, unit_trait: UnitTraitData) -> Button:
 	var tier := stack.traits.count(unit_trait) + 1
 	var button := Button.new()
 	button.name = "Trait_%s" % unit_trait.id
-	button.text = "%s\n%s" % [unit_trait.get_tier_name(tier), unit_trait.get_text(tier)]
-	button.tooltip_text = String(unit_trait.rarity).capitalize()
-	TraitStar.put_on(button, unit_trait.rarity)
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(lines)
+	var star := TraitStar.create(unit_trait.rarity)
+	star.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lines.add_child(star)
+	var title_label := TermLabel.create(unit_trait.get_tier_name(tier), "%s\n%s" % [
+		UnitSheet.break_lines(unit_trait.get_text(tier)), String(unit_trait.rarity).capitalize()])
+	title_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lines.add_child(title_label)
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = TRAIT_SIZE

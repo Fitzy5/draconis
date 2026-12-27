@@ -2,6 +2,7 @@ class_name IconLine
 extends RichTextLabel
 ## A line of icons and numbers ("♥ 12  ⚔ 7"): every icon of Glyph in its own color, the rest in the color of the line. The
 ## tooltip says what the icons mean, under `hint` if there is one. Give it the text with show_text() and read it back from `plain`.
+## With `terms`, those names are underlined and each says what it does only while the mouse is on it; so do the icons then.
 
 const COLORS: Dictionary[String, StringName] = {
 	Glyph.HP: &"enemy_light", Glyph.ATK: &"steel", Glyph.RESIST: &"player_light", Glyph.INI: &"active", Glyph.SPEED: &"straw",
@@ -21,6 +22,7 @@ var plain := "" ## The text without its colors.
 	set(value):
 		hint = value
 		_refresh_tooltip()
+var terms: Dictionary[String, String] = {} ## Names in the text -> what the tooltip over them says.
 var _color := Color.TRANSPARENT
 
 
@@ -33,26 +35,36 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
-static func create(text: String, node_name := "Line", new_hint := "") -> IconLine:
+static func create(text: String, node_name := "Line", new_hint := "",
+		new_terms: Dictionary[String, String] = {}) -> IconLine:
 	var line := IconLine.new()
 	line.name = node_name
 	line.hint = new_hint
-	line.show_text(text)
+	line.show_text(text, Color.TRANSPARENT, new_terms)
 	return line
 
 
 ## `color`: of everything that is not an icon.
-func show_text(new_text: String, color := Color.TRANSPARENT) -> void:
-	if new_text == plain and color == _color:
+func show_text(new_text: String, color := Color.TRANSPARENT, new_terms: Dictionary[String, String] = {}) -> void:
+	if new_text == plain and color == _color and new_terms == terms:
 		return
 	_color = color
 	plain = new_text
+	terms = new_terms
 	var colored := ""
-	for letter in new_text:
-		if COLORS.has(letter):
-			colored += "[color=#%s]%s[/color]" % [Palette.color(COLORS[letter]).to_html(false), letter]
+	var at := 0
+	while at < new_text.length():
+		var piece := _find_term(new_text, at)
+		if piece != "":
+			colored += _with_hint("[u]%s[/u]" % _color_icons(piece), terms[piece])
+		elif not terms.is_empty() and Glyph.MEANINGS.has(new_text[at]): # the icon and its number
+			var end := new_text.find(" ", at)
+			piece = new_text.substr(at, 1 if end == -1 else end - at)
+			colored += _with_hint(_color_icons(piece), Glyph.legend(piece))
 		else:
-			colored += "[lb]" if letter == "[" else letter
+			piece = new_text[at]
+			colored += _color_icons(piece)
+		at += piece.length()
 	text = colored if color == Color.TRANSPARENT else "[color=#%s]%s[/color]" % [color.to_html(false), colored]
 	_refresh_tooltip()
 
@@ -64,5 +76,28 @@ func wrap_at(width: float) -> IconLine:
 	return self
 
 
+## The longest term that starts here, or "".
+func _find_term(in_text: String, at: int) -> String:
+	var found := ""
+	for term in terms:
+		if term.length() > found.length() and in_text.substr(at, term.length()) == term:
+			found = term
+	return found
+
+
+func _color_icons(piece: String) -> String:
+	var colored := ""
+	for letter in piece:
+		if COLORS.has(letter):
+			colored += "[color=#%s]%s[/color]" % [Palette.color(COLORS[letter]).to_html(false), letter]
+		else:
+			colored += "[lb]" if letter == "[" else letter
+	return colored
+
+
+static func _with_hint(piece: String, words: String) -> String:
+	return "[hint=\"%s\"]%s[/hint]" % [words.replace("[", "(").replace("]", ")").replace("\"", "”"), piece]
+
+
 func _refresh_tooltip() -> void:
-	tooltip_text = (hint + "\n" + Glyph.legend(plain)).strip_edges()
+	tooltip_text = hint if not terms.is_empty() else (hint + "\n" + Glyph.legend(plain)).strip_edges()

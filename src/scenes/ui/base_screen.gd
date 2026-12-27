@@ -82,7 +82,7 @@ func show_tab(tab: Button) -> void:
 		page.visible = page == pages[tab] # the buildings with cards share one
 	for other in pages:
 		other.set_pressed_no_signal(other == tab)
-	title = tab.tooltip_text.get_slice(":", 0) # the tabs themselves are only icons
+	title = tab.tooltip_text # the tabs themselves are only icons
 	if card_tabs.values().has(tab):
 		card_seller = card_tabs.find_key(tab)
 		_refresh_cards()
@@ -246,7 +246,7 @@ func _refresh_buildings() -> void:
 		var level := game.settlement.get_level(building_id)
 		if tabs.has(building_id):
 			tabs[building_id].visible = level > 0
-			tabs[building_id].tooltip_text = "%s: %s" % [building.display_name, building.description]
+			tabs[building_id].tooltip_text = building.display_name
 		var row := building_rows[building_id]
 		var most := building.get_max_level()
 		var pips := row.find_child("Pips", true, false) as Label
@@ -367,13 +367,12 @@ func _refresh_army() -> void:
 
 
 ## One line: an icon (may be null), a name, dots for a level, what it brings in icons, and a button with a price (_refresh_price).
-## `words` is the tooltip.
+## `words` show over the name.
 func _make_offer_row(box: Container, node_name: String, title_text: String, detail: String, words: String, icon: Texture2D,
 		on_pressed: Callable) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = node_name
 	panel.theme_type_variation = &"PanelRow"
-	panel.tooltip_text = words
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
@@ -385,7 +384,7 @@ func _make_offer_row(box: Container, node_name: String, title_text: String, deta
 		picture.custom_minimum_size = ICON_SIZE
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
-	row.add_child(_label("Title", title_text))
+	row.add_child(TermLabel.create(title_text, words, "Title"))
 	var pips := _label("Pips", "")
 	pips.theme_type_variation = &"AccentLabel"
 	pips.mouse_filter = Control.MOUSE_FILTER_PASS

@@ -44,7 +44,12 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
 - Hit points, stamina and mana are a `StatBar`.
 - Buttons that are always on the screen have only an icon. Their tooltip starts with the name and ends with the key.
 - Names of units go on their portrait's tooltip where the portrait is enough (army, turn order, inventory).
-- Words stay for stories, for a choice between cards (the full text), and for the stat sheet, which has everything with its name.
+- What a skill, a trait, an ability or an item does is never on the screen or in the tooltip of a portrait or a row (camilo,
+  2026-12-27): its name is underlined, and the text shows only while the mouse is on the name. `TermLabel` is such a name on its own;
+  inside a line they are the `terms` of an `IconLine` (`UnitSheet.terms()` makes them). This holds for the level-up choice and the
+  stat sheet too. Only a card shown without its name (`CardTile`) has it all in its tooltip, and a lifted card in hand shows its text.
+- Every unit in battle has a `HealthBar` over it: the HP left of the whole stack.
+- Words stay for stories.
 - The full text is always one hover away. Nothing may be only an icon without a tooltip.
 
 ## The dark look (M27)

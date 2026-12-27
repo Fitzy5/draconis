@@ -365,7 +365,7 @@ static func describe_march(march: EnemyMarch, entry: Dictionary, content: Conten
 	return "  ".join(parts)
 
 
-## The tooltip's lines about the enemy commander of an army, its passives and its spells (4k). Empty without one.
+## The tooltip's lines about the enemy commander of an army, with the names of its passives and of its spells (4k). Empty without one.
 static func describe_leader(enemy_ids: Array[StringName], content: Content) -> String:
 	var lines: PackedStringArray = []
 	var seen: Dictionary[StringName, bool] = {}
@@ -380,10 +380,7 @@ static func describe_leader(enemy_ids: Array[StringName], content: Content) -> S
 		if not type.hero_classes.is_empty():
 			lines.append(type.get_class_title())
 		var leader := StackState.from_type(-1, type, Ids.SIDE_ENEMY, 1)
-		var passives: PackedStringArray = []
-		for line in UnitSheet.passive_lines(type):
-			passives.append(UnitSheet.STAR + line)
-		for line in passives + UnitSheet.spell_lines(leader, content.rules, false):
+		for line in UnitSheet.commander_brief(leader).split("\n", false):
 			lines.append(UnitSheet.break_lines(line, LEADER_WIDTH))
 	return "\n".join(lines)
 
