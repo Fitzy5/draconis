@@ -123,7 +123,7 @@ the skeleton and clips. Two ways to change one:
 They hold their weapon and bring their clips, so `build`, `held`, `paint` and `clip_sources` are empty in their look files. Materials
 called `glow_<color>` are listed in `glow`, which shows them in full brightness. A clip an encounter asks for (`animation` of a
 piece with a `unit`) must be in the model: add it to that person's list in `PEOPLE`. Leo has a look but no unit type; he
-stands in the camp (`UnitFigure` in `camp.tscn`). Enemies, animals and villagers still use the packs.
+stands in the camp on the map (`UnitFigure` in `camp.tscn`) and at the fire of the town (`TownView`). Enemies, animals and villagers still use the packs.
 
 To recolor a unit that uses one of the packs' models, change `paint` in its look file: the name of a part on the left, a palette
 color on the right. `glow` is the same for the one part that shines, such as `sword_1handed`; `glow_points` adds glowing balls to a
