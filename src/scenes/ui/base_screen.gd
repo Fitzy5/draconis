@@ -5,10 +5,13 @@ extends FloatingPanel
 ##   Recruit (the Town Hall; M12-T4, 4b.4.12): creatures for sale and the army's stacks. Only buys while the party is at the base.
 ##   Arcane Tower, Barracks, Temple: ability cards for Jan. Work from anywhere.
 ##   Shop: random equipment for Jan, heroes and stacks, which goes to the inventory. Works from anywhere.
+## At the base a button leads into the town on foot (TownView), whose buildings open this screen too (show_building).
 ## Orders go through GameState.build, recruit, buy_card and buy_item, so the rules stay in src/core; this only shows the game.
 
 ## A purchase went through: gold, and the buildings, stock, army, equipment or cards changed.
 signal bought
+## The player wants to walk around the town (TownView).
+signal walk_in_pressed
 
 const CARD_TEXT_WIDTH := 300.0
 const GOLD_ICON: Texture2D = preload("res://art/ui/icons/gold.png")
@@ -20,10 +23,12 @@ var building_rows: Dictionary[StringName, PanelContainer] = {} ## Building id ->
 var card_rows: Dictionary[StringName, CardFace] = {} ## Card id -> its row in the building shown.
 var item_rows: Dictionary[StringName, PanelContainer] = {} ## Item id -> its row in the shop.
 var card_seller: StringName = &"" ## The building whose cards are shown.
+var can_walk_in := true ## Offers the walk through the town; off in the town itself.
 var party_pos := Vector2.ZERO ## Where the party stood when the screen opened: walking on closes it.
 var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount chosen.
 
 @onready var summary_label: Label = %Summary
+@onready var walk_button: Button = %WalkButton
 @onready var buildings_tab: Button = %BuildingsTab
 @onready var card_tabs: Dictionary[StringName, Button] = {Ids.BUILDING_ARCANE_TOWER: %ArcaneTowerTab,
 	Ids.BUILDING_BARRACKS: %BarracksTab, Ids.BUILDING_TEMPLE: %TempleTab}
@@ -46,6 +51,7 @@ var _amounts: Dictionary[StringName, int] = {} ## Unit type id -> the amount cho
 
 func _ready() -> void:
 	super()
+	walk_button.pressed.connect(walk_in_pressed.emit)
 	for tab: Button in _pages():
 		tab.pressed.connect(show_tab.bind(tab))
 
@@ -58,10 +64,17 @@ func open(new_game_state: GameState, new_content: Content) -> void:
 	_amounts.clear()
 	message_label.text = ""
 	party_pos = game.overworld.party_pos
+	walk_button.visible = can_walk_in and game.get_base_at_party() != -1
 	_build_rows()
 	show_tab(recruit_tab if game.get_base_at_party() != -1 else buildings_tab)
 	refresh()
 	open_panel()
+
+
+## Shows what a building is for, or the Town tab, where it can be built, while it does not stand.
+func show_building(building_id: StringName) -> void:
+	var tabs := card_tabs.merged({Ids.BUILDING_TOWN_HALL: recruit_tab, Ids.BUILDING_EQUIPMENT_SHOP: shop_tab})
+	show_tab(tabs[building_id] if game.settlement.has_building(building_id) else buildings_tab)
 
 
 func show_tab(tab: Button) -> void:

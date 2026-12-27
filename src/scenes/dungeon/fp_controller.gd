@@ -1,6 +1,6 @@
 class_name FpController
 extends CharacterBody3D
-## First-person player for dungeons: WASD / arrows walk, the mouse looks around, walls stop the body
+## First-person player for dungeons and the town (player.tscn): WASD / arrows walk, the mouse looks around, walls stop the body
 ## (CharacterBody3D.move_and_slide against the dungeon's StaticBody3D walls). Gravity keeps it on the floor.
 ## The body turns left/right (yaw = rotation.y); the Head child tilts up/down (pitch), with the Camera3D on it.
 ## The mouse is captured while in the dungeon: Esc frees it, a left click captures it again. Mouse look only
@@ -66,6 +66,14 @@ func look(relative: Vector2) -> void:
 	rotation.y = wrapf(rotation.y - relative.x * mouse_sensitivity, -PI, PI)
 	var limit := deg_to_rad(max_pitch_degrees)
 	head.rotation.x = clampf(head.rotation.x - relative.y * mouse_sensitivity, -limit, limit)
+
+
+## What the player looks at from at most `reach` metres away and could use, or null. Call it in _physics_process.
+func find_usable(reach: float) -> DungeonUsable:
+	var eyes := camera.global_transform
+	var ray := PhysicsRayQueryParameters3D.create(eyes.origin, eyes.origin - eyes.basis.z * reach)
+	ray.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(ray).get("collider") as DungeonUsable
 
 
 func is_sneaking() -> bool:

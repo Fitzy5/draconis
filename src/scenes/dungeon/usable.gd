@@ -1,7 +1,8 @@
 class_name DungeonUsable
 extends StaticBody3D
-## Something in a dungeon the player looks at and uses with E (M28-T4): a switch, a door or the treasure chest. It shows
-## itself and says what E does; whether using it does anything is decided by DungeonView and the rules.
+## Something the player looks at in first person and uses with E (M28-T4): a switch, a door or the treasure chest of a dungeon,
+## a building or a soldier of the town. It shows itself and says what E does; whether using it does anything is decided by
+## DungeonView or TownView and the rules.
 
 ## Collision layer of the levers and the chest: the player bumps into them, but they hide no outline (WorldFilter).
 const SMALL_THINGS_LAYER := 2
