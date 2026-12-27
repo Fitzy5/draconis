@@ -709,6 +709,7 @@ func test_a_multi_strike_attacker_that_falls_stops_attacking():
 	battle.stacks[3].anchor = Vector2i(3, 5)
 	battle.stacks[4].anchor = Vector2i(2, 4)
 	_run_to(battle, 2)
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 100
 	var result := battle.apply_action(CombatAction.attack(2, 3))
 	assert_eq(_of_type(result.events, BattleState.EVENT_ATTACKED).size(), 1)
 	assert_true(battle.stacks[2].is_dead(), "9 * 3 off 10 HP")
