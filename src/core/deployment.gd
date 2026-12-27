@@ -12,6 +12,7 @@ var commander: CommanderState
 var rules: RulesConfig
 var enemies: Array[StackState] = []
 var allies: Array[StackState] = [] ## Sent by friendly factions (GameState.get_allies). They take no place.
+var is_plan := false ## No battle: a formation is being planned (create_plan).
 var commander_anchor := BattleState.AUTO_ANCHOR
 var _anchors: Dictionary[StringName, Vector2i] = {} ## Deploy id of a deployed unit -> anchor of its footprint.
 
@@ -23,7 +24,18 @@ static func create(new_arena: StringName, new_army: Army, new_commander: Command
 	if new_army == null or new_commander == null or new_commander.type == null or new_rules == null:
 		push_error("Deployment.create: needs an army, a commander and rules")
 		return null
-	var deployment := Deployment.new()
+	return _start(Deployment.new(), new_arena, new_army, new_commander, new_enemies, new_rules, new_allies)
+
+
+## A layout without a battle, for planning a formation. It cannot be fought or previewed.
+static func create_plan(new_arena: StringName, new_army: Army, new_commander: CommanderState, new_rules: RulesConfig) -> Deployment:
+	var plan := Deployment.new()
+	plan.is_plan = true
+	return _start(plan, new_arena, new_army, new_commander, [], new_rules, [])
+
+
+static func _start(deployment: Deployment, new_arena: StringName, new_army: Army, new_commander: CommanderState,
+		new_enemies: Array[StackState], new_rules: RulesConfig, new_allies: Array[StackState]) -> Deployment:
 	deployment.arena = new_arena
 	deployment.army = new_army
 	deployment.commander = new_commander
@@ -167,6 +179,7 @@ func make_setup() -> BattleState.Setup:
 	config.commander_anchor = commander_anchor
 	config.placements = get_placements()
 	config.enemies = enemies
+	config.is_plan = is_plan
 	return config
 
 

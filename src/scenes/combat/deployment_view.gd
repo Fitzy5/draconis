@@ -5,7 +5,7 @@ extends Node3D
 ## commander) to move them, drop one on the panel or right-click it to take it back. Fight begins the
 ## battle through GameState.begin_battle() and emits battle_ready. Auto (M11-T5) shows the odds instead,
 ## settles the battle with AutoCombat and emits auto_finished. The layout and its rules live in
-## Deployment; this scene draws BattleState previews of it and turns the mouse into its calls.
+## Deployment, and the formation the army starts in comes from GameState.tactics; this scene draws BattleState previews of it and turns the mouse into its calls.
 ##
 ## GameManager opens it (M11-T4) with open(). Opened on its own (F6) it sets up a new game against the map's
 ## first enemy group, or the first dungeon encounter when demo_arena is "dungeon", and Fight opens battle.tscn.
@@ -69,6 +69,7 @@ func _ready() -> void:
 	army_panel.clear_pressed.connect(clear)
 	army_panel.fight_pressed.connect(confirm)
 	army_panel.auto_pressed.connect(open_auto)
+	army_panel.formation_picked.connect(use_formation)
 	auto_panel.confirmed.connect(resolve_auto)
 	auto_panel.continued.connect(func() -> void: auto_finished.emit(_auto_battle))
 	get_viewport().size_changed.connect(_clear_the_panel)
@@ -196,6 +197,18 @@ func remove_unit(unit: StackState) -> bool:
 	_redraw()
 	Audio.play(&"back")
 	return true
+
+
+## Lines the army up in a formation and keeps it for the next battles. BY_HAND leaves the units where they are.
+func use_formation(formation_id: StringName) -> void:
+	cancel_drag()
+	if not game.tactics.choose(formation_id, content):
+		return
+	game.tactics.apply(deployment, content)
+	army_panel.show_formation(game.tactics, content)
+	army_panel.set_message("")
+	_redraw()
+	Audio.play(&"unit_place")
 
 
 func clear() -> void:
@@ -370,7 +383,9 @@ func _start() -> void:
 		GameState.make_enemy_stacks(enemy_ids, content), content.rules, game.get_allies(source_id, content))
 	if deployment == null:
 		return
+	game.tactics.apply(deployment, content)
 	army_panel.show_army(deployment)
+	army_panel.show_formation(game.tactics, content)
 	grid_view.place = game.get_battle_place(source_id)
 	grid_view.arena_seed = BattleGridView.seed_for(source_id)
 	PlaceSound.deployment(grid_view.place)

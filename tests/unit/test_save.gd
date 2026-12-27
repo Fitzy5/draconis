@@ -203,6 +203,7 @@ func _assert_same_game(loaded: GameState, original: GameState) -> void:
 		[original.progress.cleared_dungeons, original.progress.battles_won, original.progress.won], "road progress")
 	assert_eq([loaded.settlement.levels, loaded.settlement.stock, loaded.settlement.stock_day, loaded.army.gear_bag],
 		[original.settlement.levels, original.settlement.stock, original.settlement.stock_day, original.army.gear_bag], "base and bag")
+	assert_eq([loaded.tactics.chosen, loaded.tactics.own], [original.tactics.chosen, original.tactics.own], "formations")
 	# Recruiting (M12-T3).
 	assert_eq(loaded.recruiting.available, original.recruiting.available, "creatures for sale")
 	assert_eq(loaded.recruiting.last_growth_day, original.recruiting.last_growth_day, "last growth day")
@@ -466,7 +467,8 @@ func test_other_refused_saves_are_not_old_saves() -> void:
 func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	var saved := {
 		"GameState": ["army", "commander", "recruiting", "collection", "overworld", "progress", "dungeon", "location", "rng",
-			"settlement"],
+			"settlement", "tactics"],
+		"ArmyTactics": ["chosen", "own"],
 		"Settlement": ["levels", "stock", "stock_day"],
 		"Army": ["stacks", "champions", "gear_bag"],
 		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
@@ -495,7 +497,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"DungeonState": ["boss", "place", "strike_leftover"], # read from the layout again; saved in RoadProgress.places; less than one creature
 	}
 	var game := _played_game_in_dungeon()
-	var objects := {"GameState": game, "Army": game.army, "StackState": game.army.stacks[0],
+	var objects := {"GameState": game, "Army": game.army, "ArmyTactics": game.tactics, "StackState": game.army.stacks[0],
 		"CommanderState": game.commander, "GearState": game.commander.gear,
 		"PassiveState": game.commander.passives, "HeroRanks": game.commander.hero_ranks, "SkillState": game.commander.skills, "RoadProgress": game.progress, "Recruiting": game.recruiting, "CardCollection": game.collection,
 		"OverworldState": game.overworld, "DungeonState": game.dungeon, "Rng": game.rng}

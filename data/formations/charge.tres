@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FormationData" format=3]
+
+[ext_resource type="Script" path="res://src/core/formation_data.gd" id="1_formation"]
+
+[resource]
+script = ExtResource("1_formation")
+id = &"charge"
+display_name = "Charge"
+description = "Everyone as far forward as possible, to strike first."
+order = 5
+front_column = 2
+front_rows = &"close"
+back_column = 2
+back_rows = &"spread"
+commander_column = 1
+commander_height = 0.5
