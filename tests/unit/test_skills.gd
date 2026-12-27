@@ -192,7 +192,7 @@ func test_perks_change_the_numbers_of_an_attack() -> void:
 	assert_almost_eq(share.call(skilled) / share.call(plain), 1.1 * 1.15, 0.001, "a hexed target, no first attack any more")
 	var sword := skilled.stacks[2]
 	var goblin := skilled.stacks[3]
-	assert_almost_eq(TraitRules.hit_multiplier(skilled, sword, goblin, false, 0, true), 1.25, 0.001, "striking back")
+	assert_eq(sword.get_perk(SkillData.PERK_REGROWTH), 3, "Second Wind")
 	assert_almost_eq(TraitRules.hit_multiplier(skilled, goblin, sword, true, 0), 0.5, 0.001, "the first hit")
 	sword.hits_taken = 1
 	assert_almost_eq(TraitRules.hit_multiplier(skilled, goblin, sword, true, 0), 1.0, 0.001)
@@ -256,8 +256,8 @@ func test_class_skills_change_the_commander_in_battle() -> void:
 	var plain := _content.units.get_by_id(&"commander") as UnitTypeData
 	assert_eq([jan.type.hp, jan.top_hp], [313, 250], "+25% of 250; the skills came after the HP was set")
 	assert_eq([jan.type.atk, jan.get_resistance(Ids.DAMAGE_SLASH)], [12.0, 25])
-	assert_eq([jan.get_shape(_content.rules), jan.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.SHAPE_MASS, 100])
-	assert_eq(battle.stacks[2].get_perk(SkillData.PERK_STRIKE_BACK), 0, "only the commander")
+	assert_eq([jan.get_shape(_content.rules), jan.get_perk(SkillData.PERK_REGROWTH)], [Ids.SHAPE_MASS, 5])
+	assert_eq(battle.stacks[2].get_perk(SkillData.PERK_REGROWTH), 0, "only the commander")
 	assert_eq(plain.atk, 6.0, "the definition itself is untouched")
 	for i in 20:
 		if battle.active_unit_id == 1:

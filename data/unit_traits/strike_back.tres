@@ -6,7 +6,7 @@
 script = ExtResource("1_trait")
 id = &"strike_back"
 display_name = "Strike Back"
-description = "+{amount}% damage when it strikes back."
+description = "Strikes back when it is hit in melee, with {amount}% of its damage, once until its own next turn."
 rarity = &"uncommon"
 effect = &"strike_back_pct"
-amounts = Array[int]([25, 50])
+amounts = Array[int]([50, 100])

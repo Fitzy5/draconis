@@ -20,7 +20,6 @@ const FIELDS_BY_EFFECT: Dictionary[StringName, Array] = {
 	Ids.SPECIAL_ARMOR: ["amount"],
 	Ids.SPECIAL_LONG_SHOT: [],
 	Ids.SPECIAL_FAR_SHOT: ["amount", "limit"],
-	Ids.SPECIAL_ALWAYS_RETALIATES: [],
 }
 const NUMBER_FIELDS: Array[String] = ["amount", "limit", "every", "radius", "turns"]
 ## Stats an aura may change. Not INI: it would have to move the unit on the timeline at every step.

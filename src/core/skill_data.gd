@@ -41,7 +41,7 @@ const PERK_RESIST_IGNORED := &"resist_ignored_pct" ## A concentrated attack igno
 const PERK_ELEMENT := &"element_pct" ## Elements do this % more.
 const PERK_DEFEND_SHOTS := &"defend_shots_pct" ## Shots do this % less to a unit that defends.
 const PERK_SIDE_BY_SIDE := &"side_by_side" ## Physical resistance next to a friend.
-const PERK_STRIKE_BACK := &"strike_back_pct" ## % more damage when striking back.
+const PERK_STRIKE_BACK := &"strike_back_pct" ## Strikes back at melee attackers with this % of its damage. Only from the unit trait Strike Back.
 const PERK_FIRST_HIT := &"first_hit_pct" ## The first attack a unit takes in a battle does this % less.
 const PERK_TEMP_HP := &"temp_hp" ## Temporary HP when a card or ability raises a unit's initiative: this many...
 const PERK_TEMP_HP_PCT := &"temp_hp_pct" ## ...or this % of the stack's full HP, whichever is higher.
@@ -55,7 +55,7 @@ const PERK_HEAL_RESIST := &"heal_resist" ## A healing card also gives this much 
 const PERK_BUFF_SPREADS := &"buff_spreads" ## Cards that strengthen one friend also reach this many right beside it.
 const PERK_HEX_SPREADS := &"hex_spreads" ## The same for cards that weaken one enemy.
 const PERK_HEXED_HEAL_CUT := &"hexed_heal_cut_pct" ## Hexed enemies are healed this % less.
-const PERK_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the start of its turn. From a unit trait.
+const PERK_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the start of its turn. From a unit trait or a skill.
 const PERK_MANA_PER_KILL := &"mana_per_kill" ## Mana for each enemy stack it defeats on its own turn. From hero equipment.
 const PERKS: Array[StringName] = [
 	PERK_HP_PCT, PERK_EARLY_START, PERK_FIRST_ATTACK, PERK_EDGE, PERK_BLUNT_WEAKENS, PERK_BLUNT_TURNS, PERK_CONE_SHARE,

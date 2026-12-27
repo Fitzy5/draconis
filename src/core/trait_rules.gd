@@ -22,7 +22,7 @@ static func find(stack: StackState, effect: StringName) -> TraitData:
 
 
 ## What the traits and perks of both sides multiply a hit by. `is_shot`: shot or melee. `walked`: tiles the attacker moved
-## this turn, 0 for a retaliation.
+## this turn, 0 for a retaliation, which does the share of the damage that the trait Strike Back gives.
 static func hit_multiplier(battle: BattleState, attacker: StackState, target: StackState, is_shot: bool,
 		walked: int, is_retaliation := false) -> float:
 	var product := 1.0
@@ -39,7 +39,7 @@ static func hit_multiplier(battle: BattleState, attacker: StackState, target: St
 	if armor != null and armor.against_shots == is_shot:
 		product *= 1.0 - armor.amount / 100.0
 	if is_retaliation:
-		product *= 1.0 + attacker.get_perk(SkillData.PERK_STRIKE_BACK) / 100.0
+		product *= attacker.get_perk(SkillData.PERK_STRIKE_BACK) / 100.0
 	elif attacker.attacks_made == 0:
 		product *= 1.0 + attacker.get_perk(SkillData.PERK_FIRST_ATTACK) / 100.0
 	if target.hits_taken == 0:

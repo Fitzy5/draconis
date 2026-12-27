@@ -32,7 +32,7 @@ const ROSTER := {
 	&"storm_shaman": [C, 2, 1, 12, 4.0, 10, 4, 6, 8, BLUNT, &"energy", [], 85, 5, 0, [&"static"], &""],
 	&"cave_bear": [C, 3, 2, 45, 15.2, 6, 4, 1, 0, SLASH, &"", [], 250, 3, 0, [], &""],
 	&"griffin": [C, 3, 2, 35, 7.5, 16, 7, 1, 0, SLASH, &"", [&"flying"], 300, 3, 0, [], &""],
-	&"hydra": [C, 4, 3, 140, 33.0, 6, 3, 1, 0, PIERCE, &"", [&"multi_strike", &"no_retaliation"], 1200, 1, 0, [], &""],
+	&"hydra": [C, 4, 3, 140, 33.0, 6, 3, 1, 0, PIERCE, &"", [&"multi_strike"], 1200, 1, 0, [], &""],
 	&"dragon": [C, 5, 3, 220, 60.5, 12, 8, 1, 0, SLASH, &"fire", [&"flying"], 2500, 1, 0, [&"fire_breath"], &""],
 	# 4b.4.13 champions: count 1, never recruited, MAG replaces SP for their cards.
 	&"knight": [H, 1, 1, 110, 18.3, 7, 4, 1, 0, SLASH, &"", [], 0, 0, 1, [&"shield_wall"], &""],

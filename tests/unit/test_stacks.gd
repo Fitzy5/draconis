@@ -263,11 +263,11 @@ func test_type_helpers():
 	var t := _type(&"crossbowman")
 	t.attack_range = 6
 	t.shots = 12
-	t.traits.assign([Ids.TRAIT_NO_RETALIATION])
+	t.traits.assign([Ids.TRAIT_MULTI_STRIKE])
 	t.resistances = {Ids.DAMAGE_FIRE: 50}
 	assert_true(t.is_ranged())
 	assert_false(_type(&"swordsman").is_ranged())
-	assert_true(t.has_trait(Ids.TRAIT_NO_RETALIATION))
+	assert_true(t.has_trait(Ids.TRAIT_MULTI_STRIKE))
 	assert_false(t.has_trait(Ids.TRAIT_FLYING))
 	assert_eq(t.get_resistance(Ids.DAMAGE_FIRE), 50)
 	assert_eq(t.get_resistance(Ids.DAMAGE_COLD), 0)

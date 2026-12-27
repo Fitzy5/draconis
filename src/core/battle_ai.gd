@@ -6,7 +6,7 @@ extends RefCounted
 ## from the place the unit moves to.
 ##
 ## Everything is compared in one unit, power (PowerRating.stat_power per HP), using average damage:
-##   attack   = power of the HP the target loses - power of the HP its retaliation costs the attacker;
+##   attack   = power of the HP the target loses - power of the HP its retaliation costs the attacker (trait Strike Back);
 ##   damage   = power of the HP enemies lose - power of the HP friends and the user lose (areas hit both);
 ##   heal     = power of the HP restored;
 ##   a status = what it changes in the hits the unit deals or takes, for as many turns as it lasts.

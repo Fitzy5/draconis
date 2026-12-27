@@ -69,13 +69,13 @@ func _bowman() -> UnitTypeData:
 	return t
 
 
-# Hydra: 140 HP, ATK 38.5, resistance 41, INI 6, multi_strike + no_retaliation (no factor listed = 1.0).
+# Hydra: 140 HP, ATK 38.5, resistance 41, INI 6, multi_strike (no factor listed = 1.0).
 # offense = 38.5 * 0.6 * 1.3 = 30.03; defense = 140 / 0.59 = 237.29; sqrt(7125.8) = 84.415
 # power = round(844.15) = 844
 func _hydra() -> UnitTypeData:
 	var t := _type(&"hydra", 140, 38.5, 41, 6)
 	t.size = 3
-	t.traits = [Ids.TRAIT_MULTI_STRIKE, Ids.TRAIT_NO_RETALIATION]
+	t.traits = [Ids.TRAIT_MULTI_STRIKE]
 	return t
 
 

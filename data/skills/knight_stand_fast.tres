@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"knight_stand_fast"
 display_name = "Stand Fast"
-description = "Jan has 25% more HP and strikes back twice as hard."
+description = "Jan has 25% more HP and heals 5% of it at the start of each of Jan's turns."
 hero_class = &"knight"
 class_row = 2
 requires = Array[StringName]([&"knight_iron_coat", &"knight_strong_arm"])
@@ -14,5 +14,5 @@ own_bonuses = Dictionary[StringName, int]({
 &"hp_pct": 25
 })
 own_perks = Dictionary[StringName, int]({
-&"strike_back_pct": 100
+&"regrowth_pct": 5
 })

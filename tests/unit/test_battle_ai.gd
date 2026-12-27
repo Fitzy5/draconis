@@ -187,18 +187,19 @@ func test_it_queues_behind_allies_and_gets_close_when_walled_off():
 func test_it_picks_the_hit_that_costs_the_enemy_most():
 	# Both adjacent, 30 damage either way: creatures that deal 9 instead of 3 are worth more per HP.
 	assert_eq(_choice(_battle([[Vector2i(5, 4), 10], [Vector2i(5, 6), 10, {"atk": 9}]],
-		[[Vector2i(5, 5), 10, {"traits": [Ids.TRAIT_NO_RETALIATION] as Array[StringName]}]], 4)), "attack 3")
+		[[Vector2i(5, 5), 10]], 4)), "attack 3")
 	# Same creatures, but one stack has only 10 HP: 20 of the 30 would be wasted on it.
-	var free := {"traits": [Ids.TRAIT_NO_RETALIATION] as Array[StringName]}
-	assert_eq(_choice(_battle([[Vector2i(5, 4), 1], [Vector2i(5, 6), 10]], [[Vector2i(5, 5), 10, free]], 4)), "attack 3")
-	# With retaliation it is the other way round: 10 HP for free, or 30 HP for the 21 that 7 survivors deal.
-	assert_eq(_choice(_battle([[Vector2i(5, 4), 1], [Vector2i(5, 6), 10]], [[Vector2i(5, 5), 10]], 4)), "attack 2")
+	assert_eq(_choice(_battle([[Vector2i(5, 4), 1], [Vector2i(5, 6), 10]], [[Vector2i(5, 5), 10]], 4)), "attack 3")
+	# With the trait Strike Back it is the other way round: 10 HP for free, or 30 HP for the 21 that 7 survivors deal.
+	var battle := _battle([[Vector2i(5, 4), 1], [Vector2i(5, 6), 10]], [[Vector2i(5, 5), 10]], 4)
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 100
+	assert_eq(_choice(battle), "attack 2")
 
 
 func test_it_prefers_a_target_that_cannot_strike_back():
 	var battle := _battle([[Vector2i(5, 4), 10], [Vector2i(5, 6), 10]], [[Vector2i(5, 5), 10]], 4)
 	assert_eq(_choice(battle), "attack 2", "equal: the lower id")
-	battle.stacks[3].has_retaliated = true
+	battle.stacks[2].perks[SkillData.PERK_STRIKE_BACK] = 50
 	assert_eq(_choice(battle), "attack 3")
 
 
@@ -239,7 +240,7 @@ func test_a_flyer_crosses_walls_and_units_but_lands_on_free_tiles():
 
 
 func test_multi_strike_stands_where_it_hits_most():
-	var sweeping := {"traits": [Ids.TRAIT_MULTI_STRIKE, Ids.TRAIT_NO_RETALIATION] as Array[StringName]}
+	var sweeping := {"traits": [Ids.TRAIT_MULTI_STRIKE] as Array[StringName]}
 	var player := [[Vector2i(4, 4), 10], [Vector2i(5, 5), 10], [Vector2i(9, 4), 10]]
 	# (6, 4) is one step away and touches unit 3, but at (5, 4) it hits both others.
 	var battle := _battle(player, [[Vector2i(7, 4), 10, sweeping]], 5)
@@ -291,8 +292,7 @@ func test_an_ability_comes_with_a_free_attack_or_replaces_a_weaker_one():
 	_take_turn(battle)
 	assert_eq([battle.active_unit_id, _choice(battle)], [3, "attack 2"])
 	# Ember by 10 = 20 damage. When it has to walk: damage 3 each = 30 (better), damage 1 each = 10 (worse).
-	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"traits":
-		[Ids.TRAIT_NO_RETALIATION] as Array[StringName]})]], 3)), "move (6, 5), attack 2")
+	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember")]], 3)), "move (6, 5), attack 2")
 	battle = _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"atk": 1})]], 3)
 	assert_eq(_choice(battle), "ember 2")
 	battle.stacks[3].ability_uses[&"ember"] = 0
@@ -359,6 +359,7 @@ func test_the_commander_keeps_back_while_its_army_lives():
 	var battle := _battle([[Vector2i(5, 0), 10]], [[Vector2i(12, 5), 10]], COMMANDER)
 	assert_eq(_choice(battle), "defend", "it does not advance")
 	battle.stacks[3].anchor = Vector2i(2, 11)
+	battle.stacks[3].perks[SkillData.PERK_STRIKE_BACK] = 100
 	assert_eq(_choice(battle), "defend", "the 30 it would get back is worth more than its 6")
 	battle.stacks[3].has_retaliated = true
 	assert_eq(_choice(battle), "attack 3", "a free hit")
