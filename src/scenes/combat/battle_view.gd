@@ -23,6 +23,7 @@ signal battle_closed(battle: BattleState) ## Played to the end and the result re
 const FIELD_TOP := 104.0
 const FIELD_BOTTOM := 90.0
 const FIELD_SIDE := 196.0
+const LINGER_SECONDS := 1.0 ## How long the unit panel keeps a unit the mouse has left.
 const DEFEND_TIP := "Defend: end the turn with more physical resistance. Needs an action (F)"
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
@@ -52,6 +53,7 @@ var _start_count: Dictionary[int, int] = {}
 var _result_shown := false
 var _played_out := false ## The result on screen is of a battle played to the end, not an auto one.
 var _field_hover := BattleGridView.NO_UNIT ## Unit under the mouse on the field.
+var _linger := Timer.new()
 var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn order bar.
 
 @onready var grid_view: BattleGridView = $GridView
@@ -95,7 +97,14 @@ func _ready() -> void:
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
 		_field_hover = unit_id
-		_show_unit())
+		if unit_id == BattleGridView.NO_UNIT and unit_panel.unit_id != state.active_unit_id:
+			_linger.start(LINGER_SECONDS)
+		else:
+			_linger.stop()
+			_show_unit())
+	_linger.one_shot = true
+	_linger.timeout.connect(_stop_lingering)
+	add_child(_linger)
 	timeline_bar.unit_hovered.connect(func(unit_id: int) -> void:
 		_bar_hover = unit_id
 		_show_unit())
@@ -191,6 +200,14 @@ func _show_unit() -> void:
 		if unit_id != -1:
 			named.append(unit_id)
 	grid_view.named = named
+
+
+## The panel lets go of a unit the mouse has left, unless the mouse has gone to the panel to read about it.
+func _stop_lingering() -> void:
+	if unit_panel.visible and unit_panel.get_global_rect().has_point(unit_panel.get_global_mouse_position()):
+		_linger.start(LINGER_SECONDS)
+	else:
+		_show_unit()
 
 
 ## The stats, buffs and debuffs of a unit, in a floating panel.

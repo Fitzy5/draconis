@@ -1,5 +1,6 @@
 [gd_scene load_steps=3 format=3]
 
+[ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/floating_panel.tscn" id="1_panel"]
 [ext_resource type="Script" path="res://src/scenes/ui/stat_sheet.gd" id="2_sheet"]
 
@@ -26,11 +27,12 @@ layout_mode = 2
 theme_type_variation = &"AccentLabel"
 text = "Traits"
 
-[node name="Special" type="Label" parent="VBox/Body" index="3"]
+[node name="Special" type="RichTextLabel" parent="VBox/Body" index="3"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 autowrap_mode = 3
+script = ExtResource("line")
 
 [node name="SpellsTitle" type="Label" parent="VBox/Body" index="4"]
 unique_name_in_owner = true
@@ -39,12 +41,13 @@ layout_mode = 2
 theme_type_variation = &"AccentLabel"
 text = "Abilities"
 
-[node name="Spells" type="Label" parent="VBox/Body" index="5"]
+[node name="Spells" type="RichTextLabel" parent="VBox/Body" index="5"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(260, 0)
 layout_mode = 2
 autowrap_mode = 3
+script = ExtResource("line")
 
 [node name="Separator" type="HSeparator" parent="VBox/Body" index="6"]
 layout_mode = 2

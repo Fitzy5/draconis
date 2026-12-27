@@ -11,7 +11,7 @@ extends Node3D
 ## The ground and obstacles are under "Arena". One node per unit ("Unit_<id>" under "Units") stands on
 ## the centre of the unit's footprint. A unit node has a "Visual" child (walk animations move only this)
 ## holding "Base" (a plate over the footprint in the side's colour), "Body" (the unit's model from ModelLibrary,
-## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (the top creature's HP) and, for creature stacks,
+## M18-T1, turned on its own "Unit" child), "NameLabel", "HP" (HealthBar) and, for creature stacks,
 ## "Badge" (the creature count). A dead unit keeps its node but is hidden.
 ## For picking and label heights a unit counts as a capsule UNIT_FILL of its footprint wide.
 
@@ -52,10 +52,8 @@ const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.45) ## The same tiles, while
 const DAMAGE_COLOR := Color(1.0, 0.97, 0.92) ## HP lost. Pale, so that red always means creatures lost.
 const LOST_COLOR := Color(1.0, 0.2, 0.15) ## Creatures lost: the skull, the number and the count they leave.
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
-const HP_COLOR := Color(0.75, 1.0, 0.7)
-const LINE_FONT_SIZE := 40 ## Name and HP over a unit.
-const NAME_LIFT := 44.0 ## Label pixels the name sits above the HP line.
-const HURT_COLOR := Color(1.0, 0.6, 0.35) ## The HP line of a wounded unit.
+const LINE_FONT_SIZE := 40 ## The name over a unit.
+const NAME_LIFT := 50.0 ## Label pixels the name sits above the health bar.
 const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
@@ -290,10 +288,9 @@ func _draw_unit(unit_id: int) -> void:
 	var badge := node.get_node_or_null("Visual/Badge") as Label3D
 	if badge != null:
 		badge.text = str(shown.count)
-	var hp := node.get_node_or_null("Visual/HP") as Label3D
+	var hp := node.get_node_or_null("Visual/HP") as HealthBar
 	if hp != null:
-		hp.text = UnitSheet.HP_SHORT % [shown.top_hp, type.hp]
-		hp.modulate = HURT_COLOR if shown.top_hp < type.hp else HP_COLOR
+		hp.show_hp(maxi(shown.count - 1, 0) * type.hp + shown.top_hp, state.stacks[unit_id].start_count * type.hp)
 	var shots := node.get_node_or_null("Visual/Shots") as Label3D
 	if shots != null:
 		shots.text = shots_text(shown.shots)
@@ -446,7 +443,7 @@ func _show_names() -> void:
 			shots.visible = shown
 
 
-## Lifts HP lines (and the names over them) so that none covers another label on screen. Units in front keep
+## Lifts health bars (and the names over them) so that none covers another label on screen. Units in front keep
 ## their place; the badges with the counts never move. Call after the camera or the units have moved.
 func declutter_labels(camera: Camera3D) -> void:
 	if not compact_labels:
@@ -462,15 +459,15 @@ func declutter_labels(camera: Camera3D) -> void:
 		var badge := node.get_node_or_null("Visual/Badge") as Label3D
 		if badge != null:
 			taken.append(_label_rect(camera, badge, focal, 0.0))
-		var hp := node.get_node("Visual/HP") as Label3D
-		entries.append([unit_id, hp, _label_rect(camera, hp, focal, 0.0)])
+		var hp := node.get_node("Visual/HP") as HealthBar
+		entries.append([unit_id, hp, _label_rect(camera, hp, focal, 0.0, HealthBar.SIZE)])
 	# Named units first, then the ones nearest the bottom of the screen.
 	entries.sort_custom(func(a: Array, b: Array) -> bool:
 		if named.has(a[0]) != named.has(b[0]):
 			return named.has(a[0])
 		return (a[2] as Rect2).end.y > (b[2] as Rect2).end.y)
 	for entry: Array in entries:
-		var hp: Label3D = entry[1]
+		var hp: HealthBar = entry[1]
 		var rect: Rect2 = entry[2]
 		var name_label := hp.get_parent().get_node("NameLabel") as Label3D
 		if named.has(entry[0]):
@@ -487,7 +484,7 @@ func declutter_labels(camera: Camera3D) -> void:
 		taken.append(rect)
 		var scale_at := _label_scale(camera, hp, focal)
 		var lift := (start - rect.position.y) / scale_at if scale_at > 0.0 else 0.0
-		hp.offset = Vector2(0.0, lift)
+		hp.lift(lift)
 		name_label.offset = Vector2(0.0, lift + NAME_LIFT)
 
 
@@ -497,11 +494,11 @@ func _label_scale(camera: Camera3D, label: Label3D, focal: float) -> float:
 	return label.pixel_size * focal / depth if depth > 0.0 else 0.0
 
 
-## The screen rectangle of a billboard label drawn `lift` label pixels above its position.
-func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float) -> Rect2:
+## The screen rectangle of a billboard label drawn `lift` label pixels above its position. `least`: its size, for one without a text.
+func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float, least := Vector2.ZERO) -> Rect2:
 	var scale_at := _label_scale(camera, label, focal)
 	var text_size := ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		label.font_size) * scale_at
+		label.font_size).max(least) * scale_at
 	var centre := camera.unproject_position(label.global_position) - Vector2(0.0, lift * scale_at)
 	return Rect2(centre - text_size * 0.5, text_size)
 
@@ -1287,14 +1284,14 @@ func _add_unit_node(unit_id: int) -> void:
 	model.rotation.y = PI * 0.5 if stack.side == Ids.SIDE_HERO else -PI * 0.5
 	body.add_child(model)
 
-	# Name over HP. The second line is offset in label pixels, not world height, which the steep camera
+	# Name over the health bar. The name is offset in label pixels, not world height, which the steep camera
 	# would squash until the two lines overlap.
 	var name_label := _label("NameLabel", stack.type.display_name, LINE_FONT_SIZE, Color.WHITE)
 	name_label.position = Vector3(0.0, height * LABEL_RISE.get(size, 1.0) + 0.35, 0.0)
 	name_label.offset = Vector2(0.0, NAME_LIFT)
 	visual.add_child(name_label)
 
-	var hp := _label("HP", UnitSheet.hp_line(stack), LINE_FONT_SIZE, HP_COLOR)
+	var hp := HealthBar.create(Palette.shared().enemy_light if stack.side == Ids.SIDE_ENEMY else Palette.shared().menu_good)
 	hp.position = name_label.position
 	visual.add_child(hp)
 
