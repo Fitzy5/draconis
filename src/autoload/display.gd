@@ -13,6 +13,9 @@ var settings := DisplaySettings.new()
 func _ready() -> void:
 	settings.load_file()
 	_apply()
+	if DisplayServer.get_name() != "headless": # tests lay the menus out in the project's 1280x720
+		get_window().size_changed.connect(_scale_menus)
+		_scale_menus()
 
 
 func set_fullscreen(on: bool) -> void:
@@ -56,6 +59,18 @@ func _apply() -> void:
 	var frame := window.get_size_with_decorations()
 	var corner := window.position - window.get_position_with_decorations()
 	window.position = room.position + ((room.size - frame) / 2).max(Vector2i.ZERO) + corner
+
+
+## Menus have a size of their own instead of growing with the window (DisplaySettings.ui_scale). The project's stretch
+## makes 1280x720 fill the window; the factor takes that back.
+func _scale_menus() -> void:
+	var window := get_window()
+	var stretch := minf(float(window.size.x) / window.content_scale_size.x, float(window.size.y) / window.content_scale_size.y)
+	if stretch <= 0.0: # minimized
+		return
+	var factor := DisplaySettings.ui_scale(window.size) / stretch
+	if not is_equal_approx(window.content_scale_factor, factor):
+		window.content_scale_factor = factor
 
 
 ## The whole screen, or what the taskbar and the frame of the window leave of it.
