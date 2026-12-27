@@ -585,8 +585,8 @@ wait          : next_at += interval / 2        (act again later, not skip)
 - Moving, shooting, an ability and a card cost 1 action each. **A melee attack on an enemy in reach is free.** So melee
   units can walk and strike, or strike and walk; a stack of shooters moves or shoots.
 - Any order. Move, attack, ability and card at most once a turn each, so nobody walks or strikes twice.
-- Defend costs an action and ends the turn. Wait needs an action left and puts the rest of the turn off: what was already
-  done still counts. A player can also end the turn early. It ends by itself when nothing is left to do.
+- Defend costs an action and ends the turn. Wait needs an action left and puts the turn off. After a move, an attack or
+  an ability it just ends the turn, so the next turn has all its actions again. A player can also end the turn early. It ends by itself when nothing is left to do.
 - **Melee reaches the 8 tiles around a unit**, corners too, also for bigger units, retaliation, sweeps and "an enemy is
   adjacent to the shooter". Walking still goes in 4 directions, and shooting range is counted as before.
 
