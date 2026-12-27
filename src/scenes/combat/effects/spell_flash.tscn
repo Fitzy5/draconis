@@ -4,5 +4,5 @@
 
 [node name="SpellFlash" type="Node3D"]
 script = ExtResource("1")
-style = 11
+style = 10
 seconds = 0.45

@@ -12,23 +12,19 @@ rank_names = PackedStringArray("Knight", "High Knight", "Arch Knight", "High Arc
 rank_xp = Array[int]([0, 1500, 7000, 18000, 45000])
 rank_bonuses = Array[Dictionary]([{}, {
 &"hp_pct": 15,
-&"dmg_pct": 10,
-&"atk": 1,
+&"atk_pct": 15,
 &"resist": 4
 }, {
 &"hp_pct": 30,
-&"dmg_pct": 25,
-&"atk": 2,
+&"atk_pct": 35,
 &"resist": 8
 }, {
 &"hp_pct": 50,
-&"dmg_pct": 45,
-&"atk": 4,
+&"atk_pct": 65,
 &"resist": 12
 }, {
 &"hp_pct": 80,
-&"dmg_pct": 70,
-&"atk": 6,
+&"atk_pct": 110,
 &"resist": 18
 }])
 power = ExtResource("2_power")

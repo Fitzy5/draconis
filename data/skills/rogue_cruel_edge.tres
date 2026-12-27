@@ -6,12 +6,12 @@
 script = ExtResource("1_skill")
 id = &"rogue_cruel_edge"
 display_name = "Cruel Edge"
-description = "Jan's attacks do 40% more damage, and 25% more on top to weakened enemies."
+description = "Jan gets +40% attack, and does 25% more damage to weakened enemies."
 hero_class = &"rogue"
 class_row = 2
 requires = Array[StringName]([&"rogue_first_knife", &"rogue_light_step"])
 own_bonuses = Dictionary[StringName, int]({
-&"dmg_pct": 40
+&"atk_pct": 40
 })
 own_perks = Dictionary[StringName, int]({
 &"vs_hexed_pct": 25

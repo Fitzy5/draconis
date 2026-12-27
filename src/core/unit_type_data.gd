@@ -17,9 +17,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 
 @export_group("Stats")
 @export var hp: int = 0 ## HP of one creature (at least 1).
-@export var atk: int = 0 ## Attack skill: each point above or below RulesConfig.stack_atk_average changes the damage.
-@export var dmg_min: int = 0 ## Lowest damage of one creature's attack (at least 1).
-@export var dmg_max: int = 0 ## Highest damage of one creature's attack (at least dmg_min).
+@export var atk: float = 0.0 ## Damage of one creature's attack (above 0). One decimal at most: raise_atk() rounds to it.
 @export var ini: int = 0 ## Initiative: interval on the timeline = timeline_scale / INI (at least 1).
 @export var mov: int = 0 ## Tiles per turn.
 @export var stealth: int = 0 ## 0 to 100: how well it hides outside battle (Army.get_stealth, 4j.1).
@@ -66,6 +64,12 @@ func add_physical_resistance(points: int) -> void:
 	resistances = resistances.duplicate()
 	for damage_type_id in Ids.PHYSICAL_TYPES:
 		resistances[damage_type_id] = get_resistance(damage_type_id) + points
+
+
+## Raises the attack of one creature by a percentage, to one decimal: what the player reads is what counts. Only for a
+## copy: a definition is read-only.
+func raise_atk(percent: float) -> void:
+	atk = snappedf(atk * (1.0 + percent / 100.0), 0.1)
 
 
 ## Every special trait of this unit: `special`, then `passives`.
@@ -123,15 +127,13 @@ func validate() -> PackedStringArray:
 		problems.append("kind '%s' is not one of %s" % [kind, Ids.UNIT_KINDS])
 	if hp < 1:
 		problems.append("hp must be at least 1 (got %d)" % hp)
-	for field in ["atk", "mov", "mag", "gold_cost", "weekly_growth"]:
+	for field in ["mov", "mag", "gold_cost", "weekly_growth"]:
 		if int(get(field)) < 0:
 			problems.append("%s must not be negative (got %s)" % [field, get(field)])
 	if stealth < 0 or stealth > 100:
 		problems.append("stealth must be 0 to 100 (got %d)" % stealth)
-	if dmg_min < 1:
-		problems.append("dmg_min must be at least 1 (got %d)" % dmg_min)
-	if dmg_max < dmg_min:
-		problems.append("dmg_max (%d) is below dmg_min (%d)" % [dmg_max, dmg_min])
+	if atk <= 0.0:
+		problems.append("atk must be above 0 (got %s)" % atk)
 	if ini < 1:
 		problems.append("ini must be at least 1 (got %d)" % ini)
 	if attack_range < 1:

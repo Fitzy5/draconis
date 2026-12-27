@@ -14,7 +14,7 @@ extends RefCounted
 ## - act_now: the target's next turn is now. It cannot aim at the unit whose turn it is.
 ## - delay: the target waits one full interval longer. It cannot aim at a unit that was delayed and has not taken a
 ##   turn since [PLACEHOLDER].
-## - damage: round((X + per_sp * power) * what the resistance lets through), at least min_damage unless immune, off the total HP. No roll, crit,
+## - damage: round((X + per_sp * power) * what the resistance lets through), at least min_damage unless immune, off the total HP. No
 ##   ATK, resistance or % damage. With chain_count it then hits that many other enemies, nearest to the first one
 ##   first (ties: lower unit id), for chain_percent of the damage.
 ## - heal: X + per_sp * power HP, more for the player with passives (heal_amount); brings back creatures lost in this battle (StackState.heal).

@@ -2,7 +2,7 @@ extends GutTest
 # The abilities of the player's heroes: they cost mana from the pool the commander's cards use, as often as there is mana,
 # and the third rank of a class brings an attack shape.
 #
-# Battles use the real champions and cards (the Mage has MAG 4, the Rogue MAG 1) without crits.
+# Battles use the real champions and cards (the Mage has MAG 4, the Rogue MAG 1).
 # Unit ids: 1 = the commander, then the placements, then the enemies.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
@@ -11,13 +11,12 @@ const ENEMY := Ids.SIDE_ENEMY
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules.
 
 
 func before_all():
 	_content = Content.load_default()
 	_rules = AllChampions.with_places(_content.rules)
-	_rules.crit_chance = 0.0
 	_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 
 
@@ -40,7 +39,7 @@ func _made(id: StringName, side: StringName, fields: Dictionary = {}) -> StackSt
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])

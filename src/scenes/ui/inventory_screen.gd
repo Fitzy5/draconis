@@ -107,9 +107,11 @@ func describe_change(item: GearData) -> String:
 	var parts: PackedStringArray = []
 	for stat in Ids.GEAR_STATS:
 		var own := _own_value(stat)
-		var delta := GearState.total(worn + ([item] as Array[GearData]), stat, own) - GearState.total(worn, stat, own)
-		if delta != 0:
-			parts.append("%s%+d" % [Glyph.STATS[stat], delta])
+		var more := worn + ([item] as Array[GearData])
+		var delta := snappedf(GearState.atk_bonus(more, own) - GearState.atk_bonus(worn, own), 0.1) if stat == Ids.STAT_ATK \
+			else float(GearState.total(more, stat, int(own)) - GearState.total(worn, stat, int(own)))
+		if delta != 0.0:
+			parts.append("%s%s%s" % [Glyph.STATS[stat], "+" if delta > 0.0 else "", UnitSheet.number(delta)])
 	return " ".join(parts)
 
 
@@ -129,7 +131,7 @@ func _stack() -> StackState:
 
 
 ## A stat of the unit shown now (HP is the maximum, or that of one creature).
-func _value(stat: StringName) -> int:
+func _value(stat: StringName) -> float:
 	if selected != COMMANDER:
 		return _type_value(BaseStats.make_unit(game.army.find_unit(selected), game.commander, content.rules).type, stat)
 	match stat:
@@ -141,25 +143,25 @@ func _value(stat: StringName) -> int:
 
 
 ## What the percentages of equipment are taken of.
-func _own_value(stat: StringName) -> int:
+func _own_value(stat: StringName) -> float:
 	if Ids.GEAR_POINT_STATS.has(stat):
 		return 0
 	if _stack() != null:
-		return int(_stack().type.get(stat))
+		return float(_stack().type.get(stat))
 	if _hero() != null:
-		return int(game.commander.hero_ranks.raise(_hero().type).get(stat))
+		return float(game.commander.hero_ranks.raise(_hero().type).get(stat))
 	match stat:
 		Ids.STAT_HP:
 			return game.commander.get_own_max_hp(content.rules)
 		Ids.STAT_MAG:
 			return game.commander.get_own_spell_power()
-	return int(game.commander.skills.raise_commander(game.commander.type).get(stat))
+	return float(game.commander.skills.raise_commander(game.commander.type).get(stat))
 
 
 ## A stat of a stat block. RES is the resistance to physical damage, the lowest of the three types.
-func _type_value(type: UnitTypeData, stat: StringName) -> int:
+func _type_value(type: UnitTypeData, stat: StringName) -> float:
 	if stat != Ids.STAT_RESIST:
-		return int(type.get(stat))
+		return float(type.get(stat))
 	return Ids.PHYSICAL_TYPES.map(func(physical: StringName) -> int: return type.get_resistance(physical)).min()
 
 
@@ -204,8 +206,8 @@ func _refresh_equipment() -> void:
 	var stats: PackedStringArray = []
 	for stat in Ids.GEAR_STATS:
 		if stat != Ids.STAT_MAG or stack == null:
-			stats.append("%s%s%d" % [Glyph.STATS[stat], "%d/" % hero.get_total_hp() if stat == Ids.STAT_HP and hero != null else "",
-				_value(stat)])
+			stats.append("%s%s%s" % [Glyph.STATS[stat], "%d/" % hero.get_total_hp() if stat == Ids.STAT_HP and hero != null else "",
+				UnitSheet.number(_value(stat))])
 	stats_line.show_text(" ".join(stats))
 	var worn := game.get_worn(_wearer())
 	var places := game.get_gear_places(_wearer(), content.rules)

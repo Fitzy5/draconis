@@ -538,7 +538,6 @@ New stat block per unit type (`data/units/*.tres`, replacing `data/heroes` and `
 |---|---|
 | HP | Hit points of **one** creature |
 | ATK / DEF | Attack and defense skill (compared against each other) |
-| DMG_MIN / DMG_MAX | Damage of one creature's attack |
 | INI | Initiative: how often it acts on the timeline |
 | MOV | Tiles per move (one action, 4b.4.3) |
 | RNG | 1 = melee. Above 1 = ranged, full damage up to RNG tiles |
@@ -554,17 +553,15 @@ Healing restores `top_hp` first, then brings back creatures lost **in this battl
 
 #### 4b.4.2 Stack damage (replaces the M1-T4 formula for stacks)
 
-The old formula subtracts DEF from ATK, which breaks when a stack is 1 or 50 creatures. Stacks use a ratio instead:
+Simplified by camilo on 2026-12-27. No dice, no critical hits:
 
 ```
-roll   = random in [DMG_MIN, DMG_MAX]              (one roll per attack, through Rng)
-base   = count * roll
-mod    = clamp(1 + 0.05 * (ATK - target DEF), 0.3, 3.0)
-damage = max(1, round(base * mod * resist * ranged_mult * pct_mods * crit))
+total  = count * ATK                                5 soldiers with ATK 5: 25
+damage = max(1, round(total * pct_mods * ranged_mult * (1 - resistance)))      50% slash resistance: 12.5, so 13
 ```
-- `ranged_mult`: 1.0 within RNG tiles, 0.5 beyond it (a ranged stack can shoot anywhere), 0.5 if an enemy is adjacent to the shooter.
-- `pct_mods`: product of active "+/- % damage" effects (cards like Battle Hymn).
-- `crit`: 1.5 on a 5% roll (kept). **No miss rolls** for stacks [PROPOSAL]: the damage range already gives variety.
+- ATK is the damage of one creature. Levels, ranks and equipment raise it; it keeps one decimal.
+- `pct_mods`: product of active "+/- % damage" effects. Buffs and debuffs change this total, not ATK.
+- `ranged_mult`: 0.5 for a shot with an enemy adjacent to the shooter, else 1.0. No attack reaches beyond its range.
 - **Retaliation**: a stack hit by a melee attack strikes back once (after taking the damage, with the creatures it
   has left), and then not again until its own next turn. `no_retaliation` attackers are never struck back.
 - Ranged: each shot spends 1 of SHOTS; with 0 shots left the stack can only fight in melee. Shots refill after battle.

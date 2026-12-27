@@ -9,9 +9,7 @@ id = &"cave_bear"
 display_name = "Cave Bear"
 kind = &"creature"
 hp = 45
-atk = 10
-dmg_min = 8
-dmg_max = 12
+atk = 13.0
 ini = 7
 mov = 4
 stealth = 20
@@ -28,6 +26,7 @@ resistances = Dictionary[StringName, int]({
 &"cold": 50
 })
 tier = 3
+power_factor = 0.978
 gold_cost = 250
 weekly_growth = 3
 portrait = "res://art/portraits/cave_bear.png"

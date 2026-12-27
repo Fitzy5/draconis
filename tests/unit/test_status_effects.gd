@@ -23,8 +23,6 @@ func _stack(unit_id: int, id: StringName, side: StringName, count: int, stats: D
 	var type := UnitTypeData.new()
 	type.id = id
 	type.hp = 40
-	type.dmg_min = 3
-	type.dmg_max = 3
 	for stat: String in stats:
 		type.set(stat, stats[stat])
 	return StackState.from_type(unit_id, type, side, count)
@@ -128,17 +126,15 @@ func test_buff_applied_between_turns_still_covers_two_owner_turns():
 
 
 func test_atk_buff_raises_damage_only_while_active():
-	# Knight on goblins, damage 3 (Damage.expected_stack_damage, no randomness), 5% per point of ATK over 5:
-	#   buffed:   3 * (1 + 0.05 * (17 - 5)) = 4.8
-	#   unbuffed: 3 * (1 + 0.05 * (12 - 5)) = 4.05
+	# One knight on goblins: its attack, 17 while buffed and 12 after.
 	var knight := _knight()
 	var goblin := _goblin()
 	_apply_atk_buff(knight)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.8, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 17.0, 0.0001)
 	knight.statuses.on_owner_turn_start(knight)
 	knight.statuses.on_owner_turn_start(knight)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.05, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 12.0, 0.0001)
 
 
 func test_one_turn_effect_covers_only_the_next_turn():
@@ -221,18 +217,18 @@ func test_different_kinds_stack():
 
 func test_resistance_debuff_on_an_enemy_lowers_damage_taken_stat_and_expires():
 	# -20 resistance on the goblin for 2 of its turns.
-	# Knight on goblins: 4.05 * 1.2 = 4.86 while debuffed, 3 * (1 + 0.05 * (12 - 5)) = 4.05 after.
+	# Knight on goblins: 12 * 1.2 = 14.4 while debuffed, 12 after.
 	var knight := _knight()
 	var goblin := _goblin()
 	assert_true(goblin.statuses.apply(goblin, DEF_DOWN, Ids.STAT_RESIST, -20, 1.0, 2))
 	assert_eq(goblin.get_stat(Ids.STAT_RESIST), -20)
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.86, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 14.4, 0.0001)
 	goblin.statuses.on_owner_turn_start(goblin)
 	goblin.statuses.on_owner_turn_start(goblin)
 	assert_eq(goblin.get_stat(Ids.STAT_RESIST), -20, "still on during the goblin's 2nd turn")
 	goblin.statuses.on_owner_turn_start(goblin)
 	assert_eq(goblin.get_stat(Ids.STAT_RESIST), 0, "gone at its 3rd turn")
-	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 4.05, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(knight, goblin, false, 1.0, _rules), 12.0, 0.0001)
 
 
 func test_debuff_never_takes_a_stat_below_zero():
@@ -265,7 +261,7 @@ func test_defend_raises_physical_resistance():
 
 func test_defend_lasts_through_enemy_turns_and_expires_at_the_units_next_turn():
 	# The knight defends on its turn. The goblin's turns in between do not touch it (each unit counts its
-	# own turns). 10 goblins with damage 3 on the knight: 30 * (1 + 0.05 * (8 - 5)) = 34.5, of which
+	# own turns). 10 goblins with attack 8 on the knight: 80, of which
 	# 85% gets through while it defends.
 	var knight := _knight()
 	var goblin := _goblin()
@@ -273,14 +269,14 @@ func test_defend_lasts_through_enemy_turns_and_expires_at_the_units_next_turn():
 	knight.statuses.apply_defend(knight, _rules) # ...and it defends
 	goblin.statuses.on_owner_turn_start(goblin) # goblin's turn
 	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15, "still defending during the goblin's turn")
-	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 29.325, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 68.0, 0.0001)
 	goblin.statuses.on_owner_turn_start(goblin) # goblin acts again (before the knight)
 	assert_eq(knight.get_stat(Ids.STAT_RESIST), 15, "still defending")
 	var removed := knight.statuses.on_owner_turn_start(knight) # the knight's next turn
 	assert_eq(removed, [StatusEffects.DEFEND] as Array[StringName])
 	assert_eq(knight.get_stat(Ids.STAT_RESIST), 0, "Defend expired at the knight's next turn")
 	assert_false(knight.statuses.has_effect(StatusEffects.DEFEND))
-	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 34.5, 0.0001)
+	assert_almost_eq(Damage.expected_stack_damage(goblin, knight, false, 1.0, _rules), 80.0, 0.0001)
 
 
 func test_defend_twice_does_not_stack():

@@ -6,7 +6,7 @@
 script = ExtResource("1_trait")
 id = &"master_at_arms"
 display_name = "Master at Arms"
-description = "+{amount}% damage with every attack."
+description = "+{amount}% attack."
 rarity = &"legendary"
-effect = &"damage_pct"
+effect = &"atk_pct"
 amounts = Array[int]([50])

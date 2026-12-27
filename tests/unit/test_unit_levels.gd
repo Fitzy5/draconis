@@ -8,7 +8,6 @@ var _rules: RulesConfig
 func before_all() -> void:
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 	_rules.unit_battles_per_level = 4.0 # of its own, so that balancing the pace does not touch these tests
 
 
@@ -92,7 +91,8 @@ func test_traits_change_the_battle_copy_and_a_free_mage_tower_brings_its_element
 	assert_eq([unit.type.hp, unit.type.ini], [roundi(plain.type.hp * 1.1), plain.type.ini + 1])
 	assert_eq([unit.get_resistance(Ids.DAMAGE_FIRE), plain.get_resistance(Ids.DAMAGE_FIRE)], [10, 0])
 	assert_eq([unit.get_element(_rules), unit.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.DAMAGE_FIRE, 25])
-	assert_almost_eq(unit.get_damage_multiplier(), 1.1, 0.0001)
+	assert_almost_eq(unit.get_attack(), snappedf(plain.get_attack() * 1.1, 0.1), 0.0001, "a level-up raises the attack itself")
+	assert_eq(unit.get_damage_multiplier(), 1.0, "and not the total")
 	assert_gt(PowerRating.stack_power(unit, _rules), PowerRating.stack_power(plain, _rules) * 1.1)
 
 	assert_eq(game.overworld.get_taught_elements(_rules), [] as Array[StringName])
@@ -119,9 +119,7 @@ func test_an_immune_unit_takes_nothing_and_the_rest_of_the_hit_still_counts() ->
 	assert_eq(Damage.expected_stack_damage(bow, target, false, 1.0, _rules), 0.0)
 	_master(bow, &"concentrated")
 	assert_eq(Damage.expected_stack_damage(bow, target, false, 1.0, _rules), 0.0, "concentrated cannot break an immunity")
-	var rng := Rng.new()
-	rng.set_seed(1)
-	assert_eq(Damage.roll_stack_attack(bow, target, false, 1.0, rng, _rules).amount, 0)
+	assert_eq(Damage.resolve_stack_attack(bow, target, 1, false, 1.0, 1.0, _rules).attack.amount, 0)
 	target.type.resistances[Ids.DAMAGE_PIERCING] = 120
 	assert_almost_eq(Damage.type_multiplier(_stack(&"dragon", 1, 0.0), target, _rules), 1.25, 0.0001, "slash and fire get through")
 

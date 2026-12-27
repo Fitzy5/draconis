@@ -4,5 +4,5 @@
 
 [node name="SpellDebuff" type="Node3D"]
 script = ExtResource("1")
-style = 9
+style = 8
 seconds = 0.7

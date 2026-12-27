@@ -5,7 +5,7 @@ extends GutTest
 #   - commander cards are refused on any turn but the commander's own;
 #   - each effect type has exact numbers; damage and healing scale with SP; an area hits every stack touching it.
 #
-# Exact numbers use made-up types (_type): HP 10, damage 3, ATK = DEF, INI 10, no crits. Unit ids: 1 = the
+# Exact numbers use made-up types (_type): HP 10, attack 3, INI 10. Unit ids: 1 = the
 # commander, then the placements, then the enemies. The tests of what cards do play several in a row, so _rules lets the
 # commander draw 5 and play 9 a turn; the tests of the turn rule use _real_rules, with mana numbers of their own
 # with a hand of 2, so that a deck of 8 lasts four turns.
@@ -18,14 +18,13 @@ const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits, with a hand of 5, 9 cards and 12 actions a turn.
-var _real_rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules, with a hand of 5, 9 cards and 12 actions a turn.
+var _real_rules: RulesConfig ## The real rules.
 
 
 func before_all():
 	_content = Content.load_default()
 	_real_rules = _content.rules.duplicate()
-	_real_rules.crit_chance = 0.0
 	_real_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 	_real_rules.commander_start_hand_size = 2
 	_real_rules.mana_per_battle = 5
@@ -48,7 +47,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -432,17 +431,17 @@ func test_modify_stat_lasts_the_units_own_turns():
 			"target_id": 2, "target_tile": Vector2i(-1, -1)},
 		{"type": &"status_added", "unit_id": 2, "kind": &"atk_up", "stat": &"atk", "add": 4, "mult": 1.0, "turns": 2},
 	] as Array[Dictionary])
-	assert_eq([battle.stacks[2].get_stat(Ids.STAT_ATK), battle.stacks[3].get_stat(Ids.STAT_ATK)], [9, 5])
+	assert_eq([battle.stacks[2].get_stat(Ids.STAT_ATK), battle.stacks[3].get_stat(Ids.STAT_ATK)], [7, 3])
 	_play(battle, 2)
 	for id in [4, 5, 6]:
 		battle.stacks[id].statuses.remove(battle.stacks[id], StatusEffects.DEFEND) # from the wait for this turn
 		assert_eq(battle.stacks[id].get_stat(Ids.STAT_RESIST), -4)
 	for turn in 2:
 		_run_to(battle, 2)
-		assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 9, "own turn %d" % (turn + 1))
+		assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 7, "own turn %d" % (turn + 1))
 		_next(battle)
 	_run_to(battle, 2)
-	assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 5, "gone on the third")
+	assert_eq(battle.stacks[2].get_stat(Ids.STAT_ATK), 3, "gone on the third")
 
 
 func test_a_trait_without_turns_lasts_the_battle_and_the_stronger_one_counts():

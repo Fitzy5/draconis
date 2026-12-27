@@ -59,11 +59,9 @@ const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
 const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
-const CRIT_COLOR := Color(1.0, 0.82, 0.15) ## The number of a critical hit.
 const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## Retaliation: the word and the number.
 const FLOAT_FONT_SIZE := 96
-const CRIT_FONT_SIZE := 190
-const CRIT_EFFECT_SCALE := 1.5
+const SPELL_EFFECT_SCALE := 1.5
 const CREATURES_FONT_SIZE := 96
 const CREATURES_LIFT := 0.9 ## The count of creatures brought back floats this far above the HP number.
 const LOST_FONT_SIZE := 176
@@ -613,7 +611,7 @@ func _ground_speed(unit_id: int) -> float:
 
 ## The attack clip and a lean towards the target (M18-T6). The tween ends when the blow lands, and what it looks like
 ## appears there; the rest of the swing and the way back hold nothing up.
-func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) -> Tween:
+func play_strike(unit_id: int, target_id: int, seconds: float) -> Tween:
 	if not unit_nodes.has(unit_id) or not unit_nodes.has(target_id):
 		return null
 	var attack := UnitVisual.of(state.stacks[unit_id].type)
@@ -633,7 +631,7 @@ func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) ->
 	tween.tween_property(body, "position", rest + direction * lunge, contact) \
 		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.finished.connect(func() -> void:
-		_land(attack, unit_id, target_id, crit)
+		_land(attack, unit_id, target_id)
 		var back := body.create_tween()
 		back.tween_property(body, "position", rest, timing.recover)
 		_poses[unit_id] = back
@@ -642,20 +640,17 @@ func play_strike(unit_id: int, target_id: int, seconds: float, crit := false) ->
 
 
 ## What a melee blow looks like where it lands.
-func _land(attack: UnitVisual, unit_id: int, target_id: int, crit: bool) -> void:
+func _land(attack: UnitVisual, unit_id: int, target_id: int) -> void:
 	var at := _chest(target_id)
-	var size := CRIT_EFFECT_SCALE if crit else 1.0
 	for i in attack.strikes():
-		_spawn_effect(attack.melee_effect(), at, size, DOUBLE_STRIKE_GAP * i, i % 2 == 1, true)
+		_spawn_effect(attack.melee_effect(), at, 1.0, DOUBLE_STRIKE_GAP * i, i % 2 == 1, true)
 	if attack.type.has_trait(Ids.TRAIT_MULTI_STRIKE):
 		_spawn_effect(UnitVisual.SWEEP_EFFECT, unit_nodes[unit_id].position + Vector3(0.0, 0.3, 0.0), 1.0, 0.0,
 			false, true)
-	if crit:
-		_spawn_effect(UnitVisual.CRIT_EFFECT, at, 1.0, 0.0, false, true)
 
 
 ## Draws, lets go and flies (M18-T6): an arrow on its curve, a fire ball or a bolt. The tween ends when it lands.
-func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween:
+func play_shot(from_id: int, to_id: int, seconds: float) -> Tween:
 	if not unit_nodes.has(from_id) or not unit_nodes.has(to_id):
 		return null
 	var attack := UnitVisual.of(state.stacks[from_id].type)
@@ -684,10 +679,8 @@ func play_shot(from_id: int, to_id: int, seconds: float, crit := false) -> Tween
 	tween.tween_method(node.place, 0.0, 1.0, node.flight_seconds(seconds * 0.5, timing.flight_max))
 	tween.finished.connect(func() -> void:
 		if look != null:
-			_spawn_effect(look.burst, node.to, CRIT_EFFECT_SCALE if crit else 1.0)
+			_spawn_effect(look.burst, node.to, 1.0)
 			_play_sound(look.land_sound)
-		if crit:
-			_spawn_effect(UnitVisual.CRIT_EFFECT, node.to, 1.0, 0.0, false, true)
 		_projectiles.erase(node)
 		node.queue_free()
 		_turn(from_id, home_yaw(from_id), timing.recover))
@@ -839,7 +832,7 @@ func _deliver(caster_id: int, look: SpellLook, targets: Array[int], target_id: i
 	_play_sound(look.get_launch_sound(shot))
 	match look.delivery:
 		SpellLook.DELIVERY_CASTER:
-			_spawn_spell_effect(look.effect, from, look.color, CRIT_EFFECT_SCALE)
+			_spawn_spell_effect(look.effect, from, look.color, SPELL_EFFECT_SCALE)
 			_play_sound(land_sound)
 		SpellLook.DELIVERY_TARGET:
 			for id in hit:

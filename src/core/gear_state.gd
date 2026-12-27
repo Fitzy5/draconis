@@ -27,25 +27,48 @@ func is_worn(item: GearData) -> bool:
 
 ## What banners add to one stat (Ids.GEAR_ARMY_STATS) of a unit of the army whose own value is `own`.
 func get_army_bonus(stat: StringName, own: int) -> int:
+	return _add_up(_banners(), stat, own)
+
+
+## The attack is not rounded to whole points like the other stats, so the banners give their percentage.
+func get_army_atk_percent() -> int:
+	return _percent(_banners(), Ids.STAT_ATK)
+
+
+func _banners() -> Array[GearData]:
 	var banners: Array[GearData] = []
 	for items: Array in worn.values():
 		banners.append_array(items.filter(func(item: GearData) -> bool: return item.is_for_army))
-	return _add_up(banners, stat, own)
+	return banners
 
 
 ## What the items add to one stat of their wearer, whose own value is `own`. Banners add nothing to the one who carries them.
 static func total(items: Array[GearData], stat: StringName, own: int) -> int:
-	return _add_up(items.filter(func(item: GearData) -> bool: return not item.is_for_army), stat, own)
+	return _add_up(_own_items(items), stat, own)
+
+
+## The same for the attack of one creature, which is not rounded to whole points.
+static func atk_bonus(items: Array[GearData], own: float) -> float:
+	return own * _percent(_own_items(items), Ids.STAT_ATK) / 100.0
+
+
+static func _own_items(items: Array[GearData]) -> Array[GearData]:
+	return items.filter(func(item: GearData) -> bool: return not item.is_for_army)
 
 
 ## The percentages are added up first, then rounded; they are worth at least 1.
 static func _add_up(items: Array[GearData], stat: StringName, own: int) -> int:
-	var sum := 0
-	for item in items:
-		sum += item.get_bonus(stat)
+	var sum := _percent(items, stat)
 	if sum == 0 or Ids.GEAR_POINT_STATS.has(stat):
 		return sum
 	return maxi(1, roundi(own * sum / 100.0)) if own > 0 else 0
+
+
+static func _percent(items: Array[GearData], stat: StringName) -> int:
+	var sum := 0
+	for item in items:
+		sum += item.get_bonus(stat)
+	return sum
 
 
 ## `current` with what the items add. The percentages are of `own`, the wearer without anything else that raises it.
@@ -57,6 +80,8 @@ static func raise(current: UnitTypeData, own: UnitTypeData, original: UnitTypeDa
 	for stat in Ids.GEAR_STATS:
 		if stat == Ids.STAT_RESIST:
 			raised.add_physical_resistance(total(items, stat, 0))
+		elif stat == Ids.STAT_ATK:
+			raised.atk = snappedf(raised.atk + atk_bonus(items, own.atk), 0.1)
 		else: # the other stat ids are also the names of the UnitTypeData fields
 			raised.set(stat, int(raised.get(stat)) + total(items, stat, int(own.get(stat))))
 	for item in items:

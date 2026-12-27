@@ -4,6 +4,17 @@ Measured on 2026-12-25 on the filled map `overworld_03` with 15 stamina a day, c
 places. Every number here is in `data/`. The first balance (M19-T1, the small map) is further down, for its strength
 rating and its reasons; its armies and prices are out of date where this part says otherwise.
 
+## Damage without dice (2026-12-27)
+
+A stack now does count x attack x buffs x what the resistance lets through: no damage range, no attack multiplier, no critical
+hits. Every unit kept the damage it did on average, in one number (Swordsman 3, Dragon 66), and `power_factor` was worked out again
+so that its strength stays the same. The Knight with the standard settings won 29 of 40 games (73%, seeds 1 to 40); it was 68% of 80
+before, the same within the error of these samples. No enemy army changed. The other four classes were not measured again.
+
+"+X% attack" used to be worth only about a quarter of X, and now counts in full, so the largest numbers went down: War Fury 100 to
+40, Cripple 75 to 40, Draconic War Song 80 to 35, Draconic Terror 50 to 35, Poisoned Blade 50 to 40, the enemy's Weaken 40 to 20,
+Battle Oath 25 to 15, and the skills for the troops 20 to 15 and 15 to 10. Equipment kept its percentages and is worth more.
+
 ## The five classes of Jan (2026-12-27)
 
 A new game asks for Jan's class (`docs/architecture.md`, section 9). `tools/simulate_run.gd --class=<unit type id>` plays one, otherwise

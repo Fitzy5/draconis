@@ -1,7 +1,7 @@
 extends GutTest
 # M10-T5: unit abilities in the v2 battle (ability_data.gd, battle_cards.gd, battle_state.gd, data/abilities).
 # Acceptance: uses per battle run out; the amount scales with the count and respects the cap (the matching
-# card's value with SP 5). Exact numbers use the real roster with crits off. Unit ids: 1 = the commander, then
+# card's value with SP 5). Exact numbers use the real roster. Unit ids: 1 = the commander, then
 # the placements, then the enemies.
 
 const HERO := Ids.SIDE_HERO
@@ -26,13 +26,12 @@ const CHAMPION_ABILITIES := {
 }
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules.
 
 
 func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 
 
 # --- Helpers --------------------------------------------------------------------------------

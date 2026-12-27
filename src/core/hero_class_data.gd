@@ -8,8 +8,8 @@ extends Resource
 const RANKS := 5
 const POWER_RANK := 3 ## The rank that brings `power`. The last rank brings `ultimate`.
 const BONUS_HP_PCT := &"hp_pct" ## Percent more HP.
-const BONUS_DMG_PCT := &"dmg_pct" ## Percent more damage.
-const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also names of UnitTypeData fields.
+const BONUS_ATK_PCT := &"atk_pct" ## Percent more attack.
+const FLAT_BONUSES: Array[StringName] = [&"ini", &"mov", &"mag"] ## Also names of UnitTypeData fields.
 
 @export var id: StringName ## Unique across data/classes, e.g. &"wizard".
 ## How the player's commander plays in this class, for the choice at the start of a game (ClassPanel).
@@ -25,7 +25,7 @@ const FLAT_BONUSES: Array[StringName] = [&"atk", &"ini", &"mov", &"mag"] ## Also
 
 ## True for what `rank_bonuses` may hold.
 static func is_bonus(bonus: StringName) -> bool:
-	return bonus == BONUS_HP_PCT or bonus == BONUS_DMG_PCT or bonus == Ids.STAT_RESIST or FLAT_BONUSES.has(bonus)
+	return bonus == BONUS_HP_PCT or bonus == BONUS_ATK_PCT or bonus == Ids.STAT_RESIST or FLAT_BONUSES.has(bonus)
 
 
 ## The rank (1 to RANKS) a hero of this class has with this much XP.
@@ -72,8 +72,7 @@ static func raise(type: UnitTypeData, ranks: Array[int]) -> UnitTypeData:
 	if totals.has(Ids.STAT_RESIST):
 		raised.add_physical_resistance(totals[Ids.STAT_RESIST])
 	raised.hp = roundi(type.hp * (1.0 + totals.get(BONUS_HP_PCT, 0) / 100.0))
-	for field: String in ["dmg_min", "dmg_max"]:
-		raised.set(field, roundi(int(type.get(field)) * (1.0 + totals.get(BONUS_DMG_PCT, 0) / 100.0)))
+	raised.raise_atk(totals.get(BONUS_ATK_PCT, 0))
 	return raised
 
 

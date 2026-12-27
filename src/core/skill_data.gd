@@ -73,7 +73,7 @@ const NEEDS_ELEMENT := &"element" ## A unit whose attack carries an element.
 const NEEDS: Array[StringName] = [NEEDS_MASS, NEEDS_CONCENTRATED, NEEDS_BLUNT, NEEDS_ELEMENT]
 
 const GROUP_BUFF := &"buff" ## Cards that change a stat of the player's own troops.
-const GROUP_BUFF_ATK := &"buff_atk" ## Those of them that change ATK.
+const GROUP_BUFF_ATK := &"buff_atk" ## Those of them that change damage.
 const GROUP_BUFF_DEF := &"buff_def" ## Those of them that change resistance.
 const GROUP_INITIATIVE := &"initiative" ## Those of them that raise initiative.
 const GROUP_HEAL := &"heal"
@@ -84,7 +84,7 @@ const CARD_GROUPS: Array[StringName] = [
 	GROUP_BUFF, GROUP_BUFF_ATK, GROUP_BUFF_DEF, GROUP_INITIATIVE, GROUP_HEAL, GROUP_WHOLE_ARMY, GROUP_DAMAGE, GROUP_HEX,
 ]
 
-## What `own_bonuses` may hold besides HeroClassData's bonuses (hp_pct, dmg_pct, atk, ini, mov, mag) and Ids.STAT_RESIST.
+## What `own_bonuses` may hold besides HeroClassData's bonuses (hp_pct, atk_pct, ini, mov, mag) and Ids.STAT_RESIST.
 const OWN_RANGE := &"attack_range"
 const OWN_SHOTS := &"shots"
 const OWN_MANA := &"mana" ## Mana more in every battle.
@@ -108,7 +108,7 @@ const CLASS_ROWS := 4 ## Rows of a class tree; RulesConfig.skill_row_levels says
 @export var teaches: AbilityData = null ## Ability the commander can use in battle from then on, for mana.
 @export var card_id: StringName = &"" ## Card it gives.
 @export var card_copies: int = 0
-@export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
+@export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_MODIFIERS -> % more for every stack and champion.
 @export var troop_flat: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> points more for the same units.
 @export var card_group: StringName = &"" ## One of CARD_GROUPS, or empty.
 @export var card_amount_pct: int = 0 ## The group's amount (and its part per Ability Power) is this % higher.
@@ -123,7 +123,7 @@ func changes_card(card: CardData) -> bool:
 		GROUP_BUFF:
 			return is_buff
 		GROUP_BUFF_ATK:
-			return is_buff and card.stat == Ids.STAT_ATK
+			return is_buff and card.effect == Ids.EFFECT_DAMAGE_PCT
 		GROUP_BUFF_DEF:
 			return is_buff and card.stat == Ids.STAT_RESIST
 		GROUP_INITIATIVE:
@@ -205,8 +205,8 @@ func validate() -> PackedStringArray:
 		problems.append("card_id and card_copies go together (got '%s', %d)" % [card_id, card_copies])
 	for bonuses: Dictionary[StringName, int] in [troop_pct, troop_flat]:
 		for stat: StringName in bonuses:
-			if not Ids.STACK_STATS.has(stat):
-				problems.append("troop bonus: '%s' is not one of %s" % [stat, Ids.STACK_STATS])
+			if not Ids.STACK_MODIFIERS.has(stat):
+				problems.append("troop bonus: '%s' is not one of %s" % [stat, Ids.STACK_MODIFIERS])
 			if bonuses[stat] < 1:
 				problems.append("troop bonus: %s must be above 0 (got %d)" % [stat, bonuses[stat]])
 	var changes := [card_amount_pct, card_cost_cut]

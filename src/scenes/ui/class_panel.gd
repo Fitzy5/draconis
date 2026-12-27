@@ -71,8 +71,8 @@ func _make_card(type: UnitTypeData, rules: RulesConfig) -> Button:
 
 
 static func _describe_stats(type: UnitTypeData, rules: RulesConfig) -> PackedStringArray:
-	return ["%s%d  %s%d  %s%d" % [Glyph.HP, type.hp, Glyph.ATK, type.atk, Glyph.POWER, rules.commander_start_spell_power + type.mag],
-		"%s%d-%d  %s%d  %s%d  %s%d" % [Glyph.DAMAGE_TYPES[type.damage_type], type.dmg_min, type.dmg_max, Glyph.RANGE, type.attack_range,
+	return ["%s%d  %s%s  %s%d" % [Glyph.HP, type.hp, Glyph.ATK, UnitSheet.number(type.atk), Glyph.POWER, rules.commander_start_spell_power + type.mag],
+		"%s %s  %s%d  %s%d  %s%d" % [Glyph.DAMAGE_TYPES[type.damage_type], type.damage_type, Glyph.RANGE, type.attack_range,
 			Glyph.INI, type.ini, Glyph.SPEED, type.mov]]
 
 

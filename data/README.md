@@ -49,8 +49,7 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `display_name` | String | shown in the UI | not empty |
 | `kind` | StringName | `creature`, `champion`, `commander` or `enemy_commander` (`Ids.UNIT_KINDS`) | listed |
 | `hp` | int | HP of one creature | at least 1 |
-| `atk` | int | attack skill: each point above or below `stack_atk_average` (5) is 5% damage | 0 or more |
-| `dmg_min` / `dmg_max` | int | damage of one creature's attack | `1 <= dmg_min <= dmg_max` |
+| `atk` | float | attack: the damage of one creature. A stack does count x attack, then buffs, then the resistance of its target | above 0, one decimal at most |
 | `ini` | int | initiative | at least 1 |
 | `mov` | int | Speed: tiles per move; the commander's also sets the stamina per day on the map | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
@@ -88,9 +87,7 @@ id = &"knight"
 display_name = "Knight"
 kind = &"champion"
 hp = 110
-atk = 12
-dmg_min = 10
-dmg_max = 14
+atk = 16.0
 ini = 8
 mov = 4
 mag = 1
@@ -161,7 +158,7 @@ file. That file holds its stats and spells **without** the classes: `Content` ad
 |---|---|
 | `rank_names` | five names, lowest first |
 | `rank_xp` | XP of the hero at which each rank begins, from 0 |
-| `rank_bonuses` | what each rank gives **in total**: `hp_pct`, `dmg_pct` (percent) and `atk`, `resist` (physical resistance), `ini`, `mov`, `mag` (points); the first is empty |
+| `rank_bonuses` | what each rank gives **in total**: `hp_pct`, `atk_pct` (percent) and `resist` (physical resistance), `ini`, `mov`, `mag` (points); the first is empty |
 | `power`, `ultimate` | abilities learned at rank 3 and rank 5, with `is_class_power = true` |
 
 A class power is used by both sides, so its text says "foe" and "the user's side". `{amount}` is filled in, with the whole MAG (no `ability_sp_cap`).
@@ -282,8 +279,8 @@ that added them:
 | Task | Fields (ROADMAP section) |
 |---|---|
 | M9-T2 | `army_max_stacks` (7) |
-| M9-T3 | `stack_atk_weight` (0.05), `stack_atk_average` (5), `stack_mod_min` (0.3), `stack_mod_max` (3.0), `shooter_adjacent_multiplier` (0.5); `crit_chance` (0.05), `crit_multiplier` (1.5), `min_damage` (1), `defend_resist` (15) (4b.4.2) |
-| M9-T4 | `power_scale` (10), `power_atk_weight` (0.05), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.3), `hero_bonus_skill_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
+| M9-T3 | `shooter_adjacent_multiplier` (0.5); `min_damage` (1), `defend_resist` (15) (4b.4.2) |
+| M9-T4 | `power_scale` (11.2), `power_min_through` (0.1), `power_ini_divisor` (10), `power_ranged_factor` (1.4), `power_trait_factors` (flying 1.2, multi_strike 1.3, split 1.2), `power_ability_weight` (0.1), `power_combine_exponent` (1.15), `hero_bonus_sp_kn_weight` (0.02), `hero_bonus_tier_weight` (0.3), `hero_bonus_skill_weight` (0.05), `threat_weak_below` / `threat_even_below` / `threat_strong_below` (0.6 / 0.95 / 1.25) (4b.4.8) |
 | M9-T5 | `starter_army` (type id -> count), `starter_champions` (4b.5) |
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
@@ -318,7 +315,7 @@ All names and numbers are [PLACEHOLDER].
 | `icon` | StringName | its picture, a file name in `art/ui/icons/` | not empty |
 | `tier` | int | which fights give it (`reward_gear_tier_weights`), its price, and the town level that sells it | 1 to 3 |
 | `worn_by` | Array[StringName] | the kinds of unit that can wear it: `commander`, `champion`, `creature`. Such a special piece exists once per game | empty = anyone |
-| `bonuses` | Dictionary[StringName, int] | `atk`, `hp`, `mag` (Ability Power), `ini`: percent of the wearer's own stat, all items added up, at least 1. `resist` (physical), `mov`: points | each above 0 |
+| `bonuses` | Dictionary[StringName, int] | `atk`, `hp`, `mag` (Ability Power), `ini`: percent of the wearer's own stat, all items added up, at least 1 (`atk` keeps one decimal instead). `resist` (physical), `mov`: points | each above 0 |
 | `is_for_army` | bool | a banner: its one bonus (`atk`, `resist`, `ini` or `mov`) goes to every stack and hero, not to the commander | `worn_by` only the commander |
 | `element` | StringName | the element of the wearer's attack; of two such items the one put on last counts | not for creatures, whose elements are traits |
 | `perks` | Dictionary[StringName, int] | `SkillData.PERKS` for the wearer alone, such as `mana_per_kill`. A new one needs a text in `UnitSheet.PERK_TEXTS` | each above 0 |
@@ -425,7 +422,7 @@ The permanent passives of ROADMAP 4d.6: `id`, `display_name`, `description` (wha
 `effects`), `rarity` (`common` or `rare`), `max_times` (how often it can be found) and `effects` (effect -> amount, above 0).
 
 Effects are `Ids.PASSIVE_EFFECTS`; `_pct` means percent, the others are flat. "Hero" is the commander and the champions, "army"
-every stack and champion: `hero_mov`, `hero_ini`, `army_atk`, `army_resist`, `stamina` (a day), `xp_pct`,
+every stack and champion: `hero_mov`, `hero_ini`, `army_atk` (percent), `army_resist`, `stamina` (a day), `xp_pct`,
 `gold_pct` (from victories), `recover_pct` (creatures lost in a won battle that come back), `healing_pct`, `hero_places` (champions
 that can be deployed: camilo's "hero size"), `stack_places` (the same for creature stacks), `hand_size`, `start_mana`.
 
@@ -437,7 +434,7 @@ The passive each unit type has (ROADMAP 4h), set as `special` in its unit file. 
 
 | `effect` | Fields |
 |---|---|
-| `aura` | `amount` points of `stat` (`atk` or `resist`) within `radius` tiles; `on_enemies` for enemies instead of friends |
+| `aura` | `amount` percent of damage (`stat` `damage_pct`) or points of `resist` within `radius` tiles; `on_enemies` for enemies instead of friends |
 | `multiply` | `amount`% new creatures every `every` turns, at most `limit`% of the start |
 | `regenerate` | `amount`% of its full HP each turn |
 | `tend` | `amount` HP (`per_creature`: each) for the most hurt friend within `radius` |
@@ -463,7 +460,7 @@ one file cannot show.
 | `requires` | Learning **any one** of these opens it; same tree. Empty = the start of its tree |
 | `opens_tier` | The commander can use the cards of its tree up to this tier: 1 for the start of a tree, 2 and 3 further in, 0 for the last skill and for combos |
 | `hero_class`, `class_row` | A skill of the tree of one class of the commander (`classes/`), and its row, 1 to 4: `skill_row_levels` says from which level the row is offered. `tree`, `opens_tier` and `combo_of` stay empty |
-| `own_bonuses`, `own_perks`, `own_shape`, `teaches` | Only class skills: what the commander itself gets. Bonuses are `hp_pct`, `dmg_pct`, `atk`, `ini`, `mov`, `mag`, `resist`, `attack_range`, `shots`, `mana` and `hand`; `teaches` is an ability it can use in battle for mana |
+| `own_bonuses`, `own_perks`, `own_shape`, `teaches` | Only class skills: what the commander itself gets. Bonuses are `hp_pct`, `atk_pct`, `ini`, `mov`, `mag`, `resist`, `attack_range`, `shots`, `mana` and `hand`; `teaches` is an ability it can use in battle for mana |
 | `combo_of` | A combo: its two trees. It is learned by itself once both have `combo_tree_skills` skills |
 | `needs` | Not offered before the army has such a unit: `mass`, `concentrated`, `blunt`, `element` |
 | `card_id`, `card_copies` | A card it gives, and how many |
@@ -545,7 +542,7 @@ and the takes of one sound are at most about 2 dB apart. After swapping a file, 
 
 | Kind | LUFS |
 |---|---|
-| Jingles, critical hit | -18 to -19 |
+| Jingles | -18 to -19 |
 | Big spells, end of the day, a fight begins | -19 to -21 |
 | Hits, other spells, buffs and debuffs, deaths, cries | -21 to -24 |
 | Swings, shots, casting, gear, coins | -23 to -26 |
