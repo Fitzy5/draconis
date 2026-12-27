@@ -1,8 +1,8 @@
 class_name CardFace
 extends PanelContainer
 ## The one look of a card outside battle (M20-T5), colored by its kind (CardKind): its picture (CardArt), the mana
-## cost in gold, the name and what it does in icons. For a choice between cards the rules text stands under them; elsewhere it is
-## the tooltip. The reward panel and the level-up screen use it; lists of cards show CardTile.
+## cost in gold, the name and what it does in icons. The rules text shows only over
+## the name, which is underlined. The reward panel and the level-up screen use it; lists of cards show CardTile.
 
 ## Where the picture goes.
 enum Picture {
@@ -14,7 +14,7 @@ enum Picture {
 const LARGE := 2 ## How many times its size the picture is ABOVE the texts.
 
 var head: HBoxContainer ## Cost and name; callers add counts and buttons here.
-var name_label: Label
+var name_label: TermLabel ## Its `words` are what the card does.
 var _lines: VBoxContainer
 
 
@@ -95,17 +95,17 @@ func _build(data: CardData, display_name: String, name_node: String, picture: Pi
 		cost.custom_minimum_size = Vector2(14, 0)
 		cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		head.add_child(cost)
-	name_label = _label(name_node, display_name)
+	name_label = TermLabel.create(display_name, "", name_node)
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if data != null and data.is_trait():
 		add_star(data.rarity)
 	head.add_child(name_label)
 	if data != null:
 		var brief := IconLine.create(Glyph.effect(data, BattleCards.scaled_amount(data, power)), "Brief")
-		brief.mouse_filter = Control.MOUSE_FILTER_IGNORE # the tooltip is that of the card
 		_lines.add_child(brief)
-	if data != null and picture == Picture.BESIDE:
-		tooltip_text = "%s\n%s" % [display_name, UnitSheet.break_lines(data.description)]
+	if data != null:
+		name_label.words = UnitSheet.break_lines(data.description)
 
 
 func _label(node_name: String, text: String) -> Label:

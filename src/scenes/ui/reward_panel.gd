@@ -64,7 +64,7 @@ func refresh() -> void:
 		_add_row(Portraits.load_for(hero.portrait), "%s: %s" % [hero.display_name, hero.get_class_title()],
 			"\n".join(hero.abilities.map(func(ability: AbilityData) -> String:
 				return UnitSheet.ability_brief(ability, hero, content.rules))),
-			"New rank\n" + UnitSheet.break_lines("\n".join(UnitSheet.hero_ability_lines(hero, content.rules))))
+			"", null, UnitSheet.terms(UnitSheet.hero_ability_lines(hero, content.rules)))
 	if loot.faction != &"":
 		var ally := FactionAllies.make_stack(loot.faction, content)
 		_add_row(FACTION_ICON, FactionAllies.get_faction_name(loot.faction, content.rules),
@@ -102,7 +102,7 @@ func _add_choice() -> void:
 			_add_gear(loot.offer_item as GearData, take)
 		Ids.REWARD_XP:
 			_add_row(XP_ICON, "+%d XP" % loot.offer_xp, "", "", take)
-	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "", "Leave the loot and take the gold",
+	_add_row(GOLD_ICON, "%d gold" % loot.offer_gold, "", "",
 		_make_button("TakeGold", "Take", true))
 
 
@@ -138,7 +138,7 @@ func _add_card(found: CardData, button: Button = null) -> void:
 	var card := game.commander.skills.improve_card(found, content.rules)
 	var face := CardFace.create(card, card.display_name, "Name", CardFace.Picture.BESIDE, game.commander.get_spell_power())
 	face.name = "Card_%s" % found.id
-	face.tooltip_text += "\n%s, tier %d" % [String(card.rarity).capitalize(), card.tier]
+	face.name_label.words += "\n%s, tier %d" % [String(card.rarity).capitalize(), card.tier]
 	if button != null:
 		face.head.add_child(button)
 	finds.add_child(face)
@@ -150,11 +150,12 @@ func _add_gear(item: GearData, button: Button = null) -> void:
 		InventoryScreen.describe_item(item, game, content.rules), button)
 
 
-## A picture, a name, a line in icons under it (may be empty), and a button (may be null). `words` is the tooltip.
-func _add_row(picture: Texture2D, head: String, detail: String, words := "", button: Button = null) -> void:
+## A picture, a name, a line in icons under it (may be empty), and a button (may be null). `words` show over the name, `terms` over
+## the names in the line.
+func _add_row(picture: Texture2D, head: String, detail: String, words := "", button: Button = null,
+		terms: Dictionary[String, String] = {}) -> void:
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelRow"
-	panel.tooltip_text = UnitSheet.break_lines(words)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
@@ -169,11 +170,9 @@ func _add_row(picture: Texture2D, head: String, detail: String, words := "", but
 	lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	lines.add_theme_constant_override("separation", 0)
 	row.add_child(lines)
-	var name_label := Label.new()
-	name_label.text = head
-	lines.add_child(name_label)
+	lines.add_child(TermLabel.create(head, UnitSheet.break_lines(words)))
 	if detail != "":
-		lines.add_child(IconLine.create(detail, "Detail").wrap_at(TEXT_WIDTH))
+		lines.add_child(IconLine.create(detail, "Detail", "", terms).wrap_at(TEXT_WIDTH))
 	if button != null:
 		row.add_child(button)
 	finds.add_child(panel)

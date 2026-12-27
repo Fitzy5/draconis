@@ -87,7 +87,7 @@ func _show_combo(combo: SkillData) -> void:
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var frame := Control.new() # as wide as the other cards
 	frame.add_child(face)
-	face.add_text(combo.description)
+	face.name_label.words = UnitSheet.break_lines(combo.description)
 	cards.add_child(frame)
 	_fit_cards()
 	continue_button.show()
@@ -160,11 +160,11 @@ func _make_card(card_id: StringName) -> Button:
 	if skill != null: # what it opens is on the line above
 		text = skill.description if skill.teaches == null else UnitSheet.skill_text(skill, game.commander, content.rules)
 	if skill != null and card != null:
-		text += "\n+%d cards: %s" % [skill.card_copies, card.description]
+		text += " +%d cards: %s" % [skill.card_copies, card.description]
 	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
-	face.add_text(text)
+	face.name_label.words = UnitSheet.break_lines(text)
 	button.pressed.connect(_choose.bind(card_id))
 	return button
 

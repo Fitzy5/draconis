@@ -4,8 +4,6 @@ extends FloatingPanel
 ## it, as UnitSheet words them. An enemy commander also shows its passives and its spells with the casts left. The screen that owns it calls show_unit() and refresh().
 
 const NO_EFFECTS := "No traits from cards or abilities"
-const TEXT_WIDTH := 260.0
-const COMMANDER_TEXT_WIDTH := 420.0 ## An enemy commander has more to read; wider, so the sheet fits the window.
 
 var unit_id := -1 ## The unit on the sheet.
 var _battle: BattleState
@@ -13,9 +11,9 @@ var _battle: BattleState
 @onready var subtitle_label: Label = %Subtitle
 @onready var stats_grid: GridContainer = %Stats
 @onready var passives_title: Label = %PassivesTitle
-@onready var special_label: Label = %Special
+@onready var special_label: IconLine = %Special
 @onready var spells_title: Label = %SpellsTitle
-@onready var spells_label: Label = %Spells
+@onready var spells_label: IconLine = %Spells
 @onready var effects_box: VBoxContainer = %Effects
 
 
@@ -40,12 +38,12 @@ func refresh() -> void:
 	subtitle_label.text = UnitSheet.subtitle(stack)
 	_clear(stats_grid)
 	for row in UnitSheet.rows(_battle, stack):
-		var name_label := _label(row.label)
+		var name_label := TermLabel.create(row.label, row.words)
 		name_label.theme_type_variation = &"MutedLabel"
 		stats_grid.add_child(name_label)
 		if not row.traits.is_empty():
 			name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			stats_grid.add_child(_trait_list(row.traits))
+			stats_grid.add_child(_trait_list(row))
 			continue
 		var value := _label(row.value if row.base.is_empty() else "%s (base %s)" % [row.value, row.base])
 		value.name = "Value_%s" % row.label.validate_node_name()
@@ -53,13 +51,12 @@ func refresh() -> void:
 			value.add_theme_color_override("font_color", Palette.shared().menu_good if row.change > 0 else Palette.shared().menu_bad)
 		stats_grid.add_child(value)
 	var leads := stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER
-	special_label.text = UnitSheet.STAR + ("\n" + UnitSheet.STAR).join(UnitSheet.passive_lines(stack.type)) if leads else UnitSheet.special_line(stack.type)
-	spells_label.text = "\n".join(UnitSheet.spell_lines(stack, _battle.rules, true)) if leads else ""
+	special_label.show_text(UnitSheet.special_names(stack.type), Color.TRANSPARENT, UnitSheet.terms(UnitSheet.passive_lines(stack.type)))
+	spells_label.show_text(UnitSheet.commander_brief(stack).get_slice("\n", 1) if leads else "", Color.TRANSPARENT,
+		UnitSheet.terms(UnitSheet.spell_lines(stack, _battle.rules, true)))
 	for part: Control in [passives_title, spells_title, spells_label]:
 		part.visible = leads
-	for text: Control in [special_label, spells_label]:
-		text.custom_minimum_size.x = COMMANDER_TEXT_WIDTH if leads else TEXT_WIDTH
-	special_label.visible = not special_label.text.is_empty()
+	special_label.visible = special_label.plain != ""
 	_clear(effects_box)
 	var lines := UnitSheet.effects(stack)
 	for line in lines:
@@ -75,14 +72,14 @@ func refresh() -> void:
 
 
 ## One line per trait, with the star of its rarity.
-func _trait_list(traits: Dictionary[String, StringName]) -> VBoxContainer:
+func _trait_list(row: UnitSheet.Row) -> VBoxContainer:
 	var list := VBoxContainer.new()
 	list.name = "Value_Traits"
 	list.add_theme_constant_override("separation", 0)
-	for trait_name in traits:
+	for trait_name in row.traits:
 		var line := HBoxContainer.new()
-		line.add_child(TraitStar.create(traits[trait_name]))
-		line.add_child(_label(trait_name))
+		line.add_child(TraitStar.create(row.traits[trait_name]))
+		line.add_child(TermLabel.create(trait_name, row.texts[trait_name]))
 		list.add_child(line)
 	return list
 

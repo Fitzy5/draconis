@@ -72,8 +72,8 @@ func refresh() -> void:
 		selected = COMMANDER # also when the unit shown has left the army
 	found_label.visible = _found != null
 	if _found != null:
-		found_label.hint = describe_item(_found, game, content.rules)
-		found_label.show_text("Found: %s  %s" % [_found.display_name, UnitSheet.item_icons(_found, content.rules)])
+		found_label.show_text("Found: %s  %s" % [_found.display_name, UnitSheet.item_icons(_found, content.rules)], Color.TRANSPARENT,
+			{_found.display_name: UnitSheet.break_lines(describe_item(_found, game, content.rules))} as Dictionary[String, String])
 	_refresh_owners()
 	_refresh_equipment()
 	_refresh_passives()
@@ -318,15 +318,19 @@ func _refresh_spells() -> void:
 	var hero := _hero()
 	if _stack() != null:
 		spell_note.hint = "It learns something at every level-up."
-		spell_note.show_text("★ %d" % _stack().traits.size())
-		for line in UnitSheet.trait_lines(_stack(), content.rules):
+		var lines := UnitSheet.passive_lines(_stack().type) + UnitSheet.trait_lines(_stack(), content.rules)
+		spell_note.show_text("★ %d" % lines.size())
+		for line in lines:
 			spell_list.add_child(_make_row("Ability", null, line.get_slice(":", 0), "", line, null))
 		return
 	if hero != null:
 		var type := BaseStats.raise(hero.type, game.commander)
 		var words := UnitSheet.hero_ability_lines(type, content.rules)
 		spell_note.hint = "Its abilities use the same mana as your cards."
-		spell_note.show_text("★ %d" % type.abilities.size())
+		var specials := UnitSheet.passive_lines(type)
+		spell_note.show_text("★ %d" % (type.abilities.size() + specials.size()))
+		for line in specials:
+			spell_list.add_child(_make_row("Ability", null, line.get_slice(":", 0), "", line, null))
 		for index in words.size():
 			var is_shape := index >= type.abilities.size()
 			var brief := "" if is_shape else UnitSheet.ability_brief(type.abilities[index], type, content.rules)
@@ -385,14 +389,16 @@ func _drop_in_bag(_at: Vector2, data: Variant) -> void:
 # --- Building blocks ------------------------------------------------------------------------
 
 
-## One line: an icon (may be null), a name, what it does in icons (may be empty), and a button (may be null). `words` is the tooltip.
+## One line: an icon (may be null), a name, what it does in icons (may be empty), and a button (may be null). `words` show
+## over the name, or over the whole row when it has none.
 func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: String, words: String,
 		button: Button, tint := Color.WHITE) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = node_name
 	panel.theme_type_variation = &"PanelRow"
 	panel.mouse_filter = Control.MOUSE_FILTER_PASS # the wheel still scrolls the list
-	panel.tooltip_text = (title_text + "\n" + UnitSheet.break_lines(words)).strip_edges()
+	if title_text == "":
+		panel.tooltip_text = words
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 5)
@@ -406,15 +412,14 @@ func _make_row(node_name: String, icon: Texture2D, title_text: String, detail: S
 		picture.custom_minimum_size = ICON_SIZE
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(picture)
-	var head := Label.new()
-	head.name = "Title"
-	head.text = title_text
+	var head := TermLabel.create(title_text,
+		"" if title_text == "" or words == "" else UnitSheet.break_lines(words) if words.begins_with(title_text)
+			else title_text + "\n" + UnitSheet.break_lines(words), "Title")
 	head.clip_text = true # the whole of it is in the tooltip
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(head)
 	if detail != "":
 		var note := IconLine.create(detail, "Detail")
-		note.mouse_filter = Control.MOUSE_FILTER_IGNORE # the tooltip is that of the row
 		row.add_child(note)
 	if button != null:
 		row.add_child(button)

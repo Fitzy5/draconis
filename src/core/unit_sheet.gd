@@ -23,6 +23,13 @@ const WEARER_ICONS: Dictionary[StringName, String] = {
 	Ids.UNIT_KIND_CHAMPION: Glyph.HERO, Ids.UNIT_KIND_CREATURE: Glyph.STACK} ## The commander goes by name.
 const WEARER_NAMES: Dictionary[StringName, String] = {
 	Ids.UNIT_KIND_CHAMPION: "heroes", Ids.UNIT_KIND_CREATURE: "soldiers"} ## The commander goes by name.
+## What the traits every creature of a type has do.
+const TRAIT_TEXTS: Dictionary[StringName, String] = {
+	Ids.TRAIT_FLYING: "Moves over walls and units, and lands on free tiles.",
+	Ids.TRAIT_MULTI_STRIKE: "A melee attack hits every enemy next to it.",
+	Ids.TRAIT_NO_RETALIATION: "Nobody strikes back at it.",
+	Ids.TRAIT_SPLIT: "Splits into two stacks the first time it is hit and survives.",
+}
 ## What the attack shape of a hero does.
 const SHAPE_TEXTS: Dictionary[StringName, String] = {
 	Ids.SHAPE_MASS: "Mass: attacks also hit the other enemies in a cone, for part of the damage.",
@@ -52,11 +59,13 @@ class Row:
 	var label: String
 	var value: String
 	var base: String
+	var words: String ## What the thing named by the label does (an ability).
 	var traits: Dictionary[String, StringName] ## Of the row "Traits": each name with its rarity.
+	var texts: Dictionary[String, String] ## Of the row "Traits": each name with what it does.
 	var change: int ## 1 raised, -1 lowered, 0 as written.
 
 
-## The HP over a unit: the top creature of a stack (the badge has the count), or the whole unit.
+## The HP of the top creature of a stack, or of the whole unit.
 static func hp_line(stack: StackState) -> String:
 	return HP_SHORT % [stack.top_hp, stack.type.hp]
 
@@ -189,6 +198,14 @@ static func _ability_text(ability: AbilityData, amount: int) -> String:
 	return (STAR if ability.is_trait() else "") + ability.description.format({"amount": amount})
 
 
+## The names in lines like "Volley (2 mana): Deal 7 damage.", each with its whole line, broken for a tooltip: the `terms` of an IconLine.
+static func terms(lines: PackedStringArray) -> Dictionary[String, String]:
+	var result: Dictionary[String, String] = {}
+	for line in lines:
+		result[line.get_slice(":", 0).get_slice(" (", 0)] = break_lines(line)
+	return result
+
+
 ## The names of an enemy commander's passives and of its spells with the casts left, for the unit panel.
 static func commander_brief(commander: StackState) -> String:
 	var passives: PackedStringArray = []
@@ -200,8 +217,7 @@ static func commander_brief(commander: StackState) -> String:
 	return "%s\n%s" % [", ".join(passives), ", ".join(spells)]
 
 
-## "Level 5 of 10, 3 more won battles to the next.", then a line for each of its traits. The player never reads the word "trait"
-## outside the stat sheet: every other text says what it does.
+## "Level 5 of 10, 3 more won battles to the next.", then the names of its traits; what they do is in the inventory.
 static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	var level := stack.get_level(rules)
 	var line := "Level %d of %d" % [level, rules.unit_max_level]
@@ -209,8 +225,8 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 		var left := ceili(level * rules.unit_battles_per_level - stack.xp - 0.0001)
 		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
 	line += "."
-	for text in trait_lines(stack, rules):
-		line += "\n" + STAR + text
+	for trait_name in terms(trait_lines(stack, rules)):
+		line += "\n" + STAR + trait_name
 	var asleep := stack.traits.size() - stack.get_active_traits(rules).size()
 	if asleep > 0:
 		line += "\n%d more once the stack has its levels back." % asleep
@@ -282,9 +298,9 @@ static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringAr
 	return lines
 
 
-## The tooltip of a unit outside its battle panel: a first line, then its special trait, broken into short lines.
+## The tooltip of a portrait: a first line, then the names of its special traits.
 static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.get_specials().is_empty() else "%s\n%s" % [first_line, break_lines(special_line(type))]
+	return first_line if type.get_specials().is_empty() else "%s\n%s" % [first_line, special_names(type)]
 
 
 ## Tooltips do not wrap by themselves.
@@ -336,14 +352,17 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	result.append(_row("Size", "1 tile" if type.size == 1 else "%d tiles" % Grid.tile_count(type.size)))
 	result.append(_row("Strikes back", "used" if stack.has_retaliated else "ready"))
 	var names: Dictionary[String, StringName] = {}
+	var texts := terms(trait_lines(stack, battle.rules))
 	for trait_id: StringName in type.traits:
 		names[String(trait_id).capitalize()] = Ids.RARITY_COMMON
+		texts[String(trait_id).capitalize()] = break_lines(TRAIT_TEXTS[trait_id])
 	var tiers := UnitTraits.tiers(stack, battle.rules)
 	for unit_trait in tiers:
 		names[unit_trait.get_tier_name(tiers[unit_trait])] = unit_trait.rarity
 	if not names.is_empty():
 		result.append(_row("Traits", ", ".join(names.keys())))
 		result[-1].traits = names
+		result[-1].texts = texts
 	if type.has_trait(Ids.TRAIT_SPLIT):
 		result.append(_row("Split", "done" if stack.has_split
 			else "when hit, 2 stacks of %d%%" % roundi(battle.rules.split_share * 100.0)))
@@ -356,6 +375,7 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	for ability: AbilityData in type.abilities:
 		result.append(_row(ability.display_name, "%d mana" % ability.mana_cost if battle.pays_mana(stack)
 			else "%d of %d uses" % [stack.get_uses_left(ability.id), ability.uses_per_battle]))
+		result[-1].words = break_lines(_ability_text(ability, absi(BattleCards.ability_amount(ability, stack, battle.rules))))
 	return result
 
 

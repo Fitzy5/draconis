@@ -1,6 +1,6 @@
 class_name UnitFace
 extends HBoxContainer
-## The one look of a unit outside battle (M20-T5): its portrait, then a name and a line of icons and numbers under it. The
+## The one look of a unit outside battle (M20-T5): its portrait, then a name (with its special traits, underlined) and a line of icons and numbers under it. The
 ## champion rows of the army panel and the rows of the Recruit panel use it as it is; chip() is the small
 ## version for an army stack, shown by both panels.
 
@@ -12,7 +12,7 @@ const GONE_TINT := Color(0.55, 0.5, 0.5) ## Over the row of a unit that has fall
 static func create(definition: UnitTypeData, detail: String, detail_node := "Detail",
 		name_width := 0.0) -> UnitFace:
 	var face := UnitFace.new()
-	face.tooltip_text = UnitSheet.tooltip(definition, definition.display_name)
+	face.tooltip_text = definition.display_name
 	face.add_theme_constant_override("separation", 6)
 	face.add_child(portrait(definition))
 	var lines := VBoxContainer.new()
@@ -23,7 +23,15 @@ static func create(definition: UnitTypeData, detail: String, detail_node := "Det
 		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	face.add_child(lines)
-	lines.add_child(_label("Name", definition.display_name))
+	var heading := HBoxContainer.new()
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_child(_label("Name", definition.display_name))
+	if not definition.get_specials().is_empty():
+		var specials := IconLine.create("", "Specials")
+		specials.show_text(UnitSheet.special_names(definition), Palette.shared().menu_text_muted,
+			UnitSheet.terms(UnitSheet.passive_lines(definition)))
+		heading.add_child(specials)
+	lines.add_child(heading)
 	lines.add_child(IconLine.create(detail, detail_node))
 	return face
 

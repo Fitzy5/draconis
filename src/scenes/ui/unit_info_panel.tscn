@@ -78,13 +78,12 @@ layout_mode = 2
 script = ExtResource("line")
 hint = "Resists"
 
-[node name="Special" type="Label" parent="VBox"]
+[node name="Special" type="RichTextLabel" parent="VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
-mouse_filter = 1
-theme_type_variation = &"MutedLabel"
 autowrap_mode = 3
+script = ExtResource("line")
 
 [node name="Effects" type="HFlowContainer" parent="VBox"]
 unique_name_in_owner = true

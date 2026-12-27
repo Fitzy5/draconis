@@ -1,7 +1,7 @@
 class_name AbilityBar
 extends PanelContainer
 ## The active unit's abilities in a battle (M6-T3): one button per ability it knows with its name, what it does in icons
-## and its price; the rules text is the tooltip. BattleAbilities extends it with what the buttons do.
+## and its price; the rules text shows over the name. BattleAbilities extends it with what the buttons do.
 ## A button is greyed out and cannot be pressed when the ability cannot be used now: blocked in this
 ## arena (an overworld-only ability in a dungeon battle), or no valid target. Its tooltip says why.
 ## The selected ability (waiting for its target) has a thick gold frame.
@@ -50,7 +50,7 @@ func _make_button(ability: AbilityData, can_use: bool, reason: String, selected:
 	button.custom_minimum_size = BUTTON_SIZE
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not can_use
-	button.tooltip_text = UnitSheet.break_lines(ability.description) + ("" if can_use else "\n(%s)" % reason)
+	button.tooltip_text = "" if can_use else reason
 	if selected:
 		button.theme_type_variation = &"ChosenButton"
 	if not can_use:
@@ -64,15 +64,11 @@ func _make_button(ability: AbilityData, can_use: bool, reason: String, selected:
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 	row.add_theme_constant_override("separation", 8)
 	button.add_child(row)
-	var title := Label.new()
-	title.name = "Name"
-	title.text = ability.display_name
+	var title := TermLabel.create(ability.display_name, UnitSheet.break_lines(ability.description) + ("" if can_use else "\n(%s)" % reason))
 	title.clip_text = true
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(title)
 	for part: Array in [["Brief", Glyph.effect(ability)], ["Price", price]]:
 		var line := IconLine.create(part[1], part[0])
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE # the tooltip is that of the button
 		row.add_child(line)
 	return button
