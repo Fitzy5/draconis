@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/cards_screen.tscn" id="2_cards"]
@@ -17,6 +17,8 @@
 [ext_resource type="Texture2D" path="res://art/ui/icons/day.png" id="icon_day"]
 
 [ext_resource type="Texture2D" path="res://art/ui/icons/sneak.png" id="icon_sneak"]
+[ext_resource type="PackedScene" path="res://src/scenes/ui/tactics_screen.tscn" id="9_tactics"]
+[ext_resource type="Texture2D" path="res://art/ui/icons/tactics.png" id="icon_tactics"]
 
 [node name="OverworldHud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -175,6 +177,15 @@ tooltip_text = "Champions and their cards (T)"
 text = "Army"
 icon = ExtResource("icon_army")
 
+[node name="TacticsButton" type="Button" parent="Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "The formation your army starts its battles in (F)"
+text = "Tactics"
+icon = ExtResource("icon_tactics")
+
 [node name="InventoryButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
@@ -320,6 +331,9 @@ script = ExtResource("3_layer")
 unique_name_in_owner = true
 
 [node name="ArmyScreen" parent="Panels" instance=ExtResource("6_army")]
+unique_name_in_owner = true
+
+[node name="TacticsScreen" parent="Panels" instance=ExtResource("9_tactics")]
 unique_name_in_owner = true
 
 [node name="BaseScreen" parent="Panels" instance=ExtResource("5_base")]

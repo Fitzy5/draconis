@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FormationData" format=3]
+
+[ext_resource type="Script" path="res://src/core/formation_data.gd" id="1_formation"]
+
+[resource]
+script = ExtResource("1_formation")
+id = &"strong_flank"
+display_name = "Strong flank"
+description = "The whole army at the top edge, to beat one side of the enemy first."
+order = 4
+front_column = 2
+front_rows = &"top"
+back_column = 0
+back_rows = &"top"
+commander_column = 0
+commander_height = 0.3

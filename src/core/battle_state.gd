@@ -131,6 +131,7 @@ class Setup:
 	var placements: Array[Placement] = [] ## Deployed stacks and champions, each kind within its own places.
 	var enemies: Array[StackState] = [] ## Enemy stacks (copied); placed on the right by BattleState.
 	var killed_before: Array[StackState] = [] ## Enemies that strikes killed before the battle; the result counts them.
+	var is_plan := false ## Only the player's side, to plan a formation: it needs no enemies. For check_setup(), not for a battle.
 	var blocked_tiles: Array[Vector2i] = []
 	var rng: Rng ## The game's Rng (shared).
 	var rules: RulesConfig
@@ -1143,7 +1144,7 @@ static func _check_inputs(config: Setup) -> String:
 	var hero_places := config.commander.get_hero_places(config.arena, config.rules)
 	if hero_count > hero_places:
 		return "%d %s, but only %d fit in a battle here" % [hero_count, TOO_MANY_HEROES, hero_places]
-	if config.enemies.is_empty():
+	if config.enemies.is_empty() and not config.is_plan:
 		return "no enemies"
 	for enemy: StackState in config.enemies:
 		var problem := _check_unit(enemy, Ids.SIDE_ENEMY, config)
