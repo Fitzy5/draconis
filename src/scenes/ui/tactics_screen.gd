@@ -100,7 +100,7 @@ func _refresh_reserve(can_edit: bool) -> void:
 		if deployment.is_deployed(unit):
 			continue
 		var reason := deployment.unavailable_reason(unit)
-		var row := UnitFace.chip(unit)
+		var row := UnitFace.chip(unit, deployment.rules, deployment.commander)
 		row.name = "Reserve_%s" % unit.type.id
 		if not reason.is_empty():
 			row.tooltip_text += "\n" + reason

@@ -363,7 +363,7 @@ func _refresh_army() -> void:
 		chip.free()
 	army_label.show_text("%s %d/%d" % [Glyph.STACK, game.army.stacks.size(), content.rules.army_max_stacks])
 	for stack in game.army.stacks:
-		army_grid.add_child(UnitFace.chip(stack, content.rules))
+		army_grid.add_child(UnitFace.chip(stack, content.rules, game.commander))
 
 
 ## One line: an icon (may be null), a name, dots for a level, what it brings in icons, and a button with a price (_refresh_price).
@@ -406,7 +406,7 @@ func _make_row(definition: UnitTypeData) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 3)
 	panel.add_child(row)
-	row.add_child(UnitFace.create(definition, "", "Status"))
+	row.add_child(UnitFace.create(definition, "", "Status", content.rules, game.commander))
 	row.add_child(_button("Less", "−", func() -> void: set_amount(type_id, get_amount(type_id) - 1)))
 	var amount := _label("Amount", "1")
 	amount.custom_minimum_size = Vector2(26, 0)

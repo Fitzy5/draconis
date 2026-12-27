@@ -1,7 +1,7 @@
 class_name ArmyPanel
 extends FloatingPanel
-## The army on the deployment screen (M11-T2): one small card per stack, champion and ally (portrait and number; the name
-## is in its tooltip), to be dragged onto the battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
+## The army on the deployment screen (M11-T2): one small card per stack, champion and ally (portrait and number; its
+## tooltip is the stat card), to be dragged onto the battlefield, with Fight, Auto and Clear. It only shows a Deployment and reports presses; DeploymentView does
 ## the dragging. It cannot be closed (the battle has to be fought) and does not dim the field behind it,
 ## because units are dragged onto it.
 
@@ -81,9 +81,8 @@ func refresh() -> void:
 		else:
 			status.text = Glyph.HERO if unit.type.kind == Ids.UNIT_KIND_CHAMPION else str(unit.count)
 		var unit_hp := BaseStats.make_unit(unit, deployment.commander, deployment.rules).get_total_hp()
-		card.tooltip_text = UnitSheet.tooltip(unit.type,
-			"%s\n%s %d%s" % [FactionAllies.unit_label(unit, deployment.rules), Glyph.HP, unit_hp,
-				"" if reason.is_empty() else "\n" + reason])
+		card.tooltip_text = "%s\n%s %d in all%s" % [FactionAllies.unit_label(unit, deployment.rules), Glyph.HP, unit_hp,
+			"" if reason.is_empty() else "\n" + reason]
 		card.modulate = Color.WHITE if reason.is_empty() else UNAVAILABLE_TINT
 		card.self_modulate = Palette.shared().menu_accent if deployed else Color.WHITE
 	clear_button.disabled = deployment.get_deployed_count() == 0
@@ -96,7 +95,8 @@ func set_message(text: String) -> void:
 
 
 func _make_card(unit: StackState) -> PanelContainer:
-	var card := PanelContainer.new()
+	var card := UnitFace.CardPanel.new()
+	card.make_card = func(notes: String) -> Control: return UnitCard.hover(unit, deployment.rules, deployment.commander, notes)
 	card.name = "Card_%s" % unit.get_deploy_id()
 	card.theme_type_variation = &"PanelRow"
 	card.custom_minimum_size = CARD_SIZE

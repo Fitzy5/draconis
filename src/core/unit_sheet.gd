@@ -116,14 +116,6 @@ static func use_reason(battle: BattleState, kind: StringName) -> String:
 	return "Already done this turn"
 
 
-## "Shield Line: Friends right next to it get +5 physical resistance.", one line per special trait, empty for a unit without any.
-static func special_line(type: UnitTypeData) -> String:
-	var lines: PackedStringArray = []
-	for line in passive_lines(type):
-		lines.append(STAR + line)
-	return "\n".join(lines)
-
-
 ## "★ Shield Line, ★ Pack Hunter": only the names.
 static func special_names(type: UnitTypeData) -> String:
 	return ", ".join(type.get_specials().map(func(passive: Resource) -> String: return STAR + passive.display_name))
@@ -217,7 +209,7 @@ static func commander_brief(commander: StackState) -> String:
 	return "%s\n%s" % [", ".join(passives), ", ".join(spells)]
 
 
-## "Level 5 of 10, 3 more won battles to the next.", then the names of its traits; what they do is in the inventory.
+## "Level 5 of 10, 3 more won battles to the next."
 static func level_line(stack: StackState, rules: RulesConfig) -> String:
 	var level := stack.get_level(rules)
 	var line := "Level %d of %d" % [level, rules.unit_max_level]
@@ -225,8 +217,6 @@ static func level_line(stack: StackState, rules: RulesConfig) -> String:
 		var left := ceili(level * rules.unit_battles_per_level - stack.xp - 0.0001)
 		line += ", %d more won battle%s to the next" % [left, "" if left == 1 else "s"]
 	line += "."
-	for trait_name in terms(trait_lines(stack, rules)):
-		line += "\n" + STAR + trait_name
 	var asleep := stack.traits.size() - stack.get_active_traits(rules).size()
 	if asleep > 0:
 		line += "\n%d more once the stack has its levels back." % asleep
@@ -296,11 +286,6 @@ static func trait_lines(stack: StackState, rules: RulesConfig) -> PackedStringAr
 	for unit_trait in tiers:
 		lines.append("%s: %s" % [unit_trait.get_tier_name(tiers[unit_trait]), unit_trait.get_text(tiers[unit_trait])])
 	return lines
-
-
-## The tooltip of a portrait: a first line, then the names of its special traits.
-static func tooltip(type: UnitTypeData, first_line: String) -> String:
-	return first_line if type.get_specials().is_empty() else "%s\n%s" % [first_line, special_names(type)]
 
 
 ## Tooltips do not wrap by themselves.
@@ -407,13 +392,51 @@ static func resistance_text(stack: StackState, weak: bool) -> String:
 	return ", ".join(parts)
 
 
-## The same without words: an icon and a number for each type.
-static func resistance_icons(stack: StackState, weak: bool) -> String:
-	var values := _resistances(stack, weak)
-	var parts: PackedStringArray = []
-	for damage_type in values:
-		parts.append("%s%d" % [Glyph.DAMAGE_TYPES[damage_type], values[damage_type]])
-	return "  ".join(parts)
+## All of them for a tooltip, a line each: "Slash 70", "Energy -50".
+static func resistance_list(stack: StackState) -> String:
+	var lines: PackedStringArray = []
+	for weak: bool in [false, true]:
+		var values := _resistances(stack, weak)
+		for damage_type in values:
+			lines.append("%s %s %s" % [Glyph.DAMAGE_TYPES[damage_type], String(damage_type).capitalize(),
+				"immune" if values[damage_type] >= UnitTypeData.IMMUNE else str(values[damage_type])])
+	return "No resistances" if lines.is_empty() else "\n".join(lines)
+
+
+## "5 slash" after the icon of attack, with the icon of the element on top.
+static func attack_brief(stack: StackState, rules: RulesConfig) -> String:
+	var element := stack.get_element(rules)
+	return "%s %d %s%s" % [Glyph.ATK, stack.get_stat(Ids.STAT_ATK), stack.type.damage_type,
+		"" if element == &"" else " +" + Glyph.DAMAGE_TYPES[element]]
+
+
+## What the attack line has no room for: "Damage 2-4 slash each", then range, initiative and speed.
+static func attack_text(stack: StackState, rules: RulesConfig) -> String:
+	var lines: PackedStringArray = ["Damage %d-%d %s%s" % [stack.type.dmg_min, stack.type.dmg_max, stack.type.damage_type,
+		" each" if stack.type.kind == Ids.UNIT_KIND_CREATURE else ""]]
+	if stack.get_shape(rules) != &"":
+		lines.append("Attack shape: %s" % stack.get_shape(rules))
+	lines.append("Range %s" % range_text(stack))
+	lines.append("Initiative %d, speed %d" % [stack.get_stat(Ids.STAT_INI), stack.get_stat(Ids.STAT_MOV)])
+	return "\n".join(lines)
+
+
+## "12" after the heart, "6/12" for a hurt one: the first creature of a stack, or the whole unit.
+static func hp_brief(stack: StackState) -> String:
+	var left := "" if stack.top_hp >= stack.type.hp else "%d/" % stack.top_hp
+	return "%s %s%d%s" % [Glyph.HP, left, stack.type.hp, "" if stack.temp_hp <= 0 else " +%d" % stack.temp_hp]
+
+
+## Everything it can do, by name, each with its text for a tooltip: abilities, special traits, then what it learned.
+static func skills(stack: StackState, rules: RulesConfig, in_battle: bool) -> Dictionary[String, String]:
+	var type := stack.type
+	var is_hero := stack.side == Ids.SIDE_HERO and (type.kind == Ids.UNIT_KIND_CHAMPION or type.kind == Ids.UNIT_KIND_COMMANDER)
+	var result := terms(hero_ability_lines(type, rules) if is_hero else spell_lines(stack, rules, in_battle))
+	result.merge(terms(passive_lines(type)))
+	for trait_id: StringName in type.traits:
+		result[String(trait_id).capitalize()] = break_lines(TRAIT_TEXTS[trait_id])
+	result.merge(terms(trait_lines(stack, rules)))
+	return result
 
 
 ## The highest first; &"physical" stands for three equal physical types.
