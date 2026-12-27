@@ -146,7 +146,7 @@ func validate() -> PackedStringArray:
 		problems.append("damage_type '%s' is not one of %s" % [damage_type, Ids.PHYSICAL_TYPES])
 	if element != &"" and not Ids.ELEMENTS.has(element):
 		problems.append("element '%s' is not empty or one of %s" % [element, Ids.ELEMENTS])
-	if kind == Ids.UNIT_KIND_CREATURE and mag != 0:
+	if kind not in [Ids.UNIT_KIND_CHAMPION, Ids.UNIT_KIND_COMMANDER, Ids.UNIT_KIND_ENEMY_COMMANDER] and mag != 0:
 		problems.append("mag must be 0 unless the unit is a champion or a commander (got %d)" % mag)
 	if tier < 1 or tier > MAX_TIER:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
