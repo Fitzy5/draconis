@@ -460,18 +460,19 @@ func test_a_ranged_unit_without_shots_gets_no_free_attack():
 	assert_ne(battle.active_unit_id, 2, "it stands beside the enemy, and its turn is over")
 
 
-func test_waiting_keeps_what_was_already_done():
-	var battle := _started(_config([_at(_stack(&"knight"), Vector2i(2, 0))], _goblins()))
-	_run_to(battle, 2)
-	battle.apply_action(CombatAction.move(2, Vector2i(4, 0)))
-	assert_true(battle.apply_action(CombatAction.wait(2)).ok)
-	while battle.active_unit_id != 2:
-		battle.apply_action(CombatAction.defend(battle.active_unit_id))
-	assert_eq([battle.get_actions_left(), battle.check_action(CombatAction.move(2, Vector2i(5, 0)))],
-		[1, ActionResult.ERR_ALREADY_MOVED])
-	battle.apply_action(CombatAction.defend(2))
-	_run_to(battle, 2)
-	assert_eq(battle.get_actions_left(), 2, "a new turn")
+## Odell could not move after the first turn: a move followed by WAIT was carried over to every later turn.
+func test_a_unit_that_moves_and_waits_can_move_again_next_turn():
+	var battle := _started(_config([_at(_stack(&"cleric"), Vector2i(2, 4))], _goblins()))
+	for unit_id: int in [2, battle.commander_unit_id]:
+		for turn in 3:
+			_run_to(battle, unit_id)
+			var started := battle.timeline.now
+			var spots := battle.get_reachable_anchors(unit_id)
+			assert_false(spots.is_empty(), "unit %d can move on its turn %d" % [unit_id, turn + 1])
+			assert_true(battle.apply_action(CombatAction.move(unit_id, spots.keys()[0])).ok)
+			assert_true(battle.apply_action(CombatAction.wait(unit_id)).ok)
+			assert_almost_eq(battle.timeline.get_next_at(unit_id) - started,
+				Timeline.interval_for(battle.timeline.get_ini(unit_id), _rules), 0.001, "a whole turn later")
 
 
 func test_the_commander_moves_then_defends():
