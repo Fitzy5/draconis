@@ -62,22 +62,23 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
 
 Frames and font are in since M27-T6, cards, portraits and icons since M27-T7.
 
-- Pixel art without smear: hard square edges, no rounded corners, no soft shadows, no gradients. Menus are never under the filter.
+- Letters are not pixel art (camilo, 2026-12-27): Alegreya, a book serif, smooth at every size. The rest is
+  pixel art without smear: hard square edges, no rounded corners, no soft shadows, no gradients. Menus are never under the filter.
 - Colours are the `menu_` ones of `data/visuals/palette.tres`: `menu_panel` for panels, `menu_raised` for buttons, rows and cards,
   `menu_accent` (gold) as the only accent. `player` and `enemy` mark sides, `menu_good` and `menu_bad` numbers that go up or down.
   Code takes them from `Palette.shared()`; a theme file cannot, so `theme.tres` repeats them and changes together with the palette.
 - Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
 - Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
   32x32 is shown at 32 or 64, not at 40. Nearest is the default filter of the project.
-- Text sizes are multiples of 8: 16 for text and titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
-- Letters, words and lines stand closer than the font files say: the three `FontVariation`s at the top of `theme.tres` (text,
-  heading, title) take the space away, and have the icons as fallback. Use those, never the font files directly.
+- Text sizes are multiples of 8, because the icons in texts are pixel art: 16 for text and titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
+- Lines stand closer than the font files say: the three `FontVariation`s at the top of `theme.tres` (text, heading, title) take
+  the space away, and have the icons as fallback. The space between letters is the font's own. Use those, never the font files directly.
 
 Sizes and export settings for each picture are in `docs/art_guide.md`.
 
 ## The theme (`art/ui/theme.tres`)
 
-Square pixel frames from `art/ui/frames.png` and the font `art/fonts/menu.ttf` (see `art/CREDITS.md`), 16 px text or larger, gold
+Square pixel frames from `art/ui/frames.png` and the font `art/fonts/menu.ttf` (Alegreya, see `art/CREDITS.md`), 16 px text or larger, gold
 as the only accent. It is also the theme of the project (`gui/theme/custom`), so every node takes it, `Label3D` included.
 
 | `theme_type_variation` | For |

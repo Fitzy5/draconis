@@ -11,24 +11,18 @@
 [sub_resource type="FontVariation" id="text"]
 base_font = ExtResource("regular")
 fallbacks = Array[Font]([ExtResource("icons")])
-spacing_glyph = -1
-spacing_space = -1
 spacing_top = -1
 spacing_bottom = -1
 
 [sub_resource type="FontVariation" id="heading"]
 base_font = ExtResource("bold")
 fallbacks = Array[Font]([ExtResource("icons")])
-spacing_glyph = -1
-spacing_space = -1
 spacing_top = -1
 spacing_bottom = -1
 
 [sub_resource type="FontVariation" id="title"]
 base_font = ExtResource("bold")
 fallbacks = Array[Font]([ExtResource("icons")])
-spacing_glyph = -2
-spacing_space = -2
 spacing_top = -2
 spacing_bottom = -2
 
