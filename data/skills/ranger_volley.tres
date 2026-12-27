@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+[ext_resource type="Resource" path="res://data/abilities/draconic_volley.tres" id="2_ability"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"ranger_volley"
+display_name = "Draconic Volley"
+description = "Jan learns an ability for battle."
+hero_class = &"ranger"
+class_row = 4
+requires = Array[StringName]([&"ranger_rain_of_shots", &"ranger_marked_targets"])
+teaches = ExtResource("2_ability")

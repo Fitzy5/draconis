@@ -1,7 +1,7 @@
 extends Control
 ## Main menu (M8-T1, a floating panel since M20-T2) over a slowly turning view of the map (MapBackdrop):
 ## New Game, Continue, Sound, Display, Look, Quit.
-##   New Game starts with the starter army and starter cards from the rules data on the overworld.
+##   New Game asks for the class of the commander (ClassPanel), then starts with the starter army and starter cards from the rules data on the overworld.
 ##   Continue loads the newest good save (GameManager.newest_save_slot); it is hidden when there is none.
 ##   The line under it says which slot, day and save time it will load, or that the only saves are from an older
 ##   version of the game.
@@ -18,6 +18,7 @@ var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests s
 
 @onready var menu_panel: FloatingPanel = %MenuPanel
 @onready var new_game_button: Button = %NewGameButton
+@onready var class_panel: ClassPanel = %ClassPanel
 @onready var continue_button: Button = %ContinueButton
 @onready var continue_info: Label = %ContinueInfo
 @onready var sound_button: Button = %SoundButton
@@ -32,7 +33,8 @@ var new_game_seed := 0 ## Seed for New Game; 0 picks one from the clock (tests s
 
 func _ready() -> void:
 	PlaceSound.screen(&"main_menu")
-	new_game_button.pressed.connect(_on_new_game_pressed)
+	new_game_button.pressed.connect(func() -> void: class_panel.open(GameManager.get_content()))
+	class_panel.commander_chosen.connect(_on_commander_chosen)
 	continue_button.pressed.connect(_on_continue_pressed)
 	sound_button.pressed.connect(sound_panel.open_panel)
 	display_button.pressed.connect(display_panel.open_panel)
@@ -57,8 +59,8 @@ func refresh() -> void:
 	menu_panel.reset_size()
 
 
-func _on_new_game_pressed() -> void:
-	if GameManager.start_new_game(new_game_seed) == null:
+func _on_commander_chosen(commander_id: StringName) -> void:
+	if GameManager.start_new_game(new_game_seed, commander_id) == null:
 		_show_status("Could not start a new game (see the log).")
 
 

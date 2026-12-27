@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"ranger_rain_of_shots"
+display_name = "Rain of Shots"
+description = "Jan's shots also hit the other enemies in a cone, for part of the damage."
+hero_class = &"ranger"
+class_row = 3
+requires = Array[StringName]([&"ranger_splitting_arrow", &"ranger_quick_hands"])
+own_shape = &"mass"

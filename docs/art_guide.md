@@ -111,7 +111,7 @@ Then open `data/visuals/units/<unit id>.tres` in Godot and set:
 | `walk_metres_per_second` | how far the feet carry it in one second of the walk clip |
 | `strike_at` | when the blow lands: 0.4 = at 40% of the attack clip |
 
-**Our own people.** Jan, Leo, the six heroes and the six soldiers you can recruit (`art/models/units/`) are made in Blender by
+**Our own people.** Jan (one model per class: `commander`, `commander_wizard` ...), Leo, the six heroes and the six soldiers you can recruit (`art/models/units/`) are made in Blender by
 `tools/blender_units/`: `people.py` says what each one wears and holds, `kit.py` has the shapes and paints the texture, `rig.py`
 the skeleton and clips. Two ways to change one:
 

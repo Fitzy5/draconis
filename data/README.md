@@ -40,7 +40,7 @@ Everything marked `[PLACEHOLDER]` in the roadmap (names and numbers) is temporar
 
 ## Unit types: `UnitTypeData` (`data/units/*.tres`)
 
-One file per creature type, per champion and one for the commander (`commander.tres`). Numbers are for **one**
+One file per creature type, per champion and per class of the commander (`commander.tres` is the Knight, `commander_wizard.tres` and so on the others; the player picks one for a new game). Numbers are for **one**
 creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 
 | Field | Type | Meaning | Rule (checked by `validate()`) |
@@ -59,9 +59,9 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
 | `damage_type` | StringName | physical type of the attack | `piercing`, `slash` or `blunt` |
 | `element` | StringName | extra damage the unit deals by nature: `element_share` (rules, 25%) of the hit, with its own weakness or resistance | `cold`, `earth`, `fire`, `energy` or empty |
-| `mag` | int | champions: the power of their abilities; enemy commanders: the power of their spells | 0 or more; 0 for the others |
+| `mag` | int | champions: the power of their abilities; enemy commanders: the power of their spells; commanders: Ability Power they start with on top of the rules | 0 or more; 0 for creatures |
 | `traits` | Array[StringName] | `flying`, `multi_strike`, `no_retaliation`, `split` (`Ids.TRAITS`) | listed, no repeats |
-| `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion at most 1 (a test checks each has one); enemy commanders any; others none |
+| `hero_classes` | Array[HeroClassData] | see "Hero classes" | a champion or a commander at most 1 (a test checks each has one); enemy commanders any; creatures none |
 | `class_ranks` | Array[int] | enemy commanders: the rank in each of `hero_classes` | 1 to 5, one per class |
 | `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, int] | percent of the damage of each type that is kept out: 50 = half, 100 or more = immune, below 0 = weak | keys are damage types; types not listed are 0 |
@@ -297,7 +297,7 @@ that added them:
 | M10-T7 | `auto_win_exponent` (8), `auto_loss_scale` (0.5), `auto_loss_exponent` (1.5), `auto_loss_min` (0.02), `auto_loss_max` (0.9, must stay below 1 so the winner has somebody left) (4b.4.9) |
 | Hero classes | `hero_reserve_xp_share` (0.5): XP of a victory for heroes who did not fight, and of all XP so far for one who joins |
 | Wolf split | `split_share` (0.66), `split_min_count` (2): trait `split`, see "Unit types" |
-| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (700: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (2), `knowledge_per_even_level` (2), `offer_card_count` (3), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (2), `skill_row_levels` (2, 3, 6, 9: the level of the commander from which skills that open tier 1, 2, 3 and the last skills of the trees are offered; this map ends around level 6, later maps go on), `card_strength_per_skill` (10%), `max_hex_percent` (90), `offer_tier_step` (2), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
+| M12-T1 | `xp_power_divisor` (10), `xp_level_base` (700: XP from level L to L + 1 = this x L x (L + 1) / 2), `spell_power_per_odd_level` (2), `knowledge_per_even_level` (2), `offer_card_count` (3), `offer_class_skills` (1 of the class of the commander, on top of those), `offer_started_skills` (2 of them from trees already started), `combo_tree_skills` (2), `skill_row_levels` (2, 3, 6, 9: the level of the commander from which skills that open tier 1, 2, 3 and the last skills of the trees are offered; this map ends around level 6, later maps go on), `card_strength_per_skill` (10%), `max_hex_percent` (90), `offer_tier_step` (2), `offer_rarity_weights` (common 60, uncommon 30, rare 10); HP per level is `commander_hp_per_level` (4b.4.11) |
 | M12-T3 | `growth_interval_days` (7): the base's stock grows on day 8, 15, 22, ... (4b.4.12) |
 | M13-T1 | `move_costs` (terrain -> float per unit: road 0.75, grass 1, forest 2, swamp 3), `object_radius` (0.6), `enemy_zone_radius` (1.5), `stamina_base` (15), `stamina_normal_speed` (5), `stamina_per_speed` (3): stamina a day = base + per_speed x (the commander's Speed - normal speed) |
 | M28-T2 | Enemy groups on the map (4j.2): `march_points_base` (8) and `march_points_per_mov` (2): movement points per day = base + per_mov x clamp(slowest Speed - `march_mov_pivot` (4), -`march_mov_clamp`, `march_mov_clamp` (2)); `march_lose_distance` (8: a chasing group gives up when the party is this far away), `march_home_distance` (12: and when it is this far from home) |
@@ -462,6 +462,8 @@ one file cannot show.
 | `tree` | `initiative`, `attack`, `defense`, `light`, `dark` or `arcane`. The player only sees the kind of its cards (`KIND_NAMES`). Empty for a combo |
 | `requires` | Learning **any one** of these opens it; same tree. Empty = the start of its tree |
 | `opens_tier` | The commander can use the cards of its tree up to this tier: 1 for the start of a tree, 2 and 3 further in, 0 for the last skill and for combos |
+| `hero_class`, `class_row` | A skill of the tree of one class of the commander (`classes/`), and its row, 1 to 4: `skill_row_levels` says from which level the row is offered. `tree`, `opens_tier` and `combo_of` stay empty |
+| `own_bonuses`, `own_perks`, `own_shape`, `teaches` | Only class skills: what the commander itself gets. Bonuses are `hp_pct`, `dmg_pct`, `atk`, `ini`, `mov`, `mag`, `resist`, `attack_range`, `shots`, `mana` and `hand`; `teaches` is an ability it can use in battle for mana |
 | `combo_of` | A combo: its two trees. It is learned by itself once both have `combo_tree_skills` skills |
 | `needs` | Not offered before the army has such a unit: `mass`, `concentrated`, `blunt`, `element` |
 | `card_id`, `card_copies` | A card it gives, and how many |

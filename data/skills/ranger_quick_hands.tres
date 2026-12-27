@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"ranger_quick_hands"
+display_name = "Quick Hands"
+description = "Jan has +2 initiative, and the first turn of a battle comes twice as soon."
+hero_class = &"ranger"
+class_row = 2
+requires = Array[StringName]([&"ranger_steady_aim", &"ranger_long_sight"])
+own_bonuses = Dictionary[StringName, int]({
+&"ini": 2
+})
+own_perks = Dictionary[StringName, int]({
+&"early_start": 50
+})

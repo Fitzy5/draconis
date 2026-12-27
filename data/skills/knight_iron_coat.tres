@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SkillData" format=3]
+
+[ext_resource type="Script" path="res://src/core/skill_data.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+id = &"knight_iron_coat"
+display_name = "Iron Coat"
+description = "Jan has +15 physical resistance."
+hero_class = &"knight"
+class_row = 1
+own_bonuses = Dictionary[StringName, int]({
+&"resist": 15
+})

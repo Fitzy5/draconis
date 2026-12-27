@@ -401,7 +401,7 @@ func get_mana_cost(stack: StackState, ability: AbilityData) -> int:
 
 
 func pays_mana(stack: StackState) -> bool:
-	return deck != null and stack.side == Ids.SIDE_HERO and stack.type.kind == Ids.UNIT_KIND_CHAMPION
+	return deck != null and stack.side == Ids.SIDE_HERO and stack.type.kind != Ids.UNIT_KIND_CREATURE
 
 
 ## Cards the commander may still play in its turn, or in the turn it put off by waiting. Between turns this is

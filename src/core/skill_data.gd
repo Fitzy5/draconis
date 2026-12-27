@@ -1,6 +1,7 @@
 class_name SkillData
 extends Resource
-## One skill of the commander's six hidden trees, or a combo of two of them. One file per skill in `data/skills/<id>.tres`.
+## One skill of the commander's six hidden trees, a combo of two of them, or one of the tree of the commander's class. One file
+## per skill in `data/skills/<id>.tres`.
 ## Every tree has its own kind of ability cards (KIND_NAMES), and most of its skills open one tier of them (`opens_tier`).
 ## Read-only at runtime; which ones the player has learned is SkillState. The player never sees the trees or the
 ## requirements, only what a skill opens and does: a skill only shows up as a choice at a level-up (HeroProgression.roll_level_offer), and a combo comes by
@@ -11,6 +12,8 @@ extends Resource
 ## - changes every card of one group the player plays (`card_group` with `card_amount_pct`,
 ##   `card_cost_cut`);
 ## - changes a rule of the battle (`perks`).
+## A class skill (`hero_class`) is only for a commander of that class (UnitTypeData.hero_classes). Every level-up offers one on
+## top of the others. Only class skills may also change the commander itself: `own_bonuses`, `own_perks`, `own_shape`, `teaches`.
 
 const TREE_INITIATIVE := &"initiative"
 const TREE_ATTACK := &"attack"
@@ -81,15 +84,28 @@ const CARD_GROUPS: Array[StringName] = [
 	GROUP_BUFF, GROUP_BUFF_ATK, GROUP_BUFF_DEF, GROUP_INITIATIVE, GROUP_HEAL, GROUP_WHOLE_ARMY, GROUP_DAMAGE, GROUP_HEX,
 ]
 
+## What `own_bonuses` may hold besides HeroClassData's bonuses (hp_pct, dmg_pct, atk, ini, mov, mag) and Ids.STAT_RESIST.
+const OWN_RANGE := &"attack_range"
+const OWN_SHOTS := &"shots"
+const OWN_MANA := &"mana" ## Mana more in every battle.
+const OWN_HAND := &"hand" ## Cards more in every hand.
+const CLASS_ROWS := 4 ## Rows of a class tree; RulesConfig.skill_row_levels says from which level each one is offered.
+
 @export var id: StringName ## Unique across data/skills and data/cards (a level-up offer mixes both). Saves refer to it.
 @export var display_name: String = "" ## Shown at the level-up. [PLACEHOLDER] names.
 @export var description: String = "" ## What it does, for the player. Never names the tree or what the commander thinks.
-@export var tree: StringName = &"" ## One of TREES. Never shown. Empty for a combo.
+@export var tree: StringName = &"" ## One of TREES. Never shown. Empty for a combo and for a class skill.
+@export var hero_class: StringName = &"" ## Id of a HeroClassData: a skill of that class's tree. Empty for all others.
+@export var class_row: int = 0 ## Class skills: 1 for the start of the tree to CLASS_ROWS for its last skill. 0 for all others.
 @export var opens_tier: int = 0 ## The commander can use the cards of its tree up to this tier. 0 = it opens none.
 @export var requires: Array[StringName] = [] ## Learning ANY one of these opens it. Empty = the start of its tree.
 @export var combo_of: Array[StringName] = [] ## The two trees of a combo. Empty for a skill of a tree.
 @export var needs: StringName = &"" ## One of NEEDS: not offered before the army has such a unit. Empty = always.
 @export var perks: Dictionary[StringName, int] = {} ## Perk (PERKS) -> number.
+@export var own_bonuses: Dictionary[StringName, int] = {} ## What the commander itself gets: a bonus (see OWN_RANGE) -> its number.
+@export var own_perks: Dictionary[StringName, int] = {} ## Perks (PERKS) only the commander has as a unit in battle.
+@export var own_shape: StringName = &"" ## Attack shape the commander learns, one of Ids.SHAPES.
+@export var teaches: AbilityData = null ## Ability the commander can use in battle from then on, for mana.
 @export var card_id: StringName = &"" ## Card it gives.
 @export var card_copies: int = 0
 @export var troop_pct: Dictionary[StringName, int] = {} ## Ids.STACK_STATS -> % more for every stack and champion.
@@ -133,6 +149,14 @@ func is_combo() -> bool:
 	return not combo_of.is_empty()
 
 
+func is_class_skill() -> bool:
+	return hero_class != &""
+
+
+static func is_own_bonus(bonus: StringName) -> bool:
+	return HeroClassData.is_bonus(bonus) or bonus in [OWN_RANGE, OWN_SHOTS, OWN_MANA, OWN_HAND]
+
+
 ## True when it would change at least one number of this card as it is now.
 func improves_card(card: CardData) -> bool:
 	return changes_card(card) and ((card_amount_pct > 0 and card.amount != 0)
@@ -148,19 +172,35 @@ func validate() -> PackedStringArray:
 	for field: String in ["display_name", "description"]:
 		if String(get(field)).strip_edges().is_empty():
 			problems.append("%s is empty" % field)
+	if is_class_skill():
+		if tree != &"" or is_combo() or opens_tier != 0 or class_row < 1 or class_row > CLASS_ROWS:
+			problems.append("a class skill needs a class_row of 1 to %d and has no tree, combo_of or opens_tier" % CLASS_ROWS)
+	elif class_row != 0 or not own_bonuses.is_empty() or not own_perks.is_empty() or own_shape != &"" or teaches != null:
+		problems.append("only a class skill has a class_row or changes the commander itself")
 	if is_combo():
 		if tree != &"" or not requires.is_empty() or combo_of.size() != 2 or combo_of[0] == combo_of[1] \
 				or not combo_of.all(TREES.has):
 			problems.append("a combo needs two different trees of %s, no tree of its own and no requirements" % [TREES])
-	elif not TREES.has(tree):
+	elif not is_class_skill() and not TREES.has(tree):
 		problems.append("tree '%s' is not one of %s" % [tree, TREES])
 	if opens_tier < 0 or opens_tier > CardData.MAX_TIER or (is_combo() and opens_tier != 0):
 		problems.append("opens_tier must be 0 to %d, and 0 for a combo (got %d)" % [CardData.MAX_TIER, opens_tier])
 	if needs != &"" and not NEEDS.has(needs):
 		problems.append("needs '%s' is not one of %s" % [needs, NEEDS])
-	for perk: StringName in perks:
-		if not PERKS.has(perk) or perks[perk] < 1:
-			problems.append("perk '%s' must be one of PERKS with a number above 0 (got %d)" % [perk, perks[perk]])
+	for perk_list: Dictionary[StringName, int] in [perks, own_perks]:
+		for perk: StringName in perk_list:
+			if not PERKS.has(perk) or perk_list[perk] < 1:
+				problems.append("perk '%s' must be one of PERKS with a number above 0 (got %d)" % [perk, perk_list[perk]])
+	for bonus: StringName in own_bonuses:
+		if not is_own_bonus(bonus) or own_bonuses[bonus] < 1:
+			problems.append("own_bonuses: '%s' is unknown or not above 0 (got %d)" % [bonus, own_bonuses[bonus]])
+	if own_shape != &"" and not Ids.SHAPES.has(own_shape):
+		problems.append("own_shape '%s' is not an attack shape" % own_shape)
+	if teaches != null:
+		for problem in teaches.validate():
+			problems.append("teaches: %s" % problem)
+		if teaches.mana_cost < 1:
+			problems.append("teaches: the commander's ability needs a mana_cost")
 	if (card_id == &"") != (card_copies == 0) or card_copies < 0:
 		problems.append("card_id and card_copies go together (got '%s', %d)" % [card_id, card_copies])
 	for bonuses: Dictionary[StringName, int] in [troop_pct, troop_flat]:
@@ -176,6 +216,7 @@ func validate() -> PackedStringArray:
 		problems.append("card_group '%s' is not one of %s" % [card_group, CARD_GROUPS])
 	if (card_group == &"") != (changes.max() == 0):
 		problems.append("card_group and at least one card change go together")
-	if card_id == &"" and card_group == &"" and troop_pct.is_empty() and troop_flat.is_empty() and perks.is_empty():
+	if card_id == &"" and card_group == &"" and troop_pct.is_empty() and troop_flat.is_empty() and perks.is_empty() \
+			and own_bonuses.is_empty() and own_perks.is_empty() and own_shape == &"" and teaches == null:
 		problems.append("it does nothing")
 	return problems

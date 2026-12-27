@@ -330,6 +330,7 @@ func test_new_game_to_save_and_load_end_to_end() -> void:
 	await _settle()
 	menu.new_game_seed = SEED
 	(menu.get_node("%NewGameButton") as Button).pressed.emit()
+	(menu.get_node("%ClassPanel") as ClassPanel).get_button(&"commander").pressed.emit()
 	await _settle()
 	var overworld := SceneRouter.current as OverworldView
 	assert_not_null(overworld, "New Game opens the overworld")

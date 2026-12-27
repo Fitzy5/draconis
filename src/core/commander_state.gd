@@ -21,7 +21,7 @@ var hero_ranks := HeroRanks.new() ## XP and rank of each champion in its class.
 var skills := SkillState.new() ## Abilities learned from the hidden skill tree (4e).
 
 
-## A level-1 commander at full HP, with SP and KN from the rules.
+## A level-1 commander at full HP, with SP and KN from the rules; its class may bring more SP (`mag` of its type).
 ## Returns null (and reports an error) without rules or for a type that is not a commander.
 static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderState:
 	if definition == null or definition.kind != Ids.UNIT_KIND_COMMANDER or rules == null:
@@ -30,10 +30,15 @@ static func create(definition: UnitTypeData, rules: RulesConfig) -> CommanderSta
 		return null
 	var commander := CommanderState.new()
 	commander.type = definition
-	commander.spell_power = rules.commander_start_spell_power
+	commander.spell_power = rules.commander_start_spell_power + definition.mag
 	commander.knowledge = rules.commander_start_knowledge
 	commander.current_hp = commander.get_max_hp(rules)
 	return commander
+
+
+## The class the player chose for the commander, or null for a type without one.
+func get_hero_class() -> HeroClassData:
+	return type.hero_classes[0] if not type.hero_classes.is_empty() else null
 
 
 ## What the permanent passives add to one effect (Ids.PASSIVE_EFFECTS). Every rule reads passives through this.
@@ -67,29 +72,41 @@ func get_offer() -> Array[StringName]:
 	return offer
 
 
-## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig), plus what equipment adds to that.
+## type.hp plus the per-level gain for every level above 1 (rate in RulesConfig), raised by the class skills.
+func get_own_max_hp(rules: RulesConfig) -> int:
+	return roundi((type.hp + rules.commander_hp_per_level * (level - 1))
+		* (1.0 + skills.get_own_bonus(HeroClassData.BONUS_HP_PCT) / 100.0))
+
+
+## get_own_max_hp() plus what equipment adds to that.
 func get_max_hp(rules: RulesConfig) -> int:
-	var own := type.hp + rules.commander_hp_per_level * (level - 1)
+	var own := get_own_max_hp(rules)
 	return own + GearState.total(gear.get_worn(type.id), Ids.STAT_HP, own)
 
 
 ## Cards in the hand of each of the commander's turns (4f): commander_start_hand_size at every level, plus passives
-## (Quick Mind).
+## (Quick Mind) and class skills.
 func get_hand_size(rules: RulesConfig) -> int:
-	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE)
+	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE) + skills.get_own_bonus(SkillData.OWN_HAND)
 
 
 ## The mana for a whole battle, which the commander's cards and the heroes' abilities share: mana_per_battle +
-## floor(KN / mana_per_knowledge), plus passives (Deep Focus). No turn brings more.
+## floor(KN / mana_per_knowledge), plus passives (Deep Focus) and class skills. No turn brings more.
 func get_max_mana(rules: RulesConfig) -> int:
 	@warning_ignore("integer_division")
 	var from_knowledge := get_knowledge() / rules.mana_per_knowledge
-	return rules.mana_per_battle + from_knowledge + get_passive_bonus(Ids.PASSIVE_START_MANA)
+	return rules.mana_per_battle + from_knowledge + get_passive_bonus(Ids.PASSIVE_START_MANA) \
+		+ skills.get_own_bonus(SkillData.OWN_MANA)
 
 
-## SP with gear: what cards, previews and the HUD use. `spell_power` stays the value earned by levels.
+## SP earned by levels plus that of the class skills.
+func get_own_spell_power() -> int:
+	return spell_power + skills.get_own_bonus(Ids.STAT_MAG)
+
+
+## SP with gear: what cards, abilities, previews and the HUD use. `spell_power` stays the value earned by levels.
 func get_spell_power() -> int:
-	return spell_power + GearState.total(gear.get_worn(type.id), Ids.STAT_MAG, spell_power)
+	return get_own_spell_power() + GearState.total(gear.get_worn(type.id), Ids.STAT_MAG, get_own_spell_power())
 
 
 ## KN: what mana, previews and the HUD use.
@@ -116,7 +133,10 @@ func make_battle_stack(unit_id: int, rules: RulesConfig) -> StackState:
 		if definition == type:
 			definition = type.duplicate() as UnitTypeData
 		definition.hp = max_hp
+	if not definition.abilities.is_empty(): # then it is a copy already; they grow with SP like the cards
+		definition.mag = get_spell_power()
 	var stack := StackState.from_type(unit_id, definition, Ids.SIDE_HERO, 1)
 	stack.top_hp = mini(current_hp, max_hp)
 	GearState.add_perks(stack, gear.get_worn(type.id))
+	skills.apply_to_commander(stack)
 	return stack

@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_class")
 id = &"wizard"
+commander_text = "Starts with more Ability Power, so every damage and healing ability does more. Little HP: keep Jan behind the soldiers."
 rank_names = PackedStringArray("Wizard", "High Wizard", "Arch Wizard", "High Arch Wizard", "Draconic Wizard")
 rank_xp = Array[int]([0, 1500, 7000, 18000, 45000])
 rank_bonuses = Array[Dictionary]([{}, {

@@ -105,6 +105,7 @@ func test_new_game_opens_overworld_with_the_starter_army_and_cards() -> void:
 	var menu := await _main_menu()
 	assert_eq(menu.name, &"MainMenu")
 	_button(menu, "NewGameButton").pressed.emit()
+	(menu.get_node("%ClassPanel") as ClassPanel).get_button(&"commander").pressed.emit()
 	await _settle()
 	assert_true(SceneRouter.current is OverworldView, "overworld opened")
 	var game := GameManager.game
@@ -134,6 +135,7 @@ func test_new_game_opens_overworld_with_the_starter_army_and_cards() -> void:
 func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	var menu := await _main_menu()
 	_button(menu, "NewGameButton").pressed.emit()
+	(menu.get_node("%ClassPanel") as ClassPanel).get_button(&"commander").pressed.emit()
 	await _settle()
 	var first := GameManager.game
 	assert_gt(first.rng.get_seed(), 0, "seed picked from the clock")
@@ -141,6 +143,7 @@ func test_two_new_games_differ_in_seed_but_not_in_army() -> void:
 	await _settle()
 	assert_null(GameManager.game)
 	_button(SceneRouter.current, "NewGameButton").pressed.emit()
+	(SceneRouter.current.get_node("%ClassPanel") as ClassPanel).get_button(&"commander").pressed.emit()
 	await _settle()
 	assert_not_same(GameManager.game, first, "a fresh game")
 	assert_eq(GameManager.game.collection.size(), 10)

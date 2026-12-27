@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitLook" format=3]
+
+[ext_resource type="Script" path="res://src/scenes/common/visuals/unit_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"commander_wizard"
+model = "res://art/models/units/commander_wizard.glb"
+scale = 0.74
+paint = Dictionary[StringName, StringName]({&"Main_Dark": &"cloth_pale", &"Main*": &"bone", &"Hair": &"cloth_dark", &"Hooves": &"cloth_dark", &"Muzzle": &"stone", &"Eye_*": &"cloth_dark"})
+glow = Dictionary[StringName, StringName]({&"glow_fire": &"fire", &"glow_magic_lightning": &"magic_lightning"})
+clips = Dictionary[StringName, StringName]({&"idle": &"Sit_Chair_Idle_Riding", &"walk": &"Sit_Chair_Idle_Riding", &"attack": &"Melee_1H_Attack_Chop", &"hit": &"Hit_A", &"death": &"Death_A", &"defend": &"Melee_Blocking", &"cast": &"Ranged_Magic_Spellcasting"})
+mount = "res://art/models/creatures/Horse.gltf"
+mount_scale = 0.23
+mount_stretch = Vector3(0.72, 1.08, 0.94)
+mount_clips = Dictionary[StringName, StringName]({&"idle": &"Idle", &"walk": &"Walk", &"attack": &"Attack_Headbutt", &"hit": &"Idle_HitReact1", &"death": &"Death"})
+seat = Vector3(0, 0.33, 0.4)
+walk_metres_per_second = 0.56
+strike_at = 0.4
+hit_effect = "res://src/scenes/combat/effects/hit_slash.tscn"
+step_sound = &"walk"
+attack_sound = &"swing_light"
+hurt_sound = &"hurt_human"
+death_sound = &"death_human"

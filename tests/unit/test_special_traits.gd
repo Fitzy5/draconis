@@ -52,8 +52,12 @@ func _run_to(battle: BattleState, unit_id: int) -> void:
 func test_every_unit_has_its_own_valid_trait() -> void:
 	assert_true(_content.is_valid(), "%s" % [_content.errors])
 	var seen: Dictionary[StringName, bool] = {}
+	var jan := (_content.units.get_by_id(&"commander") as UnitTypeData).special
 	for type: UnitTypeData in _content.units.get_all():
 		assert_not_null(type.special, "%s has a special trait" % type.id)
+		if type.kind == Ids.UNIT_KIND_COMMANDER and type.id != &"commander":
+			assert_eq(type.special, jan, "%s is the same person in another class" % type.id)
+			continue
 		if type.special != null:
 			assert_false(seen.has(type.special.id), "%s is the only one with it" % type.id)
 			assert_false(type.special.get_text().contains("{"), type.special.get_text())

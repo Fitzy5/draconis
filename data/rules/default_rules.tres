@@ -114,6 +114,7 @@ spell_power_per_odd_level = 2
 knowledge_per_even_level = 2
 offer_card_count = 3
 offer_started_skills = 2
+offer_class_skills = 1
 combo_tree_skills = 2
 skill_row_levels = Array[int]([2, 3, 6, 9])
 card_strength_per_skill = 10

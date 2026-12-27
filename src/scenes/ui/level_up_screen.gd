@@ -1,7 +1,7 @@
 class_name LevelUpScreen
 extends FloatingPanel
-## The level-up choice (M12-T2): a modal panel with the level reached, what it gave and the 3 choices of the oldest
-## pending offer: skills of the hidden trees, or cards. A click on one takes it (GameState.choose_offer). When it completes a
+## The level-up choice (M12-T2): a modal panel with the level reached, what it gave and the choices of the oldest
+## pending offer: a skill of the commander's class first, then skills of the hidden trees, or cards. A click on one takes it (GameState.choose_offer). When it completes a
 ## combo, that is shown next, on its own, with a button to go on. With more offers waiting (several levels at once) the next
 ## one is shown; after the last the panel closes. It cannot be closed without picking.
 ## LevelUpMenu puts it on screen.
@@ -127,12 +127,14 @@ func _make_card(card_id: StringName) -> Button:
 		CardFace.Picture.ABOVE)
 	face.name = "Face"
 	if skill != null: # a skill is a trait of the commander
-		face.add_star(Ids.RARITY_COMMON)
+		face.add_star(InventoryScreen.rarity_of(skill))
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(face)
 	face.add_text(String(card.rarity).capitalize() if skill == null else _describe_kind(skill)).name = "Rarity"
-	var text := card.description if skill == null else skill.description
+	var text := card.description if card != null else ""
+	if skill != null: # what it opens is on the line above
+		text = skill.description if skill.teaches == null else UnitSheet.skill_text(skill, game.commander, content.rules)
 	if skill != null and card != null:
 		text += "\nAlso gives %d cards: %s" % [skill.card_copies, card.description]
 	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
@@ -143,6 +145,8 @@ func _make_card(card_id: StringName) -> Button:
 	return button
 
 
-## The line under a skill's name: the kind of ability cards it opens. The trees themselves stay hidden.
-static func _describe_kind(skill: SkillData) -> String:
+## The line under a skill's name: the class it belongs to, or the kind of ability cards it opens. The trees themselves stay hidden.
+func _describe_kind(skill: SkillData) -> String:
+	if skill.is_class_skill():
+		return "%s skill" % (content.classes.get_by_id(skill.hero_class) as HeroClassData).get_rank_name(1)
 	return skill.describe_opening() if skill.opens_tier > 0 else "Permanent ability"

@@ -617,6 +617,12 @@ The player never sees the tree, a path or a requirement. An ability is only ever
 
 - `HeroProgression.roll_level_offer`: `offer_started_skills` skills of started trees, the rest from new trees, never one that would
   do nothing yet, cards only when skills run out, shuffled. A combo is learned with the pick that completes it and shown on its own.
+- **Class trees** (2026-12-27): the player picks the commander's class for a new game (`ClassPanel`, main menu). Each class is a
+  unit type of kind `commander` with one of the `HeroClassData` in `hero_classes`; `commander.tres` is the Knight, so older saves
+  are Knights. A skill with `hero_class` belongs to that class's tree of 7 (4 rows). Every offer has `offer_class_skills` of
+  them, first, on top of the others. They may change the commander itself: `SkillState.raise_commander` (stats, shape, abilities;
+  used by `BaseStats.raise`), `apply_to_commander` (perks), and the getters of `CommanderState` (HP, Ability Power, mana, cards).
+  An ability a skill `teaches` costs mana like a hero's. `Content.get_commanders` lists the choices.
 - `SkillState.can_use` decides which cards enter the deck (`Deck.build`); the Abilities screen dims the others.
   A learned skill opens the cards of its tree up to its `opens_tier`; the player reads "Opens tier 2 attack abilities".
 - **Perks** are the rules skills change. The ones of the troops travel on `StackState.perks` and are read where the number is

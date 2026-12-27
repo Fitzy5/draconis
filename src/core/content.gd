@@ -157,14 +157,26 @@ func check_skills() -> PackedStringArray:
 			problems.append("skill '%s': unknown card '%s'" % [skill.id, skill.card_id])
 		for required_id in skill.requires:
 			var required := skills.get_by_id(required_id) as SkillData
-			if required == null or required == skill or required.tree != skill.tree:
+			if required == null or required == skill or required.tree != skill.tree or required.hero_class != skill.hero_class:
 				problems.append("skill '%s': requires '%s', which is not another skill of its tree" % [skill.id, required_id])
+		if skill.is_class_skill() and not get_commanders().any(func(type: UnitTypeData) -> bool:
+				return type.hero_classes.any(func(own: HeroClassData) -> bool: return own.id == skill.hero_class)):
+			problems.append("skill '%s': the commander cannot be a '%s'" % [skill.id, skill.hero_class])
 	for tree in SkillData.TREES:
 		for tier in range(1, CardData.MAX_TIER + 1):
 			if skills.size() > 0 and not skills.get_all().any(func(skill: SkillData) -> bool:
 					return skill.tree == tree and skill.opens_tier == tier):
 				problems.append("skills: none opens tier %d of the tree '%s'" % [tier, tree])
 	return problems
+
+
+## The commanders a new game can start with, one for each class, sorted by id.
+func get_commanders() -> Array[UnitTypeData]:
+	var result: Array[UnitTypeData] = []
+	for type: UnitTypeData in units.get_all():
+		if type.kind == Ids.UNIT_KIND_COMMANDER:
+			result.append(type)
+	return result
 
 
 ## The cards found by random chance (CardData.is_obtainable), by id: level-up offers and loot pick from these.
