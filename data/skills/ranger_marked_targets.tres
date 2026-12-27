@@ -6,10 +6,10 @@
 script = ExtResource("1_skill")
 id = &"ranger_marked_targets"
 display_name = "Marked Targets"
-description = "Your troops have 15% more attack in battle."
+description = "Your troops do 10% more damage in battle."
 hero_class = &"ranger"
 class_row = 3
 requires = Array[StringName]([&"ranger_splitting_arrow", &"ranger_quick_hands"])
 troop_pct = Dictionary[StringName, int]({
-&"atk": 15
+&"damage_pct": 10
 })

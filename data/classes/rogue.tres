@@ -12,27 +12,23 @@ rank_names = PackedStringArray("Rogue", "High Rogue", "Arch Rogue", "High Arch R
 rank_xp = Array[int]([0, 1500, 7000, 18000, 45000])
 rank_bonuses = Array[Dictionary]([{}, {
 &"hp_pct": 10,
-&"dmg_pct": 20,
-&"atk": 2,
+&"atk_pct": 30,
 &"ini": 1,
 &"resist": 2
 }, {
 &"hp_pct": 20,
-&"dmg_pct": 40,
-&"atk": 4,
+&"atk_pct": 60,
 &"ini": 1,
 &"resist": 2
 }, {
 &"hp_pct": 35,
-&"dmg_pct": 70,
-&"atk": 6,
+&"atk_pct": 105,
 &"ini": 2,
 &"mag": 1,
 &"resist": 4
 }, {
 &"hp_pct": 50,
-&"dmg_pct": 100,
-&"atk": 8,
+&"atk_pct": 155,
 &"ini": 3,
 &"mov": 1,
 &"mag": 1,

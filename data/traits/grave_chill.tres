@@ -6,9 +6,9 @@
 script = ExtResource("1_trait")
 id = &"grave_chill"
 display_name = "Grave Chill"
-description = "All your units have -{amount} ATK while it lives."
+description = "All your units do {amount}% less damage while it lives."
 effect = &"aura"
-amount = -2
+amount = -10
 radius = 99
-stat = &"atk"
+stat = &"damage_pct"
 on_enemies = true

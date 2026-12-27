@@ -122,7 +122,7 @@ func test_trees_open_and_strengthen_their_cards() -> void:
 	# 4 Light skills = +40%, 2 Dark ones = +20%, 1 Arcane one = +10%, and what the skills say.
 	# Card -> [amount, per SP, turns (0 = the whole battle), cost]
 	var expected := {
-		&"battle_cry": [18, 0, 2, 1], &"iron_hide": [18, 0, 0, 1], &"war_song": [96, 0, 0, 3],
+		&"battle_cry": [18, 0, 2, 1], &"iron_hide": [18, 0, 0, 1], &"war_song": [42, 0, 0, 3],
 		&"mend": [24, 8, 0, 1], &"greater_mend": [64, 24, 0, 2], &"healing_rain": [32, 13, 0, 3],
 		&"weaken": [-21, 0, 2, 1], &"fire_bolt": [14, 5, 0, 2], &"stall": [0, 0, 0, 2],
 	}
@@ -255,10 +255,10 @@ func test_class_skills_change_the_commander_in_battle() -> void:
 	var jan := battle.stacks[1]
 	var plain := _content.units.get_by_id(&"commander") as UnitTypeData
 	assert_eq([jan.type.hp, jan.top_hp], [313, 250], "+25% of 250; the skills came after the HP was set")
-	assert_eq([jan.type.dmg_min, jan.type.dmg_max, jan.get_resistance(Ids.DAMAGE_SLASH)], [8, 16, 25])
+	assert_eq([jan.type.atk, jan.get_resistance(Ids.DAMAGE_SLASH)], [12.0, 25])
 	assert_eq([jan.get_shape(_content.rules), jan.get_perk(SkillData.PERK_STRIKE_BACK)], [Ids.SHAPE_MASS, 100])
 	assert_eq(battle.stacks[2].get_perk(SkillData.PERK_STRIKE_BACK), 0, "only the commander")
-	assert_eq(plain.dmg_min, 4, "the definition itself is untouched")
+	assert_eq(plain.atk, 6.0, "the definition itself is untouched")
 	for i in 20:
 		if battle.active_unit_id == 1:
 			break

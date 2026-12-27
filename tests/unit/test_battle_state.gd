@@ -4,8 +4,8 @@ extends GutTest
 #   - a champion takes one slot; too many units, tiles outside the zone, overlaps and huge units in dungeons are refused;
 #   - turns come from the timeline; commander down = cards locked; the result has stack counts and commander HP.
 #
-# Tests with exact numbers use made-up types (_type) with a fixed damage roll (dmg_min = dmg_max), ATK = DEF
-# (so the attack modifier is 1.0) and rules without crits: damage = count * dmg. The rest uses the real roster.
+# Tests with exact numbers use made-up types (_type) with attack 3
+# and no resistance: damage = count * attack. The rest uses the real roster.
 
 const AllChampions := preload("res://tests/fixtures/all_champions.gd")
 const OVERWORLD := Ids.ARENA_OVERWORLD
@@ -14,13 +14,12 @@ const HERO := Ids.SIDE_HERO
 const ENEMY := Ids.SIDE_ENEMY
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules.
 
 
 func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 	_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 
 
@@ -45,7 +44,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -583,10 +582,10 @@ func test_melee_attack_and_retaliation_with_exact_numbers():
 	# 10 * 3 = 30 off 80: 50 left = 5 creatures. They strike back: 5 * 3 = 15 off 100: 85 = 9 creatures.
 	assert_true(result.ok)
 	assert_eq(result.events, [
-		{"type": &"attacked", "unit_id": 2, "target_id": 3, "hit": true, "crit": false, "amount": 30, "shot": false},
+		{"type": &"attacked", "unit_id": 2, "target_id": 3, "hit": true, "amount": 30, "shot": false},
 		{"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 50},
 		{"type": &"creatures_killed", "unit_id": 3, "killed": 3, "count": 5},
-		{"type": &"retaliated", "unit_id": 3, "target_id": 2, "crit": false, "amount": 15},
+		{"type": &"retaliated", "unit_id": 3, "target_id": 2, "amount": 15},
 		{"type": &"damaged", "unit_id": 2, "amount": 15, "hp": 85},
 		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9}] as Array[Dictionary])
 	assert_eq([battle.stacks[2].count, battle.stacks[2].top_hp], [9, 5])
@@ -595,7 +594,7 @@ func test_melee_attack_and_retaliation_with_exact_numbers():
 
 func test_a_stack_strikes_back_once_until_its_own_turn():
 	# a acts three times for every turn of b.
-	var battle := _duel({"ini": 30, "dmg_min": 1, "dmg_max": 1, "hp": 1000}, {"ini": 10}, 10, 100)
+	var battle := _duel({"ini": 30, "atk": 1, "hp": 1000}, {"ini": 10}, 10, 100)
 	var may_strike := true
 	var retaliations := 0
 	var unanswered := 0
@@ -641,7 +640,7 @@ func test_shooters_reach_as_far_as_their_range_until_the_shots_run_out():
 
 
 func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():
-	var hydra := _made(&"hydra_like", 1, HERO, {"size": 2, "dmg_min": 7, "dmg_max": 7, "hp": 500,
+	var hydra := _made(&"hydra_like", 1, HERO, {"size": 2, "atk": 7, "hp": 500,
 		"traits": [&"multi_strike"] as Array[StringName]})
 	var battle := _started(_config([_at(hydra, Vector2i(0, 0))], [_made(&"b", 2, ENEMY), _made(&"c", 2, ENEMY),
 		_made(&"d", 2, ENEMY), _made(&"e", 2, ENEMY)]))
@@ -717,7 +716,7 @@ func test_cards_need_the_commanders_own_turn():
 
 func test_commander_down_locks_the_cards_and_the_army_fights_on():
 	var config := _with_cards(_config([_at(_made(&"a", 50, HERO), Vector2i(2, 0))],
-		[_made(&"b", 20, ENEMY), _made(&"ogre", 1, ENEMY, {"dmg_min": 40, "dmg_max": 40, "hp": 30})]))
+		[_made(&"b", 20, ENEMY), _made(&"ogre", 1, ENEMY, {"atk": 40, "hp": 30})]))
 	config.commander.current_hp = 30
 	var battle := _started(config)
 	battle.stacks[4].anchor = battle.stacks[1].anchor + Vector2i(2, 0)

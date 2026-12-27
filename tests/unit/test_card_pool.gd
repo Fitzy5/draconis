@@ -9,9 +9,9 @@ const ALL_ENEMIES := Ids.TARGET_ALL_ENEMIES
 
 # id -> [tier, cost, effect, target, X, turns, stat or damage type, per SP]
 const POOL := {
-	&"battle_cry": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 2, Ids.STAT_ATK, 0],
+	&"battle_cry": [1, 1, Ids.EFFECT_DAMAGE_PCT, ALLY, 15, 2, &"", 0],
 	&"iron_hide": [1, 1, Ids.EFFECT_MODIFY_STAT, ALLY, 15, 0, Ids.STAT_RESIST, 0],
-	&"weaken": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 2, Ids.STAT_ATK, 0],
+	&"weaken": [1, 1, Ids.EFFECT_DAMAGE_PCT, ENEMY, -15, 2, &"", 0],
 	&"sunder": [1, 1, Ids.EFFECT_MODIFY_STAT, ENEMY, -15, 0, Ids.STAT_RESIST, 0],
 	&"haste": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ALLY, 4, 0, &"", 0],
 	&"slow": [1, 1, Ids.EFFECT_MODIFY_INITIATIVE, ENEMY, -4, 0, &"", 0],
@@ -28,17 +28,17 @@ const POOL := {
 	&"chain_lightning": [3, 3, Ids.EFFECT_DAMAGE, ENEMY, 12, 0, Ids.DAMAGE_ENERGY, 4],
 	&"firestorm": [3, 3, Ids.EFFECT_DAMAGE, Ids.TARGET_AREA, 8, 0, Ids.DAMAGE_FIRE, 3],
 	&"greater_mend": [2, 3, Ids.EFFECT_HEAL, ALLY, 40, 0, &"", 15],
-	&"war_fury": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 100, 0, Ids.STAT_ATK, 0],
+	&"war_fury": [2, 3, Ids.EFFECT_DAMAGE_PCT, ALLY, 40, 0, &"", 0],
 	&"stone_skin": [2, 3, Ids.EFFECT_MODIFY_STAT, ALLY, 30, 0, Ids.STAT_RESIST, 0],
-	&"cripple": [2, 3, Ids.EFFECT_MODIFY_STAT, ENEMY, -75, 0, Ids.STAT_ATK, 0],
+	&"cripple": [2, 3, Ids.EFFECT_DAMAGE_PCT, ENEMY, -40, 0, &"", 0],
 	&"shatter": [2, 2, Ids.EFFECT_MODIFY_STAT, ENEMY, -30, 0, Ids.STAT_RESIST, 0],
 	&"healing_rain": [3, 5, Ids.EFFECT_HEAL, ALL_ALLIES, 20, 0, &"", 8],
-	&"war_song": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 80, 0, Ids.STAT_ATK, 0],
+	&"war_song": [3, 4, Ids.EFFECT_DAMAGE_PCT, ALL_ALLIES, 35, 0, &"", 0],
 	&"shield_chant": [3, 5, Ids.EFFECT_MODIFY_STAT, ALL_ALLIES, 25, 0, Ids.STAT_RESIST, 0],
-	&"terror": [3, 4, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -50, 0, Ids.STAT_ATK, 0],
+	&"terror": [3, 4, Ids.EFFECT_DAMAGE_PCT, ALL_ENEMIES, -35, 0, &"", 0],
 	&"ruin": [3, 3, Ids.EFFECT_MODIFY_STAT, ALL_ENEMIES, -20, 0, Ids.STAT_RESIST, 0],
-	&"embolden": [2, 4, Ids.EFFECT_MODIFY_STAT, ALLY, 25, 2, Ids.STAT_ATK, 0],
-	&"jinx": [2, 4, Ids.EFFECT_MODIFY_STAT, ENEMY, -25, 2, Ids.STAT_ATK, 0],
+	&"embolden": [2, 4, Ids.EFFECT_DAMAGE_PCT, ALLY, 25, 2, &"", 0],
+	&"jinx": [2, 4, Ids.EFFECT_DAMAGE_PCT, ENEMY, -25, 2, &"", 0],
 }
 const BASIC := {
 	&"spark": [1, 1, Ids.EFFECT_DAMAGE, ENEMY, 6, 0, Ids.DAMAGE_FIRE, 3],

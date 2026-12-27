@@ -4,5 +4,5 @@
 
 [node name="SpellHeal" type="Node3D"]
 script = ExtResource("1")
-style = 13
+style = 12
 seconds = 0.8

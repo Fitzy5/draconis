@@ -3,7 +3,7 @@ extends GutTest
 #   - it handles footprints, flying, ranged units (shoot when they can, no wasted moves) and abilities;
 #   - it never issues an illegal action over 200 seeds.
 #
-# Hand-worked cases use made-up types (_type): HP 10, damage 3, ATK = DEF, INI 10, MOV 4, no crits, so 10 of them hit
+# Hand-worked cases use made-up types (_type): HP 10, attack 3, INI 10, MOV 4, so 10 of them hit
 # for 30 HP = 3 creatures. Unit ids: 1 = the commander, then the player's stacks, then the enemies; _battle puts
 # every unit on the tile it is given. The commander stands in the bottom left corner unless a test moves it.
 # Unless a test is about the commander, the deciding unit is an enemy (the AI's normal job).
@@ -17,13 +17,12 @@ const RANGED := {"attack_range": 4, "shots": 5}
 const RANGED_HERO := {"attack_range": 4, "shots": 5, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## One action, like every ranged unit.
 
 var _content: Content
-var _rules: RulesConfig ## The real rules without crits.
+var _rules: RulesConfig ## The real rules.
 
 
 func before_all():
 	_content = Content.load_default()
 	_rules = _content.rules.duplicate()
-	_rules.crit_chance = 0.0
 	_rules.starter_cards = _content.cards.get_ids() # these tests play every card without learning its tree
 
 
@@ -39,7 +38,7 @@ func _type(id: StringName, fields: Dictionary = {}) -> UnitTypeData:
 	var type := UnitTypeData.new()
 	type.id = id
 	type.display_name = String(id)
-	var all := {"hp": 10, "atk": 5, "dmg_min": 3, "dmg_max": 3, "ini": 10, "mov": 4, "gold_cost": 1}
+	var all := {"hp": 10, "atk": 3, "ini": 10, "mov": 4, "gold_cost": 1}
 	all.merge(fields, true)
 	for field: String in all:
 		type.set(field, all[field])
@@ -187,7 +186,7 @@ func test_it_queues_behind_allies_and_gets_close_when_walled_off():
 
 func test_it_picks_the_hit_that_costs_the_enemy_most():
 	# Both adjacent, 30 damage either way: creatures that deal 9 instead of 3 are worth more per HP.
-	assert_eq(_choice(_battle([[Vector2i(5, 4), 10], [Vector2i(5, 6), 10, {"dmg_min": 9, "dmg_max": 9}]],
+	assert_eq(_choice(_battle([[Vector2i(5, 4), 10], [Vector2i(5, 6), 10, {"atk": 9}]],
 		[[Vector2i(5, 5), 10, {"traits": [Ids.TRAIT_NO_RETALIATION] as Array[StringName]}]], 4)), "attack 3")
 	# Same creatures, but one stack has only 10 HP: 20 of the 30 would be wasted on it.
 	var free := {"traits": [Ids.TRAIT_NO_RETALIATION] as Array[StringName]}
@@ -294,7 +293,7 @@ func test_an_ability_comes_with_a_free_attack_or_replaces_a_weaker_one():
 	# Ember by 10 = 20 damage. When it has to walk: damage 3 each = 30 (better), damage 1 each = 10 (worse).
 	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"traits":
 		[Ids.TRAIT_NO_RETALIATION] as Array[StringName]})]], 3)), "move (6, 5), attack 2")
-	battle = _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"dmg_min": 1, "dmg_max": 1})]], 3)
+	battle = _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, _knows(&"ember", {"atk": 1})]], 3)
 	assert_eq(_choice(battle), "ember 2")
 	battle.stacks[3].ability_uses[&"ember"] = 0
 	assert_eq(_choice(battle), "move (6, 5), attack 2", "no uses left")
@@ -330,7 +329,7 @@ func test_shield_wall_goes_to_the_ally_in_danger():
 
 
 func test_static_slows_the_enemy_that_hits_hardest():
-	assert_eq(_choice(_battle([[Vector2i(0, 0), 10], [Vector2i(0, 2), 10, {"dmg_min": 6, "dmg_max": 6}]],
+	assert_eq(_choice(_battle([[Vector2i(0, 0), 10], [Vector2i(0, 2), 10, {"atk": 6}]],
 		[[Vector2i(14, 5), 10, _knows(&"static")]], 4)), "static 3")
 
 
@@ -554,8 +553,8 @@ func _random_battle(rng: Rng) -> BattleState:
 
 
 func _random_stack(rng: Rng, id: StringName, side: StringName, arena: StringName) -> StackState:
-	var fields := {"hp": rng.roll(1, 60), "atk": rng.roll(0, 20), "dmg_min": rng.roll(1, 5),
-		"dmg_max": rng.roll(5, 9), "ini": rng.roll(4, 14), "mov": rng.roll(0, 9),
+	var fields := {"hp": rng.roll(1, 60), "atk": rng.roll(1, 12),
+		"ini": rng.roll(4, 14), "mov": rng.roll(0, 9),
 		"size": rng.roll(1, 3 if arena == Ids.ARENA_OVERWORLD else 2)}
 	if rng.chance(0.35):
 		fields.merge({"attack_range": rng.roll(2, 9), "shots": rng.roll(1, 6)})

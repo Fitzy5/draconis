@@ -6,7 +6,7 @@
 script = ExtResource("1_skill")
 id = &"rogue_quick_profit"
 display_name = "Quick Profit"
-description = "Your troops have 15% more attack in battle, and Jan gets 2 mana for each enemy stack defeated on their own turn."
+description = "Your troops do 10% more damage in battle, and Jan gets 2 mana for each enemy stack defeated on their own turn."
 hero_class = &"rogue"
 class_row = 3
 requires = Array[StringName]([&"rogue_poisoned_blade", &"rogue_cruel_edge"])
@@ -14,5 +14,5 @@ own_perks = Dictionary[StringName, int]({
 &"mana_per_kill": 2
 })
 troop_pct = Dictionary[StringName, int]({
-&"atk": 15
+&"damage_pct": 10
 })

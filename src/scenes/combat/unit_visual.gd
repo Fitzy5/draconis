@@ -4,7 +4,6 @@ extends RefCounted
 ## read from its UnitLook. A shooter striking in melee chops, and lands a small thud. Display only.
 
 const SHOOTER_MELEE_EFFECT := "res://src/scenes/combat/effects/hit_thud.tscn"
-const CRIT_EFFECT := "res://src/scenes/combat/effects/hit_crit.tscn"
 const SWEEP_EFFECT := "res://src/scenes/combat/effects/hit_sweep.tscn" ## Around a unit that hits all its neighbours.
 
 var type: UnitTypeData

@@ -9,9 +9,6 @@ extends RefCounted
 ##   An element whose settlement is free (its mage tower) comes up trait_tower_factor times as often.
 
 
-const MODIFIER_SOURCE := &"unit_traits" ## Of their damage bonus on a battle copy.
-
-
 ## The offer for the next level the stack has yet to pick for, rolled once and kept in StackState.trait_offer. `taught`:
 ## the elements of the free settlements. Changes nothing when no pick is open or the offer is there already.
 static func roll_offer(stack: StackState, catalog: DataCatalog, taught: Array[StringName], rng: Rng, rules: RulesConfig) -> void:
@@ -91,7 +88,7 @@ static func total(stack: StackState, effect: StringName, rules: RulesConfig, dam
 
 
 ## Puts the working traits on a battle copy whose stats are raised already (BaseStats.make_unit): its own copy of the
-## stat block, a modifier and its perks. The element and the attack shape are read from the picks (StackState).
+## stat block and its perks. The element and the attack shape are read from the picks (StackState).
 static func apply(unit: StackState, rules: RulesConfig) -> void:
 	if unit.get_active_traits(rules).is_empty():
 		return
@@ -105,9 +102,7 @@ static func apply(unit: StackState, rules: RulesConfig) -> void:
 		var points := total(unit, UnitTraitData.EFFECT_RESIST, rules, damage_type)
 		if points > 0:
 			type.resistances[damage_type] = type.get_resistance(damage_type) + points
-	var damage := total(unit, UnitTraitData.EFFECT_DAMAGE, rules)
-	if damage > 0:
-		unit.set_modifier(MODIFIER_SOURCE, Ids.STAT_DAMAGE_PCT, 0, 1.0 + damage / 100.0)
+	type.raise_atk(total(unit, UnitTraitData.EFFECT_ATK, rules))
 	var strike_back := total(unit, UnitTraitData.EFFECT_STRIKE_BACK, rules)
 	if strike_back > 0:
 		unit.perks[SkillData.PERK_STRIKE_BACK] = unit.get_perk(SkillData.PERK_STRIKE_BACK) + strike_back

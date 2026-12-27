@@ -99,7 +99,6 @@ more licences, the files are used under CC0. All are placeholders: cut, levelled
 | `hit_fire_1 to _2` | [25 CC0 bang / firework SFX](https://opengameart.org/content/25-cc0-bang-firework-sfx): `bang_03.ogg`, `bang_08.ogg` |
 | `hit_sparks_1 to _2` | [Spell sounds](https://opengameart.org/content/spell-sounds): `electricspell.ogg`, `electricspell2.ogg` |
 | `hit_sweep` | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes): `sword.5.ogg` |
-| `hit_crit` | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes): `sword_clash.2.ogg` |
 | `counter` | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes): `sword_clash.6.ogg` |
 | `defend` | [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack): `chainmail2.wav` |
 | `bow_draw` | [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects): `creak1.ogg` |

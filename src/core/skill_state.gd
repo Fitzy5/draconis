@@ -64,11 +64,10 @@ func raise_commander(type: UnitTypeData) -> UnitTypeData:
 	if not learned.any(func(skill: SkillData) -> bool: return skill.is_class_skill()):
 		return type
 	var raised := type.duplicate() as UnitTypeData
-	for stat: StringName in [Ids.STAT_ATK, Ids.STAT_INI, Ids.STAT_MOV, SkillData.OWN_RANGE, SkillData.OWN_SHOTS]:
+	for stat: StringName in [Ids.STAT_INI, Ids.STAT_MOV, SkillData.OWN_RANGE, SkillData.OWN_SHOTS]:
 		raised.set(stat, int(type.get(stat)) + get_own_bonus(stat))
 	raised.add_physical_resistance(get_own_bonus(Ids.STAT_RESIST))
-	for field: String in ["dmg_min", "dmg_max"]:
-		raised.set(field, roundi(int(type.get(field)) * (1.0 + get_own_bonus(HeroClassData.BONUS_DMG_PCT) / 100.0)))
+	raised.raise_atk(get_own_bonus(HeroClassData.BONUS_ATK_PCT))
 	raised.abilities = type.abilities.duplicate()
 	for skill in learned:
 		if skill.own_shape != &"":
@@ -108,7 +107,7 @@ func apply_to_troop(stack: StackState) -> void:
 	for skill in learned:
 		for perk: StringName in skill.perks:
 			stack.perks[perk] = stack.get_perk(perk) + skill.perks[perk]
-	for stat in Ids.STACK_STATS:
+	for stat in Ids.STACK_MODIFIERS:
 		var pct := 0
 		var flat := 0
 		for skill in learned:

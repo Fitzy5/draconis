@@ -16,8 +16,6 @@ func _type(id: StringName, hp: int = 10, kind: StringName = Ids.UNIT_KIND_CREATU
 	t.kind = kind
 	t.hp = hp
 	t.atk = 5
-	t.dmg_min = 1
-	t.dmg_max = 3
 	t.ini = 8
 	t.mov = mov
 	t.tier = 1
@@ -297,8 +295,6 @@ func test_validate_reports_each_broken_rule():
 	t.display_name = " "
 	t.kind = &"dragon"
 	t.hp = 0
-	t.dmg_min = 0
-	t.dmg_max = -1
 	t.ini = 0
 	t.size = 4
 	t.damage_type = Ids.DAMAGE_FIRE
@@ -313,8 +309,6 @@ func test_validate_reports_each_broken_rule():
 	_problems_contain(t, "display_name is empty")
 	_problems_contain(t, "kind 'dragon'")
 	_problems_contain(t, "hp must be at least 1")
-	_problems_contain(t, "dmg_min must be at least 1")
-	_problems_contain(t, "dmg_max (-1) is below dmg_min (0)")
 	_problems_contain(t, "ini must be at least 1")
 	_problems_contain(t, "size must be 1, 2 or 3")
 	_problems_contain(t, "damage_type 'fire'")
@@ -325,7 +319,7 @@ func test_validate_reports_each_broken_rule():
 	_problems_contain(t, "'flying' is listed more than once")
 	_problems_contain(t, "unknown damage type 'acid'")
 	_problems_contain(t, "mag must be 0 unless")
-	_problems_contain(t, "atk must not be negative")
+	_problems_contain(t, "atk must be above 0")
 
 
 func test_validate_checks_shots_range_and_recruiting_by_kind():

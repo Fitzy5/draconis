@@ -6,8 +6,8 @@
 script = ExtResource("1_trait")
 id = &"burning_zeal"
 display_name = "Burning Zeal"
-description = "The whole army gets +{amount} ATK while it lives."
+description = "The whole army does {amount}% more damage while it lives."
 effect = &"aura"
-amount = 3
+amount = 15
 radius = 99
-stat = &"atk"
+stat = &"damage_pct"

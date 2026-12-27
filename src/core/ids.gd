@@ -11,7 +11,7 @@ const SIDE_ENEMY := &"enemy"
 const SIDES: Array[StringName] = [SIDE_HERO, SIDE_ENEMY]
 
 # Stack stats (ROADMAP 4b.4.1).
-const STAT_ATK := &"atk" # ATK
+const STAT_ATK := &"atk" # Attack: the damage of one creature. Its exact value has a decimal: StackState.get_attack()
 ## Points of resistance to the three physical types together: what gear, upgrades, cards and Defend change. The unit's own
 ## numbers, one for each damage type, are in UnitTypeData.resistances (StackState.get_resistance adds both).
 const STAT_RESIST := &"resist"
@@ -205,7 +205,7 @@ const TRAIT_SPLIT := &"split" # splits into two stacks the first time it is hit 
 const TRAITS: Array[StringName] = [TRAIT_FLYING, TRAIT_MULTI_STRIKE, TRAIT_NO_RETALIATION, TRAIT_SPLIT]
 
 # What the special trait of a unit does (TraitData.effect, ROADMAP 4h). `amount` is a percentage unless it says otherwise.
-const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of `stat`
+const SPECIAL_AURA := &"aura" # units within `radius` get `amount` points of resistance or percent of damage (`stat`)
 const SPECIAL_MULTIPLY := &"multiply" # new creatures, a share of the stack, every few turns
 const SPECIAL_REGENERATE := &"regenerate" # heals a share of its full HP at the start of its turn
 const SPECIAL_TEND := &"tend" # heals the most hurt friend in reach by `amount` HP at the start of its turn

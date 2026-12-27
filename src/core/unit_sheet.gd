@@ -368,14 +368,17 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 static func _attack_rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	var result: Array[Row] = []
 	var type := stack.type
-	result.append(_stat_row("Attack", stack, Ids.STAT_ATK))
-	var damage := "%d-%d %s" % [type.dmg_min, type.dmg_max, type.damage_type]
+	var own := stack.unraised_type.atk if stack.unraised_type != null else type.atk
+	var attack := _row("Attack", number(stack.get_attack()))
+	if not is_equal_approx(stack.get_attack(), own):
+		attack.base = number(own)
+		attack.change = 1 if stack.get_attack() > own else -1
+	result.append(attack)
+	var damage := "%s %s" % [number(total_damage(stack)), type.damage_type]
 	var element := stack.get_element(battle.rules)
 	if element != &"":
 		damage += " +%d%% %s" % [roundi(stack.get_element_share(battle.rules) * 100.0), element]
-	if type.kind == Ids.UNIT_KIND_CREATURE:
-		damage += " each"
-	result.append(_row("Damage", damage))
+	result.append(_row("Total damage", damage))
 	if stack.get_shape(battle.rules) != &"":
 		result.append(_row("Attack shape", stack.get_shape(battle.rules)))
 	return result
@@ -406,14 +409,35 @@ static func resistance_list(stack: StackState) -> String:
 ## "5 slash" after the icon of attack, with the icon of the element on top.
 static func attack_brief(stack: StackState, rules: RulesConfig) -> String:
 	var element := stack.get_element(rules)
-	return "%s %d %s%s" % [Glyph.ATK, stack.get_stat(Ids.STAT_ATK), stack.type.damage_type,
+	return "%s %s %s%s" % [Glyph.ATK, number(stack.get_attack()), stack.type.damage_type,
 		"" if element == &"" else " +" + Glyph.DAMAGE_TYPES[element]]
 
 
-## What the attack line has no room for: "Damage 2-4 slash each", then range, initiative and speed.
+## "3", or "3.6": with one decimal only when it is not whole.
+static func number(value: float) -> String:
+	return str(snappedf(value, 0.1)).trim_suffix(".0")
+
+
+## What the whole stack does with one attack, buffs included, before the resistance of the target.
+static func total_damage(stack: StackState) -> float:
+	return stack.count * stack.get_attack() * stack.get_damage_multiplier()
+
+
+## "Total damage 10 × 3 +20% = 36 slash": the count, the attack of one creature and the buffs. Without the parts that change nothing.
+static func damage_text(stack: StackState) -> String:
+	var steps := number(stack.get_attack())
+	if stack.type.kind == Ids.UNIT_KIND_CREATURE:
+		steps = "%d × %s" % [stack.count, steps]
+	var buffs := roundi((stack.get_damage_multiplier() - 1.0) * 100.0)
+	if buffs != 0:
+		steps += " %+d%%" % buffs
+	var total := number(total_damage(stack))
+	return "Total damage %s%s %s" % ["" if steps == total else steps + " = ", total, stack.type.damage_type]
+
+
+## What the attack line has no room for: the total damage of the stack, then range, initiative and speed.
 static func attack_text(stack: StackState, rules: RulesConfig) -> String:
-	var lines: PackedStringArray = ["Damage %d-%d %s%s" % [stack.type.dmg_min, stack.type.dmg_max, stack.type.damage_type,
-		" each" if stack.type.kind == Ids.UNIT_KIND_CREATURE else ""]]
+	var lines: PackedStringArray = [damage_text(stack)]
 	if stack.get_shape(rules) != &"":
 		lines.append("Attack shape: %s" % stack.get_shape(rules))
 	lines.append("Range %s" % range_text(stack))
@@ -495,9 +519,10 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 	for source: StringName in stack.auras:
 		var special := stack.auras[source]
 		var line := EffectLine.new()
-		line.text = "%s %+d" % [_short(special.stat), special.amount]
+		var unit := "%" if special.stat == Ids.STAT_DAMAGE_PCT else ""
+		line.text = "%s %+d%s" % [_short(special.stat), special.amount, unit]
 		line.is_buff = special.amount > 0
-		line.icons = "%s%+d" % [Glyph.STATS.get(special.stat, ""), special.amount]
+		line.icons = "%s%+d%s" % [Glyph.STATS.get(special.stat, ""), special.amount, unit]
 		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result
@@ -505,6 +530,8 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 
 static func _short(stat: StringName) -> String:
 	match stat:
+		Ids.STAT_DAMAGE_PCT:
+			return "Damage"
 		Ids.STAT_ATTACK_RANGE:
 			return "Range"
 		Ids.STAT_MOV:

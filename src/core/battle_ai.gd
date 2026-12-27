@@ -345,17 +345,14 @@ class View:
 		if user.can_shoot() or not Damage.can_retaliate(foe, user):
 			return value
 		var survivors := ceilf(maxf(foe.get_total_hp() - amount, 0.0) / foe.type.hp)
-		return value - hit_value(foe, user, -1, 0, true) * survivors / foe.count
+		return value - hit_value(foe, user, 0, true) * survivors / foe.count
 
 	## What one hit of `attacker` on `target` takes at full strength, no retaliation for it.
-	## ATK (-1 = as it is) and more physical resistance for the target can be given to ask "what if".
-	func hit_value(attacker: StackState, target: StackState, atk: int = -1, resistance: int = 0,
+	## More physical resistance for the target can be given to ask "what if".
+	func hit_value(attacker: StackState, target: StackState, resistance: int = 0,
 			is_retaliation := false) -> float:
 		var amount := Damage.expected_stack_damage(attacker, target, false, _multiplier(attacker, target, 0, is_retaliation),
 			battle.rules, is_retaliation, resistance)
-		if atk >= 0:
-			amount *= Damage.stack_attack_mod(atk, battle.rules) \
-				/ Damage.stack_attack_mod(attacker.get_stat(Ids.STAT_ATK), battle.rules)
 		return hp_value(target, amount)
 
 	## Damage effects and special traits together.
@@ -367,13 +364,13 @@ class View:
 	## The best hit a unit has on any living enemy of its own: what one of its turns is worth.
 	func threat(stack: StackState) -> float:
 		if not _threats.has(stack.unit_id):
-			_threats[stack.unit_id] = _best_hit(stack, -1)
+			_threats[stack.unit_id] = _best_hit(stack)
 		return _threats[stack.unit_id]
 
-	func _best_hit(stack: StackState, atk: int) -> float:
+	func _best_hit(stack: StackState) -> float:
 		var best := 0.0
 		for enemy: StackState in _enemies_of(stack):
-			best = maxf(best, hit_value(stack, enemy, atk))
+			best = maxf(best, hit_value(stack, enemy))
 		return best
 
 	## The worst hit a unit can take from one enemy that could get to it on its next turn.
@@ -381,7 +378,7 @@ class View:
 		var worst := 0.0
 		for enemy: StackState in _enemies_of(stack):
 			if _can_reach(enemy, stack):
-				worst = maxf(worst, hit_value(enemy, stack, -1, more_resistance))
+				worst = maxf(worst, hit_value(enemy, stack, more_resistance))
 		return worst
 
 	## Rough check, ignoring walls and other units.
@@ -470,7 +467,7 @@ class View:
 			BattleCards.status_mult(definition))
 		match stat:
 			Ids.STAT_ATK:
-				return turns * (_best_hit(stack, after) - threat(stack)) if _is_engaged(stack) else 0.0
+				return turns * threat(stack) * (after / float(maxi(stack.get_stat(stat), 1)) - 1.0) if _is_engaged(stack) else 0.0
 			Ids.STAT_RESIST:
 				return turns * (_worst_hit(stack, 0) - _worst_hit(stack, after - stack.get_stat(stat)))
 			Ids.STAT_INI:

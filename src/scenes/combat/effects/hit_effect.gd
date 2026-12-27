@@ -5,7 +5,7 @@ extends Node3D
 ## spell's colour comes from its SpellLook). It plays once when it enters the
 ## tree and frees itself. Display only.
 
-enum Style { SLASH, THUD, CLAWS, BITE, FIRE, SPARKS, CRIT, SWEEP, RISE, SINK, STREAK, FLASH, FROST, HEAL }
+enum Style { SLASH, THUD, CLAWS, BITE, FIRE, SPARKS, SWEEP, RISE, SINK, STREAK, FLASH, FROST, HEAL }
 
 const TRAIL := 2 ## Smaller squares that follow each flying one. The filter smears them.
 const TRAIL_DELAY := 0.05
@@ -41,8 +41,6 @@ func _ready() -> void:
 			_burst(8, 0.8, 1.6, 2.2, Palette.shared().fire_core, Palette.shared().ember)
 		Style.SPARKS:
 			_burst(7, 0.5, 1.7, 0.6, GlowShapes.core(color), color)
-		Style.CRIT:
-			_star()
 		Style.SWEEP:
 			_sweep()
 		Style.RISE:
@@ -133,23 +131,6 @@ func _fly(from: Vector3, to: Vector3, side: float, head: Color, trail: Color, de
 		tween.tween_callback(node.show)
 		tween.tween_property(node, "position", to, time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		tween.parallel().tween_property(node, "scale", Vector3.ONE * 0.01, time * 0.5).set_delay(time * 0.5)
-
-
-## A star of long spikes: a critical hit.
-func _star() -> void:
-	var star := Node3D.new()
-	add_child(star)
-	for i in 8:
-		var spike := PrismMesh.new()
-		spike.size = Vector3(0.6, 1.8 if i % 2 == 0 else 1.1, 0.04)
-		var node := _flat(spike, color, star)
-		node.rotation.z = TAU * i / 8.0
-		node.position = node.basis.y * (spike.size.y * 0.5 + 0.25)
-		_fade(node.create_tween(), node)
-	_turn_to_camera(star)
-	star.scale = Vector3.ONE * 0.3
-	star.create_tween().tween_property(star, "scale", Vector3.ONE * 1.3, seconds * 0.5) \
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 ## A ring running out along the ground: a blow at everything around the attacker.

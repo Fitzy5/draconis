@@ -10,7 +10,6 @@ var _rules: RulesConfig
 func before_all():
 	_content = Content.load_default()
 	_rules = AllChampions.with_places(_content.rules)
-	_rules.crit_chance = 0.0
 
 
 func _type(id: StringName) -> UnitTypeData:
@@ -82,7 +81,7 @@ func test_equipment_counts_only_for_its_wearer_and_only_while_worn():
 	assert_true(game.equip_item(&"knight", _item(&"winter_edge"), _rules))
 	assert_eq(game.army.gear_bag, {_item(&"banner_of_war"): 1, _item(&"dragon_lance"): 1} as Dictionary[GearData, int])
 	var raised := BaseStats.raise(knight.type, commander)
-	assert_eq([raised.hp, raised.atk, raised.ini], [bare.hp + roundi(bare.hp * 0.35), bare.atk + roundi(bare.atk * 0.2), bare.ini])
+	assert_eq([raised.hp, raised.atk, raised.ini], [bare.hp + roundi(bare.hp * 0.35), snappedf(bare.atk * 1.2, 0.1), bare.ini])
 	assert_eq(raised.get_resistance(Ids.DAMAGE_BLUNT) - bare.get_resistance(Ids.DAMAGE_BLUNT), 10)
 	var unit := BaseStats.make_unit(knight, commander, _rules)
 	assert_eq([unit.get_element(_rules), unit.get_element_share(_rules)], [Ids.DAMAGE_COLD, _rules.element_share])

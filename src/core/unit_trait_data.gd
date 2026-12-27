@@ -4,7 +4,7 @@ extends Resource
 ## `data/unit_traits/<id>.tres`. Picking it again raises its tier. Read-only at runtime. The one special trait a unit is
 ## born with is a TraitData.
 
-const EFFECT_DAMAGE := &"damage_pct" ## % more damage with every attack.
+const EFFECT_ATK := &"atk_pct" ## % more attack.
 const EFFECT_HP := &"hp_pct" ## % more HP for each creature.
 const EFFECT_RESIST := &"resist" ## Points of resistance to each of `damage_types`.
 const EFFECT_INI := &"ini"
@@ -13,7 +13,7 @@ const EFFECT_STRIKE_BACK := &"strike_back_pct" ## % more damage when it strikes 
 const EFFECT_ELEMENT := &"element_pct" ## Extra damage of the element in `damage_types`, in % of the hit.
 const EFFECT_REGROWTH := &"regrowth_pct" ## Heals this % of its full HP at the start of its turn.
 const EFFECT_SHAPE := &"shape" ## Its attacks get `shape`. No number.
-const EFFECTS: Array[StringName] = [EFFECT_DAMAGE, EFFECT_HP, EFFECT_RESIST, EFFECT_INI, EFFECT_MOV, EFFECT_STRIKE_BACK,
+const EFFECTS: Array[StringName] = [EFFECT_ATK, EFFECT_HP, EFFECT_RESIST, EFFECT_INI, EFFECT_MOV, EFFECT_STRIKE_BACK,
 	EFFECT_ELEMENT, EFFECT_REGROWTH, EFFECT_SHAPE]
 
 @export var id: StringName ## Unique across data/unit_traits, the file name.

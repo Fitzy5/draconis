@@ -6,9 +6,9 @@
 script = ExtResource("1_skill")
 id = &"knight_strong_arm"
 display_name = "Strong Arm"
-description = "Jan's attacks do 50% more damage."
+description = "Jan gets +50% attack."
 hero_class = &"knight"
 class_row = 1
 own_bonuses = Dictionary[StringName, int]({
-&"dmg_pct": 50
+&"atk_pct": 50
 })

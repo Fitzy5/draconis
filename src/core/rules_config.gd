@@ -5,8 +5,6 @@ extends Resource
 ## Defaults are 0 on purpose: a value missing from the data file fails validate().
 
 @export_group("Combat")
-@export var crit_chance: float = 0.0 ## Chance a hit is a critical (0..1).
-@export var crit_multiplier: float = 0.0 ## Damage multiplier on a critical.
 @export var min_damage: int = 0 ## A hit never deals less than this.
 @export var defend_resist: int = 0 ## Physical resistance while defending.
 
@@ -126,16 +124,11 @@ extends Resource
 @export var cone_max_length: int = 0 ## Tiles the cone reaches at most, however far the unit shoots.
 @export var concentrated_bonus: float = 0.0 ## Extra damage of a concentrated attack (0.25 = +25%).
 @export var concentrated_resist_ignored: float = 0.0 ## Part of the target's resistance a concentrated attack ignores.
-@export var stack_atk_weight: float = 0.0 ## mod = 1 + this * (ATK - stack_atk_average), before the clamp.
-@export var stack_atk_average: int = 0 ## The ATK at which a hit does exactly the damage in the unit's range.
-@export var stack_mod_min: float = 0.0 ## Lowest ATK damage multiplier for stacks.
-@export var stack_mod_max: float = 0.0 ## Highest ATK damage multiplier for stacks.
 @export var shooter_adjacent_multiplier: float = 0.0 ## Damage multiplier for a shot while an enemy is next to the shooter.
 
 @export_group("Power rating (phase 2)")
 ## Weights of the 4b.4.8 power formulas (PowerRating, M9-T4).
 @export var power_scale: float = 0.0 ## creature_power = round(power_scale * sqrt(offense * defense) * ...).
-@export var power_atk_weight: float = 0.0 ## offense *= 1 + this * ATK.
 @export var power_min_through: float = 0.0 ## defense = HP / the part of physical damage that gets through, never counted below this.
 @export var power_ini_divisor: float = 0.0 ## offense *= INI / this.
 @export var power_ranged_factor: float = 0.0 ## offense *= this for a ranged unit (RNG above 1).
@@ -255,10 +248,7 @@ func is_passable(terrain: StringName) -> bool:
 ## Returns a list of problems with these numbers. Empty means valid.
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()
-	for field in ["crit_chance"]:
-		_check_probability(problems, field)
-	for field in ["crit_multiplier", "timeline_scale", "element_share", "stack_atk_weight", "stack_mod_min",
-			"stack_mod_max", "shooter_adjacent_multiplier", "cone_share", "cone_half_angle", "concentrated_bonus",
+	for field in ["timeline_scale", "element_share", "shooter_adjacent_multiplier", "cone_share", "cone_half_angle", "concentrated_bonus",
 			"concentrated_resist_ignored", "unit_battles_per_level", "power_shape_factor"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
@@ -280,8 +270,6 @@ func validate() -> PackedStringArray:
 		if str(objective.get("title", "")).is_empty() or typeof(objective.get("guards")) != TYPE_ARRAY \
 				or typeof(objective.get("last_day")) != TYPE_INT or typeof(day_before) != TYPE_INT or objective["last_day"] <= day_before:
 			problems.append("main_objectives: each needs a title, guards and a last_day after the one before (got %s)" % objective)
-	if stack_mod_min > stack_mod_max:
-		problems.append("stack_mod_min (%s) is above stack_mod_max (%s)" % [stack_mod_min, stack_mod_max])
 	_check_reward_weights(problems, "reward_kind_weights", Ids.REWARDS)
 	_check_reward_weights(problems, "reward_gear_tier_weights", range(1, GearData.MAX_TIER + 1))
 	if equipment_slots < 1:
@@ -380,7 +368,7 @@ func validate() -> PackedStringArray:
 			"threat_weak_below"]:
 		if float(get(field)) <= 0.0:
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
-	for field in ["power_atk_weight", "power_ability_weight",
+	for field in ["power_ability_weight",
 			"hero_bonus_sp_kn_weight", "hero_bonus_tier_weight",
 			"hero_bonus_skill_weight"]:
 		if float(get(field)) < 0.0:

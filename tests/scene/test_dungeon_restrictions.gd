@@ -280,10 +280,10 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	await _turn_of(&"commander")
 	var battle_cry := _cards_in_hand(&"battle_cry")[0]
 	assert_false(_view.battle_hand.get_card_button(battle_cry).disabled, "Battle Cry is not greyed out")
-	var atk := archer.get_stat(Ids.STAT_ATK)
+	var share := archer.get_damage_multiplier()
 	await _click(_view.battle_hand.get_card_button(battle_cry))
 	_view.battle_input.unit_picked.emit(archer.unit_id)
-	assert_eq(archer.get_stat(Ids.STAT_ATK), roundi(atk * 1.15), "+15%")
+	assert_almost_eq(archer.get_damage_multiplier(), share * 1.15, 0.0001, "+15%")
 
 	await _turn_of(&"archer")
 	var button := _view.abilities.get_ability_button(&"volley")
