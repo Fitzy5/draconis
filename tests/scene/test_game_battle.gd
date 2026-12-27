@@ -99,7 +99,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	assert_eq((button.get_node("Rows/Picture/CostBadge/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
 	assert_string_contains(_view.mana_panel.mana_bar.plain, " %d/" % _state.deck.mana)
-	await wait_seconds(2.0) # the new cards are shown big before they drop into the hand
+	await wait_seconds(3.0) # the new cards are shown big before they drop into the hand
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
 	assert_true(_state.apply_action(CombatAction.defend(COMMANDER)).ok)
@@ -111,7 +111,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	assert_eq(hand.deals, deals + 1, "the new hand is dealt in")
 	assert_true(hand.is_dealing())
 	assert_lt((hand.cards.get_child(4) as Control).modulate.a, 1.0, "the last card is still arriving")
-	await wait_seconds(1.0)
+	await wait_seconds(3.0)
 	assert_eq((hand.cards.get_child(4) as Control).modulate.a, 1.0)
 
 

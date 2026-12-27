@@ -9,8 +9,9 @@ extends Control
 ## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
 ## one unit or an area is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
 ## previews, and clicking plays. Right-click or clicking the card again puts it back.
-## New cards cannot be missed (camilo, 2026-12-27): they come up big over the hand under "New cards", then drop into it, and a gold
-## frame blinks around each until the mouse has been on the hand. A click skips the showing.
+## Drawing cannot be missed (camilo, 2026-12-27): every commander turn the cards fly one by one out of the pile (DeckPile), turn over
+## big above the hand under "Jan draws 5 cards", then drop into it, and a gold frame blinks around each until the mouse has
+## been on the hand. A click skips the rest once all are out. What is left at the end of the turn flies back.
 ## It only calls BattleState's queries and play_card().
 
 const CARD_SIZE := Vector2(80, 70)
@@ -23,8 +24,8 @@ const FAN_DEGREES := 0.0 ## Tilt between neighbours. Pixel pictures and letters 
 const FAN_DROP := 2.0 ## Pixels a card sits lower per step from the middle, squared.
 const LIFT := 8.0
 const GREYED_MODULATE := Color(0.55, 0.55, 0.55, 0.95)
-const DEAL_SECONDS := 0.22
-const DEAL_STAGGER := 0.07
+const DEAL_SECONDS := 0.36 ## The flight of one card.
+const DEAL_STAGGER := 0.16
 const REVEAL_SCALE := 2.0 ## New cards are shown this big at first, less when they would not fit the window.
 const REVEAL_LIFT := 150.0 ## Pixels over the hand.
 const REVEAL_HOLD := 0.8 ## Seconds they stay there once all have come.
@@ -34,6 +35,7 @@ const NEW_BLINK := 0.9 ## Seconds from bright to bright.
 
 var view: BattleView
 var bar: TimelineBar
+var pile: DeckPile
 var selected := -1 ## Instance id of the card waiting for its target, -1 = none.
 var deal_pending := false ## A new hand was drawn: the next refresh deals it in.
 var deals := 0 ## Deal animations started (for tests).
@@ -42,6 +44,7 @@ var _lifted := -1 ## Instance id of the card under the mouse.
 var _shown: Array = [] ## What the buttons show, to rebuild only when it changes.
 var _deal_tweens: Array[Tween] = []
 var _reveal: Tween ## The new cards, big over the hand, until they are in it.
+var _all_out_in := 0.0 ## Seconds of the showing until the last card has come out.
 var _has_new := false ## Nobody has looked at the new cards yet.
 var _new_time := 0.0
 var _title := Label.new()
@@ -52,7 +55,6 @@ var _draw_pile_size := 0 ## At the last deal: a bigger pile now means the discar
 
 func _ready() -> void:
 	_title.name = "NewCards"
-	_title.text = "%s New cards" % Glyph.CARDS
 	_title.theme_type_variation = &"BattleTitle"
 	_title.add_theme_color_override("font_color", Palette.shared().menu_accent)
 	_title.add_theme_font_size_override("font_size", 40)
@@ -72,11 +74,13 @@ func _process(delta: float) -> void:
 		(card.get_node("New") as CanvasItem).modulate.a = lerpf(0.25, 1.0, bright)
 
 
-## A click while the new cards are shown only puts them into the hand.
+## A click while the new cards are shown only puts them into the hand. While they still come out it does nothing: it was meant for
+## the enemy turn before.
 func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and is_revealing():
-		_end_reveal()
+		if _reveal.get_total_elapsed_time() >= _all_out_in:
+			_end_reveal()
 		get_viewport().set_input_as_handled()
 
 
@@ -90,8 +94,9 @@ static func changes_turn_order(card: CardData) -> bool:
 	return false
 
 
-func setup(battle_view: BattleView, timeline_bar: TimelineBar) -> void:
+func setup(battle_view: BattleView, timeline_bar: TimelineBar, deck_pile: DeckPile) -> void:
 	view = battle_view
+	pile = deck_pile
 	bar = timeline_bar
 	bar.unit_hovered.connect(hover_unit)
 	bar.unit_clicked.connect(pick_unit)
@@ -111,8 +116,10 @@ func refresh() -> void:
 	if selected != -1 and (not visible or not state.deck.hand.has(selected)
 			or not unplayable_reason(selected).is_empty()):
 		cancel()
+	if not is_revealing() and not (deal_pending and visible): # else the deal counts it down
+		pile.show_state(state)
 	if not visible:
-		_end_reveal()
+		_drop_hand()
 		_set_new(false)
 		return
 	var shown: Array = []
@@ -176,10 +183,11 @@ func unplayable_reason(instance_id: int) -> String:
 
 ## The mouse is on a card's button.
 func hover_card(instance_id: int) -> void:
+	if is_revealing():
+		return
 	if instance_id != _lifted:
 		Audio.play(&"card_hover")
-	if not is_revealing():
-		_set_new(false)
+	_set_new(false)
 	_lifted = instance_id
 	_layout()
 	if view.is_busy() or selected != -1 or not unplayable_reason(instance_id).is_empty():
@@ -190,6 +198,8 @@ func hover_card(instance_id: int) -> void:
 
 
 func leave_card() -> void:
+	if is_revealing():
+		return
 	_lifted = -1
 	_layout()
 	if selected == -1:
@@ -357,54 +367,107 @@ func _set_new(is_new: bool) -> void:
 		(card.get_node("New") as CanvasItem).visible = is_new
 
 
-## Shows the cards big over the hand, then lets them drop into it.
-func _start_reveal(arrive_seconds: float) -> void:
+## The commander draws: one card after another flies out of the pile, turns over big above the hand, and all drop into it.
+func _deal() -> void:
+	_set_new(true)
+	if not view.animate:
+		return
+	deals += 1
+	var pile_size := view.state.deck.draw_pile.size()
+	if pile_size > _draw_pile_size and deals > 1:
+		Audio.play(&"card_shuffle")
+	_draw_pile_size = pile_size
 	_end_reveal()
-	var width := minf(FAN_WIDTH, CARD_SIZE.x + (CARD_SIZE.x + CARD_GAP) * (cards.get_child_count() - 1))
+	var count := cards.get_child_count()
+	var width := minf(FAN_WIDTH, CARD_SIZE.x + (CARD_SIZE.x + CARD_GAP) * (count - 1))
 	var big := minf(REVEAL_SCALE, (get_viewport_rect().size.x - 2.0 * CARD_GAP) / width)
 	cards.pivot_offset = Vector2(size.x * 0.5, size.y)
 	cards.scale = Vector2(big, big)
 	cards.position.y = -REVEAL_LIFT
+	_title.text = "%s %s draws %d %s" % [Glyph.CARDS, view.state.commander.type.display_name, count,
+		"card" if count == 1 else "cards"]
 	_title.modulate.a = 1.0
 	_title.position.y = size.y - REVEAL_LIFT - (CARD_SIZE.y + LIFT) * big - _title.get_combined_minimum_size().y
 	_title.show()
-	_reveal = create_tween()
-	_reveal.tween_interval(arrive_seconds + REVEAL_HOLD)
+	pile.show_count(DeckPile.count_of(view.state.deck) + count)
+	var from := cards.get_global_transform().affine_inverse() * pile.global_position
+	var index := 0
+	for card: Control in cards.get_children():
+		_fly(card, from, 1.0 / big, index * DEAL_STAGGER)
+		index += 1
+	_all_out_in = (count - 1) * DEAL_STAGGER + DEAL_SECONDS
+	_reveal = create_tween().set_ignore_time_scale(true) # as long at 2x battle speed: it is there to be seen
+	_reveal.tween_interval(_all_out_in + REVEAL_HOLD)
 	_reveal.tween_property(cards, "scale", Vector2.ONE, REVEAL_DROP).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_reveal.parallel().tween_property(cards, "position:y", 0.0, REVEAL_DROP).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	_reveal.parallel().tween_property(_title, "modulate:a", 0.0, REVEAL_DROP)
 	_reveal.tween_callback(_end_reveal)
 
 
+## One card from the pile to its place, face down until halfway.
+func _fly(card: Control, from: Vector2, start_scale: float, delay: float) -> void:
+	var place := card.position
+	var back := DeckPile.make_back()
+	card.add_child(back)
+	card.modulate.a = 0.0
+	# Scaling is around the middle of the lower edge.
+	card.position = from - card.pivot_offset * (1.0 - start_scale)
+	card.scale = Vector2(start_scale, start_scale)
+	var tween := card.create_tween().set_ignore_time_scale(true)
+	tween.tween_interval(delay)
+	tween.tween_callback(func() -> void:
+		card.modulate.a = 1.0
+		pile.take_one()
+		Audio.play(&"card_draw"))
+	tween.tween_property(card, "position", place, DEAL_SECONDS).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.parallel().tween_property(card, "scale:y", 1.0, DEAL_SECONDS * 0.5)
+	tween.parallel().tween_property(card, "scale:x", 0.0, DEAL_SECONDS * 0.5)
+	tween.parallel().tween_callback(back.hide).set_delay(DEAL_SECONDS * 0.5)
+	tween.parallel().tween_property(card, "scale:x", 1.0, DEAL_SECONDS * 0.5).from(0.0).set_delay(DEAL_SECONDS * 0.5)
+	_deal_tweens.append(tween)
+
+
+## Everything in its place in the hand, at once.
 func _end_reveal() -> void:
-	if _reveal != null:
-		_reveal.kill()
-		_reveal = null
+	if _reveal == null:
+		return
+	_reveal.kill()
+	_reveal = null
+	for tween in _deal_tweens:
+		tween.kill()
+	_deal_tweens.clear()
+	for card: Control in cards.get_children():
+		card.modulate.a = 1.0
+		card.scale = Vector2.ONE
+		var back := card.get_node_or_null("Back")
+		if back != null:
+			card.remove_child(back)
+			back.queue_free()
 	cards.scale = Vector2.ONE
 	cards.position.y = 0.0
 	_title.hide()
+	pile.show_state(view.state)
+	_layout()
 
 
-func _deal() -> void:
-	_set_new(true)
-	if not view.animate:
-		return
-	deals += 1
-	if view.state.deck.draw_pile.size() > _draw_pile_size and deals > 1:
-		Audio.play(&"card_shuffle")
-	_draw_pile_size = view.state.deck.draw_pile.size()
-	var index := 0
-	for card: Control in cards.get_children():
-		card.scale = Vector2(0.05, 1.0)
-		card.modulate.a = 0.0
-		var tween := card.create_tween().set_parallel(true)
-		var delay := index * DEAL_STAGGER
-		tween.tween_property(card, "scale", Vector2.ONE, DEAL_SECONDS).set_delay(delay)
-		tween.tween_property(card, "modulate:a", 1.0, DEAL_SECONDS).set_delay(delay)
-		tween.tween_callback(Audio.play.bind(&"card_draw")).set_delay(delay)
-		_deal_tweens.append(tween)
-		index += 1
-	_start_reveal(index * DEAL_STAGGER + DEAL_SECONDS)
+## The turn is over: the cards that are left go back to the pile.
+func _drop_hand() -> void:
+	_end_reveal()
+	_shown = []
+	_lifted = -1
+	for card: Button in cards.get_children():
+		if card.is_queued_for_deletion():
+			continue
+		if not view.animate:
+			card.queue_free()
+			continue
+		card.reparent(get_parent())
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		(card.get_node("New") as CanvasItem).hide()
+		var tween := card.create_tween().set_ignore_time_scale(true)
+		tween.tween_property(card, "global_position", pile.global_position, REVEAL_DROP) \
+			.set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tween.tween_callback(card.queue_free)
 
 
 func _make_card(instance_id: int) -> Button:

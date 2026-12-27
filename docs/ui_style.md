@@ -54,7 +54,7 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
 - Every unit in battle has a `HealthBar` over it: the HP left of the whole stack.
 - Pointing at a target in battle shows at the cursor exactly what will happen: HP and creatures lost, and what comes back
   (`BattleState.preview_attack()`, the attack fought on copies). A new rule of an attack is in it by itself.
-- New cards in hand come up big, then have a blinking gold frame until the mouse has been on the hand (`BattleHand`).
+- New cards in hand fly out of the draw pile (`DeckPile`) and come up big, then have a blinking gold frame until the mouse has been on the hand (`BattleHand`).
 - Words stay for stories.
 - The full text is always one hover away. Nothing may be only an icon without a tooltip.
 
