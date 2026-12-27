@@ -14,7 +14,7 @@ const COLORS: Dictionary[String, StringName] = {
 	Glyph.SLASH: &"steel", Glyph.BLUNT: &"steel", Glyph.COLD: &"magic_frost", Glyph.EARTH: &"straw", Glyph.FIRE: &"fire",
 	Glyph.ENERGY: &"magic_lightning", Glyph.MAP: &"active", Glyph.DUNGEON: &"menu_text_muted", Glyph.LOCK: &"menu_text_muted",
 	Glyph.SOONER: &"menu_good", Glyph.LATER: &"menu_bad", Glyph.HOME: &"menu_accent", Glyph.BAG: &"menu_text_muted",
-	Glyph.WIN: &"gold",
+	Glyph.WIN: &"gold", Glyph.LOST: &"menu_bad",
 }
 
 var plain := "" ## The text without its colors.

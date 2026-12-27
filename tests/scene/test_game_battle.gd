@@ -99,7 +99,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 	assert_eq((button.get_node("Rows/Picture/CostBadge/Cost") as Label).text, "2")
 	assert_eq((button.get_node("Rows/Text") as Label).text, _content.cards.get_by_id(&"fire_bolt").description)
 	assert_string_contains(_view.mana_panel.mana_bar.plain, " %d/" % _state.deck.mana)
-	await wait_seconds(1.0)
+	await wait_seconds(2.0) # the new cards are shown big before they drop into the hand
 	assert_false(hand.is_dealing())
 	var deals := hand.deals
 	assert_true(_state.apply_action(CombatAction.defend(COMMANDER)).ok)
@@ -154,7 +154,8 @@ func test_an_area_card_shows_its_tiles_and_plays_on_the_clicked_tile() -> void:
 	assert_eq(BattleCards.area_tiles(_state, goblins.anchor, 3).size(), 7)
 	assert_eq(_highlights("Area"), 1)
 	assert_eq(_highlights("Hit_"), BattleCards.area_targets(_state, goblins.anchor, 3).size())
-	assert_string_contains(_view.hint_label.text, "Goblin −")
+	assert_true(_view.shot_label.visible)
+	assert_string_contains(_view.shot_label.text, "Goblin −")
 	_view.battle_input.tile_hovered.emit(Vector2i(0, 0))
 	assert_eq(BattleCards.area_tiles(_state, Vector2i(0, 0), 3).size(), 3, "clipped at the grid's edge")
 	assert_eq(_highlights("Area"), 1)
@@ -203,7 +204,9 @@ func test_pointing_at_an_enemy_shows_whether_it_is_in_range() -> void:
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range, 0)
 	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_true(_view.shot_label.visible)
-	assert_string_contains(_view.shot_label.text, "100%")
+	var expected := _state.preview_attack(goblins.unit_id).damage[goblins.unit_id]
+	assert_string_contains(_view.shot_label.text, "%s−%d" % [Glyph.DAMAGE, expected])
+	assert_false(_view.shot_label.text.contains("%"), "nothing weakens the shot")
 	goblins.anchor = bowmen.anchor + Vector2i(bowmen.type.attack_range + 2, 0)
 	_view._show_attack(goblins.unit_id, Vector2(300, 200))
 	assert_string_contains(_view.shot_label.text, "50%")
