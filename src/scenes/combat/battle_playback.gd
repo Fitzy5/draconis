@@ -80,6 +80,7 @@ var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the ca
 var _sharing := false
 var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
+var _attacking := false ## Playing an attack and what comes of it: only damage and creatures lost get a number.
 var _turn_start_id := BattleGridView.NO_UNIT ## The unit whose turn just began, until the sound of an ended status.
 var _look_id: StringName = &"" ## The last card, ability or Defend: what the next status_added looks like.
 
@@ -101,6 +102,7 @@ func reset(new_state: BattleState) -> void:
 	_sharing = false
 	_cast = null
 	_blows.clear()
+	_attacking = false
 	_turn_start_id = BattleGridView.NO_UNIT
 	_look_id = &""
 
@@ -229,6 +231,11 @@ func _run_queue() -> void:
 func _start_step(step: Step) -> void:
 	_current = step
 	_elapsed = 0.0
+	if step.kind in [BattleTiming.STRIKE, BattleTiming.SHOT]:
+		_attacking = true
+	elif step.kind in [BattleTiming.WALK, BattleTiming.CAST] \
+			or step.events[0]["type"] in [BattleState.EVENT_TURN_STARTED, BattleState.EVENT_TURN_ENDED]:
+		_attacking = false
 	for event in step.events:
 		_show_result(step.kind, event)
 		if not quiet:
@@ -327,17 +334,16 @@ func _sound_status_end(unit_id: int) -> void:
 func _show_number(kind: StringName, event: Dictionary) -> void:
 	if event["type"] == BattleState.EVENT_CREATURES_KILLED:
 		field.show_creatures(event["unit_id"], -event["killed"])
+	elif kind == BattleTiming.HIT:
+		_show_damage(event)
+	if _attacking:
+		return
 	if event["type"] == BattleState.EVENT_TEMP_HP:
 		field.show_floating_text(event["unit_id"], "+%d temporary HP" % event["amount"], BattleGridView.HEAL_COLOR)
 	if event["type"] == BattleState.EVENT_TRAIT_USED:
 		field.show_floating_text(event["unit_id"], _special_of(event).display_name,
-			BattleGridView.BADGE_COLOR, BattleGridView.CREATURES_FONT_SIZE, 1.2)
+			BattleGridView.BADGE_COLOR, 0.9)
 	match kind:
-		BattleTiming.RETALIATION:
-			field.show_floating_text(event["unit_id"], "Counter!", BattleGridView.COUNTER_COLOR,
-				BattleGridView.FLOAT_FONT_SIZE, 0.6)
-		BattleTiming.HIT:
-			_show_damage(event)
 		BattleTiming.HEAL:
 			field.show_floating_text(event["unit_id"], "+%d" % event["amount"], BattleGridView.HEAL_COLOR)
 			if event.get("revived", 0) > 0:
@@ -346,15 +352,12 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 
 
-## A retaliation's number is orange.
+## All the damage in one number, orange for a retaliation's. An immune unit shows 0.
 func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
 	var blow: Dictionary = _blows.get(unit_id, {})
 	_blows.erase(unit_id)
 	var absorbed: int = event.get("absorbed", 0)
-	if event["amount"] + absorbed == 0:
-		field.show_floating_text(unit_id, "Immune", BattleGridView.DAMAGE_COLOR)
-		return
 	var color := BattleGridView.DAMAGE_COLOR
 	if blow.get("type") == BattleState.EVENT_RETALIATED:
 		color = BattleGridView.COUNTER_COLOR
