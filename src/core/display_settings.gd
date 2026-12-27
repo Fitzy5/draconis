@@ -8,6 +8,9 @@ const PATH := "user://settings.cfg"
 const SECTION := "display"
 const HEIGHTS: Array[int] = [720, 900, 1080, 1440, 2160]
 const WINDOW_SHAPE := 16.0 / 9.0
+const UI_SPACE := Vector2(1280.0, 720.0) ## The least room the menus are laid out in.
+const UI_FULL_HEIGHT := 1440.0 ## Window height at which menus are drawn at their own size (16 px text); higher windows enlarge them.
+const UI_STEP := 0.5 ## A dot of the menu font is 2 px, so only steps of a half keep every dot equally big.
 
 var fullscreen := true
 var height := 1440 ## On a smaller screen the largest that fits is used.
@@ -36,6 +39,13 @@ func resolution(space: Vector2i) -> Vector2i:
 		if size.y <= height:
 			best = size
 	return best
+
+
+## How many screen pixels one menu pixel takes in a window of this size: 1 up to 1440p, 1.5 at 4K, and less only in
+## a window too small for the menus.
+static func ui_scale(window: Vector2) -> float:
+	var room := minf(window.x / UI_SPACE.x, window.y / UI_SPACE.y)
+	return minf(room, maxf(1.0, snappedf(window.y / UI_FULL_HEIGHT, UI_STEP)))
 
 
 ## A missing or broken file, or a value of the wrong kind, leaves the default.

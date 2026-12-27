@@ -23,6 +23,10 @@ What you get: drag by the title, stays inside the window, remembered place until
 front, Esc closes the front panel (pause menu when none), at most two open (a third closes the oldest), clicks
 and wheel on a panel never reach the game.
 
+Menus do not grow with the window: they are drawn at their own size up to 1440p and at 1.5x in 4K
+(`DisplaySettings.ui_scale`, set by the autoload `Display`), so a panel made for 1280x720 covers a quarter of a 1440p
+screen. Tests and small windows still have 1280x720 of room, so everything must fit there.
+
 Keep a panel at most 608 px wide so two fit side by side at 1280x720. The inventory and Spells screens are
 the exceptions: their sections fill the width, because things are dragged between them.
 
@@ -40,6 +44,8 @@ Frames and font are in since M27-T6, cards, portraits and icons since M27-T7.
 - Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
   32x32 is shown at 32 or 64, not at 40. Nearest is the default filter of the project.
 - Text sizes are multiples of 8: 16 for text, 24 for titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
+- Letters, words and lines stand closer than the font files say: the three `FontVariation`s at the top of `theme.tres` (text,
+  heading, title) take the space away. Use those, never the font files directly.
 
 Sizes and export settings for each picture are in `docs/art_guide.md`.
 
