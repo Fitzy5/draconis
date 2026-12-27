@@ -18,8 +18,8 @@ extends RefCounted
 ## - Each of MOVE, ATTACK and ABILITY at most once a turn; the commander plays
 ##   `commander_cards_per_turn` cards (1).
 ## - DEFEND needs an action left and ends the turn. END_TURN ends it without a bonus.
-## - WAIT needs an action left and puts the rest of the turn half an interval later on the timeline: what the unit
-##   already did still counts then.
+## - WAIT needs an action left and puts the turn half an interval later on the timeline. A unit that already moved,
+##   attacked or used an ability has nothing to put off: WAIT then ends its turn like END_TURN, and the next one is new.
 ## - The turn ends by itself once no action is left and no melee attack can be made.
 ## The grid is made of hexes (Hex). An attack reaches as many tiles as the unit's range (StackState.get_reach); melee
 ## units have range 1, the tiles right around them.
@@ -293,7 +293,7 @@ func apply_action(action: CombatAction) -> ActionResult:
 			_emit({"type": EVENT_WAITED, "unit_id": stack.unit_id})
 	_gain_mana_for_kills(stack)
 	if action.ends_turn():
-		_end_turn(action.type == CombatAction.WAIT)
+		_end_turn(action.type == CombatAction.WAIT and _can_put_off())
 	else:
 		_finish_use(action.type, cost)
 	return _finish_call()
@@ -631,6 +631,15 @@ func _finish_use(kind: StringName, cost: int) -> void:
 	if get_active_stack().is_dead() or get_stacks_on_side(Ids.SIDE_HERO).is_empty() \
 			or get_stacks_on_side(Ids.SIDE_ENEMY).is_empty() or (get_actions_left() == 0 and not has_free_attack()):
 		_end_turn(false)
+
+
+## False once the active unit moved, attacked or used an ability. If those were carried over to the turn after a WAIT,
+## a unit that moves and waits every time could never move again.
+func _can_put_off() -> bool:
+	for kind: StringName in [CombatAction.MOVE, CombatAction.ATTACK, CombatAction.ABILITY]:
+		if active_uses.has(kind):
+			return false
+	return true
 
 
 ## Ends the active unit's turn, then starts the next one or ends the battle when a side has nobody left.
