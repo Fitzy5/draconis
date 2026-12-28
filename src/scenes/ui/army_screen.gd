@@ -117,8 +117,6 @@ func _make_card(unit: StackState, node_name: String) -> PanelContainer:
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE:
 		card.level_label.mouse_filter = Control.MOUSE_FILTER_PASS
 		card.level_label.tooltip_text = UnitSheet.level_line(unit, content.rules)
-		if unit.barracks_tier > 1:
-			card.level_label.text = "%s  %s" % [UnitTiers.NUMERALS[unit.barracks_tier], card.level_label.text]
 		if unit.count > 1:
 			panel.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	return panel
