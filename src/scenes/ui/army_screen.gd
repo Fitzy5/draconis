@@ -18,7 +18,7 @@ const CARD_STEP := 182.0 ## Width of a card with its gap.
 const MOST_COLUMNS := 7
 const LEAST_COLUMNS := 3
 const ROOM_BESIDE := 640.0 ## Left free beside the screen: the inventory, and the corner of the map screen with the minimap.
-const ROOM_ABOVE_AND_BELOW := 240.0 ## The commander's bars, the title and the buttons at the bottom.
+const ROOM_ABOVE_AND_BELOW := 262.0 ## The commander's bars, the title and the buttons at the bottom.
 const REFUSED_TINT := Color(0.45, 0.45, 0.5) ## Over the units that cannot wear what is being dragged.
 
 var game: GameState

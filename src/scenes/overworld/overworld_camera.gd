@@ -153,6 +153,9 @@ func _stop_glide() -> void:
 
 
 func _process(delta: float) -> void:
+	if get_viewport().gui_get_focus_owner() is LineEdit: # the keys are letters now
+		update_follow(delta)
+		return
 	var direction := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
 		direction.y -= 1.0
