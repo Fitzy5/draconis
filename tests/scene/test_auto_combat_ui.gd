@@ -1,5 +1,5 @@
 extends GutTest
-## Scene test for M11-T5: the Auto button on the deployment screen and in the battle HUD shows the odds, then
+## Scene test for M11-T5: the Auto button on the deployment screen shows the odds, then
 ## the result with the losses of every unit. Clicks go through the viewport.
 
 var _content: Content
@@ -49,17 +49,6 @@ func _open_deployment(game: GameState) -> DeploymentView:
 
 func _new_game() -> GameState:
 	return GameState.new_game(_content, GameState.default_starter_cards(_content), 7)
-
-
-func _open_battle() -> BattleView:
-	var state := BattleView.make_demo_state(Ids.ARENA_OVERWORLD, BattleView.DEMO_SEED, _content, true)
-	state.start()
-	var view := (load("res://src/scenes/combat/battle.tscn") as PackedScene).instantiate() as BattleView
-	view.animate = false
-	view.state = state
-	_viewport.add_child(view)
-	await wait_physics_frames(2)
-	return view
 
 
 ## Every unit of the army has a line that agrees with what it has left.
@@ -125,39 +114,6 @@ func test_deployment_auto_shows_the_odds_then_the_losses() -> void:
 	assert_eq(before.size(), 2)
 	_assert_losses_shown(view.auto_panel, battle, before)
 	assert_not_null(game.apply_battle_result(battle.get_result(), _content))
-
-
-func test_battle_auto_settles_the_rest_of_the_battle() -> void:
-	var view: BattleView = await _open_battle()
-	var state := view.state
-	view.battle_input.end_turn_with(CombatAction.DEFEND)
-	var before := _counts(state)
-	var p_win := AutoCombat.preview(state)
-	await _click(view.auto_button)
-	assert_eq(view.auto_panel.headline.plain, Glyph.WIN + " %s" % AutoPanel.odds_text(p_win))
-	var active := state.active_unit_id
-	_key(KEY_SPACE)
-	_key(KEY_F)
-	assert_eq(state.active_unit_id, active, "keys give no orders behind the panel")
-	watch_signals(view)
-	await _click(view.auto_panel.ok_button)
-	assert_true(state.is_battle_over)
-	assert_eq(view.auto_panel.headline.plain,
-		AutoPanel.WIN_TEXT if state.outcome == Ids.SIDE_HERO else AutoPanel.DEFEAT_TEXT)
-	_assert_losses_shown(view.auto_panel, state, before)
-	await _click(view.auto_panel.ok_button)
-	assert_signal_emitted(view, "auto_finished")
-	assert_false(view.auto_panel.visible)
-	assert_false(view.auto_button.visible, "nothing left to settle")
-	assert_false(view.timeline_bar.visible, "no turns are left")
-
-
-func test_escape_cancels_the_odds_in_battle() -> void:
-	var view: BattleView = await _open_battle()
-	await _click(view.auto_button)
-	_key(KEY_ESCAPE)
-	assert_false(view.auto_panel.visible)
-	assert_false(view.state.is_battle_over)
 
 
 func test_odds_never_read_certain_while_both_outcomes_are_possible() -> void:

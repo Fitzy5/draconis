@@ -72,7 +72,7 @@ class Step:
 var field: BattleGridView
 var state: BattleState
 var timing: BattleTiming
-var quiet := false ## Events only leave their result on the field: no animations and no numbers (auto combat).
+var quiet := false ## Events only leave their result on the field: no animations and no numbers (flush).
 var _queue: Array[Step] = []
 var _current: Step
 var _elapsed := 0.0
@@ -313,10 +313,7 @@ func _show_result(kind: StringName, event: Dictionary) -> void:
 	match kind:
 		BattleTiming.WALK:
 			field.place_unit(event["unit_id"], event["path"].back())
-		BattleTiming.SHOT:
-			field.spend_shot(event["unit_id"])
-			_blows[event["target_id"]] = event
-		BattleTiming.STRIKE, BattleTiming.RETALIATION:
+		BattleTiming.SHOT, BattleTiming.STRIKE, BattleTiming.RETALIATION:
 			_blows[event["target_id"]] = event
 		BattleTiming.HIT, BattleTiming.HEAL:
 			field.show_total_hp(event["unit_id"], event["hp"])

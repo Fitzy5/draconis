@@ -116,7 +116,7 @@ func _snapshot(battle: BattleState) -> String:
 		battle.event_log.size(), battle.rng.get_state(), battle.timeline.now]
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
-		parts.append([id, stack.count, stack.top_hp, stack.anchor, stack.shots_left, stack.has_retaliated,
+		parts.append([id, stack.count, stack.top_hp, stack.anchor, stack.has_retaliated,
 			stack.get_stat(Ids.STAT_RESIST), battle.timeline.get_next_at(id) if battle.timeline.has_unit(id) else -1.0])
 	return str(parts)
 
@@ -439,7 +439,7 @@ func test_a_creature_has_one_action_and_a_free_melee_attack():
 
 
 func test_a_shot_costs_an_action():
-	var bow := {"attack_range": 5, "shots": 9}
+	var bow := {"attack_range": 5}
 	var battle := _duel(bow)
 	assert_eq(_of_type(battle.apply_action(CombatAction.attack(2, 3)).events, BattleState.EVENT_TURN_ENDED).size(), 1)
 	_run_to(battle, 2)
@@ -449,15 +449,6 @@ func test_a_shot_costs_an_action():
 	_run_to(battle, 2)
 	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(2, 2))).ok)
 	assert_ne(battle.active_unit_id, 2, "a ranged hero has one action too")
-
-
-func test_a_ranged_unit_without_shots_gets_no_free_attack():
-	var battle := _duel({"attack_range": 5, "shots": 9})
-	battle.stacks[2].shots_left = 0
-	battle.stacks[2].anchor = Vector2i(5, 5)
-	battle.stacks[3].anchor = Vector2i(8, 6)
-	assert_true(battle.apply_action(CombatAction.move(2, Vector2i(7, 5))).ok)
-	assert_ne(battle.active_unit_id, 2, "it stands beside the enemy, and its turn is over")
 
 
 ## Odell could not move after the first turn: a move followed by WAIT was carried over to every later turn.
@@ -473,6 +464,20 @@ func test_a_unit_that_moves_and_waits_can_move_again_next_turn():
 			assert_true(battle.apply_action(CombatAction.wait(unit_id)).ok)
 			assert_almost_eq(battle.timeline.get_next_at(unit_id) - started,
 				Timeline.interval_for(battle.timeline.get_ini(unit_id), _rules), 0.001, "a whole turn later")
+
+
+func test_a_unit_with_an_action_left_may_have_nothing_to_do():
+	var battle := _duel()
+	battle.stacks[2].anchor = Vector2i(5, 5)
+	battle.stacks[3].anchor = Vector2i(6, 6)
+	assert_true(battle.has_something_to_do())
+	assert_true(battle.apply_action(CombatAction.attack(2, 3)).ok)
+	assert_true(battle.has_something_to_do(), "it can still walk")
+	for tile in battle.grid.tiles_around(Vector2i(5, 5), 1, 1):
+		if battle.get_stack_at(tile) == null:
+			battle.grid.set_blocked(tile, true)
+	assert_eq([battle.active_unit_id, battle.get_actions_left()], [2, 1])
+	assert_false(battle.has_something_to_do(), "walled in")
 
 
 func test_the_commander_moves_then_defends():
@@ -617,8 +622,8 @@ func test_a_stack_strikes_back_once_until_its_own_turn():
 	assert_gt(unanswered, retaliations, "about two of three attacks go unanswered")
 
 
-func test_shooters_reach_as_far_as_their_range_until_the_shots_run_out():
-	var bow := {"attack_range": 5, "shots": 2}
+func test_shooters_reach_as_far_as_their_range():
+	var bow := {"attack_range": 5}
 	var battle := _duel(bow, {"hp": 1000})
 	battle.stacks[3].anchor = Vector2i(8, 0) # 6 tiles away
 	assert_eq(battle.get_attack_targets(2), [] as Array[int])
@@ -633,12 +638,6 @@ func test_shooters_reach_as_far_as_their_range_until_the_shots_run_out():
 	battle.stacks[3].anchor = Vector2i(3, 0) # adjacent: half
 	assert_true(battle.has_adjacent_enemy(battle.stacks[2]))
 	assert_eq(battle.apply_action(CombatAction.attack(2, 3)).events[0]["amount"], 15)
-	_run_to(battle, 2)
-	assert_eq(battle.stacks[2].shots_left, 0)
-	assert_eq(battle.get_attack_targets(2), [3] as Array[int], "melee now")
-	battle.stacks[3].anchor = Vector2i(4, 0)
-	assert_eq(battle.get_attack_targets(2), [] as Array[int])
-	assert_eq(battle.apply_action(CombatAction.attack(2, 3)).error, ActionResult.ERR_OUT_OF_RANGE)
 
 
 func test_multi_strike_hits_every_adjacent_enemy_the_chosen_one_first():

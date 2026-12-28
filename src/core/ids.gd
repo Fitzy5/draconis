@@ -50,7 +50,7 @@ const ARENA_OVERWORLD := &"overworld"
 const ARENA_DUNGEON := &"dungeon"
 const ARENAS: Array[StringName] = [ARENA_OVERWORLD, ARENA_DUNGEON]
 
-# Enemy AI profiles (a label on unit types; BattleAI goes by the shots left).
+# Enemy AI profiles (a label on unit types; BattleAI does not read it).
 const AI_MELEE := &"melee"
 const AI_RANGED := &"ranged"
 const AI_PROFILES: Array[StringName] = [AI_MELEE, AI_RANGED]

@@ -235,7 +235,6 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 	var preview := BattleCards.damage_by_unit(battle, BattleCards.ability_for(_ability(&"ember"), battle.stacks[2], _rules),
 		0, HERO, 3, NO_TILE)
 	assert_eq(preview, {3: 30} as Dictionary[int, int], "20 * 1.5: goblins are weak to fire")
-	var shots := battle.stacks[2].shots_left
 	var events := _use(battle, 2, &"ember", 3)
 	assert_eq(events[0], {"type": &"ability_used", "unit_id": 2, "ability_id": &"ember", "target_id": 3,
 		"target_tile": NO_TILE, "amount": 20, "uses_left": 1})
@@ -244,7 +243,6 @@ func test_ember_burns_a_stack_and_ends_the_turn():
 	assert_eq(events[3], {"type": &"turn_ended", "unit_id": 2})
 	assert_eq(_of_type(events, BattleState.EVENT_TURN_STARTED).size(), 1)
 	assert_eq(_of_type(events, BattleState.EVENT_RETALIATED).size(), 0)
-	assert_eq(battle.stacks[2].shots_left, shots, "not a shot")
 
 
 func test_a_unit_may_move_first_and_then_use_an_ability():

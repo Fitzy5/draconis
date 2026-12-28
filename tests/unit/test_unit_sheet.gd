@@ -49,12 +49,10 @@ func test_champion_and_commander_have_their_own_rows() -> void:
 	assert_eq(UnitSheet.subtitle(_find(&"goblin")), "Enemy creature stack")
 
 
-func test_ranged_units_list_range_and_shots() -> void:
+func test_ranged_units_list_their_range() -> void:
 	var bowman := _find(&"bowman")
-	assert_eq(_value(bowman, "Shots").value, "%d of %d" % [bowman.type.shots, bowman.type.shots])
 	assert_eq(_value(bowman, "Range").value, str(bowman.type.attack_range))
 	assert_eq(_value(_find(&"swordsman"), "Range").value, "1")
-	assert_null(_value(_find(&"swordsman"), "Shots"))
 
 
 func test_changed_stats_show_the_base_value() -> void:
