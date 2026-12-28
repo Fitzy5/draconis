@@ -404,3 +404,28 @@ func test_remove_stack_and_find_stack():
 	assert_null(army.find_stack(&"b"))
 	assert_eq(army.stacks.map(func(s: StackState) -> StringName: return s.type.id), [&"a", &"c"],
 		"others keep their order")
+
+
+func test_split_and_merge_stacks():
+	var army := Army.new()
+	var rules := _rules(3)
+	army.add_creatures(_type(&"a"), 9, rules)
+	army.find_stack(&"a").xp = 4.0
+	assert_null(army.split_stack(&"a", 9, rules), "nothing would be left")
+	assert_null(army.split_stack(&"b", 1, rules), "no such stack")
+	var part := army.split_stack(&"a", 4, rules)
+	assert_eq([part.get_deploy_id(), part.count, part.start_count, part.xp], [&"a#2", 4, 4, 4.0])
+	assert_eq(army.find_stack(&"a").count, 5)
+	assert_eq(army.split_stack(&"a#2", 1, rules).get_deploy_id(), &"a#3")
+	assert_null(army.split_stack(&"a", 1, rules), "the army is full")
+	army.add_creatures(_type(&"a"), 5, rules)
+	assert_eq([army.find_stack(&"a").count, army.find_stack(&"a").xp], [10, 2.0], "recruits join the first one")
+	assert_false(army.merge_stacks(&"a", &"a"))
+	army.stacks[1].barracks_tier = 2
+	assert_false(army.merge_stacks(&"a", &"a#2"), "two tiers")
+	army.stacks[1].barracks_tier = 1
+	assert_true(army.merge_stacks(&"a", &"a#2"))
+	assert_eq([army.stacks.size(), army.find_stack(&"a#2").count], [2, 13])
+	assert_almost_eq(army.find_stack(&"a#2").xp, 32.0 / 13.0, 0.001, "the average")
+	army.add_creatures(_type(&"a"), 1, rules)
+	assert_eq([army.stacks.size(), army.find_stack(&"a#2").count], [2, 14], "recruits join a split stack when it is all there is")

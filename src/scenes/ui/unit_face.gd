@@ -57,7 +57,7 @@ func _make_custom_tooltip(_for_text: String) -> Object:
 static func chip(stack: StackState, rules: RulesConfig, commander: CommanderState = null) -> CardPanel:
 	var box := CardPanel.new()
 	box.make_card = func(notes: String) -> Control: return UnitCard.hover(stack, rules, commander, notes)
-	box.name = "Stack_%s" % stack.type.id
+	box.name = "Stack_%s" % stack.get_deploy_id()
 	box.theme_type_variation = &"PanelRow"
 	box.tooltip_text = stack.type.display_name
 	var row := HBoxContainer.new()

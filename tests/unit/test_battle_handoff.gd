@@ -207,3 +207,15 @@ func test_army_counts_can_be_set_after_a_battle() -> void:
 	assert_false(army.set_creature_count(&"dragon", 3))
 	assert_true(army.set_creature_count(&"swordsman", 0))
 	assert_null(army.find_stack(&"swordsman"))
+
+
+func test_two_stacks_of_one_type_fight_and_come_back_apart() -> void:
+	var game := _new_game()
+	assert_true(game.split_stack(&"swordsman", _content.rules))
+	var half := game.army.find_stack(&"swordsman#2")
+	assert_eq([game.army.find_stack(&"swordsman").count, half.count], [15, 15])
+	var setup := game.begin_battle(_group(game), [&"goblin"] as Array[StringName],
+		[_at(game.army.find_stack(&"swordsman"), Vector2i(2, 0)), _at(half, Vector2i(2, 1))] as Array[BattleState.Placement], _content)
+	assert_false(game.split_stack(&"swordsman", _content.rules), "not during a battle")
+	game.apply_battle_result(_finish(setup, Ids.SIDE_HERO, {3: 3 * 12}), _content)
+	assert_eq([game.army.find_stack(&"swordsman").count, game.army.find_stack(&"swordsman#2").count], [15, 12])

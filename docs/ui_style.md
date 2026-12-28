@@ -12,7 +12,7 @@ The rules are in ROADMAP.md section 4c.8. This is how to follow them in a scene.
    pieces so panels draw over them.
 5. Call `open_panel()` and `close()`. Do not handle Esc yourself; the layer does.
 
-`scenes/ui/cards_screen.tscn` is the example.
+`scenes/ui/character_screen.tscn` is the example.
 
 | Flag | Use |
 |---|---|
@@ -27,8 +27,9 @@ Menus do not grow with the window: they are drawn at their own size up to 1440p 
 (`DisplaySettings.ui_scale`, set by the autoload `Display`), so a panel made for 1280x720 covers a quarter of a 1440p
 screen. Tests and small windows still have 1280x720 of room, so everything must fit there.
 
-Keep a panel at most 608 px wide so two fit side by side at 1280x720. The inventory and Spells screens are
-the exceptions: their sections fill the width, because things are dragged between them.
+Keep a panel at most 608 px wide so two fit side by side at 1280x720. The inventory and the army screen are open side by side
+(objects are dragged between them): the army screen shows as many columns as there is room for and scrolls. The top right corner
+stays free. `PartyPanels` makes them and the character screen, on the map, in a dungeon and in the town.
 
 In a panel, give a wrapped label outside a scroll area a least width; otherwise it stretches the panel on opening.
 

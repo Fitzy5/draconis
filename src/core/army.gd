@@ -4,20 +4,23 @@ extends RefCounted
 ## (7 [PLACEHOLDER]) plus the champions, kept apart (4b.4.13). Owned by GameState from M10-T3 and
 ## saved. Battles never change it directly: BattleState copies the deployed stacks and
 ## GameState.apply_battle_result writes the counts back.
-## Same-type creatures always merge into one stack, so a type id identifies a stack.
+## New creatures always join a stack of their type, but the player can split a stack (split_stack), so one type may have
+## several. StackState.get_deploy_id() identifies a stack: the type id, or the type id with a number for a split one.
+
+const SPLIT_MARK := "#" ## Between the type id and the number in the id of a stack that was split off.
 
 var stacks: Array[StackState] = [] ## Creature stacks in the order they joined, each full (top_hp = hp).
 var champions: Array[StackState] = [] ## One per champion type, count 1. A champion is never removed for good.
 var gear_bag: Dictionary[GearData, int] = {} ## All equipment of the player that nobody wears -> how many.
 
 
-## Adds `amount` creatures of `definition` (a creature type): merges into the stack of that type, or
+## Adds `amount` creatures of `definition` (a creature type): merges into a stack of that type (find_of_type), or
 ## starts a new stack. The stack's XP becomes the average of old and new creatures, so it can lose levels. Refuses (false, nothing changes) a new stack past the cap, a champion or
 ## commander type, or amount below 1.
 func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) -> bool:
 	if definition == null or definition.kind != Ids.UNIT_KIND_CREATURE or amount < 1:
 		return false
-	var existing := find_stack(definition.id)
+	var existing := find_of_type(definition.id)
 	if existing != null:
 		existing.xp *= existing.count / float(existing.count + amount) # recruits have none
 		existing.count += amount
@@ -36,24 +39,24 @@ func add_creatures(definition: UnitTypeData, amount: int, rules: RulesConfig) ->
 	return true
 
 
-## Sets the count of the stack of that type after a battle (its top creature is healed). 0 removes the
-## stack. Returns false, changing nothing, for a type not in the army or a negative count.
-func set_creature_count(type_id: StringName, new_count: int) -> bool:
-	var stack := find_stack(type_id)
+## Sets the count of a stack after a battle (its top creature is healed). 0 removes the
+## stack. Returns false, changing nothing, for a stack not in the army or a negative count.
+func set_creature_count(stack_id: StringName, new_count: int) -> bool:
+	var stack := find_stack(stack_id)
 	if stack == null or new_count < 0:
 		return false
 	if new_count == 0:
-		return remove_stack(type_id)
+		return remove_stack(stack_id)
 	stack.count = new_count
 	stack.start_count = new_count
 	stack.top_hp = stack.type.hp
 	return true
 
 
-## Removes the stack of that type; its equipment goes to the bag. False when there is none.
-func remove_stack(type_id: StringName) -> bool:
+## Removes a stack; its equipment goes to the bag. False when there is none.
+func remove_stack(stack_id: StringName) -> bool:
 	for i in stacks.size():
-		if stacks[i].type.id == type_id:
+		if stacks[i].get_deploy_id() == stack_id:
 			for item in stacks[i].gear:
 				add_gear(item)
 			stacks.remove_at(i)
@@ -61,12 +64,79 @@ func remove_stack(type_id: StringName) -> bool:
 	return false
 
 
-## The stack of that type, or null. (Not `get_stack`: that name is a built-in GDScript function.)
-func find_stack(type_id: StringName) -> StackState:
+## The stack with that id (get_deploy_id), or null. (Not `get_stack`: that name is a built-in GDScript function.)
+func find_stack(stack_id: StringName) -> StackState:
+	for stack in stacks:
+		if stack.get_deploy_id() == stack_id:
+			return stack
+	return null
+
+
+## The stack that new creatures of a type join: the first one of that type that was not split off, else any. Null without one.
+func find_of_type(type_id: StringName) -> StackState:
+	var whole := find_stack(type_id)
+	if whole != null:
+		return whole
 	for stack in stacks:
 		if stack.type.id == type_id:
 			return stack
 	return null
+
+
+## Moves `amount` creatures of a stack to a new stack at the end, with the same XP, tier, traits and traits on offer. The
+## equipment stays where it is. Null (nothing changes) when the army is full or when either part would be empty.
+func split_stack(stack_id: StringName, amount: int, rules: RulesConfig) -> StackState:
+	var stack := find_stack(stack_id)
+	if stack == null or amount < 1 or amount >= stack.count or stacks.size() >= rules.army_max_stacks:
+		return null
+	var part := StackState.from_type(-1, stack.type, stack.side, amount)
+	part.army_id = _free_id(stack.type.id)
+	part.xp = stack.xp
+	part.barracks_tier = stack.barracks_tier
+	part.traits = stack.traits.duplicate()
+	part.trait_offer = stack.trait_offer.duplicate()
+	stacks.append(part)
+	set_creature_count(stack_id, stack.count - amount)
+	return part
+
+
+## Puts all creatures of one stack into another of the same type, which keeps its own traits and equipment and gets the
+## average of the XP. The equipment of the stack that goes away returns to the bag. False when can_merge() says no.
+func merge_stacks(from_id: StringName, into_id: StringName) -> bool:
+	if not can_merge(from_id, into_id):
+		return false
+	var from := find_stack(from_id)
+	var into := find_stack(into_id)
+	into.xp = (into.xp * into.count + from.xp * from.count) / (into.count + from.count)
+	set_creature_count(into_id, into.count + from.count)
+	return remove_stack(from_id)
+
+
+## True for two stacks of one type and of the same tier, which was paid for each creature.
+func can_merge(from_id: StringName, into_id: StringName) -> bool:
+	var from := find_stack(from_id)
+	var into := find_stack(into_id)
+	return from != null and into != null and from != into and from.type.id == into.type.id and from.barracks_tier == into.barracks_tier
+
+
+func _free_id(type_id: StringName) -> StringName:
+	var number := 2
+	while find_stack(StringName("%s%s%d" % [type_id, SPLIT_MARK, number])) != null:
+		number += 1
+	return StringName("%s%s%d" % [type_id, SPLIT_MARK, number])
+
+
+## The unit type in the id of a stack.
+static func type_of_id(stack_id: StringName) -> StringName:
+	return StringName(String(stack_id).get_slice(SPLIT_MARK, 0))
+
+
+## True for an id that a stack of this type can have.
+static func is_stack_id(stack_id: StringName, type_id: StringName) -> bool:
+	if stack_id == type_id:
+		return true
+	var number := String(stack_id).trim_prefix(type_id + SPLIT_MARK)
+	return number.is_valid_int() and int(number) >= 2 and stack_id == StringName("%s%s%d" % [type_id, SPLIT_MARK, int(number)])
 
 
 ## Puts one more of an item in the bag.
@@ -104,10 +174,10 @@ func get_champion(type_id: StringName) -> StackState:
 	return null
 
 
-## The stack or champion of that type, or null.
-func find_unit(type_id: StringName) -> StackState:
-	var stack := find_stack(type_id)
-	return stack if stack != null else get_champion(type_id)
+## The stack with that id or the champion of that type, or null.
+func find_unit(unit_id: StringName) -> StackState:
+	var stack := find_stack(unit_id)
+	return stack if stack != null else get_champion(unit_id)
 
 
 ## Average stealth of the army (4j.1): every creature counts once, the commander and each champion as

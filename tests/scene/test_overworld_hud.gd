@@ -98,14 +98,14 @@ func _first(type: StringName) -> int:
 # --- buttons ----------------------------------------------------------------------------------------------
 
 func test_cards_button_and_c_open_and_close_the_cards_panel() -> void:
-	await _click(_hud.cards_button)
-	assert_true(_hud.cards_screen.visible, "the button opens it")
-	await _click(_hud.cards_button)
-	assert_false(_hud.cards_screen.visible, "the button closes it")
+	await _click(_hud.character_button)
+	assert_true(_hud.character_screen.visible, "the button opens it")
+	await _click(_hud.character_button)
+	assert_false(_hud.character_screen.visible, "the button closes it")
 	await _key(KEY_C)
-	assert_true(_hud.cards_screen.visible, "C opens it")
+	assert_true(_hud.character_screen.visible, "C opens it")
 	await _key(KEY_C)
-	assert_false(_hud.cards_screen.visible, "C closes it")
+	assert_false(_hud.character_screen.visible, "C closes it")
 
 
 func test_menu_button_and_esc_open_and_close_the_menu() -> void:

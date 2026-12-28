@@ -4,7 +4,7 @@ extends Control
 ## enemy is on the right. When `editable`, units are dragged around on it, onto it from the reserve and off it.
 ## It only draws a Deployment and reports what was dropped where.
 
-## A unit was dropped where it can stand. `key` is a unit type id, or ArmyTactics.COMMANDER.
+## A unit was dropped where it can stand. `key` is the id of a unit (StackState.get_deploy_id), or ArmyTactics.COMMANDER.
 signal unit_dropped(key: StringName, anchor: Vector2i)
 
 const TILE := 36.0 ## Pixels: the width of one hex.
@@ -46,7 +46,7 @@ func _get_units() -> Dictionary[StringName, Vector2i]:
 	var units: Dictionary[StringName, Vector2i] = {ArmyTactics.COMMANDER: deployment.commander_anchor}
 	for unit in deployment.get_units():
 		if deployment.is_deployed(unit):
-			units[unit.type.id] = deployment.get_anchor(unit)
+			units[unit.get_deploy_id()] = deployment.get_anchor(unit)
 	return units
 
 
