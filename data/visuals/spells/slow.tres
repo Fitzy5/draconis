@@ -9,5 +9,5 @@ delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_frost.tscn"
 color_name = &"magic_frost"
 land_sound = &"slow"
-lasting_effect = "res://src/scenes/combat/effects/status_frost.tscn"
+leaves_status = true
 is_debuff = true

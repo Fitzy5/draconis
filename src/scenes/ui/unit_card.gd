@@ -2,7 +2,8 @@ class_name UnitCard
 extends VBoxContainer
 ## The stat card of a unit, as camilo drew it (2026-12-27): name and level; the portrait with the count of the stack on its corner;
 ## beside it attack with its damage type, hit points of one creature, Ability Power, and an underlined "Resist" that lists the
-## resistances under the mouse; then the underlined names of all its skills and traits, each with its text under the mouse.
+## resistances under the mouse; then the underlined names of the skills it can use, of what is good for it (its traits and buffs) and
+## of what is bad for it (debuffs), each with its text under the mouse.
 ## The army panel and the battle (UnitInfoPanel) show it on a panel; elsewhere it is the tooltip of a portrait (hover()).
 
 const WIDTH := 162.0
@@ -17,6 +18,8 @@ var hp_line: IconLine
 var power_line: IconLine
 var resist_label: TermLabel
 var skills_line: IconLine
+var good_line: IconLine
+var bad_line: IconLine
 
 
 ## The card of a unit of the player's army with what the `commander` adds, or of any other unit as it is (null).
@@ -100,12 +103,38 @@ func _init() -> void:
 	abilities.name = "Abilities"
 	abilities.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(abilities)
-	skills_line = IconLine.create("", "Skills").wrap_at(WIDTH)
-	abilities.add_child(skills_line)
+	abilities.add_theme_constant_override("separation", 0)
+	skills_line = _add_section(abilities, "Skills", Palette.shared().menu_accent)
+	good_line = _add_section(abilities, "Positive", Palette.shared().menu_good)
+	bad_line = _add_section(abilities, "Negative", Palette.shared().menu_bad)
 
 
-## `power`: its Ability Power, when that is not a stat of its type (the commander).
-func show_unit(stack: StackState, rules: RulesConfig, level := "", power := -1, in_battle := false) -> void:
+## A heading with a line of names under it.
+func _add_section(box: VBoxContainer, title: String, color: Color) -> IconLine:
+	var section := VBoxContainer.new()
+	section.name = title
+	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	section.add_theme_constant_override("separation", 0)
+	box.add_child(section)
+	var heading := Label.new()
+	heading.name = "Heading"
+	heading.text = title
+	heading.add_theme_color_override("font_color", color)
+	section.add_child(heading)
+	var line := IconLine.create("", "Names").wrap_at(WIDTH)
+	section.add_child(line)
+	return line
+
+
+## Hides the whole section when there are no names. Two of the same name share one tooltip.
+func _show_section(line: IconLine, names: PackedStringArray, words: Dictionary[String, String]) -> void:
+	line.show_text(", ".join(names), Palette.shared().menu_text, words)
+	(line.get_parent() as Control).visible = not names.is_empty()
+
+
+## `power`: its Ability Power, when that is not a stat of its type (the commander). `is_delayed`: its turn was pushed back.
+func show_unit(stack: StackState, rules: RulesConfig, level := "", power := -1, in_battle := false,
+		is_delayed := false) -> void:
 	var type := stack.type
 	name_label.text = type.display_name
 	name_label.tooltip_text = "%s\n%s" % [type.display_name, UnitSheet.subtitle(stack)]
@@ -121,5 +150,14 @@ func show_unit(stack: StackState, rules: RulesConfig, level := "", power := -1, 
 	power_line.show_text("%s %d" % [Glyph.POWER, type.mag if power < 0 else power])
 	resist_label.words = UnitSheet.resistance_list(stack)
 	var skills := UnitSheet.skills(stack, rules, in_battle)
-	skills_line.show_text(", ".join(skills.keys()), Palette.shared().menu_text_muted, skills)
-	skills_line.visible = not skills.is_empty()
+	_show_section(skills_line, skills.keys(), skills)
+	var traits := UnitSheet.card_traits(stack, rules, is_delayed)
+	for line: IconLine in [good_line, bad_line]:
+		var names: PackedStringArray = []
+		var words: Dictionary[String, String] = {}
+		for card_trait in traits:
+			if card_trait.is_good == (line == good_line):
+				names.append(card_trait.name)
+				words[card_trait.name] = card_trait.words if not words.has(card_trait.name) \
+					else words[card_trait.name] + "\n" + card_trait.words
+		_show_section(line, names, words)

@@ -68,7 +68,7 @@ func test_the_army_button_and_key_open_the_six_champions_with_their_abilities() 
 	assert_eq(_hud.army_screen.champion_rows.get_child_count(), 6)
 	for champion in GameManager.game.army.champions:
 		var row := _hud.army_screen.champion_rows.get_node("Champion_%s" % champion.type.id)
-		assert_string_contains((row.find_child("Abilities", true, false).get_child(0) as IconLine).plain, champion.type.abilities[0].display_name)
+		assert_string_contains((row.find_child("Skills", true, false).get_node("Names") as IconLine).plain, champion.type.abilities[0].display_name)
 	assert_eq(_hud.army_screen.army_box.get_child_count(), GameManager.game.army.stacks.size())
 	var rect := _hud.army_screen.get_global_rect()
 	assert_true(Rect2(Vector2.ZERO, Vector2(WINDOW)).encloses(rect), "it fits the window: %s" % rect)

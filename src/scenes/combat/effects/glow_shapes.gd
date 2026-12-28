@@ -1,6 +1,6 @@
 class_name GlowShapes
 extends RefCounted
-## What spells, hits and status effects are made of in the dark look (M27-T5, ROADMAP 4i): large glowing squares that
+## What spells and hits are made of in the dark look (M27-T5, ROADMAP 4i): large glowing squares that
 ## face the camera, and signs drawn with them. WorldFilter eats anything smaller than about 0.2 and smears the rest, so
 ## use few and big ones. What must be recognised at a glance goes through show_sharp(). They are unshaded, or the filter would turn them white, and shrink instead of fading, which
 ## keeps their color to the end. Display only.
