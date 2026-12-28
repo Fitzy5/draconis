@@ -67,7 +67,8 @@ static func chip(stack: StackState, rules: RulesConfig, commander: CommanderStat
 	row.add_child(portrait(stack.type))
 	row.add_child(_label("Count", str(stack.count) if stack.type.kind == Ids.UNIT_KIND_CREATURE else Glyph.HERO))
 	if commander != null and stack.type.kind == Ids.UNIT_KIND_CREATURE:
-		var level := _label("Level", "Lv%d" % stack.get_level(rules))
+		var level := _label("Level", ("%s Lv%d" % [UnitTiers.NUMERALS[stack.barracks_tier], stack.get_level(rules)]) if stack.barracks_tier > 1
+			else "Lv%d" % stack.get_level(rules))
 		level.theme_type_variation = &"MutedLabel"
 		row.add_child(level)
 		box.tooltip_text += "\n" + UnitSheet.level_line(stack, rules) + "\n" + UnitSheet.gear_line(stack, rules)

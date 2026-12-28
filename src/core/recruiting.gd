@@ -29,12 +29,22 @@ static func is_for_sale(definition: UnitTypeData) -> bool:
 	return definition != null and definition.kind == Ids.UNIT_KIND_CREATURE and definition.weekly_growth > 0
 
 
-## Gold for `amount` creatures of a type.
-static func price(definition: UnitTypeData, amount: int) -> int:
+## Gold for `amount` creatures of a type: recruit_price_share of what they are worth, and what it takes to bring them to
+## the tier of the stack they join (UnitTiers).
+static func price(definition: UnitTypeData, amount: int, rules: RulesConfig, tier := 1) -> int:
 	if definition == null or amount < 0:
 		push_error("Recruiting.price: needs a unit type and an amount of 0 or more (got %d)" % amount)
 		return 0
-	return definition.gold_cost * amount
+	var each := maxi(1, roundi(definition.gold_cost * rules.recruit_price_share))
+	if tier > 1:
+		each += UnitTiers.full_price(definition, tier, rules)
+	return each * amount
+
+
+## The tier recruits of this type arrive at: that of the stack in the army they join, or 1.
+static func arrival_tier(type_id: StringName, army: Army) -> int:
+	var stack := army.find_stack(type_id)
+	return 1 if stack == null else stack.barracks_tier
 
 
 ## Buys creatures: spends their price in gold and their availability, and adds them to the army.
@@ -54,7 +64,7 @@ func buy(type_id: StringName, amount: int, army: Army, overworld: OverworldState
 	var in_stock: int = available.get(type_id, 0)
 	if amount > in_stock:
 		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
-	var cost := price(definition, amount)
+	var cost := price(definition, amount, rules, arrival_tier(type_id, army))
 	if cost > overworld.get_resource(Ids.RESOURCE_GOLD):
 		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
 	# The type and amount are fine here, so the army can only refuse because of its stack cap.
