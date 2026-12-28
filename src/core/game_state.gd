@@ -64,10 +64,10 @@ class Loot:
 	var promoted: Array[StringName] = [] ## Champions who reached a new rank in their class.
 	var champion_id: StringName = &"" ## The champion who joined the army. Empty when nobody did.
 	var faction: StringName = &"" ## The faction that became a friend (Ids.FACTIONS). Empty when none did.
-	## Creature type id -> creatures that came back after the win (Field Medic), already in the army.
+	## Stack id (StackState.get_deploy_id) -> creatures that came back after the win (Field Medic), already in the army.
 	var recovered: Dictionary[StringName, int] = {}
 
-	## Creature type id -> the level its stack reached with this battle.
+	## Stack id -> the level that stack reached with this battle.
 	var stack_levels: Dictionary[StringName, int] = {}
 
 
@@ -396,7 +396,7 @@ func restock_shop(content: Content) -> void:
 		settlement.stock.append(left.pop_at(rng.roll(0, left.size() - 1)).id)
 
 
-## What a unit of the party wears, by its type id: the commander, a hero or a creature stack.
+## What a unit of the party wears: the commander or a hero by its type id, a creature stack by its own (StackState.get_deploy_id).
 func get_worn(wearer: StringName) -> Array[GearData]:
 	var stack := army.find_stack(wearer)
 	return stack.gear if stack != null else commander.gear.get_worn(wearer)
@@ -457,10 +457,22 @@ func _set_worn(wearer: StringName, worn: Array[GearData], rules: RulesConfig) ->
 		commander.current_hp = mini(commander.current_hp, commander.get_max_hp(rules))
 
 
+## Splits half of a stack off (rounded down) into a new stack (Army.split_stack). False when that cannot be done, and during a battle.
+func split_stack(stack_id: StringName, rules: RulesConfig) -> bool:
+	var stack := army.find_stack(stack_id)
+	@warning_ignore("integer_division")
+	return not is_battle_pending() and stack != null and army.split_stack(stack_id, stack.count / 2, rules) != null
+
+
+## Joins two stacks of one type (Army.merge_stacks). False when that cannot be done, and during a battle.
+func merge_stacks(from_id: StringName, into_id: StringName) -> bool:
+	return not is_battle_pending() and army.merge_stacks(from_id, into_id)
+
+
 ## Picks one of the traits on offer for a stack that reached a level (UnitTraits), for good, and rolls the offer for its next
 ## open pick. False when it is not on offer.
-func pick_trait(type_id: StringName, trait_id: StringName, content: Content) -> bool:
-	var stack := army.find_stack(type_id)
+func pick_trait(stack_id: StringName, trait_id: StringName, content: Content) -> bool:
+	var stack := army.find_stack(stack_id)
 	if is_battle_pending() or stack == null or not stack.has_open_trait(content.rules):
 		return false
 	for unit_trait in stack.trait_offer:
@@ -473,10 +485,10 @@ func pick_trait(type_id: StringName, trait_id: StringName, content: Content) -> 
 
 
 ## Picks every open trait of a stack by itself (UnitTraits.best_of).
-func auto_pick_traits(type_id: StringName, content: Content) -> void:
-	var stack := army.find_stack(type_id)
+func auto_pick_traits(stack_id: StringName, content: Content) -> void:
+	var stack := army.find_stack(stack_id)
 	while stack != null and not stack.trait_offer.is_empty():
-		if not pick_trait(type_id, UnitTraits.best_of(stack).id, content):
+		if not pick_trait(stack_id, UnitTraits.best_of(stack).id, content):
 			return
 
 
@@ -663,19 +675,19 @@ func apply_battle_result(result: BattleState.Result, content: Content) -> Loot:
 		return null
 	var victory := result.outcome == Ids.SIDE_HERO
 	var loot := Loot.new()
-	for type_id: StringName in result.counts_left:
-		var stack := army.find_stack(type_id)
+	for stack_id: StringName in result.counts_left:
+		var stack := army.find_stack(stack_id)
 		if stack == null:
-			push_error("GameState.apply_battle_result: no stack of '%s' in the army" % type_id)
+			push_error("GameState.apply_battle_result: no stack '%s' in the army" % stack_id)
 			continue
-		var left := result.counts_left[type_id]
+		var left := result.counts_left[stack_id]
 		if victory:
 			@warning_ignore("integer_division") # rounded down
 			var recovered := (stack.count - left) * commander.get_passive_bonus(Ids.PASSIVE_RECOVER_PCT) / 100
 			if recovered > 0:
-				loot.recovered[type_id] = recovered
+				loot.recovered[stack_id] = recovered
 				left += recovered
-		army.set_creature_count(type_id, left)
+		army.set_creature_count(stack_id, left)
 		if victory and left > 0:
 			_train_stack(loot, stack, content.rules)
 	for type_id: StringName in result.champion_hp:
@@ -791,7 +803,7 @@ func _train_stack(loot: Loot, stack: StackState, rules: RulesConfig) -> void:
 	var before := stack.get_level(rules)
 	stack.xp += 1.0
 	if stack.get_level(rules) > before:
-		loot.stack_levels[stack.type.id] = stack.get_level(rules)
+		loot.stack_levels[stack.get_deploy_id()] = stack.get_level(rules)
 
 
 ## The XP of a victory for the heroes: all of it for those who fought, a share for the others. A new rank brings its extra HP

@@ -15,7 +15,7 @@ extends Node3D
 ## (GameState.strike_dungeon_group), and show_strike shows them. While the player stands frozen the enemies stand still too.
 ## Switches, doors, the shortcut and the chest (M28-T4) are DungeonUsable bodies: the one the player looks at from
 ## close by shows its line under the crosshair, and E uses it. What is on, open and taken comes from the DungeonState.
-## I or G opens the inventory screen: the player stands still with a free mouse until it closes.
+## I or G opens the inventory, T the army and C the character screen (PartyPanels): the player stands still with a free mouse until all are closed.
 ## Opened without a state (F6, or by SceneRouter), it asks GameManager for the running game's dungeon (a game
 ## on the overworld is first walked into the first dungeon entrance on its map).
 
@@ -47,7 +47,7 @@ var _stepped_from := Vector3.ZERO
 var _left := false
 var _message := ""
 var _fighting := false ## An encounter was touched: the player is frozen and the transition plays.
-var inventory_screen: InventoryScreen
+var party: PartyPanels
 var watches: Dictionary[StringName, EnemyWatch] = {} ## The groups still standing, by encounter id.
 var sword := DungeonSword.new()
 var looked_at: DungeonUsable ## What E would use now, or null.
@@ -64,7 +64,7 @@ var looked_at: DungeonUsable ## What E would use now, or null.
 
 func _ready() -> void:
 	show_message(_message)
-	_add_inventory_screen()
+	_add_party_panels()
 	player.camera.add_child(sword)
 	player.strike_pressed.connect(strike)
 	player.sneak_speed_factor = GameManager.get_content().rules.sneak_speed_factor
@@ -78,26 +78,25 @@ func _ready() -> void:
 		show_dungeon(layout, state)
 
 
-func toggle_inventory() -> void:
-	if inventory_screen.visible:
-		inventory_screen.close()
+func toggle_party(panel: FloatingPanel) -> void:
+	if panel.visible:
+		panel.close()
 	elif GameManager.game != null and not GameManager.is_fighting() and not _fighting and not _left:
 		player.frozen = true
 		player.velocity = Vector3.ZERO
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		inventory_screen.open(GameManager.game, GameManager.get_content())
+		party.open(panel, GameManager.game, GameManager.get_content())
 
 
-func _add_inventory_screen() -> void:
+func _add_party_panels() -> void:
 	var panels := PanelLayer.new()
 	panels.name = "Panels"
 	$Hud.add_child(panels)
-	inventory_screen = (load("res://src/scenes/ui/inventory_screen.tscn") as PackedScene).instantiate()
-	panels.add_child(inventory_screen)
-	inventory_screen.closed.connect(_on_inventory_closed)
+	party = PartyPanels.add_to(panels)
+	party.all_closed.connect(_on_panels_closed)
 
 
-func _on_inventory_closed() -> void:
+func _on_panels_closed() -> void:
 	player.frozen = _fighting
 	if player.capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -105,8 +104,8 @@ func _on_inventory_closed() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
-			and (event as InputEventKey).keycode in [KEY_I, KEY_G]:
-		toggle_inventory()
+			and party.panel_for((event as InputEventKey).keycode) != null:
+		toggle_party(party.panel_for((event as InputEventKey).keycode))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_E:
 		use_looked_at()

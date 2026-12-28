@@ -74,11 +74,11 @@ func refresh() -> void:
 		_add_card(content.cards.get_by_id(card_id) as CardData)
 	for gear_id in loot.gear_ids:
 		_add_gear(content.gear.get_by_id(gear_id) as GearData)
-	for type_id: StringName in loot.stack_levels:
-		_add_stack_level(game.army.find_stack(type_id), loot.stack_levels[type_id])
-	for type_id: StringName in loot.recovered:
-		var type := content.units.get_by_id(type_id) as UnitTypeData
-		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[type_id]), "back on their feet")
+	for stack_id: StringName in loot.stack_levels:
+		_add_stack_level(game.army.find_stack(stack_id), loot.stack_levels[stack_id])
+	for stack_id: StringName in loot.recovered:
+		var type := content.units.get_by_id(Army.type_of_id(stack_id)) as UnitTypeData
+		_add_row(Portraits.load_for(type.portrait), _count_text(type, loot.recovered[stack_id]), "back on their feet")
 	_add_choice()
 
 

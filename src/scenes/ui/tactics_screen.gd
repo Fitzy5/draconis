@@ -101,7 +101,7 @@ func _refresh_reserve(can_edit: bool) -> void:
 			continue
 		var reason := deployment.unavailable_reason(unit)
 		var row := UnitFace.chip(unit, deployment.rules, deployment.commander)
-		row.name = "Reserve_%s" % unit.type.id
+		row.name = "Reserve_%s" % unit.get_deploy_id()
 		if not reason.is_empty():
 			row.tooltip_text += "\n" + reason
 			row.modulate = UnitFace.GONE_TINT
@@ -110,7 +110,7 @@ func _refresh_reserve(can_edit: bool) -> void:
 			row.mouse_default_cursor_shape = Control.CURSOR_DRAG
 		row.set_drag_forwarding(
 			func(_at: Vector2) -> Variant:
-				return FormationBoard.start_drag(row, unit.type.id, unit.type) if can_drag else null,
+				return FormationBoard.start_drag(row, unit.get_deploy_id(), unit.type) if can_drag else null,
 			_can_drop_in_reserve, _drop_in_reserve)
 		reserve_box.add_child(row)
 
