@@ -27,7 +27,6 @@ var trait_offer: Array[UnitTraitData] = [] ## What is on offer for the next pick
 var barracks_tier: int = 1 ## What the barracks made of a creature stack (UnitTiers). Not its level, and not type.tier.
 var gear: Array[GearData] = [] ## What a creature stack wears, no item twice. See get_active_gear(). Change it through GameState.equip_item. Heroes: GearState.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
-var shots_left: int = 0 ## Ranged shots left this battle (M9-T3). Refilled by copy_for_battle.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
 var ability_uses: Dictionary[StringName, int] = {} ## Ability id -> uses left this battle (M10-T5). Refilled by copy_for_battle.
 var has_split: bool = false ## Trait split: this stack is one of the two halves, so it never splits again.
@@ -69,12 +68,11 @@ static func from_type(new_unit_id: int, definition: UnitTypeData, new_side: Stri
 	stack.count = new_count
 	stack.top_hp = definition.hp
 	stack.start_count = new_count
-	stack.shots_left = definition.shots
 	stack.refill_abilities()
 	return stack
 
 
-## A battle copy: same type, side, count and top_hp; start_count = count, shots and ability uses full,
+## A battle copy: same type, side, count and top_hp; start_count = count, ability uses full,
 ## no statuses, not split.
 ## Changing the copy never changes this stack.
 func copy_for_battle() -> StackState:
@@ -93,18 +91,16 @@ func copy_for_battle() -> StackState:
 	copy.gear = gear.duplicate()
 	copy.barracks_tier = barracks_tier
 	copy.anchor = anchor
-	copy.shots_left = type.shots if type != null else 0
 	copy.perks = perks.duplicate()
 	copy.refill_abilities()
 	return copy
 
 
-## The stack exactly as it is now in the middle of a battle: losses, shots spent, statuses and modifiers included.
+## The stack exactly as it is now in the middle of a battle: losses, statuses and modifiers included.
 ## Changing the copy never changes this stack.
 func copy_in_battle() -> StackState:
 	var copy := copy_for_battle()
 	copy.start_count = start_count
-	copy.shots_left = shots_left
 	copy.has_retaliated = has_retaliated
 	copy.ability_uses = ability_uses.duplicate()
 	copy.has_split = has_split
@@ -123,7 +119,7 @@ func copy_in_battle() -> StackState:
 
 ## Splits this stack in two (trait split) and returns the new half, still without a unit id or a place. Both get
 ## round(share * count) creatures, at least 1, and the same share of start_count as the most healing can bring back.
-## The wounded top creature stays here; the new half's is at full HP. Shots, ability uses, a retaliation already
+## The wounded top creature stays here; the new half's is at full HP. Ability uses, a retaliation already
 ## made and every status are the same on both.
 func split_off(share: float) -> StackState:
 	whole_start_count = start_count - born
@@ -213,10 +209,9 @@ func set_auras(by_trait: Dictionary[StringName, TraitData]) -> void:
 			set_modifier(source, aura.stat, aura.amount)
 
 
-## True when this stack's attack now is a shot: a ranged type with shots left (4b.4.2). With 0 shots
-## a ranged stack can only fight in melee.
+## True when this stack's attacks are shots: a ranged type. It never runs out of them (camilo, 2026-12-28).
 func can_shoot() -> bool:
-	return type != null and type.is_ranged() and shots_left > 0
+	return type != null and type.is_ranged()
 
 
 ## 1 to unit_max_level: one level for every unit_battles_per_level won battles.
@@ -282,11 +277,9 @@ func get_shape(rules: RulesConfig) -> StringName:
 	return &""
 
 
-## How many tiles away this stack can attack now: its range stat, or 1 for a shooter without shots left. ANY_RANGE with
+## How many tiles away this stack can attack now: its range stat. ANY_RANGE with
 ## the special trait long_shot, `limit` percent of the range stat with far_shot.
 func get_reach() -> int:
-	if type.is_ranged() and not can_shoot():
-		return 1
 	if TraitRules.has(self, Ids.SPECIAL_LONG_SHOT):
 		return ANY_RANGE
 	var reach := maxi(1, get_stat(Ids.STAT_ATTACK_RANGE))

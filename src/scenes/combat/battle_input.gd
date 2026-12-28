@@ -7,7 +7,7 @@ extends Node
 ## the preview battle (F6) whoever is at the mouse plays both sides. Every turn, blue tiles show where the active unit can go and red plates the enemies it can attack, while it has the actions for it. While the mouse
 ## is on an enemy it might attack, the tiles in its range show instead: green when that enemy is in range, red when not. Left click a
 ## blue tile to move (a big unit takes the reachable spot covering that tile that is centred closest to
-## the click), left click a red enemy to attack it, Space waits, F defends (or ends the turn when no action is left).
+## the click), left click a red enemy to attack it, Space waits, F defends (or ends the turn when no action is left), Enter ends the turn.
 ## While a card or ability is being aimed, the mouse names a unit (`picking`) or a tile (`picking_tile`, area
 ## cards) instead: left click picks it, right click cancels.
 ## While the field still plays the last order, a left click skips the rest of it.
@@ -63,7 +63,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pick_input(event)
 		return
 	if (picking or picking_tile) and event is InputEventKey and event.pressed \
-			and event.physical_keycode in [KEY_SPACE, KEY_F]:
+			and event.physical_keycode in [KEY_SPACE, KEY_F, KEY_ENTER, KEY_KP_ENTER]:
 		pick_cancelled.emit()
 	if event is InputEventMouseMotion:
 		var point: Variant = view.ground_point(event.position)
@@ -80,6 +80,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 			KEY_F:
 				end_turn_with(CombatAction.DEFEND)
+				get_viewport().set_input_as_handled()
+			KEY_ENTER, KEY_KP_ENTER:
+				end_turn_with(CombatAction.END_TURN)
 				get_viewport().set_input_as_handled()
 
 

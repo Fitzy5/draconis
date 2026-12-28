@@ -16,7 +16,6 @@ ini = 12
 mov = 6
 stealth = 70
 attack_range = 1
-shots = 0
 size = 2
 damage_type = &"piercing"
 resistances = Dictionary[StringName, int]({

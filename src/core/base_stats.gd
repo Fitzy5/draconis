@@ -61,7 +61,6 @@ static func make_unit(source: StackState, commander: CommanderState, rules: Rule
 		unit.type = GearState.raise(unit.type, own, own, worn)
 	UnitTraits.apply(unit, rules)
 	GearState.add_perks(unit, worn)
-	unit.shots_left = unit.type.shots
 	unit.refill_abilities() # with the powers of its class
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE and not unit.is_dead():
 		unit.top_hp += unit.type.hp - source.type.hp

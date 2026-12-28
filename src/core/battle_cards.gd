@@ -63,6 +63,15 @@ static func check_use(battle: BattleState, definition: EffectData, side: StringN
 	return ActionResult.ERR_NONE
 
 
+## True when `side` could use the definition on somebody now, whatever it costs. An area always finds a unit.
+static func can_aim(battle: BattleState, definition: EffectData, side: StringName) -> bool:
+	if definition.needs_tile_choice():
+		return definition.is_allowed_in(battle.arena)
+	if definition.needs_target_choice():
+		return definition.is_allowed_in(battle.arena) and not valid_targets(battle, definition, side).is_empty()
+	return check_use(battle, definition, side, NO_TARGET, NO_TILE) == ActionResult.ERR_NONE
+
+
 ## Unit ids (ascending) that may be chosen as the target when `side` uses the definition. Empty when it is not
 ## aimed at one unit.
 static func valid_targets(battle: BattleState, definition: EffectData, side: StringName = Ids.SIDE_HERO) -> Array[int]:

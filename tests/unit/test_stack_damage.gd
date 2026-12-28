@@ -25,10 +25,9 @@ func _type(id: StringName, atk: float = 3.0, resistance: int = 0, hp: int = 10) 
 	return t
 
 
-func _ranged_type(id: StringName, attack_range: int = 6, shots: int = 10, atk: float = 3.0) -> UnitTypeData:
+func _ranged_type(id: StringName, attack_range: int = 6, atk: float = 3.0) -> UnitTypeData:
 	var t := _type(id, atk)
 	t.attack_range = attack_range
-	t.shots = shots
 	return t
 
 
@@ -89,7 +88,7 @@ func test_case_06_shot_beyond_range_is_refused():
 	var goblins := _enemy()
 	assert_false(Damage.resolve_stack_attack(bowmen, goblins, 7, false, 1.0, 1.0, _rules).valid)
 	assert_push_error("the target is 7 tiles away, out of range (6)")
-	assert_eq([goblins.get_total_hp(), bowmen.shots_left], [500, 10], "nothing happened")
+	assert_eq(goblins.get_total_hp(), 500, "nothing happened")
 
 
 func test_case_07_shooter_with_adjacent_enemy_is_half():
@@ -149,7 +148,7 @@ func test_case_13_everything_together():
 	# 20 bowmen with attack 2.6, target weak 1.5, enemy next to them 0.5, +20%: 20 * 2.6 * 1.5 * 0.5 * 1.2 = 46.8 -> 47
 	var target := _enemy(50)
 	target.type.resistances = {Ids.DAMAGE_SLASH: -50}
-	assert_eq(_amount(_stack(_ranged_type(&"bowman", 8, 10, 2.6), 20), target, true, 1.2), 47)
+	assert_eq(_amount(_stack(_ranged_type(&"bowman", 8, 2.6), 20), target, true, 1.2), 47)
 
 
 func test_case_14_stat_modifiers_count():
@@ -244,59 +243,24 @@ func test_shots_are_never_struck_back():
 
 
 func test_ranged_defender_strikes_back_in_melee_without_a_shot():
-	# Bowmen with shots are hit in melee: they strike back in melee, full damage (no shooter penalty),
-	# and keep their shots. 10 swordsmen hit 10 bowmen (100 HP) for 30 -> 7 left; 7 * 3 = 21 back.
-	var bowmen := _stack(_ranged_type(&"bowman", 6, 10), 10, Ids.SIDE_ENEMY)
+	# Bowmen are hit in melee: they strike back in melee, full damage (no shooter penalty). 10 swordsmen hit 10 bowmen (100 HP) for 30 -> 7 left; 7 * 3 = 21 back.
+	var bowmen := _stack(_ranged_type(&"bowman", 6), 10, Ids.SIDE_ENEMY)
 	bowmen.perks[SkillData.PERK_STRIKE_BACK] = 100
 	var swordsmen := _stack(_type(&"swordsman"), 10)
 	var outcome := Damage.resolve_stack_attack(swordsmen, bowmen, 1, false, 1.0, 1.0, _rules)
 	assert_true(outcome.retaliated)
 	assert_eq(outcome.retaliation.amount, 21)
-	assert_eq(bowmen.shots_left, 10)
 
 
 # --- Shots ----------------------------------------------------------------------------------------
 
-func test_each_shot_spends_one_until_none_left_then_melee():
-	var bowmen := _stack(_ranged_type(&"bowman", 6, 3), 10)
+func test_a_ranged_stack_never_runs_out_of_shots():
+	var bowmen := _stack(_ranged_type(&"bowman", 6), 10)
 	var goblins := _enemy(500)
-	for i in 3:
-		assert_true(bowmen.can_shoot())
-		assert_true(Damage.can_attack_at(bowmen, 6))
+	for i in 40:
 		var shot := Damage.resolve_stack_attack(bowmen, goblins, 6, false, 1.0, 1.0, _rules)
 		assert_true(shot.was_shot)
 		assert_eq(shot.attack.amount, 30)
-		assert_eq(bowmen.shots_left, 2 - i)
-	assert_false(bowmen.can_shoot(), "out of shots")
-	assert_false(Damage.can_attack_at(bowmen, 2))
-	assert_true(Damage.can_attack_at(bowmen, 1))
-	assert_almost_eq(Damage.stack_ranged_multiplier(bowmen, true, _rules), 1.0, 0.0001,
-		"melee has no ranged multiplier")
-
-
-func test_out_of_shots_ranged_attack_is_refused():
-	var bowmen := _stack(_ranged_type(&"bowman", 6, 1), 10)
-	var goblins := _enemy(500)
-	Damage.resolve_stack_attack(bowmen, goblins, 4, false, 1.0, 1.0, _rules)
-	var hp_before := goblins.get_total_hp()
-	var refused := Damage.resolve_stack_attack(bowmen, goblins, 4, false, 1.0, 1.0, _rules)
-	assert_push_error("the target is 4 tiles away, out of range (1)")
-	assert_false(refused.valid)
-	assert_eq(goblins.get_total_hp(), hp_before)
-	assert_eq(bowmen.shots_left, 0)
-
-
-func test_out_of_shots_stack_fights_in_melee_and_is_struck_back():
-	# Adjacent enemy, no shots: melee at full damage (no shooter penalty), shots stay at 0, retaliation happens.
-	var bowmen := _stack(_ranged_type(&"bowman", 6, 1), 10)
-	bowmen.shots_left = 0
-	var goblins := _enemy(50)
-	var outcome := Damage.resolve_stack_attack(bowmen, goblins, 1, true, 1.0, 1.0, _rules)
-	assert_true(outcome.valid)
-	assert_false(outcome.was_shot)
-	assert_eq(outcome.attack.amount, 30)
-	assert_true(outcome.retaliated)
-	assert_eq(bowmen.shots_left, 0)
 
 
 func test_melee_stack_cannot_attack_from_afar():
@@ -308,7 +272,3 @@ func test_melee_stack_cannot_attack_from_afar():
 	assert_false(outcome.valid)
 
 
-func test_shots_refill_in_the_next_battle_copy():
-	var bowmen := _stack(_ranged_type(&"bowman", 6, 2), 10)
-	bowmen.shots_left = 0
-	assert_eq(bowmen.copy_for_battle().shots_left, 2)

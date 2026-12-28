@@ -45,16 +45,6 @@ func test_from_type_makes_a_full_stack():
 	assert_false(s.is_dead())
 
 
-func test_from_type_fills_shots_from_the_type():
-	var t := _type(&"crossbowman")
-	t.attack_range = 6
-	t.shots = 12
-	var s := StackState.from_type(2, t, Ids.SIDE_ENEMY, 3)
-	assert_eq(s.shots_left, 12)
-	assert_eq(s.side, Ids.SIDE_ENEMY)
-	assert_eq(s.unit_id, 2)
-
-
 func test_from_type_refuses_bad_input():
 	assert_null(StackState.from_type(1, null, Ids.SIDE_HERO, 3))
 	assert_push_error("needs a unit type")
@@ -201,12 +191,10 @@ func test_battle_copy_starts_at_the_current_count():
 	assert_eq(copy.top_hp, 10)
 
 
-func test_battle_copy_is_independent_and_refills_shots():
+func test_battle_copy_is_independent():
 	var t := _type(&"crossbowman")
 	t.attack_range = 6
-	t.shots = 12
 	var original := StackState.from_type(4, t, Ids.SIDE_HERO, 6)
-	original.shots_left = 2
 	original.has_retaliated = true
 	original.set_modifier(&"rally", Ids.STAT_ATK, 2)
 	var copy := original.copy_for_battle()
@@ -214,7 +202,6 @@ func test_battle_copy_is_independent_and_refills_shots():
 	assert_eq(copy.type, t)
 	assert_eq(copy.count, 6)
 	assert_eq(copy.top_hp, 10)
-	assert_eq(copy.shots_left, 12, "shots full")
 	assert_false(copy.has_retaliated)
 	assert_false(copy.has_modifier(&"rally"), "no modifiers carried over")
 	assert_eq(copy.get_stat(Ids.STAT_ATK), 5)
@@ -262,7 +249,6 @@ func test_set_modifier_refuses_unknown_stats_and_negative_mults():
 func test_type_helpers():
 	var t := _type(&"crossbowman")
 	t.attack_range = 6
-	t.shots = 12
 	t.traits.assign([Ids.TRAIT_MULTI_STRIKE])
 	t.resistances = {Ids.DAMAGE_FIRE: 50}
 	assert_true(t.is_ranged())
@@ -278,7 +264,6 @@ func test_valid_types_have_no_problems():
 	var champion := _type(&"mage", 60, Ids.UNIT_KIND_CHAMPION)
 	champion.mag = 4
 	champion.attack_range = 7
-	champion.shots = 12
 	champion.damage_type = Ids.DAMAGE_BLUNT
 	champion.element = Ids.DAMAGE_FIRE
 	assert_eq(champion.validate(), PackedStringArray())
@@ -322,13 +307,7 @@ func test_validate_reports_each_broken_rule():
 	_problems_contain(t, "atk must be above 0")
 
 
-func test_validate_checks_shots_range_and_recruiting_by_kind():
-	var ranged := _type(&"crossbowman")
-	ranged.attack_range = 6
-	_problems_contain(ranged, "shots must be at least 1 for a ranged unit")
-	var melee := _type(&"swordsman")
-	melee.shots = 3
-	_problems_contain(melee, "shots must be 0 for a melee unit")
+func test_validate_checks_range_and_recruiting_by_kind():
 	var no_range := _type(&"swordsman")
 	no_range.attack_range = 0
 	_problems_contain(no_range, "attack_range must be at least 1")

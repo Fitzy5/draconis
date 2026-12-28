@@ -347,7 +347,7 @@ func test_character_screen_lists_the_collection() -> void:
 		assert_eq(entry["cost"], data.cost)
 	assert_eq(total, 10)
 	assert_eq(hud.character_screen.tiles.get_child_count(), kinds.size())
-	assert_eq(hud.character_screen.summary_line.hint, "10 ability cards. You draw 5 each turn in battle.")
+	assert_eq(hud.character_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
 	var spark := hud.character_screen.tiles.get_node("Card_spark")
 	assert_eq((spark.find_child("Count", true, false) as Label).text, "5")
 	assert_string_starts_with(spark.tooltip_text, "Spark\n")
@@ -372,7 +372,7 @@ func test_character_screen_shows_loot_and_unequipped_cards() -> void:
 			break
 	assert_true(collection.unequip(first_spark))
 	view.hud.toggle_party(view.hud.character_screen)
-	assert_eq(view.hud.character_screen.summary_line.hint, "10 ability cards. You draw 5 each turn in battle.")
+	assert_eq(view.hud.character_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
 	var soothe := view.hud.character_screen.tiles.get_node("Card_soothe")
 	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6")
 	var spark := view.hud.character_screen.tiles.get_node("Card_spark")

@@ -13,8 +13,8 @@ const ENEMY := Ids.SIDE_ENEMY
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
 const NO_TARGET := BattleCards.NO_TARGET
 const NO_TILE := BattleCards.NO_TILE
-const RANGED := {"attack_range": 4, "shots": 5}
-const RANGED_HERO := {"attack_range": 4, "shots": 5, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## One action, like every ranged unit.
+const RANGED := {"attack_range": 4}
+const RANGED_HERO := {"attack_range": 4, "kind": Ids.UNIT_KIND_CHAMPION, "gold_cost": 0} ## One action, like every ranged unit.
 
 var _content: Content
 var _rules: RulesConfig ## The real rules.
@@ -132,7 +132,7 @@ func _snapshot(battle: BattleState) -> String:
 		parts.append_array([battle.deck.hand, battle.deck.draw_pile, battle.deck.discard_pile, battle.deck.mana])
 	for id: int in battle.stacks:
 		var stack := battle.stacks[id]
-		parts.append([id, stack.anchor, stack.get_total_hp(), stack.shots_left, stack.has_retaliated, stack.ability_uses,
+		parts.append([id, stack.anchor, stack.get_total_hp(), stack.has_retaliated, stack.ability_uses,
 			stack.statuses.get_effects().size()])
 	return str(parts)
 
@@ -273,14 +273,6 @@ func test_a_shooter_beside_an_enemy_shoots_rather_than_step_away():
 func test_a_boxed_in_shooter_shoots_anyway():
 	var walls: Array[Vector2i] = [Vector2i(7, 4), Vector2i(7, 5), Vector2i(7, 6), Vector2i(6, 4), Vector2i(6, 6)]
 	assert_eq(_choice(_battle([[Vector2i(5, 5), 10]], [[Vector2i(6, 5), 10, RANGED]], 3, walls)), "attack 2")
-
-
-func test_without_shots_it_fights_hand_to_hand_for_its_one_action():
-	var battle := _battle([[Vector2i(5, 5), 10]], [[Vector2i(9, 5), 10, RANGED]], 3)
-	battle.stacks[3].shots_left = 0
-	assert_eq(_choice(battle), "move (6, 5)")
-	battle.stacks[3].anchor = Vector2i(6, 5)
-	assert_eq(_choice(battle), "attack 2")
 
 
 # --- Abilities ------------------------------------------------------------------------------
@@ -543,8 +535,6 @@ func _random_battle(rng: Rng) -> BattleState:
 	_scatter(battle, rng, battle.stacks.size())
 	for stack: StackState in battle.stacks.values():
 		stack.take_damage(rng.roll(0, stack.get_total_hp() / 2))
-		if rng.chance(0.2):
-			stack.shots_left = 0
 		if rng.chance(0.3):
 			stack.statuses.apply(stack, &"mov_down", Ids.STAT_MOV, -rng.roll(1, 9), 1.0, 3)
 		if rng.chance(0.3):
@@ -558,7 +548,7 @@ func _random_stack(rng: Rng, id: StringName, side: StringName, arena: StringName
 		"ini": rng.roll(4, 14), "mov": rng.roll(0, 9),
 		"size": rng.roll(1, 3 if arena == Ids.ARENA_OVERWORLD else 2)}
 	if rng.chance(0.35):
-		fields.merge({"attack_range": rng.roll(2, 9), "shots": rng.roll(1, 6)})
+		fields.merge({"attack_range": rng.roll(2, 9)})
 	var traits: Array[StringName] = []
 	for trait_id: StringName in Ids.TRAITS:
 		if rng.chance(0.3):
