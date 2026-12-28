@@ -10,6 +10,8 @@ const HEIGHTS: Array[int] = [720, 900, 1080, 1440, 2160]
 const WINDOW_SHAPE := 16.0 / 9.0
 const UI_SPACE := Vector2(1280.0, 720.0) ## The least room the menus are laid out in.
 const UI_FULL_HEIGHT := 1440.0 ## Window height at which menus are drawn at their own size (16 px text); higher windows enlarge them.
+const MAP_FULL_HEIGHT := 900.0 ## The same for the map, dungeons and the town, whose menus are read at leisure and drawn larger.
+const MAP_STEP := 0.25
 const UI_STEP := 0.5 ## A dot of the menu font is 2 px, so only steps of a half keep every dot equally big.
 
 var fullscreen := true
@@ -42,10 +44,11 @@ func resolution(space: Vector2i) -> Vector2i:
 
 
 ## How many screen pixels one menu pixel takes in a window of this size: 1 up to 1440p, 1.5 at 4K, and less only in
-## a window too small for the menus.
-static func ui_scale(window: Vector2) -> float:
+## a window too small for the menus. `on_map`: outside battle, 1.25 at 1080p, 1.5 at 1440p and 2.5 at 4K.
+static func ui_scale(window: Vector2, on_map := false) -> float:
 	var room := minf(window.x / UI_SPACE.x, window.y / UI_SPACE.y)
-	return minf(room, maxf(1.0, snappedf(window.y / UI_FULL_HEIGHT, UI_STEP)))
+	var wanted := snappedf(window.y / MAP_FULL_HEIGHT, MAP_STEP) if on_map else snappedf(window.y / UI_FULL_HEIGHT, UI_STEP)
+	return minf(room, maxf(1.0, wanted))
 
 
 ## A missing or broken file, or a value of the wrong kind, leaves the default.
