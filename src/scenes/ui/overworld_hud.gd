@@ -10,6 +10,7 @@ extends CanvasLayer
 ## camera shows the base while it is open; walking on closes it.
 ## The Sneak button (or X) makes the party sneak: walking costs more stamina and enemies notice it less (4j.1). The army's
 ## stealth stands under the stamina. Icons (Glyph) stand for words; tooltips say what they mean.
+## F1 opens the box for cheat codes (CheatPanel).
 ## The current main objective and the days left for it stand at the top, in the warning color when they are few; the goal on the road
 ## to the city (the red_castle object) is its tooltip. A region's name shows there for a moment when the party walks into it (M16-T3). On its last day End Day asks first, because the game would be lost.
 
@@ -17,6 +18,7 @@ const NO_MOUSE := Vector2(-1.0, -1.0) ## No mouse position seen yet, or the mous
 const BANNER_SECONDS := 2.0 ## How long a region's name stays before it fades.
 const BANNER_FADE := 0.6
 const LEADER_WIDTH := 64 ## Characters in one line of the tooltip about an enemy commander.
+const CHEATS: PackedScene = preload("res://src/scenes/ui/cheat_panel.tscn")
 const TOOLTIP_OFFSET := Vector2(18.0, 18.0) ## From the mouse to the tooltip's corner.
 
 var view: OverworldView
@@ -24,6 +26,7 @@ var party: PartyPanels
 var character_screen: CharacterScreen ## Of `party`, like the next two.
 var army_screen: ArmyScreen
 var inventory_screen: InventoryScreen
+var cheat_panel: CheatPanel
 var _mouse := NO_MOUSE
 var _warned_day := 0 ## The day on which End Day has warned that it would lose the game.
 var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
@@ -68,6 +71,9 @@ func _ready() -> void:
 	character_screen = party.character_screen
 	army_screen = party.army_screen
 	inventory_screen = party.inventory_screen
+	cheat_panel = CHEATS.instantiate()
+	%Panels.add_child(cheat_panel)
+	cheat_panel.cheated.connect(_on_cheated)
 	character_button.pressed.connect(toggle_party.bind(character_screen))
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	base_button.pressed.connect(toggle_base)
@@ -132,6 +138,12 @@ func _refresh_sneaking() -> void:
 func _on_party_changed() -> void:
 	view.refresh_objects()
 	view.state_changed.emit()
+
+
+func _on_cheated(text: String) -> void:
+	_on_party_changed()
+	show_message(text)
+	Audio.play(&"level_up")
 
 
 ## Opens the base screen on the running game: the Base button, or a visit (GameManager.visit_base).
@@ -409,6 +421,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		KEY_F:
 			toggle_tactics()
+			get_viewport().set_input_as_handled()
+		KEY_F1:
+			if GameManager.game != null and not view.is_arriving():
+				cheat_panel.open()
 			get_viewport().set_input_as_handled()
 
 
