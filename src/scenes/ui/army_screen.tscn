@@ -5,36 +5,47 @@
 [ext_resource type="Script" path="res://src/scenes/ui/icon_line.gd" id="line"]
 
 [node name="ArmyScreen" instance=ExtResource("1_panel")]
-custom_minimum_size = Vector2(480, 0)
 script = ExtResource("2_army")
 title = "Army"
 panel_id = &"army"
+on_left = true
 
 [node name="Heading" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("line")
 
-[node name="Rows" type="GridContainer" parent="VBox/Body" index="1"]
+[node name="CardsScroll" type="ScrollContainer" parent="VBox/Body" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Cards" type="VBoxContainer" parent="VBox/Body/CardsScroll" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Rows" type="GridContainer" parent="VBox/Body/CardsScroll/Cards" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 6
 
-[node name="ArmyLabel" type="RichTextLabel" parent="VBox/Body" index="2"]
+[node name="ArmyLabel" type="RichTextLabel" parent="VBox/Body/CardsScroll/Cards" index="1"]
 unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("line")
 
-[node name="Army" type="GridContainer" parent="VBox/Body" index="3"]
+[node name="Army" type="GridContainer" parent="VBox/Body/CardsScroll/Cards" index="2"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 4
 theme_override_constants/v_separation = 4
 columns = 6
 
-[node name="TraitPick" type="VBoxContainer" parent="VBox/Body" index="4"]
+[node name="TraitPick" type="VBoxContainer" parent="VBox/Body" index="2"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

@@ -27,6 +27,8 @@ signal closed
 
 ## First placed at the left edge, under the commander's portrait, instead of at the right edge.
 @export var on_left := false
+## With on_left: beside the panels already there. Off: at the edge whatever is open.
+@export var beside_others := true
 
 const MARGIN := 16.0 ## Gap to the window edge (and between two panels) when a panel is first placed.
 const LEFT_TOP := 124.0 ## Where a panel on the left is first placed.
@@ -110,16 +112,15 @@ func _place() -> void:
 	if _places.has(_key()):
 		move_inside(_places[_key()])
 		return
-	if on_left:
-		move_inside(Vector2(MARGIN, LEFT_TOP))
-		return
-	# At the right edge; beside (left of) any panel already there.
-	var target := Vector2(window.x - size.x - MARGIN, TOP)
-	var others: Array[Node] = get_parent().get_children() if get_parent() != null else []
+	# At the edge; beside (towards the middle from) any panel already there.
+	var target := Vector2(MARGIN, LEFT_TOP) if on_left else Vector2(window.x - size.x - MARGIN, TOP)
+	var others: Array[Node] = []
+	if get_parent() != null and (beside_others or not on_left):
+		others = get_parent().get_children()
 	for other in others:
 		if other is FloatingPanel and other != self and other.visible and not other.modal \
 				and Rect2(target, size).intersects(other.get_rect()):
-			target.x = other.position.x - size.x - MARGIN
+			target.x = other.get_rect().end.x + MARGIN if on_left else other.position.x - size.x - MARGIN
 	move_inside(target)
 
 

@@ -323,16 +323,16 @@ func test_game_over_without_a_save_offers_only_main_menu() -> void:
 
 # --- cards screen -----------------------------------------------------------------------------------------
 
-func test_cards_screen_lists_the_collection() -> void:
+func test_character_screen_lists_the_collection() -> void:
 	GameManager.new_game(SEED)
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
 	var hud := view.hud
-	assert_false(hud.cards_screen.visible)
-	hud.cards_button.pressed.emit()
-	assert_true(hud.cards_screen.visible, "Spells opens the screen")
+	assert_false(hud.character_screen.visible)
+	hud.character_button.pressed.emit()
+	assert_true(hud.character_screen.visible, "Spells opens the screen")
 	var game := GameManager.game
-	var entries := CardsScreen.describe_pool(game.collection, GameManager.get_content())
+	var entries := CharacterScreen.describe_pool(game.collection, GameManager.get_content())
 	var total := 0
 	var kinds := {}
 	for card_id: StringName in GameManager.get_content().rules.starter_cards:
@@ -346,20 +346,20 @@ func test_cards_screen_lists_the_collection() -> void:
 		assert_eq(entry["name"], data.display_name)
 		assert_eq(entry["cost"], data.cost)
 	assert_eq(total, 10)
-	assert_eq(hud.cards_screen.tiles.get_child_count(), kinds.size())
-	assert_eq(hud.cards_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
-	var spark := hud.cards_screen.tiles.get_node("Card_spark")
+	assert_eq(hud.character_screen.tiles.get_child_count(), kinds.size())
+	assert_eq(hud.character_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
+	var spark := hud.character_screen.tiles.get_node("Card_spark")
 	assert_eq((spark.find_child("Count", true, false) as Label).text, "5")
 	assert_string_starts_with(spark.tooltip_text, "Spark\n")
 	game.collection.add_card(&"battle_cry")
-	hud.cards_screen.refresh()
-	var battle_cry := hud.cards_screen.tiles.get_node("Card_battle_cry")
+	hud.character_screen.refresh()
+	var battle_cry := hud.character_screen.tiles.get_node("Card_battle_cry")
 	var cry_text: String = battle_cry.tooltip_text.replace("\n", " ")
 	assert_string_contains(cry_text, "Overworld only")
 	assert_eq(cry_text.count("Overworld only"), 1, "said once, not repeated after the rules text")
 
 
-func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
+func test_character_screen_shows_loot_and_unequipped_cards() -> void:
 	GameManager.new_game(SEED)
 	var view := SceneRouter.go_to_overworld()
 	await _settle()
@@ -371,16 +371,16 @@ func test_cards_screen_shows_loot_and_unequipped_cards() -> void:
 			first_spark = instance_id
 			break
 	assert_true(collection.unequip(first_spark))
-	view.hud.open_cards()
-	assert_eq(view.hud.cards_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
-	var soothe := view.hud.cards_screen.tiles.get_node("Card_soothe")
+	view.hud.toggle_party(view.hud.character_screen)
+	assert_eq(view.hud.character_screen.summary_line.hint, "10 ability cards. You draw 2 each turn in battle.")
+	var soothe := view.hud.character_screen.tiles.get_node("Card_soothe")
 	assert_eq((soothe.find_child("Count", true, false) as Label).text, "6")
-	var spark := view.hud.cards_screen.tiles.get_node("Card_spark")
+	var spark := view.hud.character_screen.tiles.get_node("Card_spark")
 	assert_string_contains(spark.tooltip_text, "1 not drawn")
 	assert_eq((spark.find_child("Count", true, false) as Label).text, "4/5")
 
 
-func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
+func test_character_screen_keys_and_it_blocks_clicks_on_itself() -> void:
 	var headless_size := get_tree().root.size
 	get_tree().root.size = Vector2i(1280, 720) # headless windows are tiny; the panel would cover it all
 	GameManager.new_game(SEED)
@@ -388,27 +388,27 @@ func test_cards_screen_keys_and_it_blocks_clicks_on_itself() -> void:
 	await _settle()
 	var hud := view.hud
 	await _key(KEY_C)
-	assert_true(hud.cards_screen.visible, "C opens it")
-	await _click(hud.cards_screen.get_global_rect().get_center())
+	assert_true(hud.character_screen.visible, "C opens it")
+	await _click(hud.character_screen.get_global_rect().get_center())
 	assert_true(view.mouse_input.preview.is_empty(), "a click on the panel does not reach the map")
-	hud.cards_screen.position.x = 700 # off the ground the party can walk to
+	hud.character_screen.position.x = 700 # off the ground the party can walk to
 	await _click(Vector2(600, 360)) # ground left of the panel
 	assert_false(view.mouse_input.preview.is_empty(), "the map beside the floating panel still takes clicks")
 	view.mouse_input.clear_preview()
 	await _key(KEY_ESCAPE)
-	assert_false(hud.cards_screen.visible, "Esc closes it")
+	assert_false(hud.character_screen.visible, "Esc closes it")
 	assert_false(PauseMenu.is_open(), "and does not open the pause menu")
 	await _key(KEY_C)
-	assert_true(hud.cards_screen.visible)
+	assert_true(hud.character_screen.visible)
 	await _key(KEY_C)
-	assert_false(hud.cards_screen.visible, "C again closes it")
-	hud.cards_button.pressed.emit()
-	hud.cards_screen.close_button.pressed.emit()
-	assert_false(hud.cards_screen.visible, "Close closes it")
+	assert_false(hud.character_screen.visible, "C again closes it")
+	hud.character_button.pressed.emit()
+	hud.character_screen.close_button.pressed.emit()
+	assert_false(hud.character_screen.visible, "Close closes it")
 	get_tree().root.size = headless_size
 
 
 func test_describe_arenas() -> void:
-	assert_eq(CardsScreen.describe_arenas([Ids.ARENA_OVERWORLD, Ids.ARENA_DUNGEON] as Array[StringName]), "")
-	assert_eq(CardsScreen.describe_arenas([Ids.ARENA_OVERWORLD] as Array[StringName]), "Overworld only")
-	assert_eq(CardsScreen.describe_arenas([Ids.ARENA_DUNGEON] as Array[StringName]), "Dungeon only")
+	assert_eq(CharacterScreen.describe_arenas([Ids.ARENA_OVERWORLD, Ids.ARENA_DUNGEON] as Array[StringName]), "")
+	assert_eq(CharacterScreen.describe_arenas([Ids.ARENA_OVERWORLD] as Array[StringName]), "Overworld only")
+	assert_eq(CharacterScreen.describe_arenas([Ids.ARENA_DUNGEON] as Array[StringName]), "Dungeon only")

@@ -5,7 +5,7 @@ extends Node3D
 ## at the fire and the army is drawn up beside the road (TownPerson).
 ## E on a building opens the base screen on what it is for, on a plot the Town tab, where it can be built; what was bought
 ## is seen at once. Walking into the gate emits gate_reached, and GameManager goes back to the overworld.
-## It holds no rules and is not saved: the game stays on the overworld, on the base's tile. G or I opens the inventory.
+## It holds no rules and is not saved: the game stays on the overworld, on the base's tile. I or G opens the inventory, T the army and C the character screen (PartyPanels).
 
 signal gate_reached
 
@@ -36,7 +36,7 @@ const SKY := {"top": &"sky_top", "horizon": &"sky_horizon", "fog": &"fog", "sun"
 
 var game: GameState
 var base_screen: BaseScreen
-var inventory_screen: InventoryScreen
+var party: PartyPanels
 var buildings: Dictionary[StringName, TownBuilding] = {}
 var looked_at: DungeonUsable ## What the player looks at from close by, or null.
 
@@ -99,12 +99,12 @@ func use_looked_at() -> void:
 	base_screen.show_building((looked_at as TownBuilding).building_id)
 
 
-func toggle_inventory() -> void:
-	if inventory_screen.visible:
-		inventory_screen.close()
-	elif not player.frozen and not _left:
+func toggle_party(panel: FloatingPanel) -> void:
+	if panel.visible:
+		panel.close()
+	elif not _left:
 		_free_mouse()
-		inventory_screen.open(game, GameManager.get_content())
+		party.open(panel, game, GameManager.get_content())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -113,10 +113,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	match (event as InputEventKey).keycode:
 		KEY_E:
 			use_looked_at()
-		KEY_I, KEY_G:
-			toggle_inventory()
-		_:
-			return
+		var key:
+			if party.panel_for(key) == null:
+				return
+			toggle_party(party.panel_for(key))
 	get_viewport().set_input_as_handled()
 
 
@@ -145,9 +145,9 @@ func _add_panels() -> void:
 	panels.add_child(base_screen)
 	base_screen.bought.connect(refresh)
 	base_screen.closed.connect(_on_panel_closed)
-	inventory_screen = (load("res://src/scenes/ui/inventory_screen.tscn") as PackedScene).instantiate()
-	panels.add_child(inventory_screen)
-	inventory_screen.closed.connect(_on_panel_closed)
+	party = PartyPanels.add_to(panels)
+	party.changed.connect(refresh)
+	party.all_closed.connect(_on_panel_closed)
 
 
 ## The player stands still while a panel is open.
@@ -159,6 +159,8 @@ func _free_mouse() -> void:
 
 
 func _on_panel_closed() -> void:
+	if not (base_screen.get_parent() as PanelLayer).get_open_panels().is_empty():
+		return
 	player.frozen = false
 	if player.capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

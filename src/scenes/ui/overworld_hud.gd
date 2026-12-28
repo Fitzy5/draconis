@@ -4,10 +4,8 @@ extends CanvasLayer
 ## portrait with bars for HP and stamina (top left), the gold (top right), a row of buttons with only an icon
 ## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
-## The Spells button (or C) opens and closes the ability cards screen (4f). Panels live in the PanelLayer, which handles Esc.
-## The Army button (or T) does the same for the army panel with the champions' card slots (M11-T6).
+## The Character (C), Army (T) and Inventory (I or G) buttons open and close the screens of PartyPanels. Panels live in the PanelLayer, which handles Esc.
 ## The Tactics button (or F) does the same for the tactics panel with the formations.
-## The Inventory button (or I, or G) does the same for the inventory screen.
 ## The Base button (or B) does the same for the base screen (4g), which also opens when the party visits the base. The
 ## camera shows the base while it is open; walking on closes it.
 ## The Sneak button (or X) makes the party sneak: walking costs more stamina and enemies notice it less (4j.1). The army's
@@ -22,6 +20,10 @@ const LEADER_WIDTH := 64 ## Characters in one line of the tooltip about an enemy
 const TOOLTIP_OFFSET := Vector2(18.0, 18.0) ## From the mouse to the tooltip's corner.
 
 var view: OverworldView
+var party: PartyPanels
+var character_screen: CharacterScreen ## Of `party`, like the next two.
+var army_screen: ArmyScreen
+var inventory_screen: InventoryScreen
 var _mouse := NO_MOUSE
 var _warned_day := 0 ## The day on which End Day has warned that it would lose the game.
 var _hovered_id := -1 ## Object the tooltip describes, -1 when it is hidden.
@@ -45,17 +47,14 @@ var _banner_tween: Tween
 @onready var tooltip_gives: IconLine = %TooltipGives
 @onready var tooltip_stars: StarRow = %TooltipStars
 @onready var end_day_button: Button = %EndDayButton
-@onready var cards_button: Button = %CardsButton
-@onready var cards_screen: CardsScreen = %CardsScreen
+@onready var character_button: Button = %CharacterButton
 @onready var army_button: Button = %ArmyButton
-@onready var army_screen: ArmyScreen = %ArmyScreen
 @onready var tactics_button: Button = %TacticsButton
 @onready var tactics_screen: TacticsScreen = %TacticsScreen
 @onready var base_button: Button = %BaseButton
 @onready var base_screen: BaseScreen = %BaseScreen
 @onready var sneak_button: Button = %SneakButton
 @onready var inventory_button: Button = %InventoryButton
-@onready var inventory_screen: InventoryScreen = %InventoryScreen
 @onready var commander_panel: PanelContainer = %CommanderPanel
 @onready var commander_portrait: TextureRect = %CommanderPortrait
 @onready var commander_stats: IconLine = %CommanderStats
@@ -64,48 +63,31 @@ var _banner_tween: Tween
 
 func _ready() -> void:
 	end_day_button.pressed.connect(_on_end_day_pressed)
-	cards_button.pressed.connect(toggle_cards)
+	party = PartyPanels.add_to(%Panels as PanelLayer)
+	character_screen = party.character_screen
+	army_screen = party.army_screen
+	inventory_screen = party.inventory_screen
+	character_button.pressed.connect(toggle_party.bind(character_screen))
 	menu_button.pressed.connect(PauseMenu.open) # Esc does the same when there is nothing else to close
 	base_button.pressed.connect(toggle_base)
 	base_screen.bought.connect(_on_bought)
 	base_screen.opened.connect(func() -> void: view.show_base(base_screen.get_rect().end.x))
 	base_screen.closed.connect(func() -> void: view.camera_rig.leave_place())
-	army_button.pressed.connect(toggle_army)
-	army_screen.army_changed.connect(_on_army_changed)
+	army_button.pressed.connect(toggle_party.bind(army_screen))
+	party.changed.connect(_on_party_changed)
 	tactics_button.pressed.connect(toggle_tactics)
-	inventory_button.pressed.connect(toggle_inventory)
+	inventory_button.pressed.connect(toggle_party.bind(inventory_screen))
 	sneak_button.pressed.connect(toggle_sneaking)
-	inventory_screen.inventory_changed.connect(_on_inventory_changed)
 
 
-## Opens the ability cards screen on the running game (nothing when there is no game).
-func open_cards() -> void:
-	if GameManager.game == null:
-		show_message("No ability cards: no game is running")
-		return
-	cards_screen.open(GameManager.game, GameManager.get_content())
-
-
-func toggle_cards() -> void:
-	if cards_screen.visible:
-		cards_screen.close()
+## Opens or closes the character, army or inventory screen on the running game (nothing when there is no game or in a battle).
+func toggle_party(panel: FloatingPanel) -> void:
+	if panel.visible:
+		panel.close()
+	elif GameManager.game == null or GameManager.is_fighting():
+		show_message("No %s: no game is running" % panel.title.to_lower())
 	else:
-		open_cards()
-
-
-## Opens the army panel on the running game (nothing when there is no game).
-func open_army() -> void:
-	if GameManager.game == null:
-		show_message("No army: no game is running")
-		return
-	army_screen.open(GameManager.game, GameManager.get_content())
-
-
-func toggle_army() -> void:
-	if army_screen.visible:
-		army_screen.close()
-	else:
-		open_army()
+		party.open(panel, GameManager.game, GameManager.get_content())
 
 
 ## Opens the tactics panel on the running game (nothing when there is no game or in a battle).
@@ -121,21 +103,6 @@ func toggle_tactics() -> void:
 		tactics_screen.close()
 	else:
 		open_tactics()
-
-
-## Opens the inventory screen on the running game (nothing when there is no game or in a battle).
-func open_inventory() -> void:
-	if GameManager.game == null or GameManager.is_fighting():
-		show_message("No inventory: no game is running")
-		return
-	inventory_screen.open(GameManager.game, GameManager.get_content())
-
-
-func toggle_inventory() -> void:
-	if inventory_screen.visible:
-		inventory_screen.close()
-	else:
-		open_inventory()
 
 
 ## The path on screen is worked out again: it costs more or less now.
@@ -160,14 +127,8 @@ func _refresh_sneaking() -> void:
 			Glyph.STEALTH, roundi(view.army.get_stealth(view.commander, Ids.ARENA_OVERWORLD, view.rules))])
 
 
-## Gear changed the army's power: the HUD, the open panels and the threat flags follow.
-func _on_inventory_changed() -> void:
-	view.refresh_objects()
-	view.state_changed.emit()
-
-
-## A stack picked a trait: everything showing the state follows.
-func _on_army_changed() -> void:
+## Gear, a stack or a trait changed the army's power: the HUD, the open panels and the threat flags follow.
+func _on_party_changed() -> void:
 	view.refresh_objects()
 	view.state_changed.emit()
 
@@ -433,21 +394,17 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
+	var panel := party.panel_for((event as InputEventKey).keycode)
+	if panel != null:
+		toggle_party(panel)
+		get_viewport().set_input_as_handled()
+		return
 	match (event as InputEventKey).keycode:
-		KEY_C:
-			toggle_cards()
-			get_viewport().set_input_as_handled()
-		KEY_I, KEY_G:
-			toggle_inventory()
-			get_viewport().set_input_as_handled()
 		KEY_B:
 			toggle_base()
 			get_viewport().set_input_as_handled()
 		KEY_X:
 			toggle_sneaking()
-			get_viewport().set_input_as_handled()
-		KEY_T:
-			toggle_army()
 			get_viewport().set_input_as_handled()
 		KEY_F:
 			toggle_tactics()
@@ -481,12 +438,9 @@ func refresh() -> void:
 	_refresh_sneaking()
 	_refresh_base()
 	_refresh_army_button()
-	if army_screen.visible:
-		army_screen.refresh()
+	party.refresh()
 	if tactics_screen.visible:
 		tactics_screen.refresh()
-	if inventory_screen.visible:
-		inventory_screen.refresh()
 
 
 ## Without a running game there is no commander: only the stamina shows.
