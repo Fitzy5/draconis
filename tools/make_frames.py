@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the placeholder menu frames, art/ui/frames.png, and the small slider.png, check_on.png and check_off.png (M27-T6). Needs Pillow.
 
-Frames of 24x24 in one row, enlarged to 48x48, in the colors of data/visuals/palette.tres. The outer 8 pixels of a frame are
+Frames of 24x24 in one row, each with its edge repeated once around it, enlarged to 48x48 (52x52), in the colors of data/visuals/palette.tres. The outer 8 pixels of a frame are
 its border; the middle is stretched. Order and sizes: docs/art_guide.md.
 
 An existing picture is left alone, so real art can replace it. Use --force to redraw them all.
@@ -19,6 +19,7 @@ PALETTE = ROOT / "data" / "visuals" / "palette.tres"
 
 SIZE = 24
 SCALE = 2
+GAP = 1  # around a frame: menus drawn at 1.25 or 1.5 times would show a line of the frame next to it
 
 # Name, edge outside the line, line, middle, how the corners look.
 FRAMES = [
@@ -104,9 +105,14 @@ def main():
     parser.add_argument("--force", action="store_true", help="redraw the pictures that exist")
     force = parser.parse_args().force
     colors = read_palette()
-    sheet = Image.new("RGBA", (SIZE * len(FRAMES), SIZE))
+    step = SIZE + 2 * GAP
+    sheet = Image.new("RGBA", (step * len(FRAMES), step))
     for index, (_name, *look) in enumerate(FRAMES):
-        sheet.paste(draw(colors, *look), (index * SIZE, 0))
+        frame = draw(colors, *look)
+        for x in range(step):
+            for y in range(step):
+                inside = tuple(min(max(at - GAP, 0), SIZE - 1) for at in (x, y))
+                sheet.putpixel((index * step + x, y), frame.getpixel(inside))
     save(sheet, OUT / "frames.png", force)
     for name in ("slider", "check_on", "check_off"):
         save(draw_control(colors, name), OUT / f"{name}.png", force)

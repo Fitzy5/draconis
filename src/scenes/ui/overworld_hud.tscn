@@ -168,77 +168,92 @@ theme_override_constants/separation = 3
 
 [node name="CharacterButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Character: your stats, skills, abilities and cards (C)"
 icon = ExtResource("icon_character")
 icon_alignment = 1
+expand_icon = true
 
 [node name="ArmyButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Army: heroes, soldiers and what they wear (T)"
 icon = ExtResource("icon_army")
 icon_alignment = 1
+expand_icon = true
 
 [node name="TacticsButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Tactics: the formation your army starts its battles in (F)"
 icon = ExtResource("icon_tactics")
 icon_alignment = 1
+expand_icon = true
 
 [node name="InventoryButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Inventory: objects to drag onto your units (I)"
 icon = ExtResource("icon_bag")
 icon_alignment = 1
+expand_icon = true
 
 [node name="BaseButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Base: recruit, and buy abilities and equipment (B)"
 icon = ExtResource("icon_base")
 icon_alignment = 1
+expand_icon = true
 
 [node name="SneakButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
 toggle_mode = true
+theme_type_variation = &"BigButton"
 tooltip_text = "Sneak: enemies notice you less, walking costs more (X)"
 icon = ExtResource("icon_sneak")
 icon_alignment = 1
+expand_icon = true
 
 [node name="MenuButton" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(32, 28)
+custom_minimum_size = Vector2(48, 44)
 layout_mode = 2
 focus_mode = 0
+theme_type_variation = &"BigButton"
 tooltip_text = "Menu: save, load or quit (Esc)"
 icon = ExtResource("icon_menu")
 icon_alignment = 1
+expand_icon = true
 
 [node name="HelpHint" type="Button" parent="Buttons"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(28, 28)
+custom_minimum_size = Vector2(44, 44)
 layout_mode = 2
 tooltip_text = "Click: preview a path and its cost
 Click there again: move
 Right click or Esc: cancel
 WASD: pan · Q/E: rotate · Wheel: zoom"
 focus_mode = 0
+theme_type_variation = &"BigButton"
 text = "?"
 
 [node name="Message" type="PanelContainer" parent="."]
@@ -249,8 +264,8 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_top = -48.0
-offset_bottom = -48.0
+offset_top = -64.0
+offset_bottom = -64.0
 grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2

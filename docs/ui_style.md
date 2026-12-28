@@ -23,9 +23,9 @@ What you get: drag by the title, stays inside the window, remembered place until
 front, Esc closes the front panel (pause menu when none), at most two open (a third closes the oldest), clicks
 and wheel on a panel never reach the game.
 
-Menus do not grow with the window: they are drawn at their own size up to 1440p and at 1.5x in 4K
-(`DisplaySettings.ui_scale`, set by the autoload `Display`), so a panel made for 1280x720 covers a quarter of a 1440p
-screen. Tests and small windows still have 1280x720 of room, so everything must fit there.
+Menus do not grow with the window (`DisplaySettings.ui_scale`, set by the autoload `Display`). In battle and in the main menu they
+are drawn at their own size up to 1440p and at 1.5x in 4K. On the map, in dungeons and in the town they are larger (camilo,
+2026-12-28): 1.25x at 1080p, 1.5x at 1440p, 2.5x at 4K. `MAP_FULL_HEIGHT` is the number to change; smaller makes them larger. Tests and small windows still have 1280x720 of room, so everything must fit there.
 
 Keep a panel at most 608 px wide so two fit side by side at 1280x720. The inventory and the army screen are open side by side
 (objects are dragged between them): the army screen shows as many columns as there is room for and scrolls. The top right corner
@@ -71,7 +71,7 @@ Frames and font are in since M27-T6, cards, portraits and icons since M27-T7.
 - Colours are the `menu_` ones of `data/visuals/palette.tres`: `menu_panel` for panels, `menu_raised` for buttons, rows and cards,
   `menu_accent` (gold) as the only accent. `player` and `enemy` mark sides, `menu_good` and `menu_bad` numbers that go up or down.
   Code takes them from `Palette.shared()`; a theme file cannot, so `theme.tres` repeats them and changes together with the palette.
-- Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, with 16 px margins (`StyleBoxTexture`).
+- Frames come from the one picture `art/ui/frames.png`, drawn at 24x24 and enlarged to 48x48, 52 px apart (the gap repeats the edge), with 16 px margins (`StyleBoxTexture`).
 - Pictures are drawn with the nearest filter and at whole multiples of their size (1x, 2x, 3x), never in between. So a portrait of
   32x32 is shown at 32 or 64, not at 40. Nearest is the default filter of the project.
 - Text sizes are multiples of 8, because the icons in texts are pixel art: 16 for text and titles, 40 and 56 for the big words over the world. Outlines are 8 or more.
