@@ -36,7 +36,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(0, 0, 48, 48)
+region_rect = Rect2(2, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="row"]
 content_margin_left = 6.0
@@ -48,7 +48,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(48, 0, 48, 48)
+region_rect = Rect2(54, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="card"]
 content_margin_left = 8.0
@@ -60,7 +60,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(96, 0, 48, 48)
+region_rect = Rect2(106, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="normal"]
 content_margin_left = 7.0
@@ -72,7 +72,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(144, 0, 48, 48)
+region_rect = Rect2(158, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="hover"]
 content_margin_left = 7.0
@@ -84,7 +84,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(192, 0, 48, 48)
+region_rect = Rect2(210, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="pressed"]
 content_margin_left = 7.0
@@ -96,7 +96,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(240, 0, 48, 48)
+region_rect = Rect2(262, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="disabled"]
 content_margin_left = 7.0
@@ -108,7 +108,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(288, 0, 48, 48)
+region_rect = Rect2(314, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="focus"]
 content_margin_left = 7.0
@@ -120,7 +120,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(336, 0, 48, 48)
+region_rect = Rect2(366, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="tooltip"]
 content_margin_left = 8.0
@@ -132,7 +132,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(384, 0, 48, 48)
+region_rect = Rect2(418, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="turn_hero"]
 content_margin_left = 4.0
@@ -144,7 +144,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(432, 0, 48, 48)
+region_rect = Rect2(470, 2, 48, 48)
 
 [sub_resource type="StyleBoxTexture" id="turn_enemy"]
 content_margin_left = 4.0
@@ -156,7 +156,7 @@ texture_margin_left = 16.0
 texture_margin_top = 16.0
 texture_margin_right = 16.0
 texture_margin_bottom = 16.0
-region_rect = Rect2(480, 0, 48, 48)
+region_rect = Rect2(522, 2, 48, 48)
 
 [sub_resource type="StyleBoxFlat" id="bar_back"]
 bg_color = Color(0.03137, 0.03137, 0.04706, 1)
