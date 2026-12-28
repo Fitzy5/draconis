@@ -34,4 +34,5 @@ tier = 2
 power_factor = 1.381
 gold_cost = 90
 weekly_growth = 5
+barracks_level = 2
 portrait = "res://art/portraits/battle_mage.png"

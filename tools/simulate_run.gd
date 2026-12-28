@@ -533,6 +533,7 @@ func _copy_army(army: Army) -> Army:
 	for stack in army.stacks:
 		copy.add_creatures(stack.type, stack.count, _content.rules)
 		copy.stacks[-1].xp = stack.xp
+		copy.stacks[-1].barracks_tier = stack.barracks_tier
 		copy.stacks[-1].traits = stack.traits.duplicate()
 		copy.stacks[-1].gear = stack.gear.duplicate()
 	for champion in army.champions:
@@ -616,12 +617,12 @@ func _best_recruits(gold: int, before: float, at_base: bool) -> Dictionary:
 	var best := {"type": &"", "amount": 0, "worth": 0.0}
 	for type_id: StringName in _game.recruiting.available:
 		var type := _content.units.get_by_id(type_id) as UnitTypeData
-		var amount := mini(_game.recruiting.available[type_id], floori(float(gold) / type.gold_cost))
-		if amount < 1 or not _game.is_unlocked(type, _content.rules) or (_game.army.find_stack(type_id) == null and _game.army.stacks.size() >= _content.rules.army_max_stacks):
+		var amount := mini(_game.recruiting.available[type_id], floori(float(gold) / Recruiting.price(type, 1, _content.rules, Recruiting.arrival_tier(type_id, _game.army))))
+		if amount < 1 or not _game.is_unlocked(type) or (_game.army.find_stack(type_id) == null and _game.army.stacks.size() >= _content.rules.army_max_stacks):
 			continue
 		var trial := _copy_army(_game.army)
 		trial.add_creatures(type, amount, _content.rules)
-		var worth := (_units_power(trial, false) - before) / Recruiting.price(type, amount)
+		var worth := (_units_power(trial, false) - before) / Recruiting.price(type, amount, _content.rules, Recruiting.arrival_tier(type_id, _game.army))
 		if worth > best["worth"]:
 			best = {"type": type_id, "amount": amount, "worth": worth}
 	return best

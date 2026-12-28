@@ -23,26 +23,77 @@ func _set_gold(amount: int) -> void:
 	_game.overworld.resources[Ids.RESOURCE_GOLD] = amount
 
 
-func test_the_town_hall_opens_buildings_units_and_more_gold() -> void:
-	assert_eq(_game.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1} as Dictionary[StringName, int])
+func test_the_town_hall_opens_buildings_and_more_gold() -> void:
+	assert_eq(_game.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1, Ids.BUILDING_BARRACKS: 1} as Dictionary[StringName, int])
 	assert_eq(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
 	_set_gold(100000)
 	assert_eq(_game.build(Ids.BUILDING_TEMPLE, _content).error, ActionResult.ERR_TOWN_LEVEL)
 	assert_true(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).ok)
 	assert_eq(_game.build(Ids.BUILDING_ARCANE_TOWER, _content).error, ActionResult.ERR_TOWN_LEVEL, "no level above the town's")
-	_game.overworld.place_party(_game.overworld.objects[_game.find_base()]["tile"])
-	assert_eq(_game.recruit(&"cave_bear", 1, _content).error, ActionResult.ERR_TOWN_LEVEL)
 	assert_eq(_game.on_new_day(_content), _rules.town_income[0])
 	var gold := _game.overworld.get_resource(Ids.RESOURCE_GOLD)
 	assert_true(_game.build(Ids.BUILDING_TOWN_HALL, _content).ok)
 	var hall := _content.buildings.get_by_id(Ids.BUILDING_TOWN_HALL) as BuildingData
 	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), gold - hall.prices[1])
 	assert_true(_game.build(Ids.BUILDING_TEMPLE, _content).ok)
-	assert_true(_game.recruit(&"cave_bear", 1, _content).ok)
-	assert_eq(_game.recruit(&"dragon", 1, _content).error, ActionResult.ERR_TOWN_LEVEL)
 	assert_eq(_game.on_new_day(_content), _rules.town_income[1])
 	assert_true(_game.build(Ids.BUILDING_TOWN_HALL, _content).ok)
 	assert_eq(_game.build(Ids.BUILDING_TOWN_HALL, _content).error, ActionResult.ERR_NOT_AVAILABLE, "three levels")
+
+
+func test_the_barracks_opens_units_to_recruit() -> void:
+	_set_gold(100000)
+	_game.overworld.place_party(_game.overworld.objects[_game.find_base()]["tile"])
+	var open := func() -> Array: return _game.recruiting.available.keys().filter(
+		func(id: StringName) -> bool: return _game.is_unlocked(_content.units.get_by_id(id) as UnitTypeData))
+	assert_eq_deep(open.call().map(func(id: StringName) -> String: return id), ["bowman", "swordsman"])
+	assert_eq(_game.recruit(&"griffin", 1, _content).error, ActionResult.ERR_BARRACKS_LEVEL)
+	_game.settlement.levels[Ids.BUILDING_BARRACKS] = 2
+	assert_true(_game.recruit(&"griffin", 1, _content).ok)
+	assert_eq(_game.recruit(&"dragon", 1, _content).error, ActionResult.ERR_BARRACKS_LEVEL)
+
+
+func test_the_barracks_improves_the_tier_of_a_stack_for_gold() -> void:
+	var stack := _game.army.find_stack(&"swordsman")
+	var plain := BaseStats.make_unit(stack, _game.commander, _rules)
+	_set_gold(100000)
+	assert_eq(_game.improve_tier(&"swordsman", _content).error, ActionResult.ERR_OUT_OF_RANGE)
+	_game.overworld.place_party(_game.overworld.objects[_game.find_base()]["tile"])
+	var cost := UnitTiers.next_price(stack, _rules)
+	_set_gold(cost - 1)
+	assert_eq(_game.improve_tier(&"swordsman", _content).error, ActionResult.ERR_NOT_ENOUGH_GOLD)
+	_set_gold(cost)
+	assert_true(_game.improve_tier(&"swordsman", _content).ok)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 0)
+	assert_eq(stack.barracks_tier, 2)
+	var better := BaseStats.make_unit(stack, _game.commander, _rules)
+	assert_eq(better.type.hp, roundi(plain.type.hp * (1.0 + _rules.unit_tier_stat_percent / 100.0)))
+	assert_eq(better.top_hp, better.type.hp)
+	assert_gt(better.type.atk, plain.type.atk)
+	assert_eq(better.type.ini, plain.type.ini + _rules.unit_tier_ini)
+	assert_eq(better.get_level(_rules), plain.get_level(_rules), "a tier is not a level")
+	assert_eq(_game.improve_tier(&"swordsman", _content).error, ActionResult.ERR_BARRACKS_LEVEL)
+
+
+func test_recruits_pay_for_the_tier_of_the_stack_they_join() -> void:
+	_game.overworld.place_party(_game.overworld.objects[_game.find_base()]["tile"])
+	var type := _content.units.get_by_id(&"swordsman") as UnitTypeData
+	_game.army.find_stack(&"swordsman").barracks_tier = 3
+	_set_gold(1000)
+	assert_true(_game.recruit(&"swordsman", 5, _content).ok)
+	var each := Recruiting.price(type, 1, _rules) + UnitTiers.step_price(type, 2, _rules) + UnitTiers.step_price(type, 3, _rules)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 1000 - 5 * each)
+	assert_eq(_game.army.find_stack(&"swordsman").barracks_tier, 3)
+
+
+func test_the_tier_of_a_stack_survives_a_save() -> void:
+	_game.army.find_stack(&"swordsman").barracks_tier = 3
+	var data := SaveSystem.to_dict(_game)
+	assert_eq(SaveSystem.from_dict(data, _content).state.army.find_stack(&"swordsman").barracks_tier, 3)
+	data["army"]["stacks"][0].erase("tier")
+	assert_eq(SaveSystem.from_dict(data, _content).state.army.stacks[0].barracks_tier, 1, "an older save")
+	data["army"]["stacks"][0]["tier"] = 9
+	assert_false(SaveSystem.from_dict(data, _content).ok)
 
 
 func test_a_building_sells_the_abilities_of_its_trees_up_to_its_level() -> void:
@@ -126,4 +177,4 @@ func test_a_save_from_before_the_town_hall_still_loads() -> void:
 	data["commander"]["upgrades"] = {"swordsman": {"weapons": 2}}
 	var loaded := SaveSystem.from_dict(data, _content)
 	assert_true(loaded.ok, loaded.error)
-	assert_eq(loaded.state.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1, Ids.BUILDING_EQUIPMENT_SHOP: 1} as Dictionary[StringName, int])
+	assert_eq(loaded.state.settlement.levels, {Ids.BUILDING_TOWN_HALL: 1, Ids.BUILDING_BARRACKS: 1, Ids.BUILDING_EQUIPMENT_SHOP: 1} as Dictionary[StringName, int])

@@ -182,7 +182,12 @@ extends Resource
 ## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level). The last days of the main objectives
 ## are what makes waiting dear.
 @export var town_income: Array[int] = []
-@export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
+@export var recruit_price_share: float = 1.0 ## A recruit costs this share of its gold_cost.
+## Gold for the next tier of a stack in the barracks (UnitTiers), for each creature, as a share of the price of a recruit.
+## One entry per level of the barracks: the first is tier 2.
+@export var unit_tier_price_shares: Array[float] = []
+@export var unit_tier_stat_percent: int = 0 ## Percent more attack and hit points for every tier above 1.
+@export var unit_tier_ini: int = 0 ## Initiative for every tier above 1.
 @export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
 @export var item_prices: Array[int] = [] ## Gold for equipment in the shop, by its tier.
 @export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
@@ -405,10 +410,18 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
-	if town_income.is_empty() or town_income.size() != town_unit_tiers.size():
-		problems.append("town_income and town_unit_tiers need one entry per level of the town (got %d and %d)" % [
-			town_income.size(), town_unit_tiers.size()])
-	for field in ["town_income", "town_unit_tiers", "card_prices", "item_prices"]:
+	if town_income.is_empty():
+		problems.append("town_income needs one entry per level of the town")
+	if recruit_price_share <= 0.0:
+		problems.append("recruit_price_share must be above 0 (got %s)" % recruit_price_share)
+	if unit_tier_price_shares.size() > UnitTiers.NUMERALS.size() - 2 \
+			or unit_tier_price_shares.any(func(share: float) -> bool: return share <= 0.0):
+		problems.append("unit_tier_price_shares needs at most %d shares above 0 (got %s)" % [
+			UnitTiers.NUMERALS.size() - 2, unit_tier_price_shares])
+	for field in ["unit_tier_stat_percent", "unit_tier_ini"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %d)" % [field, get(field)])
+	for field in ["town_income", "card_prices", "item_prices"]:
 		if (get(field) as Array[int]).any(func(value: int) -> bool: return value < 1):
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if card_prices.size() != CardData.MAX_TIER or item_prices.size() != GearData.MAX_TIER:

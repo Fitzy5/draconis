@@ -26,6 +26,7 @@ const ERR_NOT_ENOUGH_GOLD := &"not_enough_gold"
 const ERR_NOT_AVAILABLE := &"not_available" # fewer creatures for sale than asked for
 const ERR_ARMY_FULL := &"army_full" # a new stack past army_max_stacks
 const ERR_TOWN_LEVEL := &"town_level" # the Town Hall needs a higher level first
+const ERR_BARRACKS_LEVEL := &"barracks_level" # the barracks needs a higher level first
 const ERR_NOT_BUILT := &"not_built" # the settlement does not have the building for it
 const ERR_INVALID_ACTION := &"invalid_action"
 
