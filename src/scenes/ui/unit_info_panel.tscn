@@ -8,7 +8,7 @@
 [node name="UnitInfoPanel" type="PanelContainer"]
 custom_minimum_size = Vector2(176, 0)
 theme = ExtResource("2_theme")
-tooltip_text = "Alt + right click a unit for all its stats"
+tooltip_text = "Hold Alt over any unit to see its card. Alt + right click: all its stats"
 script = ExtResource("1_panel")
 
 [node name="VBox" type="VBoxContainer" parent="."]
@@ -43,10 +43,3 @@ layout_mode = 2
 mouse_filter = 1
 tooltip_text = "Every unit has its own turns: twice the initiative, twice the turns"
 theme_type_variation = &"MutedLabel"
-
-[node name="Effects" type="HFlowContainer" parent="VBox"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/h_separation = 8
-theme_override_constants/v_separation = 0

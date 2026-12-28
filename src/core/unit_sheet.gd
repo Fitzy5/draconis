@@ -41,7 +41,7 @@ class EffectLine:
 	extends RefCounted
 	var text: String ## "ATK +4", "Resistance -15", "Damage -20%", "Defend: Resistance +15".
 	var duration: String ## How long it still lasts, in the unit's own turns.
-	var icons: String ## The same without words, for the unit panel: Glyph icons and numbers.
+	var turns_left: int ## 0 when it does not count turns.
 	var is_buff: bool
 	var is_trait: bool ## Given for the battle by a card or an ability.
 
@@ -49,6 +49,22 @@ class EffectLine:
 	## The mark in front of it: the star of a trait, or whether it helps.
 	func get_mark() -> String:
 		return STAR if is_trait else "▲ " if is_buff else "▼ "
+
+
+## A trait on a stat card: what is good or bad for the unit now, whether it always has it or a buff or debuff gave it.
+class CardTrait:
+	extends RefCounted
+	var name: String ## "Shield Line", "ATK +4", with the turns left.
+	var words: String ## What it does, or how long it lasts.
+	var is_good: bool
+
+
+	static func create(new_name: String, new_words: String, good: bool) -> CardTrait:
+		var line := CardTrait.new()
+		line.name = new_name
+		line.words = new_words
+		line.is_good = good
+		return line
 
 
 ## One "name: value" line. `base` is the unit type's own value, before items, passives and effects; empty when
@@ -449,15 +465,28 @@ static func hp_brief(stack: StackState) -> String:
 	return "%s %s%d%s" % [Glyph.HP, left, stack.type.hp, "" if stack.temp_hp <= 0 else " +%d" % stack.temp_hp]
 
 
-## Everything it can do, by name, each with its text for a tooltip: abilities, special traits, then what it learned.
+## The abilities and spells it can use, by name, each with its text for a tooltip.
 static func skills(stack: StackState, rules: RulesConfig, in_battle: bool) -> Dictionary[String, String]:
 	var type := stack.type
 	var is_hero := stack.side == Ids.SIDE_HERO and (type.kind == Ids.UNIT_KIND_CHAMPION or type.kind == Ids.UNIT_KIND_COMMANDER)
-	var result := terms(hero_ability_lines(type, rules) if is_hero else spell_lines(stack, rules, in_battle))
-	result.merge(terms(passive_lines(type)))
-	for trait_id: StringName in type.traits:
-		result[String(trait_id).capitalize()] = break_lines(TRAIT_TEXTS[trait_id])
-	result.merge(terms(trait_lines(stack, rules)))
+	return terms(hero_ability_lines(type, rules) if is_hero else spell_lines(stack, rules, in_battle))
+
+
+## Everything else its stat card names: what it always has and what it learned, which are good, then the buffs and debuffs on it.
+## `is_delayed`: its next turn was pushed back.
+static func card_traits(stack: StackState, rules: RulesConfig, is_delayed := false) -> Array[CardTrait]:
+	var always := terms(passive_lines(stack.type))
+	for trait_id: StringName in stack.type.traits:
+		always[String(trait_id).capitalize()] = break_lines(TRAIT_TEXTS[trait_id])
+	always.merge(terms(trait_lines(stack, rules)))
+	var result: Array[CardTrait] = []
+	for trait_name in always:
+		result.append(CardTrait.create(trait_name, always[trait_name], true))
+	for line in effects(stack):
+		var turns := "" if line.turns_left == 0 else " %s%d" % [Glyph.DAYS, line.turns_left]
+		result.append(CardTrait.create(line.text + turns, "%s (%s)" % [line.text, line.duration], line.is_buff))
+	if is_delayed:
+		result.append(CardTrait.create("Turn pushed back", "Its next turn comes later", false))
 	return result
 
 
@@ -487,7 +516,6 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 	for effect: StatusEffects.Effect in stack.statuses.get_effects():
 		var line := EffectLine.new()
 		var parts: PackedStringArray = []
-		var icons: PackedStringArray = []
 		for stat: StringName in effect.stats:
 			if stat == Ids.STAT_DAMAGE_PCT:
 				parts.append("Damage %+d%%" % roundi((effect.mult - 1.0) * 100.0))
@@ -497,9 +525,6 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 				parts.append("%s %+d" % [_short(stat), effect.add])
 			else:
 				parts.append("%s x%s" % [_short(stat), String.num(effect.mult, 2)])
-			var is_share := stat == Ids.STAT_DAMAGE_PCT or effect.kind != StatusEffects.DEFEND and effect.mult != 1.0
-			icons.append("%s%+d%s" % [Glyph.STATS.get(stat, ""), roundi((effect.mult - 1.0) * 100.0) if is_share else effect.add,
-				"%" if is_share else ""])
 		line.text = ", ".join(parts)
 		if effect.kind == StatusEffects.DEFEND:
 			line.text = "Defend: " + line.text
@@ -511,8 +536,7 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 			line.duration = "this battle"
 		else:
 			line.duration = "%d more turn%s" % [effect.turns_left, "" if effect.turns_left == 1 else "s"]
-			icons.append("%s%d" % [Glyph.DAYS, effect.turns_left])
-		line.icons = " ".join(icons)
+			line.turns_left = effect.turns_left
 		result.append(line)
 	for source: StringName in stack.auras:
 		var special := stack.auras[source]
@@ -520,7 +544,6 @@ static func effects(stack: StackState) -> Array[EffectLine]:
 		var unit := "%" if special.stat == Ids.STAT_DAMAGE_PCT else ""
 		line.text = "%s %+d%s" % [_short(special.stat), special.amount, unit]
 		line.is_buff = special.amount > 0
-		line.icons = "%s%+d%s" % [Glyph.STATS.get(special.stat, ""), special.amount, unit]
 		line.duration = "%s, while close" % special.display_name
 		result.append(line)
 	return result
