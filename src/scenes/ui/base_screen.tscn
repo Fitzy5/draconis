@@ -38,10 +38,20 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 toggle_mode = true
-tooltip_text = "Recruit: soldiers for your army"
+tooltip_text = "Barracks: recruit"
 text = ""
 
-[node name="ArcaneTowerTab" type="Button" parent="VBox/Body/Tabs" index="2"]
+[node name="TierTab" type="Button" parent="VBox/Body/Tabs" index="2"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+toggle_mode = true
+tooltip_text = "Barracks: improve a unit's tier"
+text = ""
+
+[node name="ArcaneTowerTab" type="Button" parent="VBox/Body/Tabs" index="3"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
@@ -51,7 +61,7 @@ toggle_mode = true
 tooltip_text = "Arcane Tower"
 text = ""
 
-[node name="BarracksTab" type="Button" parent="VBox/Body/Tabs" index="3"]
+[node name="BarracksTab" type="Button" parent="VBox/Body/Tabs" index="4"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
@@ -61,7 +71,7 @@ toggle_mode = true
 tooltip_text = "Barracks"
 text = ""
 
-[node name="TempleTab" type="Button" parent="VBox/Body/Tabs" index="4"]
+[node name="TempleTab" type="Button" parent="VBox/Body/Tabs" index="5"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
@@ -71,7 +81,7 @@ toggle_mode = true
 tooltip_text = "Temple"
 text = ""
 
-[node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="5"]
+[node name="ShopTab" type="Button" parent="VBox/Body/Tabs" index="6"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
@@ -81,7 +91,7 @@ toggle_mode = true
 tooltip_text = "Shop"
 text = ""
 
-[node name="WalkButton" type="Button" parent="VBox/Body/Tabs" index="6"]
+[node name="WalkButton" type="Button" parent="VBox/Body/Tabs" index="7"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(0, 28)
@@ -138,7 +148,39 @@ layout_mode = 2
 theme_override_constants/h_separation = 3
 theme_override_constants/v_separation = 3
 
-[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="4"]
+[node name="TierPage" type="VBoxContainer" parent="VBox/Body" index="4"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="TierArmy" type="HFlowContainer" parent="VBox/Body/TierPage" index="0"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+
+[node name="TierHint" type="Label" parent="VBox/Body/TierPage" index="1"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MutedLabel"
+text = "Click a unit to put it in the barracks"
+
+[node name="TierCards" type="HBoxContainer" parent="VBox/Body/TierPage" index="2"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TierButton" type="Button" parent="VBox/Body/TierPage" index="3"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 32)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+
+[node name="BuildingsPage" type="VBoxContainer" parent="VBox/Body" index="5"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -149,7 +191,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="5"]
+[node name="ShopPage" type="VBoxContainer" parent="VBox/Body" index="6"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -172,7 +214,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="Message" type="Label" parent="VBox/Body" index="6"]
+[node name="Message" type="Label" parent="VBox/Body" index="7"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"MutedLabel"

@@ -442,6 +442,9 @@ func test_split_and_merge_stacks():
 	army.add_creatures(_type(&"a"), 5, rules)
 	assert_eq([army.find_stack(&"a").count, army.find_stack(&"a").xp], [10, 2.0], "recruits join the first one")
 	assert_false(army.merge_stacks(&"a", &"a"))
+	army.stacks[1].barracks_tier = 2
+	assert_false(army.merge_stacks(&"a", &"a#2"), "two tiers")
+	army.stacks[1].barracks_tier = 1
 	assert_true(army.merge_stacks(&"a", &"a#2"))
 	assert_eq([army.stacks.size(), army.find_stack(&"a#2").count], [2, 13])
 	assert_almost_eq(army.find_stack(&"a#2").xp, 32.0 / 13.0, 0.001, "the average")

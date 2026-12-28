@@ -4,7 +4,7 @@ extends FloatingPanel
 ## each with the places for its equipment under it, then the empty places of the army.
 ## - An object dragged from the inventory onto a unit is put on; onto a worn one, it takes its place. Dragged off a unit, it goes
 ##   to another unit or back to the inventory. A right click takes it off too.
-## - A stack dragged by its card to an empty place is split in two halves; dropped on a stack of the same type, the two join.
+## - A stack dragged by its card to an empty place is split in two halves; dropped on a stack of the same type and tier, the two join.
 ## A stack that reached a level has its new traits to pick from under them, one stack at a time.
 ## PartyPanels opens it (T). The rules stay in GameState.
 
@@ -117,6 +117,8 @@ func _make_card(unit: StackState, node_name: String) -> PanelContainer:
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE:
 		card.level_label.mouse_filter = Control.MOUSE_FILTER_PASS
 		card.level_label.tooltip_text = UnitSheet.level_line(unit, content.rules)
+		if unit.barracks_tier > 1:
+			card.level_label.text = "%s  %s" % [UnitTiers.NUMERALS[unit.barracks_tier], card.level_label.text]
 		if unit.count > 1:
 			panel.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	return panel
@@ -257,8 +259,7 @@ static func _slot_ground() -> StyleBoxFlat:
 
 func _can_drop_on_unit(unit_id: StringName, data: Variant) -> bool:
 	if _is_stack(data):
-		var target := game.army.find_stack(unit_id)
-		return target != null and data[STACK_KEY] != unit_id and target.type == game.army.find_stack(data[STACK_KEY]).type
+		return game.army.can_merge(data[STACK_KEY], unit_id)
 	return _can_wear(unit_id, data, null)
 
 

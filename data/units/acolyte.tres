@@ -32,4 +32,5 @@ tier = 2
 power_factor = 1.047
 gold_cost = 70
 weekly_growth = 6
+barracks_level = 2
 portrait = "res://art/portraits/acolyte.png"

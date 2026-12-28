@@ -83,7 +83,7 @@ func find_of_type(type_id: StringName) -> StackState:
 	return null
 
 
-## Moves `amount` creatures of a stack to a new stack at the end, with the same XP, traits and traits on offer. The
+## Moves `amount` creatures of a stack to a new stack at the end, with the same XP, tier, traits and traits on offer. The
 ## equipment stays where it is. Null (nothing changes) when the army is full or when either part would be empty.
 func split_stack(stack_id: StringName, amount: int, rules: RulesConfig) -> StackState:
 	var stack := find_stack(stack_id)
@@ -92,6 +92,7 @@ func split_stack(stack_id: StringName, amount: int, rules: RulesConfig) -> Stack
 	var part := StackState.from_type(-1, stack.type, stack.side, amount)
 	part.army_id = _free_id(stack.type.id)
 	part.xp = stack.xp
+	part.barracks_tier = stack.barracks_tier
 	part.traits = stack.traits.duplicate()
 	part.trait_offer = stack.trait_offer.duplicate()
 	stacks.append(part)
@@ -100,15 +101,22 @@ func split_stack(stack_id: StringName, amount: int, rules: RulesConfig) -> Stack
 
 
 ## Puts all creatures of one stack into another of the same type, which keeps its own traits and equipment and gets the
-## average of the XP. The equipment of the stack that goes away returns to the bag. False when they are not two stacks of one type.
+## average of the XP. The equipment of the stack that goes away returns to the bag. False when can_merge() says no.
 func merge_stacks(from_id: StringName, into_id: StringName) -> bool:
+	if not can_merge(from_id, into_id):
+		return false
 	var from := find_stack(from_id)
 	var into := find_stack(into_id)
-	if from == null or into == null or from == into or from.type != into.type:
-		return false
 	into.xp = (into.xp * into.count + from.xp * from.count) / (into.count + from.count)
 	set_creature_count(into_id, into.count + from.count)
 	return remove_stack(from_id)
+
+
+## True for two stacks of one type and of the same tier, which was paid for each creature.
+func can_merge(from_id: StringName, into_id: StringName) -> bool:
+	var from := find_stack(from_id)
+	var into := find_stack(into_id)
+	return from != null and into != null and from != into and from.type.id == into.type.id and from.barracks_tier == into.barracks_tier
 
 
 func _free_id(type_id: StringName) -> StringName:

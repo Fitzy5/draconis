@@ -76,16 +76,16 @@ func test_buying_5_bowmen_updates_gold_stock_and_army() -> void:
 	assert_eq(_screen().get_amount(&"bowman"), 5)
 	_row_button(&"bowman", "Buy").pressed.emit()
 	assert_eq(_game.army.find_stack(&"bowman").count, 11)
-	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 50)
+	assert_eq(_game.overworld.get_resource(Ids.RESOURCE_GOLD), 225)
 	assert_eq(_game.recruiting.available[&"bowman"], 5)
 	assert_eq(_chip_text(&"bowman"), "11")
-	assert_string_contains(_screen().summary_line.plain, Glyph.GOLD + "50 ")
-	assert_eq(_view.hud.gold_label.plain, Glyph.GOLD + " 50")
+	assert_string_contains(_screen().summary_line.plain, Glyph.GOLD + "225 ")
+	assert_eq(_view.hud.gold_label.plain, Glyph.GOLD + " 225")
 
 
 func test_a_new_type_adds_a_stack_and_max_is_limited_by_gold_and_stock() -> void:
-	_game.settlement.levels[Ids.BUILDING_TOWN_HALL] = 3
-	_game.overworld.resources[Ids.RESOURCE_GOLD] = 1000
+	_game.settlement.levels[Ids.BUILDING_BARRACKS] = 3
+	_game.overworld.resources[Ids.RESOURCE_GOLD] = 300
 	await _walk_to_base()
 	assert_eq(_screen().army_grid.get_child_count(), 2)
 	_row_button(&"skirmisher", "Max").pressed.emit()
@@ -97,7 +97,7 @@ func test_a_new_type_adds_a_stack_and_max_is_limited_by_gold_and_stock() -> void
 	assert_eq(_chip_text(&"skirmisher"), "10")
 	assert_true(_row_button(&"skirmisher", "Buy").disabled, "sold out")
 	_row_button(&"cave_bear", "Max").pressed.emit()
-	assert_eq(_screen().get_amount(&"cave_bear"), 2, "550 gold buys two bears")
+	assert_eq(_screen().get_amount(&"cave_bear"), 2, "160 gold buys two bears")
 	assert_true(_row_button(&"dragon", "Buy").disabled, "not enough gold")
 
 

@@ -499,18 +499,43 @@ func roll_trait_offers(content: Content) -> void:
 
 
 ## Recruits at the base (Recruiting.buy). Refused with ERR_OUT_OF_RANGE while the party is not there: everything else
-## can be bought from afar. ERR_TOWN_LEVEL for a tier that needs a better Town Hall.
+## can be bought from afar. ERR_BARRACKS_LEVEL for a type that needs a better barracks.
 func recruit(type_id: StringName, amount: int, content: Content) -> ActionResult:
 	if get_base_at_party() == -1:
 		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
-	if not is_unlocked(content.units.get_by_id(type_id) as UnitTypeData, content.rules):
-		return ActionResult.failure(ActionResult.ERR_TOWN_LEVEL)
+	if not is_unlocked(content.units.get_by_id(type_id) as UnitTypeData):
+		return ActionResult.failure(ActionResult.ERR_BARRACKS_LEVEL)
 	return recruiting.buy(type_id, amount, army, overworld, content.units, content.rules)
 
 
-## True when the town is good enough to recruit this type. Also for what is never for sale: Recruiting.buy refuses that.
-func is_unlocked(type: UnitTypeData, rules: RulesConfig) -> bool:
-	return type == null or type.tier <= rules.town_unit_tiers[settlement.get_town_level() - 1]
+## True when the barracks is good enough to recruit this type. Also for what is never for sale: Recruiting.buy refuses that.
+func is_unlocked(type: UnitTypeData) -> bool:
+	return not Recruiting.is_for_sale(type) or type.barracks_level <= settlement.get_level(Ids.BUILDING_BARRACKS)
+
+
+## Improves a creature stack (its get_deploy_id()) in the barracks by one tier (UnitTiers). Event: tier_improved {"unit": StringName, "tier":
+## int (now), "cost": int, "gold_left": int}. Fails and changes nothing, checked in this order: during a battle (ERR_INVALID_ACTION),
+## the party is not at the base (ERR_OUT_OF_RANGE), no such stack (ERR_INVALID_TARGET), it has the last tier
+## (ERR_NOT_AVAILABLE), the barracks is too low (ERR_BARRACKS_LEVEL), too little gold (ERR_NOT_ENOUGH_GOLD).
+func improve_tier(stack_id: StringName, content: Content) -> ActionResult:
+	if is_battle_pending():
+		return ActionResult.failure(ActionResult.ERR_INVALID_ACTION)
+	if get_base_at_party() == -1:
+		return ActionResult.failure(ActionResult.ERR_OUT_OF_RANGE)
+	var stack := army.find_stack(stack_id)
+	if stack == null:
+		return ActionResult.failure(ActionResult.ERR_INVALID_TARGET)
+	if stack.barracks_tier > content.rules.unit_tier_price_shares.size():
+		return ActionResult.failure(ActionResult.ERR_NOT_AVAILABLE)
+	if stack.barracks_tier >= UnitTiers.max_tier(settlement.get_level(Ids.BUILDING_BARRACKS), content.rules):
+		return ActionResult.failure(ActionResult.ERR_BARRACKS_LEVEL)
+	var cost := UnitTiers.next_price(stack, content.rules)
+	if cost > overworld.get_resource(Ids.RESOURCE_GOLD):
+		return ActionResult.failure(ActionResult.ERR_NOT_ENOUGH_GOLD)
+	overworld.add_resource(Ids.RESOURCE_GOLD, -cost)
+	stack.barracks_tier += 1
+	return ActionResult.success([{"type": &"tier_improved", "unit": stack_id, "tier": stack.barracks_tier, "cost": cost,
+		"gold_left": overworld.get_resource(Ids.RESOURCE_GOLD)}])
 
 
 ## Gold every End Day brings now.
