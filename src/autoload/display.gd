@@ -8,6 +8,7 @@ extends Node
 signal changed
 
 var settings := DisplaySettings.new()
+var _on_map := false ## The scene is the map, a dungeon or the town: larger menus.
 
 
 func _ready() -> void:
@@ -15,6 +16,9 @@ func _ready() -> void:
 	_apply()
 	if DisplayServer.get_name() != "headless": # tests lay the menus out in the project's 1280x720
 		get_window().size_changed.connect(_scale_menus)
+		SceneRouter.scene_changed.connect(func(scene: Node) -> void:
+			_on_map = scene is OverworldView or SceneRouter.is_first_person(scene)
+			_scale_menus())
 		_scale_menus()
 
 
@@ -68,7 +72,7 @@ func _scale_menus() -> void:
 	var stretch := minf(float(window.size.x) / window.content_scale_size.x, float(window.size.y) / window.content_scale_size.y)
 	if stretch <= 0.0: # minimized
 		return
-	var factor := DisplaySettings.ui_scale(window.size) / stretch
+	var factor := DisplaySettings.ui_scale(window.size, _on_map) / stretch
 	if not is_equal_approx(window.content_scale_factor, factor):
 		window.content_scale_factor = factor
 
