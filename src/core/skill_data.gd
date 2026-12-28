@@ -86,7 +86,6 @@ const CARD_GROUPS: Array[StringName] = [
 
 ## What `own_bonuses` may hold besides HeroClassData's bonuses (hp_pct, atk_pct, ini, mov, mag) and Ids.STAT_RESIST.
 const OWN_RANGE := &"attack_range"
-const OWN_SHOTS := &"shots"
 const OWN_MANA := &"mana" ## Mana more in every battle.
 const OWN_HAND := &"hand" ## Cards more in every hand.
 const CLASS_ROWS := 4 ## Rows of a class tree; RulesConfig.skill_row_levels says from which level each one is offered.
@@ -154,7 +153,7 @@ func is_class_skill() -> bool:
 
 
 static func is_own_bonus(bonus: StringName) -> bool:
-	return HeroClassData.is_bonus(bonus) or bonus in [OWN_RANGE, OWN_SHOTS, OWN_MANA, OWN_HAND]
+	return HeroClassData.is_bonus(bonus) or bonus in [OWN_RANGE, OWN_MANA, OWN_HAND]
 
 
 ## True when it would change at least one number of this card as it is now.

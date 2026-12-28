@@ -115,7 +115,8 @@ extends Resource
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
-@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
+@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn at level 1.
+@export var commander_levels_per_card: int = 0 ## Levels the commander needs for 1 more card a turn.
 @export var mana_per_battle: int = 0 ## Mana for a whole battle = this + floor(KN / mana_per_knowledge). No turn brings more.
 @export var mana_per_knowledge: int = 0 ## Points of KN for 1 more mana in a battle.
 @export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
@@ -182,7 +183,12 @@ extends Resource
 ## Gold every End Day brings (4g) by level of the town (Settlement.get_town_level). The last days of the main objectives
 ## are what makes waiting dear.
 @export var town_income: Array[int] = []
-@export var town_unit_tiers: Array[int] = [] ## The highest tier of creatures for sale, by level of the town.
+@export var recruit_price_share: float = 1.0 ## A recruit costs this share of its gold_cost.
+## Gold for the next tier of a stack in the barracks (UnitTiers), for each creature, as a share of the price of a recruit.
+## One entry per level of the barracks: the first is tier 2.
+@export var unit_tier_price_shares: Array[float] = []
+@export var unit_tier_stat_percent: int = 0 ## Percent more attack and hit points for every tier above 1.
+@export var unit_tier_ini: int = 0 ## Initiative for every tier above 1.
 @export var card_prices: Array[int] = [] ## Gold for an ability card in the town, by its tier.
 @export var item_prices: Array[int] = [] ## Gold for equipment in the shop, by its tier.
 @export var shop_size: int = 0 ## Items the shop has in stock, of tiers up to the level of the town.
@@ -255,7 +261,7 @@ func validate() -> PackedStringArray:
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
-			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
+			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "commander_levels_per_card", "split_min_count", "cone_max_length",
 			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])
@@ -405,10 +411,18 @@ func validate() -> PackedStringArray:
 	for rarity: StringName in offer_rarity_weights:
 		if not Ids.RARITIES.has(rarity):
 			problems.append("offer_rarity_weights: unknown rarity '%s'" % rarity)
-	if town_income.is_empty() or town_income.size() != town_unit_tiers.size():
-		problems.append("town_income and town_unit_tiers need one entry per level of the town (got %d and %d)" % [
-			town_income.size(), town_unit_tiers.size()])
-	for field in ["town_income", "town_unit_tiers", "card_prices", "item_prices"]:
+	if town_income.is_empty():
+		problems.append("town_income needs one entry per level of the town")
+	if recruit_price_share <= 0.0:
+		problems.append("recruit_price_share must be above 0 (got %s)" % recruit_price_share)
+	if unit_tier_price_shares.size() > UnitTiers.NUMERALS.size() - 2 \
+			or unit_tier_price_shares.any(func(share: float) -> bool: return share <= 0.0):
+		problems.append("unit_tier_price_shares needs at most %d shares above 0 (got %s)" % [
+			UnitTiers.NUMERALS.size() - 2, unit_tier_price_shares])
+	for field in ["unit_tier_stat_percent", "unit_tier_ini"]:
+		if int(get(field)) < 0:
+			problems.append("%s must not be negative (got %d)" % [field, get(field)])
+	for field in ["town_income", "card_prices", "item_prices"]:
 		if (get(field) as Array[int]).any(func(value: int) -> bool: return value < 1):
 			problems.append("%s must be above 0 (got %s)" % [field, get(field)])
 	if card_prices.size() != CardData.MAX_TIER or item_prices.size() != GearData.MAX_TIER:

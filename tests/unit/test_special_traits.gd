@@ -140,11 +140,8 @@ func test_bowmen_shoot_twice_as_far_for_half_the_damage() -> void:
 			goblins.count = 200
 			var events := battle.apply_action(CombatAction.attack(2, 3)).events
 			sum += events.filter(func(e: Dictionary) -> bool: return e["type"] == BattleState.EVENT_ATTACKED)[0]["amount"]
-			bowmen.shots_left = 10
 		hits.append(sum / 60.0)
 	assert_almost_eq(hits[1] / hits[0], 0.5, 0.05)
-	bowmen.shots_left = 0
-	assert_eq(bowmen.get_reach(), 1, "no shots, no far shots")
 
 
 func test_a_battle_with_the_commander_alone_ends() -> void:

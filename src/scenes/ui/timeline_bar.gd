@@ -1,7 +1,7 @@
 class_name TimelineBar
 extends PanelContainer
 ## The turn order bar of a battle (M11-T3): the next TURNS turns of the timeline as portraits, the turn
-## being played first. Each has a frame in its side's colour and, for creature stacks, the stack count.
+## being played first, in a gold frame that pulses. Each has a frame in its side's colour and, for creature stacks, the stack count.
 ## show_preview() draws another order (a card being aimed) with « (sooner) and » (later) under the turns
 ## that move. Chips slide to their new places when the order changes. Display only: it reads BattleState.
 
@@ -9,9 +9,13 @@ signal unit_hovered(unit_id: int) ## The mouse is on a chip; NO_UNIT when it lea
 signal unit_clicked(unit_id: int)
 
 const TURNS := 12
-const CHIP := Vector2(40, 40) ## The portrait at 32x32 in its frame.
-const GAP := 3.0
-const MARK_HEIGHT := 14.0
+const CHIP := Vector2(80, 80)
+const GAP := 4.0
+const MARK_HEIGHT := 22.0
+const FONT_SIZE := 26 ## The counts.
+const MARK_FONT_SIZE := 38
+const NOW_BORDER := 5
+const NOW_SECONDS := 0.7 ## Of one pulse.
 const SLIDE_SECONDS := 0.35
 const NO_UNIT := -1
 const SOONER := -1
@@ -21,6 +25,7 @@ const SOONER_TEXT := "«"
 const LATER_TEXT := "»"
 const NOW_TEXT := "▲"
 const OTHERS_DIM := Color(1.0, 1.0, 1.0, 0.35) ## The other units' turns while one unit is highlighted.
+const WAITING_DIM := Color(0.72, 0.72, 0.72) ## The turns to come, beside the one being played.
 const FLASH_COLOR := Color(2.0, 1.8, 1.0)
 
 var animate := true ## Off: chips snap into place.
@@ -112,8 +117,12 @@ func highlight(unit_id: int) -> void:
 
 
 func _dim(chip: Control) -> void:
-	var lit: bool = not _order.has(_highlighted) or chip.get_meta("unit_id") == _highlighted
-	(chip.get_node("Frame") as Control).modulate = Color.WHITE if lit else OTHERS_DIM
+	var color := Color.WHITE
+	if _order.has(_highlighted):
+		color = Color.WHITE if chip.get_meta("unit_id") == _highlighted else OTHERS_DIM
+	elif chip.get_meta("index") != 0:
+		color = WAITING_DIM
+	(chip.get_node("Frame") as Control).modulate = color
 
 
 ## A short highlight on every chip of these units (a card moved them).
@@ -218,6 +227,7 @@ func _show(order: Array[int], marks: Array[int]) -> void:
 
 func _update_chip(chip: Control, stack: StackState, index: int, mark: int) -> void:
 	var creature := stack.type.kind == Ids.UNIT_KIND_CREATURE
+	(chip.get_node("Now") as Control).visible = index == 0
 	var badge := chip.get_node("Frame/Badge") as Label
 	badge.visible = creature
 	badge.text = str(stack.count)
@@ -256,16 +266,19 @@ func _make_chip(stack: StackState) -> Control:
 	var badge := Label.new()
 	badge.name = "Badge"
 	badge.theme_type_variation = &"TurnBadge"
+	badge.add_theme_font_size_override("font_size", FONT_SIZE)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_END
 	badge.size_flags_vertical = Control.SIZE_SHRINK_END
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(badge)
+	chip.add_child(_make_now_frame())
 
 	var mark := Label.new()
 	mark.name = "Mark"
 	mark.theme_type_variation = &"TurnArrow"
+	mark.add_theme_font_size_override("font_size", MARK_FONT_SIZE)
 	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mark.position = Vector2(0.0, CHIP.y - 4.0)
+	mark.position = Vector2(0.0, CHIP.y - 14.0)
 	mark.size = Vector2(CHIP.x, MARK_HEIGHT)
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(mark)
@@ -277,6 +290,25 @@ func _make_chip(stack: StackState) -> Control:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			unit_clicked.emit(unit_id))
 	return chip
+
+
+## The gold frame of the turn being played.
+func _make_now_frame() -> Panel:
+	var now := Panel.new()
+	now.name = "Now"
+	now.size = CHIP
+	now.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var border := StyleBoxFlat.new()
+	border.draw_center = false
+	border.border_color = Palette.shared().active
+	border.set_border_width_all(NOW_BORDER)
+	border.set_expand_margin_all(2.0)
+	now.add_theme_stylebox_override("panel", border)
+	if animate:
+		var pulse := now.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(now, "modulate:a", 0.45, NOW_SECONDS)
+		pulse.tween_property(now, "modulate:a", 1.0, NOW_SECONDS)
+	return now
 
 
 func _free_chip(key: String) -> void:

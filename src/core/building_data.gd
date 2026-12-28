@@ -1,8 +1,8 @@
 class_name BuildingData
 extends Resource
 ## A building of the player's town, the base. One file per building in `data/buildings/<id>.tres`. Read-only at runtime;
-## which ones stand, and at which level, is Settlement. Except for the Town Hall (recruits, income, what can be bought)
-## and the shop (random equipment), a building only sells ability cards to Jan: those of its trees, up to the tier of its level.
+## which ones stand, and at which level, is Settlement. Except for the Town Hall (income, how good the others can be),
+## the barracks (also recruits and unit tiers) and the shop (random equipment), a building only sells ability cards to Jan: those of its trees, up to the tier of its level.
 
 @export var id: StringName ## One of Ids.BUILDINGS. Saves refer to it, so a new name changes only display_name.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.

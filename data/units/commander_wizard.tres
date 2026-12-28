@@ -16,7 +16,6 @@ ini = 9
 mov = 5
 stealth = 35
 attack_range = 1
-shots = 0
 size = 2
 damage_type = &"blunt"
 resistances = Dictionary[StringName, int]({

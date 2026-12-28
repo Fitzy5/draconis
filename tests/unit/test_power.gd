@@ -65,7 +65,6 @@ func _swordsman() -> UnitTypeData:
 func _bowman() -> UnitTypeData:
 	var t := _type(&"bowman", 8, 3.25, 13, 9)
 	t.attack_range = 8
-	t.shots = 10
 	return t
 
 

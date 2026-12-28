@@ -54,7 +54,6 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `mov` | int | Speed: tiles per move; the commander's also sets the stamina per day on the map | 0 or more |
 | `stealth` | int | how well it hides outside battle, for the stealth of the army (4j.1) | 0 to 100 |
 | `attack_range` | int | how many tiles away it can attack, never further: 1 = melee, above 1 = ranged | at least 1 |
-| `shots` | int | ranged attacks per battle | at least 1 when ranged, 0 when melee |
 | `size` | int | footprint: 1 tile, 3 tiles in a triangle or 7 tiles (one and its 6 neighbours) | 1, 2 or 3 |
 | `damage_type` | StringName | physical type of the attack | `piercing`, `slash` or `blunt` |
 | `element` | StringName | extra damage the unit deals by nature: `element_share` (rules, 25%) of the hit, with its own weakness or resistance | `cold`, `earth`, `fire`, `energy` or empty |
@@ -65,10 +64,11 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `special` | TraitData | the special trait, see "Special traits" below | valid; every unit has one (a test checks it) |
 | `resistances` | Dictionary[StringName, int] | percent of the damage of each type that is kept out: 50 = half, 100 or more = immune, below 0 = weak | keys are damage types; types not listed are 0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
-| `ai_profile` | StringName | a label only: `BattleAI` goes by the shots a stack has left | empty or one of the AI profiles |
-| `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
+| `ai_profile` | StringName | a label only: `BattleAI` does not read it | empty or one of the AI profiles |
+| `tier` | int | 1..5, how strong this kind of creature is. Not the tier a stack gets in the barracks (`unit_tier_*` in the rules) | 1 to 5 |
 | `power_factor` | float | the power of the unit is multiplied by this: what it is worth in battle beyond its stats, measured with `tools/measure_power.gd` and `tools/fit_power.py` | above 0, default 1 |
-| `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
+| `barracks_level` | int | level of the barracks that sells it, for creatures with `weekly_growth` | 1 or more, default 1 |
+| `gold_cost` | int | what one creature is worth: a victory pays `battle_gold_fraction` of it, a recruit costs `recruit_price_share` of it | 0 or more; above 0 for creatures |
 | `weekly_growth` | int | creatures added to the base every 7 days | 0 or more |
 | `portrait` | String | PNG shown in the UI | a missing one shows the generic portrait |
 
@@ -285,7 +285,7 @@ that added them:
 | M10-T1 | `battle_grid_overworld` (16x13), `battle_grid_dungeon` (10x8) |
 | M10-T2 | `timeline_scale` (1000) |
 | M10-T3 | `deploy_slots_overworld` (5), `deploy_slots_dungeon` (3), `deploy_columns` (3), `max_dungeon_unit_size` (2), `starter_commander` (`commander`), `commander_start_spell_power` (2), `commander_start_knowledge` (2), `commander_hp_per_level` (40), `mana_per_battle` (10), `mana_per_knowledge` (2) (the mana of a whole battle; no turn brings more), `battle_gold_fraction` (0.15: gold for a victory as a share of the beaten creatures' `gold_cost`) |
-| M10-T4 | The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (5, at every level: 4f) (4b.4.4) |
+| M10-T4 | The commander's turn: `commander_cards_per_turn` (1), `commander_start_hand_size` (2 at level 1), `commander_levels_per_card` (2: one more card at levels 3, 5, 7, ...) (4b.4.4) |
 | M22-T3 | `hero_places_start` (1), `hero_place_levels` (3, 5: levels of the commander that bring one more), `hero_places_max` (3), `hero_places_dungeon_max` (2): champions that can be deployed, on top of the stacks (4d.6). `deploy_slots_*` count creature stacks only |
 | M22-T4 | `faction_allies`: per friendly faction its `name`, and the `unit` and `count` it sends to the battle for Veyra (Oakwardens 30 Bowmen, Reed Clans 16 Storm Shamans, Deep Guild 24 Swordsmen) (4d.3) |
 | Actions | `actions_per_turn` (unit kind -> actions: creature 1, champion 2, commander 2); a melee attack is free (4b.4.3) |
@@ -324,8 +324,8 @@ All names and numbers are [PLACEHOLDER].
 ## Buildings: `BuildingData` (`data/buildings/*.tres`)
 
 The buildings of the town. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
-bought, shown once it stands. The Town Hall recruits and its level is the level of the town; the shop sells random equipment; every
-other building only sells ability cards.
+bought, shown once it stands. The level of the Town Hall is the level of the town; the barracks recruits, improves the tier of
+stacks and sells ability cards; the shop sells random equipment; every other building only sells ability cards.
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
@@ -336,8 +336,10 @@ other building only sells ability cards.
 | `town_level` | int | level of the Town Hall it needs; its level N also needs the Town Hall at N | 1 or more |
 | `trees` | Array[StringName] | sells the obtainable cards of these trees, up to the tier of its level | in `SkillData.TREES` |
 
-In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day), `town_unit_tiers` (1, 3, 5: the highest
-tier for sale). `card_prices` (80, 200, 450) and `item_prices` (250, 600, 1300) go by tier. The shop has
+In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day). A recruit costs `recruit_price_share`
+(0.3) of its `gold_cost`. The barracks brings a stack to tier 2, 3 and 4 at its levels 1, 2 and 3 (`UnitTiers`): each creature costs
+`unit_tier_price_shares` (0.5, 1, 2) of the price of a recruit, and every tier above 1 gives `unit_tier_stat_percent` (20) % attack and
+hit points and `unit_tier_ini` (1) initiative. Recruits for a stack of a higher tier also pay for its tiers. `card_prices` (80, 200, 450) and `item_prices` (250, 600, 1300) go by tier. The shop has
 `shop_size` (5) items of tiers up to the level of the town, new ones every `shop_days` (3) days.
 
 Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:
@@ -460,7 +462,7 @@ one file cannot show.
 | `requires` | Learning **any one** of these opens it; same tree. Empty = the start of its tree |
 | `opens_tier` | The commander can use the cards of its tree up to this tier: 1 for the start of a tree, 2 and 3 further in, 0 for the last skill and for combos |
 | `hero_class`, `class_row` | A skill of the tree of one class of the commander (`classes/`), and its row, 1 to 4: `skill_row_levels` says from which level the row is offered. `tree`, `opens_tier` and `combo_of` stay empty |
-| `own_bonuses`, `own_perks`, `own_shape`, `teaches` | Only class skills: what the commander itself gets. Bonuses are `hp_pct`, `atk_pct`, `ini`, `mov`, `mag`, `resist`, `attack_range`, `shots`, `mana` and `hand`; `teaches` is an ability it can use in battle for mana |
+| `own_bonuses`, `own_perks`, `own_shape`, `teaches` | Only class skills: what the commander itself gets. Bonuses are `hp_pct`, `atk_pct`, `ini`, `mov`, `mag`, `resist`, `attack_range`, `mana` and `hand`; `teaches` is an ability it can use in battle for mana |
 | `combo_of` | A combo: its two trees. It is learned by itself once both have `combo_tree_skills` skills |
 | `needs` | Not offered before the army has such a unit: `mass`, `concentrated`, `blunt`, `element` |
 | `card_id`, `card_copies` | A card it gives, and how many |
@@ -505,8 +507,8 @@ documented in the class files in `src/scenes/common/visuals/`.
   `red_banners`, `windmill`, `graves`, `old_camp`, `old_walls`, `fishing_spot`, `woodcutters`, `wayside_well`, `supply_carts`. `ground_color` is the name of a palette color; keep it pale, since the road and the places are the brightest
   things on the map (M27-T9). Nature Kit props are colored by the names of their materials (`PrimitiveModels.NATURE_COLORS`), and
   simple shapes in the scenes use a `PaletteMaterial`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
-- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
-  scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `leaves_status` is for
+  those that give a buff or debuff: without a sound of their own they get the common one.
 
 ## Audio: `data/audio/`
 

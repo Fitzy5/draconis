@@ -42,23 +42,23 @@ const ENEMY_COLOR := Color(0.9, 0.18, 0.15)
 const CHAMPION_COLOR := Color(0.35, 0.75, 0.95)
 const COMMANDER_COLOR := Color(0.95, 0.75, 0.2)
 const BADGE_COLOR := Color(1.0, 0.95, 0.75)
-const ACTIVE_COLOR := Color(1.0, 0.85, 0.2, 0.75)
-const REACHABLE_COLOR := Color(0.25, 0.6, 1.0, 0.45)
+const REACHABLE_COLOR := Color(0.4, 0.75, 1.0, 0.95)
+const ZONE_COLOR := Color(0.25, 0.6, 1.0, 0.45) ## Where units can be deployed.
+const AREA_LINE := 0.16 ## Width of the line around the tiles a unit can reach, or attack.
 const ATTACKABLE_COLOR := Color(1.0, 0.15, 0.1, 0.65)
 const PATH_COLOR := Color(0.95, 0.95, 1.0, 0.8)
 const PREVIEW_COLOR := Color(0.95, 0.95, 1.0, 0.45) ## Where the unit would stand.
-const IN_RANGE_COLOR := Color(0.25, 0.95, 0.35, 0.45) ## The tiles a unit can attack, while it points at an enemy there.
-const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.45) ## The same tiles, while it points at an enemy beyond them.
+const IN_RANGE_COLOR := Color(0.25, 0.95, 0.35, 0.95) ## Around the tiles a unit can attack, while it points at an enemy there.
+const OUT_OF_RANGE_COLOR := Color(1.0, 0.2, 0.15, 0.95) ## The same, while it points at an enemy beyond them.
 const DAMAGE_COLOR := Color(1.0, 0.97, 0.92) ## HP lost. Pale, so that red always means creatures lost.
 const LOST_COLOR := Color(1.0, 0.2, 0.15) ## Creatures lost: the skull, the number and the count they leave.
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const LINE_FONT_SIZE := 40 ## The name over a unit.
-const NAME_LIFT := 50.0 ## Label pixels the name sits above the health bar.
+const NAME_LIFT := 40.0 ## Label pixels the name sits above the health bar.
 const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
-const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
 const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## The damage of a retaliation.
 const FLOAT_FONT_SIZE := 72
 const SPELL_EFFECT_SCALE := 1.5
@@ -100,8 +100,6 @@ const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
 const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 48, 2: 56} ## The count of a small unit would hide it at the size of the others.
 const LABEL_RISE: Dictionary[int, float] = {1: 1.85, 2: 1.45} ## Name and HP sit this many capsule heights up, clear of heads.
-const HASTE_IDLE_RATE := 1.7
-const SLOW_IDLE_RATE := 0.45
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
 const FLY_HEIGHT := 1.6 ## How high a flyer rises on its way.
 const LEAP_HEIGHT := 1.2 ## The new half of a split stack.
@@ -120,7 +118,6 @@ class Shown:
 	var anchor: Vector2i
 	var count: int
 	var top_hp: int
-	var shots: int
 	var is_down: bool
 
 
@@ -133,13 +130,13 @@ var arena: BattleArena
 var arena_seed := BattleArena.DEFAULT_SEED ## Moves the hills and scenery (seed_for). Set before build().
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
-var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
+var compact_labels := false ## Names only on the units in `named`, and HP lines moved apart (the battle).
 var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 	set(value):
 		named = value
 		_show_names()
 
-## The unit whose turn it is, or NO_UNIT: its outline is doubled.
+## The unit whose turn it is, or NO_UNIT: its outline is doubled and it wears the TurnMarker.
 var active_unit := NO_UNIT:
 	set(value):
 		if _outlines.has(active_unit):
@@ -147,6 +144,7 @@ var active_unit := NO_UNIT:
 		active_unit = value
 		if _outlines.has(active_unit):
 			WorldFilter.set_active(_outlines[active_unit], true)
+		_mark_turn()
 
 var _arena_key: Array = []
 var _units_root: Node3D
@@ -157,7 +155,7 @@ var _moves: Dictionary[int, Tween] = {} ## Unit id -> its running walk (moves "V
 var _poses: Dictionary[int, Tween] = {} ## Unit id -> its last lunge, cast or shake (moves "Body").
 var _turns: Dictionary[int, Tween] = {} ## Unit id -> its last turn (rotates the model).
 var _projectiles: Array[Node3D] = []
-var _statuses: Dictionary[int, Dictionary] = {} ## Unit id -> {status kind -> StatusMarker}, in the order they came.
+var _turn_marker: TurnMarker ## On the unit whose turn it is.
 var _outlines: Dictionary[int, StandardMaterial3D] = {} ## Unit id -> its outline (WorldFilter.outline_unit).
 var _highlight_materials: Dictionary[Color, StandardMaterial3D] = {}
 
@@ -233,7 +231,6 @@ func build(new_state: BattleState) -> void:
 	_poses.clear()
 	_turns.clear()
 	_projectiles.clear()
-	_statuses.clear()
 	_outlines.clear()
 	active_unit = NO_UNIT
 	_units_root = _add_root("Units")
@@ -255,7 +252,7 @@ func add_unit(unit_id: int) -> void:
 	_sync_unit(unit_id)
 
 
-## Makes every unit node show the state: its place, count, HP and shots. The dead are hidden.
+## Makes every unit node show the state: its place, count and HP. The dead are hidden.
 func sync_units() -> void:
 	for unit_id: int in unit_nodes:
 		_sync_unit(unit_id)
@@ -267,7 +264,6 @@ func _sync_unit(unit_id: int) -> void:
 	shown.anchor = stack.anchor
 	shown.count = stack.count
 	shown.top_hp = stack.top_hp
-	shown.shots = stack.shots_left
 	shown.is_down = stack.is_dead()
 	_shown[unit_id] = shown
 	_draw_unit(unit_id)
@@ -289,9 +285,6 @@ func _draw_unit(unit_id: int) -> void:
 	var hp := node.get_node_or_null("Visual/HP") as HealthBar
 	if hp != null:
 		hp.show_hp(maxi(shown.count - 1, 0) * type.hp + shown.top_hp, state.stacks[unit_id].start_count * type.hp)
-	var shots := node.get_node_or_null("Visual/Shots") as Label3D
-	if shots != null:
-		shots.text = shots_text(shown.shots)
 
 
 # --- What an event leaves behind ------------------------------------------------------------
@@ -310,11 +303,6 @@ func show_total_hp(unit_id: int, total_hp: int) -> void:
 	_draw_unit(unit_id)
 
 
-func spend_shot(unit_id: int) -> void:
-	_shown[unit_id].shots -= 1
-	_draw_unit(unit_id)
-
-
 ## The stack `unit_id` became two: `new_id` appears on `anchor`.
 func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_count: int) -> void:
 	add_unit(new_id)
@@ -322,71 +310,19 @@ func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_cou
 	half.anchor = anchor
 	half.count = new_count
 	half.top_hp = state.stacks[new_id].type.hp
-	half.shots = _shown[unit_id].shots
 	half.is_down = false
 	_shown[unit_id].count = count
 	_draw_unit(unit_id)
 	_draw_unit(new_id)
-	var worn: Dictionary = _statuses.get(unit_id, {})
-	for kind: StringName in worn:
-		add_status(new_id, kind, worn[kind].get_meta("look_id")) # the new half keeps the buffs and debuffs
 
 
 func remove_fallen(unit_id: int) -> void:
 	_shown[unit_id].is_down = true
 	_draw_unit(unit_id)
 	settle(unit_id)
-	clear_statuses(unit_id)
 
 
-# --- Buffs and debuffs ------------------------------------------------------------------------
-
-## Puts the lasting look of a card, ability or Defend (`look_id`, data/visuals/spells) on a unit, until
-## remove_status(). The same kind again replaces it, so nothing doubles. A look without one shows nothing.
-func add_status(unit_id: int, kind: StringName, look_id: StringName) -> void:
-	if not unit_nodes.has(unit_id):
-		return
-	var look := Visuals.shared().spells.get_by_id(look_id) as SpellLook
-	if look == null or look.lasting_effect == "":
-		return
-	var worn: Dictionary = _statuses.get_or_add(unit_id, {})
-	if worn.has(kind):
-		if worn[kind].get_meta("look_id") == look_id:
-			return
-		remove_status(unit_id, kind)
-		worn = _statuses.get_or_add(unit_id, {})
-	var size := state.stacks[unit_id].type.size
-	var marker := (load(look.lasting_effect) as PackedScene).instantiate() as StatusMarker
-	marker.name = "Status_%s" % kind
-	marker.set_meta("look_id", look_id)
-	marker.radius = capsule_diameter(size) * 0.65
-	marker.height = capsule_diameter(size) * CAPSULE_ASPECT
-	marker.facing = 1.0 if state.stacks[unit_id].side == Ids.SIDE_HERO else -1.0
-	var visual := unit_nodes[unit_id].get_node("Visual")
-	marker.hp_label = visual.get_node("HP") as Label3D
-	marker.name_label = visual.get_node("NameLabel") as Label3D
-	visual.add_child(marker)
-	worn[kind] = marker
-	_show_statuses(unit_id)
-
-
-## False when the unit showed no such status.
-func remove_status(unit_id: int, kind: StringName) -> bool:
-	var worn: Dictionary = _statuses.get(unit_id, {})
-	if not worn.has(kind):
-		return false
-	var marker: Node = worn[kind]
-	marker.get_parent().remove_child(marker)
-	marker.queue_free()
-	worn.erase(kind)
-	_show_statuses(unit_id)
-	return true
-
-
-func clear_statuses(unit_id: int) -> void:
-	for kind: StringName in (_statuses.get(unit_id, {}) as Dictionary).keys():
-		remove_status(unit_id, kind)
-
+# --- Sounds of the turn and of buffs and debuffs ------------------------------------------------
 
 ## A buff or debuff ran out.
 func play_status_end() -> void:
@@ -410,35 +346,10 @@ func play_defend(unit_id: int) -> void:
 		get_model(unit_id).play(UnitLook.CLIP_DEFEND)
 
 
-## Lines up the icons over the unit, and lets it idle faster when hastened or slower when slowed.
-func _show_statuses(unit_id: int) -> void:
-	var markers: Array = (_statuses.get(unit_id, {}) as Dictionary).values()
-	var rate := 1.0
-	for i in markers.size():
-		var marker: StatusMarker = markers[i]
-		marker.set_icon_slot(i, markers.size())
-		if marker.style == StatusMarker.Style.WIND:
-			rate *= HASTE_IDLE_RATE
-		elif marker.style == StatusMarker.Style.FROST:
-			rate *= SLOW_IDLE_RATE
-	var model := get_model(unit_id)
-	if model.idle_rate != rate:
-		model.idle_rate = rate
-		if model.current == UnitLook.CLIP_IDLE:
-			model.play(UnitLook.CLIP_IDLE)
-
-
-static func shots_text(shots_left: int) -> String:
-	return "%s%d" % [Glyph.SHOTS, shots_left]
-
-
 func _show_names() -> void:
 	for unit_id: int in unit_nodes:
 		var shown := (not compact_labels or named.has(unit_id)) and not _moves.has(unit_id)
 		(unit_nodes[unit_id].get_node("Visual/NameLabel") as Label3D).visible = shown
-		var shots := unit_nodes[unit_id].get_node_or_null("Visual/Shots") as Label3D
-		if shots != null:
-			shots.visible = shown
 
 
 ## Lifts health bars (and the names over them) so that none covers another label on screen. Units in front keep
@@ -469,7 +380,8 @@ func declutter_labels(camera: Camera3D) -> void:
 		var rect: Rect2 = entry[2]
 		var name_label := hp.get_parent().get_node("NameLabel") as Label3D
 		if named.has(entry[0]):
-			var name_rect := _label_rect(camera, name_label, focal, NAME_LIFT)
+			var top := NAME_LIFT + (TurnMarker.ROOM if entry[0] == active_unit else 0.0)
+			var name_rect := _label_rect(camera, name_label, focal, top)
 			rect = rect.merge(Rect2(name_rect.position, Vector2(name_rect.size.x, 1.0)))
 		var start := rect.position.y
 		var moved := true
@@ -1079,32 +991,35 @@ func _chest(unit_id: int) -> Vector3:
 		+ Vector3(0.0, capsule_diameter(state.stacks[unit_id].type.size) * CAPSULE_ASPECT * 0.65, 0.0)
 
 
-## Overlays for a turn: a plate under the active unit, one over all tiles in `reachable`, one under each
-## attackable footprint, and the hovered move (a marker per step plus the footprint it would end on).
-## Replaces earlier overlays. `active` may be null.
+## Overlay while deploying: paints the tiles units can stand on. Replaces earlier overlays.
+func show_zone(tiles: Array[Vector2i]) -> void:
+	clear_highlights()
+	_add_tiles("Zone", tiles, ZONE_COLOR)
+
+
+## Overlays for a turn: a line around all tiles in `reachable`, a plate under each attackable footprint, and the hovered move
+## (a marker per step plus the footprint it would end on). The active unit has its TurnMarker.
+## Replaces earlier overlays.
 func show_highlights(active: StackState, reachable: Array[Vector2i], attackable: Array[StackState],
 		path: Array[Vector2i] = []) -> void:
 	clear_highlights()
-	if active != null:
-		_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
-	_add_tiles("Reach", reachable, REACHABLE_COLOR)
+	_add_outline("Reach", reachable, REACHABLE_COLOR)
 	for target in attackable:
 		_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, ATTACKABLE_COLOR, 0.004)
-	if active != null and path.size() > 1:
+	if path.size() > 1:
 		var size := active.type.size
 		_add_footprint("Preview", path[path.size() - 1], size, 0.94, PREVIEW_COLOR, 0.01)
 		for i in range(1, path.size()):
 			_add_highlight("Path_%d" % i, HexMesh.footprint(1, TILE, 0.3), footprint_center(path[i], size), PATH_COLOR, 0.02)
 
 
-## Overlays while the mouse is on an enemy that `active` might attack: every tile within its range, green when `target`
+## Overlays while the mouse is on an enemy that `active` might attack: a line around the tiles within its range, green when `target`
 ## is in range and red when it is not. Replaces earlier overlays.
 func show_attack_range(active: StackState, target: StackState) -> void:
 	clear_highlights()
 	var in_range := Damage.can_attack_at(active, state.get_distance(active, target))
 	var color := IN_RANGE_COLOR if in_range else OUT_OF_RANGE_COLOR
-	_add_footprint("Active", active.anchor, active.type.size, 0.96, ACTIVE_COLOR, 0.004)
-	_add_tiles("Range", state.grid.tiles_around(active.anchor, active.type.size, active.get_reach()), color)
+	_add_outline("Range", state.grid.tiles_around(active.anchor, active.type.size, active.get_reach()), color)
 	_add_footprint("Target_%d" % target.unit_id, target.anchor, target.type.size, 0.96, Color(color, 0.75), 0.01)
 
 
@@ -1193,6 +1108,12 @@ func _add_tiles(node_name: String, tiles: Array[Vector2i], color: Color, lift :=
 	_add_highlight(node_name, HexMesh.tiles(centres, TILE), Vector3.ZERO, color, lift)
 
 
+## One line around all of these tiles together.
+func _add_outline(node_name: String, tiles: Array[Vector2i], color: Color) -> void:
+	if not tiles.is_empty():
+		_add_highlight(node_name, HexMesh.outline(tiles, TILE, AREA_LINE), Vector3.ZERO, color)
+
+
 func _add_highlight(node_name: String, mesh: Mesh, at: Vector3, color: Color, lift := 0.0) -> void:
 	var node := MeshInstance3D.new()
 	node.name = node_name
@@ -1263,6 +1184,17 @@ func _add_blocked_over_filter(blocked: Array[Vector2i]) -> void:
 	WorldFilter.show_only_with_filter(mark)
 
 
+func _mark_turn() -> void:
+	if is_instance_valid(_turn_marker):
+		_turn_marker.queue_free()
+	_turn_marker = null
+	if not unit_nodes.has(active_unit):
+		return
+	var visual := unit_nodes[active_unit].get_node("Visual")
+	_turn_marker = TurnMarker.create(state.stacks[active_unit].type.size, visual.get_node("NameLabel") as Label3D)
+	visual.add_child(_turn_marker)
+
+
 func _build_units() -> void:
 	var ids := state.stacks.keys()
 	ids.sort()
@@ -1321,11 +1253,6 @@ func _add_unit_node(unit_id: int) -> void:
 		var corner := size * TILE * 0.5 - (0.35 if size > 1 else 0.1)
 		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55 if size > 1 else 0.2, corner)
 		visual.add_child(badge)
-
-	if stack.type.is_ranged():
-		var shots := _label("Shots", shots_text(stack.shots_left), 32, SHOTS_COLOR)
-		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
-		visual.add_child(shots)
 
 	_units_root.add_child(node)
 	unit_nodes[unit_id] = node

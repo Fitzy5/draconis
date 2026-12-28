@@ -471,7 +471,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"ArmyTactics": ["chosen", "own"],
 		"Settlement": ["levels", "stock", "stock_day"],
 		"Army": ["stacks", "champions", "gear_bag"],
-		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
+		"StackState": ["type", "count", "top_hp", "xp", "barracks_tier", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
 			"passives", "skills", "hero_ranks"],
 		"HeroRanks": ["xp"],
@@ -489,7 +489,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 	}
 	var not_saved := {
 		"GameState": ["pending_encounter", "pending_loot"], # saving is refused while a battle or its loot is pending
-		"StackState": ["unit_id", "side", "start_count", "anchor", "shots_left", "has_retaliated", "ability_uses",
+		"StackState": ["unit_id", "side", "start_count", "anchor", "has_retaliated", "ability_uses",
 			"has_split", "split_from", "whole_start_count", "turns_taken", "born", "auras", "unraised_type", "perks", "temp_hp", "attacks_made", "hits_taken", # traits and raised stats: battle only
 			"faction", # only allies have one, and they never join the army
 			"statuses", "_modifiers"], # battle only, or fixed for the player's army

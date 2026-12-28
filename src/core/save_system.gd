@@ -9,7 +9,7 @@ extends RefCounted
 ##   {"version": 3,
 ##    "saved_at": unix seconds (written by save_to_slot only, for the slot list),
 ##    "location": "overworld" or "dungeon",
-##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "traits": [ids of the traits picked,
+##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "tier": int >= 1 (UnitTiers), "traits": [ids of the traits picked,
 ##                         in order], "offer": [trait ids to pick from now],
 ##                         "gear": [ids of the equipment it wears, in the order put on]}, ...],
 ##             "gear_bag": {gear id: int >= 1, how many of it nobody wears},
@@ -62,14 +62,16 @@ extends RefCounted
 ## Rng without "state" starts at its seed; "visited_regions" missing = the start and where the party is. A file without "version" is read as the current version. A
 ## "last_growth_day" after the saved day counts as the saved day.
 ##
+## A stack without "tier" (before M31-T3) has tier 1.
+##
 ## A stack without "traits" (before they came) picks one for each of its levels; magic weapons and shapes of that time are
 ## dropped.
 ##
 ## The gear of the commander as {"owned", "equipped"} and "hero_gear" as {"owned", "worn": {item id: hero id}} (when each kind of
 ## unit had its own equipment) are read too: what nobody wears goes to the bag. "equipped" may be a list, or {slot: id}.
 ##
-## A save without "settlement" has the free buildings. One with "built" (before buildings had levels) keeps its shop, whose
-## stock comes with the next new day; its barracks (the Town Hall recruits now), its forge and the "upgrades" are dropped.
+## A save without "settlement" has the free buildings; the free ones that a save does not list (the barracks, before M31-T3) stand at level 1. One with "built" (before buildings had levels) keeps its shop, whose
+## stock comes with the next new day; its forge and the "upgrades" are dropped.
 ##
 ## Old saves: a version 1 file (the six-hero party, before M14-T1) or a version 2 file (the road before the story, with
 ## its chests and piles, before M22-T9) is refused with OLD_SAVE_ERROR and LoadResult.is_old_save = true, and nothing else in it is read. There is no conversion (ROADMAP 4b.7 #14).
@@ -80,7 +82,7 @@ extends RefCounted
 ## calls push_error (a bad save is an expected case the UI reports).
 ##
 ## Not saved: a pending battle (save_to_slot refuses while one is pending; M7-T2 disables saving in combat),
-## battle-only unit state (modifiers, statuses, shots, ability uses, place on the grid), and read-only data (Content, layouts, maps).
+## battle-only unit state (modifiers, statuses, ability uses, place on the grid), and read-only data (Content, layouts, maps).
 
 const SAVE_VERSION := 3
 ## Why a file with a version below SAVE_VERSION does not load, for the UI.
@@ -127,7 +129,7 @@ static func to_dict(state: GameState) -> Dictionary:
 		cards.append({"instance": instance_id, "card": String(state.collection.get_card_id(instance_id))})
 	var stacks: Array = []
 	for stack: StackState in state.army.stacks:
-		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp,
+		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp, "tier": stack.barracks_tier,
 			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer),
 			"gear": stack.gear.map(func(item: GearData) -> String: return String(item.id))})
 	var gear_bag: Dictionary = {}
@@ -509,6 +511,9 @@ class _Reader:
 	func _read_training(entry: Dictionary, stack: StackState) -> void:
 		var raw: Dictionary = entry["raw"]
 		stack.xp = _number(raw, "xp", 0.0, 0.0, entry["where"])
+		stack.barracks_tier = _int(raw, "tier", 1, 1, entry["where"])
+		if stack.barracks_tier > _content.rules.unit_tier_price_shares.size() + 1:
+			errors.append("%s.tier: there is no tier %d" % [entry["where"], stack.barracks_tier])
 		stack.traits = _read_traits(raw, "traits", entry["where"])
 		stack.trait_offer = _read_traits(raw, "offer", entry["where"])
 		for value: Variant in _list(raw, "gear", entry["where"]) if raw.has("gear") else []:

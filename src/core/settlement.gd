@@ -1,7 +1,7 @@
 class_name Settlement
 extends RefCounted
 ## The buildings of the player's town, with their levels, and what the shop has in stock. Owned by GameState (`settlement`)
-## and saved. A new game starts with the free ones (the Town Hall); the rest is bought with gold through GameState.build.
+## and saved. A new game starts with the free ones (the Town Hall and the barracks); the rest is bought with gold through GameState.build.
 
 # Event types in ActionResult.events.
 ## A building was built or improved. {"type", "building": StringName, "level": int (now), "cost": int (gold), "gold_left": int}
