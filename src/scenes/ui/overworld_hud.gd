@@ -1,8 +1,8 @@
 class_name OverworldHud
 extends CanvasLayer
 ## Overworld heads-up display (M20-T3, layout in ROADMAP 4c.8), small pieces in the corners: the commander's
-## portrait with bars for HP and stamina (top left), the gold (top right), a row of buttons with only an icon
-## (bottom left), End Day with the day number (bottom right), a feedback line above them, and a small tooltip
+## portrait with bars for HP and stamina (top left), the minimap with the big End Day button and the day number under it (top
+## right), the gold beside them, a row of buttons with only an icon (bottom left), a feedback line at the bottom, and a small tooltip
 ## over the map object under the mouse. It only shows OverworldState and asks OverworldView to end the day.
 ## The Character (C), Army (T) and Inventory (I or G) buttons open and close the screens of PartyPanels. Panels live in the PanelLayer, which handles Esc.
 ## The Tactics button (or F) does the same for the tactics panel with the formations.
@@ -46,6 +46,7 @@ var _banner_tween: Tween
 @onready var tooltip_march: IconLine = %TooltipMarch
 @onready var tooltip_gives: IconLine = %TooltipGives
 @onready var tooltip_stars: StarRow = %TooltipStars
+@onready var minimap: Minimap = %Minimap
 @onready var end_day_button: Button = %EndDayButton
 @onready var character_button: Button = %CharacterButton
 @onready var army_button: Button = %ArmyButton
@@ -414,6 +415,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Connects to a view: refreshes when its state changes and shows the input's feedback lines.
 func bind(new_view: OverworldView) -> void:
 	view = new_view
+	minimap.view = view
 	view.state_changed.connect(refresh)
 	view.state_changed.connect(hide_tooltip) # the object or its threat may have changed
 	view.mouse_input.message.connect(show_message)

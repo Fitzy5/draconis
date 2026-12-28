@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://src/scenes/ui/overworld_hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/base_screen.tscn" id="5_base"]
@@ -14,6 +14,7 @@
 [ext_resource type="Texture2D" path="res://art/ui/icons/menu.png" id="icon_menu"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/day.png" id="icon_day"]
 
+[ext_resource type="Script" path="res://src/scenes/ui/minimap.gd" id="10_minimap"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/sneak.png" id="icon_sneak"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/tactics_screen.tscn" id="9_tactics"]
 [ext_resource type="Texture2D" path="res://art/ui/icons/tactics.png" id="icon_tactics"]
@@ -69,9 +70,9 @@ unique_name_in_owner = true
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -12.0
+offset_left = -244.0
 offset_top = 12.0
-offset_right = -12.0
+offset_right = -244.0
 offset_bottom = 12.0
 grow_horizontal = 0
 grow_vertical = 1
@@ -82,6 +83,43 @@ unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("line")
+
+[node name="MapCorner" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -12.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 12.0
+grow_horizontal = 0
+grow_vertical = 1
+mouse_filter = 2
+theme = ExtResource("4_theme")
+theme_override_constants/separation = 3
+
+[node name="MinimapPanel" type="PanelContainer" parent="MapCorner"]
+layout_mode = 2
+
+[node name="Minimap" type="Control" parent="MapCorner/MinimapPanel"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(204, 168)
+layout_mode = 2
+tooltip_text = "Map: click or drag to look there"
+script = ExtResource("10_minimap")
+
+[node name="EndDayButton" type="Button" parent="MapCorner"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+focus_mode = 0
+theme_type_variation = &"BigButton"
+tooltip_text = "Pass the day: the party rests and gets its stamina back"
+text = "1"
+icon = ExtResource("icon_day")
+expand_icon = true
 
 [node name="GoalPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -202,26 +240,6 @@ Right click or Esc: cancel
 WASD: pan · Q/E: rotate · Wheel: zoom"
 focus_mode = 0
 text = "?"
-
-[node name="EndDayButton" type="Button" parent="."]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 28)
-anchors_preset = 3
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = -12.0
-offset_top = -12.0
-offset_right = -12.0
-offset_bottom = -12.0
-grow_horizontal = 0
-grow_vertical = 0
-theme = ExtResource("4_theme")
-focus_mode = 0
-tooltip_text = "End the day: the party rests and gets its stamina back"
-text = "1"
-icon = ExtResource("icon_day")
 
 [node name="Message" type="PanelContainer" parent="."]
 unique_name_in_owner = true

@@ -87,6 +87,15 @@ func focus_on(ground: Vector3) -> void:
 		clampf(ground.z, bounds.position.y, bounds.end.y))
 
 
+## Looks at another place of the map by hand (the minimap): stops following, like pan().
+func look_at_ground(point: Vector2) -> void:
+	if is_showing_place():
+		return
+	_stop_glide()
+	follow_target = null
+	focus_on(Vector3(point.x, 0.0, point.y))
+
+
 ## Starts chasing a node: each frame the focus point moves toward it.
 func follow(target: Node3D) -> void:
 	follow_target = target

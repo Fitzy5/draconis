@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="PackedScene" path="res://src/scenes/common/world_light.tscn" id="20_light"]
 [ext_resource type="Script" path="res://src/scenes/overworld/overworld_view.gd" id="1_view"]
@@ -6,6 +6,8 @@
 
 [ext_resource type="Script" path="res://src/scenes/overworld/overworld_input.gd" id="3_input"]
 [ext_resource type="PackedScene" path="res://src/scenes/ui/overworld_hud.tscn" id="4_hud"]
+
+[ext_resource type="Script" path="res://src/scenes/overworld/day_cycle.gd" id="5_day"]
 
 [node name="OverworldView" type="Node3D"]
 script = ExtResource("1_view")
@@ -24,6 +26,11 @@ script = ExtResource("2_cam")
 [node name="Camera3D" type="Camera3D" parent="OverworldCamera/Pitch" groups=["soft_filter"]]
 current = true
 far = 200.0
+
+[node name="DayCycle" type="Node3D" parent="." node_paths=PackedStringArray("world_light", "camera_rig")]
+script = ExtResource("5_day")
+world_light = NodePath("../WorldLight")
+camera_rig = NodePath("../OverworldCamera")
 
 [node name="OverworldInput" type="Node" parent="."]
 script = ExtResource("3_input")

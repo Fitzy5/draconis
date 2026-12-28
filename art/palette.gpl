@@ -34,8 +34,12 @@ Columns: 8
  28  32  48	sky_top
  90  95 112	sky_horizon
 200 208 224	sun
+250 157  90	sun_low
+147 180 250	moon
 108 116 144	ambient
+ 72  90 150	ambient_night
  85  91 106	fog
+ 38  46  72	fog_night
  20  18  26	fog_dungeon
 255 240 176	fire_core
 255 138  42	fire

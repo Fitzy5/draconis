@@ -48,8 +48,12 @@ const MISSING := Color.MAGENTA ## Shown for a name that is not here, so that a t
 @export var sky_top: Color
 @export var sky_horizon: Color
 @export var sun: Color
+@export var sun_low: Color ## Sunrise and sunset on the map (DayCycle).
+@export var moon: Color
 @export var ambient: Color
+@export var ambient_night: Color
 @export var fog: Color
+@export var fog_night: Color
 @export var fog_dungeon: Color
 
 @export_group("Fire")
