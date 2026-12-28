@@ -58,7 +58,6 @@ const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
-const SHOTS_COLOR := Color(1.0, 0.92, 0.55)
 const COUNTER_COLOR := Color(1.0, 0.6, 0.15) ## The damage of a retaliation.
 const FLOAT_FONT_SIZE := 72
 const SPELL_EFFECT_SCALE := 1.5
@@ -120,7 +119,6 @@ class Shown:
 	var anchor: Vector2i
 	var count: int
 	var top_hp: int
-	var shots: int
 	var is_down: bool
 
 
@@ -133,7 +131,7 @@ var arena: BattleArena
 var arena_seed := BattleArena.DEFAULT_SEED ## Moves the hills and scenery (seed_for). Set before build().
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
-var compact_labels := false ## Names and shots only on the units in `named`, and HP lines moved apart (the battle).
+var compact_labels := false ## Names only on the units in `named`, and HP lines moved apart (the battle).
 var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 	set(value):
 		named = value
@@ -255,7 +253,7 @@ func add_unit(unit_id: int) -> void:
 	_sync_unit(unit_id)
 
 
-## Makes every unit node show the state: its place, count, HP and shots. The dead are hidden.
+## Makes every unit node show the state: its place, count and HP. The dead are hidden.
 func sync_units() -> void:
 	for unit_id: int in unit_nodes:
 		_sync_unit(unit_id)
@@ -267,7 +265,6 @@ func _sync_unit(unit_id: int) -> void:
 	shown.anchor = stack.anchor
 	shown.count = stack.count
 	shown.top_hp = stack.top_hp
-	shown.shots = stack.shots_left
 	shown.is_down = stack.is_dead()
 	_shown[unit_id] = shown
 	_draw_unit(unit_id)
@@ -289,9 +286,6 @@ func _draw_unit(unit_id: int) -> void:
 	var hp := node.get_node_or_null("Visual/HP") as HealthBar
 	if hp != null:
 		hp.show_hp(maxi(shown.count - 1, 0) * type.hp + shown.top_hp, state.stacks[unit_id].start_count * type.hp)
-	var shots := node.get_node_or_null("Visual/Shots") as Label3D
-	if shots != null:
-		shots.text = shots_text(shown.shots)
 
 
 # --- What an event leaves behind ------------------------------------------------------------
@@ -310,11 +304,6 @@ func show_total_hp(unit_id: int, total_hp: int) -> void:
 	_draw_unit(unit_id)
 
 
-func spend_shot(unit_id: int) -> void:
-	_shown[unit_id].shots -= 1
-	_draw_unit(unit_id)
-
-
 ## The stack `unit_id` became two: `new_id` appears on `anchor`.
 func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_count: int) -> void:
 	add_unit(new_id)
@@ -322,7 +311,6 @@ func split_unit(unit_id: int, new_id: int, anchor: Vector2i, count: int, new_cou
 	half.anchor = anchor
 	half.count = new_count
 	half.top_hp = state.stacks[new_id].type.hp
-	half.shots = _shown[unit_id].shots
 	half.is_down = false
 	_shown[unit_id].count = count
 	_draw_unit(unit_id)
@@ -428,17 +416,10 @@ func _show_statuses(unit_id: int) -> void:
 			model.play(UnitLook.CLIP_IDLE)
 
 
-static func shots_text(shots_left: int) -> String:
-	return "%s%d" % [Glyph.SHOTS, shots_left]
-
-
 func _show_names() -> void:
 	for unit_id: int in unit_nodes:
 		var shown := (not compact_labels or named.has(unit_id)) and not _moves.has(unit_id)
 		(unit_nodes[unit_id].get_node("Visual/NameLabel") as Label3D).visible = shown
-		var shots := unit_nodes[unit_id].get_node_or_null("Visual/Shots") as Label3D
-		if shots != null:
-			shots.visible = shown
 
 
 ## Lifts health bars (and the names over them) so that none covers another label on screen. Units in front keep
@@ -1321,11 +1302,6 @@ func _add_unit_node(unit_id: int) -> void:
 		var corner := size * TILE * 0.5 - (0.35 if size > 1 else 0.1)
 		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55 if size > 1 else 0.2, corner)
 		visual.add_child(badge)
-
-	if stack.type.is_ranged():
-		var shots := _label("Shots", shots_text(stack.shots_left), 32, SHOTS_COLOR)
-		shots.position = Vector3(0.0, 0.12, size * TILE * 0.5 - 0.15)
-		visual.add_child(shots)
 
 	_units_root.add_child(node)
 	unit_nodes[unit_id] = node

@@ -19,7 +19,7 @@ static func of(unit_type: UnitTypeData) -> UnitVisual:
 
 ## The clip of a blow. A shooter has its own for melee.
 func melee_clip(model: ModelLibrary.UnitModel) -> StringName:
-	if type.shots > 0 and model.has_clip(UnitLook.CLIP_ATTACK_MELEE):
+	if type.is_ranged() and model.has_clip(UnitLook.CLIP_ATTACK_MELEE):
 		return UnitLook.CLIP_ATTACK_MELEE
 	return UnitLook.CLIP_ATTACK
 
@@ -32,13 +32,13 @@ func strike_at(clip: StringName) -> float:
 
 
 func melee_effect() -> String:
-	if type.shots > 0:
+	if type.is_ranged():
 		return SHOOTER_MELEE_EFFECT
 	return look.hit_effect if look != null else ""
 
 
 func strikes() -> int:
-	return look.strikes if look != null and type.shots == 0 else 1
+	return look.strikes if look != null and not type.is_ranged() else 1
 
 
 func projectile() -> ProjectileLook:

@@ -95,7 +95,6 @@ func test_fixture_unit_loads_with_its_fields():
 	assert_eq([archer.hp, archer.atk, archer.get_resistance(Ids.DAMAGE_SLASH), archer.ini, archer.mov, archer.mag],
 		[40, 12.0, 20, 11, 4, 2])
 	assert_true(archer.is_ranged(), "attack_range 6 is ranged")
-	assert_eq(archer.shots, 12)
 	assert_eq([archer.damage_type, archer.element], [Ids.DAMAGE_PIERCING, Ids.DAMAGE_COLD])
 	assert_eq(archer.get_resistance(Ids.DAMAGE_ENERGY), -50, "listed weakness")
 	assert_eq(archer.get_resistance(Ids.DAMAGE_FIRE), 0, "unlisted type is neutral")

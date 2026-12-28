@@ -14,7 +14,6 @@ ini = 8
 mov = 3
 stealth = 40
 attack_range = 4
-shots = 8
 size = 1
 damage_type = &"blunt"
 element = &"fire"

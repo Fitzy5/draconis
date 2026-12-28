@@ -79,8 +79,8 @@ class BattleWatcher:
 				problems.append("%s: unit %d has count %d of %d" % [where, id, stack.count, stack.start_count])
 			if stack.top_hp < (0 if stack.count == 0 else 1) or stack.top_hp > stack.type.hp:
 				problems.append("%s: unit %d has top HP %d" % [where, id, stack.top_hp])
-			if stack.shots_left < 0 or stack.ability_uses.values().any(func(uses: int) -> bool: return uses < 0):
-				problems.append("%s: unit %d used more shots or abilities than it has" % [where, id])
+			if stack.ability_uses.values().any(func(uses: int) -> bool: return uses < 0):
+				problems.append("%s: unit %d used more abilities than it has" % [where, id])
 			if stack.is_dead():
 				continue
 			for tile: Vector2i in battle.grid.footprint_tiles(stack.anchor, stack.type.size):
@@ -280,7 +280,7 @@ func _watched_battle() -> BattleWatcher:
 
 func test_the_watcher_notices_a_broken_stack():
 	for broken: Array in [["count", -1, "has count -1"], ["count", 9999, "has count 9999"], ["top_hp", 0, "has top HP 0"],
-			["shots_left", -1, "more shots"], ["anchor", Vector2i(0, 0), "share"], ["anchor", Vector2i(-1, 5), "off the grid"]]:
+			["anchor", Vector2i(0, 0), "share"], ["anchor", Vector2i(-1, 5), "off the grid"]]:
 		var watcher := _watched_battle()
 		watcher.battle.stacks[2].set(broken[0], broken[1])
 		watcher.check_event({"type": BattleState.EVENT_TURN_ENDED, "unit_id": 2})

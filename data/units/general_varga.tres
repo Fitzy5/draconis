@@ -20,7 +20,6 @@ ini = 9
 mov = 5
 stealth = 10
 attack_range = 1
-shots = 0
 size = 1
 damage_type = &"blunt"
 mag = 3
