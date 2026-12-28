@@ -68,7 +68,7 @@ const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], a
 const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
 const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), amount, shot
-const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was)
+const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was), part (1 for the second damage type of an attack, 2 for the third; not there for the first)
 const EVENT_TEMP_HP := &"temp_hp_gained" # unit_id, amount (gained), temp_hp (held now)
 const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
 const EVENT_WENT_DOWN := &"went_down" # unit_id
@@ -729,10 +729,12 @@ func add_status(stack: StackState, kind: StringName, stat: StringName, amount: i
 ## Takes `amount` off a stack's temporary HP, then its total HP. Returns the events (damaged, creatures_killed, went_down, stack_split); a
 ## stack that falls leaves the timeline.
 func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
-	var before := stack.get_total_hp()
-	var temp_before := stack.temp_hp
-	var killed := stack.take_damage(amount)
-	var events := _damage_events(stack, before - stack.get_total_hp(), killed, temp_before - stack.temp_hp)
+	return _deal_by_type(stack, [amount])
+
+
+## The same for a hit of several damage types, one after the other.
+func _deal_by_type(stack: StackState, amounts: Array[float]) -> Array[Dictionary]:
+	var events := _damage_events(stack, Damage.land(stack, amounts))
 	events.append_array(_try_split(stack))
 	return events
 
@@ -790,10 +792,7 @@ func _do_attack(attacker: StackState, target: StackState) -> void:
 
 ## One attack on one target, with its retaliation. `cone`: the others a mass attack also hits; they do not strike back.
 func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) -> void:
-	var attacker_hp := attacker.get_total_hp()
 	var target_hp := target.get_total_hp()
-	var attacker_temp := attacker.temp_hp
-	var target_temp := target.temp_hp
 	var hit := Damage.resolve_stack_attack(attacker, target, get_distance(attacker, target), has_adjacent_enemy(attacker),
 		attacker.get_damage_multiplier() * TraitRules.hit_multiplier(self, attacker, target, attacker.can_shoot(), _walked)
 			* TraitRules.far_shot_multiplier(attacker, get_distance(attacker, target)),
@@ -803,16 +802,14 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "amount": hit.attack.amount, "shot": hit.was_shot})
-	_report_damage(target, lost, hit.killed, target_temp - target.temp_hp)
+	_report_damage(target, hit.attack.losses)
 	for other in cone:
-		var amount := AttackShape.cone_amount(attacker, other, hit.attack.unresisted, rules)
-		for event: Dictionary in deal_damage(other, maxi(rules.min_damage, roundi(amount)) if amount > 0.0 else 0):
+		for event: Dictionary in _deal_by_type(other, AttackShape.cone_amounts(attacker, other, hit.attack.unresisted, rules)):
 			_emit(event)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"amount": hit.retaliation.amount})
-		_report_damage(attacker, attacker_hp - attacker.get_total_hp(), hit.retaliation_killed,
-			attacker_temp - attacker.temp_hp)
+		_report_damage(attacker, hit.retaliation.losses)
 	_do_hit_traits(attacker, target, hit, lost)
 	# Only now: the attack and the retaliation were fought by the whole stacks.
 	for event: Dictionary in _try_split(target):
@@ -822,17 +819,23 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 			_emit(event)
 
 
-func _report_damage(stack: StackState, lost: int, killed: int, absorbed: int) -> void:
-	for event: Dictionary in _damage_events(stack, lost, killed, absorbed):
+func _report_damage(stack: StackState, losses: Array[Damage.Loss]) -> void:
+	for event: Dictionary in _damage_events(stack, losses):
 		_emit(event)
 
 
-## Events for damage already taken; a stack that fell leaves the timeline.
-func _damage_events(stack: StackState, lost: int, killed: int, absorbed: int) -> Array[Dictionary]:
-	var events: Array[Dictionary] = [
-		{"type": EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": lost, "hp": stack.get_total_hp()}]
-	if absorbed > 0:
-		events[0]["absorbed"] = absorbed
+## Events for damage already taken: one for each damage type, then all the creatures killed. A stack that fell leaves the
+## timeline.
+func _damage_events(stack: StackState, losses: Array[Damage.Loss]) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	for i in losses.size():
+		var event := {"type": EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": losses[i].hp_lost, "hp": losses[i].hp_left}
+		if losses[i].absorbed > 0:
+			event["absorbed"] = losses[i].absorbed
+		if i > 0:
+			event["part"] = i
+		events.append(event)
+	var killed := Damage.count_killed(losses)
 	if killed > 0:
 		events.append({"type": EVENT_CREATURES_KILLED, "unit_id": stack.unit_id, "killed": killed,
 			"count": stack.count})
