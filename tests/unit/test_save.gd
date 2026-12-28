@@ -471,7 +471,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"ArmyTactics": ["chosen", "own"],
 		"Settlement": ["levels", "stock", "stock_day"],
 		"Army": ["stacks", "champions", "gear_bag"],
-		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
+		"StackState": ["type", "count", "top_hp", "xp", "barracks_tier", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
 			"passives", "skills", "hero_ranks"],
 		"HeroRanks": ["xp"],

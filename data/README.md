@@ -65,9 +65,10 @@ creature (ROADMAP 4b.4.1, 4b.4.13, 4b.5).
 | `resistances` | Dictionary[StringName, int] | percent of the damage of each type that is kept out: 50 = half, 100 or more = immune, below 0 = weak | keys are damage types; types not listed are 0 |
 | `abilities` | Array[AbilityData] | lesser spells (see "Abilities" below) | each valid, no repeats |
 | `ai_profile` | StringName | a label only: `BattleAI` does not read it | empty or one of the AI profiles |
-| `tier` | int | 1..5, for recruiting and level-up offers | 1 to 5 |
+| `tier` | int | 1..5, how strong this kind of creature is. Not the tier a stack gets in the barracks (`unit_tier_*` in the rules) | 1 to 5 |
 | `power_factor` | float | the power of the unit is multiplied by this: what it is worth in battle beyond its stats, measured with `tools/measure_power.gd` and `tools/fit_power.py` | above 0, default 1 |
-| `gold_cost` | int | gold per creature at the base | 0 or more; above 0 for creatures |
+| `barracks_level` | int | level of the barracks that sells it, for creatures with `weekly_growth` | 1 or more, default 1 |
+| `gold_cost` | int | what one creature is worth: a victory pays `battle_gold_fraction` of it, a recruit costs `recruit_price_share` of it | 0 or more; above 0 for creatures |
 | `weekly_growth` | int | creatures added to the base every 7 days | 0 or more |
 | `portrait` | String | PNG shown in the UI | a missing one shows the generic portrait |
 
@@ -323,8 +324,8 @@ All names and numbers are [PLACEHOLDER].
 ## Buildings: `BuildingData` (`data/buildings/*.tres`)
 
 The buildings of the town. All names and prices are [PLACEHOLDER]. The camp model has a node named after each building that is
-bought, shown once it stands. The Town Hall recruits and its level is the level of the town; the shop sells random equipment; every
-other building only sells ability cards.
+bought, shown once it stands. The level of the Town Hall is the level of the town; the barracks recruits, improves the tier of
+stacks and sells ability cards; the shop sells random equipment; every other building only sells ability cards.
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
@@ -335,8 +336,10 @@ other building only sells ability cards.
 | `town_level` | int | level of the Town Hall it needs; its level N also needs the Town Hall at N | 1 or more |
 | `trees` | Array[StringName] | sells the obtainable cards of these trees, up to the tier of its level | in `SkillData.TREES` |
 
-In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day), `town_unit_tiers` (1, 3, 5: the highest
-tier for sale). `card_prices` (80, 200, 450) and `item_prices` (250, 600, 1300) go by tier. The shop has
+In the rules, one entry per level of the town: `town_income` (150, 250, 400 gold a day). A recruit costs `recruit_price_share`
+(0.3) of its `gold_cost`. The barracks brings a stack to tier 2, 3 and 4 at its levels 1, 2 and 3 (`UnitTiers`): each creature costs
+`unit_tier_price_shares` (0.5, 1, 2) of the price of a recruit, and every tier above 1 gives `unit_tier_stat_percent` (20) % attack and
+hit points and `unit_tier_ini` (1) initiative. Recruits for a stack of a higher tier also pay for its tiers. `card_prices` (80, 200, 450) and `item_prices` (250, 600, 1300) go by tier. The shop has
 `shop_size` (5) items of tiers up to the level of the town, new ones every `shop_days` (3) days.
 
 Unit levels and attack shapes are in the rules file too, all [PLACEHOLDER]:

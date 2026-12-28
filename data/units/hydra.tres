@@ -29,4 +29,5 @@ tier = 4
 power_factor = 1.681
 gold_cost = 1200
 weekly_growth = 1
+barracks_level = 3
 portrait = "res://art/portraits/hydra.png"

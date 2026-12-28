@@ -1,7 +1,7 @@
 class_name BaseStats
 extends RefCounted
 ## The one place that turns a unit type into the raised base stats of the player's units (ROADMAP 4d.7, 4g). Stateless:
-##   stack:             type + its equipment (make_unit only) + its traits + the banner + the army passives + the skill Tough Hides (HP)
+##   stack:             type + its tier (UnitTiers, make_unit only: the rest builds on it) + its equipment (make_unit only) + its traits + the banner + the army passives + the skill Tough Hides (HP)
 ##   ally (4d.3):       type + the banner + the army passives
 ##   champion:          type + the rank in its class (HeroRanks) + its equipment (GearState) + the banner + the army passives + the hero passives
 ##   commander:         type + the skills of its class (SkillState.raise_commander) + its equipment + the hero passives
@@ -53,11 +53,12 @@ static func max_hp(type: UnitTypeData, commander: CommanderState) -> int:
 ## a champion keeps its current HP.
 static func make_unit(source: StackState, commander: CommanderState, rules: RulesConfig) -> StackState:
 	var unit := source.copy_for_battle()
-	unit.type = raise(source.type, commander)
-	unit.unraised_type = source.type
+	var own := UnitTiers.raise(source.type, source.barracks_tier, rules)
+	unit.type = raise(own, commander)
+	unit.unraised_type = own
 	var worn := unit.get_active_gear(rules) if unit.type.kind == Ids.UNIT_KIND_CREATURE else commander.gear.get_worn(source.type.id)
 	if unit.type.kind == Ids.UNIT_KIND_CREATURE:
-		unit.type = GearState.raise(unit.type, source.type, source.type, worn)
+		unit.type = GearState.raise(unit.type, own, own, worn)
 	UnitTraits.apply(unit, rules)
 	GearState.add_perks(unit, worn)
 	unit.refill_abilities() # with the powers of its class

@@ -34,4 +34,5 @@ tier = 5
 power_factor = 1.591
 gold_cost = 2500
 weekly_growth = 1
+barracks_level = 3
 portrait = "res://art/portraits/dragon.png"

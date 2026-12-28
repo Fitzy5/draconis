@@ -47,9 +47,10 @@ var shape: StringName = &"" ## The attack shape a hero has learned (HeroClassDat
 @export var class_ranks: Array[int] = [] ## The rank in each class. In a file only for enemy commanders: Content raises them when it loads.
 
 @export_group("Recruiting")
-@export var tier: int = 1 ## 1 to MAX_TIER. Level-up offers and recruiting use it.
+@export var tier: int = 1 ## 1 to MAX_TIER: how strong this kind of creature is. Orders the recruits. What the barracks makes of a stack is StackState.barracks_tier.
 @export var power_factor: float = 1.0 ## What PowerRating.creature_power is multiplied by: what the unit proved to be worth in simulated battles (tools/measure_power.gd) beyond its stats.
-@export var gold_cost: int = 0 ## Gold per creature at the base.
+@export var gold_cost: int = 0 ## What one creature is worth in gold: beating it pays a share of it (battle_gold_fraction), recruiting it costs a share of it (recruit_price_share).
+@export var barracks_level: int = 1 ## Level of the barracks that sells it, for creatures with weekly_growth.
 @export var weekly_growth: int = 0 ## Creatures added to the base's availability every 7 days.
 
 
@@ -149,6 +150,8 @@ func validate() -> PackedStringArray:
 		problems.append("tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 	if power_factor <= 0.0:
 		problems.append("power_factor must be above 0 (got %s)" % power_factor)
+	if barracks_level < 1:
+		problems.append("barracks_level must be at least 1 (got %d)" % barracks_level)
 	if kind == Ids.UNIT_KIND_CREATURE and gold_cost < 1:
 		problems.append("gold_cost must be above 0 for a creature (got %d)" % gold_cost)
 	if kind == Ids.UNIT_KIND_CHAMPION and (gold_cost != 0 or weekly_growth != 0):

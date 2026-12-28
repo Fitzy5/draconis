@@ -28,4 +28,5 @@ tier = 3
 power_factor = 0.978
 gold_cost = 250
 weekly_growth = 3
+barracks_level = 2
 portrait = "res://art/portraits/cave_bear.png"

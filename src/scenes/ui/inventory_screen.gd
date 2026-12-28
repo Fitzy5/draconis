@@ -147,7 +147,7 @@ func _own_value(stat: StringName) -> float:
 	if Ids.GEAR_POINT_STATS.has(stat):
 		return 0
 	if _stack() != null:
-		return float(_stack().type.get(stat))
+		return float(UnitTiers.raise(_stack().type, _stack().barracks_tier, content.rules).get(stat))
 	if _hero() != null:
 		return float(game.commander.hero_ranks.raise(_hero().type).get(stat))
 	match stat:

@@ -23,6 +23,7 @@ var start_count: int = 0 ## Count at the start of this battle; healing never goe
 var xp: float = 0.0 ## Won battles of a creature stack, the average over its creatures: recruits bring it down (Army).
 var traits: Array[UnitTraitData] = [] ## The trait picked at each level-up, in order (UnitTraits). See get_active_traits().
 var trait_offer: Array[UnitTraitData] = [] ## What is on offer for the next pick. Between battles only.
+var barracks_tier: int = 1 ## What the barracks made of a creature stack (UnitTiers). Not its level, and not type.tier.
 var gear: Array[GearData] = [] ## What a creature stack wears, no item twice. See get_active_gear(). Change it through GameState.equip_item. Heroes: GearState.
 var anchor := Vector2i.ZERO ## The tile its footprint is laid out from (Grid.footprint_tiles). Battle only.
 var has_retaliated: bool = false ## Struck back since its own last turn (M9-T3).
@@ -86,6 +87,7 @@ func copy_for_battle() -> StackState:
 	copy.xp = xp
 	copy.traits = traits.duplicate()
 	copy.gear = gear.duplicate()
+	copy.barracks_tier = barracks_tier
 	copy.anchor = anchor
 	copy.perks = perks.duplicate()
 	copy.refill_abilities()
