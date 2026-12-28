@@ -4,7 +4,7 @@ extends Label3D
 ## badge, the number of HP on the unit panel). It is a label without a text, so that it is placed and drawn like the other labels
 ## over the units (BattleGridView.declutter_labels, WorldFilter); the bar itself is a picture under it.
 
-const SIZE := Vector2(176.0, 40.0) ## In label pixels.
+const SIZE := Vector2(88.0, 20.0) ## In label pixels.
 const CELLS := Vector2i(22, 5) ## The same in squares of the picture.
 const LOW := 0.35 ## Below this share it changes its color.
 

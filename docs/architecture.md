@@ -389,9 +389,9 @@ How the queue works, for the tasks that add looks:
 - Spells, hits and status effects (M27-T5) are built from `GlowShapes`: few large squares in palette colors, named by
   `color_name` in the looks and effect scenes. `GlowShapes.show_sharp()` draws a shape smeared by the filter and sharp on top
   of it; trails are left to the filter. A mesh without a material in a projectile's scene glows in the look's color.
-- `status` steps hold nothing up and take no time. What stays on a unit (M18-T7) is a `StatusMarker`
-  (`effects/status_*.tscn`, named by `lasting_effect` in the spell's look, or `defend.tres`), added and removed by
-  `BattleGridView.add_status` / `remove_status` as `BattlePlayback` shows the status events.
+- `status` steps hold nothing up and take no time. Nothing stays on a unit while a buff or debuff lasts (M31-T2): it is on the unit's
+  stat card only. `leaves_status` in a spell's look gives it the common sound of a buff or debuff.
+- The unit whose turn it is wears a `TurnMarker` (`BattleGridView.active_unit`), and its portrait in the `TimelineBar` a pulsing gold frame.
 - Orders, `BattleAI` and the HUD wait for `BattleView.is_busy()`. React to an event in `BattleView._on_event_played`, not on
   `BattleState.event_added`, which is ahead of the field.
 - Units are `ModelLibrary` models (M18-T1): `Visual` moves along the ground, `Visual/Body` carries lunges, shakes and

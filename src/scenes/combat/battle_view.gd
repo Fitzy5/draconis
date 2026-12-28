@@ -10,21 +10,23 @@ extends Node3D
 ## size, on the arena chosen in the Inspector, where the mouse plays both sides.
 ## Every event of the state goes through BattlePlayback (M18-T5), which plays them on the field one after another.
 ## Orders, the enemy's next order and the HUD wait for it (is_busy).
-## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the hovered or
+## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the
 ## active unit and the mana; in the middle the menu with Defend, Wait and End turn, and the card fan over it; bottom right the
 ## active unit's abilities. The camera fits the grid between them.
 ## A unit that has acted and has nothing left to use its actions on passes its turn by itself: it defends with an action
 ## that is left over. There is no auto combat here: it can only be chosen before the battle (camilo, 2026-12-28).
 ## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
-## Alt + right click on a unit opens its stat sheet.
+## Holding Alt with the mouse on a unit (or on its portrait in the bar) shows its card beside the pointer; Alt + right click opens its
+## stat sheet.
 
 signal battle_closed(battle: BattleState) ## Played to the end and the result read.
 
 ## The part of the window the HUD leaves to the grid: pixels kept free above, below and at each side of it.
-const FIELD_TOP := 104.0
+const FIELD_TOP := 130.0
 const FIELD_BOTTOM := 128.0
 const FIELD_SIDE := 196.0
-const LINGER_SECONDS := 1.0 ## How long the unit panel keeps a unit the mouse has left.
+const INSPECT_SHIFT := Vector2(22.0, -30.0) ## From the pointer to the card of the unit under it.
+const LINGER_SECONDS := 0.3 ## How long that card stays when the mouse leaves the unit, to be able to move onto it.
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
 const DEMO_PLAYER := [[&"swordsman", 24], [&"bowman", 18], [&"cave_bear", 4], [&"knight", 1]]
@@ -53,7 +55,8 @@ var _start_count: Dictionary[int, int] = {}
 var _result_shown := false
 var _pass_checked := -1 ## Length of the event log when the active unit was last found to have something to do.
 var _field_hover := BattleGridView.NO_UNIT ## Unit under the mouse on the field.
-var _linger := Timer.new()
+var _inspect_at := Vector2.ZERO ## Where the pointer was when the card beside it came up.
+var _linger := 0.0
 var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn order bar.
 
 @onready var grid_view: BattleGridView = $GridView
@@ -65,6 +68,7 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var battle_hand: BattleHand = $Hud/BattleHand
 @onready var deck_pile: DeckPile = $Hud/DeckPile
 @onready var unit_panel: UnitInfoPanel = $Hud/Corner/UnitPanel
+@onready var inspect_panel: UnitInfoPanel = $Hud/InspectPanel
 @onready var mana_panel: ManaPanel = $Hud/Corner/ManaPanel
 @onready var turn_label: Label = unit_panel.turn_label
 @onready var menu: PanelContainer = $Hud/Menu
@@ -99,14 +103,7 @@ func _ready() -> void:
 	end_turn_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.END_TURN))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
 		_field_hover = unit_id
-		if unit_id == BattleGridView.NO_UNIT and unit_panel.unit_id != state.active_unit_id:
-			_linger.start(LINGER_SECONDS)
-		else:
-			_linger.stop()
-			_show_unit())
-	_linger.one_shot = true
-	_linger.timeout.connect(_stop_lingering)
-	add_child(_linger)
+		_show_unit())
 	timeline_bar.unit_hovered.connect(func(unit_id: int) -> void:
 		_bar_hover = unit_id
 		_show_unit())
@@ -186,30 +183,61 @@ func _screen_rect(points: Array[Vector3]) -> Rect2:
 	return rect
 
 
-## The unit panel and the name over units: the hovered one, else the active one.
+## The unit panel and the turn marker show the active unit; the hovered one has its name and its turns in the bar lit.
 func _show_unit() -> void:
 	if state == null:
 		return
-	if not is_busy():
+	if not is_busy(): # else the state already has the next unit active: keep the one that acts on the field
 		grid_view.active_unit = state.active_unit_id
+		unit_panel.show_unit(state)
 	var hovered := _bar_hover if _bar_hover != BattleGridView.NO_UNIT else _field_hover
 	timeline_bar.highlight(hovered)
-	if is_busy() and hovered == BattleGridView.NO_UNIT:
-		return # the state already has the next unit active: keep the one that acts on the field
-	unit_panel.show_unit(state, hovered)
 	var named: Array[int] = []
-	for unit_id in [state.active_unit_id, unit_panel.unit_id]:
-		if unit_id != -1:
+	for unit_id in [unit_panel.unit_id, hovered]:
+		if unit_id != BattleGridView.NO_UNIT:
 			named.append(unit_id)
 	grid_view.named = named
 
 
-## The panel lets go of a unit the mouse has left, unless the mouse has gone to the panel to read about it.
-func _stop_lingering() -> void:
-	if unit_panel.visible and unit_panel.get_global_rect().has_point(unit_panel.get_global_mouse_position()):
-		_linger.start(LINGER_SECONDS)
+## While Alt is held: the card of the unit under the mouse, a little to the right of the pointer. It stays while the mouse is on
+## the card itself, to read what its skills and traits do.
+func _update_inspect(delta: float) -> void:
+	if not Input.is_key_pressed(KEY_ALT) or stat_sheet.visible or auto_panel.visible:
+		inspect_panel.hide()
+		return
+	var mouse := inspect_panel.get_global_mouse_position()
+	var pointed := _inspected_unit()
+	if inspect_panel.visible and inspect_panel.get_global_rect().has_point(mouse):
+		_linger = LINGER_SECONDS
+	elif pointed != BattleGridView.NO_UNIT:
+		_linger = LINGER_SECONDS
+		if not inspect_panel.visible or inspect_panel.unit_id != pointed:
+			_inspect_at = mouse
+			inspect_panel.show_unit(state, pointed)
+			shot_label.hide()
 	else:
-		_show_unit()
+		_linger -= delta
+		if _linger <= 0.0:
+			inspect_panel.hide()
+	_place_inspect_panel()
+
+
+## The living unit under the mouse, on the field or in the bar.
+func _inspected_unit() -> int:
+	var unit_id := _bar_hover
+	if unit_id == BattleGridView.NO_UNIT and get_viewport().gui_get_hovered_control() == null:
+		unit_id = _field_hover
+	var stack: StackState = state.stacks.get(unit_id)
+	return BattleGridView.NO_UNIT if stack == null or stack.is_dead() else unit_id
+
+
+## Whole on the screen: left of the pointer where the right has no room. The card gets its height a frame after its text.
+func _place_inspect_panel() -> void:
+	var room := get_viewport().get_visible_rect().size - inspect_panel.size
+	var at := _inspect_at + INSPECT_SHIFT
+	if at.x > room.x:
+		at.x = _inspect_at.x - INSPECT_SHIFT.x - inspect_panel.size.x
+	inspect_panel.position = at.clamp(Vector2.ZERO, room.max(Vector2.ZERO))
 
 
 ## The stats, buffs and debuffs of a unit, in a floating panel.
@@ -331,6 +359,7 @@ func _process(delta: float) -> void:
 	if state == null:
 		return
 	grid_view.declutter_labels(camera)
+	_update_inspect(delta)
 	var ready := battle_input.ready_unit() != null
 	var can_act := ready and state.get_actions_left() > 0
 	defend_button.disabled = not can_act
@@ -393,7 +422,7 @@ func _show_result() -> void:
 func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
 	shot_label.hide()
-	if unit == null or unit_id == BattleGridView.NO_UNIT:
+	if unit == null or unit_id == BattleGridView.NO_UNIT or inspect_panel.visible:
 		return
 	var weak_color := Color(1.0, 0.7, 0.35)
 	var distance := state.get_distance(unit, state.stacks[unit_id])
@@ -506,6 +535,8 @@ func _refresh_hud() -> void:
 	_refresh_hand()
 	abilities.refresh()
 	_show_unit()
+	if inspect_panel.visible:
+		inspect_panel.show_unit(state, inspect_panel.unit_id)
 	stat_sheet.refresh()
 
 

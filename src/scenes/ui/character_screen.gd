@@ -97,7 +97,11 @@ func _refresh_skills() -> void:
 		skill_list.add_child(ListRow.create("Skill_%s" % skill.id, TraitStar.STAR, skill.display_name, "",
 			UnitSheet.skill_text(skill, commander, content.rules), TraitStar.color_of(rarity_of(skill))))
 	var stack := commander.make_battle_stack(-1, content.rules)
-	var abilities := UnitSheet.skills(stack, content.rules, false) if stack != null else ({} as Dictionary[String, String])
+	var abilities: Dictionary[String, String] = {}
+	if stack != null:
+		abilities = UnitSheet.skills(stack, content.rules, false)
+		for card_trait in UnitSheet.card_traits(stack, content.rules):
+			abilities[card_trait.name] = card_trait.words
 	for ability_name in abilities:
 		ability_list.add_child(ListRow.create("Ability", null, ability_name, "", abilities[ability_name]))
 	for passive: PassiveData in commander.passives.found:

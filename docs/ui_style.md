@@ -51,7 +51,10 @@ Chosen by camilo on 2026-12-26: menus are tight and not everything is in words. 
   stat sheet too. Only a card shown without its name (`CardTile`) has it all in its tooltip, and a lifted card in hand shows its text.
 - A unit is shown as its stat card, `UnitCard`, drawn by camilo (2026-12-27): level at the top right, portrait with the count on its
   corner, attack with its damage type, hit points of one creature, Ability Power, "Resist" with the list under the mouse, then the
-  names of its skills and traits. Where there is room only for a portrait, the card is its tooltip (`UnitFace.chip()`, `CardPanel`).
+  names of the skills it can use, and under "Positive" and "Negative" its traits, buffs and debuffs (`UnitSheet.card_traits()`). Where there is room only for a portrait, the card is its tooltip (`UnitFace.chip()`, `CardPanel`).
+- In battle the card in the corner is always that of the unit whose turn it is. Holding Alt over any other unit, or its portrait in the
+  turn order, brings up its card a little to the right of the pointer. Buffs and debuffs are only on the cards, never over the units.
+- An area on the battlefield (reach, range) is a line around it (`HexMesh.outline()`), not painted tiles.
 - Every unit in battle has a `HealthBar` over it: the HP left of the whole stack.
 - Pointing at a target in battle shows at the cursor exactly what will happen: HP and creatures lost, and what comes back
   (`BattleState.preview_attack()`, the attack fought on copies). A new rule of an attack is in it by itself.
