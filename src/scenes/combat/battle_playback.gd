@@ -80,6 +80,7 @@ var _shared: Dictionary[StringName, Step] = {} ## Kind -> waiting step of the ca
 var _sharing := false
 var _cast: Step ## The card or ability whose effects are being added.
 var _blows: Dictionary[int, Dictionary] = {} ## Target id -> the attack event whose damage has not shown yet.
+var _shown_blow: Dictionary = {} ## The attack event of the last damage shown, for its next damage type.
 var _attacking := false ## Playing an attack and what comes of it: only damage and creatures lost get a number.
 var _turn_start_id := BattleGridView.NO_UNIT ## The unit whose turn just began, until the sound of an ended status.
 var _look_id: StringName = &"" ## The last card, ability or Defend: what the next status_added looks like.
@@ -102,6 +103,7 @@ func reset(new_state: BattleState) -> void:
 	_sharing = false
 	_cast = null
 	_blows.clear()
+	_shown_blow = {}
 	_attacking = false
 	_turn_start_id = BattleGridView.NO_UNIT
 	_look_id = &""
@@ -352,16 +354,18 @@ func _show_number(kind: StringName, event: Dictionary) -> void:
 			field.show_floating_text(event["new_unit_id"], "Split!", BattleGridView.BADGE_COLOR)
 
 
-## All the damage in one number, orange for a retaliation's. An immune unit shows 0.
+## One number for each damage type, the next one above the last; orange for a retaliation's. An immune unit shows 0.
 func _show_damage(event: Dictionary) -> void:
 	var unit_id: int = event["unit_id"]
-	var blow: Dictionary = _blows.get(unit_id, {})
-	_blows.erase(unit_id)
+	var part: int = event.get("part", 0)
+	if part == 0:
+		_shown_blow = _blows.get(unit_id, {})
+		_blows.erase(unit_id)
 	var absorbed: int = event.get("absorbed", 0)
 	var color := BattleGridView.DAMAGE_COLOR
-	if blow.get("type") == BattleState.EVENT_RETALIATED:
+	if _shown_blow.get("type") == BattleState.EVENT_RETALIATED:
 		color = BattleGridView.COUNTER_COLOR
-	field.show_floating_text(unit_id, str(event["amount"] + absorbed), color)
+	field.show_floating_text(unit_id, str(event["amount"] + absorbed), color, field.lift_above_last(unit_id) if part > 0 else 0.0)
 
 
 ## Starts the look of an event. Returns what the step waits for, or null when there is nothing to play.

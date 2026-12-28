@@ -330,7 +330,8 @@ class View:
 		var hit := Damage.expected_unresisted(user, enemy_adjacent,
 			_multiplier(user, foe, walked) * TraitRules.far_shot_multiplier(user, distance), battle.rules)
 		for other in cone:
-			value += hp_value(other, AttackShape.cone_amount(user, other, hit, battle.rules))
+			var amounts := AttackShape.cone_amounts(user, other, hit, battle.rules)
+			value += hp_value(other, amounts.reduce(func(sum: float, amount: float) -> float: return sum + amount, 0.0))
 		return value
 
 	func _work_out_attack(foe: StackState, enemy_adjacent: bool, walked: int, far: float) -> float:

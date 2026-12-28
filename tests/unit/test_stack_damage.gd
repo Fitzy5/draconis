@@ -123,6 +123,22 @@ func test_case_11_physical_type_and_element():
 	assert_eq(_amount(mages, target), 0, "immune to both: nothing, not even the smallest hit")
 
 
+func test_damage_types_land_one_after_the_other():
+	# 10 * 3 = 30 slash, half resisted: 15 off 50 HP, one dead. Then 7.5 fire, weak: 11.25 -> 11 off the 35 left, one more.
+	var dragons := _type(&"dragon")
+	dragons.element = Ids.DAMAGE_FIRE
+	var target := _enemy(5)
+	target.has_retaliated = true
+	target.type.resistances = {Ids.DAMAGE_SLASH: 50, Ids.DAMAGE_FIRE: -50}
+	var outcome := Damage.resolve_stack_attack(_stack(dragons, 10), target, 1, false, 1.0, 1.0, _rules)
+	assert_eq(outcome.attack.losses.map(func(loss: Damage.Loss) -> Array: return [loss.hp_lost, loss.hp_left, loss.killed]),
+		[[15, 35, 1], [11, 24, 1]])
+	assert_eq([outcome.attack.amount, outcome.killed], [26, 2])
+	# Dead from the first type: the second has nothing left to hit.
+	var lone := _enemy(1)
+	assert_eq(Damage.resolve_stack_attack(_stack(dragons, 10), lone, 1, false, 1.0, 1.0, _rules).attack.losses.size(), 1)
+
+
 func test_case_12_never_below_one():
 	# 1 * 1 * 0.4 = 0.4 -> round 0 -> at least 1
 	var lone := _stack(_type(&"peasant", 1.0), 1)

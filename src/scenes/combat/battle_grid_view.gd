@@ -88,6 +88,7 @@ const DOUBLE_STRIKE_GAP := 0.12 ## Seconds between two quick slashes.
 const FLOAT_START := 2.3 ## A floating number appears this far over the unit, clear of its HP line.
 const FLOAT_OUTLINE := 22
 const FLOAT_RISE := 1.0
+const FLOAT_STEP := 0.8 ## The number of the next damage type starts this far above the one before it.
 const FLOAT_HOLD := 0.4 ## Share of its time a floating number stays solid before it fades.
 const LUNGE := 0.5 * TILE ## How far a striker leans towards its target.
 const HEAL_SCALE := Vector3(1.12, 1.12, 1.12) ## Swells when healed.
@@ -124,6 +125,7 @@ class Shown:
 
 
 var _float_tweens: Dictionary[int, Tween] = {} ## Unit id -> its last floating number, for the one that follows it.
+var _float_lifts: Dictionary[int, float] = {} ## Unit id -> the lift that number started with.
 var timing: BattleTiming = load("res://data/visuals/battle_timing.tres")
 var state: BattleState
 var place: StringName = &"" ## Where the battle is (GameState.get_battle_place). Set before build().
@@ -1113,6 +1115,15 @@ func clear_highlights() -> void:
 		child.free()
 
 
+## The lift for a number just above where the unit's last one is by now.
+func lift_above_last(unit_id: int) -> float:
+	var last: Tween = _float_tweens.get(unit_id)
+	var risen := FLOAT_RISE
+	if last != null and last.is_valid():
+		risen *= minf(last.get_total_elapsed_time() / timing.float_text, 1.0)
+	return _float_lifts.get(unit_id, 0.0) + risen + FLOAT_STEP
+
+
 ## Shows a number rising and fading above a unit, then frees it. It stays hidden for `delay` seconds first.
 func show_floating_text(unit_id: int, text: String, color: Color, lift := 0.0, seconds := timing.float_text,
 		delay := 0.0) -> Label3D:
@@ -1129,6 +1140,7 @@ func show_floating_text(unit_id: int, text: String, color: Color, lift := 0.0, s
 	var tween := label.create_tween().set_parallel(true)
 	if delay <= 0.0:
 		_float_tweens[unit_id] = tween
+		_float_lifts[unit_id] = lift
 	tween.tween_property(label, "position", start + Vector3(0.0, FLOAT_RISE, 0.0), seconds).set_delay(delay)
 	for part: String in ["modulate:a", "outline_modulate:a"]:
 		tween.tween_property(label, part, 0.0, seconds * (1.0 - FLOAT_HOLD)).set_delay(delay + seconds * FLOAT_HOLD)

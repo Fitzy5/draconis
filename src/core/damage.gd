@@ -6,7 +6,8 @@ extends RefCounted
 ## The damage comes off the HP of the whole stack (StackState.take_damage), and never less than min_damage unless the target
 ## is immune. Attack is one creature's number (StackState.get_attack): levels, ranks and equipment raise it. Buffs and
 ## debuffs multiply the total instead (`pct_mods`, from StackState.get_damage_multiplier and TraitRules.hit_multiplier).
-## What gets through is type_multiplier: the physical type, plus the element's share against its own resistance.
+## An attack with more than one damage type is one hit after the other: the physical type, then the element's share of the
+## total against its own resistance. Each is rounded and taken off the HP before the next one lands (type_parts, land).
 ##
 ## A concentrated attack (AttackShape) does more damage and ignores part of the resistance; a retaliation never has a shape.
 ##
@@ -23,8 +24,18 @@ extends RefCounted
 class Result:
 	extends RefCounted
 	var hit: bool = false ## False only when the attack was refused (bad input).
-	var amount: int = 0 ## HP the target should lose (0 when refused, and for an immune target).
+	var amount: int = 0 ## HP the target should lose to all damage types (0 when refused, and for an immune target).
+	var losses: Array[Loss] = [] ## What the target lost to each damage type, in order. Ends with the one that felled it.
 	var unresisted: float = 0.0 ## The hit before the target's resistances: what a cone shares out.
+
+
+## What a stack lost to one damage type of a hit.
+class Loss:
+	extends RefCounted
+	var hp_lost: int = 0 ## HP really lost.
+	var absorbed: int = 0 ## Temporary HP lost.
+	var hp_left: int = 0 ## The stack's total HP after it.
+	var killed: int = 0 ## Creatures killed by it.
 
 
 ## What resolve_stack_attack did: the attack, the creatures it killed, and the retaliation if any.
@@ -39,8 +50,8 @@ class StackAttackOutcome:
 	var retaliation_killed: int = 0 ## Attacker creatures killed by the retaliation.
 
 
-## The damage of one attack before rounding, for previews and the AI, but never below min_damage unless the target is
-## immune. `pct_mods` is the product of active "+/- % damage" effects. `extra_resistance`: physical resistance added to the
+## The damage of one attack before rounding, all types together, for the AI, but no type is below min_damage unless the
+## target is immune to it. `pct_mods` is the product of active "+/- % damage" effects. `extra_resistance`: physical resistance added to the
 ## target's, for "what if". Returns 0.0 (and reports an error) on bad input.
 static func expected_stack_damage(attacker: StackState, target: StackState, shooter_is_adjacent: bool,
 		pct_mods: float, rules: RulesConfig, is_retaliation := false,
@@ -49,11 +60,8 @@ static func expected_stack_damage(attacker: StackState, target: StackState, shoo
 	if not problem.is_empty():
 		push_error("Damage.expected_stack_damage: " + problem)
 		return 0.0
-	var through := type_multiplier(attacker, target, rules, not is_retaliation, extra_resistance)
-	if through <= 0.0:
-		return 0.0
-	return maxf(float(rules.min_damage), through * expected_unresisted(attacker, shooter_is_adjacent, pct_mods, rules,
-		is_retaliation))
+	return _sum(split_by_type(attacker, target, expected_unresisted(attacker, shooter_is_adjacent, pct_mods, rules,
+		is_retaliation), rules, not is_retaliation, extra_resistance))
 
 
 ## The same before the resistances of whoever is hit.
@@ -65,11 +73,52 @@ static func expected_unresisted(attacker: StackState, shooter_is_adjacent: bool,
 		* (1.0 if is_retaliation else stack_ranged_multiplier(attacker, shooter_is_adjacent, rules))
 
 
-## What gets through of the damage types of an attack: the physical type, and the element's extra damage. 1.0 for a plain
-## physical hit without any resistance, 0.0 for a target immune to all of it. The attacker's perks count too. `is_shaped`:
-## false for a retaliation.
+## What gets through of all damage types of an attack together (type_parts).
 static func type_multiplier(attacker: StackState, target: StackState, rules: RulesConfig, is_shaped := true,
 		extra_resistance := 0) -> float:
+	return _sum(type_parts(attacker, target, rules, is_shaped, extra_resistance))
+
+
+## The damage each type of an attack does to `target`, before rounding, in the order they land: at least min_damage, or
+## 0.0 when the target is immune to that type. `unresisted`: the whole hit before resistances.
+static func split_by_type(attacker: StackState, target: StackState, unresisted: float, rules: RulesConfig,
+		is_shaped := true, extra_resistance := 0) -> Array[float]:
+	var amounts: Array[float] = []
+	for through in type_parts(attacker, target, rules, is_shaped, extra_resistance):
+		amounts.append(maxf(float(rules.min_damage), through * unresisted) if through > 0.0 else 0.0)
+	return amounts
+
+
+## Takes a hit off a stack, one damage type (split_by_type) after the other, until it is dead.
+static func land(target: StackState, amounts: Array[float]) -> Array[Loss]:
+	var losses: Array[Loss] = []
+	for amount in amounts:
+		if target.is_dead() and not losses.is_empty():
+			break
+		var loss := Loss.new()
+		var hp_before := target.get_total_hp()
+		var temp_before := target.temp_hp
+		loss.killed = target.take_damage(roundi(amount))
+		loss.hp_left = target.get_total_hp()
+		loss.hp_lost = hp_before - loss.hp_left
+		loss.absorbed = temp_before - target.temp_hp
+		losses.append(loss)
+	return losses
+
+
+## Creatures killed by all damage types of a hit.
+static func count_killed(losses: Array[Loss]) -> int:
+	var killed := 0
+	for loss in losses:
+		killed += loss.killed
+	return killed
+
+
+## What gets through of each damage type of an attack, in the order they land: the physical type, then the element's extra
+## damage. 1.0 for a plain physical hit without any resistance, 0.0 for a type the target is immune to. The attacker's
+## perks count too. `is_shaped`: false for a retaliation.
+static func type_parts(attacker: StackState, target: StackState, rules: RulesConfig, is_shaped := true,
+		extra_resistance := 0) -> Array[float]:
 	var ignored := 0.0
 	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
 		ignored = maxf(rules.concentrated_resist_ignored, attacker.get_perk(SkillData.PERK_RESIST_IGNORED) / 100.0)
@@ -78,11 +127,12 @@ static func type_multiplier(attacker: StackState, target: StackState, rules: Rul
 		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_EDGE) / 100.0
 	if target.statuses.is_hexed():
 		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_VS_HEXED) / 100.0
+	var parts: Array[float] = [multiplier]
 	var element := attacker.get_element(rules)
 	if element != &"":
-		multiplier += attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0) \
-			* part_through(target.get_resistance(element), ignored)
-	return multiplier
+		parts.append(attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0) \
+			* part_through(target.get_resistance(element), ignored))
+	return parts
 
 
 ## The part of a damage type that gets through a resistance: 0.8 for 20, 0.0 from IMMUNE on, 1.5 for -50. `ignored` is the
@@ -137,22 +187,33 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	outcome.attack = _hit(attacker, target, shooter_is_adjacent, attacker_pct, false, rules)
 	if outcome.was_shot:
 		attacker.shots_left -= 1
-	outcome.killed = target.take_damage(outcome.attack.amount)
+	outcome.killed = count_killed(outcome.attack.losses)
 
 	if not outcome.was_shot and can_retaliate(target, attacker):
 		outcome.retaliated = true
 		target.has_retaliated = true
 		outcome.retaliation = _hit(target, attacker, false, defender_pct, true, rules)
-		outcome.retaliation_killed = attacker.take_damage(outcome.retaliation.amount)
+		outcome.retaliation_killed = count_killed(outcome.retaliation.losses)
 	return outcome
 
 
+static func _sum(parts: Array[float]) -> float:
+	var total := 0.0
+	for part in parts:
+		total += part
+	return total
+
+
+## Works out one hit and takes it off the target.
 static func _hit(attacker: StackState, target: StackState, shooter_is_adjacent: bool, pct_mods: float,
 		is_retaliation: bool, rules: RulesConfig) -> Result:
 	var result := Result.new()
 	result.hit = true
 	result.unresisted = expected_unresisted(attacker, shooter_is_adjacent, pct_mods, rules, is_retaliation)
-	result.amount = roundi(expected_stack_damage(attacker, target, shooter_is_adjacent, pct_mods, rules, is_retaliation))
+	var amounts := split_by_type(attacker, target, result.unresisted, rules, not is_retaliation)
+	for amount in amounts:
+		result.amount += roundi(amount)
+	result.losses = land(target, amounts)
 	return result
 
 
