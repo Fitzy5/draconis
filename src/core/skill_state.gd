@@ -64,7 +64,7 @@ func raise_commander(type: UnitTypeData) -> UnitTypeData:
 	if not learned.any(func(skill: SkillData) -> bool: return skill.is_class_skill()):
 		return type
 	var raised := type.duplicate() as UnitTypeData
-	for stat: StringName in [Ids.STAT_INI, Ids.STAT_MOV, SkillData.OWN_RANGE, SkillData.OWN_SHOTS]:
+	for stat: StringName in [Ids.STAT_INI, Ids.STAT_MOV, SkillData.OWN_RANGE]:
 		raised.set(stat, int(type.get(stat)) + get_own_bonus(stat))
 	raised.add_physical_resistance(get_own_bonus(Ids.STAT_RESIST))
 	raised.raise_atk(get_own_bonus(HeroClassData.BONUS_ATK_PCT))

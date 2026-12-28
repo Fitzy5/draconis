@@ -18,7 +18,6 @@ ini = 20
 mov = 6
 stealth = 90
 attack_range = 1
-shots = 0
 size = 1
 damage_type = &"piercing"
 mag = 1

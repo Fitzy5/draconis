@@ -24,7 +24,7 @@ extends RefCounted
 ##   4. DEFEND with an action that is left over.
 ## A commander, on either side, is careful while its army lives: it only attacks when it gains more than it loses, and does not
 ## advance. Retaliation never stops any other unit, so battles always move on.
-## UnitTypeData.ai_profile is not read: having shots left or not decides how a stack plays (4b.4.2).
+## UnitTypeData.ai_profile is not read: the range of a stack decides how it plays.
 ##
 ## Cards (simulated commanders): call choose_card() and play the answer until it returns {}, then choose_actions().
 

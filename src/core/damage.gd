@@ -185,8 +185,6 @@ static func resolve_stack_attack(attacker: StackState, target: StackState, dista
 	outcome.valid = true
 	outcome.was_shot = attacker.can_shoot()
 	outcome.attack = _hit(attacker, target, shooter_is_adjacent, attacker_pct, false, rules)
-	if outcome.was_shot:
-		attacker.shots_left -= 1
 	outcome.killed = count_killed(outcome.attack.losses)
 
 	if not outcome.was_shot and can_retaliate(target, attacker):

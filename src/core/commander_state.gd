@@ -84,10 +84,12 @@ func get_max_hp(rules: RulesConfig) -> int:
 	return own + GearState.total(gear.get_worn(type.id), Ids.STAT_HP, own)
 
 
-## Cards in the hand of each of the commander's turns (4f): commander_start_hand_size at every level, plus passives
-## (Quick Mind) and class skills.
+## Cards in the hand of each of the commander's turns: commander_start_hand_size at level 1, one more for every
+## commander_levels_per_card levels after it (camilo, 2026-12-28), plus passives (Quick Mind) and class skills.
 func get_hand_size(rules: RulesConfig) -> int:
-	return rules.commander_start_hand_size + get_passive_bonus(Ids.PASSIVE_HAND_SIZE) + skills.get_own_bonus(SkillData.OWN_HAND)
+	@warning_ignore("integer_division")
+	var from_levels := (level - 1) / rules.commander_levels_per_card
+	return rules.commander_start_hand_size + from_levels + get_passive_bonus(Ids.PASSIVE_HAND_SIZE) + skills.get_own_bonus(SkillData.OWN_HAND)
 
 
 ## The mana for a whole battle, which the commander's cards and the heroes' abilities share: mana_per_battle +

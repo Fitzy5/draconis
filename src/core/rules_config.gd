@@ -115,7 +115,8 @@ extends Resource
 @export var commander_start_knowledge: int = 0 ## KN of a level-1 commander (4b.4.5).
 @export var commander_hp_per_level: int = 0 ## Max HP gained per level above 1.
 @export var commander_cards_per_turn: int = 0 ## Cards the commander may play in one of its turns (4b.4.4).
-@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn, at every level (4f).
+@export var commander_start_hand_size: int = 0 ## Cards the commander draws each turn at level 1.
+@export var commander_levels_per_card: int = 0 ## Levels the commander needs for 1 more card a turn.
 @export var mana_per_battle: int = 0 ## Mana for a whole battle = this + floor(KN / mana_per_knowledge). No turn brings more.
 @export var mana_per_knowledge: int = 0 ## Points of KN for 1 more mana in a battle.
 @export var element_share: float = 0.0 ## Extra damage of an attack that carries an element, as a share of the hit (0.25 = +25%).
@@ -260,7 +261,7 @@ func validate() -> PackedStringArray:
 	for field in ["min_damage", "save_slot_count", "army_max_stacks", "deploy_slots_overworld", "deploy_slots_dungeon", "deploy_columns",
 			"hero_places_start", "hero_places_dungeon_max",
 			"max_dungeon_unit_size", "mana_per_knowledge", "mana_per_battle", "ability_sp_cap",
-			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "split_min_count", "cone_max_length",
+			"ranged_actions_per_turn", "commander_cards_per_turn", "commander_start_hand_size", "commander_levels_per_card", "split_min_count", "cone_max_length",
 			"unit_max_level", "shop_size", "shop_days", "trait_offer_size", "ai_battle_turns"]:
 		if int(get(field)) < 1:
 			problems.append("%s must be at least 1 (got %s)" % [field, get(field)])

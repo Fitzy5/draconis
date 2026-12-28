@@ -339,8 +339,6 @@ static func rows(battle: BattleState, stack: StackState) -> Array[Row]:
 	var reach := stack.get_reach()
 	if reach != StackState.ANY_RANGE and TraitRules.far_shot_multiplier(stack, reach) < 1.0:
 		result.append(_row("Far range", "%d, %d%% damage" % [reach, roundi(100.0 * TraitRules.far_shot_multiplier(stack, reach))]))
-	if type.is_ranged():
-		result.append(_row("Shots", "%d of %d" % [stack.shots_left, type.shots]))
 	if type.kind == Ids.UNIT_KIND_CHAMPION:
 		result.append(_row("Magic", str(type.mag)))
 	if type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:

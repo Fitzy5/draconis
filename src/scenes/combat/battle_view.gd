@@ -11,22 +11,22 @@ extends Node3D
 ## Every event of the state goes through BattlePlayback (M18-T5), which plays them on the field one after another.
 ## Orders, the enemy's next order and the HUD wait for it (is_busy).
 ## The HUD (M20-T4) keeps the field clear: the turn order bar (M11-T3) across the top; bottom left the
-## active unit and the mana; the card fan in the middle; bottom right the active unit's abilities over the
-## Auto (M11-T5), Wait and Defend buttons. The camera fits the grid between them.
+## active unit and the mana; in the middle the menu with Defend, Wait and End turn, and the card fan over it; bottom right the
+## active unit's abilities. The camera fits the grid between them.
+## A unit that has acted and has nothing left to use its actions on passes its turn by itself: it defends with an action
+## that is left over. There is no auto combat here: it can only be chosen before the battle (camilo, 2026-12-28).
 ## The 1x / 2x button (M18-T8, top right) shows everything faster, and a click on the field skips what is being played.
 ## Holding Alt with the mouse on a unit (or on its portrait in the bar) shows its card beside the pointer; Alt + right click opens its
 ## stat sheet.
 
-signal auto_finished(battle: BattleState) ## Settled by auto combat and the result read.
 signal battle_closed(battle: BattleState) ## Played to the end and the result read.
 
 ## The part of the window the HUD leaves to the grid: pixels kept free above, below and at each side of it.
-const FIELD_TOP := 150.0
-const FIELD_BOTTOM := 90.0
+const FIELD_TOP := 130.0
+const FIELD_BOTTOM := 128.0
 const FIELD_SIDE := 196.0
 const INSPECT_SHIFT := Vector2(22.0, -30.0) ## From the pointer to the card of the unit under it.
 const LINGER_SECONDS := 0.3 ## How long that card stays when the mouse leaves the unit, to be able to move onto it.
-const DEFEND_TIP := "Defend: end the turn with more physical resistance. Needs an action (F)"
 const DEMO_SEED := 1
 ## [PLACEHOLDER] preview armies: [unit id, count].
 const DEMO_PLAYER := [[&"swordsman", 24], [&"bowman", 18], [&"cave_bear", 4], [&"knight", 1]]
@@ -53,7 +53,7 @@ var _ai_wait := 0.0
 var _start_hp: Dictionary[int, int] = {} ## Unit id -> total HP when first shown, for the losses.
 var _start_count: Dictionary[int, int] = {}
 var _result_shown := false
-var _played_out := false ## The result on screen is of a battle played to the end, not an auto one.
+var _pass_checked := -1 ## Length of the event log when the active unit was last found to have something to do.
 var _field_hover := BattleGridView.NO_UNIT ## Unit under the mouse on the field.
 var _inspect_at := Vector2.ZERO ## Where the pointer was when the card beside it came up.
 var _linger := 0.0
@@ -71,11 +71,12 @@ var _bar_hover := BattleGridView.NO_UNIT ## Unit under the mouse in the turn ord
 @onready var inspect_panel: UnitInfoPanel = $Hud/InspectPanel
 @onready var mana_panel: ManaPanel = $Hud/Corner/ManaPanel
 @onready var turn_label: Label = unit_panel.turn_label
-@onready var wait_button: Button = $Hud/Orders/Wait
-@onready var defend_button: Button = $Hud/Orders/Defend
+@onready var menu: PanelContainer = $Hud/Menu
+@onready var defend_button: Button = $Hud/Menu/Row/Defend
+@onready var wait_button: Button = $Hud/Menu/Row/Wait
+@onready var end_turn_button: Button = $Hud/Menu/Row/EndTurn
 @onready var abilities: BattleAbilities = $Hud/Actions/Abilities
 @onready var shot_label: Label = $Hud/Shot
-@onready var auto_button: Button = $Hud/Orders/Auto
 @onready var speed_button: Button = $Hud/Speed
 @onready var auto_panel: AutoPanel = $Hud/Panels/AutoPanel
 @onready var stat_sheet: StatSheet = $Hud/Panels/StatSheet
@@ -95,19 +96,18 @@ func _ready() -> void:
 	abilities.setup(self)
 	battle_input.attack_aimed.connect(_show_attack)
 	battle_input.message.connect(func(text: String) -> void: hint_label.text = text)
-	auto_button.pressed.connect(open_auto)
 	set_fast(BattleSpeed.load_fast())
 	speed_button.pressed.connect(_on_speed_pressed)
 	wait_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.WAIT))
 	defend_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.DEFEND))
+	end_turn_button.pressed.connect(battle_input.end_turn_with.bind(CombatAction.END_TURN))
 	battle_input.unit_pointed.connect(func(unit_id: int) -> void:
 		_field_hover = unit_id
 		_show_unit())
 	timeline_bar.unit_hovered.connect(func(unit_id: int) -> void:
 		_bar_hover = unit_id
 		_show_unit())
-	auto_panel.confirmed.connect(resolve_auto)
-	auto_panel.continued.connect(_on_result_read)
+	auto_panel.continued.connect(func() -> void: battle_closed.emit(state))
 	if state == null:
 		state = make_demo_state(demo_arena, DEMO_SEED, Content.load_default(), true)
 		if state != null:
@@ -126,7 +126,7 @@ func show_state(new_state: BattleState) -> void:
 	_hud_events = -1
 	_ai_orders.clear()
 	_result_shown = false
-	_played_out = false
+	_pass_checked = -1
 	_start_hp.clear()
 	_start_count.clear()
 	stat_sheet.close()
@@ -243,29 +243,6 @@ func _place_inspect_panel() -> void:
 ## The stats, buffs and debuffs of a unit, in a floating panel.
 func open_stat_sheet(unit_id: int) -> void:
 	stat_sheet.show_unit(state, unit_id)
-
-
-## Shows the odds for the battle as it stands.
-func open_auto() -> void:
-	if state == null or state.is_battle_over:
-		return
-	cancel_aim()
-	auto_panel.ask(AutoCombat.preview(state))
-
-
-## Resolve in the auto panel: settles the rest of the battle. The field goes straight to the end.
-func resolve_auto() -> void:
-	playback.flush()
-	playback.quiet = true
-	var result := AutoCombat.resolve(state)
-	playback.quiet = false
-	if result == null:
-		auto_panel.close()
-		return
-	_result_shown = true
-	stat_sheet.close()
-	battle_input.refresh() # no orders are left to show on the field
-	auto_panel.show_result(state, result)
 
 
 ## Shows the battle at the normal or the fast speed: animations, effects, numbers and the pauses of the enemy. The
@@ -385,11 +362,9 @@ func _process(delta: float) -> void:
 	_update_inspect(delta)
 	var ready := battle_input.ready_unit() != null
 	var can_act := ready and state.get_actions_left() > 0
-	wait_button.disabled = not can_act
-	defend_button.disabled = not ready
-	var ends := ready and not can_act
-	defend_button.text = Glyph.TURN if ends else Glyph.RESIST
-	defend_button.tooltip_text = "End the turn (F)" if ends else DEFEND_TIP
+	defend_button.disabled = not can_act
+	wait_button.disabled = not can_act or not state.active_uses.is_empty() # nothing left to put off
+	end_turn_button.disabled = not ready
 	if is_busy() or auto_panel.visible:
 		return
 	if state.is_battle_over:
@@ -399,6 +374,17 @@ func _process(delta: float) -> void:
 		if _ai_wait >= (grid_view.timing.enemy_delay if animate else 0.0):
 			_ai_wait = 0.0
 			_give_ai_order()
+	else:
+		_pass_if_done()
+
+
+## Ends the turn of a unit that has acted and can do nothing more. One that has not acted yet may still want to wait.
+func _pass_if_done() -> void:
+	if state.active_uses.is_empty() or _pass_checked == state.event_log.size():
+		return
+	_pass_checked = state.event_log.size()
+	if not state.has_something_to_do():
+		battle_input.end_turn_with(CombatAction.DEFEND)
 
 
 ## The next order of the computer's turn: the walk first, the rest once it has arrived. BattleAI is asked again while
@@ -419,7 +405,6 @@ func _show_result() -> void:
 	if _result_shown:
 		return
 	_result_shown = true
-	_played_out = true
 	stat_sheet.close()
 	var result := get_losses()
 	var note := ""
@@ -431,16 +416,9 @@ func _show_result() -> void:
 	auto_panel.open_panel()
 
 
-func _on_result_read() -> void:
-	if _played_out:
-		battle_closed.emit(state)
-	else:
-		auto_finished.emit(state)
-
-
 ## The label at the cursor over an enemy the active unit might attack: that it is out of range, or exactly what the attack will do:
 ## the damage and creatures it takes from the target, from others it also hits, and what the unit itself loses to the
-## strike back. For a shot also how many are left, and why it does not do its full damage.
+## strike back. For a shot also why it does not do its full damage.
 func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
 	shot_label.hide()
@@ -463,8 +441,6 @@ func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 		lines.append(Glyph.RETALIATE + _damage_text(unit, preview.damage[unit.unit_id], preview.killed.get(unit.unit_id, 0)))
 	var share := Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules)
 	var far := TraitRules.far_shot_multiplier(unit, distance)
-	if unit.can_shoot():
-		lines.append("%s%d" % [Glyph.SHOTS, unit.shots_left])
 	var reasons: PackedStringArray = ["enemy adjacent"] if share < 1.0 else []
 	if far < 1.0:
 		reasons.append("far away")
@@ -531,9 +507,7 @@ static func make_demo_state(arena: StringName, demo_seed: int, content: Content,
 
 
 func _show_turn() -> void:
-	auto_button.visible = not state.is_battle_over
-	wait_button.visible = auto_button.visible
-	defend_button.visible = auto_button.visible
+	menu.visible = not state.is_battle_over
 	shot_label.hide()
 	hint_label.text = ""
 	_show_unit()
