@@ -1,8 +1,7 @@
 class_name SpellLook
 extends Resource
-## How one card or unit ability looks (ROADMAP 4c.9): what travels from the caster, what plays on the targets and
-## what stays on them while its buff or debuff lasts. One file per card or ability in `data/visuals/spells/<id>.tres`,
-## plus `defend.tres` for the Defend order (its sound is in BattleGridView.play_defend).
+## How one card or unit ability looks (ROADMAP 4c.9): what travels from the caster and what plays on the targets. One file per card
+## or ability in `data/visuals/spells/<id>.tres`. Nothing stays on a unit while a buff or debuff lasts: that is on its stat card.
 ## Card ids and ability ids share the folder, so they must differ.
 
 const DELIVERY_TARGET := &"target" # plays on each target, all at once
@@ -19,7 +18,7 @@ const DELIVERIES: Array[StringName] = [
 const SOUND_BUFF := &"buff_generic"
 const SOUND_DEBUFF := &"debuff_generic"
 
-@export var id: StringName ## Card id, ability id, or &"defend".
+@export var id: StringName ## Card id or ability id.
 @export var delivery: StringName = DELIVERY_TARGET
 @export var projectile: StringName = &"" ## ProjectileLook id, for deliveries projectile and chain.
 @export_file var effect: String = "" ## Scene played once: on each target, over the area or on the caster.
@@ -30,10 +29,8 @@ const SOUND_DEBUFF := &"debuff_generic"
 @export var launch_sound: StringName = &"" ## As the spell leaves the caster.
 @export var land_sound: StringName = &"" ## As it reaches its first target, or the buff or debuff settles.
 
-@export_group("While it lasts")
-## Scene that stays on the unit until the status is removed (for Stall: until the unit's next turn). Empty = none.
-@export_file var lasting_effect: String = ""
-@export var is_debuff: bool = false ## Debuffs sink and are dark or cold; buffs rise and are warm or bright.
+@export var leaves_status: bool = false ## It gives a buff or debuff that lasts, and sounds like one.
+@export var is_debuff: bool = false
 
 
 var color: Color:
@@ -53,7 +50,7 @@ func get_land_sound(shot: ProjectileLook) -> StringName:
 		return land_sound
 	if shot != null:
 		return shot.land_sound
-	if lasting_effect == "":
+	if not leaves_status:
 		return &""
 	return SOUND_DEBUFF if is_debuff else SOUND_BUFF
 

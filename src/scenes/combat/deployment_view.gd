@@ -413,7 +413,7 @@ func _redraw() -> void:
 		for x in content.rules.deploy_columns:
 			if not preview.grid.is_blocked(Vector2i(x, y)):
 				zone.append(Vector2i(x, y))
-	grid_view.show_highlights(null, zone, [] as Array[StackState])
+	grid_view.show_zone(zone)
 	army_panel.refresh()
 
 

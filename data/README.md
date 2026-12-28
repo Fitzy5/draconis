@@ -505,8 +505,8 @@ documented in the class files in `src/scenes/common/visuals/`.
   `red_banners`, `windmill`, `graves`, `old_camp`, `old_walls`, `fishing_spot`, `woodcutters`, `wayside_well`, `supply_carts`. `ground_color` is the name of a palette color; keep it pale, since the road and the places are the brightest
   things on the map (M27-T9). Nature Kit props are colored by the names of their materials (`PrimitiveModels.NATURE_COLORS`), and
   simple shapes in the scenes use a `PaletteMaterial`. Cart, cage, net, raft and other props no pack has are built in `src/scenes/overworld/places/`.
-- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `lasting_effect` (a `StatusMarker`
-  scene, `effects/status_*.tscn`) stays on the unit until the rules remove the status; how a view knows which card a status came from is in `docs/architecture.md` 7.4.
+- `spells`: card ids and ability ids share the folder, so a new ability must not reuse a card's id. `leaves_status` is for
+  those that give a buff or debuff: without a sound of their own they get the common one.
 
 ## Audio: `data/audio/`
 

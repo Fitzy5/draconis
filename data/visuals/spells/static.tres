@@ -9,5 +9,5 @@ delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_debuff.tscn"
 color_name = &"magic_lightning"
 land_sound = &"static"
-lasting_effect = "res://src/scenes/combat/effects/status_sparks.tscn"
+leaves_status = true
 is_debuff = true

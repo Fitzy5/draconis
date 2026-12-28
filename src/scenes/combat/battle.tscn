@@ -123,9 +123,9 @@ layout_mode = 2
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 16.0
-offset_top = 80.0
+offset_top = 126.0
 offset_right = -16.0
-offset_bottom = 100.0
+offset_bottom = 146.0
 grow_horizontal = 2
 mouse_filter = 2
 theme = ExtResource("9_theme")
@@ -137,6 +137,9 @@ visible = false
 mouse_filter = 2
 theme = ExtResource("9_theme")
 theme_type_variation = &"HintLabel"
+
+[node name="InspectPanel" parent="Hud" instance=ExtResource("10_unit")]
+visible = false
 
 [node name="Speed" type="Button" parent="Hud"]
 anchors_preset = 1

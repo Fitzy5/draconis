@@ -405,7 +405,6 @@ class UnitModel:
 
 	var pose: Node3D ## Moved by the code animations; the node itself is the screen's to place and scale.
 	var current: StringName = UnitLook.CLIP_IDLE
-	var idle_rate := 1.0 ## The pace of the idle clip: a hastened or slowed unit (M18-T7).
 	var _players: Array[AnimationPlayer] = []
 	var _names: Array[Dictionary] = [] # per player: CLIP_ id -> animation name
 	var _tween: Tween
@@ -435,8 +434,6 @@ class UnitModel:
 
 	## `speed` hurries the clip, except one that is also the idle (a rider sitting, a dragon flying).
 	func play(clip: StringName, speed := 1.0) -> void:
-		if clip == UnitLook.CLIP_IDLE:
-			speed *= idle_rate
 		current = clip
 		_speed = speed
 		if not is_inside_tree():

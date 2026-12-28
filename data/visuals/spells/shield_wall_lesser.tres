@@ -9,4 +9,4 @@ delivery = &"target"
 effect = "res://src/scenes/combat/effects/spell_buff.tscn"
 color_name = &"magic_buff"
 land_sound = &"shield_wall"
-lasting_effect = "res://src/scenes/combat/effects/status_shields.tscn"
+leaves_status = true
