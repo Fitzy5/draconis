@@ -8,6 +8,7 @@
 script = ExtResource("2_tactics")
 title = "Tactics"
 panel_id = &"tactics"
+on_left = true
 
 [node name="Columns" type="HBoxContainer" parent="VBox/Body" index="0"]
 layout_mode = 2

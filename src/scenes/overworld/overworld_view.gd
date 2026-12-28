@@ -102,6 +102,7 @@ var _heard: Array = [] ## Region and base screen the music was last set for.
 @onready var camera_rig: OverworldCamera = $OverworldCamera
 @onready var mouse_input: OverworldInput = $OverworldInput
 @onready var hud: OverworldHud = $OverworldHud
+@onready var day_cycle: DayCycle = $DayCycle
 
 
 func _ready() -> void:
@@ -663,6 +664,27 @@ func point_at_group(object_id: int) -> void:
 		label.position = _stand_at(march.home) + Vector3(0.0, 0.8, 0.0)
 
 
+## Where a map object is seen right now (a group may still be walking there), in world units.
+func get_object_spot(object_id: int) -> Vector2:
+	var node: Node3D = _object_nodes.get(object_id)
+	return Vector2(node.position.x, node.position.z) if node != null else state.get_object_pos(object_id)
+
+
+## True while enemy groups are seen walking.
+func is_showing_walk() -> bool:
+	return not _group_walks.is_empty()
+
+
+func get_party_spot() -> Vector2:
+	return Vector2(_party_marker.position.x, _party_marker.position.z)
+
+
+## The color of the flag over an enemy group.
+func get_threat_color(object_id: int) -> Color:
+	var flag := _object_nodes[object_id].get_node_or_null(^"Flag") if _object_nodes.has(object_id) else null
+	return flag.get_meta("color", Palette.shared().enemy) if flag != null else Palette.shared().enemy
+
+
 ## A thin circle that follows the ground, over the filter.
 func _range_ring(centre: Vector2, radius: float, color: Color) -> MeshInstance3D:
 	var mesh := ImmediateMesh.new()
@@ -732,6 +754,7 @@ func end_day() -> ActionResult:
 		day_started.emit(state.day)
 		if _is_running_game() and GameManager.game.is_out_of_time(rules):
 			return result # the game over screen is taking over
+		day_cycle.play()
 		if result.events[-1]["type"] == OverworldState.EVENT_ENEMY_ZONE_ENTERED:
 			play_events(result.events)
 		else: # a walk that is still being shown goes on

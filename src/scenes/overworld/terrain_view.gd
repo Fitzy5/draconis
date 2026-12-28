@@ -24,7 +24,7 @@ const HILL_TOP := 2.9
 const HILL_FOOT := 5.4
 
 ## Palette colors by region: the open ground, what grows on it, the rock of the mountains and their tops. A map without
-## regions uses &"". The other grounds are mixed from these in _ground_colors(), and road and shore are the same everywhere.
+## regions uses &"". The other grounds are mixed from these in ground_colors(), and road and shore are the same everywhere.
 const GROUNDS: Dictionary[StringName, Array] = {
 	&"": [&"ground_fields", &"leaf_fields", &"stone_dark", &"stone"],
 	Ids.REGION_GREEN_FIELDS: [&"ground_fields", &"leaf_fields", &"dirt", &"shore"],
@@ -54,7 +54,7 @@ static func build(map_state: OverworldState) -> TerrainView:
 	view._rough.seed = SEED + 1
 	view._rough.frequency = 0.55
 	for region in GROUNDS:
-		view._colors[region] = _ground_colors(GROUNDS[region])
+		view._colors[region] = ground_colors(GROUNDS[region])
 	view._link_road()
 	for object_id: int in map_state.objects:
 		if map_state.objects[object_id]["type"] == Ids.OBJECT_RED_CASTLE:
@@ -199,7 +199,7 @@ func _road_distance(point: Vector2) -> float:
 	return nearest
 
 
-static func _ground_colors(names: Array) -> Dictionary:
+static func ground_colors(names: Array) -> Dictionary:
 	var ground := Palette.color(names[0])
 	var leaf := Palette.color(names[1])
 	var rock := Palette.color(names[2])

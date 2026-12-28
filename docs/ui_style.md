@@ -95,6 +95,7 @@ as the only accent. It is also the theme of the project (`gui/theme/custom`), so
 | `WarningLabel` (Label) | A warning in a HUD piece: red (few days left for the main objective) |
 | `HintLabel` (Label) | A hint written straight on the 3D view: outlined so it reads on any ground |
 | `PanelRow` (PanelContainer) | A row inside a panel, without the gold border |
+| `BigButton` (Button) | The one thing done most on a screen (End Day on the map): 32 px text and icon |
 | `ChosenButton` (Button) | The button of the thing being aimed or chosen: thick gold frame |
 | `HandCard` (Button) | A card in the battle hand |
 | `CardFace` (PanelContainer), `CardCost` (Label) | A card in a list: `CardTile.create` (`card_tile.gd`), a picture with its cost, number and effect in icons. In a choice: `CardFace.create` (`card_face.gd`), with the texts. Pictures come from `CardArt` (`card_art.gd`) |

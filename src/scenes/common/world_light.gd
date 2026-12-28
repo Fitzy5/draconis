@@ -30,6 +30,10 @@ const FOG_SHEETS: Array[float] = [0.15, 0.6, 1.1, 1.7, 2.4] ## Heights. Trees an
 @export var shadows_follow_zoom := false
 
 var _zoom_rig: OverworldCamera ## With shadows_follow_zoom.
+var _land_material: StandardMaterial3D
+var _fog_materials: Array[ShaderMaterial] = []
+var _own_environment: Environment ## Of show_moment().
+var _moment_fog := Palette.shared().fog
 
 @onready var world_environment: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -104,6 +108,28 @@ func open_sky(colors: Dictionary) -> void:
 	sun.show()
 
 
+## The light at a moment of the day on the map (DayCycle): `from` points at the sun or the moon. The sky keeps its colors,
+## because the map's camera never sees it.
+func show_moment(from: Vector3, color: Color, energy: float, ambient: Color, ambient_energy: float, fog: Color) -> void:
+	if _own_environment == null: # battles keep the day's
+		_own_environment = world_environment.environment.duplicate() as Environment
+		# The sky is made again at every change of the fog's color. As small as this it costs nothing, and only water mirrors it.
+		_own_environment.sky = _own_environment.sky.duplicate() as Sky
+		_own_environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
+		world_environment.environment = _own_environment
+		sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY # or the sky is made again whenever the sun has turned
+	sun.basis = Basis.looking_at(-from)
+	sun.light_color = color
+	sun.light_energy = energy
+	_own_environment.ambient_light_color = ambient
+	_own_environment.ambient_light_energy = ambient_energy
+	_own_environment.fog_light_color = fog
+	_moment_fog = fog
+	_land_material.albedo_color = fog
+	for material in _fog_materials:
+		material.set_shader_parameter(&"fog_color", fog)
+
+
 func is_dungeon() -> bool:
 	if look != Look.AUTO:
 		return look == Look.DUNGEON
@@ -133,10 +159,11 @@ func _add_fog(area: Rect2) -> void:
 		var material := ShaderMaterial.new()
 		material.shader = FOG_SHADER
 		material.render_priority = i + 1 # from the lowest up, and over the water
-		material.set_shader_parameter(&"fog_color", Palette.shared().fog)
+		material.set_shader_parameter(&"fog_color", _moment_fog)
 		material.set_shader_parameter(&"land", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
 		material.set_shader_parameter(&"fog_from", fog_from)
 		material.set_shader_parameter(&"fog_to", fog_to)
+		_fog_materials.append(material)
 		var sheet := _add_plane("Fog%d" % i, material)
 		sheet.position = Vector3(area.get_center().x, FOG_SHEETS[i], area.get_center().y)
 
@@ -174,6 +201,7 @@ static func make_torch(light_range: float) -> Node3D:
 func _add_land(color: Color) -> void:
 	var material := _material(color)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED # the fog's own color, whatever the light
+	_land_material = material
 	_add_plane("Land", material).position.y = -LAND_DEPTH
 
 
