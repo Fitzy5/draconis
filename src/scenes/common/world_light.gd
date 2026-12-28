@@ -113,6 +113,9 @@ func open_sky(colors: Dictionary) -> void:
 func show_moment(from: Vector3, color: Color, energy: float, ambient: Color, ambient_energy: float, fog: Color) -> void:
 	if _own_environment == null: # battles keep the day's
 		_own_environment = world_environment.environment.duplicate() as Environment
+		# The sky is made again at every change of the fog's color. As small as this it costs nothing, and only water mirrors it.
+		_own_environment.sky = _own_environment.sky.duplicate() as Sky
+		_own_environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 		world_environment.environment = _own_environment
 		sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY # or the sky is made again whenever the sun has turned
 	sun.basis = Basis.looking_at(-from)

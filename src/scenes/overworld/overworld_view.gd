@@ -670,6 +670,11 @@ func get_object_spot(object_id: int) -> Vector2:
 	return Vector2(node.position.x, node.position.z) if node != null else state.get_object_pos(object_id)
 
 
+## True while enemy groups are seen walking.
+func is_showing_walk() -> bool:
+	return not _group_walks.is_empty()
+
+
 func get_party_spot() -> Vector2:
 	return Vector2(_party_marker.position.x, _party_marker.position.z)
 

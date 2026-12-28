@@ -8,14 +8,25 @@ const TILE := 3 ## Pixels of one tile. The ground is painted once, in whole pixe
 const BRIGHTER := 1.25 ## The palette's grounds are made for the light of the 3D view.
 const EDGE := Color(0.03, 0.03, 0.05) ## Around every mark, so that it reads on any ground.
 
-var view: OverworldView
+var view: OverworldView:
+	set(value):
+		view = value
+		view.state_changed.connect(func() -> void: _is_old = true)
 var _ground: ImageTexture
 var _state: OverworldState ## The one _ground was painted for.
+var _is_old := true ## Something on it has changed since it was drawn.
+var _drawn_for := [] ## Camera, party and window it was drawn for.
 
 
 func _process(_delta: float) -> void:
-	if view != null and view.state != null and is_visible_in_tree():
+	if view == null or view.state == null or not is_visible_in_tree():
+		return
+	var now := [view.camera_rig.camera.global_transform, view.get_party_spot(), get_viewport_rect().size]
+	var walking := view.is_showing_walk()
+	if _is_old or walking or now != _drawn_for: # drawing it all is slow for something that mostly rests
 		queue_redraw()
+	_is_old = walking # once more after the last step
+	_drawn_for = now
 
 
 ## The middle of the land shown, in world units. At the ends of the map the land stays and the frame moves.
