@@ -11,11 +11,12 @@ extends RefCounted
 ##    "location": "overworld" or "dungeon",
 ##    "army": {"stacks": [{"type": unit type id, "count": int >= 1, "xp": won battles >= 0, "traits": [ids of the traits picked,
 ##                         in order], "offer": [trait ids to pick from now],
-##                         "gear": [ids of the equipment it wears, in the order put on]}, ...],
+##                         "gear": [ids of the equipment it wears, in the order put on],
+##                         "id": only for a stack that was split off: its type id, "#" and a number from 2}, ...],
 ##             "gear_bag": {gear id: int >= 1, how many of it nobody wears},
 ##             "champions": [{"type": unit type id, "hp": int >= 1}, ...]},
 ##    "tactics": {"chosen": id of a formation, one of the player's own, or "" (by hand),
-##                "own": {own formation id: {arena: {unit type id or "commander": [x, y] its anchor}}}},
+##                "own": {own formation id: {arena: {unit id (of a split stack its "id") or "commander": [x, y] its anchor}}}},
 ##    "commander": {"type": unit type id, "level": int >= 1, "xp", "sp", "kn", "hp": int >= 0,
 ##                  "pending_offers": [[card ids], ...] level-up offers not picked yet, oldest first
 ##                                                     (ability ids of data/skills among them),
@@ -130,6 +131,8 @@ static func to_dict(state: GameState) -> Dictionary:
 		stacks.append({"type": String(stack.type.id), "count": stack.count, "xp": stack.xp,
 			"traits": _trait_ids(stack.traits), "offer": _trait_ids(stack.trait_offer),
 			"gear": stack.gear.map(func(item: GearData) -> String: return String(item.id))})
+		if stack.army_id != &"":
+			stacks[-1]["id"] = String(stack.army_id)
 	var gear_bag: Dictionary = {}
 	for item: GearData in state.army.gear_bag:
 		gear_bag[String(item.id)] = state.army.gear_bag[item]
@@ -425,11 +428,17 @@ class _Reader:
 			for entry: Dictionary in _unit_entries(data, "stacks", Ids.UNIT_KIND_CREATURE):
 				if not (entry["raw"] as Dictionary).has("count"):
 					errors.append("%s needs a 'count'" % entry["where"])
-				elif not army.add_creatures(entry["type"], _int(entry["raw"], "count", 1, 1, entry["where"]), _content.rules):
+				elif army.stacks.size() >= _content.rules.army_max_stacks:
 					errors.append("army.stacks has more than %d stacks" % _content.rules.army_max_stacks)
 					break
 				else:
-					_read_training(entry, army.find_stack((entry["type"] as UnitTypeData).id))
+					var definition: UnitTypeData = entry["type"]
+					var stack := StackState.from_type(-1, definition, Ids.SIDE_HERO,
+						_int(entry["raw"], "count", 1, 1, entry["where"]))
+					if entry["id"] != definition.id:
+						stack.army_id = entry["id"]
+					army.stacks.append(stack)
+					_read_training(entry, stack)
 		else:
 			army.stacks = state.army.stacks
 		if data.has("champions"):
@@ -471,7 +480,7 @@ class _Reader:
 		for key: Variant in data:
 			var unit_id := StringName(str(key))
 			var anchor: Variant = _tile(data, key, Vector2i.ZERO, where)
-			if unit_id != ArmyTactics.COMMANDER and not _content.units.has_id(unit_id):
+			if unit_id != ArmyTactics.COMMANDER and not _content.units.has_id(Army.type_of_id(unit_id)):
 				errors.append("%s: unknown unit '%s'" % [where, key])
 			elif anchor != null:
 				layout[unit_id] = anchor
@@ -739,11 +748,15 @@ class _Reader:
 			var definition := _content.units.get_by_id(type_id) as UnitTypeData
 			if definition == null or definition.kind != kind:
 				errors.append("%s: '%s' is not a %s" % [where, type_id, kind])
-			elif seen.has(type_id):
-				errors.append("%s: '%s' is listed twice" % [where, type_id])
+				continue
+			var unit_id := _id(entries[i], "id", type_id, where) if kind == Ids.UNIT_KIND_CREATURE else type_id
+			if not Army.is_stack_id(unit_id, type_id):
+				errors.append("%s: '%s' is not an id for a stack of '%s'" % [where, unit_id, type_id])
+			elif seen.has(unit_id):
+				errors.append("%s: '%s' is listed twice" % [where, unit_id])
 			else:
-				seen[type_id] = true
-				result.append({"type": definition, "raw": entries[i], "where": where})
+				seen[unit_id] = true
+				result.append({"type": definition, "id": unit_id, "raw": entries[i], "where": where})
 		return result
 
 	## "slots", the cards heroes held before they had abilities of their own, is not read: those cards are the commander's again.

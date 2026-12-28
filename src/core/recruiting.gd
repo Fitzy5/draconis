@@ -64,7 +64,7 @@ func buy(type_id: StringName, amount: int, army: Army, overworld: OverworldState
 	available[type_id] = in_stock - amount
 	return ActionResult.success([{"type": EVENT_CREATURES_RECRUITED, "unit_type": type_id, "amount": amount,
 		"cost": cost, "gold_left": overworld.get_resource(Ids.RESOURCE_GOLD),
-		"available_left": available[type_id], "stack_count": army.find_stack(type_id).count}])
+		"available_left": available[type_id], "stack_count": army.find_of_type(type_id).count}])
 
 
 ## Called when the day changes (End Day) with the new day number. Grows availability on day 8, 15, ...;

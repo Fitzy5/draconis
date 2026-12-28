@@ -471,7 +471,7 @@ func test_every_field_of_the_game_state_is_saved_or_known_not_to_be() -> void:
 		"ArmyTactics": ["chosen", "own"],
 		"Settlement": ["levels", "stock", "stock_day"],
 		"Army": ["stacks", "champions", "gear_bag"],
-		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear"], # creature stacks are full between battles: top_hp only for champions
+		"StackState": ["type", "count", "top_hp", "xp", "traits", "trait_offer", "gear", "army_id"], # creature stacks are full between battles: top_hp only for champions
 		"CommanderState": ["type", "level", "xp", "spell_power", "knowledge", "current_hp", "pending_offers", "gear",
 			"passives", "skills", "hero_ranks"],
 		"HeroRanks": ["xp"],
@@ -936,3 +936,15 @@ func test_corrupt_army_or_commander_is_an_error() -> void:
 	var loaded := SaveSystem.from_dict(too_healthy, _content).state
 	assert_eq(loaded.commander.current_hp, 250, "capped at the maximum")
 	assert_eq(loaded.army.champions[0].top_hp, 110)
+
+
+func test_split_stacks_and_their_place_in_a_formation_are_saved() -> void:
+	var game := _new_game()
+	assert_true(game.split_stack(&"swordsman", _content.rules))
+	game.tactics.start_own(&"own_1", game.army, game.commander, _content)
+	assert_has(game.tactics.own[&"own_1"][Ids.ARENA_OVERWORLD], &"swordsman#2")
+	var result := SaveSystem.from_dict(JSON.parse_string(JSON.stringify(SaveSystem.to_dict(game))), _content)
+	assert_true(result.ok, result.error)
+	assert_eq(result.state.army.stacks.map(func(stack: StackState) -> Array: return [stack.get_deploy_id(), stack.count]),
+		game.army.stacks.map(func(stack: StackState) -> Array: return [stack.get_deploy_id(), stack.count]))
+	assert_eq(result.state.tactics.own, game.tactics.own)

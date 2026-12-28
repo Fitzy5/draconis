@@ -143,7 +143,7 @@ class Setup:
 class Result:
 	extends RefCounted
 	var outcome: StringName = &"" ## Ids.SIDE_HERO = victory.
-	var counts_left: Dictionary[StringName, int] = {} ## Army stack type id -> creatures left. Allies are not in it.
+	var counts_left: Dictionary[StringName, int] = {} ## Army stack id (StackState.get_deploy_id) -> creatures left. Allies are not in it.
 	var champion_hp: Dictionary[StringName, int] = {} ## Deployed champion type id -> HP at the end (0 = fell).
 	var champions_down: Array[StringName] = [] ## Champion type ids that fell (back with 1 HP afterwards).
 	var commander_hp: int = 0 ## HP at the end (GameState sets at least 1 after a victory).
@@ -595,7 +595,7 @@ func get_result() -> Result:
 			if stack.is_dead():
 				result.champions_down.append(stack.type.id)
 		elif stack.faction == &"": # allies go home, whatever is left of them
-			result.counts_left[stack.type.id] = stack.count
+			result.counts_left[stack.get_deploy_id()] = stack.count
 	return result
 
 

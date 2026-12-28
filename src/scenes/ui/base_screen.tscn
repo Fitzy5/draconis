@@ -10,6 +10,7 @@ script = ExtResource("2_recruit")
 title = "Base"
 panel_id = &"base"
 on_left = true
+beside_others = false
 
 [node name="Summary" type="RichTextLabel" parent="VBox/Body" index="0"]
 unique_name_in_owner = true

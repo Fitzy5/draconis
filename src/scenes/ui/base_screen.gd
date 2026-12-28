@@ -135,7 +135,7 @@ func get_max_amount(type_id: StringName) -> int:
 	var definition := content.units.get_by_id(type_id) as UnitTypeData
 	if not Recruiting.is_for_sale(definition) or game.get_base_at_party() == -1 or not game.is_unlocked(definition, content.rules):
 		return 0
-	if game.army.find_stack(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
+	if game.army.find_of_type(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
 		return 0
 	var in_stock: int = game.recruiting.available.get(type_id, 0)
 	if definition.gold_cost <= 0:
@@ -342,7 +342,7 @@ func _refresh_row(type_id: StringName) -> void:
 	elif most == 0 and game.get_base_at_party() != -1:
 		if in_stock == 0:
 			status += "  sold out"
-		elif game.army.find_stack(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
+		elif game.army.find_of_type(type_id) == null and game.army.stacks.size() >= content.rules.army_max_stacks:
 			status += "  army full"
 		else:
 			status += "  too dear"

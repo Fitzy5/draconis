@@ -16,6 +16,7 @@ var unit_id: int = -1 ## Unique within a battle, given by BattleState. -1 outsid
 var type: UnitTypeData ## Read-only definition. In battle a player's unit has its raised stats here (BaseStats).
 var unraised_type: UnitTypeData ## The definition before banner and passives raised it, null when nothing could.
 var side: StringName = Ids.SIDE_HERO ## Ids.SIDE_HERO is the player's side.
+var army_id: StringName = &"" ## Set only on a stack split off another of its type (Army.split_stack), e.g. swordsman#2. See get_deploy_id().
 var faction: StringName = &"" ## The friendly faction that sent this stack (FactionAllies). Empty = no ally.
 var count: int = 0 ## Living creatures, top one included.
 var top_hp: int = 0 ## HP of the top creature, 1..type.hp while count > 0.
@@ -81,6 +82,7 @@ func copy_for_battle() -> StackState:
 	copy.type = type
 	copy.unraised_type = unraised_type
 	copy.side = side
+	copy.army_id = army_id
 	copy.faction = faction
 	copy.count = count
 	copy.top_hp = top_hp
@@ -136,10 +138,12 @@ func split_off(share: float) -> StackState:
 	return half
 
 
-## What tells the player's units apart when a battle is laid out: the type id, or for an ally its faction, so that an
-## ally and an army stack of the same type are two units.
+## What tells the player's units apart, in the army and when a battle is laid out: the type id, the army_id of a stack
+## that was split off, or for an ally its faction, so that an ally and an army stack of the same type are two units.
 func get_deploy_id() -> StringName:
-	return type.id if faction == &"" else faction
+	if faction != &"":
+		return faction
+	return type.id if army_id == &"" else army_id
 
 
 ## (count - 1) * hp + top_hp; 0 when dead.

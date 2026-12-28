@@ -148,7 +148,7 @@ func _make_card(card_id: StringName) -> Button:
 		CardFace.Picture.ABOVE, game.commander.get_spell_power())
 	face.name = "Face"
 	if skill != null: # a skill is a trait of the commander
-		face.add_star(InventoryScreen.rarity_of(skill))
+		face.add_star(CharacterScreen.rarity_of(skill))
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(face)
@@ -161,7 +161,7 @@ func _make_card(card_id: StringName) -> Button:
 		text = skill.description if skill.teaches == null else UnitSheet.skill_text(skill, game.commander, content.rules)
 	if skill != null and card != null:
 		text += " +%d cards: %s" % [skill.card_copies, card.description]
-	var arenas := CardsScreen.describe_arenas(card.allowed_arenas) if card != null else ""
+	var arenas := CharacterScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
 	face.name_label.words = UnitSheet.break_lines(text)

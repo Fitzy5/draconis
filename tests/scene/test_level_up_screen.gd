@@ -99,13 +99,13 @@ func test_a_click_on_a_card_adds_it_to_the_collection_and_closes_the_screen() ->
 	assert_true(game.commander.pending_offers.is_empty())
 	assert_false(LevelUpMenu.is_open())
 	assert_false(get_tree().paused)
-	var cards_screen := (load("res://src/scenes/ui/cards_screen.tscn") as PackedScene).instantiate() as CardsScreen
-	add_child_autofree(cards_screen)
-	cards_screen.open(game, _content)
-	var rows := CardsScreen.describe_pool(game.collection, _content).filter(
+	var character_screen := (load("res://src/scenes/ui/character_screen.tscn") as PackedScene).instantiate() as CharacterScreen
+	add_child_autofree(character_screen)
+	character_screen.open(game, _content)
+	var rows := CharacterScreen.describe_pool(game.collection, _content).filter(
 		func(entry: Dictionary) -> bool: return entry["card_id"] == offer[1])
 	assert_eq(rows[0]["count"], copies + 1)
-	assert_not_null(cards_screen.tiles.get_node_or_null("Card_%s" % offer[1]))
+	assert_not_null(character_screen.tiles.get_node_or_null("Card_%s" % offer[1]))
 
 
 func _copies(card_id: StringName) -> int:

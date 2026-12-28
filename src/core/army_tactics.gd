@@ -9,7 +9,7 @@ const OWN_IDS: Array[StringName] = [&"own_1", &"own_2", &"own_3"] ## The formati
 const COMMANDER := &"commander" ## The commander's key in a layout, whatever its unit type.
 
 var chosen: StringName = BY_HAND ## Id of a FormationData, one of OWN_IDS that is in `own`, or BY_HAND.
-## The player's own formations: id (OWN_IDS) -> arena (Ids.ARENAS) -> {unit type id or COMMANDER: anchor (Vector2i)}.
+## The player's own formations: id (OWN_IDS) -> arena (Ids.ARENAS) -> {unit id (StackState.get_deploy_id) or COMMANDER: anchor (Vector2i)}.
 var own: Dictionary[StringName, Dictionary] = {}
 
 
@@ -85,7 +85,7 @@ static func _read_layout(deployment: Deployment) -> Dictionary:
 	var layout := {COMMANDER: deployment.commander_anchor}
 	for unit in deployment.get_units():
 		if unit.faction == &"" and deployment.is_deployed(unit):
-			layout[unit.type.id] = deployment.get_anchor(unit)
+			layout[unit.get_deploy_id()] = deployment.get_anchor(unit)
 	return layout
 
 
@@ -106,8 +106,8 @@ func _restore(deployment: Deployment, layout: Dictionary) -> void:
 	if layout.has(COMMANDER):
 		deployment.move_commander(layout[COMMANDER])
 	for unit in deployment.get_units():
-		if unit.faction == &"" and layout.has(unit.type.id):
-			deployment.place(unit, layout[unit.type.id])
+		if unit.faction == &"" and layout.has(unit.get_deploy_id()):
+			deployment.place(unit, layout[unit.get_deploy_id()])
 	for ally in deployment.allies:
 		_place_near(deployment, ally, 0 if ally.type.is_ranged() else deployment.rules.deploy_columns - 1, 0.5)
 
