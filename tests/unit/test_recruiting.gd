@@ -88,15 +88,15 @@ func test_setup_again_starts_over():
 
 func test_price_is_gold_cost_times_amount():
 	var swordsman := _units.get_by_id(&"swordsman") as UnitTypeData
-	assert_eq(Recruiting.price(swordsman, 1), 40)
-	assert_eq(Recruiting.price(swordsman, 12), 480)
-	assert_eq(Recruiting.price(swordsman, 0), 0)
+	assert_eq(Recruiting.price(swordsman, 1, _rules), 40)
+	assert_eq(Recruiting.price(swordsman, 12, _rules), 480)
+	assert_eq(Recruiting.price(swordsman, 0, _rules), 0)
 
 
 func test_price_rejects_a_missing_type_and_a_negative_amount():
-	assert_eq(Recruiting.price(null, 1), 0)
+	assert_eq(Recruiting.price(null, 1, _rules), 0)
 	assert_push_error("Recruiting.price")
-	assert_eq(Recruiting.price(_units.get_by_id(&"swordsman") as UnitTypeData, -1), 0)
+	assert_eq(Recruiting.price(_units.get_by_id(&"swordsman") as UnitTypeData, -1, _rules), 0)
 	assert_push_error("Recruiting.price")
 
 
@@ -279,5 +279,5 @@ func test_real_data_buying_five_bowmen():
 	world.add_resource(Ids.RESOURCE_GOLD, 260)
 	assert_true(base.buy(&"bowman", 5, army, world, content.units, content.rules).ok)
 	assert_eq(army.find_stack(&"bowman").count, 11, "6 at the start + 5")
-	assert_eq(world.get_resource(Ids.RESOURCE_GOLD), 10, "260 - 5 * 50")
+	assert_eq(world.get_resource(Ids.RESOURCE_GOLD), 185, "260 - 5 * 15 (30% of 50)")
 	assert_eq(army.stacks.size(), 2)
