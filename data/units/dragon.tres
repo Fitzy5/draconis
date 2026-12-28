@@ -16,7 +16,6 @@ ini = 12
 mov = 8
 stealth = 5
 attack_range = 1
-shots = 0
 size = 3
 damage_type = &"slash"
 element = &"fire"

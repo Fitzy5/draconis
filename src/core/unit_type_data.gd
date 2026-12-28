@@ -22,7 +22,6 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var mov: int = 0 ## Tiles per turn.
 @export var stealth: int = 0 ## 0 to 100: how well it hides outside battle (Army.get_stealth, 4j.1).
 @export var attack_range: int = 1 ## Range: how many tiles away it can attack. 1 = melee, above 1 = ranged.
-@export var shots: int = 0 ## Ranged attacks per battle (0 for melee units).
 @export var size: int = 1 ## Footprint: 1 (one tile), 2 (three tiles) or 3 (seven tiles). See Grid.footprint_tiles.
 @export var damage_type: StringName = Ids.DAMAGE_SLASH ## The physical type of its attack, one of Ids.PHYSICAL_TYPES.
 @export var element: StringName = &"" ## Extra damage of its attack by nature (RulesConfig.element_share): one of Ids.ELEMENTS, or empty.
@@ -39,7 +38,7 @@ const MAX_COMMANDER_PASSIVES := 3 ## Passives an enemy commander has at most, `s
 @export var resistances: Dictionary[StringName, int] = {}
 @export var abilities: Array[AbilityData] = [] ## Lesser spells (4b.4.7).
 var shape: StringName = &"" ## The attack shape a hero has learned (HeroClassData.raise). Never in a file.
-@export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI goes by the shots left.
+@export var ai_profile: StringName = &"" ## One of Ids.AI_PROFILES or empty. A label only: BattleAI does not read it.
 
 @export_group("Hero classes")
 ## Champions: their one class, whose ranks they climb with XP (HeroRanks). Commander: its one class, whose skill tree
@@ -138,10 +137,6 @@ func validate() -> PackedStringArray:
 		problems.append("ini must be at least 1 (got %d)" % ini)
 	if attack_range < 1:
 		problems.append("attack_range must be at least 1 (got %d)" % attack_range)
-	elif is_ranged() and shots < 1:
-		problems.append("shots must be at least 1 for a ranged unit (attack_range %d, got %d)" % [attack_range, shots])
-	elif not is_ranged() and shots != 0:
-		problems.append("shots must be 0 for a melee unit (got %d)" % shots)
 	if size < 1 or size > 3:
 		problems.append("size must be 1, 2 or 3 (got %d)" % size)
 	if not Ids.PHYSICAL_TYPES.has(damage_type):

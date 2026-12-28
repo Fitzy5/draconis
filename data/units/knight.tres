@@ -18,7 +18,6 @@ ini = 7
 mov = 4
 stealth = 15
 attack_range = 1
-shots = 0
 size = 1
 damage_type = &"slash"
 mag = 1

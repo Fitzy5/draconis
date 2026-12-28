@@ -6,11 +6,10 @@
 script = ExtResource("1_skill")
 id = &"ranger_long_sight"
 display_name = "Long Sight"
-description = "Jan shoots 3 tiles further, has 6 more shots and +10% attack."
+description = "Jan shoots 3 tiles further and has +10% attack."
 hero_class = &"ranger"
 class_row = 1
 own_bonuses = Dictionary[StringName, int]({
 &"attack_range": 3,
-&"shots": 6,
 &"atk_pct": 10
 })

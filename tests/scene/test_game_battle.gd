@@ -1,6 +1,6 @@
 extends GutTest
 ## Scene tests for M11-T4: the card hand (a new one every commander turn, one card played, area cards showing their square), the
-## HUD, ability buttons, ranged visuals (projectile, full/half damage at the cursor, shots left),
+## HUD, ability buttons, ranged visuals (projectile, full/half damage at the cursor),
 ## the enemy AI on battle.tscn, the arena restrictions and the overworld threat flags.
 
 const COMMANDER := BattleState.COMMANDER_UNIT_ID
@@ -117,7 +117,7 @@ func test_the_hand_shows_every_card_with_cost_and_text_and_is_dealt_again_each_t
 
 func test_one_card_a_turn_from_a_hand_of_five() -> void:
 	_open(Ids.ARENA_OVERWORLD, [&"mend", &"mend", &"mend", &"mend", &"mend", &"mend", &"quick_draw", &"quick_draw"] as Array[StringName],
-		false, _content.rules.commander_start_hand_size)
+		false)
 	await _pass_to_commander()
 	var hand := _view.battle_hand
 	var panel := _view.mana_panel

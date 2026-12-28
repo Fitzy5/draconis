@@ -203,7 +203,6 @@ func _fight(new_battle: BattleState) -> void:
 	battle_started.emit(battle)
 	var view := SceneRouter.go_to_battle(battle)
 	view.battle_closed.connect(_settle, CONNECT_ONE_SHOT)
-	view.auto_finished.connect(_settle, CONNECT_ONE_SHOT)
 
 
 func _settle(ended: BattleState) -> void:

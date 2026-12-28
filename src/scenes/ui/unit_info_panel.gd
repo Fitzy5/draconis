@@ -52,8 +52,6 @@ func _get_level(state: BattleState, stack: StackState) -> String:
 func _show_pace(stack: StackState) -> void:
 	var pace := "%s%d  %s%d  %s%s" % [Glyph.INI, stack.get_stat(Ids.STAT_INI), Glyph.SPEED, stack.get_stat(Ids.STAT_MOV),
 		Glyph.RANGE, UnitSheet.range_text(stack)]
-	if stack.type.is_ranged():
-		pace += "  %s%d" % [Glyph.SHOTS, stack.shots_left]
 	pace_line.show_text(pace)
 
 

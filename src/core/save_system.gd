@@ -80,7 +80,7 @@ extends RefCounted
 ## calls push_error (a bad save is an expected case the UI reports).
 ##
 ## Not saved: a pending battle (save_to_slot refuses while one is pending; M7-T2 disables saving in combat),
-## battle-only unit state (modifiers, statuses, shots, ability uses, place on the grid), and read-only data (Content, layouts, maps).
+## battle-only unit state (modifiers, statuses, ability uses, place on the grid), and read-only data (Content, layouts, maps).
 
 const SAVE_VERSION := 3
 ## Why a file with a version below SAVE_VERSION does not load, for the UI.

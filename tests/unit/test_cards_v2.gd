@@ -255,25 +255,23 @@ func test_the_other_units_turns_give_no_card():
 	assert_eq(battle.get_cards_left(), 1)
 
 
-func test_waiting_puts_the_turn_off_with_its_hand_and_its_card():
+func test_waiting_keeps_the_hand_but_after_a_card_it_ends_the_turn():
 	var battle := _real_battle(_bolts(8, {"cost": 1}))
 	_run_to(battle, COMMANDER)
 	var hand := battle.deck.hand.duplicate()
-	var draws := _of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size()
 	assert_true(battle.apply_action(CombatAction.wait(COMMANDER)).ok)
 	assert_true(battle.is_commander_waiting())
 	_run_to(battle, COMMANDER)
 	assert_eq([battle.deck.hand, battle.get_cards_left(), battle.is_commander_waiting()], [hand, 1, false], "the same hand")
-	_play(battle, hand[0], 3)
-	assert_true(battle.apply_action(CombatAction.wait(COMMANDER)).ok)
-	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand, battle.deck.mana], [[hand[1]] as Array[int], 5])
-	_refused(battle, ActionResult.ERR_CARD_LIMIT, hand[1], 3)
-	assert_eq(_of_type(battle.event_log, BattleState.EVENT_HAND_DRAWN).size(), draws, "waiting brings no cards")
-	_next(battle)
-	_run_to(battle, COMMANDER)
-	assert_eq([battle.get_cards_left(), battle.deck.hand.size()], [1, 2])
-	assert_false(battle.deck.hand.has(hand[0]) or battle.deck.hand.has(hand[1]), "a new turn, a new hand")
+	# Jan got turns without a new hand or a card to play when he waited after a card.
+	for turn in 3:
+		hand = battle.deck.hand.duplicate()
+		_play(battle, hand[0], 3)
+		assert_true(battle.apply_action(CombatAction.wait(COMMANDER)).ok)
+		assert_false(battle.is_commander_waiting())
+		_run_to(battle, COMMANDER)
+		assert_eq([battle.get_cards_left(), battle.deck.hand.size()], [1, 2])
+		assert_false(battle.deck.hand.has(hand[0]) or battle.deck.hand.has(hand[1]), "a new turn, a new hand")
 
 
 func test_a_faster_commander_casts_more_often():
@@ -288,11 +286,13 @@ func test_a_faster_commander_casts_more_often():
 	assert_between(plays.call(20), 20, 21)
 
 
-func test_the_hand_is_5_cards_at_every_level():
+func test_the_hand_grows_with_the_level():
 	var commander := CommanderState.create(_content.units.get_by_id(&"commander") as UnitTypeData, _content.rules)
-	for level in range(1, 9):
+	var sizes: Array[int] = []
+	for level in range(1, 8):
 		commander.level = level
-		assert_eq(commander.get_hand_size(_content.rules), 5, "level %d" % level)
+		sizes.append(commander.get_hand_size(_content.rules))
+	assert_eq(sizes, [2, 2, 3, 3, 4, 4, 5] as Array[int])
 
 
 func test_a_small_deck_deals_what_it_has():
@@ -306,7 +306,7 @@ func test_a_small_deck_deals_what_it_has():
 
 func test_the_turn_numbers_come_from_the_rules():
 	var rules := _content.rules
-	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size], [1, 5])
+	assert_eq([rules.commander_cards_per_turn, rules.commander_start_hand_size], [1, 2])
 	var bad: RulesConfig = rules.duplicate()
 	bad.commander_cards_per_turn = 0
 	bad.commander_start_hand_size = 0
@@ -600,9 +600,6 @@ func test_a_draw_card_makes_the_next_hand_bigger_once():
 	var events := _play(battle, battle.deck.hand[0])
 	assert_eq(events.slice(1), [{"type": &"next_hand_raised", "count": 2, "next_hand": 4}] as Array[Dictionary])
 	assert_eq([battle.deck.hand.size(), battle.get_next_hand_size()], [1, 4], "this hand stays as it is")
-	battle.apply_action(CombatAction.wait(COMMANDER))
-	_run_to(battle, COMMANDER)
-	assert_eq([battle.deck.hand.size(), battle.get_next_hand_size()], [1, 4], "a put-off turn does not use it up")
 	for expected in [4, 2]:
 		_next(battle)
 		_run_to(battle, COMMANDER)
@@ -823,9 +820,9 @@ func _play_out(seed_value: int, check: bool) -> String:
 		_card(Ids.EFFECT_DAMAGE_PCT, Ids.TARGET_ALL_ALLIES, {"cost": 2, "amount": 20, "duration_turns": 2}),
 		_bolt({"id": &"chain", "cost": 3, "chain_count": 2, "chain_percent": 50})]
 	var battle := _started(_config(cards, [_at(_made(&"a", 12, HERO, {"ini": 13}), Vector2i(2, 0)),
-		_at(_made(&"b", 12, HERO, {"ini": 5, "attack_range": 6, "shots": 9}), Vector2i(2, 2)),
+		_at(_made(&"b", 12, HERO, {"ini": 5, "attack_range": 6}), Vector2i(2, 2)),
 		_at(_made(&"c", 6, HERO, {"size": 2, "hp": 30}), Vector2i(1, 9))],
-		[_made(&"x", 14, ENEMY), _made(&"y", 14, ENEMY, {"attack_range": 6, "shots": 9}),
+		[_made(&"x", 14, ENEMY), _made(&"y", 14, ENEMY, {"attack_range": 6}),
 			_made(&"z", 5, ENEMY, {"size": 3, "hp": 40})], seed_value))
 	for step in 1500:
 		if battle.is_battle_over:
