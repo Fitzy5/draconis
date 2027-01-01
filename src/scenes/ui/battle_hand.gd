@@ -6,9 +6,9 @@ extends Control
 ## It deals itself in on every commander turn, which has a new hand. Cards are greyed out when they cannot be
 ## played now (the tooltip says why) and the hand is hidden while it is empty (between the commander's turns),
 ## without a deck or once the commander has fallen.
-## A card for a whole side (or a draw) plays on click; hovering it previews the new turn order. A card aimed at
-## one unit or an area is picked with a click; then pointing at a unit (on the field or in the bar) or a tile
-## previews, and clicking plays. Right-click or clicking the card again puts it back.
+## A card is always picked with a click first; then pointing at a unit (on the field or in the bar) or a tile previews, and
+## clicking there plays it: on any unit of the side for a card for a whole side, on the commander for a draw
+## (BattleCards.click_targets). Hovering a card for a whole side previews the new turn order already. Right-click or clicking the card again puts it back.
 ## Drawing cannot be missed (camilo, 2026-12-27): every commander turn the cards fly one by one out of the pile (DeckPile), turn over
 ## big above the hand under "Jan draws 5 cards", then drop into it, and a gold frame blinks around each until the mouse has
 ## been on the hand. A click skips the rest once all are out. What is left at the end of the turn flies back.
@@ -207,7 +207,7 @@ func leave_card() -> void:
 		view.hide_damage_preview()
 
 
-## A click on a card: plays it, or picks it up to aim it.
+## A click on a card picks it up to aim it. It is played by the click on the field that follows.
 func press_card(instance_id: int) -> void:
 	if view.is_busy() or not unplayable_reason(instance_id).is_empty():
 		return
@@ -215,17 +215,10 @@ func press_card(instance_id: int) -> void:
 		cancel()
 		return
 	var card := view.state.deck.get_card(instance_id)
-	if not card.needs_target_choice() and not card.needs_tile_choice():
-		_play(instance_id, BattleCards.NO_TARGET)
-		return
 	view.cancel_aim()
 	bar.clear_preview()
 	selected = instance_id
-	view.battle_input.picking = card.needs_target_choice()
-	view.battle_input.picking_tile = card.needs_tile_choice()
-	view.show_aim(card)
-	view.hint_label.text = "%s: %s" % [card.display_name,
-		"pick a unit" if card.needs_target_choice() else "pick the centre of the area"]
+	view.begin_aim(card)
 	refresh()
 
 
@@ -234,20 +227,30 @@ func hover_unit(unit_id: int) -> void:
 	if selected == -1:
 		return
 	var card := view.state.deck.get_card(selected)
-	if not card.needs_target_choice():
+	if card.needs_tile_choice():
 		return
-	if view.state.check_card(selected, unit_id) == ActionResult.ERR_NONE:
+	if _can_pick(unit_id):
 		view.show_aim(card, unit_id)
-		_preview(selected, unit_id)
+		_preview(selected, _target_for(unit_id))
 	else:
 		bar.clear_preview()
 		view.show_aim(card)
 
 
 func pick_unit(unit_id: int) -> void:
-	if selected != -1 and view.state.deck.get_card(selected).needs_target_choice() \
-			and view.state.check_card(selected, unit_id) == ActionResult.ERR_NONE:
-		_play(selected, unit_id)
+	if selected != -1 and _can_pick(unit_id):
+		_play(selected, _target_for(unit_id))
+
+
+## True when a click on this unit plays the selected card.
+func _can_pick(unit_id: int) -> bool:
+	return BattleCards.click_targets(view.state, view.state.deck.get_card(selected)).has(unit_id) \
+		and view.state.check_card(selected, _target_for(unit_id)) == ActionResult.ERR_NONE
+
+
+## The target the rules get for a click on this unit: none for a card that is not aimed at one unit.
+func _target_for(unit_id: int) -> int:
+	return unit_id if view.state.deck.get_card(selected).needs_target_choice() else BattleCards.NO_TARGET
 
 
 func hover_tile(tile: Vector2i) -> void:

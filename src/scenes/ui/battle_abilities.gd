@@ -1,8 +1,8 @@
 class_name BattleAbilities
 extends AbilityBar
 ## The active unit's abilities in a battle (M11-T4), with the uses left, or the mana a hero pays, and the size of the effect now.
-## Using one costs one of the unit's actions. An ability for a whole side is used on click; one aimed at a unit or a
-## area is picked, then pointed like a card (BattleHand). It only calls BattleState.
+## Using one costs one of the unit's actions. An ability is always picked first and used by the click on a
+## unit or an area that follows, like a card (BattleHand). It only calls BattleState.
 
 var view: BattleView
 var selected := &"" ## Ability waiting for its target.
@@ -69,16 +69,9 @@ func press(ability_id: StringName) -> void:
 	var ability := unit.type.get_ability(ability_id)
 	if ability == null or not _reason(unit, ability).is_empty():
 		return
-	if not ability.needs_target_choice() and not ability.needs_tile_choice():
-		_use(ability_id)
-		return
 	view.cancel_aim()
 	selected = ability_id
-	view.battle_input.picking = ability.needs_target_choice()
-	view.battle_input.picking_tile = ability.needs_tile_choice()
-	view.show_aim(_filled(unit, ability))
-	view.hint_label.text = "%s: %s" % [ability.display_name,
-		"pick a unit" if ability.needs_target_choice() else "pick the centre of the area"]
+	view.begin_aim(_filled(unit, ability))
 	refresh()
 
 
@@ -91,8 +84,8 @@ func hover_tile(tile: Vector2i) -> void:
 
 
 func pick_unit(unit_id: int) -> void:
-	if view.battle_input.picking and selected != &"":
-		_use(selected, unit_id)
+	if view.battle_input.picking and selected != &"" and _can_pick(unit_id):
+		_use(selected, _target_for(unit_id))
 
 
 func pick_tile(tile: Vector2i) -> void:
@@ -122,9 +115,25 @@ func _aim(unit_id: int, tile: Vector2i) -> void:
 		return
 	var filled := _filled(unit, unit.type.get_ability(selected))
 	view.show_aim(filled, unit_id, tile)
+	if not filled.needs_tile_choice():
+		if not _can_pick(unit_id):
+			return
+		unit_id = _target_for(unit_id)
 	if filled.effect == Ids.EFFECT_DAMAGE \
 			and BattleCards.check_ability(view.state, unit.unit_id, selected, unit_id, tile) == ActionResult.ERR_NONE:
 		view.show_damage_preview(BattleCards.damage_by_unit(view.state, filled, 0, unit.side, unit_id, tile))
+
+
+## True when a click on this unit may use the selected ability.
+func _can_pick(unit_id: int) -> bool:
+	var unit := view.state.get_active_stack()
+	return BattleCards.click_targets(view.state, unit.type.get_ability(selected), unit.side).has(unit_id)
+
+
+## The target the rules get for a click on this unit: none for an ability that is not aimed at one unit.
+func _target_for(unit_id: int) -> int:
+	var ability := view.state.get_active_stack().type.get_ability(selected)
+	return unit_id if ability.needs_target_choice() else BattleCards.NO_TARGET
 
 
 func _use(ability_id: StringName, target_id := BattleCards.NO_TARGET, tile := BattleCards.NO_TILE) -> void:
