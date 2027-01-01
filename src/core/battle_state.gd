@@ -69,7 +69,7 @@ const EVENT_BATTLE_STARTED := &"battle_started" # arena, unit_ids (Array[int], a
 const EVENT_TURN_STARTED := &"turn_started" # unit_id, time (the timeline's now)
 const EVENT_MOVED := &"moved" # unit_id, path (Array[Vector2i] of anchors, start tile first)
 const EVENT_ATTACKED := &"attacked" # unit_id, target_id, hit (always true), amount, shot
-const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was), part (1 for the second damage type of an attack, 2 for the third; not there for the first)
+const EVENT_DAMAGED := &"damaged" # unit_id, amount (HP really lost), hp (the stack's total HP left), absorbed (temporary HP lost, when any was), part (1 for the second damage type of an attack, 2 for the third; not there for the first), damage_type (of an attack)
 const EVENT_TEMP_HP := &"temp_hp_gained" # unit_id, amount (gained), temp_hp (held now)
 const EVENT_HEALED := &"healed" # unit_id, amount, hp, revived, count; newborn (true) when they are new creatures
 const EVENT_WENT_DOWN := &"went_down" # unit_id
@@ -156,6 +156,7 @@ class Result:
 class AttackPreview:
 	extends RefCounted
 	var damage: Dictionary[int, int] = {} ## HP lost, temporary HP included: never more than the unit has.
+	var by_type: Dictionary[int, Dictionary] = {} ## `damage` of each unit by damage type (StringName -> int), &"" for what has none.
 	var killed: Dictionary[int, int] = {} ## Creatures lost; units that lose none are not in it.
 
 
@@ -747,8 +748,8 @@ func deal_damage(stack: StackState, amount: int) -> Array[Dictionary]:
 
 
 ## The same for a hit of several damage types, one after the other.
-func _deal_by_type(stack: StackState, amounts: Array[float]) -> Array[Dictionary]:
-	var events := _damage_events(stack, Damage.land(stack, amounts))
+func _deal_by_type(stack: StackState, amounts: Array[float], types: Array[StringName] = []) -> Array[Dictionary]:
+	var events := _damage_events(stack, Damage.land(stack, amounts), types)
 	events.append_array(_try_split(stack))
 	return events
 
@@ -779,7 +780,11 @@ func preview_attack(target_id: int) -> AttackPreview:
 		var unit_id: int = event.get("unit_id", -1)
 		match event["type"]:
 			EVENT_DAMAGED:
-				preview.damage[unit_id] = preview.damage.get(unit_id, 0) + event["amount"] + event.get("absorbed", 0)
+				var lost: int = event["amount"] + event.get("absorbed", 0)
+				var damage_type: StringName = event.get("damage_type", &"")
+				preview.damage[unit_id] = preview.damage.get(unit_id, 0) + lost
+				var types: Dictionary = preview.by_type.get_or_add(unit_id, {})
+				types[damage_type] = types.get(damage_type, 0) + lost
 			EVENT_CREATURES_KILLED:
 				preview.killed[unit_id] = preview.killed.get(unit_id, 0) + event["killed"]
 	return preview
@@ -816,14 +821,15 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 	var lost := target_hp - target.get_total_hp()
 	_emit({"type": EVENT_ATTACKED, "unit_id": attacker.unit_id, "target_id": target.unit_id,
 		"hit": hit.attack.hit, "amount": hit.attack.amount, "shot": hit.was_shot})
-	_report_damage(target, hit.attack.losses)
+	var types := Damage.type_shares(attacker, rules).keys()
+	_report_damage(target, hit.attack.losses, types)
 	for other in cone:
-		for event: Dictionary in _deal_by_type(other, AttackShape.cone_amounts(attacker, other, hit.attack.unresisted, rules)):
+		for event: Dictionary in _deal_by_type(other, AttackShape.cone_amounts(attacker, other, hit.attack.unresisted, rules), types):
 			_emit(event)
 	if hit.retaliated:
 		_emit({"type": EVENT_RETALIATED, "unit_id": target.unit_id, "target_id": attacker.unit_id,
 			"amount": hit.retaliation.amount})
-		_report_damage(attacker, hit.retaliation.losses)
+		_report_damage(attacker, hit.retaliation.losses, Damage.type_shares(target, rules).keys())
 	_do_hit_traits(attacker, target, hit, lost)
 	# Only now: the attack and the retaliation were fought by the whole stacks.
 	for event: Dictionary in _try_split(target):
@@ -833,14 +839,14 @@ func _strike(attacker: StackState, target: StackState, cone: Array[StackState]) 
 			_emit(event)
 
 
-func _report_damage(stack: StackState, losses: Array[Damage.Loss]) -> void:
-	for event: Dictionary in _damage_events(stack, losses):
+func _report_damage(stack: StackState, losses: Array[Damage.Loss], types: Array[StringName]) -> void:
+	for event: Dictionary in _damage_events(stack, losses, types):
 		_emit(event)
 
 
 ## Events for damage already taken: one for each damage type, then all the creatures killed. A stack that fell leaves the
-## timeline.
-func _damage_events(stack: StackState, losses: Array[Damage.Loss]) -> Array[Dictionary]:
+## timeline. `types`: the damage type of each loss, empty when it has none.
+func _damage_events(stack: StackState, losses: Array[Damage.Loss], types: Array[StringName]) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	for i in losses.size():
 		var event := {"type": EVENT_DAMAGED, "unit_id": stack.unit_id, "amount": losses[i].hp_lost, "hp": losses[i].hp_left}
@@ -848,6 +854,8 @@ func _damage_events(stack: StackState, losses: Array[Damage.Loss]) -> Array[Dict
 			event["absorbed"] = losses[i].absorbed
 		if i > 0:
 			event["part"] = i
+		if i < types.size():
+			event["damage_type"] = types[i]
 		events.append(event)
 	var killed := Damage.count_killed(losses)
 	if killed > 0:

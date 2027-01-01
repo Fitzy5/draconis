@@ -87,7 +87,7 @@ func _show_combo(combo: SkillData) -> void:
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var frame := Control.new() # as wide as the other cards
 	frame.add_child(face)
-	face.name_label.words = UnitSheet.break_lines(combo.description)
+	face.name_label.words = UnitSheet.break_lines(Glyph.with_symbols(combo.description))
 	cards.add_child(frame)
 	_fit_cards()
 	continue_button.show()
@@ -156,11 +156,12 @@ func _make_card(card_id: StringName) -> Button:
 		button.tooltip_text = String(card.rarity).capitalize()
 	elif skill.is_class_skill() or skill.opens_tier > 0:
 		face.add_text(_describe_kind(skill)).name = "Rarity"
-	var text := card.description if card != null else ""
+	var card_text := UnitSheet.card_text(card, game.commander.get_spell_power()) if card != null else ""
+	var text := card_text
 	if skill != null: # what it opens is on the line above
-		text = skill.description if skill.teaches == null else UnitSheet.skill_text(skill, game.commander, content.rules)
+		text = Glyph.with_symbols(skill.description) if skill.teaches == null else UnitSheet.skill_text(skill, game.commander, content.rules)
 	if skill != null and card != null:
-		text += " +%d cards: %s" % [skill.card_copies, card.description]
+		text += " +%d cards: %s" % [skill.card_copies, card_text]
 	var arenas := CharacterScreen.describe_arenas(card.allowed_arenas) if card != null else ""
 	if arenas != "" and not text.contains(arenas):
 		text += " (%s)" % arenas
