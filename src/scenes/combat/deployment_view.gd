@@ -285,7 +285,7 @@ func _input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	if preview != null:
-		grid_view.declutter_labels(camera)
+		grid_view.sort_markers(camera)
 
 
 func _unhandled_input(event: InputEvent) -> void:

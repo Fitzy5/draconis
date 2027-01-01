@@ -54,8 +54,9 @@ const DAMAGE_COLOR := Color(1.0, 0.97, 0.92) ## HP lost. Pale, so that red alway
 const LOST_COLOR := Color(1.0, 0.2, 0.15) ## Creatures lost: the skull, the number and the count they leave.
 const HEAL_COLOR := Color(0.4, 1.0, 0.45)
 const LINE_FONT_SIZE := 40 ## The name over a unit.
-const NAME_LIFT := 40.0 ## Label pixels the name sits above the health bar.
-const LABEL_GAP := 2.0 ## Screen pixels kept between two labels.
+const NAME_LIFT := 44.0 ## Label pixels the name sits above the health bar.
+const MOST_MARKER_PRIORITY := 120 ## Render priority of the markers of the unit nearest to the camera, at most.
+const FLOAT_PRIORITY := 126 ## Floating numbers are in front of all markers.
 const AREA_COLOR := Color(1.0, 0.55, 0.1, 0.55) ## The tiles an area card covers.
 const HIT_COLOR := Color(0.8, 0.3, 1.0, 0.65) ## Units a card would hit.
 const VALID_COLOR := Color(0.8, 0.3, 1.0, 0.3) ## Units that may be picked.
@@ -99,7 +100,7 @@ const HIGHLIGHT_HEIGHT := 0.04 ## Marks lie this far over the ground.
 ## do not cover each other (camilo, 2026-12-25); small units get more, to stay easy to see.
 const MODEL_FILL: Dictionary[int, float] = {1: 0.9, 2: 0.75, 3: 0.6}
 const BADGE_FONT_SIZE: Dictionary[int, int] = {1: 48, 2: 56} ## The count of a small unit would hide it at the size of the others.
-const LABEL_RISE: Dictionary[int, float] = {1: 1.85, 2: 1.45} ## Name and HP sit this many capsule heights up, clear of heads.
+const LABEL_RISE: Dictionary[int, float] = {1: 1.7, 2: 1.4} ## Name and HP sit this many capsule heights up, clear of heads.
 const TURN_SECONDS := 0.1 ## Turning to a target, a bend or back to the enemy side.
 const FLY_HEIGHT := 1.6 ## How high a flyer rises on its way.
 const LEAP_HEIGHT := 1.2 ## The new half of a split stack.
@@ -130,7 +131,7 @@ var arena: BattleArena
 var arena_seed := BattleArena.DEFAULT_SEED ## Moves the hills and scenery (seed_for). Set before build().
 var unit_nodes: Dictionary[int, Node3D] = {}
 var animate := true ## Off: every step of the battle snaps at once. Floating numbers still appear.
-var compact_labels := false ## Names only on the units in `named`, and HP lines moved apart (the battle).
+var compact_labels := false ## Names only on the units in `named` (the battle).
 var named: Array[int] = []: ## Units whose name shows when compact_labels is on.
 	set(value):
 		named = value
@@ -352,65 +353,28 @@ func _show_names() -> void:
 		(unit_nodes[unit_id].get_node("Visual/NameLabel") as Label3D).visible = shown
 
 
-## Lifts health bars (and the names over them) so that none covers another label on screen. Units in front keep
-## their place; the badges with the counts never move. Call after the camera or the units have moved.
-func declutter_labels(camera: Camera3D) -> void:
-	if not compact_labels:
-		return
-	var screen_height := camera.get_viewport().get_visible_rect().size.y
-	var focal := screen_height * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
-	var taken: Array[Rect2] = []
-	var entries: Array = []
+## The markers over the units stand still in the world, so they can cover each other: those of the unit nearest to the camera
+## are drawn in front, as solid things would be. Tilting or turning the camera shows the ones behind. Call after the camera
+## or the units have moved.
+func sort_markers(camera: Camera3D) -> void:
+	var seen: Array[int] = []
+	var depths: Dictionary[int, float] = {}
+	var to_camera := camera.global_transform.affine_inverse()
 	for unit_id: int in unit_nodes:
-		var node := unit_nodes[unit_id]
-		if not node.visible:
-			continue
-		var badge := node.get_node_or_null("Visual/Badge") as Label3D
-		if badge != null:
-			taken.append(_label_rect(camera, badge, focal, 0.0))
-		var hp := node.get_node("Visual/HP") as HealthBar
-		entries.append([unit_id, hp, _label_rect(camera, hp, focal, 0.0, HealthBar.SIZE)])
-	# Named units first, then the ones nearest the bottom of the screen.
-	entries.sort_custom(func(a: Array, b: Array) -> bool:
-		if named.has(a[0]) != named.has(b[0]):
-			return named.has(a[0])
-		return (a[2] as Rect2).end.y > (b[2] as Rect2).end.y)
-	for entry: Array in entries:
-		var hp: HealthBar = entry[1]
-		var rect: Rect2 = entry[2]
-		var name_label := hp.get_parent().get_node("NameLabel") as Label3D
-		if named.has(entry[0]):
-			var top := NAME_LIFT + (TurnMarker.ROOM if entry[0] == active_unit else 0.0)
-			var name_rect := _label_rect(camera, name_label, focal, top)
-			rect = rect.merge(Rect2(name_rect.position, Vector2(name_rect.size.x, 1.0)))
-		var start := rect.position.y
-		var moved := true
-		while moved:
-			moved = false
-			for other in taken:
-				if rect.intersects(other):
-					rect.position.y = other.position.y - rect.size.y - LABEL_GAP
-					moved = true
-		taken.append(rect)
-		var scale_at := _label_scale(camera, hp, focal)
-		var lift := (start - rect.position.y) / scale_at if scale_at > 0.0 else 0.0
-		hp.lift(lift)
-		name_label.offset = Vector2(0.0, lift + NAME_LIFT)
-
-
-## Screen pixels per label pixel.
-func _label_scale(camera: Camera3D, label: Label3D, focal: float) -> float:
-	var depth := -(camera.global_transform.affine_inverse() * label.global_position).z
-	return label.pixel_size * focal / depth if depth > 0.0 else 0.0
-
-
-## The screen rectangle of a billboard label drawn `lift` label pixels above its position. `least`: its size, for one without a text.
-func _label_rect(camera: Camera3D, label: Label3D, focal: float, lift: float, least := Vector2.ZERO) -> Rect2:
-	var scale_at := _label_scale(camera, label, focal)
-	var text_size := ThemeDB.fallback_font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		label.font_size).max(least) * scale_at
-	var centre := camera.unproject_position(label.global_position) - Vector2(0.0, lift * scale_at)
-	return Rect2(centre - text_size * 0.5, text_size)
+		if unit_nodes[unit_id].visible:
+			seen.append(unit_id)
+			depths[unit_id] = (to_camera * (unit_nodes[unit_id].get_node("Visual") as Node3D).global_position).z
+	seen.sort_custom(func(a: int, b: int) -> bool:
+		return depths[a] < depths[b] if depths[a] != depths[b] else a < b)
+	for i in seen.size():
+		var visual := unit_nodes[seen[i]].get_node("Visual")
+		var priority := mini(i * 2, MOST_MARKER_PRIORITY)
+		(visual.get_node("HP") as HealthBar).set_priority(priority)
+		for label_name: String in ["NameLabel", "Badge"]:
+			var label := visual.get_node_or_null(label_name) as Label3D
+			if label != null and label.render_priority != priority + 1:
+				label.render_priority = priority + 1
+				label.outline_render_priority = priority
 
 
 ## Overlays while a card or ability is aimed: the units that may be picked, the tiles of an area (`centre`,
@@ -1045,6 +1009,8 @@ func show_floating_text(unit_id: int, text: String, color: Color, lift := 0.0, s
 	var stack: StackState = state.stacks[unit_id]
 	var label := _label("Float_%d_%d" % [unit_id, _effects_root.get_child_count()], text, FLOAT_FONT_SIZE, color)
 	label.outline_size = FLOAT_OUTLINE
+	label.render_priority = FLOAT_PRIORITY + 1
+	label.outline_render_priority = FLOAT_PRIORITY
 	_effects_root.add_child(label)
 	var height := capsule_diameter(stack.type.size) * CAPSULE_ASPECT + FLOAT_START + lift
 	var start := unit_nodes[unit_id].position + Vector3(0.0, height, 0.0)
@@ -1235,7 +1201,7 @@ func _add_unit_node(unit_id: int) -> void:
 	# Name over the health bar. The name is offset in label pixels, not world height, which the steep camera
 	# would squash until the two lines overlap.
 	var name_label := _label("NameLabel", stack.type.display_name, LINE_FONT_SIZE, Color.WHITE)
-	name_label.position = Vector3(0.0, height * LABEL_RISE.get(size, 1.0) + 0.35, 0.0)
+	name_label.position = Vector3(0.0, height * LABEL_RISE.get(size, 1.0) + 0.15, 0.0)
 	name_label.offset = Vector2(0.0, NAME_LIFT)
 	visual.add_child(name_label)
 
@@ -1248,8 +1214,6 @@ func _add_unit_node(unit_id: int) -> void:
 		var badge := _label("Badge", str(stack.count), BADGE_FONT_SIZE.get(size, 64), BADGE_COLOR)
 		badge.outline_size = 24
 		badge.outline_modulate = color.darkened(0.65)
-		badge.render_priority = 2
-		badge.outline_render_priority = 1
 		var corner := size * TILE * 0.5 - (0.35 if size > 1 else 0.1)
 		badge.position = Vector3(corner if stack.side == Ids.SIDE_HERO else -corner, 0.55 if size > 1 else 0.2, corner)
 		visual.add_child(badge)
