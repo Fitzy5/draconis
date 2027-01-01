@@ -24,7 +24,7 @@ mouse_filter = 2
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 360.0
-offset_bottom = 124.0
+offset_bottom = 60.0
 
 [node name="Lines" type="VBoxContainer" parent="Hud/Panel"]
 layout_mode = 2
@@ -50,12 +50,6 @@ theme_type_variation = &"AccentLabel"
 unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("line")
-
-[node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "WASD move · Ctrl sneak · Click strike
-E use · G inventory · Esc mouse"
 
 [node name="MessageLabel" type="Label" parent="Hud/Panel/Lines"]
 unique_name_in_owner = true

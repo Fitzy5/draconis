@@ -26,8 +26,10 @@ func setup(new_id: StringName, switches: Array[StringName], width: float, height
 	name = "Door_%s" % new_id if new_id != &"" else "Shortcut"
 	var palette := Palette.shared()
 	add_child(_slab)
-	_add_box(_slab, Vector3(width, height, THICKNESS), Vector3(0.0, height / 2.0, 0.0), PrimitiveModels.matte(palette.wood))
+	_add_box(_slab, Vector3(width, height, THICKNESS), Vector3(0.0, height / 2.0, 0.0), PlaceMaterials.near(PlaceMesh.WOOD, palette.wood))
 	var iron := PrimitiveModels.matte(palette.steel_dark)
+	iron.metallic = 0.6
+	iron.roughness = 0.45
 	for x: float in [-width * 0.33, 0.0, width * 0.33]:
 		_add_box(_slab, Vector3(0.14, height, THICKNESS + 0.08), Vector3(x, height / 2.0, 0.0), iron)
 	if switches.is_empty():
