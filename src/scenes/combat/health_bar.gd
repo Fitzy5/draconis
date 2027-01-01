@@ -1,57 +1,56 @@
 class_name HealthBar
-extends Label3D
-## The bar over a unit in battle: how much is left of the HP it came with, of a whole stack for creatures (their count is on the
-## badge, the number of HP on the unit panel). It is a label without a text, so that it is placed and drawn like the other labels
-## over the units (BattleGridView.declutter_labels, WorldFilter); the bar itself is a picture under it.
+extends Node3D
+## The solid bar over a unit in battle: how much is left of the HP it came with, of a whole stack for creatures (their count is on
+## the badge, the number of HP on the unit panel). It stands at a fixed height in the world and only turns on its foot with
+## the camera, so it is seen from the front, and from above when the camera looks down.
 
-const SIZE := Vector2(88.0, 20.0) ## In label pixels.
-const CELLS := Vector2i(22, 5) ## The same in squares of the picture.
+const SIZE := Vector3(1.2, 0.25, 0.25) ## World units.
+const EDGE := 0.05 ## The dark case around the filled part.
 const LOW := 0.35 ## Below this share it changes its color.
 
 var share := 1.0 ## From 0 to 1.
 var _full_color: Color
-var _filled := -1 ## Squares filled in the picture.
-var _bar := Sprite3D.new()
+var _filled := -1.0 ## Share drawn in the mesh.
+var _bar := SolidMarker.node("Bar")
 
 
 static func create(full_color: Color) -> HealthBar:
 	var bar := HealthBar.new()
 	bar.name = "HP"
 	bar._full_color = full_color
-	bar.pixel_size = 0.01
-	bar.no_depth_test = true
-	bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	return bar
 
 
 func _init() -> void:
-	_bar.name = "Bar"
-	_bar.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bar.no_depth_test = true
-	_bar.shaded = false
-	_bar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_bar.pixel_size = 0.01 * SIZE.x / CELLS.x
-	_bar.render_priority = -2 # under the names and counts
-	_bar.layers = WorldFilter.TEXT_LAYER
 	add_child(_bar)
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		global_rotation = Vector3(0.0, camera.global_rotation.y, 0.0)
 
 
 func show_hp(hp: int, most: int) -> void:
 	share = clampf(float(hp) / maxi(most, 1), 0.0, 1.0)
-	var room := CELLS.x - 2
-	var filled := 0 if hp <= 0 else clampi(roundi(share * room), 1, room if hp >= most else room - 1)
-	if filled == _filled:
+	if share == _filled:
 		return
-	_filled = filled
-	var picture := Image.create_empty(CELLS.x, CELLS.y, false, Image.FORMAT_RGBA8)
-	picture.fill(Palette.shared().menu_back)
-	var color := Palette.shared().straw if share < LOW else _full_color
-	picture.fill_rect(Rect2i(1, 1, filled, CELLS.y - 2), color)
-	picture.fill_rect(Rect2i(1, CELLS.y - 2, filled, 1), color.darkened(0.3))
-	_bar.texture = ImageTexture.create_from_image(picture)
+	_filled = share
+	var tool := SolidMarker.begin()
+	SolidMarker.add_box(tool, AABB(-SIZE * 0.5, SIZE), Palette.shared().menu_back)
+	if share > 0.0:
+		# On the two sides of the case the camera can see: the front and the top.
+		var side := SIZE * 0.5
+		var left := EDGE - side.x
+		var right := left + maxf((SIZE.x - 2.0 * EDGE) * share, EDGE)
+		var color := Palette.shared().straw if share < LOW else _full_color
+		SolidMarker.add_quad(tool, Vector3(left, side.y - EDGE, side.z), Vector3(right, side.y - EDGE, side.z),
+			Vector3(right, EDGE - side.y, side.z), Vector3(left, EDGE - side.y, side.z), color)
+		SolidMarker.add_quad(tool, Vector3(left, side.y, EDGE - side.z), Vector3(right, side.y, EDGE - side.z),
+			Vector3(right, side.y, side.z - EDGE), Vector3(left, side.y, side.z - EDGE), color.lightened(SolidMarker.TOP_SHADE))
+	_bar.mesh = tool.commit()
 
 
-## Moves it up on the screen, in label pixels.
-func lift(pixels: float) -> void:
-	offset = Vector2(0.0, pixels)
-	_bar.offset = Vector2(0.0, pixels * CELLS.x / SIZE.x)
+## Which of two bars that cover each other is in front.
+func set_priority(priority: int) -> void:
+	_bar.material_override.render_priority = priority

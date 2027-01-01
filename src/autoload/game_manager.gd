@@ -120,7 +120,7 @@ func show_strike_victory(view: OverworldView, loot: GameState.Loot) -> void:
 	show_next_panel()
 
 
-## Called by the overworld view when the party stops on an encounter (4d.4): the panel with its story, and its battle when
+## Called by the overworld view when the party stops on an encounter (4d.4): the panel with what it is for, and its battle when
 ## the player steps in. Walking on leaves it where it is.
 func meet_encounter(object_id: int) -> void:
 	if game == null or is_fighting():
@@ -136,13 +136,27 @@ func meet_encounter(object_id: int) -> void:
 			show_next_panel()) # the walk here may have led into a new region
 
 
-## Called by the overworld view when the party stops at the entrance of a dungeon, town or other place: the panel with its
-## story, and the place itself when the player steps in. One that is cleared has nobody left to tell of and opens at once.
+## Called by the overworld view when the party stops on a landmark: what it holds (MapEvent) is taken and shown.
+func visit_landmark(view: OverworldView, object_id: int) -> void:
+	if game == null or is_fighting():
+		return
+	var kind := MapEvent.open_kind(game.overworld.objects[object_id])
+	_reward = game.take_event(object_id, get_content())
+	if _reward != null:
+		view.refresh_objects()
+		view.state_changed.emit()
+	elif kind == MapEvent.RECRUITS:
+		view.hud.show_message("No room for more soldiers in the army")
+	show_next_panel() # also without a find: the walk here may have led into a new region
+
+
+## Called by the overworld view when the party stops at the entrance of a dungeon, town or other place: the panel with who
+## is inside, and the place itself when the player steps in. One that is cleared has nobody left to tell of and opens at once.
 func meet_place(object_id: int) -> void:
 	if game == null or is_fighting():
 		return
 	var layout := DungeonData.load_file(DungeonData.path_for(game.get_dungeon_entrance(object_id)))
-	if not layout.is_valid() or layout.text == "" or game.progress.is_dungeon_cleared(layout.id):
+	if not layout.is_valid() or layout.encounters.is_empty() or game.progress.is_dungeon_cleared(layout.id):
 		enter_dungeon(object_id)
 		return
 	StoryMenu.open_place(layout, game, get_content(), func(stepped_in: bool) -> void:
@@ -435,6 +449,7 @@ func attach_overworld(view: OverworldView) -> void:
 	view.enemy_group_reached.connect(start_overworld_battle)
 	view.enemy_group_destroyed.connect(func(loot: GameState.Loot) -> void: show_strike_victory(view, loot))
 	view.encounter_reached.connect(meet_encounter)
+	view.landmark_reached.connect(func(object_id: int) -> void: visit_landmark(view, object_id))
 	view.region_crossed.connect(show_next_panel)
 	view.dungeon_entrance_reached.connect(meet_place)
 	view.base_reached.connect(func(_object_id: int) -> void: visit_base(view))

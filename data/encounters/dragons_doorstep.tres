@@ -5,9 +5,7 @@
 [resource]
 script = ExtResource("1_encounter")
 id = &"dragons_doorstep"
-title = "The dragons' doorstep"
-text = "People who fled from Veyra have made camp in front of the wrong cave, and its owner has just come home."
-closing_text = "Among the carts stands a chest with the Draconis seal. Nobody remembers loading it. Nobody asks for it back, either."
+event = &"treasure"
 stars = 3
 army = Dictionary[StringName, int]({
 &"dragon": 1,

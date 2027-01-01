@@ -130,7 +130,7 @@ A unit of kind `enemy_commander` leads an enemy army: put it in the `army` of a 
 count of 1. It has two actions a turn (one with a ranged attack), casts one spell a turn and stays behind its army while that lives (`BattleAI`).
 
 - `abilities` are its spells, 1 to 3. `uses_per_battle` is how often it casts each one. `per_creature` stays 0: the size is
-  `amount + per_sp x mag`, without the `ability_sp_cap` of champions. `{amount}` in the description is filled in with that.
+  `amount + per_sp x mag`, without the `ability_sp_cap` of champions.
 - `special` and `passives` are its passives, 1 to 3 together, all of them `TraitData`. An aura with `radius = 99` reaches the
   whole field. Only auras may be there twice with the same effect.
 - `gold_cost` is what beating it is worth (gold from victories); `weekly_growth` is 0.
@@ -161,7 +161,7 @@ file. That file holds its stats and spells **without** the classes: `Content` ad
 | `rank_bonuses` | what each rank gives **in total**: `hp_pct`, `atk_pct` (percent) and `resist` (physical resistance), `ini`, `mov`, `mag` (points); the first is empty |
 | `power`, `ultimate` | abilities learned at rank 3 and rank 5, with `is_class_power = true` |
 
-A class power is used by both sides, so its text says "foe" and "the user's side". `{amount}` is filled in, with the whole MAG (no `ability_sp_cap`).
+A class power is used by both sides, so its text says "foe" and "the user's side". Its amount uses the whole MAG (no `ability_sp_cap`).
 A miniboss may have 3 spells in all, its classes' powers included.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
@@ -173,7 +173,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 |---|---|---|---|
 | `id` | StringName | unique id | not empty |
 | `display_name` | String | card title | not empty |
-| `description` | String | rules text shown on the card | |
+| `description` | String | rules text of the card or ability. Write `{amount}` for its number: the game fills in X as it is now, without a sign, so the number itself changes. Write damage types as plain words ("fire damage"): the game shows their symbols | |
 | `cost` | int | mana to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `tree` | StringName | skill tree that opens the card (a learned skill of it with `opens_tier` at the card's tier or above) and makes it `card_strength_per_skill`% stronger per skill; empty = always usable. The player sees it as `SkillData.KIND_NAMES`: "tier 2 attack ability" | `SkillData.TREES` or empty |
@@ -372,22 +372,21 @@ What a creature stack picks at its level-ups. All names and numbers are [PLACEHO
 
 ## Encounters: `EncounterData` (`data/encounters/*.tres`)
 
-The 15 encounters of ROADMAP 4d.4, and `the_mill`. Each is harder than the groups around it (test_encounters.gd). All names, texts and numbers are [PLACEHOLDER].
+The 15 encounters of ROADMAP 4d.4, and `the_mill`. Each is harder than the groups around it (test_encounters.gd). There are no texts: camilo wants events in plain words (M32-T3). All numbers are [PLACEHOLDER].
 
 | Field | Type | Meaning | Rule |
 |---|---|---|---|
 | `id` | StringName | unique id, file name | not empty |
-| `title`, `text`, `closing_text` | String | the panel before the fight, and the text after the win | not empty |
+| `event` | StringName | what it is for, shown as its title: `treasure` (its find is equipment), `recruits` (its champions or faction) or `xp` (its find is XP) | `recruits` exactly when it has champions or a faction |
 | `stars` | int | how tough it is, and the tier of its reward | 1 to 3 |
 | `army` | Dictionary[StringName, int] | unit id -> count | not empty, creatures (at least 1 each) or enemy commanders (count 1) |
 | `champions` | Array[StringName] | the first one not in the army joins after the win | champions, no repeats |
-| `champion_closing_texts` | Dictionary[StringName, String] | closing text when that champion joins, instead of `closing_text` | only its `champions` |
 | `faction` | StringName | becomes a friend after the win | empty, `forest_people`, `marsh_people` or `miners` |
 
 Region and place are not in the file: a map object of type `encounter` says where it stands.
 
-**Settlements** are landmarks that House Corvane holds until an encounter is won: `freed_by` (encounter id), `freed_look` and
-`freed_text`, all three or none. After the win they replace `landmark_id` and `text`. `settlement()` in `tools/make_overworld.py`
+**Settlements** are landmarks that House Corvane holds until an encounter is won: `freed_by` (encounter id) and
+`freed_look`, both or none. After the win the look replaces `landmark_id`, and what the village holds can be taken. `settlement()` in `tools/make_overworld.py`
 writes them; the looks are `<look>_held` and `<look>_freed` in `data/visuals/landmarks/`.
 
 ## Formations: `FormationData` (`data/formations/*.tres`)
@@ -414,9 +413,9 @@ The 17 moments of act 1 (ROADMAP 4d.3). The five of the big dungeons tell what t
 | `guard_beaten` | the `guard` name of an enemy group |
 | `region_entered` (first time) | region id |
 
-**Texts** (encounters, story moments, landmarks) are plain text without markup; an empty line starts a new paragraph. They
+**Texts** (story moments) are plain text without markup; an empty line starts a new paragraph. They
 tell what people do and say. Names of people and places are written out in them and are not final: to change one, replace
-it in `data/encounters/` and `data/story/`. No id depends on it.
+it in `data/story/`. No id depends on it.
 
 ## Passives: `PassiveData` (`data/passives/*.tres`)
 
@@ -580,8 +579,9 @@ Object fields are the ones `OverworldState.add_object` checks:
 `enemy_group` (`enemies`: one unit type id per figure shown; optional `army`: `{unit id: count}`, the real size of the
 group, without it one creature per figure; optional `reward_tier`: 1 to 3, default 1), `dungeon_entrance` (`dungeon_id`), `town` (none),
 `red_castle` (`enemies` and `army` as in `enemy_group`: the final battle),
-`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, `name`, `text`: only to look at).
-Gold is the only resource, and nothing lies around on the map (4d.1).
+`encounter` (`encounter_id`, from `data/encounters`), `landmark` (`landmark_id`, its look, and exactly one thing the party gets by
+walking there, once: `gold`: amount, `item`: tier of a piece of equipment, `units`: `{unit id: count}` that join the army, or
+`xp`: amount for the commander; see `MapEvent`). Gold is the only resource.
 
 An `enemy_group` that guards a narrow pass may add `guard` (its name, `"g1"`), and on the last stretch `stretch`: 1 for the
 first guard, then 2, 3, 4. The castle opens when no group with a `stretch` is left (ROADMAP 4c.4).
@@ -641,7 +641,6 @@ overworld `dungeon_entrance` object names it in its `dungeon_id`. The layout is 
 |---|---|---|---|
 | `id` | String | dungeon id | same as the file name |
 | `display_name` | String | shown in the dungeon HUD and "Left ..." on the overworld | not empty |
-| `text` | String | the story shown at the entrance, before the player steps in | every place on the map has one |
 | `cell_size` | number | metres per map cell | above 0 |
 | `wall_height` | number | metres | above 0 |
 | `start_facing` | String | where the player looks on entering | `north`, `east`, `south` or `west` |

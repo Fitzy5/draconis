@@ -14,7 +14,7 @@ extends GutTest
 ## No battle is forced: all are decided by the rules. Seeded, so every run is the same.
 ## Saves go to a test folder, never the real one.
 
-const SEED := 20261234
+const SEED := 20261236
 const TEST_SAVE_DIR := "user://test_saves_smoke"
 const PILLAR := &"pillar_skeletons"
 const MAX_DAYS := 12 ## Travel gives up after this many End Days.
@@ -225,7 +225,8 @@ func _play_cards(view: BattleView) -> void:
 			if state.deck.get_card(instance_id).needs_tile_choice():
 				view.battle_input.tile_picked.emit(card["target_tile"])
 			else:
-				view.battle_input.unit_picked.emit(card["target_id"])
+				view.battle_input.unit_picked.emit(card["target_id"] if card["target_id"] != BattleCards.NO_TARGET \
+					else BattleCards.click_targets(state, state.deck.get_card(instance_id))[0])
 		assert_false(state.deck.hand.has(instance_id), "the card was played")
 		_cards_played += 1
 
@@ -266,7 +267,9 @@ func _send(view: BattleView, action: CombatAction) -> bool:
 				if input.picking_tile:
 					input.tile_picked.emit(action.tile)
 				else:
-					input.unit_picked.emit(action.target_id)
+					input.unit_picked.emit(action.target_id if action.target_id != BattleCards.NO_TARGET \
+						else BattleCards.click_targets(view.state, view.state.get_active_stack().type.get_ability(action.ability_id),
+							view.state.get_active_stack().side)[0])
 			return view.state.is_battle_over or view.state.active_unit_id != turn \
 				or view.state.active_uses.has(CombatAction.ABILITY)
 	return input.end_turn_with(action.type)

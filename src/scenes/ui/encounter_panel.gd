@@ -1,12 +1,11 @@
 class_name EncounterPanel
 extends FloatingPanel
-## The choice before an encounter (ROADMAP 4d.4) or a place to explore: its story, who has to be fought and how dangerous
+## The choice before an encounter (ROADMAP 4d.4) or a place to explore: what it is for, who has to be fought and how dangerous
 ## they are, and the stars of an encounter's reward. Step in fights, or goes into the place; Walk on, X and Esc leave it for
 ## later. StoryMenu puts it on screen.
 
 var stepped_in := false ## The answer, once the panel has closed.
 
-@onready var text_label: Label = %Text
 @onready var enemies: HFlowContainer = %Enemies
 @onready var threat_line: IconLine = %Threat
 @onready var reward: Control = %Reward
@@ -27,7 +26,7 @@ func open(encounter: EncounterData, game: GameState, content: Content) -> void:
 	stars.show_stars(encounter.stars)
 	reward.show()
 	var armies: Array[Array] = [EnemyArmy.ids_from({EnemyArmy.KEY: encounter.army})]
-	_open(encounter.title, encounter.text, armies, game, content)
+	_open(MapEvent.title_of(encounter, game.army, content), armies, game, content)
 
 
 ## A dungeon, town or other place: everybody inside, and the threat of its hardest fight.
@@ -36,14 +35,13 @@ func open_place(layout: DungeonData, game: GameState, content: Content) -> void:
 	var armies: Array[Array] = []
 	for fight in layout.encounters:
 		armies.append(EnemyArmy.ids_from(fight))
-	_open(layout.display_name, layout.text, armies, game, content)
+	_open(layout.display_name, armies, game, content)
 
 
 ## `armies`: the unit ids of each fight, one per creature.
-func _open(new_title: String, text: String, armies: Array[Array], game: GameState, content: Content) -> void:
+func _open(new_title: String, armies: Array[Array], game: GameState, content: Content) -> void:
 	stepped_in = false
 	title = new_title
-	text_label.text = text
 	for chip in enemies.get_children():
 		enemies.remove_child(chip)
 		chip.queue_free()

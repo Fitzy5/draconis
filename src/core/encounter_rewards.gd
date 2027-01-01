@@ -20,11 +20,13 @@ static func check_tier(value: Variant) -> String:
 
 
 ## Rolls the find of a won fight of this tier into loot.offer_*. loot.xp must be set: extra XP is a share of it.
-static func roll_offer(tier: int, is_boss: bool, game: GameState, content: Content, loot: GameState.Loot) -> void:
+## `event`: what an encounter was for (MapEvent). Treasure is always equipment, and XP always XP.
+static func roll_offer(tier: int, is_boss: bool, game: GameState, content: Content, loot: GameState.Loot, event := &"") -> void:
 	if tier < 1 or tier > MAX_TIER:
 		push_error("EncounterRewards.roll_offer: tier must be 1 to %d (got %d)" % [MAX_TIER, tier])
 		return
-	var kind: StringName = Ids.REWARD_GEAR if is_boss else _pick_weighted(content.rules.reward_kind_weights[tier], game.rng)
+	var kind: StringName = Ids.REWARD_GEAR if is_boss or event == MapEvent.TREASURE else Ids.REWARD_XP if event == MapEvent.XP \
+		else _pick_weighted(content.rules.reward_kind_weights[tier], game.rng)
 	match kind:
 		Ids.REWARD_CARD:
 			offer_card(_roll_card(tier, game, content), loot)

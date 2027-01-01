@@ -89,7 +89,7 @@ func test_a_won_encounter_frees_its_settlement() -> void:
 	assert_eq(after.state.overworld.objects[village]["landmark_id"], freed_look)
 	assert_eq(after.state.overworld.count_held_settlements(), 2, "the others are still held")
 	assert_ne(OverworldState.check_object_fields(Ids.OBJECT_LANDMARK,
-		{"landmark_id": "village", "name": "A", "text": "B", "freed_by": "great_oak"}), "", "half a settlement is refused")
+		{"landmark_id": "village", "freed_by": "great_oak"}), "", "half a settlement is refused")
 
 
 func test_rolls_follow_the_weights_of_each_tier() -> void:
@@ -139,7 +139,7 @@ func test_the_player_takes_the_find_or_the_gold_never_both() -> void:
 				assert_eq(gained[kind], expected, "seed %d %s" % [seed_value, kind])
 
 
-func test_every_event_on_the_map_has_a_story_and_a_harder_battle_than_the_groups_around_it() -> void:
+func test_every_event_on_the_map_has_a_harder_battle_than_the_groups_around_it() -> void:
 	var game := _new_game()
 	var world := game.overworld
 	var groups: Dictionary[StringName, Array] = {}
@@ -152,23 +152,62 @@ func test_every_event_on_the_map_has_a_story_and_a_harder_battle_than_the_groups
 				if not entry.has("guard"):
 					groups.get_or_add(region, []).append(_power(game.get_enemy_army(id)))
 			Ids.OBJECT_ENCOUNTER:
-				events.append({"name": entry["encounter_id"], "region": region, "power": _power(game.get_enemy_army(id, _content)),
-					"text": game.get_encounter(id, _content).text})
+				events.append({"name": entry["encounter_id"], "region": region, "power": _power(game.get_enemy_army(id, _content))})
 			Ids.OBJECT_DUNGEON_ENTRANCE:
 				var layout := DungeonData.load_file(DungeonData.path_for(entry["dungeon_id"]))
 				var powers := layout.encounters.map(func(fight: Dictionary) -> float: return _power(EnemyArmy.ids_from(fight)))
-				events.append({"name": layout.id, "region": region, "power": powers.max(), "text": layout.text})
+				events.append({"name": layout.id, "region": region, "power": powers.max()})
 	assert_eq(events.size(), 31)
 	for event in events:
 		var around: Array = groups[event["region"]]
 		around.sort()
 		@warning_ignore("integer_division")
 		assert_gt(event["power"], 1.3 * around[around.size() / 2], "%s is a harder battle" % event["name"])
-		assert_ne(event["text"], "", "%s has a story" % event["name"])
 
 
 func _power(enemy_ids: Array[StringName]) -> float:
 	return PowerRating.stacks_power(GameState.make_enemy_stacks(enemy_ids, _content), _content.rules)
+
+
+## Event field of a landmark -> what it gives, once (M32-T3). The place itself stays.
+func test_a_landmark_gives_its_one_event_once() -> void:
+	for event: Dictionary in [{"gold": 120}, {"item": 2}, {"units": {"bowman": 7}}, {"xp": 90}]:
+		var game := _new_game()
+		var world := game.overworld
+		var tile := world.get_party_tile() + Vector2i.RIGHT
+		var id := world.add_object(Ids.OBJECT_LANDMARK, tile, {"landmark_id": "farm"}.merged(event))
+		assert_null(game.take_event(id, _content), "not from the tile beside it")
+		world.place_party(tile)
+		var before := [world.get_resource(Ids.RESOURCE_GOLD), game.army.gear_bag.size(), _count(game, &"bowman"), game.commander.xp]
+		var loot := game.take_event(id, _content)
+		assert_not_null(loot)
+		var gained := [world.get_resource(Ids.RESOURCE_GOLD) - before[0], game.army.gear_bag.size() - before[1],
+			_count(game, &"bowman") - before[2], game.commander.xp - before[3]]
+		assert_eq(gained, [event.get("gold", 0), 1 if event.has("item") else 0, 7 if event.has("units") else 0, event.get("xp", 0)])
+		assert_null(game.take_event(id, _content), "only once")
+		assert_eq(world.objects[id], {"type": Ids.OBJECT_LANDMARK, "tile": tile, "landmark_id": "farm"})
+
+
+func test_recruits_wait_while_the_army_is_full_or_the_enemy_holds_the_place() -> void:
+	var game := _new_game()
+	var tile := game.overworld.get_party_tile() + Vector2i.RIGHT
+	var id := game.overworld.add_object(Ids.OBJECT_LANDMARK, tile,
+		{"landmark_id": "a", "units": {"griffin": 2}, "freed_by": "great_oak", "freed_look": "b"})
+	game.overworld.place_party(tile)
+	assert_null(game.take_event(id, _content), "held")
+	game.overworld.free_settlements(&"great_oak")
+	var rules := _content.rules.duplicate() as RulesConfig
+	for type_id: StringName in [&"wolf", &"goblin", &"skeleton", &"cultist", &"hydra", &"dragon", &"acolyte", &"cave_bear", &"battle_mage", &"storm_shaman"]:
+		game.army.add_creatures(_content.units.get_by_id(type_id) as UnitTypeData, 1, rules)
+	assert_eq(game.army.stacks.size(), rules.army_max_stacks)
+	assert_null(game.take_event(id, _content), "full")
+	game.army.remove_stack(game.army.stacks[0].get_deploy_id())
+	assert_eq(game.take_event(id, _content).recruits, {&"griffin": 2} as Dictionary[StringName, int])
+
+
+func _count(game: GameState, type_id: StringName) -> int:
+	var stack := game.army.find_of_type(type_id)
+	return stack.count if stack != null else 0
 
 
 func test_the_prison_wagon_brings_whoever_is_missing() -> void:

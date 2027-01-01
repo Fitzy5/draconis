@@ -60,6 +60,8 @@ class Loot:
 	var offer_xp: int = 0 ## The extra XP, when that is the find.
 	var offer_gold: int = 0 ## The gold the player can take instead.
 	var encounter_id: StringName = &"" ## The encounter (EncounterData) that was won. Empty for any other fight.
+	var event: StringName = &"" ## The kind of map event taken (take_event), with what it gave in gold, xp, gear_ids or recruits.
+	var recruits: Dictionary[StringName, int] = {} ## Creature type id -> how many joined.
 	var from_chest := false ## Found in the chest of a dungeon, not won in a battle.
 	var promoted: Array[StringName] = [] ## Champions who reached a new rank in their class.
 	var champion_id: StringName = &"" ## The champion who joined the army. Empty when nobody did.
@@ -562,6 +564,38 @@ func on_new_day(content: Content) -> int:
 
 
 ## Drops a pending battle without changing anything else (the battle could not be set up).
+## Takes what the landmark the party stands on holds (MapEvent), once: gold, a piece of equipment, creatures for the army, or
+## XP for the commander. The landmark stays as scenery. Null (nothing changes) when there is nothing to take, or the army has
+## no place for the creatures.
+func take_event(object_id: int, content: Content) -> Loot:
+	var entry: Dictionary = overworld.objects.get(object_id, {})
+	if location != Location.OVERWORLD or not pending_encounter.is_empty() or entry.get("type") != Ids.OBJECT_LANDMARK \
+			or MapEvent.open_kind(entry) == &"" or entry["tile"] != overworld.get_party_tile():
+		return null
+	var key := MapEvent.key_of(entry)
+	var loot := Loot.new()
+	loot.event = MapEvent.open_kind(entry)
+	match key:
+		"gold":
+			loot.gold = int(entry[key])
+			overworld.add_resource(Ids.RESOURCE_GOLD, loot.gold)
+		"item":
+			EncounterRewards.give_gear(EncounterRewards.pick_gear(int(entry[key]), self, content), self, loot)
+		"units":
+			for type_id: Variant in entry[key]:
+				var type := content.units.get_by_id(StringName(str(type_id))) as UnitTypeData
+				if army.add_creatures(type, int(entry[key][type_id]), content.rules):
+					loot.recruits[type.id] = int(entry[key][type_id])
+			if loot.recruits.is_empty():
+				return null
+		"xp":
+			loot.xp = int(entry[key])
+			loot.levels_gained = HeroProgression.add_xp(commander, loot.xp, content.cards, rng, content.rules, content.skills,
+				army, collection)
+	entry.erase(key)
+	return loot
+
+
 func cancel_encounter() -> void:
 	pending_encounter.clear()
 
@@ -784,6 +818,7 @@ func _collect_victory(loot: Loot, is_boss: bool, content: Content) -> void:
 func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, content: Content) -> void:
 	var entry: Dictionary = overworld.objects[object_id]
 	var tier: int = entry.get("reward_tier", EncounterRewards.DEFAULT_TIER)
+	var event := &""
 	match entry["type"]:
 		Ids.OBJECT_RED_CASTLE:
 			progress.won = true
@@ -792,9 +827,10 @@ func _collect_overworld_victory(object_id: int, is_boss: bool, loot: Loot, conte
 			var encounter := get_encounter(object_id, content)
 			loot.encounter_id = encounter.id
 			tier = encounter.stars
+			event = encounter.event
 			_join_from(encounter, loot, content)
 			overworld.free_settlements(encounter.id)
-	EncounterRewards.roll_offer(tier, is_boss, self, content, loot)
+	EncounterRewards.roll_offer(tier, is_boss, self, content, loot, event)
 	overworld.remove_object(object_id)
 
 

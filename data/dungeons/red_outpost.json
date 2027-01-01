@@ -1,7 +1,6 @@
 {
   "id": "red_outpost",
   "display_name": "Red Outpost",
-  "text": "House Corvane built this outpost in a month to watch the road to Veyra. Soldiers drill in the yard from dawn, and griffins sleep in the barracks. The armory has a better lock than the gate.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,

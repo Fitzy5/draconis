@@ -8,7 +8,7 @@ extends Resource
 
 @export var id: StringName ## Unique id within its folder, e.g. &"fire_bolt". Saves refer to it by id.
 @export var display_name: String = "" ## Shown in the UI. [PLACEHOLDER] names.
-@export_multiline var description: String = "" ## Rules text shown in the UI.
+@export_multiline var description: String = "" ## Rules text shown in the UI. {amount} is X as it is now, without a sign (UnitSheet.effect_text).
 @export var effect: StringName = &"" ## One of Ids.CARD_EFFECTS.
 @export var target: StringName = &"" ## One of Ids.CARD_TARGETS, as seen from the side that uses it.
 @export var amount: int = 0 ## X: stat change (negative for debuffs), HP healed, damage dealt, cards drawn, or % damage.

@@ -294,26 +294,47 @@ func cancel_aim() -> void:
 func show_aim(definition: EffectData, unit_id := BattleCards.NO_TARGET, tile := BattleCards.NO_TILE) -> void:
 	hide_damage_preview()
 	var side := Ids.SIDE_HERO
-	var valid := BattleCards.valid_targets(state, definition, side)
+	var valid := BattleCards.click_targets(state, definition, side)
 	var hit: Array[int] = []
 	if definition.needs_tile_choice():
 		if tile != BattleCards.NO_TILE:
 			hit = BattleCards.area_targets(state, tile, definition.area_size)
 	elif valid.has(unit_id):
-		hit = [unit_id]
+		if definition.needs_target_choice():
+			hit = [unit_id]
+		else:
+			hit = valid
 	grid_view.show_aim(valid, hit, tile if definition.needs_tile_choice() else BattleCards.NO_TILE,
 		definition.area_size)
 
 
-## What a damage card or ability would do to each unit, at the cursor: "Goblin −18  (skull) 2".
-func show_damage_preview(damages: Dictionary[int, int]) -> void:
+## Starts aiming a card or ability: the next click on a unit or tile uses it, whatever it does.
+func begin_aim(definition: EffectData) -> void:
+	battle_input.picking = not definition.needs_tile_choice()
+	battle_input.picking_tile = definition.needs_tile_choice()
+	show_aim(definition)
+	var what := "pick a unit"
+	match definition.target:
+		Ids.TARGET_AREA:
+			what = "pick the centre of the area"
+		Ids.TARGET_ALL_ALLIES:
+			what = "click any of your units to use it on all of them"
+		Ids.TARGET_ALL_ENEMIES:
+			what = "click any enemy to use it on all of them"
+		Ids.TARGET_NONE:
+			what = "click %s to use it" % state.commander.type.display_name
+	hint_label.text = "%s: %s" % [definition.display_name, what]
+
+
+## What a damage card or ability would do to each unit, at the cursor: "Goblin 18 (fire)  (skull) 2".
+func show_damage_preview(damages: Dictionary[int, int], damage_type: StringName) -> void:
 	var lines: PackedStringArray = []
 	for unit_id: int in damages:
 		var stack: StackState = state.stacks[unit_id]
 		var after := stack.copy_in_battle()
 		var killed := after.take_damage(damages[unit_id])
 		var lost := mini(damages[unit_id], stack.get_total_hp() + stack.temp_hp)
-		lines.append("%s %s" % [stack.type.display_name, _damage_text(stack, lost, killed)])
+		lines.append("%s %s" % [stack.type.display_name, _damage_text(stack, {damage_type: lost}, killed)])
 	_show_at_cursor("\n".join(lines), get_viewport().get_mouse_position())
 
 
@@ -321,10 +342,15 @@ func hide_damage_preview() -> void:
 	shot_label.hide()
 
 
-## "−18  (skull) 2": HP and creatures lost. A hero or commander has no count to lose.
-func _damage_text(stack: StackState, lost: int, killed: int) -> String:
+## "40 (slash) + 15 (fire) = 55  (skull) 2": HP lost by damage type (-> int) and creatures lost. A hero or commander has no count to lose.
+func _damage_text(stack: StackState, lost: Dictionary, killed: int) -> String:
+	var amounts: Dictionary[StringName, String] = {}
+	var total := 0
+	for damage_type: StringName in lost:
+		amounts[damage_type] = str(lost[damage_type])
+		total += lost[damage_type]
 	var counts := killed > 0 and stack.type.kind == Ids.UNIT_KIND_CREATURE
-	return "−%d%s" % [lost, "  %s%d" % [Glyph.LOST, killed] if counts else ""]
+	return Glyph.damage_sum(amounts, str(total)) + ("  %s%d" % [Glyph.LOST, killed] if counts else "")
 
 
 ## Beside the mouse, but always whole on the screen.
@@ -358,7 +384,7 @@ func get_losses() -> AutoCombat.Result:
 func _process(delta: float) -> void:
 	if state == null:
 		return
-	grid_view.declutter_labels(camera)
+	grid_view.sort_markers(camera)
 	_update_inspect(delta)
 	var ready := battle_input.ready_unit() != null
 	var can_act := ready and state.get_actions_left() > 0
@@ -417,7 +443,7 @@ func _show_result() -> void:
 
 
 ## The label at the cursor over an enemy the active unit might attack: that it is out of range, or exactly what the attack will do:
-## the damage and creatures it takes from the target, from others it also hits, and what the unit itself loses to the
+## the damage of each type and creatures it takes from the target, from others it also hits, and what the unit itself loses to the
 ## strike back. For a shot also why it does not do its full damage.
 func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 	var unit := battle_input.ready_unit()
@@ -435,10 +461,10 @@ func _show_attack(unit_id: int, screen_position: Vector2) -> void:
 		if hit_id == unit.unit_id:
 			continue
 		var stack := state.stacks[hit_id]
-		var icon_or_name := Glyph.DAMAGE if hit_id == unit_id else "%s " % stack.type.display_name
-		lines.append(icon_or_name + _damage_text(stack, preview.damage[hit_id], preview.killed.get(hit_id, 0)))
+		var whose := "" if hit_id == unit_id else "%s " % stack.type.display_name
+		lines.append(whose + _damage_text(stack, preview.by_type[hit_id], preview.killed.get(hit_id, 0)))
 	if preview.damage.has(unit.unit_id):
-		lines.append(Glyph.RETALIATE + _damage_text(unit, preview.damage[unit.unit_id], preview.killed.get(unit.unit_id, 0)))
+		lines.append(Glyph.RETALIATE + " " + _damage_text(unit, preview.by_type[unit.unit_id], preview.killed.get(unit.unit_id, 0)))
 	var share := Damage.stack_ranged_multiplier(unit, state.has_adjacent_enemy(unit), state.rules)
 	var far := TraitRules.far_shot_multiplier(unit, distance)
 	var reasons: PackedStringArray = ["enemy adjacent"] if share < 1.0 else []
