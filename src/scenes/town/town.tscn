@@ -22,7 +22,7 @@ mouse_filter = 2
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 360.0
-offset_bottom = 100.0
+offset_bottom = 60.0
 
 [node name="Lines" type="VBoxContainer" parent="Hud/Panel"]
 layout_mode = 2
@@ -36,12 +36,6 @@ text = "Town"
 [node name="SummaryLabel" type="Label" parent="Hud/Panel/Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-
-[node name="HelpLabel" type="Label" parent="Hud/Panel/Lines"]
-layout_mode = 2
-theme_type_variation = &"MutedLabel"
-text = "WASD move, mouse look, E use a building, G inventory.
-The gate behind you leads back to the map."
 
 [node name="Crosshair" type="Label" parent="Hud"]
 theme = ExtResource("4_theme")

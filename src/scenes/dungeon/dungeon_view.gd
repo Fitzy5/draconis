@@ -1,7 +1,7 @@
 class_name DungeonView
 extends Node3D
 ## Draws a dungeon (DungeonData) in 3D and lets the first-person player (FpController) walk it. What is seen
-## comes from DungeonLook (stone pieces, doors, props); walls and the floor are unseen StaticBody3D boxes, so
+## comes from DungeonLook (walls, doors, props); walls and the floor are unseen StaticBody3D boxes, so
 ## the player collides with them. An exit cell has a door in its wall; stepping onto the cell emits
 ## exit_reached once, and GameManager takes the party back to the overworld entrance. While walking, the player's position and facing are written into the DungeonState every physics
 ## frame (so a battle or a save can put the player back). It holds no rules: what entering and leaving do is
@@ -30,7 +30,8 @@ signal strike_landed(encounter_id: StringName)
 
 const ROOM_LIGHT := 3.0 ## Strong enough that the dark filter leaves the floor between the torches in sight.
 const ROOM_LIGHT_AREA := 25.0 ## Cells of a room that ROOM_LIGHT is enough for: a larger one gets a stronger light.
-const TORCH_LIGHT := 8.0
+const TORCH_LIGHT := 5.0
+const CAMPFIRE_LIGHT := 6.0
 const FLOOR_THICKNESS := 0.5
 const USE_RANGE := 3.0 ## Metres from the eyes to what E can use.
 const STEP_SOUND_EVERY := 2.0 ## Metres walked from one step sound to the next.
@@ -204,7 +205,7 @@ func _advance_watches(delta: float) -> void:
 		var was_chasing := watch.mode == EnemyWatch.Mode.CHASING
 		watch.advance(delta, player.position, stealth, player.is_sneaking(), closed, rules)
 		var is_chasing := watch.mode == EnemyWatch.Mode.CHASING
-		trigger.follow(watch, rules.watch_chase_speed if is_chasing else rules.watch_walk_speed)
+		trigger.follow(watch)
 		if is_chasing and not was_chasing:
 			Audio.play(&"enemy_growl")
 		highest = maxf(highest, watch.meter.value)
@@ -395,7 +396,11 @@ func _build_floor_and_ceiling() -> void:
 		return
 	if look["ceiling"] == &"":
 		return
-	var ceiling := _box_mesh(size, Palette.color(look["ceiling"]))
+	var ceiling := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = PlaceMaterials.near(PlaceMesh.OF_COLOR[look["ceiling"]], Palette.color(look["ceiling"]))
+	ceiling.mesh = mesh
 	ceiling.name = "Ceiling"
 	ceiling.position = Vector3(middle.x, layout.wall_height + FLOOR_THICKNESS / 2.0, middle.z)
 	_add_built(ceiling)
@@ -461,7 +466,7 @@ func _build_encounters() -> void:
 		trigger.touched.connect(_on_encounter_touched)
 		root.add_child(trigger)
 		watches[encounter["id"]] = EnemyWatch.create(encounter, layout)
-		trigger.follow(watches[encounter["id"]], 0.0)
+		trigger.follow(watches[encounter["id"]])
 
 
 func _enemy_name(enemy_id: StringName) -> String:
@@ -481,6 +486,7 @@ func _build_lights() -> void:
 		light.light_color = Palette.color(look["light"])
 		light.omni_range = maxf(rect.size.x, rect.size.y) * layout.cell_size
 		light.light_energy = ROOM_LIGHT * look["power"] * _lamp_factor() * maxf(1.0, rect.get_area() / ROOM_LIGHT_AREA)
+		light.shadow_blur = 2.5
 		light.shadow_enabled = not DungeonLook.is_outdoors(look) # the sun casts them there
 		var centre := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 		light.position = Vector3(centre.x, layout.wall_height - look["light_drop"], centre.y)
@@ -521,9 +527,8 @@ func _add_campfire(root: Node3D, rect: Rect2i) -> void:
 	var taken := layout.encounters.any(func(encounter: Dictionary) -> bool: return encounter["cell"] == cell)
 	if layout.is_wall(cell) or layout.is_filled(cell) or layout.is_exit(cell) or cell == layout.start_cell or taken:
 		return
-	var fire := (load("res://src/scenes/overworld/places/flame.tscn") as PackedScene).instantiate() as Node3D
+	var fire := NearFlame.create(Palette.shared().torch_light, 1.1, CAMPFIRE_LIGHT, 11.0, Vector3(0.0, 0.9, 0.0), true)
 	fire.position = layout.cell_to_world(cell)
-	fire.scale = Vector3.ONE * 2.6
 	root.add_child(fire)
 	var stones := DungeonLook.piece(DungeonLook.theme(layout.look), "nature/campfire_stones.glb", 3.0)
 	stones.position = fire.position
@@ -539,17 +544,12 @@ func _add_torch(root: Node3D, cell: Vector2i, side: Vector2i) -> void:
 			+ Vector3(0.0, layout.wall_height * 0.55, 0.0)
 	torch.rotation.y = DungeonLook.yaw_from_wall(side)
 	root.add_child(torch)
-	var flame_at := torch.position + inward * 0.38 + Vector3(0.0, 0.62, 0.0)
-	var flame := PlaceMaterials.flame(color)
-	flame.position = flame_at
+	var outdoors := DungeonLook.is_outdoors(look)
+	var flame := NearFlame.create(color, 0.5, TORCH_LIGHT * _lamp_factor(), layout.cell_size * 2.5,
+			inward * 0.25 + Vector3(0.0, 0.22, 0.0), not outdoors)
+	flame.position = torch.position + inward * 0.38 + Vector3(0.0, 0.5, 0.0)
 	root.add_child(flame)
 	Audio.attach_loop(&"torch_loop", flame)
-	var light := OmniLight3D.new()
-	light.light_color = color
-	light.light_energy = TORCH_LIGHT * _lamp_factor()
-	light.omni_range = layout.cell_size * 2.2
-	light.position = flame_at + inward * 0.2
-	root.add_child(light)
 
 
 func _lamp_factor() -> float:
@@ -574,12 +574,3 @@ func _static_box(node_name: String, size: Vector3) -> StaticBody3D:
 	shape.shape = box
 	body.add_child(shape)
 	return body
-
-
-func _box_mesh(size: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = PrimitiveModels.matte(color)
-	return instance

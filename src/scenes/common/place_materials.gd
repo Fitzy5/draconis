@@ -11,16 +11,10 @@ const BLOCKS := "wall_blocks"
 const ROCK := "wall_rock"
 const LEAVES := "wall_leaves"
 const BARK := "wall_bark"
+const NEAR_PATH := "res://art/textures/near/%s.png"
+const NEAR_SIZE := 2.6 ## Metres one picture of art/textures/near/ covers.
+const NEAR_LIGHT := 1.3 ## Makes up for what those pictures darken.
 const ROUGH_LIGHT := 1.35 ## Makes up for what the pictures of bark and rock darken.
-
-
-## A ground picture laid over a model by its place in the world, so the pictures of neighbours meet.
-static func ground_on_model(place: String) -> StandardMaterial3D:
-	var material := _pixels("ground_" + place)
-	material.uv1_triplanar = true
-	material.uv1_world_triplanar = true
-	material.uv1_scale = Vector3.ONE / PICTURE_SIZE
-	return material
 
 
 ## The KayKit dungeon pieces in the colors of one dungeon ("crypt" or "mine"), with stonework over them when `rough`.
@@ -57,6 +51,28 @@ static func nature(source: BaseMaterial3D, leaves: Color, bark: Color, stone: Co
 		material.albedo_color = stone * ROUGH_LIGHT
 		add_rough(material, ROCK)
 	return material
+
+
+## What a wall, beam or roof seen in first person is made of (M32-T4): a picture of art/textures/near/ with its relief and
+## its worn, shining places, in a color, laid on by place in the world. `tools/make_near_textures.py` makes the pictures.
+static func near(picture: String, color: Color) -> StandardMaterial3D:
+	var material := PrimitiveModels.matte(color * NEAR_LIGHT)
+	material.albedo_texture = load(NEAR_PATH % picture)
+	material.roughness_texture = material.albedo_texture
+	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_ALPHA
+	material.normal_enabled = true
+	material.normal_texture = load(NEAR_PATH % (picture + "_normal"))
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_triplanar_sharpness = 4.0
+	material.uv1_scale = Vector3.ONE / NEAR_SIZE
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return material
+
+
+## The ground of a place seen in first person, in its own colors.
+static func near_ground(place: String) -> StandardMaterial3D:
+	return near("ground_" + place, Color.WHITE)
 
 
 ## The flame of a wall torch: a glowing ball, without its light.

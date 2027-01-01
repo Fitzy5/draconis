@@ -10,6 +10,7 @@ enum Look { AUTO, DAY, DUNGEON }
 
 const DAY_ENVIRONMENT := preload("res://src/scenes/common/environment_day.tres")
 const DUNGEON_ENVIRONMENT := preload("res://src/scenes/common/environment_dungeon.tres")
+const NEAR_AMBIENT := 0.75 ## Of the ambient light is left under an open sky in first person, so that the sun and fires stand out.
 const FOG_SHADER := preload("res://src/scenes/common/fog_bank.gdshader")
 const DAY_SUN_ENERGY := 2.1 ## Strong, because a sun this low only grazes the ground.
 const DUNGEON_SUN_ENERGY := 1.3
@@ -83,10 +84,32 @@ func _day_environment() -> Environment:
 
 func _dungeon_environment() -> Environment:
 	var environment := DUNGEON_ENVIRONMENT
+	if not outdoors:
+		environment = environment.duplicate() as Environment # battles keep theirs
+		_deepen(environment)
+		environment.ambient_light_energy = 0.95
+		environment.volumetric_fog_enabled = true # the torches light up the dusty air around them
+		environment.volumetric_fog_density = 0.025
+		environment.volumetric_fog_length = 28.0
+		environment.volumetric_fog_albedo = Palette.shared().ambient
 	environment.background_color = Palette.shared().fog_dungeon
 	environment.ambient_light_color = Palette.shared().ambient
 	environment.fog_light_color = Palette.shared().fog_dungeon
 	return environment
+
+
+## What is seen from close by, in first person (M32-T4): dark corners and joints, and a glow around flames.
+func _deepen(environment: Environment) -> void:
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_white = 4.0
+	environment.ssao_enabled = true
+	environment.ssao_radius = 0.8
+	environment.ssao_intensity = 2.5
+	environment.ssao_light_affect = 0.35
+	environment.glow_enabled = true
+	environment.glow_intensity = 0.6
+	environment.glow_bloom = 0.02
+	environment.glow_hdr_threshold = 1.1
 
 
 ## Daylight over a place entered in first person (M28-T7), in the colors of its look: `top`, `horizon`, `fog` and `sun` are
@@ -102,6 +125,8 @@ func open_sky(colors: Dictionary) -> void:
 	sky.sky_cover_modulate = Color(horizon, sky.sky_cover_modulate.a)
 	sky.ground_horizon_color = fog
 	sky.ground_bottom_color = fog
+	environment.ambient_light_energy *= NEAR_AMBIENT
+	_deepen(environment)
 	world_environment.environment = environment
 	sun.light_color = Palette.color(colors["sun"])
 	sun.light_energy = colors["energy"]

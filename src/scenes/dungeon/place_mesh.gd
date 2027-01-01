@@ -1,15 +1,31 @@
 class_name PlaceMesh
 extends RefCounted
 ## Collects simple solids (boxes, poles, roofs, bare triangles) into one mesh with one surface per material, so that the
-## walls of a whole place cost a handful of draw calls. Used by PlaceShell. Faces are flat shaded; their pictures are laid
-## on by place in the world (PlaceMaterials.add_rough), so there are no UVs.
+## walls of a whole place cost a handful of draw calls. Used by PlaceShell. Faces are flat shaded, but for CAVE; their
+## pictures are laid on by place in the world (PlaceMaterials.near), so there are no UVs.
 
 ## A material's look: a palette color, a wall picture ("" = plain), or full color whatever the light.
 const GLOWS := "glows"
+const BLOCKS := "blocks" ## Large cut stones.
+const BRICKS := "bricks"
+const ROCK := "rock"
+const WOOD := "wood"
+const PLASTER := "plaster"
+const SHINGLES := "shingles"
+const LEAVES := "leaves"
+const CLOTH := "cloth"
+const CAVE := "cave" ## Rock without edges: the faces that meet in a point share its light.
+## The picture of a color that is given without one.
+const OF_COLOR: Dictionary[StringName, String] = {
+	&"leaf_fields": LEAVES, &"grass_tuft": LEAVES,
+	&"wood": WOOD, &"bark": WOOD, &"straw": WOOD, &"stone": BLOCKS, &"stone_pale": BLOCKS, &"stone_dark": BLOCKS,
+}
+const WATER_ROUGHNESS := 0.06
 
 static var _materials: Dictionary[String, StandardMaterial3D] = {}
 
 var _tools: Dictionary[String, SurfaceTool] = {}
+var _caves: Dictionary[String, PackedVector3Array] = {} ## Corners of the CAVE faces, kept until instance() knows all of them.
 
 
 ## A box of `size` around `at`, in the frame `where`.
@@ -74,11 +90,15 @@ func tri(a: Vector3, b: Vector3, c: Vector3, out: Vector3, color: StringName, ro
 	if normal.dot(out) < 0.0:
 		normal = -normal
 		corners = [a, b, c]
-	var key := "%s/%s" % [color, rough]
+	var picture: String = rough if rough != "" else OF_COLOR.get(color, "")
+	var key := "%s/%s" % [color, picture]
 	if not _tools.has(key):
 		_tools[key] = SurfaceTool.new()
 		_tools[key].begin(Mesh.PRIMITIVE_TRIANGLES)
-		_tools[key].set_material(_material(color, rough))
+		_tools[key].set_material(_material(color, picture))
+	if picture == CAVE:
+		_caves.get_or_add(key, PackedVector3Array()).append_array(PackedVector3Array(corners))
+		return
 	for corner in corners:
 		_tools[key].set_normal(normal)
 		_tools[key].add_vertex(corner)
@@ -86,6 +106,8 @@ func tri(a: Vector3, b: Vector3, c: Vector3, out: Vector3, color: StringName, ro
 
 func instance(node_name: String) -> MeshInstance3D:
 	var mesh := ArrayMesh.new()
+	for key in _caves:
+		_add_smooth(_tools[key], _caves[key])
 	for key in _tools:
 		_tools[key].commit(mesh)
 	var node := MeshInstance3D.new()
@@ -94,12 +116,29 @@ func instance(node_name: String) -> MeshInstance3D:
 	return node
 
 
+static func _add_smooth(tool: SurfaceTool, corners: PackedVector3Array) -> void:
+	var sums: Dictionary[Vector3i, Vector3] = {}
+	for i in range(0, corners.size(), 3):
+		var out := (corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i]) # as long as the face is large
+		for j in 3:
+			var point := Vector3i((corners[i + j] * 200.0).round())
+			sums[point] = sums.get(point, Vector3.ZERO) + out
+	for corner in corners:
+		tool.set_normal(sums[Vector3i((corner * 200.0).round())].normalized())
+		tool.add_vertex(corner)
+
+
 static func _material(color: StringName, rough: String) -> StandardMaterial3D:
 	var key := "%s/%s" % [color, rough]
 	if not _materials.has(key):
-		var material := PrimitiveModels.glowing(Palette.color(color)) if rough == GLOWS \
-				else PrimitiveModels.matte(Palette.color(color))
-		if rough != GLOWS and rough != "":
-			PlaceMaterials.add_rough(material, rough)
+		var material: StandardMaterial3D
+		if rough == GLOWS:
+			material = PrimitiveModels.glowing(Palette.color(color))
+		elif rough != "":
+			material = PlaceMaterials.near(ROCK if rough == CAVE else rough, Palette.color(color))
+		else:
+			material = PrimitiveModels.matte(Palette.color(color))
+			if color == &"water":
+				material.roughness = WATER_ROUGHNESS
 		_materials[key] = material
 	return _materials[key]

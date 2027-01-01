@@ -1,73 +1,70 @@
 class_name DungeonLook
 extends RefCounted
-## What a place entered in first person is dressed with (M18-T4, M28-T7): the floor, walls, props and light of each of the
-## 8 looks, and where they go. Crypt, mine and tower stand in KayKit stone pieces; the walls of the others are built by
-## PlaceShell. Display only: DungeonView builds the collision bodies, this adds what is seen.
+## What a place entered in first person is dressed with (M18-T4, M28-T7, M32-T4): the floor, walls, props and light of each
+## of the 8 looks, and where they go. The walls are built by PlaceShell; doors, banners and props are KayKit pieces. Display
+## only: DungeonView builds the collision bodies, this adds what is seen.
 ## Everything is picked from the cell numbers, so a dungeon looks the same on every visit.
 
 const PATH := "res://art/models/dungeon/%s.gltf"
 const MODEL_CELL := 4.0 ## A floor tile and a wall piece of the pack are 4 wide, and a wall is 4 high.
 const WALL_DEPTH := 1.0 ## Thickness of a plain wall piece, unscaled.
 const SIDES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-const STONEWORK: Array[String] = ["wall", "pillar"] ## Pieces that begin like this get the theme's wall picture.
+const STONEWORK := "wall" ## Pieces that begin like this get the theme's wall picture.
 
-## By `look` of the layout file (DungeonData.LOOKS). What a look leaves out comes from DEFAULTS. Repeating a piece in a list
-## makes it more common. A piece is a name in art/models/dungeon/, or a path under art/models/. `props` are [piece, scale] and fill the room corners in turn; `boss_prop` stands in the boss's room. `sheet`, `ground` and `rough` name pictures in art/textures/
+## By `look` of the layout file (DungeonData.LOOKS). What a look leaves out comes from DEFAULTS. A piece is a name in art/models/dungeon/, or a path under art/models/. `props` are [piece, scale] and fill the room corners in turn; `boss_prop` stands in the boss's room. `sheet` and `ground` name pictures in art/textures/
 ## (PlaceMaterials); `light`, `torch` and `ceiling` are colors of the Palette.
 const THEMES: Dictionary = {
 	&"crypt": { # Old Crypt: cut stone, banners and candles
-		"floors": ["floor_tile_large"],
-		"walls": ["wall", "wall", "wall", "wall_cracked", "wall", "wall_arched"],
-		"pillar": "pillar",
 		"banners": ["banner_patternA_red", "banner_patternA_blue", "banner_shield_brown"],
 		"props": [["candle_triple", 1.0], ["rubble_half", 0.35], ["candle_triple", 1.0], ["barrel_small_stack", 0.6]],
 		"boss_prop": ["chest_gold", 0.75],
 		"sheet": "crypt",
 		"ground": "old_crypt",
-		"rough": PlaceMaterials.BLOCKS,
-		"light": &"torch_light_crypt",
-		"torch": &"torch_light_crypt",
+		"wall": &"stone",
+		"trim": &"stone_dark",
+		"ribs": true,
+		"light": &"torch_light_crypt", # cold, against the warm torches
+		"power": 0.8,
 		"ceiling": &"stone_dark",
 	},
 	&"mine": { # Ember Mine: bare earth, timber, stores and a red glow
-		"floors": ["floor_dirt_large", "floor_dirt_large", "floor_dirt_large_rocky"],
-		"walls": ["wall_scaffold", "wall_cracked", "wall_scaffold", "wall"],
-		"pillar": "pillar",
 		"banners": [],
 		"props": [["barrel_large", 0.6], ["crates_stacked", 0.55], ["keg", 0.6], ["box_stacked", 0.4],
 				["rubble_half", 0.35]],
 		"boss_prop": ["coin_stack_small", 1.4],
+		"shell": PlaceShell.MINE,
+		"wall": &"brick",
 		"sheet": "mine",
 		"ground": "ember_mine",
-		"rough": PlaceMaterials.ROCK,
-		"light": &"torch_light",
-		"torch": &"torch_light",
-		"ceiling": &"bark",
+		"light": &"ember",
+		"light_drop": 0.9,
+		"ceiling": &"", # part of the shell
 		"beams": true,
 	},
 	&"cave": { # bare wet rock, pale mushrooms and puddles
-		"floors": ["floor_dirt_large", "floor_dirt_large", "floor_dirt_large_rocky"],
 		"shell": PlaceShell.ROCK,
 		"props": [["nature/stone_tallC.glb", 1.8], ["nature/stone_largeA.glb", 1.3], ["rubble_half", 0.35],
 				["nature/stone_tallA.glb", 1.5]],
 		"ground": "cave",
-		"rough": PlaceMaterials.ROCK,
 		"light": &"water_glint",
-		"power": 7.0,
+		"power": 2.0,
 		"light_drop": 1.0,
 		"ceiling": &"", # part of the shell
 	},
 	&"tower": { # pale stone, plank floors, rugs and high windows
-		"walls": ["wall", "wall", "wall_arched"],
 		"banners": ["banner_patternA_blue", "banner_shield_brown"],
 		"props": [["box_stacked", 0.45], ["candle_triple", 1.3], ["keg", 0.6], ["candle_triple", 1.3]],
 		"sheet": "tower",
 		"ground": "tower",
+		"wall": &"stone_pale",
+		"trim": &"stone",
+		"wall_picture": PlaceMesh.BRICKS,
+		"niche": &"books",
 		"ceiling": &"wood",
 		"beams": true,
 		"windows": true,
 		"light": &"flower",
-		"power": 3.0,
+		"power": 0.8,
 		"light_drop": 1.0,
 		"rug": &"leaf_red",
 	},
@@ -80,7 +77,6 @@ const THEMES: Dictionary = {
 		"sky": {"top": &"sky_horizon", "horizon": &"stone_pale", "fog": &"fog", "sun": &"torch_light", "energy": 1.9},
 	},
 	&"camp": { # trampled earth inside a palisade, tents and cook fires
-		"floors": ["floor_dirt_large", "floor_dirt_large_rocky", "floor_dirt_large"],
 		"shell": PlaceShell.PALISADE,
 		"props": [["nature/tent_smallOpen.glb", 4.2], ["props/weaponrack.gltf", 6.0], ["nature/tent_detailedClosed.glb", 3.4],
 				["nature/log_stack.glb", 2.4], ["nature/tent_smallClosed.glb", 4.2], ["props/target.gltf", 6.0]],
@@ -91,19 +87,16 @@ const THEMES: Dictionary = {
 		"sky": {"top": &"sky_horizon", "horizon": &"steel", "fog": &"fog", "sun": &"sun", "energy": 2.6},
 	},
 	&"ruin": { # overgrown broken walls under the open sky
-		"floors": ["floor_tile_large", "floor_tile_large", "floor_dirt_large_rocky"],
 		"shell": PlaceShell.RUIN,
 		"props": [["rubble_half", 0.4], ["nature/tree_oak.glb", 2.6], ["nature/stone_tallC.glb", 1.8], ["rubble_half", 0.3],
 				["nature/stump_round.glb", 2.8]],
 		"sheet": "tower",
 		"ground": "ruin",
-		"rough": PlaceMaterials.BLOCKS,
 		"tufts": &"grass_tuft",
 		"beyond": [["nature/tree_oak.glb", 7.0], ["nature/tree_default.glb", 8.0], ["nature/tree_oak.glb", 6.0]],
 		"sky": {"top": &"steel_dark", "horizon": &"water_glint", "fog": &"fog", "sun": &"flower", "energy": 2.2},
 	},
 	&"burnt_town": { # what is left of a street, under smoke and a red sky
-		"floors": ["floor_dirt_large", "floor_dirt_large_rocky"],
 		"shell": PlaceShell.BURNT,
 		"props": [["rubble_half", 0.4], ["nature/log_stack.glb", 2.2], ["props/crate_A_big.gltf", 5.0], ["rubble_half", 0.3]],
 		"pillar": "buildings/building_destroyed.gltf",
@@ -115,20 +108,22 @@ const THEMES: Dictionary = {
 	},
 }
 const DEFAULTS: Dictionary = {
-	"floors": [], ## KayKit floor tiles. None: the picture of the ground on a level floor.
-	"walls": [], ## KayKit wall pieces, when there is no `shell`.
-	"shell": &"", ## A style of PlaceShell instead.
-	"pillar": "pillar", ## On a wall cell with floor all around. Anything but the pillar is made to fill the cell.
+	"shell": PlaceShell.HEWN, ## Style of the walls.
+	"wall": &"stone", ## HEWN and the cave rock: the color of the walls,
+	"trim": &"stone_dark", ## of their foot, edges and ribs,
+	"wall_picture": PlaceMesh.BLOCKS, ## and the picture on them.
+	"pillar": "", ## A model instead of walls on a wall cell with floor all around, made to fill it.
 	"banners": [],
 	"boss_prop": ["chest_gold", 0.75],
 	"sheet": "mine",
-	"rough": PlaceMaterials.ROCK,
 	"light": &"torch_light",
 	"power": 1.0, ## Of the light in the middle of a room.
 	"light_drop": 0.4, ## How far it hangs under the ceiling: lower where beams or rock would hide it.
 	"torch": &"torch_light",
 	"ceiling": &"stone_dark", ## Empty: none.
 	"beams": false,
+	"niche": &"bones", ## What lies in the niches of HEWN walls: bones or books.
+	"ribs": false, ## Stone ribs under the ceiling, around every cell.
 	"windows": false, ## High slits of daylight on some walls.
 	"rug": &"", ## Color of a rug in each room.
 	"tufts": &"", ## Color of grass between the stones.
@@ -201,14 +196,10 @@ static func _model(look: Dictionary, path: String, scale: float) -> Node3D:
 
 ## One material for all pieces of a kind.
 static func _material(look: Dictionary, piece_name: String) -> StandardMaterial3D:
-	var kind := "ground" if piece_name.begins_with("floor") else "prop"
-	for start in STONEWORK:
-		if piece_name.begins_with(start):
-			kind = "rough"
-	var key := "%s/%s" % [look["sheet"], kind]
+	var is_wall := piece_name.begins_with(STONEWORK)
+	var key := "%s/%s" % [look["sheet"], is_wall]
 	if not _materials.has(key):
-		_materials[key] = PlaceMaterials.ground_on_model(look["ground"]) if kind == "ground" \
-				else PlaceMaterials.dungeon_piece(look["sheet"], look["rough"] if kind == "rough" else "")
+		_materials[key] = PlaceMaterials.dungeon_piece(look["sheet"], PlaceMaterials.BLOCKS if is_wall else "")
 	return _materials[key]
 
 
@@ -218,48 +209,17 @@ static func wall_position(layout: DungeonData, cell: Vector2i, side: Vector2i) -
 	return layout.cell_to_world(cell) + Vector3(side.x, 0.0, side.y) * (layout.cell_size + depth) * 0.5
 
 
-## Floor tiles, wall faces and pillars.
+## The ground, the walls and what belongs to them.
 static func build_stonework(layout: DungeonData) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Stonework"
 	var look := theme(layout.look)
-	var floors: Array = look["floors"]
-	var walls: Array = look["walls"]
-	var unit := layout.cell_size / MODEL_CELL
-	var doors := {}
-	for exit: Vector2i in layout.exits:
-		doors[[exit, door_side(layout, exit)]] = true
-	for y in layout.height:
-		for x in layout.width:
-			var cell := Vector2i(x, y)
-			if layout.is_wall(cell):
-				if is_pillar(layout, cell) and look["pillar"] != "pillar":
-					root.add_child(_filled_cell(layout, look, cell))
-				elif is_pillar(layout, cell) and look["shell"] == &"":
-					var pillar := piece(look, look["pillar"], 1.0)
-					# Widened to about its 3 m collision box.
-					pillar.scale = Vector3(1.7, layout.wall_height / MODEL_CELL, 1.7) * Vector3(unit / 0.75, 1.0, unit / 0.75)
-					pillar.position = layout.cell_to_world(cell)
-					root.add_child(pillar)
-				else:
-					continue
-			if not floors.is_empty():
-				var tile := piece(look, floors[_pick(cell, floors.size())], unit)
-				tile.position = layout.cell_to_world(cell) + Vector3(0.0, -0.05 * unit, 0.0)
-				root.add_child(tile)
-			if look["shell"] != &"":
-				continue
-			for side in SIDES:
-				if not layout.is_wall(cell + side) or is_pillar(layout, cell + side) or doors.has([cell, side]):
-					continue
-				var wall := piece(look, walls[_pick(cell + side * 3, walls.size())], unit)
-				wall.scale.y = layout.wall_height / MODEL_CELL
-				wall.position = wall_position(layout, cell, side)
-				wall.rotation.y = yaw_from_wall(side)
-				root.add_child(wall)
-	root.add_child(_level_ground(layout, look, 0.0 if floors.is_empty() else -0.07))
-	if look["shell"] != &"":
-		root.add_child(PlaceShell.build(layout, look["shell"], look["pillar"] != "pillar"))
+	if look["pillar"] != "":
+		for cell: Vector2i in layout.walls:
+			if is_pillar(layout, cell):
+				root.add_child(_filled_cell(layout, look, cell))
+	root.add_child(_level_ground(layout, look))
+	root.add_child(PlaceShell.build(layout, look))
 	if look["beams"]:
 		_add_beams(root, layout)
 	root.add_child(_build_details(layout, look))
@@ -268,16 +228,15 @@ static func build_stonework(layout: DungeonData) -> Node3D:
 	return root
 
 
-## The ground under everything: the floor of a look without tiles, and what shows at the foot of the walls.
-static func _level_ground(layout: DungeonData, look: Dictionary, height: float) -> MeshInstance3D:
+static func _level_ground(layout: DungeonData, look: Dictionary) -> MeshInstance3D:
 	var size := Vector2(layout.width, layout.height) * layout.cell_size
 	var plane := PlaneMesh.new()
 	plane.size = size + Vector2.ONE * (120.0 if is_outdoors(look) else 0.0)
-	plane.material = PlaceMaterials.ground_on_model(look["ground"])
+	plane.material = PlaceMaterials.near_ground(look["ground"])
 	var node := MeshInstance3D.new()
 	node.name = "Ground"
 	node.mesh = plane
-	node.position = Vector3(size.x / 2.0, height, size.y / 2.0)
+	node.position = Vector3(size.x / 2.0, 0.0, size.y / 2.0)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
@@ -308,8 +267,8 @@ static func _build_details(layout: DungeonData, look: Dictionary) -> Node3D:
 			var middle := (Vector2(rect.position) + Vector2(rect.size) / 2.0) * layout.cell_size
 			var where := Transform3D(Basis(), Vector3(middle.x, 0.0, middle.y))
 			var size := Vector2(rect.size) * layout.cell_size * 0.5
-			mesh.box(where, Vector3(0.0, 0.03, 0.0), Vector3(size.x, 0.06, size.y), &"gold")
-			mesh.box(where, Vector3(0.0, 0.05, 0.0), Vector3(size.x - 0.5, 0.06, size.y - 0.5), look["rug"])
+			mesh.box(where, Vector3(0.0, 0.03, 0.0), Vector3(size.x, 0.06, size.y), &"gold", PlaceMesh.CLOTH)
+			mesh.box(where, Vector3(0.0, 0.05, 0.0), Vector3(size.x - 0.5, 0.06, size.y - 0.5), look["rug"], PlaceMesh.CLOTH)
 	for y in layout.height:
 		for x in layout.width:
 			var cell := Vector2i(x, y)
@@ -456,7 +415,7 @@ static func _corner_prop(layout: DungeonData, cell: Vector2i, out: Vector2, choi
 static func _add_beams(root: Node3D, layout: DungeonData) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(layout.cell_size, 0.25, 0.3)
-	mesh.material = PrimitiveModels.matte(Palette.shared().wood)
+	mesh.material = PlaceMaterials.near(PlaceMesh.WOOD, Palette.shared().wood)
 	for y in layout.height:
 		for x in layout.width:
 			if layout.is_wall(Vector2i(x, y)) or y % 2 != 0:

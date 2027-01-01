@@ -26,10 +26,10 @@ func setup(new_id: StringName, on: bool) -> void:
 	var plate := Node3D.new()
 	plate.position = Vector3(0.0, HEIGHT, -OFF_WALL)
 	_model.add_child(plate)
-	_add_box(plate, Vector3(0.6, 1.0, 0.12), Vector3(0.0, 0.0, 0.06), PrimitiveModels.matte(palette.stone_pale))
+	_add_box(plate, Vector3(0.6, 1.0, 0.12), Vector3(0.0, 0.0, 0.06), PlaceMaterials.near(PlaceMesh.BLOCKS, palette.stone_pale))
 	_lever.position.z = 0.12
 	plate.add_child(_lever)
-	_add_box(_lever, Vector3(0.14, 0.14, 0.6), Vector3(0.0, 0.0, 0.3), PrimitiveModels.matte(palette.wood))
+	_add_box(_lever, Vector3(0.14, 0.14, 0.6), Vector3(0.0, 0.0, 0.3), PlaceMaterials.near(PlaceMesh.WOOD, palette.wood))
 	_add_box(_lever, Vector3(0.24, 0.24, 0.24), Vector3(0.0, 0.0, 0.6), PrimitiveModels.matte(palette.gold))
 	_lamp = _add_box(plate, Vector3(0.24, 0.24, 0.12), Vector3(0.0, 0.7, 0.06), null)
 	_light.position = Vector3(0.0, 0.7, 0.5)
