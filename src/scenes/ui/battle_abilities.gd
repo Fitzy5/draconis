@@ -41,11 +41,7 @@ func refresh() -> void:
 			var filled := _filled(unit, ability)
 			var uses := unit.get_uses_left(ability.id)
 			prices[ability.id] = "%s%d" % [Glyph.MANA, ability.mana_cost] if state.pays_mana(unit) else "×%d" % uses
-			if ability.is_class_power:
-				filled.description = ability.description.format({"amount": _shown_amount(unit, filled)})
-			elif ability.amount != 0:
-				filled.description = "Now %d%s. %s" % [_shown_amount(unit, filled), "%" if ability.is_percent else "",
-					ability.description]
+			filled.description = UnitSheet.effect_text(ability, _shown_amount(unit, filled))
 			abilities.append(filled)
 			var reason := _reason(unit, ability)
 			if reason.is_empty():
@@ -124,7 +120,7 @@ func _aim(unit_id: int, tile: Vector2i) -> void:
 	view.show_aim(filled, unit_id, tile)
 	if filled.effect == Ids.EFFECT_DAMAGE \
 			and BattleCards.check_ability(view.state, unit.unit_id, selected, unit_id, tile) == ActionResult.ERR_NONE:
-		view.show_damage_preview(BattleCards.damage_by_unit(view.state, filled, 0, unit.side, unit_id, tile))
+		view.show_damage_preview(BattleCards.damage_by_unit(view.state, filled, 0, unit.side, unit_id, tile), filled.damage_type)
 
 
 func _use(ability_id: StringName, target_id := BattleCards.NO_TARGET, tile := BattleCards.NO_TILE) -> void:

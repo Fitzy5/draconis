@@ -83,4 +83,4 @@ func _build(card: CardData, display_name: String, power: int) -> void:
 		picture.add_child(star)
 		star.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 1)
 	brief.show_text(Glyph.effect(card, BattleCards.scaled_amount(card, power)))
-	tooltip_text += "\n" + UnitSheet.break_lines(card.description)
+	tooltip_text += "\n" + UnitSheet.break_lines(UnitSheet.card_text(card, power))

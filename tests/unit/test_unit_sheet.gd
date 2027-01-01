@@ -63,7 +63,27 @@ func test_changed_stats_show_the_base_value() -> void:
 	stack.statuses.apply(stack, &"def_down", Ids.STAT_RESIST, -1, 1.0, 1)
 	var attack := _value(stack, "Attack")
 	assert_eq([attack.value, attack.base, attack.change], ["7.4", "3.4", 1])
-	assert_eq(_value(stack, "Resists").value, "slash 54, piercing 14")
+	assert_eq(_value(stack, "Resists").value, "%s 54, %s 14" % [Glyph.SLASH, Glyph.PIERCING])
+
+
+func test_each_damage_type_has_its_number_and_symbol() -> void:
+	var stack := _find(&"swordsman")
+	stack.type = stack.type.duplicate()
+	stack.type.atk = 4.0
+	stack.type.element = Ids.DAMAGE_FIRE
+	stack.set_auras({})
+	stack.count = 10
+	stack.set_modifier(&"test", Ids.STAT_DAMAGE_PCT, 0, 1.5)
+	assert_eq(UnitSheet.attack_brief(stack, _state.rules), "%s 4 %s + 1 %s" % [Glyph.ATK, Glyph.SLASH, Glyph.FIRE])
+	assert_eq(UnitSheet.damage_text(stack, _state.rules), "Total damage 10 × 4 +50%%\n60 %s + 15 %s = 75" % [Glyph.SLASH, Glyph.FIRE])
+
+
+func test_a_rules_text_shows_its_number_as_it_is_now() -> void:
+	var skills := SkillState.new()
+	var bolt := _content.cards.get_by_id(&"fire_bolt") as CardData
+	assert_eq(UnitSheet.card_text(bolt, 2), "Deal 18 %s damage to an enemy." % Glyph.FIRE)
+	skills.learn(_content.skills.get_by_id(&"deeper_burn") as SkillData)
+	assert_eq(UnitSheet.card_text(skills.improve_card(bolt, _state.rules), 2), "Deal 24 %s damage to an enemy." % Glyph.FIRE)
 
 
 func test_effects_list_buffs_and_debuffs_with_their_turns() -> void:

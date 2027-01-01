@@ -47,7 +47,7 @@ func get_text() -> String:
 	var numbers := {}
 	for field in NUMBER_FIELDS:
 		numbers[field] = absi(int(get(field)))
-	return description.format(numbers)
+	return Glyph.with_symbols(description.format(numbers))
 
 
 ## Problems with this definition (empty = valid); UnitTypeData.validate() includes them.

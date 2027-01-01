@@ -118,7 +118,7 @@ func apply_to_troop(stack: StackState) -> void:
 
 
 ## The card as the player plays it now: the same object when no skill changes it, otherwise a copy (definitions are
-## read-only) with the new numbers and a line about them under its text. Every skill of its tree makes a card
+## read-only) with the new numbers, which its text shows (UnitSheet.card_text). Every skill of its tree makes a card
 ## `card_strength_per_skill` percent stronger.
 func improve_card(card: CardData, rules: RulesConfig) -> CardData:
 	if card == null:
@@ -135,16 +135,6 @@ func improve_card(card: CardData, rules: RulesConfig) -> CardData:
 	if card.amount < 0 and (card.is_percent or card.effect == Ids.EFFECT_DAMAGE_PCT):
 		improved.amount = maxi(improved.amount, mini(card.amount, -rules.max_hex_percent))
 	improved.cost = maxi(card.cost - cost_cut, mini(card.cost, 1))
-	var notes := PackedStringArray()
-	if improved.amount != card.amount or improved.per_sp != card.per_sp:
-		var number := str(improved.amount)
-		if card.is_percent or card.effect == Ids.EFFECT_DAMAGE_PCT:
-			number += "%"
-		if improved.per_sp > 0:
-			number += " plus %d per Ability Power" % improved.per_sp
-		notes.append(number)
-	if notes.is_empty() and improved.cost == card.cost:
+	if improved.amount == card.amount and improved.per_sp == card.per_sp and improved.cost == card.cost:
 		return card
-	if not notes.is_empty():
-		improved.description += " Now %s." % ", ".join(notes)
 	return improved

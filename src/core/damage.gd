@@ -122,17 +122,28 @@ static func type_parts(attacker: StackState, target: StackState, rules: RulesCon
 	var ignored := 0.0
 	if is_shaped and attacker.get_shape(rules) == Ids.SHAPE_CONCENTRATED:
 		ignored = maxf(rules.concentrated_resist_ignored, attacker.get_perk(SkillData.PERK_RESIST_IGNORED) / 100.0)
-	var multiplier := part_through(target.get_resistance(attacker.type.damage_type) + extra_resistance, ignored)
-	if attacker.type.damage_type != Ids.DAMAGE_BLUNT:
-		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_EDGE) / 100.0
-	if target.statuses.is_hexed():
-		multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_VS_HEXED) / 100.0
-	var parts: Array[float] = [multiplier]
+	var shares := type_shares(attacker, rules)
+	var parts: Array[float] = []
+	for damage_type in shares:
+		var is_physical := damage_type == attacker.type.damage_type
+		var multiplier := shares[damage_type] * part_through(
+			target.get_resistance(damage_type) + (extra_resistance if is_physical else 0), ignored)
+		if is_physical and target.statuses.is_hexed():
+			multiplier *= 1.0 + attacker.get_perk(SkillData.PERK_VS_HEXED) / 100.0
+		parts.append(multiplier)
+	return parts
+
+
+## The damage types of an attack in the order they land, each with its share of the hit before the target's resistances:
+## 1.0 for the physical type, then what the element adds. With the attacker's perks.
+static func type_shares(attacker: StackState, rules: RulesConfig) -> Dictionary[StringName, float]:
+	var physical := attacker.type.damage_type
+	var shares: Dictionary[StringName, float] = {
+		physical: 1.0 if physical == Ids.DAMAGE_BLUNT else 1.0 + attacker.get_perk(SkillData.PERK_EDGE) / 100.0}
 	var element := attacker.get_element(rules)
 	if element != &"":
-		parts.append(attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0) \
-			* part_through(target.get_resistance(element), ignored))
-	return parts
+		shares[element] = attacker.get_element_share(rules) * (1.0 + attacker.get_perk(SkillData.PERK_ELEMENT) / 100.0)
+	return shares
 
 
 ## The part of a damage type that gets through a resistance: 0.8 for 20, 0.0 from IMMUNE on, 1.5 for -50. `ignored` is the

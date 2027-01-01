@@ -692,6 +692,17 @@ func test_the_attack_preview_is_what_the_attack_does_with_buffs_and_resistance()
 	assert_true(preview.damage.has(2), "the strike back is in it")
 
 
+func test_the_attack_preview_splits_the_damage_by_type():
+	var battle := _started(_config([_at(_made(&"a", 10, HERO, {"element": Ids.DAMAGE_FIRE}), Vector2i(2, 5))],
+		[_made(&"b", 9, ENEMY)]))
+	battle.stacks[3].anchor = Vector2i(3, 5)
+	_run_to(battle, 2)
+	var preview := _assert_preview_is_exact(battle, 3)
+	var types := preview.by_type[3]
+	assert_eq(types.keys(), [Ids.DAMAGE_SLASH, Ids.DAMAGE_FIRE])
+	assert_eq(types[Ids.DAMAGE_SLASH] + types[Ids.DAMAGE_FIRE], preview.damage[3])
+
+
 func test_the_attack_preview_covers_everybody_a_multi_strike_hits():
 	var battle := _started(_config([_at(_made(&"many", 9, HERO, {"traits": [&"multi_strike"] as Array[StringName]}),
 		Vector2i(2, 5))], [_made(&"b", 9, ENEMY), _made(&"c", 2, ENEMY)]))

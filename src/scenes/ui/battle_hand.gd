@@ -291,7 +291,7 @@ func _preview(instance_id: int, target_id: int, target_tile := BattleCards.NO_TI
 	var card := state.deck.get_card(instance_id)
 	if card.effect == Ids.EFFECT_DAMAGE:
 		view.show_damage_preview(BattleCards.damage_by_unit(state, card,
-			state.commander.get_spell_power(), Ids.SIDE_HERO, target_id, target_tile))
+			state.commander.get_spell_power(), Ids.SIDE_HERO, target_id, target_tile), card.damage_type)
 	if not changes_turn_order(card):
 		return
 	var targets: Array[int] = []
@@ -509,7 +509,7 @@ func _make_card(instance_id: int) -> Button:
 	brief.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	rows.add_child(brief)
 	rows.add_child(_label("Name", card.display_name))
-	var text := _label("Text", card.description, &"MutedLabel")
+	var text := _label("Text", UnitSheet.card_text(card, view.state.commander.get_spell_power()), &"MutedLabel")
 	for label: Label in [rows.get_node("Name"), text]:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(text)
