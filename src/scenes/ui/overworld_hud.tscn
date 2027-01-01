@@ -287,16 +287,44 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="TooltipName" type="Label" parent="Tooltip/Lines"]
+[node name="Head" type="HBoxContainer" parent="Tooltip/Lines"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="TooltipPortrait" type="TextureRect" parent="Tooltip/Lines/Head"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HeadLines" type="VBoxContainer" parent="Tooltip/Lines/Head"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="TooltipName" type="Label" parent="Tooltip/Lines/Head/HeadLines"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PanelTitle"
 
-[node name="TooltipThreat" type="RichTextLabel" parent="Tooltip/Lines"]
+[node name="TooltipThreat" type="RichTextLabel" parent="Tooltip/Lines/Head/HeadLines"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("line")
+
+[node name="TooltipArmy" type="HFlowContainer" parent="Tooltip/Lines"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="TooltipLeader" type="RichTextLabel" parent="Tooltip/Lines"]
 unique_name_in_owner = true

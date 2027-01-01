@@ -1,7 +1,6 @@
 {
   "id": "wolf_cave",
   "display_name": "Wolf Cave",
-  "text": "Shepherds have counted fewer sheep every week and followed the tracks to this cave. They did not follow them inside. The wolves are not alone in there, and whatever shares the den is bigger.",
   "look": "cave",
   "size": "small",
   "cell_size": 3.0,

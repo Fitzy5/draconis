@@ -44,6 +44,8 @@ var _banner_tween: Tween
 @onready var menu_button: Button = %MenuButton
 @onready var tooltip: PanelContainer = %Tooltip
 @onready var tooltip_name: Label = %TooltipName
+@onready var tooltip_portrait: TextureRect = %TooltipPortrait ## Of the leader of an enemy army.
+@onready var tooltip_army: HFlowContainer = %TooltipArmy
 @onready var tooltip_threat: IconLine = %TooltipThreat
 @onready var tooltip_leader: IconLine = %TooltipLeader
 @onready var tooltip_march: IconLine = %TooltipMarch
@@ -279,7 +281,7 @@ func _refresh_goal() -> void:
 ## Shows the tooltip of the map object under a screen position, or hides it when there is none.
 func hover_at(screen_position: Vector2) -> void:
 	var object_id := view.object_at_screen(screen_position)
-	if object_id == -1:
+	if object_id == -1 or _is_scenery(view.state.objects[object_id]):
 		hide_tooltip()
 		return
 	view.point_at_group(object_id)
@@ -289,7 +291,9 @@ func hover_at(screen_position: Vector2) -> void:
 		tooltip_name.text = info["name"]
 		tooltip_threat.show_text(info["threat"])
 		tooltip_threat.visible = info["threat"] != ""
-		tooltip_leader.show_text(describe_leader(EnemyArmy.ids_from(view.state.objects[object_id]), GameManager.get_content()))
+		var enemy_ids := enemies_of(view.state.objects[object_id], GameManager.get_content())
+		_show_army(enemy_ids, GameManager.get_content())
+		tooltip_leader.show_text(describe_leader(enemy_ids, GameManager.get_content()))
 		tooltip_leader.visible = tooltip_leader.plain != ""
 		tooltip_march.visible = view.state.marches.has(object_id)
 		if tooltip_march.visible:
@@ -300,7 +304,7 @@ func hover_at(screen_position: Vector2) -> void:
 		tooltip_stars.visible = info["stars"] > 0
 		tooltip_stars.show_stars(info["stars"])
 		tooltip.show()
-		tooltip.reset_size()
+	tooltip.reset_size() # every time: the rows of the army know their height only after the first layout
 	var window := get_viewport().get_visible_rect().size
 	var target := screen_position + TOOLTIP_OFFSET
 	# Flip to the other side of the mouse instead of leaving the window.
@@ -309,6 +313,51 @@ func hover_at(screen_position: Vector2) -> void:
 	if target.y + tooltip.size.y > window.y:
 		target.y = screen_position.y - TOOLTIP_OFFSET.y - tooltip.size.y
 	tooltip.position = target.max(Vector2.ZERO).round()
+
+
+## A landmark that has nothing (left) to take.
+static func _is_scenery(entry: Dictionary) -> bool:
+	return entry["type"] == Ids.OBJECT_LANDMARK and not entry.has("freed_by") and MapEvent.open_kind(entry) == &""
+
+
+## The army that has to be fought at a map object, one id per creature; empty for a peaceful one and for a place to explore.
+static func enemies_of(entry: Dictionary, content: Content) -> Array[StringName]:
+	if entry["type"] == Ids.OBJECT_ENCOUNTER:
+		return EnemyArmy.ids_from({EnemyArmy.KEY: (content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData).army})
+	return EnemyArmy.ids_from(entry)
+
+
+## Who leads an army: its enemy commander, else its strongest creature, which is also the figure on the map.
+static func leader_of(enemy_ids: Array[StringName], content: Content) -> UnitTypeData:
+	var leader: UnitTypeData = null
+	for stack in GameState.make_enemy_stacks(enemy_ids, content):
+		if stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+			return stack.type
+		if leader == null or PowerRating.creature_power(stack.type, content.rules) > PowerRating.creature_power(leader, content.rules):
+			leader = stack.type
+	return leader
+
+
+## The leader's portrait, and everybody else with their number.
+func _show_army(enemy_ids: Array[StringName], content: Content) -> void:
+	tooltip_portrait.visible = not enemy_ids.is_empty()
+	tooltip_army.visible = not enemy_ids.is_empty()
+	for chip in tooltip_army.get_children():
+		tooltip_army.remove_child(chip)
+		chip.queue_free()
+	if enemy_ids.is_empty():
+		return
+	tooltip_portrait.texture = Portraits.load_for(leader_of(enemy_ids, content).portrait)
+	for stack in GameState.make_enemy_stacks(enemy_ids, content):
+		if stack.type.kind == Ids.UNIT_KIND_ENEMY_COMMANDER:
+			continue
+		var chip := UnitFace.chip(stack, content.rules)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var unit_name := Label.new()
+		unit_name.name = "Name"
+		unit_name.text = stack.type.display_name
+		chip.get_child(0).add_child(unit_name)
+		tooltip_army.add_child(chip)
 
 
 func hide_tooltip() -> void:
@@ -365,19 +414,14 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 	var info := {"name": "", "threat": "", "gives": "", "stars": 0}
 	match entry["type"]:
 		Ids.OBJECT_ENEMY_GROUP:
-			var names: PackedStringArray = []
 			var enemy_ids := EnemyArmy.ids_from(entry)
-			for enemy_id in enemy_ids:
-				var definition := content.units.get_by_id(enemy_id) as UnitTypeData
-				if not names.has(definition.display_name):
-					names.append(definition.display_name)
-			info["name"] = ", ".join(names)
+			info["name"] = "Enemy army"
 			var threat := OverworldView.threat_of(enemy_ids, content, game)
 			if threat != &"":
 				info["threat"] = Glyph.threat(threat)
 		Ids.OBJECT_ENCOUNTER:
 			var encounter := content.encounters.get_by_id(StringName(entry["encounter_id"])) as EncounterData
-			info["name"] = encounter.title
+			info["name"] = MapEvent.title_of(encounter, null if game == null else game.army, content)
 			info["stars"] = encounter.stars
 			var threat := OverworldView.threat_of(EnemyArmy.ids_from({EnemyArmy.KEY: encounter.army}), content, game)
 			if threat != &"":
@@ -390,8 +434,12 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 			info["name"] = Visuals.place_name(Ids.OBJECT_TOWN)
 			info["gives"] = "Recruit, buy, heal"
 		Ids.OBJECT_LANDMARK:
-			info["name"] = entry["name"]
-			info["gives"] = UnitSheet.break_lines(entry["text"], LEADER_WIDTH)
+			if entry.has("freed_by"):
+				info["name"] = "Village"
+				info["gives"] = "Held by the enemy"
+			elif MapEvent.open_kind(entry) != &"":
+				info["name"] = MapEvent.TITLES[MapEvent.open_kind(entry)]
+				info["gives"] = describe_event(entry, content)
 		Ids.OBJECT_RED_CASTLE:
 			info["name"] = Visuals.place_name(Ids.OBJECT_RED_CASTLE)
 			var allies: Array[StackState] = []
@@ -402,6 +450,22 @@ static func describe_object(entry: Dictionary, content: Content, game: GameState
 				info["threat"] = Glyph.threat(threat)
 			info["gives"] = "The final battle"
 	return info
+
+
+## What a landmark holds: "200 gold", "Equipment", "8 × Swordsman", "+100 XP".
+static func describe_event(entry: Dictionary, content: Content) -> String:
+	var key := MapEvent.key_of(entry)
+	match key:
+		"gold":
+			return "%d gold" % entry[key]
+		"item":
+			return "Equipment, tier %d" % entry[key]
+		"xp":
+			return "+%d XP" % entry[key]
+	var units: PackedStringArray = []
+	for type_id: Variant in entry[key]:
+		units.append("%d × %s" % [entry[key][type_id], (content.units.get_by_id(StringName(str(type_id))) as UnitTypeData).display_name])
+	return ", ".join(units)
 
 
 func _unhandled_input(event: InputEvent) -> void:

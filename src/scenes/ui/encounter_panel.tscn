@@ -13,19 +13,13 @@ open_sound = &"story_open"
 title = "Encounter"
 panel_id = &"encounter"
 
-[node name="Text" type="Label" parent="VBox/Body" index="0"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(480, 0)
-layout_mode = 2
-autowrap_mode = 3
-
-[node name="Enemies" type="HFlowContainer" parent="VBox/Body" index="1"]
+[node name="Enemies" type="HFlowContainer" parent="VBox/Body" index="0"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 6
 theme_override_constants/v_separation = 6
 
-[node name="Facts" type="HBoxContainer" parent="VBox/Body" index="2"]
+[node name="Facts" type="HBoxContainer" parent="VBox/Body" index="1"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
@@ -47,7 +41,7 @@ unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("3_stars")
 
-[node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="3"]
+[node name="Buttons" type="HBoxContainer" parent="VBox/Body" index="2"]
 layout_mode = 2
 alignment = 2
 theme_override_constants/separation = 8

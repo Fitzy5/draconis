@@ -125,7 +125,7 @@ func test_hovering_each_kind_of_object_shows_its_tooltip() -> void:
 	var expected: Dictionary[StringName, Array] = {
 		Ids.OBJECT_ENEMY_GROUP: ["", ""],
 		Ids.OBJECT_DUNGEON_ENTRANCE: ["Old Crypt", "Explore on foot"],
-		Ids.OBJECT_LANDMARK: ["Millbrook", "The baker"],
+		Ids.OBJECT_LANDMARK: ["Recruits", "8 × Swordsman"],
 		Ids.OBJECT_TOWN: ["Lantern Company camp", "Recruit"],
 	}
 	for type: StringName in expected:

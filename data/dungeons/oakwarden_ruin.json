@@ -1,7 +1,6 @@
 {
   "id": "oakwarden_ruin",
   "display_name": "Oakwarden Ruin",
-  "text": "The Oakwardens gave this hall back to the forest three hundred years ago and buried their dead in its garden. Cultists have dug up the garden. The dead now hold the hall, and they do not know who is a friend.",
   "look": "ruin",
   "size": "small",
   "cell_size": 3.0,
