@@ -32,7 +32,7 @@ const STACK_SPOTS: Array[Vector3] = [ ## Beside the road, in the order the stack
 	Vector3(-4.5, 0.0, 12.0), Vector3(4.5, 0.0, 12.0), Vector3(-8.5, 0.0, 12.0), Vector3(8.5, 0.0, 12.0),
 	Vector3(-4.5, 0.0, 16.0), Vector3(4.5, 0.0, 16.0), Vector3(-8.5, 0.0, 16.0), Vector3(8.5, 0.0, 16.0),
 ]
-const SKY := {"top": &"sky_top", "horizon": &"sky_horizon", "fog": &"fog", "sun": &"sun", "energy": 2.4}
+const SKY := {"top": &"sky_top", "horizon": &"sky_horizon", "fog": &"fog", "sun": &"sun_low", "energy": 1.5}
 
 var game: GameState
 var base_screen: BaseScreen
