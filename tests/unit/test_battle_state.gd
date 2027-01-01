@@ -590,10 +590,10 @@ func test_melee_attack_and_retaliation_with_exact_numbers():
 	assert_true(result.ok)
 	assert_eq(result.events, [
 		{"type": &"attacked", "unit_id": 2, "target_id": 3, "hit": true, "amount": 30, "shot": false},
-		{"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 50},
+		{"type": &"damaged", "unit_id": 3, "amount": 30, "hp": 50, "damage_type": Ids.DAMAGE_SLASH},
 		{"type": &"creatures_killed", "unit_id": 3, "killed": 3, "count": 5},
 		{"type": &"retaliated", "unit_id": 3, "target_id": 2, "amount": 15},
-		{"type": &"damaged", "unit_id": 2, "amount": 15, "hp": 85},
+		{"type": &"damaged", "unit_id": 2, "amount": 15, "hp": 85, "damage_type": Ids.DAMAGE_SLASH},
 		{"type": &"creatures_killed", "unit_id": 2, "killed": 1, "count": 9}] as Array[Dictionary])
 	assert_eq([battle.stacks[2].count, battle.stacks[2].top_hp], [9, 5])
 	assert_eq(battle.stacks[3].count, 5)

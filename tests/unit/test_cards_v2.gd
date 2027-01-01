@@ -255,6 +255,17 @@ func test_the_other_units_turns_give_no_card():
 	assert_eq(battle.get_cards_left(), 1)
 
 
+func test_every_card_is_played_by_a_click_on_a_unit_or_a_tile():
+	var battle := _battle(_bolts(1))
+	var enemies: Array[int] = []
+	for stack in battle.get_stacks_on_side(ENEMY):
+		enemies.append(stack.unit_id)
+	assert_eq(BattleCards.click_targets(battle, _content.cards.get_by_id(&"rain_of_arrows")), enemies)
+	assert_eq(BattleCards.click_targets(battle, _content.cards.get_by_id(&"quick_draw")), [COMMANDER] as Array[int])
+	for card: CardData in _content.cards.get_all():
+		assert_eq(BattleCards.click_targets(battle, card).is_empty(), card.needs_tile_choice(), card.id)
+
+
 func test_waiting_keeps_the_hand_but_after_a_card_it_ends_the_turn():
 	var battle := _real_battle(_bolts(8, {"cost": 1}))
 	_run_to(battle, COMMANDER)

@@ -294,15 +294,36 @@ func cancel_aim() -> void:
 func show_aim(definition: EffectData, unit_id := BattleCards.NO_TARGET, tile := BattleCards.NO_TILE) -> void:
 	hide_damage_preview()
 	var side := Ids.SIDE_HERO
-	var valid := BattleCards.valid_targets(state, definition, side)
+	var valid := BattleCards.click_targets(state, definition, side)
 	var hit: Array[int] = []
 	if definition.needs_tile_choice():
 		if tile != BattleCards.NO_TILE:
 			hit = BattleCards.area_targets(state, tile, definition.area_size)
 	elif valid.has(unit_id):
-		hit = [unit_id]
+		if definition.needs_target_choice():
+			hit = [unit_id]
+		else:
+			hit = valid
 	grid_view.show_aim(valid, hit, tile if definition.needs_tile_choice() else BattleCards.NO_TILE,
 		definition.area_size)
+
+
+## Starts aiming a card or ability: the next click on a unit or tile uses it, whatever it does.
+func begin_aim(definition: EffectData) -> void:
+	battle_input.picking = not definition.needs_tile_choice()
+	battle_input.picking_tile = definition.needs_tile_choice()
+	show_aim(definition)
+	var what := "pick a unit"
+	match definition.target:
+		Ids.TARGET_AREA:
+			what = "pick the centre of the area"
+		Ids.TARGET_ALL_ALLIES:
+			what = "click any of your units to use it on all of them"
+		Ids.TARGET_ALL_ENEMIES:
+			what = "click any enemy to use it on all of them"
+		Ids.TARGET_NONE:
+			what = "click %s to use it" % state.commander.type.display_name
+	hint_label.text = "%s: %s" % [definition.display_name, what]
 
 
 ## What a damage card or ability would do to each unit, at the cursor: "Goblin 18 (fire)  (skull) 2".
@@ -363,7 +384,7 @@ func get_losses() -> AutoCombat.Result:
 func _process(delta: float) -> void:
 	if state == null:
 		return
-	grid_view.declutter_labels(camera)
+	grid_view.sort_markers(camera)
 	_update_inspect(delta)
 	var ready := battle_input.ready_unit() != null
 	var can_act := ready and state.get_actions_left() > 0
