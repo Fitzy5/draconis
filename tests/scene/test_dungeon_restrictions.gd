@@ -240,6 +240,9 @@ func test_an_ability_allowed_everywhere_works_in_a_dungeon_battle() -> void:
 		func(stack: StackState) -> bool: return stack.type.id == &"archer")[0] as StackState
 	var def_before := archer.get_stat(Ids.STAT_RESIST)
 	await _click(button)
+	assert_eq(archer.get_stat(Ids.STAT_RESIST), def_before, "it waits for a click on the field")
+	_view.battle_input.unit_picked.emit(archer.unit_id)
+	await _settle()
 	assert_gt(archer.get_stat(Ids.STAT_RESIST), def_before, "a real click used Shield Wall")
 	assert_eq(_state.get_actions_left(), 1, "using an ability cost one of the knight's two actions")
 
@@ -274,6 +277,8 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	assert_false(_view.battle_hand.get_card_button(rally).disabled, "Rally is not greyed out on the overworld")
 	var mov := archer.get_stat(Ids.STAT_MOV)
 	await _click(_view.battle_hand.get_card_button(rally))
+	_view.battle_input.unit_picked.emit(archer.unit_id)
+	await _settle()
 	assert_eq(archer.get_stat(Ids.STAT_MOV), mov + 1, "a real click played Rally")
 	# One card a turn, so Battle Cry waits for the commander's next one.
 	assert_true(_state.apply_action(CombatAction.defend(COMMANDER)).ok)
@@ -291,5 +296,7 @@ func test_the_same_cards_and_abilities_work_on_the_overworld() -> void:
 	var skeletons := _state.get_stacks_on_side(Ids.SIDE_ENEMY)[0]
 	var hp := skeletons.get_total_hp()
 	await _click(button)
+	_view.battle_input.unit_picked.emit(skeletons.unit_id)
+	await _settle()
 	assert_lt(skeletons.get_total_hp(), hp, "Volley hit the skeletons")
 	assert_ne(_state.get_active_stack(), archer, "Volley was the archer's one action")

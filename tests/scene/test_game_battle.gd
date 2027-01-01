@@ -129,6 +129,8 @@ func test_one_card_a_turn_from_a_hand_of_five() -> void:
 	assert_eq(hand.get_shown_ids().size(), 5)
 	assert_eq(panel.spell_line.hint, "Can use 1 ability card")
 	hand.press_card(_card(&"quick_draw"))
+	assert_eq(hand.get_shown_ids().size(), 5, "nothing is played before the click on the field")
+	_view.battle_input.unit_picked.emit(COMMANDER)
 	await wait_process_frames(2)
 	assert_eq(hand.get_shown_ids().size(), 4, "the other cards stay in sight")
 	var left := hand.get_card_button(hand.get_shown_ids()[0])
@@ -191,8 +193,8 @@ func test_ability_buttons_show_uses_and_use_the_ability() -> void:
 	_view.abilities.refresh()
 	button = _view.abilities.get_ability_button(ability.id)
 	button.pressed.emit()
-	if ability.needs_target_choice():
-		_view.battle_input.unit_picked.emit(BattleCards.valid_targets(_state, ability, Ids.SIDE_HERO)[0])
+	assert_eq(_state.deck.mana, 5, "nothing is used before the click on the field")
+	_view.battle_input.unit_picked.emit(BattleCards.click_targets(_state, ability, Ids.SIDE_HERO)[0])
 	assert_eq(_state.deck.mana, 5 - ability.mana_cost)
 	assert_eq(_state.get_actions_left(), 1, "it cost one of the champion's two actions")
 

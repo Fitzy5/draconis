@@ -87,6 +87,20 @@ static func valid_targets(battle: BattleState, definition: EffectData, side: Str
 	return result
 
 
+## Unit ids (ascending) the player may click to use the definition: nothing is used before that click. The targets of one aimed
+## at a unit, everyone on the side of one for a whole side, the commander for one without a target. Empty for an area: there a
+## tile is clicked.
+static func click_targets(battle: BattleState, definition: EffectData, side: StringName = Ids.SIDE_HERO) -> Array[int]:
+	if definition.needs_target_choice():
+		return valid_targets(battle, definition, side)
+	var result: Array[int] = []
+	if definition.target == Ids.TARGET_NONE:
+		result.append(battle.commander_unit_id)
+	for stack in _targets(battle, definition, side, NO_TARGET):
+		result.append(stack.unit_id)
+	return result
+
+
 ## Applies a definition used by `side` with this power (mana is Deck's, logging BattleState's). Returns the
 ## events. The caller has checked it: a use check_use() refuses is an error that changes nothing.
 static func apply_card(battle: BattleState, definition: EffectData, power: int, target_id: int,
