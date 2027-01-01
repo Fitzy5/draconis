@@ -1,7 +1,6 @@
 {
   "id": "watchtower",
   "display_name": "Old Watchtower",
-  "text": "The garrison of this tower stopped getting its pay, so it stopped guarding the road and began to charge for it. Mages have joined the deserters since. They have seen you, and they are arguing about your price.",
   "look": "tower",
   "size": "small",
   "cell_size": 3.0,

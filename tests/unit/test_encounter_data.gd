@@ -59,10 +59,6 @@ func test_the_real_data_has_the_values_of_the_plan() -> void:
 		var encounter := content.encounters.get_by_id(id) as EncounterData
 		assert_eq([encounter.stars, Dictionary(encounter.army), Array(encounter.champions), encounter.faction],
 			ENCOUNTERS[id], id)
-	var wagon := content.encounters.get_by_id(&"prison_wagon") as EncounterData
-	assert_string_contains(wagon.get_closing_text(&"knight"), "attack uphill")
-	assert_string_contains(wagon.get_closing_text(&"mage"), "Uncle first")
-	assert_string_contains(wagon.get_closing_text(), "A cousin climbs out")
 
 	assert_eq(content.story.size(), BEATS.size())
 	for beat: StoryBeatData in content.story.get_all():
@@ -80,7 +76,8 @@ func test_bad_data_is_refused() -> void:
 			[&"encounters", &"goblin_toll", {"stars": 4}, "stars must be 1 to 3"],
 			[&"encounters", &"goblin_toll", {"faction": &"moon_people"}, "faction 'moon_people' is not one of"],
 			[&"encounters", &"goblin_toll", {"army": {&"goblin": 0}}, "goblin must be at least 1"],
-			[&"encounters", &"goblin_toll", {"champion_closing_texts": {&"mage": "Hello."}}, "'mage' is not one of its champions"],
+			[&"encounters", &"goblin_toll", {"event": &"riddle"}, "event 'riddle' is not one of"],
+			[&"encounters", &"goblin_toll", {"event": &"recruits"}, "go with the event 'recruits'"],
 			[&"story", &"the_gate", {"trigger": &"full_moon"}, "trigger 'full_moon' is not one of"],
 			[&"story", &"into_the_forest", {"trigger_id": &"moon"}, "trigger_id 'moon' is not one of"],
 			[&"passives", &"war_band", {"effects": {&"luck": 1}}, "'luck' is not one of"],
@@ -99,6 +96,7 @@ func test_bad_data_is_refused() -> void:
 	# Units are checked by Content, which has the units catalog.
 	var stranger := (content.encounters.get_by_id(&"goblin_toll") as EncounterData).duplicate(true) as EncounterData
 	stranger.id = &"strangers"
+	stranger.event = MapEvent.RECRUITS
 	stranger.army = {&"joker": 2}
 	stranger.champions = [&"wolf"]
 	assert_true(content.encounters.add_resource(stranger, EncounterData))

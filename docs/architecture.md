@@ -522,15 +522,15 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
   holds it, and `GameState.choose_loot(take_gold, content)` gives one of the two. `RewardPanel` asks; saving waits for it.
 - `EncounterRewards.pick_gear(tier, game, content)` picks an item of the `ItemPool`, the same equipment the Shop sells, and
   `give_gear(item, game, loot)` hands it over.
-- Every place on the map has a `text` in its layout: `GameManager.meet_place` shows it in the `EncounterPanel` before going in.
-- After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`; the closing text
-  is `EncounterData.get_closing_text(loot.champion_id)`.
+- `GameManager.meet_place` shows who is in a place in the `EncounterPanel` before going in.
+- `GameState.take_event(object_id, content)` gives what a landmark holds (`MapEvent`), once, as a `Loot` with `event` set.
+- After an encounter `Loot` also has `encounter_id`, `champion_id` and `faction`.
 
 ### 8.2 Classes
 
 | Class | File | What it is |
 |---|---|---|
-| `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): texts, `stars`, `army`, `champions`, `faction`; `get_closing_text(joined)`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
+| `EncounterData` | `encounter_data.gd` | Read-only encounter (4d.4): `event`, `stars`, `army`, `champions`, `faction`. Its place is the map object's `tile` and `pos`. M22-T2 fights it, M22-T7 shows it. |
 | `EncounterRewards` | `encounter_rewards.gd` | Stateless 4d.5: `roll_offer`, `give_offer`, `pick_gear`, `give_gear`, `check_tier`. Weights are `RulesConfig.reward_*`. |
 | `StoryBeatData` | `story_beat_data.gd` | Read-only story moment (4d.3): text, `order`, `trigger` and `trigger_id`. `StoryBeats` decides when it is due. |
 | `StoryBeats` | `story_beats.gd` | Stateless: `next_due(game, content)`, `is_due(beat, game)`. |
@@ -570,7 +570,7 @@ landmarks. Piles, chests, card pedestals, food, wood and `overworld_01` are gone
   `GameState.victory_gold` and `HeroProgression.xp_for_victory`. Heals go through `BattleCards.heal_amount`.
 - Field Medic: `apply_battle_result` gives the creatures back and lists them in `Loot.recovered`.
 
-**Held settlements (4d.3):** a landmark with `freed_by` changes look and text when that encounter is won
+**Held settlements (4d.3):** a landmark with `freed_by` changes its look when that encounter is won
 (`OverworldState.free_settlements`, called by `GameState`); it is saved like any other field of a map object.
 
 **M22-T4 (friendly factions at Veyra, story moments), done:**

@@ -5,9 +5,7 @@
 [resource]
 script = ExtResource("1_encounter")
 id = &"uncles_stand"
-title = "The oak and the red banners"
-text = "Soldiers with red banners have caught an old knight against a fallen oak. He uses the ground so well that Jan stops to watch. \"That is my uncle,\" says Leo."
-closing_text = "\"You left your left side open,\" Bastian Draconis tells Jan, and embraces his nephew. Leo lets him. \"They told me you were dead,\" says Leo. \"They told me the same about you,\" says Bastian. \"I did not believe it. Did you?\""
+event = &"recruits"
 stars = 2
 army = Dictionary[StringName, int]({
 &"swordsman": 36,
