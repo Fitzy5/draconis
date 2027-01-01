@@ -1,7 +1,6 @@
 {
   "id": "millbrook_cellar",
   "display_name": "Millbrook Mill Cellar",
-  "text": "The old mill at Millbrook burned down years ago, but its cellar is still in use. Goblins carry sacks of stolen flour in at night and come out without them. The room where they keep the rest is shut, and three levers somewhere in the walls open it.",
   "look": "cave",
   "size": "small",
   "cell_size": 3.0,

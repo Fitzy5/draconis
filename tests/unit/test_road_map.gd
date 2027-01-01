@@ -145,7 +145,8 @@ func test_the_map_holds_act_1_and_all_15_places() -> void:
 	assert_eq(places.size(), 15, "every place has one entrance")
 	for object_id in _ids_of(Ids.OBJECT_LANDMARK):
 		assert_true(Visuals.shared().landmarks.has_id(StringName(_world.objects[object_id]["landmark_id"])),
-			"%s has a look" % _world.objects[object_id]["name"])
+			"landmark %d has a look" % object_id)
+		assert_ne(MapEvent.key_of(_world.objects[object_id]), "", "landmark %d has something to take" % object_id)
 	for object_id in _ids_of(Ids.OBJECT_ENEMY_GROUP):
 		var guard: String = _world.objects[object_id].get("guard", "g1") # groups that guard nothing give what g1 gives
 		assert_eq(_world.objects[object_id].get("reward_tier", EncounterRewards.DEFAULT_TIER), 1 if guard == "g1" else 2, guard)

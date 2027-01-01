@@ -62,6 +62,9 @@ func _draw() -> void:
 				_draw_mark(at, 2, colors.menu_text)
 			Ids.OBJECT_ENCOUNTER:
 				_draw_diamond(at, 4, colors.menu_accent)
+			Ids.OBJECT_LANDMARK:
+				if MapEvent.open_kind(_state.objects[object_id]) != &"":
+					_draw_diamond(at, 2, colors.menu_accent)
 			Ids.OBJECT_ENEMY_GROUP:
 				_draw_mark(at, 1, view.get_threat_color(object_id))
 	_draw_frame()

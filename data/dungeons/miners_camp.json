@@ -1,7 +1,6 @@
 {
   "id": "miners_camp",
   "display_name": "Miners' Camp",
-  "text": "The tents of the miners still stand, and goblins cook in their pots. They have found the powder store as well. They keep it dry, which is clever, and they smoke beside it, which is not.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,

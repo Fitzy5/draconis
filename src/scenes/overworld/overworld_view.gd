@@ -22,6 +22,8 @@ signal enemy_group_destroyed(loot: GameState.Loot)
 ## The party stopped on an encounter (sent when the walk ends, or on a click on the one it stands on). GameManager opens
 ## its panel (M22-T7).
 signal encounter_reached(object_id: int)
+## The party stopped on a landmark (sent when the walk ends). GameManager takes what it holds.
+signal landmark_reached(object_id: int)
 ## A walk led into another region and has ended without reaching anything: a story moment may be due.
 signal region_crossed
 ## The party stopped on a dungeon entrance (sent when the walk animation ends).
@@ -59,6 +61,11 @@ const THREAT_COLORS: Dictionary[StringName, Color] = {
 	PowerRating.THREAT_WEAK: Color(0.25, 0.8, 0.3), PowerRating.THREAT_EVEN: Color(0.98, 0.85, 0.2),
 	PowerRating.THREAT_STRONG: Color(0.98, 0.5, 0.1), PowerRating.THREAT_DEADLY: Color(0.85, 0.1, 0.1),
 }
+## Icon over a landmark that holds something, by MapEvent kind.
+const EVENT_MARKS: Dictionary[StringName, String] = {
+	MapEvent.TREASURE: Glyph.GOLD, MapEvent.RECRUITS: Glyph.STACK, MapEvent.XP: "★",
+}
+const EVENT_MARK_HEIGHT := 1.9 ## Over the ground [PLACEHOLDER].
 const GROUP_UNIT_SCALE := 1.3 ## A group's figure is drawn larger so it reads from the map camera.
 const BIG_UNIT_GROWTH := 0.25 ## Extra size per footprint tile, so a dragon reads bigger than a goblin.
 const BOB_HEIGHT := 0.07 ## The rider's walk bob.
@@ -212,6 +219,7 @@ func _model_key(entry: Dictionary) -> Array:
 			key.append(StringName(entry["encounter_id"]))
 		Ids.OBJECT_LANDMARK:
 			key.append(StringName(entry["landmark_id"]))
+			key.append(MapEvent.open_kind(entry))
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			key.append(StringName(entry.get("dungeon_id", "")))
 		_:
@@ -262,8 +270,22 @@ func _make_object(entry: Dictionary) -> Node3D:
 			return _make_encounter(entry["encounter_id"])
 		Ids.OBJECT_TOWN:
 			return _make_base(entry)
+		Ids.OBJECT_LANDMARK:
+			return _make_landmark(entry)
 		_:
 			return ModelLibrary.object(entry)
+
+
+## The scenery, with an icon over it while there is something to take.
+func _make_landmark(entry: Dictionary) -> Node3D:
+	var landmark := ModelLibrary.object(entry)
+	var kind := MapEvent.open_kind(entry)
+	if kind != &"":
+		var mark := _world_label(EVENT_MARKS[kind], Palette.shared().menu_accent)
+		mark.name = "EventMark"
+		landmark.add_child(mark)
+		mark.position.y = EVENT_MARK_HEIGHT
+	return landmark
 
 
 ## The player's base with the buildings that stand: its scene has a node named after each building that is bought.
@@ -711,6 +733,8 @@ func arrival_signal(object_type: StringName) -> Signal:
 			return enemy_group_reached
 		Ids.OBJECT_ENCOUNTER:
 			return encounter_reached
+		Ids.OBJECT_LANDMARK:
+			return landmark_reached
 		Ids.OBJECT_DUNGEON_ENTRANCE:
 			return dungeon_entrance_reached
 		Ids.OBJECT_TOWN:

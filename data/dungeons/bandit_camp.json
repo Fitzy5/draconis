@@ -1,7 +1,6 @@
 {
   "id": "bandit_camp",
   "display_name": "Bandit Camp",
-  "text": "Smoke rises behind a fence of sharpened logs. The bandits inside sold their swords to House Corvane and still rob the road for themselves. They sleep in turns, and they sleep on top of what they took.",
   "look": "camp",
   "size": "small",
   "cell_size": 3.0,

@@ -866,8 +866,8 @@ func test_corrupt_gear_progress_or_road_object_is_an_error() -> void:
 			["progress", {"seen_beats": ["the_gate", "the_gate"]}, "'the_gate' is not a known story moment listed once"],
 			["overworld", {"objects": [{"id": 1, "type": "encounter", "tile": [6, 36], "encounter_id": "party"}]},
 				"unknown encounter 'party'"],
-			["overworld", {"objects": [{"id": 1, "type": "landmark", "tile": [6, 36], "landmark_id": "mill", "name": "Mill"}]},
-				"needs a 'text'"],
+			["overworld", {"objects": [{"id": 1, "type": "landmark", "tile": [6, 36], "landmark_id": "mill", "gold": 5, "xp": 5}]},
+				"can have only one of"],
 			["progress", {"battles_won": -1}, "progress.battles_won"],
 			["progress", {"won": 1}, "progress.won must be true or false"],
 			["overworld", {"objects": [{"id": 1, "type": "gear_chest", "tile": [6, 36], "gear_id": "excalibur"}]},
@@ -887,10 +887,26 @@ func test_encounters_and_landmarks_on_the_map_survive_a_save() -> void:
 	var id := game.overworld.add_object(Ids.OBJECT_ENCOUNTER, tile, {"encounter_id": "goblin_toll"})
 	assert_ne(id, -1)
 	assert_ne(game.overworld.add_object(Ids.OBJECT_LANDMARK, tile + Vector2i(0, -1),
-		{"landmark_id": "mill", "name": "Old mill", "text": "The wheel still turns."}), -1)
+		{"landmark_id": "mill", "units": {"bowman": 4}}), -1)
 	var loaded := _round_trip(game)
 	_assert_same_game(loaded, game)
 	assert_eq(loaded.overworld.objects[id]["encounter_id"], "goblin_toll")
+
+
+## Before M32-T3 a landmark had a name and a story instead of something to take.
+func test_the_landmarks_of_an_old_save_get_the_events_of_the_map() -> void:
+	var game := _new_game()
+	var data := SaveSystem.to_dict(game)
+	for entry: Dictionary in data["overworld"]["objects"]:
+		if entry["type"] == "landmark":
+			for key: String in MapEvent.KEYS:
+				entry.erase(key)
+			entry.merge({"name": "A farm", "text": "Good soil."})
+			if entry.has("freed_by"):
+				entry["freed_text"] = "Free."
+	var result := SaveSystem.from_dict(data, _content)
+	assert_true(result.ok, result.error)
+	_assert_same_game(result.state, game)
 
 
 ## The fields of M22-T1 are optional like all others.

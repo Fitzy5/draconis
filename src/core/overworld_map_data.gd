@@ -202,6 +202,12 @@ static func read_object(raw: Dictionary) -> Variant:
 	entry["tile"] = tile
 	if typeof(entry.get("resource")) == TYPE_STRING:
 		entry["resource"] = StringName(entry["resource"])
+	if typeof(entry.get("units")) == TYPE_DICTIONARY:
+		var units: Dictionary = {}
+		for type_id: Variant in entry["units"]:
+			var count: Variant = entry["units"][type_id]
+			units[type_id] = int(count) if typeof(count) == TYPE_FLOAT and count == floorf(count) else count
+		entry["units"] = units
 	entry.erase("pos")
 	if typeof(entry.get("enemies")) == TYPE_ARRAY:
 		var enemy_ids: Array = []

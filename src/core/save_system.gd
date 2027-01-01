@@ -854,9 +854,26 @@ class _Reader:
 			world.is_sneaking = data.get("sneaking", false)
 		if data.has("objects"):
 			var entries: Array = _list(data, "objects", "overworld")
+			var new_landmarks: Dictionary[Vector2i, Dictionary] = {}
+			for entry: Dictionary in world.objects.values():
+				if entry["type"] == Ids.OBJECT_LANDMARK:
+					new_landmarks[entry["tile"]] = entry
 			world.clear_objects()
 			for i in entries.size():
+				_update_landmark(entries[i], new_landmarks)
 				_read_object(entries[i], "overworld.objects[%d]" % i, world)
+
+	## In a save from before M32-T3 a landmark has a name and a story: both go, and it gets the event of the map file.
+	func _update_landmark(raw: Variant, new_landmarks: Dictionary[Vector2i, Dictionary]) -> void:
+		if typeof(raw) != TYPE_DICTIONARY or raw.get("type") != String(Ids.OBJECT_LANDMARK) or not raw.has("text"):
+			return
+		for key: String in ["name", "text", "freed_text"]:
+			raw.erase(key)
+		var tile: Variant = OverworldMapData.read_point(raw.get("tile"))
+		var now: Dictionary = {} if tile == null else new_landmarks.get(Vector2i(tile), {})
+		var event := MapEvent.key_of(now)
+		if event != "":
+			raw[event] = now[event]
 
 	func _read_object(raw: Variant, where: String, world: OverworldState) -> void:
 		if typeof(raw) != TYPE_DICTIONARY:
@@ -890,6 +907,10 @@ class _Reader:
 			for enemy_id: Variant in fields.get(EnemyArmy.KEY, {}):
 				if not _content.units.has_id(StringName(str(enemy_id))):
 					problem = "unknown enemy '%s'" % enemy_id
+		if problem == "" and object_type == Ids.OBJECT_LANDMARK:
+			for type_id: Variant in fields.get("units", {}):
+				if not _content.units.has_id(StringName(str(type_id))):
+					problem = "unknown creature '%s'" % type_id
 		if problem == "" and object_type == Ids.OBJECT_ENCOUNTER \
 				and not _content.encounters.has_id(StringName(str(fields["encounter_id"]))):
 			problem = "unknown encounter '%s'" % fields["encounter_id"]

@@ -124,14 +124,14 @@ WOODS = {"1": 0.13, "2": 0.50, "3": 0.10, "4": 0.13, "5": 0.16}
 MUD = {"3": 0.42}
 
 
-def landmark(x, y, look, name, text):
-    return {"type": "landmark", "pos": (x, y), "landmark_id": look, "name": name, "text": text}
+def landmark(x, y, look, **event):
+    """`event`: the one thing the party finds here: gold, item (the tier of a piece of equipment), units or xp (for Jan)."""
+    return {"type": "landmark", "pos": (x, y), "landmark_id": look, **event}
 
 
-def settlement(x, y, look, name, text, freed_by, freed_text):
+def settlement(x, y, look, freed_by, **event):
     """A landmark that House Corvane holds until the encounter `freed_by` is won. Its looks are <look>_held and <look>_freed."""
-    return {**landmark(x, y, look + "_held", name, text),
-            "freed_by": freed_by, "freed_look": look + "_freed", "freed_text": freed_text}
+    return {**landmark(x, y, look + "_held", **event), "freed_by": freed_by, "freed_look": look + "_freed"}
 
 
 def encounter(x, y, encounter_id):
@@ -163,47 +163,43 @@ OBJECTS = [
     encounter(22.4, 39.5, "goblin_toll"),
     encounter(8.4, 9.6, "chapel_bell"),
     encounter(23.5, 7.6, "meadow_bear"),
-    landmark(11.6, 44.4, "village", "Millbrook", "The baker counts the soldiers twice, and then the loaves."),
-    landmark(30.5, 33.3, "farm", "A roadside farm", "The scarecrow wears an old Company coat."),
-    landmark(6.5, 26.6, "farm", "Westfield farm", "Good soil, a bad fence and a dog that knows it."),
-    landmark(19.4, 17.5, "chapel", "The wayside chapel", "Travellers leave a candle here. Somebody else collects them."),
+    landmark(11.6, 44.4, "village", units={"swordsman": 8}),
+    landmark(30.5, 33.3, "farm", units={"bowman": 8}),
+    landmark(6.5, 26.6, "farm", units={"swordsman": 8}),
+    landmark(19.4, 17.5, "chapel", xp=100),
     guard("g1", {"goblin_chief": 1, "skeleton": 34, "goblin": 23, "wolf": 11}),
     entrance(43.5, 20.4, "dungeon_01"),
     encounter(60.5, 12.4, "uncles_stand"),
     encounter(70.4, 20.6, "great_oak"),
     encounter(62.6, 4.4, "griffin_nest"),
-    landmark(51.4, 18.4, "watch_platform", "An Oakwarden lookout", "Whoever stands up there saw you an hour ago."),
-    landmark(73.5, 8.5, "great_oak", "The elder oak", "A green flag marks it. No axe has touched it in three hundred years."),
-    landmark(83.5, 4.6, "watch_platform", "The north lookout",
-             "From the top you can see the Ash Mountains, and on a clear day their smoke."),
+    landmark(51.4, 18.4, "watch_platform", xp=250),
+    landmark(73.5, 8.5, "great_oak", xp=250),
+    landmark(83.5, 4.6, "watch_platform", xp=250),
     guard("g2", {"red_captain": 1, "swordsman": 15, "bowman": 10, "cave_bear": 3}, 2),
     encounter(64.6, 43.5, "sisters_ferry"),
     encounter(75.5, 44.5, "stone_circle"),
     encounter(56.4, 51.4, "thing_in_the_reeds"),
-    landmark(53.5, 48.4, "stilt_houses", "Houses on stilts", "The ladders are pulled up. Supper smells of fish."),
-    landmark(82.4, 34.5, "stone_circle", "The sunken stones",
-             "Seven stand and one lies down. The Reed Clans say it is resting."),
-    landmark(70.6, 32.6, "jetty", "The long jetty", "The canoes are tied with a knot that only the Reed Clans can undo."),
+    landmark(53.5, 48.4, "stilt_houses", units={"storm_shaman": 5}),
+    landmark(82.4, 34.5, "stone_circle", xp=250),
+    landmark(70.6, 32.6, "jetty", gold=200),
     guard("g3", {"storm_caller": 1, "swordsman": 14, "storm_shaman": 7, "cultist": 12}, 2),
     entrance(106.5, 37.5, "dungeon_02"),
     encounter(105.5, 6.5, "buried_miners"),
     encounter(114.6, 17.6, "old_captain"),
     encounter(108.5, 47.4, "dragons_doorstep"),
-    settlement(109.5, 6.5, "mining_village", "Cinder Row", "House Corvane counts the carts of ore. Nobody counts the miners.",
-               "buried_miners", "Everything here is grey except the lamps, and tonight they are all lit."),
-    landmark(122.5, 32.0, "refugees", "People from Veyra", "They left in one night with what fits on one cart."),
+    settlement(109.5, 6.5, "mining_village", "buried_miners", units={"swordsman": 15}),
+    landmark(122.5, 32.0, "refugees", units={"bowman": 12}),
     guard("l1", {"red_captain": 1, "swordsman": 78, "bowman": 78}, 2, stretch=1),
     guard("l2", {"griffin_marshal": 1, "griffin": 11, "skirmisher": 29, "storm_shaman": 20}, 2, stretch=2),
     guard("l3", {"general_varga": 1, "hydra": 2, "swordsman": 48, "battle_mage": 24}, 2, stretch=3),
     guard("l4", {"chancellor_merrin": 1, "griffin": 6, "swordsman": 38, "battle_mage": 21}, 2, stretch=4),
     encounter(140.5, 45.0, "prison_wagon"),
     encounter(153.5, 23.5, "deserters"),
-    landmark(132.5, 42.5, "burnt_farm", "A burnt farm", "The gate is still locked."),
-    landmark(138.5, 51.0, "burnt_farm", "What is left of Southfield", "The tax collector came first, and then the soldiers."),
-    landmark(151.5, 39.6, "red_banners", "Banners of House Corvane", "New cloth on old poles."),
-    landmark(164.5, 18.4, "red_banners", "Red banners",
-             "Somebody has thrown mud at them, as high as an arm can throw."),
-    landmark(146.5, 9.5, "red_banners", "The city's welcome", "The paint on the new coat of arms has not dried yet."),
+    landmark(132.5, 42.5, "burnt_farm", gold=400),
+    landmark(138.5, 51.0, "burnt_farm", item=3),
+    landmark(151.5, 39.6, "red_banners", xp=500),
+    landmark(164.5, 18.4, "red_banners", xp=500),
+    landmark(146.5, 9.5, "red_banners", xp=500),
     {"type": "red_castle", "pos": (157.5, 7.6), "enemies": ["castle_lord", "dragon", "hydra", "battle_mage"],
      "army": {"castle_lord": 1, "dragon": 1, "hydra": 1, "swordsman": 114, "battle_mage": 104}},
     entrance(33.5, 48.4, "millbrook_cellar"),
@@ -267,45 +263,37 @@ for entry in OBJECTS:
         entry["army"] = {unit: count if count < 3 else max(1, round(count * share)) for unit, count in entry["army"].items()}
 OBJECTS += [
     encounter(6.5, 48.5, "the_mill"),
-    landmark(4.5, 12.5, "graves", "The old graveyard", "The newest stone has no name yet, and the hole is still open."),
-    landmark(5.5, 5.5, "old_camp", "A cold camp", "The ashes are a week old. The boots by the fire are not."),
-    landmark(6.5, 38.5, "fishing_spot", "The quiet pond",
-             "He has sat here since morning. The bucket is empty, and he is content."),
-    landmark(16.5, 36.5, "farm", "Lantern field", "The Company's own pumpkins. Nobody in the Company admits to liking pumpkin."),
-    landmark(40.6, 5.0, "fishing_spot", "Heron water", "Two fishermen share the bank and have not spoken in nine years."),
-    landmark(44.5, 40.5, "supply_carts", "A stopped wagon train",
-             "Red paint on the wheels. The horses were worth more than the load."),
-    landmark(40.5, 51.4, "old_walls", "The first watchtower", "It guarded a border that has moved three times since."),
-    landmark(32.5, 21.5, "wayside_well", "The coin well", "Every traveller throws one in. The bottom is clean."),
-    landmark(35.0, 42.5, "woodcutters", "The hedge cutters", "The hedge grows faster than they do. They are paid by the day."),
-    landmark(57.2, 28.2, "woodcutters", "The last woodcutters",
-             "They cut only what has fallen. The Oakwardens count the stumps."),
-    landmark(74.5, 28.5, "graves", "Graves under the pines",
-             "Oakwarden graves have no stones, so these belong to somebody else."),
-    landmark(84.5, 20.5, "old_walls", "A wall in the wood", "The trees have been taking it apart for a hundred years, politely."),
-    landmark(51.5, 35.5, "wayside_well", "The last dry ground",
-             "The sign points into the marsh. Somebody has scratched out the distance."),
-    landmark(75.5, 35.8, "fishing_spot", "The eel catcher", "The eels fetch a good price in Veyra, or they did a month ago."),
-    landmark(91.6, 4.5, "old_camp", "Smugglers' hollow", "Empty crates, and a list of guards who can be paid."),
-    landmark(96.8, 48.0, "mining_village", "Lower Cinder", "The shaft is shut. The tavern is not."),
-    landmark(102.5, 52.5, "old_camp", "The prospector's tent", "He left a note: back by noon. It does not say which day."),
-    landmark(124.5, 7.5, "old_walls", "The broken customs house", "The scales still stand. Something has eaten the ledger."),
-    landmark(123.5, 19.8, "fishing_spot", "The warm lake", "The water steams in winter. Nothing in it is worth cooking."),
-    landmark(107.4, 22.2, "graves", "Miners' rest", "The names are on the lamps, and the lamps are lit every evening."),
-    landmark(123.5, 52.5, "woodcutters", "Pit prop yard", "Every beam holds up a mountain, says the foreman, and spits."),
-    landmark(113.5, 28.0, "supply_carts", "Carts from the south", "The harness is cut. They left in a hurry, and on foot."),
-    landmark(165.6, 35.2, "old_walls", "The hermit's wall", "He moved out when the soldiers moved in."),
-    landmark(152.5, 49.5, "burnt_farm", "Hallam's farm", "Somebody has come back to water the one field that did not burn."),
-    landmark(147.4, 4.4, "wayside_well", "The pilgrims' well", "The last water before the city, sold by the cup."),
-    landmark(163.5, 4.5, "red_banners", "Banners under the wall", "The wind has torn them to the length of a flag of truce."),
-    landmark(138.2, 3.4, "old_camp", "A camp of the city guard", "They wait for an order from a lord who is gone."),
-    landmark(142.5, 31.8, "supply_carts", "Tax carts",
-             "Three carts of grain, and nobody in sight who is thin enough to need it."),
-    landmark(141.5, 17.8, "graves", "The gallows field", "The Red Lands bury their judges and their thieves side by side."),
-    settlement(73.5, 18.5, "tree_village", "Highbough", "Every door has a red ribbon on it. Behind the doors nobody is home.",
-               "great_oak", "The Oakwardens have come down from the trees. Somebody is already arguing about the roof."),
-    settlement(78.5, 46.5, "stilt_houses", "Lowwater", "The boats are gone, and so are the people. The red banners stay dry.",
-               "stone_circle", "The Reed Clans are back, and every boat has a lamp."),
+    landmark(4.5, 12.5, "graves", xp=100),
+    landmark(5.5, 5.5, "old_camp", gold=100),
+    landmark(6.5, 38.5, "fishing_spot", item=1),
+    landmark(16.5, 36.5, "farm", units={"bowman": 8}),
+    landmark(40.6, 5.0, "fishing_spot", gold=100),
+    landmark(44.5, 40.5, "supply_carts", item=1),
+    landmark(40.5, 51.4, "old_walls", gold=100),
+    landmark(32.5, 21.5, "wayside_well", xp=100),
+    landmark(35.0, 42.5, "woodcutters", units={"swordsman": 8}),
+    landmark(57.2, 28.2, "woodcutters", units={"bowman": 10}),
+    landmark(74.5, 28.5, "graves", xp=250),
+    landmark(84.5, 20.5, "old_walls", gold=200),
+    landmark(51.5, 35.5, "wayside_well", xp=250),
+    landmark(75.5, 35.8, "fishing_spot", item=2),
+    landmark(91.6, 4.5, "old_camp", gold=300),
+    landmark(96.8, 48.0, "mining_village", units={"swordsman": 15}),
+    landmark(102.5, 52.5, "old_camp", item=2),
+    landmark(124.5, 7.5, "old_walls", gold=300),
+    landmark(123.5, 19.8, "fishing_spot", item=2),
+    landmark(107.4, 22.2, "graves", xp=400),
+    landmark(123.5, 52.5, "woodcutters", units={"bowman": 12}),
+    landmark(113.5, 28.0, "supply_carts", gold=300),
+    landmark(165.6, 35.2, "old_walls", gold=400),
+    landmark(152.5, 49.5, "burnt_farm", item=3),
+    landmark(147.4, 4.4, "wayside_well", xp=500),
+    landmark(163.5, 4.5, "red_banners", xp=500),
+    landmark(138.2, 3.4, "old_camp", gold=400),
+    landmark(142.5, 31.8, "supply_carts", item=3),
+    landmark(141.5, 17.8, "graves", xp=500),
+    settlement(73.5, 18.5, "tree_village", "great_oak", units={"skirmisher": 10}),
+    settlement(78.5, 46.5, "stilt_houses", "stone_circle", units={"bowman": 10}),
 ]
 PARTY_START = (5, 34)
 # Free ground around each kind of object, in tiles from its centre.
@@ -593,7 +581,7 @@ def check(land, regions):
     everything = _flood(land, [])
     seen_tiles = set()
     for entry in OBJECTS:
-        tile, what = tile_of(entry["pos"]), entry.get("name") or entry.get("encounter_id") or entry.get("guard") or entry["type"]
+        tile, what = tile_of(entry["pos"]), entry.get("landmark_id") or entry.get("encounter_id") or entry.get("guard") or entry["type"]
         if tile in seen_tiles or tile not in everything:
             problems.append(f"{what} at {tile} cannot be reached or shares its tile")
         seen_tiles.add(tile)
@@ -634,8 +622,8 @@ def check_groups(land):
         problems.append(f"crossroads without a group: {set(CROSSROADS) - set(CROSSROADS_GROUPS) - set(NO_GROUP)}")
     if len(ROAMING) < MIN_ROAMING or len(landmarks) < MIN_LANDMARKS:
         problems.append("too few roaming groups or landmarks")
-    if len({e["name"] for e in landmarks}) < len(landmarks):
-        problems.append("two landmarks share a name")
+    if any(sum(key in e for key in ("gold", "item", "units", "xp")) != 1 for e in landmarks):
+        problems.append("a landmark without exactly one event")
     groups = [e for e in OBJECTS if e["type"] == "enemy_group"]
     for i, one in enumerate(groups):
         for other in groups[:i]:

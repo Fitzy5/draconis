@@ -1,6 +1,6 @@
 class_name RewardPanel
 extends FloatingPanel
-## What a won battle or a dungeon's chest gave (ROADMAP 4d.4, 4d.5): the encounter's closing text, XP, and everything else
+## What a won battle, a dungeon's chest or an event on the map gave (ROADMAP 4d.4, 4d.5): XP, and everything else
 ## that is already in the game. After a battle it ends in a choice between the random find and gold, and closes only when
 ## one is taken (GameState.choose_loot). StoryMenu puts it on screen.
 
@@ -18,7 +18,6 @@ var loot: GameState.Loot
 var game: GameState
 var content: Content
 
-@onready var text_label: Label = %Text
 @onready var gains_label: Label = %Gains
 @onready var finds: VBoxContainer = %Finds
 @onready var continue_button: Button = %ContinueButton
@@ -46,15 +45,18 @@ func open(new_loot: GameState.Loot, new_game: GameState, new_content: Content) -
 ## Rebuilds everything from the loot.
 func refresh() -> void:
 	var encounter := content.encounters.get_by_id(loot.encounter_id) as EncounterData if loot.encounter_id != &"" else null
-	title = encounter.title if encounter != null else "Treasure" if loot.from_chest else "Victory"
-	text_label.visible = encounter != null
-	if encounter != null:
-		text_label.text = encounter.get_closing_text(loot.champion_id)
+	title = MapEvent.TITLES[loot.event] if loot.event != &"" else MapEvent.TITLES[encounter.event] if encounter != null \
+		else MapEvent.TITLES[MapEvent.TREASURE] if loot.from_chest else "Victory"
 	gains_label.visible = loot.xp > 0
 	gains_label.text = "+%d XP" % loot.xp
 	for child in finds.get_children():
 		finds.remove_child(child)
 		child.queue_free()
+	if loot.event != &"" and loot.gold > 0:
+		_add_row(GOLD_ICON, "%d gold" % loot.gold, "")
+	for type_id in loot.recruits:
+		var recruit := content.units.get_by_id(type_id) as UnitTypeData
+		_add_row(Portraits.load_for(recruit.portrait), _count_text(recruit, loot.recruits[type_id]), "joined your army")
 	if loot.champion_id != &"":
 		var champion := content.units.get_by_id(loot.champion_id) as UnitTypeData
 		_add_row(Portraits.load_for(champion.portrait), champion.display_name,
