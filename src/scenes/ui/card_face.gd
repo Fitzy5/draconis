@@ -105,7 +105,7 @@ func _build(data: CardData, display_name: String, name_node: String, picture: Pi
 		var brief := IconLine.create(Glyph.effect(data, BattleCards.scaled_amount(data, power)), "Brief")
 		_lines.add_child(brief)
 	if data != null:
-		name_label.words = UnitSheet.break_lines(data.description)
+		name_label.words = UnitSheet.break_lines(UnitSheet.card_text(data, power))
 
 
 func _label(node_name: String, text: String) -> Label:

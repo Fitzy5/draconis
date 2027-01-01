@@ -44,7 +44,7 @@ func get_tier_name(tier: int) -> String:
 
 
 func get_text(tier: int) -> String:
-	return description.format({"amount": get_amount(tier)})
+	return Glyph.with_symbols(description.format({"amount": get_amount(tier)}))
 
 
 ## Problems with this definition (empty = valid).

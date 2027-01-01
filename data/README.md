@@ -130,7 +130,7 @@ A unit of kind `enemy_commander` leads an enemy army: put it in the `army` of a 
 count of 1. It has two actions a turn (one with a ranged attack), casts one spell a turn and stays behind its army while that lives (`BattleAI`).
 
 - `abilities` are its spells, 1 to 3. `uses_per_battle` is how often it casts each one. `per_creature` stays 0: the size is
-  `amount + per_sp x mag`, without the `ability_sp_cap` of champions. `{amount}` in the description is filled in with that.
+  `amount + per_sp x mag`, without the `ability_sp_cap` of champions.
 - `special` and `passives` are its passives, 1 to 3 together, all of them `TraitData`. An aura with `radius = 99` reaches the
   whole field. Only auras may be there twice with the same effect.
 - `gold_cost` is what beating it is worth (gold from victories); `weekly_growth` is 0.
@@ -161,7 +161,7 @@ file. That file holds its stats and spells **without** the classes: `Content` ad
 | `rank_bonuses` | what each rank gives **in total**: `hp_pct`, `atk_pct` (percent) and `resist` (physical resistance), `ini`, `mov`, `mag` (points); the first is empty |
 | `power`, `ultimate` | abilities learned at rank 3 and rank 5, with `is_class_power = true` |
 
-A class power is used by both sides, so its text says "foe" and "the user's side". `{amount}` is filled in, with the whole MAG (no `ability_sp_cap`).
+A class power is used by both sides, so its text says "foe" and "the user's side". Its amount uses the whole MAG (no `ability_sp_cap`).
 A miniboss may have 3 spells in all, its classes' powers included.
 
 ## Cards: `CardData` (`data/cards/*.tres`)
@@ -173,7 +173,7 @@ shared base class `EffectData`, which unit abilities use too (see "Abilities" be
 |---|---|---|---|
 | `id` | StringName | unique id | not empty |
 | `display_name` | String | card title | not empty |
-| `description` | String | rules text shown on the card | |
+| `description` | String | rules text of the card or ability. Write `{amount}` for its number: the game fills in X as it is now, without a sign, so the number itself changes. Write damage types as plain words ("fire damage"): the game shows their symbols | |
 | `cost` | int | mana to play | 0 or more |
 | `tier` | int | for level-up offers and army power | 1 to 3, default 1 |
 | `tree` | StringName | skill tree that opens the card (a learned skill of it with `opens_tier` at the card's tier or above) and makes it `card_strength_per_skill`% stronger per skill; empty = always usable. The player sees it as `SkillData.KIND_NAMES`: "tier 2 attack ability" | `SkillData.TREES` or empty |

@@ -158,6 +158,8 @@ const TARGETS: Dictionary[StringName, String] = {
 	Ids.TARGET_AREA: AREA, Ids.TARGET_NONE: "",
 }
 
+static var _type_names: RegEx
+
 
 ## What a card or an ability does, without a word: its size and kind, whom it reaches, and for how long. `amount` is X as
 ## it is now, 0 for the one written in the data. The full text belongs in the tooltip.
@@ -190,6 +192,27 @@ static func effect(definition: EffectData, amount := 0) -> String:
 	if definition.duration_turns > 0:
 		parts.append("%s%d" % [DAYS, definition.duration_turns])
 	return " ".join(parts)
+
+
+## "36 (slash) + 9 (fire) = 45": the damage of each type with its symbol (damage type -> text), and `total` when there is more than one.
+## &"" is damage without a type.
+static func damage_sum(amounts: Dictionary[StringName, String], total: String) -> String:
+	var parts: PackedStringArray = []
+	for damage_type in amounts:
+		parts.append(amounts[damage_type] if damage_type == &"" else "%s %s" % [amounts[damage_type], DAMAGE_TYPES[damage_type]])
+	return " + ".join(parts) + (" = " + total if parts.size() > 1 else "")
+
+
+## A text with the symbol of each damage type instead of its name: "Deal 14 (fire) damage". Names like "Fire Bolt" stay.
+static func with_symbols(text: String) -> String:
+	if _type_names == null:
+		_type_names = RegEx.create_from_string("\\b(%s)\\b" % "|".join(Ids.DAMAGE_TYPES))
+	var result := ""
+	var at := 0
+	for found in _type_names.search_all(text):
+		result += text.substr(at, found.get_start() - at) + DAMAGE_TYPES[StringName(found.get_string())]
+		at = found.get_end()
+	return result + text.substr(at)
 
 
 ## A skull for every step of a threat, from one to four.
