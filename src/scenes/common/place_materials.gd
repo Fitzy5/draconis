@@ -66,7 +66,7 @@ static func near(picture: String, color: Color) -> StandardMaterial3D:
 	material.uv1_world_triplanar = true
 	material.uv1_triplanar_sharpness = 4.0
 	material.uv1_scale = Vector3.ONE / NEAR_SIZE
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # anisotropic costs about 15% more per frame
 	return material
 
 
